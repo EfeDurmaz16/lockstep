@@ -31,6 +31,13 @@ function kitDir(files: Record<string, string>): string {
   return dir;
 }
 
+function fixtureKit(path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string>; bin: string; names: ReturnType<typeof cliEnvNames> } {
+  const ir = parseOpenApi(path, readFileSync(resolve(path), "utf8"));
+  const files = generateSurfaces(ir).files;
+  const name = Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] ?? "";
+  return { ir, files, bin: join(kitDir(files), "bin", `${name}.mjs`), names: cliEnvNames(name) };
+}
+
 /** Only the variables a test sets: no inherited agent or CI marker changes the CLI's mode. */
 function cleanEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   const keep = ["PATH", "HOME", "TMPDIR", "SYSTEMROOT"];
@@ -112,6 +119,31 @@ async function countingServer(): Promise<{ url: string; count: () => number; clo
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;
   return { url: `http://127.0.0.1:${port}`, count: () => requests, close: () => new Promise((closed) => server.close(() => closed())) };
+}
+
+function exampleWords(example: string): string[] {
+  return [...example.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
+}
+
+/** Dry-run every help example of a kit. Returns the ones that did not exit 0, with the reason. */
+async function failingExamples(files: Record<string, string>, bin: string, vars: Record<string, string>): Promise<string[]> {
+  const failures: string[] = [];
+  for (const command of readCliSpec(files["cli.ts"] ?? "")?.commands ?? []) {
+    // An @file example gets the body its own command's field-flag example plans, so the file is valid input.
+    const dir = mkdtempSync(join(tmpdir(), "cli-examples-"));
+    const fileExample = command.examples.find((example) => example.includes(" --data @"));
+    if (fileExample) {
+      const planned = await run(bin, [...exampleWords(command.examples[0] ?? ""), "--dry-run", "--json"], vars);
+      const name = /--data @(\S+)/.exec(fileExample)?.[1] ?? "body.json";
+      writeFileSync(join(dir, name), JSON.stringify((JSON.parse(planned.stdout || "{}") as { body?: unknown }).body ?? {}));
+    }
+    for (const example of command.examples) {
+      const args = exampleWords(example).map((word) => (word.startsWith("@") ? `@${join(dir, word.slice(1))}` : word));
+      const result = await run(bin, [...args, "--dry-run", "--json"], vars);
+      if (result.status !== 0) failures.push(`${example} -> ${result.status}: ${result.stderr.trim()}`);
+    }
+  }
+  return failures;
 }
 
 const harborDir = kitDir(harborFiles);
@@ -337,27 +369,21 @@ describe("help and discovery", () => {
   });
 
   it("ships examples that parse: every one dry-runs with exit 0", async () => {
-    const spec = readCliSpec(harborFiles["cli.ts"] ?? "");
-    const examples = (spec?.commands ?? []).flatMap((command) => command.examples);
-    expect(examples.length).toBeGreaterThan(10);
-    const dir = mkdtempSync(join(tmpdir(), "cli-examples-"));
-    writeFileSync(join(dir, "customer.json"), '{"email":"a@example.com","name":"A"}');
-    // Each @file example gets the body its own command's field-flag example plans, so the file is valid input.
-    for (const command of spec?.commands ?? []) {
-      const fileExample = command.examples.find((example) => example.includes(" --data @"));
-      if (!fileExample) continue;
-      const fieldExample = command.examples[0] ?? "";
-      const words = [...fieldExample.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
-      const planned = await run(harbor, [...words, "--dry-run", "--json"], env);
-      const name = /--data @(\S+)/.exec(fileExample)?.[1] ?? "body.json";
-      writeFileSync(join(dir, name), JSON.stringify((JSON.parse(planned.stdout) as { body?: unknown }).body ?? {}));
+    expect(await failingExamples(harborFiles, harbor, env)).toEqual([]);
+    expect((readCliSpec(harborFiles["cli.ts"] ?? "")?.commands ?? []).flatMap((command) => command.examples).length).toBeGreaterThan(10);
+  });
+
+  it("ships runnable examples for required nulls, required flags with no default, and keyless kits", async () => {
+    // null-clear: a required nullable body field. amadeus: required query, header, and cookie flags
+    // with no enum. polar-slice and token-resource: kits whose SDK refuses to run without a key.
+    for (const path of ["test/fixtures/null-clear.yaml", "test/fixtures/amadeus-required-inputs.yaml", "test/fixtures/polar-slice.yaml", "test/fixtures/token-resource.yaml"]) {
+      const kit = fixtureKit(path);
+      const examples = (readCliSpec(kit.files["cli.ts"] ?? "")?.commands ?? []).flatMap((command) => command.examples);
+      expect(examples.join("\n"), path).not.toMatch(/'?<[A-Z][A-Z0-9-]*>'?/);
+      expect(await failingExamples(kit.files, kit.bin, { [kit.names.configDir]: mkdtempSync(join(tmpdir(), "cfg-")) }), path).toEqual([]);
     }
-    for (const example of examples) {
-      const words = [...example.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
-      const args = words.map((word) => (word.startsWith("@") ? `@${join(dir, word.slice(1))}` : word));
-      const result = await run(harbor, [...args, "--dry-run", "--json"], env);
-      expect(result.status, `${example}: ${result.stderr}`).toBe(0);
-    }
+    const nullClear = fixtureKit("test/fixtures/null-clear.yaml");
+    expect(readCliSpec(nullClear.files["cli.ts"] ?? "")?.commands[0]?.examples[0]).toBe("items update item_1 --rating null");
   });
 
   it("dumps every operation as machine-readable JSON", async () => {
@@ -502,13 +528,6 @@ describe("event streams", () => {
     }
   });
 });
-
-function fixtureKit(path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string>; bin: string; names: ReturnType<typeof cliEnvNames> } {
-  const ir = parseOpenApi(path, readFileSync(resolve(path), "utf8"));
-  const files = generateSurfaces(ir).files;
-  const name = Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] ?? "";
-  return { ir, files, bin: join(kitDir(files), "bin", `${name}.mjs`), names: cliEnvNames(name) };
-}
 
 describe("credentials the SDK checks itself", () => {
   it("dry-runs with no key: the plan shows a masked placeholder and says a key is needed", async () => {

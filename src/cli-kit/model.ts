@@ -378,34 +378,61 @@ export function shellWord(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-function exampleValue(option: CliOption): string | undefined {
-  if (option.enum?.length) return option.enum[0];
-  if (option.default !== undefined) return String(option.default);
-  return undefined;
+/** The declared schema of a non-body option, for its format and example. */
+function paramFor(op: Operation, option: CliOption): Param | undefined {
+  const params = option.in === "path" ? op.pathParams : option.in === "query" ? op.queryParams : option.in === "header" ? op.headerParams : option.in === "cookie" ? op.cookieParams : [];
+  return params.find((param) => param.name === option.wire);
 }
 
-function buildExamples(command: CliCommand, input: CliOperationInput, bin: string): string[] {
+/**
+ * A value an example can carry that passes the CLI's own checks: the spec's enum, default, or
+ * example first, then a typed sample. Never a `<PLACEHOLDER>`, which would be sent literally.
+ */
+function sampleValue(option: CliOption, param: Param | undefined, schemas: Record<string, Schema>): string {
+  if (option.enum?.length) return option.enum[0]!;
+  if (option.default !== undefined) return String(option.default);
+  if (param?.example !== undefined && (option.type !== "integer" || Number.isInteger(param.example))) return String(param.example);
+  if (option.type === "integer" || option.type === "number") return "1";
+  if (option.type === "boolean") return "true";
+  if (option.type === "json") return "{}";
+  const resolved = param ? resolveSchema(param.schema, schemas) : undefined;
+  const item = resolved?.kind === "array" ? resolveSchema(resolved.items, schemas) : resolved;
+  const format = item?.kind === "string" ? item.format : undefined;
+  if (format === "date") return "2026-01-01";
+  if (format === "date-time") return "2026-01-01T00:00:00Z";
+  if (format === "email") return "user@example.com";
+  if (format === "uuid") return "00000000-0000-4000-8000-000000000001";
+  if (format === "uri" || format === "url") return "https://example.com";
+  return `${kebab(option.wire).replace(/-/g, "_")}_1`;
+}
+
+function buildExamples(command: CliCommand, input: CliOperationInput, schemas: Record<string, Schema>): string[] {
+  const sample = (option: CliOption) => sampleValue(option, paramFor(input.op, option), schemas);
   const positionals = command.options
     .filter((option) => option.positional)
-    .map((option) => shellWord(String(input.seeds[option.wire] ?? `<${option.wire.toUpperCase()}>`)));
+    .map((option) => shellWord(String(input.seeds[option.wire] ?? sample(option))));
   const head = [command.resource, command.name, ...positionals].join(" ");
   const out: string[] = [];
   const required = command.options.filter((option) => !option.positional && option.required && option.in !== "body");
-  const requiredFlags = required.map((option) => `--${option.flag} ${shellWord(exampleValue(option) ?? `<${option.flag.toUpperCase()}>`)}`);
+  const requiredFlags = required.map((option) => `--${option.flag} ${shellWord(sample(option))}`);
   const base = [head, ...requiredFlags].join(" ");
   if (command.body && !command.body.binary) {
-    const body = input.exampleBody ?? {};
+    const body = { ...(input.exampleBody ?? {}) };
     const fieldFlags: string[] = [];
     const rest: Record<string, unknown> = {};
     const required = new Set(command.body.requiredFields);
-    // Show what a caller must send: required fields, or the first two when none are required. Nulls teach nothing.
-    const shown = Object.entries(body).filter(([key, value]) => value !== null && (required.size ? required.has(key) : true)).slice(0, required.size ? undefined : 2);
-    for (const [key, value] of shown) {
+    // A required field the example builder left out still has to be sent, or the example fails its own check.
+    for (const key of required) if (!(key in body)) body[key] = null;
+    // Show what a caller must send: required fields, or the first two when none are required.
+    // An optional null teaches nothing; a required one is sent as null when the field allows it.
+    const shown = Object.entries(body).filter(([key, value]) => (required.size ? required.has(key) : value !== null)).slice(0, required.size ? undefined : 2);
+    for (const [key, raw] of shown) {
       const option = command.options.find((candidate) => candidate.in === "body" && candidate.bodyPath?.length === 1 && candidate.wire === key && candidate.type !== "json");
-      if (option && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
+      const value = raw === null && option && !option.nullable ? sample(option) : raw;
+      if (option && (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
         fieldFlags.push(`--${option.flag} ${shellWord(String(value))}`);
       } else {
-        rest[key] = value;
+        rest[key] = value === null && !option ? {} : value;
       }
     }
     const dataFlag = Object.keys(rest).length ? ` --data ${shellWord(JSON.stringify(rest))}` : "";
@@ -426,7 +453,6 @@ function buildExamples(command: CliCommand, input: CliOperationInput, bin: strin
     out.push(`${base} --json${columns ? ` --fields ${columns}` : ""}`);
   }
   if (command.destructive) out.push(`${base} --yes`);
-  void bin;
   return [...new Set(out)].slice(0, 3);
 }
 
@@ -564,7 +590,7 @@ export function buildCliModel(input: CliModelInput): CliModel {
       examples: [],
       auth: requiresAuth(api, op),
     };
-    command.examples = buildExamples(command, row, bin);
+    command.examples = buildExamples(command, row, api.schemas);
     commands.push(command);
   }
   const resources = [...resourceNames.entries()].map(([source, name]) => {
