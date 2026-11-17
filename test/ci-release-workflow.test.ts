@@ -137,7 +137,8 @@ describe("generated release workflow", () => {
     const actionLines = workflow.match(/^\s*-?\s*uses:\s+\S+.*$/gm) ?? [];
     expect(actionLines.length).toBeGreaterThan(0);
     for (const line of actionLines) {
-      expect(line).toMatch(/uses:\s+[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[a-f0-9]{40}\s+#\s+v\d+\.\d+\.\d+$/);
+      // Third-party actions name the tag the SHA came from; the Lockstep action carries its marker.
+      expect(line).toMatch(/uses:\s+[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[a-f0-9]{40}\s+#\s+(?:v\d+\.\d+\.\d+|lockstep-action)$/);
     }
     expect(workflow).not.toMatch(/uses:\s+\S+@(v\d|release\/|main\b|master\b)/);
     expect(workflow).toContain("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1");
@@ -148,7 +149,11 @@ describe("generated release workflow", () => {
     expect(workflow.match(/id-token: write/g)).toHaveLength(2);
     expect(workflow).toContain("pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2");
     expect(workflow).toContain("npm publish");
-    expect(workflow).not.toContain("secrets.");
+    // Only the nightly trust job reads a secret, and only the API token.
+    expect(workflow.match(/secrets\.[A-Z_]+/g)?.every((ref) => ref === "secrets.LOCKSTEP_TOKEN" || ref === "secrets.LOCKSTEP_BASE_URL")).toBe(true);
+    const nightly = workflow.slice(workflow.indexOf("  nightly:"), workflow.indexOf("  build:"));
+    expect(nightly).toContain("lockstep trust");
+    expect(workflow.replace(nightly, "")).not.toContain("secrets.");
     const publishers = workflow.slice(workflow.indexOf("  npm-publish:"));
     expect(publishers).not.toContain("actions/checkout");
     expect(publishers).not.toContain("npm pack");

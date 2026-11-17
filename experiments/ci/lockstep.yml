@@ -1,16 +1,56 @@
 name: lockstep
+
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  api:
+  verify:
+    name: "Sampled conformance"
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "22"
-      # Install the Lockstep CLI, then run the sampled temporary-surface checks.
-      - run: lockstep inspect
-      - run: lockstep generate
-      - run: lockstep check
+          persist-credentials: "false"
+      - name: "Install Lockstep, then lockstep check"
+        uses: EfeDurmaz16/lockstep@0000000000000000000000000000000000000000 # lockstep-action
+        with:
+          config: "examples/harbor/lockstep.yaml"
+          verify: "false"
+          check: "true"
+
+  nightly:
+    name: "Nightly live API and published SDKs"
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: "false"
+      - name: "Install Lockstep"
+        uses: EfeDurmaz16/lockstep@0000000000000000000000000000000000000000 # lockstep-action
+        with:
+          verify: "false"
+          check: "false"
+      - name: "Compare published SDKs with the live API"
+        env:
+          LOCKSTEP_BASE_URL: ${{ secrets.LOCKSTEP_BASE_URL }}
+          LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}
+        run: |
+          set -- --out "$RUNNER_TEMP/lockstep-audit" --config examples/harbor/lockstep.yaml
+          if [ -n "${LOCKSTEP_BASE_URL:-}" ]; then set -- "$@" --base-url "$LOCKSTEP_BASE_URL"; fi
+          lockstep audit "$@"

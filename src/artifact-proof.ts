@@ -11,6 +11,7 @@ import { parseLockfile } from "./lockfile.js";
 import type { PublishConfig } from "./project.js";
 import { redactString } from "./redact.js";
 import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
+import { readLockstepActionPin } from "./ci-workflow.js";
 import { atomicWriteGenerated, ensureSafeDirectory, readRegularFile, writeImmutableGenerated } from "./safe-write.js";
 
 export const ARTIFACT_CHECK_IDS = [
@@ -294,6 +295,7 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: A
     specText: readRegularFile(join(dir, sourceName), `${sourceName} authority`).toString("utf8"),
     lockfile,
     mcpMode: /^\s*mcp:\s*classic\s*$/m.test(project) ? "classic" : "code",
+    lockstepAction: readLockstepActionPin(dir),
   };
 }
 

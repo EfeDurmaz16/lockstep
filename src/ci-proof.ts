@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { startHarborServer } from "../examples/harbor/server.js";
-import { loadAuditConfig, renderCi, runAudit, type AuditResult } from "./audit.js";
+import { loadAuditConfig, runAudit, type AuditResult } from "./audit.js";
+import { renderAuditProjectCi } from "./regression.js";
 import { packageRoot } from "./project.js";
 
 function formatAudit(result: AuditResult): string {
@@ -35,7 +36,7 @@ export async function runCiProof(outDir = resolve(packageRoot(), "experiments/ci
   );
   await server.close();
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "lockstep.yml"), renderCi());
+  writeFileSync(join(outDir, "lockstep.yml"), renderAuditProjectCi(config));
   writeFileSync(join(outDir, "lie.txt"), formatAudit(lie));
   writeFileSync(join(outDir, "pass.txt"), formatAudit(pass));
   writeFileSync(

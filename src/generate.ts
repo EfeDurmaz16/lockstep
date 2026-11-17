@@ -192,6 +192,8 @@ export interface GenerateOptions {
   lockfile?: Lockfile;
   /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
+  /** Lockstep action pin committed in the kit's ci/lockstep.yml. Kept like lockstep.lock. */
+  lockstepAction?: string;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -7842,7 +7844,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
-    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
+    "Copy `ci/lockstep.yml` into `.github/workflows/`. On every pull request it installs the pinned Lockstep, runs `lockstep verify` (fails when a file here is stale against the spec or was edited by hand), and runs `lockstep check`. Nightly it runs `lockstep trust` against the live API.",
     "",
     "## Limits",
     "",
@@ -8645,6 +8647,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       version,
       pythonFloor,
       source: kitSourceName(api),
+      lockstepAction: options?.lockstepAction,
+      auth: authOf(api).kind !== "none",
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     [LOCKFILE_NAME]: formatLockfile(lock),

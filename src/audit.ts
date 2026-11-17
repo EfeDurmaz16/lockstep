@@ -39,17 +39,15 @@ import {
   type AdaptRegistry,
   type SurfaceLag,
 } from "./adapt.js";
-import { renderCi } from "./ci-workflow.js";
+import { renderAuditWorkflowBlocked } from "./ci-workflow.js";
 import {
   captureRegressionInputs,
   createRegressionCandidates,
   regressionTracePaths,
+  renderAuditProjectCi,
   renderAuditRegressionCi,
-  renderAuditRegressionCiBlocked,
   type RegressionInputSnapshot,
 } from "./regression.js";
-
-export { renderCi };
 
 export type AuditMode = "static" | "replay" | "live";
 
@@ -638,11 +636,10 @@ function auditCiWorkflow(
   published: boolean,
   extras: string[],
 ): string {
-  if (result.mode !== "live" || !published) return renderCi();
   try {
-    return renderAuditRegressionCi(config);
+    return result.mode !== "live" || !published ? renderAuditProjectCi(config) : renderAuditRegressionCi(config);
   } catch (error) {
-    return renderAuditRegressionCiBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
+    return renderAuditWorkflowBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
   }
 }
 

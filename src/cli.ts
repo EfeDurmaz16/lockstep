@@ -50,6 +50,7 @@ import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
+import { readLockstepActionPin } from "./ci-workflow.js";
 import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
 import { formatDocsRun, runDocsSuite } from "./docs-run.js";
 import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
@@ -321,6 +322,7 @@ async function generate(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile,
     mcpMode: mcpModeOf(argv, project),
+    lockstepAction: readLockstepActionPin(out),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
