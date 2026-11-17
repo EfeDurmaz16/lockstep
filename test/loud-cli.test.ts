@@ -343,7 +343,11 @@ describe("vacuous success becomes exit 2", () => {
     }));
     const run = await lockstep(dir, ["check", "notifications.json", "--json"]);
     expect(run.status, run.stderr).toBe(0);
-    expect(Object.keys(JSON.parse(run.stdout))).toEqual(["ok", "claims", "omissions"]);
+    // #77 moved check --json to the lockstep.check/v2 shape; the verdict keys the corpus reads stay.
+    const verdict = JSON.parse(run.stdout) as Record<string, unknown>;
+    expect(verdict.schema).toBe("lockstep.check/v2");
+    expect(Object.keys(verdict)).toEqual(expect.arrayContaining(["ok", "claims", "omissions"]));
+    expect(verdict.ok).toBe(true);
     rmSync(dir, { recursive: true, force: true });
   }, 180_000);
 
