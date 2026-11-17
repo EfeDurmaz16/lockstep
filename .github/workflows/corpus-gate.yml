@@ -59,7 +59,7 @@ jobs:
           key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
           restore-keys: corpus-gate-specs-
       - name: smoke gate against the last committed green table
-        run: node dist/src/corpus-gate/main.js run --smoke --jobs 4 --budget-minutes 20 --cache .corpus-cache --out "$RUNNER_TEMP/corpus-gate/smoke"
+        run: node dist/src/corpus-gate/main.js run --smoke --require-baseline --jobs 4 --budget-minutes 20 --cache .corpus-cache --out "$RUNNER_TEMP/corpus-gate/smoke"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -161,7 +161,7 @@ jobs:
       - name: merge shards and compare with the last committed green table
         run: |
           stem="$RUNNER_TEMP/corpus-gate/$(date -u +%F)-${GITHUB_SHA::7}"
-          node dist/src/corpus-gate/main.js merge "$RUNNER_TEMP"/shards/shard-*.json --out "$stem"
+          node dist/src/corpus-gate/main.js merge "$RUNNER_TEMP"/shards/shard-*.json --require-baseline --out "$stem"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

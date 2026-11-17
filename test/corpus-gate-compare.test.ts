@@ -227,6 +227,13 @@ describe("corpus gate: command line guards", () => {
     expect(required.stderr).toContain("no committed green full table");
   });
 
+  it("makes CI require a committed bar for the smoke run and the nightly merge", () => {
+    const workflow = readFileSync(".github/workflows/corpus-gate.yml", "utf8");
+    const gateCommands = workflow.split("\n").filter((line) => /main\.js (run --smoke|merge)/.test(line));
+    expect(gateCommands).toHaveLength(2);
+    for (const line of gateCommands) expect(line).toContain("--require-baseline");
+  });
+
   it("never overwrites a green table with a red one", async () => {
     const dir = mkdtempSync(join(tmpdir(), "corpus-gate-overwrite-"));
     const entry = (id: string) => ({ id, name: id, url: `https://example.invalid/${id}.json`, pin: "content", sha256: "a".repeat(64), bytes: 10, band: "small", format: "json", openapi: "3.0.0", category: "test", license: "test" });
