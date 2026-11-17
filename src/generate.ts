@@ -17,7 +17,7 @@ import { kitBrand } from "./kit-brand.js";
 import { exampleHintsFromText } from "./example-hints.js";
 import type { ExampleHints } from "./example-synth.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor } from "./doc-calls.js";
-import { synthesizeParam, tsLiteral } from "./example-synth.js";
+import { shellQuote, synthesizeParam, tsLiteral } from "./example-synth.js";
 import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "./kit-changelog.js";
 import { diffIr } from "./impact.js";
 import type { PublishConfig } from "./project.js";
@@ -6078,7 +6078,9 @@ function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op
   lines.push("", "Examples");
   if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, list.resource, list.op)} --json`);
   if (get && get.op.pathParams[0]) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
+    // A seeded id, not the word ID: the reference server answers this line as written.
+    const id = api ? shellQuote(String(seededPathValue(api, get.resource, get.op.pathParams[0]))) : "ID";
+    lines.push(`  ${ns} ${aliasName(aliasesMap, get.resource, get.op)} --${get.op.pathParams[0].name} ${id} --json`);
   }
   const first = rows[0];
   if (!list && !get && first) {

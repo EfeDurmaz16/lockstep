@@ -98,6 +98,13 @@ describe("generated docs examples", () => {
     expect(readme).not.toMatch(/lockstep (generate|check|publish)/);
   });
 
+  it("gives CLI help examples a seeded id and a valid body, not placeholders", () => {
+    const cli = generateSurfaces(harbor).files["cli.ts"] ?? "";
+    expect(cli).toContain("orders get --id order_1 --json");
+    expect(cli).toContain(`orders create --body '{\\"customer_id\\":\\"customer_1\\"}' --json`);
+    expect(cli).not.toMatch(/ ID --json/);
+  });
+
   it("teaches the key for an API that declares security per operation only (Vercel shape)", () => {
     const spec = JSON.stringify({
       openapi: "3.0.3",
