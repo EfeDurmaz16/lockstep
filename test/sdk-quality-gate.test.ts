@@ -401,6 +401,7 @@ paths:
     get:
       operationId: unsafeGet
       requestBody:
+        required: true
         content:
           application/json:
             schema: {type: object}
