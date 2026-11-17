@@ -7030,6 +7030,8 @@ export interface McpOperationSeed {
   ns: string;
   verb: string;
   call: string;
+  /** The SDK method the call invokes, `client.orders.list`, for a caller that builds its own argument list. */
+  target: string;
   binaryUpload: boolean;
   pageable: boolean;
 }
@@ -7059,6 +7061,7 @@ export function mcpOperationSeeds(api: ApiIR, sanitize = true, naming?: NamingOv
         ns: surfaceNs(op, "js", naming, gqlResourceOf(api, op)),
         verb: aliasName(aliasesMap, resource, op),
         call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
+        target: `client.${methodId(op, "js", sanitize, ids, resource.name)}`,
         binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
         pageable: isPageable(op, api.schemas),
       };

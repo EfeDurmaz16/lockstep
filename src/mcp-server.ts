@@ -486,6 +486,21 @@ function useFor(kind: string, verb: string, resourceWords: string, singular: str
   }
 }
 
+/** The SDK call with each parameter read from its renamed argument. Same argument order as the seed's call. */
+function renamedCall(seed: McpOperationSeed, keys: Record<"path" | "query" | "header" | "cookie", Map<string, string>>): string {
+  const { op } = seed;
+  const pairs = (params: Param[], map: Map<string, string>) => JSON.stringify(params.map((param) => [param.name, map.get(param.name) ?? param.name]));
+  const args = [
+    ...op.pathParams.map((param) => `arg(a, ${JSON.stringify(keys.path.get(param.name) ?? param.name)})`),
+    ...(op.body ? [`arg(a, "body")`] : []),
+    ...(op.queryParams.length ? [`pickAs(a, ${pairs(op.queryParams, keys.query)})`] : []),
+    ...(op.headerParams.length ? [`pickAs(a, ${pairs(op.headerParams, keys.header)})`] : []),
+    ...(op.cookieParams.length ? [`pickAs(a, ${pairs(op.cookieParams, keys.cookie)})`] : []),
+    "o",
+  ].join(", ");
+  return `${seed.target}(${args})`;
+}
+
 function unique(base: string, taken: Set<string>, max: number): string {
   const cut = base.slice(0, max);
   let name = cut;
@@ -530,14 +545,27 @@ export function buildMcpServerPlan(
 
     const properties: Json = {};
     const required: string[] = [];
-    const add = (param: Param, always: boolean): void => {
-      if (param.name in properties) return;
-      properties[param.name] = paramSchema(param, api.schemas);
-      if (always || param.required) required.push(param.name);
+    // Every parameter gets its own argument. A name used twice (a path id and a query
+    // id, a query parameter called body) is renamed with its location, so no value is
+    // dropped or sent twice; "body" always means the request body.
+    const keys = { path: new Map<string, string>(), query: new Map<string, string>(), header: new Map<string, string>(), cookie: new Map<string, string>() };
+    const renamed: string[] = [];
+    const add = (param: Param, location: keyof typeof keys, always: boolean): void => {
+      let key = param.name;
+      if (key in properties || (op.body && key === "body") || keys[location].has(param.name)) {
+        key = `${location}_${snakeName(param.name)}`;
+        for (let index = 2; key in properties; index += 1) key = `${location}_${snakeName(param.name)}_${index}`;
+        renamed.push(`${param.name} (${location}) as ${key}`);
+      }
+      keys[location].set(param.name, key);
+      properties[key] = paramSchema(param, api.schemas);
+      if (always || param.required) required.push(key);
     };
-    for (const param of op.pathParams) add(param, true);
-    for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) add(param, false);
-    if (op.body && !("body" in properties)) {
+    for (const param of op.pathParams) add(param, "path", true);
+    for (const param of op.queryParams) add(param, "query", false);
+    for (const param of op.headerParams) add(param, "header", false);
+    for (const param of op.cookieParams) add(param, "cookie", false);
+    if (op.body) {
       properties.body = { ...mcpJsonSchema(op.body, api.schemas, true), description: `The ${singular} fields to send.` };
       if (op.bodyRequired) required.push("body");
     }
@@ -549,14 +577,21 @@ export function buildMcpServerPlan(
         description: "Keep only these keys of each returned row, also inside a wrapper object; dot paths reach nested keys. Use it to shrink large results.",
       };
     }
-    const idempotencyArg = [...op.headerParams].find((param) => /^idempotency-key$/i.test(param.name))?.name;
+    const idempotencyHeader = [...op.headerParams].find((param) => /^idempotency-key$/i.test(param.name))?.name;
+    const idempotencyArg = idempotencyHeader ? keys.header.get(idempotencyHeader) : undefined;
 
     const example: Json = {};
-    for (const param of op.pathParams) example[param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
+    for (const param of op.pathParams) example[keys.path.get(param.name) ?? param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
     for (const param of op.queryParams) {
-      if (param.required) example[param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
+      if (param.required) example[keys.query.get(param.name) ?? param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
     }
     if (op.body && op.bodyRequired) example.body = exampleBody(op, api.schemas);
+    // Generator invariant: the example an agent copies names only arguments the schema has, and every required one.
+    const unknownKeys = Object.keys(example).filter((key) => !(key in properties));
+    const missingKeys = required.filter((key) => !(key in example));
+    if (unknownKeys.length || missingKeys.length) {
+      throw new Error(`mcp: the example for ${op.method.toUpperCase()} ${op.path} does not match its input schema (unknown ${unknownKeys.join(", ") || "none"}, missing ${missingKeys.join(", ") || "none"})`);
+    }
 
     const preliminary = { id, tool, operationId: op.id, method: op.method.toUpperCase(), path: op.path, resource: seed.ns };
     let access = accessOf(op, verb);
@@ -570,7 +605,7 @@ export function buildMcpServerPlan(
       detail && sentence(detail) !== sentence(summary) && detail.length <= 200 ? sentence(detail) : "",
       useFor(op.kind, verb, resourceWords, singular),
       required.length ? `Requires ${required.join(", ")}.` : "",
-      cursorPaging ? `Returns one page: pass page.next_cursor as ${op.pagination?.param} to get the next one.` : "",
+      cursorPaging ? `Returns one page: pass page.next_cursor as ${keys.query.get(op.pagination?.param ?? "") ?? op.pagination?.param} to get the next one.` : "",
       access === "destructive" ? "Destructive: the change cannot be undone." : "",
       idempotencyArg ? `Pass ${idempotencyArg} on every call so a retry cannot apply the write twice.` : "",
       op.deprecated ? "Deprecated: prefer a current operation." : "",
@@ -634,8 +669,8 @@ export function buildMcpServerPlan(
       ...(op.pagination ? {
         pagination: {
           style: op.pagination.style,
-          param: op.pagination.param,
-          ...(op.pagination.limitParam ? { limitParam: op.pagination.limitParam } : {}),
+          param: keys.query.get(op.pagination.param) ?? op.pagination.param,
+          ...(op.pagination.limitParam ? { limitParam: keys.query.get(op.pagination.limitParam) ?? op.pagination.limitParam } : {}),
           ...(cursorPaging && plainPath(op.pagination.cursorPath) ? { cursorPath: plainPath(op.pagination.cursorPath) } : {}),
           ...(plainPath(op.pagination.itemsPath) ? { itemsPath: plainPath(op.pagination.itemsPath) } : {}),
         },
@@ -645,7 +680,7 @@ export function buildMcpServerPlan(
       fieldsControl,
       ...(seed.binaryUpload ? { unsupported: `${id} uploads binary data, which JSON tool arguments cannot carry. Use the TypeScript or Python SDK for this call.` } : {}),
     });
-    calls.push({ id, call: seed.call });
+    calls.push({ id, call: renamed.length ? renamedCall(seed, keys) : seed.call });
   }
 
   for (const selector of [...(config?.allowDestructive ?? []), ...(config?.destructive ?? [])]) {

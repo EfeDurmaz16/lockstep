@@ -703,6 +703,53 @@ paths:
   }, 120_000);
 });
 
+/** Parameter names that collide: a query parameter called body next to a JSON body, a path id next to a query id. */
+const clashing = parseOpenApi("clash", `
+openapi: 3.0.3
+info: { title: Clash, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /notes:
+    post:
+      operationId: createNote
+      summary: Create a note
+      parameters: [{ name: body, in: query, required: false, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } } } }
+      responses: { "201": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+  /notes/{id}:
+    get:
+      operationId: getNote
+      summary: Get a note
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: query, required: false, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+`);
+
+describe("generated MCP server: parameter names that collide", () => {
+  it("gives each parameter its own argument, keeps body for the request body, and sends each value once", async () => {
+    const kit = await writeKit(clashing);
+    const tools = kit.module.createState(kit.module.resolveConfig([], {})).surface.tools;
+    const create = tools.find((tool) => tool.name === "clash_notes_create");
+    const createProps = create?.inputSchema?.properties as Record<string, { type?: string }>;
+    expect(createProps.body?.type).toBe("object");
+    expect(createProps.query_body?.type).toBe("string");
+    const get = tools.find((tool) => tool.name === "clash_notes_get");
+    expect(Object.keys(get?.inputSchema?.properties as object)).toEqual(expect.arrayContaining(["id", "query_id"]));
+
+    const upstream = await startUpstream((request, response) => json(response, request.method === "POST" ? 201 : 200, { id: "n1" }));
+    try {
+      const env = { CLASH_BASE_URL: upstream.url };
+      expect((await callInProcess(kit, [], env, "clash_notes_create", { body: { text: "hi" }, query_body: "q" })).isError).toBeUndefined();
+      expect((await callInProcess(kit, [], env, "clash_notes_get", { id: "a" })).isError).toBeUndefined();
+      expect((await callInProcess(kit, [], env, "clash_notes_get", { id: "a", query_id: "b" })).isError).toBeUndefined();
+      expect(upstream.requests.map((request) => `${request.method} ${request.path}`)).toEqual(["POST /notes?body=q", "GET /notes/a", "GET /notes/a?id=b"]);
+    } finally {
+      await upstream.close();
+    }
+  }, 120_000);
+});
+
 describe("generated MCP server: errors an agent can act on", () => {
   it("turns a 404 into the identifier that missed and the tool that lists valid ones", async () => {
     const client = await connectStdio(process.execPath, [harborKit.bin], { env: harborEnv });

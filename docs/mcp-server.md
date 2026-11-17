@@ -44,6 +44,7 @@ The `search` list stays under 2,000 tokens at every size; a test holds it there 
 - A strict input schema: path, query and header parameters at the top level with their descriptions, defaults and examples; the request body under `body`; `additionalProperties: false`.
 - An output schema and a structured result. The result is `{ "result": <the SDK's value> }`, plus `page` on cursor lists and `truncated` when the result was cut.
 - All four annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`.
+- One argument per parameter. `body` is always the request body. A parameter whose name is already taken (a query `id` next to a path `id`, a query parameter called `body`) is renamed with its location (`query_id`, `query_body`) and sent under its own name. Generation fails if an operation's example names an argument its schema lacks.
 
 ## Safety
 

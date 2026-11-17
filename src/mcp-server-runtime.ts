@@ -167,6 +167,11 @@ function pick<T>(args: Args, names: readonly string[]): T {
   return Object.fromEntries(names.map((name) => [name, args[name]] as const).filter(([, value]) => value !== undefined && value !== null)) as T;
 }
 
+/** pick for renamed arguments: [wire name, argument key] pairs. */
+function pickAs<T>(args: Args, pairs: ReadonlyArray<readonly [string, string]>): T {
+  return Object.fromEntries(pairs.map(([wire, key]) => [wire, args[key]] as const).filter(([, value]) => value !== undefined && value !== null)) as T;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
