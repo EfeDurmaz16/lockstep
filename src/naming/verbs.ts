@@ -59,3 +59,15 @@ export const VERBS: ReadonlySet<string> = new Set([
   "unfollow", "uninstall", "unlink", "unpin", "unregister", "unset", "unstar", "untag", "upload", "upsert",
   "use", "view", "vote", "wait", "watch", "write",
 ]);
+
+/**
+ * Verbs that open a verb-and-object path segment: `add_lines`,
+ * `mark_uncollectible`, `create_force_capture`. Narrower than VERBS on
+ * purpose: `test_clocks`, `report_runs` and `login_links` are things.
+ */
+export const PHRASE_VERBS: ReadonlySet<string> = new Set([
+  "accept", "activate", "add", "apply", "approve", "attach", "cancel", "capture", "clear", "collect", "complete",
+  "confirm", "create", "deactivate", "decline", "decrement", "detach", "expire", "finalize", "fund", "increment",
+  "mark", "present", "process", "reject", "remove", "reopen", "resend", "restore", "revoke", "rotate", "send",
+  "submit", "update", "validate", "verify", "void",
+]);

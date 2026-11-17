@@ -444,7 +444,11 @@ describe("public SDK quality surface", () => {
   });
 
   it("flags redundant names while nested path operations stay on their stable parent", () => {
-    const api = parseOpenApi("ergonomic.json", ergonomicSpec());
+    // The naming engine reads POST /connections/{id} as connections.update, so
+    // the stutter the gate exists to catch has to be asked for by name.
+    const stutter = JSON.parse(ergonomicSpec()) as { paths: Record<string, Record<string, Record<string, unknown>>> };
+    stutter.paths["/connections/{connection_id}"]!.post!["x-lockstep-name"] = "connections";
+    const api = parseOpenApi("ergonomic.json", JSON.stringify(stutter));
     const files = generateSurfaces(api).files;
     const gate = gatePublicSdkSurface(api, files);
     const plan = buildSurfacePlan(api);

@@ -308,10 +308,11 @@ paths:
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
     const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
     expect(py).toContain("get=self.getPool");
-    expect(py).toContain("health=self.getPoolHealth");
+    // The operationId says getPoolHealth, so the method keeps its verb: pools.getHealth.
+    expect(py).toContain("get_health=self.getPoolHealth");
     expect(py).not.toMatch(/SimpleNamespace\(\s*get=self\.getPool,\s*get=self\.getPoolHealth/);
     expect(ts).toMatch(/get: \(id:/);
-    expect(ts).toMatch(/health: \(id:/);
+    expect(ts).toMatch(/getHealth: \(id:/);
   });
 
   it("keeps header and cookie parameters in IR and generated clients", () => {

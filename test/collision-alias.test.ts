@@ -17,9 +17,11 @@ describe("resource alias collisions", () => {
     const py = files["sdk.py"] ?? "";
     const aliases = nestedAliases(ts, "widgets");
 
+    // PATCH is the update. The PUT beside it keeps the author's verb: replaceWidget is replace.
     expect(aliases).toContain("update");
-    // The sibling PATCH takes the author's own name over a bare HTTP method.
-    expect(aliases).toContain("patchWidget");
+    expect(aliases).toContain("replace");
+    expect(aliases).not.toContain("patch");
+    expect(aliases).not.toContain("put");
     expect(aliases).toContain("get");
     expect(aliases.some((name) => name === "getWidgetAlgorithm" || name === "getAlgorithm" || name === "algorithm")).toBe(true);
     expect(aliases.every((name) => !/_\d+$/.test(name))).toBe(true);
