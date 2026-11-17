@@ -313,11 +313,11 @@ export function synthesize(
     const variants = resolved.variants;
     const disc = resolved.discriminator;
     if (disc) {
-      const [tag, target] = Object.entries(disc.mapping)[0] ?? [];
-      const variant = target ? variants.find((item) => (item.kind === "object" || item.kind === "ref") && item.name === target) ?? opts.schemas[target] : undefined;
-      if (tag && variant) {
+      for (const { tag, variant } of discriminatorChoices(resolved, opts.schemas)) {
         const inner = synthesize(variant, field, opts, depth + 1, new Set(seen).add(resolved), authored);
-        if (isRecord(inner)) return { ...inner, [disc.property]: tag };
+        if (!isRecord(inner)) continue;
+        const value = { ...inner, [disc.property]: tag };
+        if (validateExample(resolved, value, opts.schemas).length === 0) return value;
       }
     }
     // The authored value names its variant when one accepts it. Otherwise objects
@@ -380,6 +380,51 @@ export function synthesize(
       : synthesize(property, key, { ...opts, subject: subjectFor(resolved.name, opts.subject) }, depth + 1, next, source?.[key] ?? hint?.example);
   }
   return record;
+}
+
+type UnionSchema = Extract<Schema, { kind: "union" }>;
+
+function variantNamed(union: UnionSchema, target: string, schemas: Record<string, Schema>): Schema | undefined {
+  return union.variants.find((item) => (item.kind === "object" || item.kind === "ref") && item.name === target) ?? schemas[target];
+}
+
+/** The discriminator property's own declared values on one variant, without the tags the parser stamped from schema names. */
+function declaredTags(union: UnionSchema, variant: Schema, schemas: Record<string, Schema>): string[] {
+  const disc = union.discriminator;
+  if (!disc) return [];
+  const object = resolveSchema(variant, schemas);
+  if (object.kind !== "object") return [];
+  const property = object.properties[disc.property];
+  const resolved = property ? resolveSchema(property, schemas) : undefined;
+  const values = resolved?.kind === "string" ? resolved.enum ?? [] : resolved?.kind === "union"
+    ? resolved.variants.flatMap((item) => { const inner = resolveSchema(item, schemas); return inner.kind === "string" ? inner.enum ?? [] : []; })
+    : [];
+  return values.filter((value) => !isImplicitTag(union, value, schemas));
+}
+
+/**
+ * A mapping key the parser filled in because the spec declared no mapping: the
+ * schema name itself. OpenAPI calls that the implicit tag, but an API that also
+ * declares the property's own enum (OpenAI's `role: [developer]`) accepts only that.
+ */
+function isImplicitTag(union: UnionSchema, tag: string, schemas: Record<string, Schema>): boolean {
+  return union.discriminator?.mapping[tag] === tag && tag in schemas;
+}
+
+/**
+ * Tag and variant pairs in mapping order. An explicit mapping key comes first; an
+ * implicit schema-name key is replaced by the variant's own declared value when it
+ * has one, so the documented tag is the one the API accepts.
+ */
+function discriminatorChoices(union: UnionSchema, schemas: Record<string, Schema>): Array<{ tag: string; variant: Schema }> {
+  const out: Array<{ tag: string; variant: Schema }> = [];
+  for (const [tag, target] of Object.entries(union.discriminator?.mapping ?? {})) {
+    const variant = variantNamed(union, target, schemas);
+    if (!variant) continue;
+    const own = isImplicitTag(union, tag, schemas) ? declaredTags(union, variant, schemas)[0] : undefined;
+    out.push({ tag: own ?? tag, variant });
+  }
+  return out;
 }
 
 function salience(key: string): number {
@@ -507,9 +552,23 @@ export function validateExample(schema: Schema, value: unknown, schemas: Record<
       return value.flatMap((item, index) => validateExample(resolved.items, item, schemas, `${path}[${index}]`, depth + 1));
     case "union": {
       if (resolved.discriminator && isRecord(value)) {
-        const tag = value[resolved.discriminator.property];
+        const property = resolved.discriminator.property;
+        const tag = value[property];
         const target = typeof tag === "string" ? resolved.discriminator.mapping[tag] : undefined;
-        if (!target) return [`${path}.${resolved.discriminator.property}: ${JSON.stringify(tag)} names no variant`];
+        // An own-value tag ("developer") reaches its variant through the stamped enum
+        // even when the mapping only lists schema names.
+        const own = typeof tag === "string" && !target
+          ? Object.values(resolved.discriminator.mapping).find((name) => {
+              const variant = variantNamed(resolved, name, schemas);
+              return variant ? declaredTags(resolved, variant, schemas).includes(tag) : false;
+            })
+          : undefined;
+        if (!target && !own) return [`${path}.${property}: ${JSON.stringify(tag)} names no variant`];
+        if (typeof tag === "string" && target && isImplicitTag(resolved, tag, schemas)) {
+          const variant = variantNamed(resolved, target, schemas);
+          const declared = variant ? declaredTags(resolved, variant, schemas) : [];
+          if (declared.length) return [`${path}.${property}: ${JSON.stringify(tag)} is the schema name; the API's value is ${declared.map((item) => JSON.stringify(item)).join(" or ")}`];
+        }
       }
       const results = resolved.variants.map((variant) => validateExample(variant, value, schemas, path, depth + 1));
       if (results.some((errors) => errors.length === 0)) return [];

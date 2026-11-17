@@ -6,8 +6,23 @@ import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
+import { buildSurfacePlan } from "../src/generate.js";
+import { buildDocCall, type DocCall } from "../src/doc-calls.js";
+import { exampleHintsFromText } from "../src/example-hints.js";
+import { validateExample } from "../src/example-synth.js";
+import type { ApiIR, Operation } from "../src/ir.js";
 
 const fixture = (name: string) => readFileSync(resolve("test/fixtures/docs-review", name), "utf8");
+
+/** The documented call for every operation, the way the README and reference build it. */
+function docCalls(api: ApiIR, text: string): Array<{ op: Operation; call: DocCall }> {
+  const hints = exampleHintsFromText(text);
+  const plan = buildSurfacePlan(api, true);
+  return api.resources.flatMap((resource) => resource.operations.map((op) => {
+    const row = plan.operations.find((item) => item.operationId === op.id && item.method === op.method.toUpperCase() && item.path === op.path)!;
+    return { op, call: buildDocCall(api, resource, op, { ts: row.semantic.ts, py: row.semantic.py, cli: row.cli }, { hints }) };
+  }));
+}
 
 function typecheck(files: Record<string, string>, names: string[]): string[] {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-docs-hardening-"));
@@ -60,5 +75,29 @@ describe("install lines name a registry only when the project owns the name", ()
     expect(files["README.md"]).toContain("npm install @acme/harbor");
     expect(files["README.md"]).toContain("pip install /path/to/harbor-kit");
     expect(files["README.md"]).toContain("This package is not published to PyPI yet.");
+  });
+});
+
+describe("a discriminator tag is the value the API accepts, not the schema name", () => {
+  // OpenAI declares `discriminator: { propertyName: role }` with no mapping. The implicit
+  // mapping key is the schema name; the API accepts only the variant's own enum value.
+  const text = fixture("openai-chat-slice.yaml");
+  const api = parseOpenApi("openai-chat-slice", text);
+  const calls = docCalls(api, text);
+  const body = (id: string) => calls.find(({ op }) => op.id === id)!.call.args.body as Record<string, Array<Record<string, unknown>>>;
+
+  it("documents a chat message with role developer", () => {
+    expect(body("createChatCompletion").messages?.[0]?.role).toBe("developer");
+  });
+
+  it("documents a conversation item with type message", () => {
+    expect(body("createConversationItems").items?.[0]?.type).toBe("message");
+  });
+
+  it("rejects a schema-name tag when the variant declares its own value", () => {
+    const messages = (api.schemas.CreateChatCompletionRequest as Extract<ApiIR["schemas"][string], { kind: "object" }>).properties.messages!;
+    const bad = [{ role: "ChatCompletionRequestDeveloperMessage", content: "Hi" }];
+    expect(validateExample(messages, bad, api.schemas).join("\n")).toMatch(/schema name/);
+    expect(validateExample(messages, [{ role: "developer", content: "Hi" }], api.schemas)).toEqual([]);
   });
 });
