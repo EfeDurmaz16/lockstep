@@ -1,6 +1,6 @@
 // `lockstep adapt`: map published SDKs to the spec by the routes they send, write runnable
 // adapters, and record the result in the project. src/cli.ts only parses flags and calls this.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { installPublished, installedPackageVersion, refuseRemotePackage } from "../adapt.js";
@@ -249,6 +249,14 @@ function isMissingPackage(error: unknown): boolean {
   return error instanceof Error && /not on the registry/.test(error.message);
 }
 
+/** realpath of the nearest folder that exists, with the rest of the path appended. */
+function realPathOf(path: string): string {
+  const absolute = resolve(path);
+  if (existsSync(absolute)) return realpathSync(absolute);
+  const parent = dirname(absolute);
+  return parent === absolute ? absolute : join(realPathOf(parent), basename(absolute));
+}
+
 /** Map, write and record one SDK. Exposed for tests that read a fixture instead of installing. */
 export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkSurface, single: boolean): { run: AdaptRun; wrote: string[] } {
   const mappings = mapSurface(args.ir, surface);
@@ -258,7 +266,9 @@ export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkS
   const ext = surface.language === "ts" ? ".ts" : ".py";
   const outPath = args.out && (single && extname(args.out) === ext) ? resolve(args.out) : join(resolve(args.out ?? join(args.projectRoot, "adapters")), `${id.replace(/-/g, "_")}${ext}`);
   const importPath = surface.language === "ts" ? (() => {
-    const relativePath = relative(dirname(outPath), surface.importPath).split(sep).join("/");
+    // Real paths on both sides: on macOS /tmp and /var are links into /private, and a relative
+    // path computed across one link and not the other lands on /private/private/tmp at run time.
+    const relativePath = relative(realPathOf(dirname(outPath)), realPathOf(surface.importPath)).split(sep).join("/");
     return relativePath.startsWith(".") ? relativePath : `./${relativePath}`;
   })() : surface.importPath;
   const source = surface.language === "ts"
