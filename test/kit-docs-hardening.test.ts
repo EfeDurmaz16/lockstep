@@ -309,3 +309,26 @@ describe("smaller claims the docs make about themselves", () => {
     expect(files["README.md"]).toContain("A Go client is generated beside them in `sdk.go`");
   });
 });
+
+describe("a write with nothing required still documents one field", () => {
+  const text = JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Threads", version: "1" },
+    servers: [{ url: "https://api.threads.test" }],
+    paths: {
+      // OpenAI's thread create: only arrays and objects, nothing required.
+      "/threads": { post: { operationId: "createThread", requestBody: { content: { "application/json": { schema: { type: "object", properties: { metadata: { type: "object", additionalProperties: { type: "string" } }, messages: { type: "array", items: { type: "object", required: ["role", "content"], properties: { role: { type: "string", enum: ["user", "assistant"] }, content: { type: "string" } } } } } } } } }, responses: { 200: { description: "ok" } } } },
+      // A top-level union body whose variants require nothing.
+      "/agents/{id}": { patch: { operationId: "updateAgent", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: { content: { "application/json": { schema: { oneOf: [{ type: "object", properties: { name: { type: "string" } } }, { type: "object", properties: { prompt: { type: "string" } } }] } } } }, responses: { 200: { description: "ok" } } } },
+    },
+  });
+  const api = parseOpenApi("threads", text);
+
+  it("documents messages for a thread create, never `{}`", () => {
+    const calls = docCalls(api, text);
+    const thread = calls.find(({ op }) => op.id === "createThread")!.call.args.body;
+    expect(thread).toEqual({ messages: [{ role: "user", content: "Hello, world!" }] });
+    const agent = calls.find(({ op }) => op.id === "updateAgent")!.call.args.body;
+    expect(Object.keys(agent as Record<string, unknown>)).toEqual(["name"]);
+  });
+});

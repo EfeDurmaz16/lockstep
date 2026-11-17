@@ -369,8 +369,9 @@ export function synthesize(
     const next = new Set(seen).add(resolved);
     let first: unknown;
     for (const variant of ranked) {
-      // A variant that models nothing stands in at this depth, so a body stays an object.
-      const value = synthesize(variant, field, opts, allAny(variant, opts.schemas) ? depth : depth + 1, next, accepting.includes(variant) ? authored : undefined);
+      // A variant that models nothing, or the variant of a top-level body, stands in at
+      // this depth: the body stays an object and still gets its one salient field.
+      const value = synthesize(variant, field, opts, depth === 0 || allAny(variant, opts.schemas) ? depth : depth + 1, next, accepting.includes(variant) ? authored : undefined);
       first ??= value;
       if (validateExample(variant, value, opts.schemas).length === 0) return value;
     }
@@ -404,6 +405,13 @@ export function synthesize(
     });
     const ranked = [...scalars].sort(([left], [right]) => salience(left) - salience(right));
     keys = ranked.slice(0, scalars.length > 1 && salience(ranked[1]![0]) < SALIENT_FIELDS.length ? 2 : 1).map(([key]) => key);
+    // No scalar to show (OpenAI's thread create takes messages, tool_resources and
+    // metadata): one field still beats documenting `{}` for a write.
+    if (!keys.length) {
+      const fields = Object.keys(resolved.properties).filter((key) => key !== "metadata");
+      const first = [...fields].sort((left, right) => salience(left) - salience(right))[0] ?? Object.keys(resolved.properties)[0];
+      if (first) keys = [first];
+    }
   }
   for (const key of keys) {
     const property = resolved.properties[key] ?? { kind: "string" as const, nullable: false };
@@ -573,7 +581,8 @@ export function validateExample(schema: Schema, value: unknown, schemas: Record<
   if (resolved.kind === "any" || resolved.kind === "ref") return [];
   if (value === null) return resolved.nullable ? [] : [`${path}: null is not allowed`];
   if (value === undefined) return [`${path}: missing value`];
-  if (value instanceof ExampleFile) {
+  // A union holds a file when one of its variants does; the union case checks each.
+  if (value instanceof ExampleFile && resolved.kind !== "union") {
     return resolved.kind === "string" && resolved.format === "binary" ? [] : [`${path}: a file where the schema wants ${resolved.kind}`];
   }
   switch (resolved.kind) {
