@@ -113,7 +113,8 @@ describe("C4 shape pass", () => {
     expect(ts).toContain("this.checkout =");
     expect(ts).toMatch(/addToCart:\s*\(/);
     expect(ts).toMatch(/\blist:\s*\(/);
-    expect(ts).toMatch(/\bget:\s*\(/);
+    // The route and the operationId both say `read`; the surface keeps the author's verb.
+    expect(ts).toMatch(/\bread:\s*\(/);
     expect(ts).toMatch(/\bsearch:\s*\(/);
     expect(ts).toMatch(/\bstart:\s*\(/);
     expect(ts).not.toContain("grainResources");

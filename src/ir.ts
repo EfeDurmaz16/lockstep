@@ -111,6 +111,13 @@ export interface Operation {
   /** False when parse invented the id because the spec omitted operationId. */
   idAuthored?: boolean;
   name: string;
+  /**
+   * `x-lockstep-name` from the spec: the surface name the API owner chose.
+   * `emails.send` sets the resource path and the method; a bare `send` sets
+   * the method only. Read by the naming engine, below a lockfile pin and
+   * `names:` in lockstep.yaml.
+   */
+  nameOverride?: string;
   kind: OperationKind;
   method: HttpMethod;
   path: string;

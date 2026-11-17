@@ -1,0 +1,974 @@
+/**
+ * The naming engine. One deterministic pass turns every operation of an API
+ * into a resource path and a method name, and records which rule decided each
+ * part and what the rejected alternatives were.
+ *
+ * The pipeline, in order of authority:
+ *
+ *   1. lockfile        a name a kit already shipped never moves
+ *   2. config          `names:` in lockstep.yaml, then the older `naming:` overlay
+ *   3. extension       `x-lockstep-name` on the operation in the spec
+ *   4. graphql.field   a GraphQL field is already a name
+ *   5. rpc.path        `/chat.postMessage` is `chat.postMessage`
+ *   6. id.scope        `pulls/list-review-comments` when the author's grouping is not the path
+ *   7. path            static path segments nest: `inboxes.threads.emails`
+ *   8. verbs           path verb, then operationId verb, then summary verb, then CRUD from method and shape
+ *   9. depth, fold     the depth policy, then one-off leaves fold into their parent
+ *  10. collision       twins inside one namespace get a second word, never an underscore or a raw id
+ *
+ * Nothing here reads the clock, the network, or a model. The same IR and the
+ * same options give the same plan, byte for byte.
+ */
+import type { ApiIR, Operation, OperationKind } from "../ir.js";
+import { classify, isRpcPath } from "../semantic-classify.js";
+import {
+  isContainerSegment,
+  isNoiseSegment,
+  isVerbLeaf,
+  isVersionSegment,
+  pathForNaming,
+  roleFromVerbLeaf,
+  skipContainers,
+  staticPathSegments,
+} from "../shape.js";
+import {
+  camel,
+  capitalize,
+  goExported,
+  isPlural,
+  kebab,
+  pyMember,
+  sameStem,
+  singular,
+  singularWords,
+  snake,
+  tsMemberIdent,
+  words,
+} from "./words.js";
+import { CRUD_VERBS, GENERIC_READ_VERBS, STRONG_VERBS, VERBS } from "./verbs.js";
+
+export type NameRule =
+  | "lockfile"
+  | "config"
+  | "config.legacy"
+  | "extension"
+  | "graphql.field"
+  | "rpc.path"
+  | "id.scope"
+  | "path"
+  | "path.verb"
+  | "id.verb"
+  | "summary.verb"
+  | "crud"
+  | "config.verbs"
+  | "fold"
+  | "depth"
+  | "collision";
+
+export interface NameOverride {
+  /** Dotted resource path, `inboxes.threads`. */
+  resource?: string;
+  method?: string;
+}
+
+/** The `names:` section of lockstep.yaml. */
+export interface NamesConfig {
+  /**
+   * How a sub-resource is spelled.
+   * `flat` (default): one resource per collection, sub-resources are methods on
+   * it: `inboxes.listThreads`, `inboxes.replyThreadEmail`.
+   * `nested`: the path nests: `inboxes.threads.list`, `inboxes.threads.emails.reply`.
+   */
+  nesting?: "flat" | "nested";
+  /** Nested only: deepest resource chain to emit. Segments past it join into the last one. Default 4. */
+  maxDepth?: number;
+  /** House vocabulary for inferred CRUD verbs: `{ delete: remove, get: retrieve }`. */
+  verbs?: Partial<Record<Exclude<OperationKind, "action">, string>>;
+  /** Per operation, keyed by operationId or `METHOD /path`. A string is `resource.path.method`, or a bare method. */
+  operations?: Record<string, string | NameOverride>;
+}
+
+/** The older `naming:` overlay. Still honored. */
+export interface LegacyNaming {
+  resources?: Record<string, string>;
+  methods?: Record<string, string>;
+}
+
+export interface FrozenName {
+  /** The flat identifier the kit shipped. */
+  resource: string;
+  method: string;
+  /** The chain, when the kit shipped one. */
+  resourcePath?: readonly string[];
+}
+
+export interface PlanOptions {
+  config?: NamesConfig;
+  legacy?: LegacyNaming;
+  /** Names a lockfile pinned, by `operationKey`. */
+  frozen?: ReadonlyMap<string, FrozenName>;
+}
+
+export interface NameAlternative {
+  name: string;
+  rule: NameRule;
+  /** Why it lost. */
+  reason: string;
+}
+
+export interface PlannedName {
+  key: string;
+  operationId: string;
+  httpMethod: string;
+  path: string;
+  role: OperationKind;
+  /** Resource chain as camelCase segments: `["inboxes", "threads", "emails"]`. */
+  resourcePath: readonly string[];
+  /** The one identifier the emitters key a resource class on: the chain joined in camelCase. */
+  resource: string;
+  /** camelCase method. */
+  method: string;
+  /** Canonical dotted name: `inboxes.threads.emails.reply`. */
+  name: string;
+  rules: { readonly resource: NameRule; readonly method: NameRule; readonly adjusted: readonly NameRule[] };
+  /** One line per decision, in the order they were made. */
+  why: readonly string[];
+  alternatives: readonly NameAlternative[];
+  /** Method spellings to try, in order, when an emitter owns the chosen word in that namespace. */
+  fallbacks: readonly string[];
+  /** The engine's spelling per surface. */
+  surfaces: { readonly ts: string; readonly python: string; readonly go: string; readonly cli: string; readonly mcp: string };
+}
+
+export interface NameNode {
+  /** camelCase chain. */
+  path: readonly string[];
+  /** Flat identifier: the chain joined. */
+  resource: string;
+  /** Last segment: the accessor a parent exposes. */
+  segment: string;
+  /** False for a namespace that only holds children (`terminal` in `terminal.readers`). */
+  hasOperations: boolean;
+  children: readonly string[];
+}
+
+export interface NamePlan {
+  readonly names: readonly PlannedName[];
+  readonly byKey: ReadonlyMap<string, PlannedName>;
+  /** Every namespace, parents before children, keyed by flat identifier. */
+  readonly nodes: ReadonlyMap<string, NameNode>;
+  readonly style: {
+    readonly ids: "scoped" | "plain";
+    readonly authority: "path" | "operationId";
+    readonly nesting: "flat" | "nested";
+    readonly maxDepth: number;
+  };
+}
+
+export const DEFAULT_MAX_DEPTH = 4;
+
+export function operationKey(op: Pick<Operation, "method" | "path" | "id">): string {
+  return `${op.method.toUpperCase()} ${op.path} ${op.id}`;
+}
+
+const ROLE_VERB: Record<Exclude<OperationKind, "action">, string> = {
+  list: "list",
+  get: "get",
+  create: "create",
+  update: "update",
+  delete: "delete",
+};
+
+const HTTP_WORDS = new Set(["get", "post", "put", "patch", "delete", "head", "options", "query"]);
+const FILLER = new Set(["a", "an", "the"]);
+const PREPOSITIONS = new Set(["for", "of", "by", "in", "on", "to", "from", "with", "and", "at", "via", "using"]);
+const METHOD_ORDER: Record<string, number> = { get: 0, post: 1, patch: 2, put: 3, delete: 4, query: 5 };
+
+type Segment = string[];
+
+interface Draft {
+  op: Operation;
+  key: string;
+  role: OperationKind;
+  resource: Segment[];
+  method: string[];
+  /** Verbatim camelCase spellings, set when a name arrives already spelled (lock, override, rpc). */
+  resourceIdents?: string[];
+  methodIdent?: string;
+  resourceRule: NameRule;
+  methodRule: NameRule;
+  adjusted: NameRule[];
+  why: string[];
+  alternatives: NameAlternative[];
+  authored?: AuthoredPhrase;
+  pinned: boolean;
+  /** Segments the path analysis treated as the leaf this operation acts on. */
+  leaf?: Segment;
+  /** Per resource segment: the route addresses one item of it (a path parameter follows). */
+  itemized: boolean[];
+}
+
+interface AuthoredPhrase {
+  scope: string[];
+  /** Every word of the phrase, fillers dropped. */
+  full: string[];
+  /** The verb, when the phrase leads with one. */
+  verb?: string;
+  /** Words after the verb that do not restate the resource. */
+  rest: string[];
+}
+
+interface ApiStyle {
+  separator?: "/" | ":";
+  authority: "path" | "operationId";
+}
+
+function lastIsParam(path: string): boolean {
+  const last = pathForNaming(path).split("/").filter(Boolean).at(-1) ?? "";
+  return last.startsWith("{") && last.endsWith("}");
+}
+
+function paramWords(path: string): string[] {
+  return [...pathForNaming(path).matchAll(/\{([^}]+)\}/g)].flatMap((match) => words(match[1] ?? ""));
+}
+
+function stems(list: Iterable<string>): Set<string> {
+  const out = new Set<string>();
+  for (const word of list) {
+    out.add(word);
+    out.add(singular(word));
+  }
+  return out;
+}
+
+function compact(list: readonly string[]): string {
+  return list.join("");
+}
+
+function scopeSeparator(id: string): "/" | ":" | undefined {
+  if (id.includes("/")) return "/";
+  if (id.includes(":")) return ":";
+  return undefined;
+}
+
+/** How this API writes operationIds, and whether its grouping follows the path. */
+function detectStyle(ops: Operation[]): ApiStyle {
+  const authored = ops.filter((op) => op.idAuthored && !op.graphql);
+  if (!authored.length) return { authority: "path" };
+  const counts = new Map<"/" | ":", number>();
+  for (const op of authored) {
+    const sep = scopeSeparator(op.id);
+    if (sep) counts.set(sep, (counts.get(sep) ?? 0) + 1);
+  }
+  const best = [...counts.entries()].sort((left, right) => right[1] - left[1])[0];
+  if (!best || best[1] / authored.length < 0.7) return { authority: "path" };
+  const separator = best[0];
+  // The path can carry the nesting only when the author's scope is where the
+  // path starts. Resend files `emails/send` under `/emails`; GitHub files
+  // `pulls/list` under `/repos/{owner}/{repo}/pulls`, so its scopes are their
+  // own grouping and the path is not.
+  let scoped = 0;
+  let first = 0;
+  for (const op of authored) {
+    const parts = op.id.split(separator);
+    if (parts.length < 2) continue;
+    scoped += 1;
+    const head = skipContainers(staticPathSegments(op.path))[0];
+    if (head !== undefined && sameStem(compact(words(head)), compact(words(parts[0] ?? "")))) first += 1;
+  }
+  return { separator, authority: scoped > 0 && first / scoped >= 0.8 ? "path" : "operationId" };
+}
+
+/** The words an author chose for an operation, or nothing when the id only restates the route. */
+function authoredPhrase(op: Operation, style: ApiStyle, resourceStems: Set<string>, pathStems: Set<string>): AuthoredPhrase | undefined {
+  if (!op.idAuthored || op.graphql) return undefined;
+  let id = op.id.replace(/\[\d+\]$/, "");
+  const controller = /^[A-Za-z0-9]*Controller[_.](.+)$/.exec(id);
+  if (controller) id = controller[1] ?? id;
+  let scope: string[] = [];
+  let phrase = id;
+  if (style.separator && id.includes(style.separator)) {
+    const parts = id.split(style.separator).filter(Boolean);
+    phrase = parts.at(-1) ?? id;
+    scope = parts.slice(0, -1).map((part) => camel(words(part)));
+  }
+  let tokens = words(phrase).filter((token) => !FILLER.has(token));
+  if (!tokens.length) return undefined;
+  // `GetTreasuryTransactionEntries`, `get_files_id_versions_id`: the HTTP method
+  // followed by the route. A machine wrote it; it carries no verb to respect.
+  const mechanical =
+    HTTP_WORDS.has(tokens[0]!) &&
+    tokens.slice(1).every((token) => pathStems.has(token) || pathStems.has(singular(token)) || token === "id" || token === "by");
+  if (mechanical && (tokens.length > 2 || tokens[0] === op.method)) {
+    // `get-agent` on a GET still says one thing the route cannot: it reads one, not many.
+    return tokens[0] === "get" ? { scope, full: tokens, verb: "get", rest: [] } : undefined;
+  }
+  // FastAPI's default id is `<function>_<route>_<method>`: drop the echo.
+  if (tokens.length > 2 && tokens.at(-1) === op.method) {
+    tokens = tokens.slice(0, -1);
+    while (tokens.length > 1 && (pathStems.has(tokens.at(-1)!) || pathStems.has(singular(tokens.at(-1)!)))) tokens = tokens.slice(0, -1);
+  }
+  const full = [...tokens];
+  const verbIndex = tokens.findIndex((token) => VERBS.has(token));
+  // A verb counts only when nothing but resource words precede it:
+  // `billingHistory_list` leads with its resource, `usersCount` has no verb.
+  const lead = verbIndex >= 0 ? tokens.slice(0, verbIndex) : [];
+  const leadsWithVerb =
+    verbIndex >= 0 &&
+    (verbIndex === 0 || lead.every((token) => resourceStems.has(token) || resourceStems.has(singular(token))) || resourceStems.has(compact(lead)));
+  if (!leadsWithVerb) return { scope, full, rest: [] };
+  const verb = tokens[verbIndex]!;
+  let rest = tokens.slice(verbIndex + 1).filter((token) => !(resourceStems.has(token) || resourceStems.has(singular(token))));
+  // A run of words can restate a resource the path writes as one segment (`gen-ai` vs `genai`).
+  rest = rest.filter((token) => !resourceStems.has(token));
+  while (rest.length && PREPOSITIONS.has(rest.at(-1)!)) rest = rest.slice(0, -1);
+  while (rest.length && PREPOSITIONS.has(rest[0]!)) rest = rest.slice(1);
+  return { scope, full, verb, rest };
+}
+
+function summaryVerb(op: Operation): string | undefined {
+  const first = words(op.summary ?? "")[0];
+  return first && STRONG_VERBS.has(first) ? first : undefined;
+}
+
+/**
+ * A route often writes a compound as one lower-case run (`/productcatalog`,
+ * `/removecustomfieldsetting`) while the operationId keeps the humps. When a
+ * run of the id's words spells the segment exactly, the id's split is the name.
+ */
+function respell(segment: Segment, idWords: readonly string[]): Segment {
+  if (segment.length !== 1) return segment;
+  const target = segment[0]!;
+  for (let start = 0; start < idWords.length; start += 1) {
+    let joined = "";
+    for (let end = start; end < idWords.length && joined.length < target.length; end += 1) {
+      joined += idWords[end]!;
+      if (joined === target && end > start) return idWords.slice(start, end + 1);
+    }
+  }
+  return segment;
+}
+
+function segmentWords(raw: string): Segment {
+  const list = words(raw);
+  return list.length ? list : ["root"];
+}
+
+interface RouteSegment {
+  raw: string;
+  itemized: boolean;
+}
+
+/** Static segments of a route, each marked when a path parameter follows it. */
+function routeSegments(path: string): RouteSegment[] {
+  const parts = pathForNaming(path).replace(/^\//, "").split("/").filter(Boolean);
+  const out: RouteSegment[] = [];
+  for (const part of parts) {
+    if (part.startsWith("{") && part.endsWith("}")) {
+      const last = out.at(-1);
+      if (last) last.itemized = true;
+      continue;
+    }
+    for (const bit of part.split(".")) {
+      if (!bit || isVersionSegment(bit) || isNoiseSegment(bit)) continue;
+      out.push({ raw: bit, itemized: false });
+    }
+  }
+  // Same rule as skipContainers: a `resources` wrapper names nothing when a real segment follows it.
+  return out.filter((segment, index) => !isContainerSegment(segment.raw) || !out.slice(index + 1).some((later) => !isVerbLeaf(later.raw)));
+}
+
+interface PathShape {
+  role: OperationKind;
+  resource: Segment[];
+  itemized: boolean[];
+  /** The trailing verb segment, when the route ends in one. */
+  action?: Segment;
+  /** Method words read straight off the route. */
+  routeVerb?: string[];
+  routeVerbIdent?: string;
+  rule: NameRule;
+  note: string;
+}
+
+function shapeOf(op: Operation, hasGetOnPath: boolean, authoredLead: string | undefined): PathShape {
+  const route = routeSegments(op.path);
+  const raw = route.map((segment) => segment.raw);
+  const idWords = op.idAuthored ? words(op.id) : [];
+  const segments = raw.map((segment) => respell(segmentWords(segment), idWords));
+  const itemized = route.map((segment) => segment.itemized);
+  if (isRpcPath(op.path) && raw.length >= 2) {
+    const leaf = raw.at(-1)!;
+    return {
+      role: classify(op).role,
+      resource: segments.slice(0, -1),
+      itemized: itemized.slice(0, -1),
+      routeVerb: words(leaf),
+      routeVerbIdent: tsMemberIdent(/^[a-z]/.test(leaf) ? leaf : camel(words(leaf))),
+      rule: "rpc.path",
+      note: `the route ${op.path} is a dotted method name`,
+    };
+  }
+  const row = classify(op);
+  if (!segments.length) return { role: row.role, resource: [["root"]], itemized: [false], rule: "path", note: "the route has no static segment" };
+  const leaf = segments.at(-1)!;
+  const leafIsLast = !lastIsParam(op.path);
+  // POST to an item is how Stripe-style APIs write an update. A verb in the
+  // operationId can still say otherwise (`contacts/add-segment`).
+  if (op.method === "post" && !leafIsLast) {
+    return { role: "update", resource: segments, itemized, rule: "path", note: "POST to an item path reads as an update" };
+  }
+  if (segments.length >= 2 && leafIsLast) {
+    const rawLeaf = raw.at(-1)!;
+    if (isVerbLeaf(rawLeaf)) {
+      const role = roleFromVerbLeaf(rawLeaf);
+      return {
+        role,
+        resource: segments.slice(0, -1),
+        itemized: itemized.slice(0, -1),
+        action: leaf,
+        routeVerb: leaf,
+        rule: "path.verb",
+        note: `the route ends in the verb "${rawLeaf}"`,
+      };
+    }
+    const writes = op.method === "post" || op.method === "put" || op.method === "patch";
+    const classifiedAction = row.role === "action" && row.action !== undefined;
+    const authoredAgrees = writes && authoredLead !== undefined && authoredLead === leaf[0] && VERBS.has(leaf[0]!);
+    const strong = writes && STRONG_VERBS.has(leaf[0]!) && singular(leaf.at(-1)!) === leaf.at(-1) && !hasGetOnPath;
+    if (classifiedAction || authoredAgrees || strong) {
+      return {
+        role: "action",
+        resource: segments.slice(0, -1),
+        itemized: itemized.slice(0, -1),
+        action: leaf,
+        routeVerb: leaf,
+        rule: "path.verb",
+        note: `the route ends in the action "${rawLeaf}"`,
+      };
+    }
+  }
+  const role: OperationKind = row.role === "action" && segments.length >= 2 ? roleFromHttpOnly(op) : row.role;
+  return { role, resource: segments, itemized, rule: "path", note: "static path segments, in order" };
+}
+
+function roleFromHttpOnly(op: Operation): OperationKind {
+  if (op.method === "get" || op.method === "query") return op.kind === "get" || lastIsParam(op.path) ? "get" : "list";
+  if (op.method === "post") return "create";
+  if (op.method === "put" || op.method === "patch") return "update";
+  if (op.method === "delete") return "delete";
+  return "action";
+}
+
+function dotted(resource: readonly string[], method: string): string {
+  return [...resource, method].join(".");
+}
+
+function parseOverride(value: string | NameOverride): { resource?: string[]; method?: string } {
+  if (typeof value !== "string") {
+    return {
+      ...(value.resource ? { resource: value.resource.split(".").filter(Boolean) } : {}),
+      ...(value.method ? { method: value.method } : {}),
+    };
+  }
+  const parts = value.split(".").filter(Boolean);
+  if (parts.length <= 1) return { method: parts[0] };
+  return { resource: parts.slice(0, -1), method: parts.at(-1) };
+}
+
+function draftResourceIdents(draft: Draft): string[] {
+  return draft.resourceIdents ?? draft.resource.map((segment) => camel(segment));
+}
+
+function draftMethodIdent(draft: Draft): string {
+  return draft.methodIdent ?? camel(draft.method);
+}
+
+function flatIdent(idents: readonly string[]): string {
+  return idents.map((ident, index) => (index === 0 ? ident : capitalize(ident))).join("") || "root";
+}
+
+function setResource(draft: Draft, idents: string[], rule: NameRule): void {
+  draft.resourceIdents = idents;
+  draft.resource = idents.map((ident) => words(ident));
+  draft.resourceRule = rule;
+}
+
+function setMethod(draft: Draft, ident: string, rule: NameRule): void {
+  draft.methodIdent = ident;
+  draft.method = words(ident);
+  draft.methodRule = rule;
+}
+
+function buildDraft(op: Operation, resourceName: string, style: ApiStyle, hasGetOnPath: boolean, config: NamesConfig | undefined): Draft {
+  const key = operationKey(op);
+  if (op.graphql) {
+    return {
+      op,
+      key,
+      role: op.kind,
+      resource: [words(resourceName)],
+      resourceIdents: [resourceName],
+      method: words(op.graphql.field),
+      methodIdent: op.graphql.field,
+      resourceRule: "graphql.field",
+      methodRule: "graphql.field",
+      adjusted: [],
+      why: ["a GraphQL field is already a name; the schema's type graph grouped it"],
+      alternatives: [],
+      pinned: true,
+      itemized: [false],
+    };
+  }
+  const pathStems = stems([...staticPathSegments(op.path).flatMap((segment) => words(segment)), ...paramWords(op.path)]);
+  // First pass reads the id against every word of the route, so the route can
+  // ask whether the author leads with its last segment (`events/send`).
+  const probe = authoredPhrase(op, style, pathStems, pathStems);
+  const probeLead = probe?.verb ?? probe?.full[0];
+  const shape = shapeOf(op, hasGetOnPath, probeLead);
+  const resourceStems = stems([
+    ...shape.resource.flat(),
+    ...shape.resource.map((segment) => compact(segment)),
+    ...paramWords(op.path).filter((word) => word !== "id"),
+  ]);
+  const authored = authoredPhrase(op, style, resourceStems, pathStems);
+  const draft: Draft = {
+    op,
+    key,
+    role: shape.role,
+    resource: shape.resource,
+    method: [],
+    resourceRule: shape.rule === "rpc.path" ? "rpc.path" : "path",
+    methodRule: "crud",
+    adjusted: [],
+    why: [`resource: ${shape.note}`],
+    alternatives: [],
+    authored,
+    pinned: false,
+    leaf: shape.resource.at(-1),
+    itemized: shape.itemized,
+  };
+  const crudWord = (role: OperationKind): string =>
+    role === "action" ? (op.method === "get" ? "get" : "run") : config?.verbs?.[role] ?? ROLE_VERB[role];
+
+  if (style.authority === "operationId" && authored?.scope.length) {
+    // The author grouped operations by something the path does not say. Their
+    // scope is the resource and their phrase is the method, word for word.
+    const pathName = dotted(shape.resource.map((segment) => camel(segment)), camel(shape.routeVerb ?? [crudWord(shape.role)]));
+    draft.resourceIdents = authored.scope;
+    draft.resource = authored.scope.map((segment) => words(segment));
+    draft.resourceRule = "id.scope";
+    draft.method = authored.full;
+    draft.methodRule = "id.scope";
+    draft.why = [`resource and method: operationId "${op.id}" is scope and phrase, and this API's scopes do not follow its paths`];
+    draft.alternatives.push({ name: pathName, rule: "path", reason: "the author's operationId grouping wins over the path for this API" });
+    return draft;
+  }
+
+  if (shape.routeVerb) {
+    draft.method = shape.routeVerb;
+    if (shape.routeVerbIdent) draft.methodIdent = shape.routeVerbIdent;
+    draft.methodRule = shape.rule === "rpc.path" ? "rpc.path" : "path.verb";
+    draft.why.push(`method: ${shape.note}`);
+    if (authored?.verb && authored.verb !== shape.routeVerb[0]) {
+      draft.alternatives.push({
+        name: camel([authored.verb, ...authored.rest]),
+        rule: "id.verb",
+        reason: "the route already ends in a verb",
+      });
+    }
+    return draft;
+  }
+
+  const inferred = crudWord(shape.role);
+  if (authored?.verb) {
+    const generic = GENERIC_READ_VERBS.has(authored.verb);
+    const rest = authored.rest.length <= 3 ? authored.rest : [];
+    const leafWord = shape.resource.at(-1)?.at(-1) ?? "";
+    if (generic && shape.role === "list" && isPlural(leafWord)) {
+      // `getTasksForSection` answers many: the caller's word for that is list.
+      draft.method = [inferred, ...rest];
+      draft.methodRule = "crud";
+      draft.why.push(`method: operationId says "${authored.verb}" but the route answers a collection, so ${inferred}`);
+      draft.alternatives.push({ name: camel([authored.verb, ...rest]), rule: "id.verb", reason: "a read verb on a collection is spelled list" });
+    } else if (CRUD_VERBS[authored.verb] === shape.role && config?.verbs?.[shape.role as Exclude<OperationKind, "action">]) {
+      const house = config.verbs[shape.role as Exclude<OperationKind, "action">]!;
+      draft.method = [house, ...rest];
+      draft.methodRule = "config.verbs";
+      draft.why.push(`method: names.verbs spells ${shape.role} as "${house}"`);
+      draft.alternatives.push({ name: camel([authored.verb, ...rest]), rule: "id.verb", reason: "names.verbs sets the house verb" });
+    } else {
+      draft.method = [authored.verb, ...rest];
+      draft.methodRule = "id.verb";
+      draft.why.push(`method: operationId "${op.id}" leads with the verb "${authored.verb}"`);
+      if (authored.verb !== inferred || rest.length) {
+        draft.alternatives.push({ name: inferred, rule: "crud", reason: "the author's verb is more specific than the inferred one" });
+      }
+    }
+    return draft;
+  }
+  const fromSummary = shape.role !== "list" && shape.role !== "get" ? summaryVerb(op) : undefined;
+  if (fromSummary && fromSummary !== inferred) {
+    draft.method = [fromSummary];
+    draft.methodRule = "summary.verb";
+    draft.why.push(`method: summary "${op.summary}" leads with the verb "${fromSummary}"`);
+    draft.alternatives.push({ name: inferred, rule: "crud", reason: "the summary names a more specific verb" });
+    return draft;
+  }
+  draft.method = [inferred];
+  draft.methodRule = config?.verbs?.[shape.role as Exclude<OperationKind, "action">] ? "config.verbs" : "crud";
+  draft.why.push(
+    draft.methodRule === "config.verbs"
+      ? `method: names.verbs spells ${shape.role} as "${inferred}"`
+      : `method: ${op.method.toUpperCase()} on ${lastIsParam(op.path) ? "an item" : "a collection"} path is ${inferred}`,
+  );
+  if (authored && authored.full.length && !authored.verb) {
+    draft.alternatives.push({ name: camel(authored.full), rule: "id.verb", reason: "the operationId carries no verb" });
+  }
+  return draft;
+}
+
+function applyDepth(draft: Draft, maxDepth: number): void {
+  if (draft.pinned || draft.resourceIdents || draft.resource.length <= maxDepth) return;
+  const before = draft.resource.map((segment) => camel(segment)).join(".");
+  const head = draft.resource.slice(0, maxDepth - 1);
+  const tail = draft.resource.slice(maxDepth - 1).flat();
+  draft.resource = [...head, tail];
+  draft.adjusted.push("depth");
+  draft.why.push(`depth: ${before} is deeper than ${maxDepth}, so the tail joins into one segment`);
+  draft.alternatives.push({ name: dotted(before.split("."), camel(draft.method)), rule: "path", reason: `deeper than names.maxDepth ${maxDepth}` });
+}
+
+/**
+ * Flat nesting. One resource per collection: the chain is cut at the first
+ * segment that is a real resource (an operation lives on it, or a route
+ * addresses one of its items), and everything after joins the method.
+ * `/inboxes/{id}/threads/{tid}/emails/{eid}/reply` is `inboxes.replyThreadEmail`;
+ * `/terminal/readers/{id}` is `terminalReaders.get`, because nothing lives on `/terminal`.
+ */
+function flatten(drafts: Draft[]): void {
+  const chainKey = (segments: Segment[]): string => segments.map((segment) => compact(segment)).join("/");
+  const real = new Set<string>();
+  for (const draft of drafts) {
+    if (draft.resourceRule !== "path") continue;
+    real.add(chainKey(draft.resource));
+    draft.itemized.forEach((itemized, index) => {
+      if (itemized) real.add(chainKey(draft.resource.slice(0, index + 1)));
+    });
+  }
+  for (const draft of drafts) {
+    if (draft.pinned || draft.resourceIdents || draft.resourceRule !== "path" || draft.resource.length < 2) continue;
+    let cut = draft.resource.length;
+    for (let size = 1; size < draft.resource.length; size += 1) {
+      if (real.has(chainKey(draft.resource.slice(0, size)))) {
+        cut = size;
+        break;
+      }
+    }
+    const nested = dotted(draft.resource.map((segment) => camel(segment)), camel(draft.method));
+    const head = draft.resource.slice(0, cut);
+    const tail = draft.resource.slice(cut);
+    const itemized = draft.itemized.slice(cut);
+    const said = new Set(draft.authored?.full ?? []);
+    const object = tail.flatMap((segment, index) => {
+      if (itemized[index]) return singularWords(segment);
+      if (index < tail.length - 1) return segment;
+      // The last segment is a collection the route does not index into. The
+      // author's own word settles its number (`add-thread-labels`); with no
+      // word from them, a create makes one (`createLabel`).
+      const head = segment.at(-1)!;
+      if (said.has(head)) return segment;
+      if (said.has(singular(head))) return singularWords(segment);
+      return draft.role === "create" ? singularWords(segment) : segment;
+    });
+    // `listClickedLinks` on `/clicked-links`: the author's words already name the object.
+    const have = draft.method.slice(1);
+    const add = object.filter((word) => !have.some((other) => sameStem(other, word)));
+    draft.resource = [head.flat()];
+    draft.itemized = [draft.itemized.slice(0, cut).some(Boolean)];
+    if (tail.length) {
+      draft.method = [...draft.method, ...add];
+      draft.methodIdent = undefined;
+    }
+    if (cut > 1 || tail.length) {
+      draft.why.push(
+        tail.length
+          ? `flat: ${head.map((segment) => camel(segment)).join(".")} is the resource; ${tail.map((segment) => camel(segment)).join(".")} joins the method`
+          : `flat: nothing lives on ${camel(head[0]!)} alone, so the chain is one resource`,
+      );
+      draft.alternatives.push({ name: nested, rule: "path", reason: "names.nesting is flat; set it to nested for this spelling" });
+    }
+  }
+}
+
+function resourceKey(draft: Draft): string {
+  return draftResourceIdents(draft).join(".");
+}
+
+/**
+ * A leaf that holds one operation and hangs off a real resource is not a
+ * resource of its own: `webhooks.signingSecret.rotate` reads better as
+ * `webhooks.rotateSigningSecret`.
+ */
+function foldOneOffs(drafts: Draft[]): void {
+  const byResource = new Map<string, Draft[]>();
+  for (const draft of drafts) byResource.set(resourceKey(draft), [...(byResource.get(resourceKey(draft)) ?? []), draft]);
+  const keys = [...byResource.keys()];
+  for (const [key, group] of byResource.entries()) {
+    if (group.length !== 1) continue;
+    const draft = group[0]!;
+    if (draft.pinned || draft.resourceIdents || draft.resource.length < 2) continue;
+    if (draft.resourceRule !== "path") continue;
+    if (keys.some((other) => other.startsWith(`${key}.`))) continue;
+    const parentKey = draft.resource.slice(0, -1).map((segment) => camel(segment)).join(".");
+    if (!byResource.has(parentKey)) continue;
+    const leaf = draft.resource.at(-1)!;
+    // A plural leaf is a collection. It holds one operation today and may hold
+    // four tomorrow, and a name that has to move then is worse than a deep one now.
+    if (isPlural(leaf.at(-1)!)) continue;
+    const before = dotted(draft.resource.map((segment) => camel(segment)), camel(draft.method));
+    const object = draft.role === "list" || draft.role === "action" ? leaf : singularWords(leaf);
+    const restatesLeaf = draft.method.length > 1 && object.every((word) => draft.method.some((have) => sameStem(have, word)));
+    draft.resource = draft.resource.slice(0, -1);
+    if (!restatesLeaf) draft.method = [...draft.method, ...object];
+    draft.adjusted.push("fold");
+    draft.why.push(`fold: ${before.split(".").slice(0, -1).join(".")} would hold this one operation, so it joins its parent`);
+    draft.alternatives.push({ name: before, rule: "path", reason: "a namespace for a single operation" });
+  }
+}
+
+function applyOverrides(draft: Draft, options: PlanOptions): void {
+  const op = draft.op;
+  const routeKey = `${op.method.toUpperCase()} ${op.path}`;
+  const inferredName = dotted(draftResourceIdents(draft), draftMethodIdent(draft));
+  const record = (rule: NameRule, source: string, override: { resource?: string[]; method?: string }): void => {
+    if (!override.resource && !override.method) return;
+    if (override.resource) setResource(draft, override.resource.map(tsMemberIdent), rule);
+    if (override.method) setMethod(draft, tsMemberIdent(override.method), rule);
+    draft.pinned = true;
+    draft.why.push(`${rule}: ${source}`);
+  };
+  const extension = op.nameOverride;
+  if (extension) record("extension", `x-lockstep-name: ${extension}`, parseOverride(extension));
+  const legacy = options.legacy;
+  if (legacy) {
+    const flat = flatIdent(draftResourceIdents(draft));
+    const methodHit = legacy.methods?.[routeKey] ?? legacy.methods?.[op.id] ?? legacy.methods?.[`${flat}.${draftMethodIdent(draft)}`];
+    const resourceHit = legacy.resources?.[op.id] ?? legacy.resources?.[flat];
+    if (methodHit || resourceHit) {
+      record("config.legacy", `naming: in lockstep.yaml${resourceHit ? ` resource ${resourceHit}` : ""}${methodHit ? ` method ${methodHit}` : ""}`, {
+        ...(resourceHit ? { resource: resourceHit.split(".").filter(Boolean) } : {}),
+        ...(methodHit ? { method: methodHit } : {}),
+      });
+    }
+  }
+  const configured = options.config?.operations?.[op.id] ?? options.config?.operations?.[routeKey];
+  if (configured !== undefined) record("config", `names.operations in lockstep.yaml: ${typeof configured === "string" ? configured : JSON.stringify(configured)}`, parseOverride(configured));
+  const frozen = options.frozen?.get(draft.key);
+  if (frozen) {
+    const current = dotted(draftResourceIdents(draft), draftMethodIdent(draft));
+    draft.resourceIdents = frozen.resourcePath?.length ? [...frozen.resourcePath] : [frozen.resource];
+    draft.resource = draft.resourceIdents.map((ident) => words(ident));
+    draft.methodIdent = frozen.method;
+    draft.method = words(frozen.method);
+    draft.resourceRule = "lockfile";
+    draft.methodRule = "lockfile";
+    draft.adjusted = [];
+    draft.pinned = true;
+    draft.why.push(`lockfile: lockstep.lock pinned ${frozen.resource}.${frozen.method}; run lockstep upgrade to rename`);
+    if (current !== `${frozen.resource}.${frozen.method}`) {
+      draft.alternatives.push({ name: current, rule: "path", reason: "the lockfile pin wins until lockstep upgrade" });
+    }
+  }
+  const finalName = dotted(draftResourceIdents(draft), draftMethodIdent(draft));
+  if (draft.pinned && finalName !== inferredName && !draft.alternatives.some((alt) => alt.name === inferredName)) {
+    draft.alternatives.push({ name: inferredName, rule: "path", reason: "an explicit name wins over the inferred one" });
+  }
+}
+
+function versionWord(path: string): string | undefined {
+  const match = /\/(v\d+)(?=\/|$)/i.exec(pathForNaming(path));
+  return match?.[1]?.toLowerCase();
+}
+
+/** Second words for a twin, most readable first. None is an underscore, an HTTP verb alone, or a raw id. */
+function collisionCandidates(draft: Draft, winner: Draft | undefined): string[][] {
+  const base = draft.method;
+  const out: string[][] = [];
+  if (draft.op.method === "put" && base[0] === "update") out.push(["replace", ...base.slice(1)]);
+  if (draft.authored?.verb) {
+    const all = draft.authored.full.slice(draft.authored.full.indexOf(draft.authored.verb));
+    out.push(all);
+  }
+  if (lastIsParam(draft.op.path)) {
+    const last = words(/\{([^}]+)\}\s*$/.exec(pathForNaming(draft.op.path).replace(/\/$/, ""))?.[1] ?? "");
+    if (last.length) out.push([...base, "by", ...last]);
+  }
+  const version = versionWord(draft.op.path);
+  if (version && version !== (winner ? versionWord(winner.op.path) : undefined)) out.push([...base, version]);
+  if (draft.leaf && draft.leaf.length && !draft.resource.some((segment) => segment.join(" ") === draft.leaf!.join(" "))) {
+    out.push([...base, ...draft.leaf]);
+  }
+  const raw = staticPathSegments(draft.op.path).flatMap((segment) => words(segment));
+  const mine = new Set(draft.resource.flat());
+  const extra = raw.filter((word) => !mine.has(word));
+  if (extra.length) out.push([...base, "for", ...extra]);
+  out.push([...base, "via", draft.op.method]);
+  out.push([...base, ...raw, ...paramWords(draft.op.path)]);
+  if (draft.op.idAuthored) out.push([...base, ...words(draft.op.id)]);
+  return out;
+}
+
+function resolveCollisions(drafts: Draft[]): void {
+  // Keyed by the flat identifier, because that is what a resource class is
+  // emitted under: `a.bC` and `a.b.c` share one class and so one namespace.
+  const byResource = new Map<string, Draft[]>();
+  const children = new Map<string, Set<string>>();
+  for (const draft of drafts) {
+    const idents = draftResourceIdents(draft);
+    const key = flatIdent(idents);
+    byResource.set(key, [...(byResource.get(key) ?? []), draft]);
+    for (let depth = 1; depth < idents.length; depth += 1) {
+      const parent = flatIdent(idents.slice(0, depth));
+      children.set(parent, (children.get(parent) ?? new Set()).add(idents[depth]!));
+    }
+  }
+  for (const [key, group] of byResource.entries()) {
+    // A child namespace is a member of its parent; a method may not take its name.
+    const used = new Map<string, Draft | undefined>();
+    for (const child of children.get(key) ?? []) used.set(child.toLowerCase(), undefined);
+    const ordered = [...group].sort(
+      (left, right) =>
+        Number(right.pinned) - Number(left.pinned) ||
+        (left.op.path.match(/\{/g)?.length ?? 0) - (right.op.path.match(/\{/g)?.length ?? 0) ||
+        (METHOD_ORDER[left.op.method] ?? 9) - (METHOD_ORDER[right.op.method] ?? 9) ||
+        left.op.path.localeCompare(right.op.path) ||
+        left.op.id.localeCompare(right.op.id),
+    );
+    for (const draft of ordered) {
+      const want = draftMethodIdent(draft).toLowerCase();
+      if (!used.has(want)) {
+        used.set(want, draft);
+        continue;
+      }
+      const winner = used.get(want);
+      const taken = draftMethodIdent(draft);
+      let chosen: string[] | undefined;
+      for (const candidate of collisionCandidates(draft, winner)) {
+        const ident = camel(candidate).toLowerCase();
+        if (ident && !used.has(ident)) {
+          chosen = candidate;
+          break;
+        }
+      }
+      if (!chosen) {
+        // Unreachable while a method and path identify an operation; counted, never colliding.
+        let n = 2;
+        while (used.has(`${want}${n}`)) n += 1;
+        chosen = [...draft.method, String(n)];
+      }
+      draft.method = chosen;
+      draft.methodIdent = undefined;
+      draft.adjusted.push("collision");
+      draft.why.push(
+        winner
+          ? `collision: ${key}.${taken} is ${winner.op.method.toUpperCase()} ${winner.op.path}, so this one is ${camel(chosen)}`
+          : `collision: ${key}.${taken} is a child namespace, so this one is ${camel(chosen)}`,
+      );
+      draft.alternatives.push({ name: dotted(draftResourceIdents(draft), taken), rule: draft.methodRule, reason: "taken in this namespace" });
+      used.set(camel(chosen).toLowerCase(), draft);
+    }
+  }
+}
+
+function fallbacksFor(draft: Draft): string[] {
+  const base = draft.method;
+  const leaf = draft.resource.at(-1) ?? [];
+  const object = draft.role === "list" ? leaf : singularWords(leaf);
+  const out = [camel([...base, ...object]), camel([...base, ...draft.resource.flat()]), camel([...base, "request"]), camel([...base, "via", draft.op.method])];
+  return [...new Set(out)].filter((name) => name !== camel(base));
+}
+
+export function planNames(api: ApiIR, options: PlanOptions = {}): NamePlan {
+  const maxDepth = Math.max(1, Math.floor(options.config?.maxDepth ?? DEFAULT_MAX_DEPTH));
+  const rows = api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
+  const style = detectStyle(rows.map((row) => row.op));
+  const getPaths = new Set(rows.filter((row) => row.op.method === "get").map((row) => pathForNaming(row.op.path)));
+  const drafts = rows.map(({ resource, op }) => buildDraft(op, resource.name, style, getPaths.has(pathForNaming(op.path)), options.config));
+  const nesting = options.config?.nesting ?? "flat";
+  if (nesting === "nested") {
+    for (const draft of drafts) applyDepth(draft, maxDepth);
+    foldOneOffs(drafts);
+  } else {
+    flatten(drafts);
+  }
+  for (const draft of drafts) applyOverrides(draft, options);
+  resolveCollisions(drafts);
+
+  const names = drafts.map((draft): PlannedName => {
+    const resourcePath = draftResourceIdents(draft);
+    const method = draftMethodIdent(draft);
+    const resourceWords = draft.resource;
+    return Object.freeze({
+      key: draft.key,
+      operationId: draft.op.id,
+      httpMethod: draft.op.method.toUpperCase(),
+      path: draft.op.path,
+      role: draft.role,
+      resourcePath: Object.freeze([...resourcePath]),
+      resource: flatIdent(resourcePath),
+      method,
+      name: dotted(resourcePath, method),
+      rules: Object.freeze({ resource: draft.resourceRule, method: draft.methodRule, adjusted: Object.freeze([...draft.adjusted]) }),
+      why: Object.freeze([...draft.why]),
+      alternatives: Object.freeze(dedupeAlternatives(draft.alternatives, dotted(resourcePath, method))),
+      fallbacks: Object.freeze(fallbacksFor(draft)),
+      surfaces: Object.freeze({
+        ts: dotted(resourcePath, tsMemberIdent(method)),
+        python: [...resourceWords.map((segment) => pyMember(segment)), pyMember(draft.method)].join("."),
+        go: [...resourceWords.map((segment) => goExported(segment)), goExported(draft.method)].join("."),
+        cli: [...resourceWords.map((segment) => kebab(segment)), kebab(draft.method)].join(" "),
+        mcp: snake([...resourceWords.flat(), ...draft.method]),
+      }),
+    });
+  });
+
+  const nodes = new Map<string, NameNode>();
+  const childSets = new Map<string, Set<string>>();
+  const withOps = new Set(names.map((name) => name.resourcePath.join(".")));
+  for (const name of names) {
+    for (let depth = 1; depth <= name.resourcePath.length; depth += 1) {
+      const path = name.resourcePath.slice(0, depth);
+      const id = flatIdent(path);
+      if (!nodes.has(id)) {
+        nodes.set(id, { path, resource: id, segment: path.at(-1)!, hasOperations: withOps.has(path.join(".")), children: [] });
+      }
+      if (depth > 1) {
+        const parent = flatIdent(name.resourcePath.slice(0, depth - 1));
+        childSets.set(parent, (childSets.get(parent) ?? new Set()).add(id));
+      }
+    }
+  }
+  for (const [id, set] of childSets.entries()) {
+    const node = nodes.get(id);
+    if (node) nodes.set(id, { ...node, children: [...set] });
+  }
+  return Object.freeze({
+    names: Object.freeze(names),
+    byKey: new Map(names.map((name) => [name.key, name])),
+    nodes,
+    style: Object.freeze({ ids: style.separator ? "scoped" : "plain", authority: style.authority, nesting, maxDepth }),
+  });
+}
+
+function dedupeAlternatives(alternatives: NameAlternative[], chosen: string): NameAlternative[] {
+  const seen = new Set<string>([chosen]);
+  const out: NameAlternative[] = [];
+  for (const alternative of alternatives) {
+    if (seen.has(alternative.name)) continue;
+    seen.add(alternative.name);
+    out.push(Object.freeze({ ...alternative }));
+  }
+  return out;
+}
+
