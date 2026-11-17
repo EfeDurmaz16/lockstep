@@ -231,10 +231,12 @@ function moduleAll(module: string, codes: string[], sharedNames: Set<string> | u
   const names: string[] = [];
   for (const code of codes) {
     for (const name of topLevelNames(code)) {
-      if (name.startsWith("__") || names.includes(name)) continue;
-      if (libraryModule || !name.startsWith("_") || sharedNames?.has(name)) names.push(name);
+      if (names.includes(name)) continue;
+      // A dunder (`__version__`) is listed only when another module imports it.
+      if (name.startsWith("__") ? sharedNames?.has(name) : libraryModule || !name.startsWith("_") || sharedNames?.has(name)) names.push(name);
     }
   }
+  if (!names.length) return undefined;
   return `__all__ = [\n${names.map((name) => `    ${JSON.stringify(name)},`).join("\n")}\n]`;
 }
 

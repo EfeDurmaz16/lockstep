@@ -93,6 +93,9 @@ describe("python package linker", () => {
     // A public module keeps its public names and adds only the private names others import.
     expect(linked.modules["resources/things.py"]).toContain('__all__ = [\n    "Things",\n    "_ThingsOperations",\n]');
     expect(linked.singleFile).not.toContain("__all__");
+    // A dunder is listed when another module imports it; a module with nothing to list gets none.
+    expect(harborFiles[`${pkg}/_version.py`]).toContain('__all__ = [\n    "__title__",\n    "__version__",\n]');
+    for (const [file, text] of Object.entries(harborFiles)) expect(text, file).not.toMatch(/__all__ = \[\s*\]/);
   });
 
   it("refuses two modules defining the same name, which the single file would silently merge", () => {
