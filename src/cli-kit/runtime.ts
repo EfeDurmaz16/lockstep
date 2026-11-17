@@ -525,12 +525,19 @@ function coerceValue(option: CliOption, raw: string | boolean, problems: string[
   if (typeof raw === "boolean") return raw;
   if (option.nullable && raw === "null") return null;
   switch (option.type) {
-    case "integer":
-      if (!/^-?\d+$/.test(raw.trim())) {
+    case "integer": {
+      const text = raw.trim();
+      if (!/^-?\d+$/.test(text)) {
         problems.push(label + " must be an integer, got " + JSON.stringify(raw));
         return undefined;
       }
-      return Number(raw);
+      if (Number.isSafeInteger(Number(text))) return Number(text);
+      // Past 2^53 a JS number is a different integer. A path, query, header, or cookie value is text
+      // on the wire, so it goes as typed; a JSON body cannot carry it exactly, so it is refused.
+      if (option.in !== "body") return text;
+      problems.push(label + " is too large to send exactly as a JSON number (limit 9007199254740991), got " + text);
+      return undefined;
+    }
     case "number": {
       const parsed = Number(raw);
       if (raw.trim() === "" || !Number.isFinite(parsed)) {
@@ -607,6 +614,13 @@ function buildInput(command: CliCommand, parsed: ParsedArgs, problems: string[])
     const raw = fromFlag ?? free.shift();
     if (raw === undefined) {
       problems.push("missing <" + option.flag + ">");
+      input.path.push(undefined);
+      continue;
+    }
+    // An empty id (an unset shell variable) would collapse the path: GET /customers/ is the list,
+    // DELETE /orgs//requests/7 is a different route. Refuse it before anything is sent.
+    if (typeof raw === "string" && raw.trim() === "") {
+      problems.push((fromFlag === undefined ? "<" + option.flag + ">" : "--" + option.flag) + " must not be empty");
       input.path.push(undefined);
       continue;
     }

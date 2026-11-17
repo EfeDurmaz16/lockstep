@@ -500,6 +500,32 @@ describe("path arguments", () => {
     expect(viaCheck.url).toBe(`http://127.0.0.1/orgs/${call?.cliArgs[2]}/requests/${call?.cliArgs[3]}`);
     expect(call?.pathArgs).toEqual([call?.cliArgs[3], call?.cliArgs[2]]);
   });
+
+  it("refuses an empty or blank id with exit 2 and sends nothing", async () => {
+    const listener = await countingServer();
+    try {
+      const vars = { HARBOR_BASE_URL: listener.url, HARBOR_API_KEY: "key_000000000000" };
+      for (const args of [["customers", "get", ""], ["customers", "get", "  "], ["customers", "get", "--id", ""]]) {
+        const result = await run(harbor, [...args, "--json"], vars);
+        expect(result.status, `${JSON.stringify(args)}: ${result.stderr}`).toBe(2);
+        expect(JSON.parse(result.stderr)).toMatchObject({ reason: "invalid_value" });
+        expect(result.stderr).toContain("must not be empty");
+      }
+      const blank = await run(orderBin, ["orgs", "delete-request", "acme", "", "--yes", "--json"], { PATH_ORDER_BASE_URL: listener.url });
+      expect(blank.status, blank.stderr).toBe(2);
+      expect(listener.count()).toBe(0);
+    } finally {
+      await listener.close();
+    }
+  });
+
+  it("never rounds an integer past 2^53: a path id goes as typed, a body value is refused", async () => {
+    const plan = JSON.parse((await run(orderBin, ["orgs", "get-counter", "acme", "9007199254740993", "--dry-run", "--json"])).stdout) as { url: string };
+    expect(plan.url).toBe("http://127.0.0.1/orgs/acme/counters/9007199254740993");
+    const body = await run(harbor, ["orders", "add-item", "order_1", "--sku", "s", "--quantity", "9007199254740993", "--dry-run", "--json"], env);
+    expect(body.status, body.stderr).toBe(2);
+    expect((JSON.parse(body.stderr) as { error: string }).error).toContain("--quantity is too large");
+  });
 });
 
 describe("single-file distribution", () => {
