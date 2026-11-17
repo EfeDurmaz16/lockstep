@@ -1,0 +1,293 @@
+// The fetch handler end to end: a signed delivery in, recorded-shape GitHub
+// REST calls out. GitHub is the fake in github-fake.ts, which checks the JWT
+// signature, token scope, and workflow inputs the way GitHub does.
+
+import { generateKeyPairSync } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { type DispatchEventV1 } from "../src/contract.js";
+import {
+  FIXTURE_TIME,
+  TEST_SECRET,
+  fixture,
+  getPath,
+  harness,
+  runCompletedPayload,
+  send,
+  setPath,
+  webhookRequest,
+} from "./helpers.js";
+
+function dispatchedEvent(inputs: Record<string, string>): DispatchEventV1 {
+  return JSON.parse(inputs.lockstep_event as string) as DispatchEventV1;
+}
+
+describe("signature gate", () => {
+  it("rejects a bad signature with 401 and makes no GitHub call", async () => {
+    const h = harness();
+    const result = await send(h, "push", fixture("push-spec"), { secret: "wrong-secret-wrong-secret-wrong" });
+    expect(result).toEqual({ status: 401, body: { status: "rejected", reason: "bad_signature" } });
+    expect(h.fake.requests).toEqual([]);
+    expect(h.logger.lines.at(-1)).toMatchObject({ level: "warn", reason: "signature_mismatch", event: "push" });
+  });
+
+  it("rejects a delivery with no signature header", async () => {
+    const h = harness();
+    expect((await send(h, "push", fixture("push-spec"), { signature: null })).status).toBe(401);
+    expect(h.fake.requests).toEqual([]);
+  });
+
+  it("rejects a body re-serialized after signing (the check is over raw bytes)", async () => {
+    const h = harness();
+    const payload = fixture("push-spec");
+    const request = await webhookRequest("push", payload, { rawBody: JSON.stringify(payload, null, 2) });
+    expect((await h.app.fetch(request)).status).toBe(401);
+  });
+});
+
+describe("spec push", () => {
+  it("dispatches each SDK and docs workflow to its own repo with scoped tokens and opens one check", async () => {
+    const h = harness();
+    const result = await send(h, "push", fixture("push-spec"));
+    expect(result.status).toBe(202);
+    expect(result.body).toMatchObject({ status: "dispatched", dispatchId: "push-4242-8d4e2c0f5b1a", retryable: false });
+
+    // Three runs, each in its own repository, each from the right workflow file and branch.
+    const runs = [...h.fake.runs.values()].map((run) => [run.repo, run.workflow, run.ref]);
+    expect(runs.sort()).toEqual([
+      ["acme/docs", "lockstep-docs.yml", "main"],
+      ["acme/sdk-python", "lockstep.yml", "main"],
+      ["acme/sdk-typescript", "lockstep.yml", "trunk"],
+    ]);
+    const tsRun = h.fake.runFor("acme/sdk-typescript");
+    expect(dispatchedEvent(tsRun.inputs)).toMatchObject({
+      v: 1,
+      trigger: "spec_push",
+      spec: { repo: "acme/api", sha: "8d4e2c0f5b1a3c7d9e2f4a6b8c0d1e3f5a7b9c1d", ref: "main", paths: ["openapi.yaml"] },
+      target: { repo: "acme/sdk-typescript", role: "sdk", workflow: "lockstep.yml" },
+    });
+
+    // Least privilege: every token names one repository and only the permission its call needs.
+    const mints = h.fake.requestsTo("POST", /access_tokens$/).map((request) => request.body);
+    expect(mints).toContainEqual({ repositories: ["api"], permissions: { checks: "write", metadata: "read" } });
+    expect(mints).toContainEqual({ repositories: ["sdk-typescript"], permissions: { actions: "write", metadata: "read" } });
+    for (const body of mints) expect((body?.repositories as string[]).length).toBe(1);
+    expect(mints.some((body) => "contents" in (body?.permissions as object))).toBe(false);
+
+    // One combined check on the spec commit, in progress until the runs finish.
+    expect([...h.fake.checkRuns.values()]).toEqual([
+      expect.objectContaining({
+        repo: "acme/api",
+        name: "Lockstep",
+        head_sha: "8d4e2c0f5b1a3c7d9e2f4a6b8c0d1e3f5a7b9c1d",
+        external_id: "push-4242-8d4e2c0f5b1a",
+        status: "in_progress",
+      }),
+    ]);
+    const check = [...h.fake.checkRuns.values()][0];
+    expect(check?.output.summary).toContain("acme/sdk-python");
+  });
+
+  it("turns the check green when every dispatched run succeeds, and red when one fails", async () => {
+    for (const [conclusions, expected] of [
+      [["success", "success", "success"], "success"],
+      [["success", "failure", "success"], "failure"],
+    ] as const) {
+      const h = harness();
+      await send(h, "push", fixture("push-spec"));
+      const runs = [...h.fake.runs.values()];
+      const writes: unknown[] = [];
+      for (const [index, run] of runs.entries()) {
+        h.fake.completeRun(run.id, conclusions[index] as string);
+        h.clock.now += 30;
+        const at = new Date(h.clock.now * 1000).toISOString();
+        const result = await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, at));
+        expect(result.status).toBe(202);
+        writes.push(result.body.written);
+      }
+      // Only the last completion writes the final state; earlier ones leave the check alone.
+      expect(writes).toEqual([false, false, true]);
+      const check = [...h.fake.checkRuns.values()][0];
+      expect(check).toMatchObject({ status: "completed", conclusion: expected });
+      expect(check?.output.title).toBe(expected === "success" ? "3 of 3 Lockstep workflows passed" : "Lockstep: failure");
+    }
+  });
+
+  it("reports a missing workflow on one repo without blocking the others", async () => {
+    const h = harness();
+    (h.fake.repos["acme/docs"] as { workflows: string[] }).workflows = [];
+    const result = await send(h, "push", fixture("push-spec"));
+    expect(result.status).toBe(202);
+    expect(result.body.targets).toContainEqual(expect.objectContaining({ repo: "acme/docs", outcome: "error" }));
+    expect(h.fake.runs.size).toBe(2);
+    const check = [...h.fake.checkRuns.values()][0];
+    expect(check?.output.summary).toContain("could not dispatch: 404 not found");
+    // A 404 will not fix itself, so the delivery stays claimed.
+    expect(result.body.retryable).toBe(false);
+  });
+
+  it("releases the delivery after a 5xx so a redelivery dispatches only what is missing", async () => {
+    const h = harness();
+    h.fake.failNext.set("POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches", 502);
+    const payload = fixture("push-spec");
+    const first = await send(h, "push", payload, { delivery: "aaaaaaaa-0000-4000-8000-000000000001" });
+    expect(first.body.retryable).toBe(true);
+    expect(h.fake.runs.size).toBe(2);
+
+    const again = await send(h, "push", payload, { delivery: "aaaaaaaa-0000-4000-8000-000000000001" });
+    expect(again.status).toBe(202);
+    expect([...h.fake.runs.values()].map((run) => run.repo).sort()).toEqual(["acme/docs", "acme/sdk-python", "acme/sdk-typescript"]);
+    expect(h.fake.checkRuns.size).toBe(1);
+  });
+
+  it("finishes the work in the background when given waitUntil", async () => {
+    const h = harness();
+    const pending: Promise<unknown>[] = [];
+    const response = await h.app.fetch(await webhookRequest("push", fixture("push-spec")), { waitUntil: (promise) => pending.push(promise) });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({
+      status: "accepted",
+      dispatchId: "push-4242-8d4e2c0f5b1a",
+      trigger: "spec_push",
+      targets: ["acme/sdk-typescript:lockstep.yml", "acme/sdk-python:lockstep.yml", "acme/docs:lockstep-docs.yml"],
+    });
+    await Promise.all(pending);
+    expect(h.fake.runs.size).toBe(3);
+  });
+});
+
+describe("replay protection", () => {
+  it("rejects the same delivery twice", async () => {
+    const h = harness();
+    const request = () => webhookRequest("push", fixture("push-spec"), { delivery: "bbbbbbbb-0000-4000-8000-000000000001" });
+    expect((await h.app.fetch(await request())).status).toBe(202);
+    const replay = await h.app.fetch(await request());
+    expect(replay.status).toBe(409);
+    expect(await replay.json()).toEqual({ status: "rejected", reason: "replay" });
+    expect(h.fake.runs.size).toBe(3);
+  });
+
+  it("rejects a captured body replayed under a fresh delivery id", async () => {
+    const h = harness();
+    expect((await send(h, "push", fixture("push-spec"))).status).toBe(202);
+    const replay = await send(h, "push", fixture("push-spec"));
+    expect(replay).toEqual({ status: 409, body: { status: "rejected", reason: "replay" } });
+    expect(h.fake.runs.size).toBe(3);
+  });
+
+  it("rejects a valid delivery whose signed timestamp is older than the window", async () => {
+    const h = harness();
+    h.clock.now = FIXTURE_TIME + 3 * 24 * 60 * 60 + 1;
+    expect(await send(h, "push", fixture("push-spec"))).toEqual({ status: 409, body: { status: "rejected", reason: "stale_event" } });
+    expect(h.fake.requests).toEqual([]);
+  });
+});
+
+describe("deny by default", () => {
+  it("denies a push from a repository the config does not name and makes no GitHub call", async () => {
+    const h = harness();
+    expect(await send(h, "push", fixture("push-unlisted-repo"))).toEqual({ status: 403, body: { status: "denied", reason: "unknown_repository" } });
+    expect(h.fake.requests).toEqual([]);
+    expect(h.logger.lines.at(-1)).toMatchObject({ level: "warn", msg: "denied", reason: "unknown_repository", repo: "acme/internal-tools", installation: 4242 });
+  });
+
+  it("denies an installation that is not configured", async () => {
+    const h = harness();
+    const payload = setPath(fixture("push-spec"), "installation.id", 777);
+    expect(await send(h, "push", payload)).toEqual({ status: 403, body: { status: "denied", reason: "unknown_installation" } });
+    expect(h.fake.requests).toEqual([]);
+  });
+
+  it("denies a fork pull request", async () => {
+    const h = harness();
+    expect((await send(h, "pull_request", fixture("pull-request-fork"))).body).toEqual({ status: "denied", reason: "fork_pull_request" });
+    expect(h.fake.requests).toEqual([]);
+  });
+
+  it("denies everything from an installation after the account uninstalls the App", async () => {
+    const h = harness();
+    expect((await send(h, "installation", fixture("installation-deleted"))).body).toEqual({ status: "recorded", action: "deleted" });
+    expect((await send(h, "push", fixture("push-spec"))).body).toEqual({ status: "denied", reason: "uninstalled" });
+    expect(h.fake.requests).toEqual([]);
+  });
+
+  it("refuses to dispatch when GitHub rejects the App JWT", async () => {
+    const other = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs1", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+    const h = harness({ privateKey: other.privateKey });
+    const result = await send(h, "push", fixture("push-spec"));
+    expect(h.fake.runs.size).toBe(0);
+    expect(result.body.targets).toEqual(expect.arrayContaining([expect.objectContaining({ outcome: "error", message: expect.stringContaining("401") })]));
+  });
+});
+
+describe("other events", () => {
+  it("dispatches the pull request workflow from the spec branch and checks the PR head", async () => {
+    const h = harness();
+    const result = await send(h, "pull_request", fixture("pull-request-synchronize"));
+    expect(result.status).toBe(202);
+    const run = h.fake.runFor("acme/api");
+    expect([run.workflow, run.ref]).toEqual(["lockstep-pr.yml", "main"]);
+    expect(dispatchedEvent(run.inputs).pull_request).toMatchObject({ number: 12, head_sha: "c0ffee0000000000000000000000000000000012" });
+    expect([...h.fake.checkRuns.values()][0]).toMatchObject({ repo: "acme/api", head_sha: "c0ffee0000000000000000000000000000000012" });
+  });
+
+  it("runs the fleet workflow for an SDK release without opening a check", async () => {
+    const h = harness();
+    expect((await send(h, "release", fixture("release-published"))).status).toBe(202);
+    const run = h.fake.runFor("acme/api");
+    expect(run.workflow).toBe("lockstep-fleet.yml");
+    expect(dispatchedEvent(run.inputs).release).toEqual({ repo: "acme/sdk-python", tag: "v2.4.0", id: 99001, prerelease: false });
+    expect(h.fake.checkRuns.size).toBe(0);
+  });
+
+  it("dispatches the fleet workflow once per cron tick", async () => {
+    const h = harness();
+    const tick = Date.parse("2026-11-17T06:00:00Z");
+    expect((await h.app.scheduled(tick)).map((outcome) => outcome.dispatchId)).toEqual(["schedule-4242-202611170600"]);
+    await h.app.scheduled(tick);
+    expect(h.fake.runs.size).toBe(1);
+    expect(dispatchedEvent(h.fake.runFor("acme/api").inputs)).toMatchObject({ trigger: "schedule", delivery_id: null });
+  });
+
+  it("answers the registration ping and ignores unrelated workflow runs", async () => {
+    const h = harness();
+    expect(await send(h, "ping", fixture("ping"))).toEqual({ status: 200, body: { status: "pong" } });
+    const unrelated = await send(h, "workflow_run", setPath(fixture("workflow-run-completed"), "workflow_run.event", "push"));
+    expect(unrelated.status).toBe(200);
+    const notOurs = await send(h, "workflow_run", fixture("workflow-run-completed"));
+    expect(notOurs.body).toMatchObject({ status: "not_ours" });
+  });
+
+  it("refuses wrong paths, methods, media types, and oversized bodies", async () => {
+    const h = harness({ settings: { maxBodyBytes: 2048 } });
+    expect((await h.app.fetch(new Request("https://bot.test/other", { method: "POST" }))).status).toBe(404);
+    expect((await h.app.fetch(new Request("https://bot.test/webhook"))).status).toBe(405);
+    expect((await h.app.fetch(new Request("https://bot.test/healthz"))).status).toBe(200);
+    const form = await webhookRequest("push", fixture("push-spec"));
+    const headers = new Headers(form.headers);
+    headers.set("content-type", "application/x-www-form-urlencoded");
+    expect((await h.app.fetch(new Request(form.url, { method: "POST", headers, body: await form.text() }))).status).toBe(415);
+    expect((await send(h, "push", fixture("push-spec"))).status).toBe(413);
+  });
+});
+
+describe("logs", () => {
+  it("never contain the webhook secret, a signature, a token, the private key, or payload content", async () => {
+    const h = harness();
+    await send(h, "push", fixture("push-spec"), { secret: "wrong-secret-wrong-secret-wrong" });
+    await send(h, "push", fixture("push-spec"));
+    for (const run of h.fake.runs.values()) {
+      h.fake.completeRun(run.id, "success");
+      h.clock.now += 10;
+      await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()));
+    }
+    await send(h, "push", fixture("push-unlisted-repo"));
+    const text = h.logger.text();
+    expect(text.length).toBeGreaterThan(0);
+    expect(text).not.toContain(TEST_SECRET);
+    expect(text).not.toContain("sha256=");
+    expect(text).not.toContain("ghs_fake");
+    expect(text).not.toContain("PRIVATE KEY");
+    expect(text).not.toContain(getPath(fixture("push-spec"), "head_commit.message") as string);
+    expect(text).not.toContain("dev@acme.example");
+  });
+});
