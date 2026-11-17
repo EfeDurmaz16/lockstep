@@ -8,6 +8,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WirekitError } from "../protocol.js";
 import type { LoadSpec, WorkerTarget } from "../worker.js";
+import { pythonHost } from "./python.js";
 
 export interface HostProgram {
   command: string;
@@ -47,6 +48,9 @@ export async function hostFor(target: WorkerTarget, spec: LoadSpec, scratch: str
   switch (target) {
     case "ts":
       return nodeHost("ts", scratch);
+    case "python":
+    case "python-async":
+      return pythonHost(spec, scratch);
     default:
       throw new WirekitError("start-failed", `no wirekit host for target ${target}`);
   }

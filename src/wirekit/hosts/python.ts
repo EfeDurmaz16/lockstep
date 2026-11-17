@@ -1,0 +1,547 @@
+/**
+ * Python host: one process for the sync and the async client, async calls on one event
+ * loop kept for the life of the process. The source is a string constant written to
+ * scratch at spawn (the repo already ships Python this way, src/py-wire.ts); the
+ * interpreter comes from src/python-floor.ts (uv with the floor version and the runtime
+ * dependencies a Lockstep kit imports).
+ *
+ * Arguments are keywords only, taken from the binding's KwField lists. A path, query,
+ * header, cookie or body key the binding has no keyword for is a host failure, never
+ * dropped in silence. Python 3.9 syntax.
+ */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { commandOnPath, isolatedPythonEnv, pythonArgv } from "../../python-floor.js";
+import { WirekitError } from "../protocol.js";
+import type { HostProgram } from "./index.js";
+
+export const PYTHON_HOST_FILE = "wirekit_host.py";
+
+export const PYTHON_HOST_SOURCE = String.raw`# wirekit Python host. Speaks the NDJSON protocol on stdin and stdout.
+import asyncio
+import base64
+import collections.abc
+import dataclasses
+import datetime
+import decimal
+import enum
+import importlib
+import importlib.util
+import inspect
+import json
+import os
+import platform
+import sys
+import time
+import uuid
+
+_PROTO = sys.__stdout__
+# print() from SDK code goes to stderr; only a raw write to fd 1 can reach the protocol stream.
+sys.stdout = sys.stderr
+try:
+    sys.stdin.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+MAX_ITEMS = 10000
+_START_ENV = dict(os.environ)
+_LOOP = asyncio.new_event_loop()
+asyncio.set_event_loop(_LOOP)
+_STATE = {"loaded": False, "client": None, "aclient": None, "adapter": None, "bindings": {}, "missing": set(), "loads": 0}
+
+
+class HostArgError(Exception):
+    pass
+
+
+def send(message):
+    _PROTO.write(json.dumps(message, separators=(",", ":")) + "\n")
+    _PROTO.flush()
+
+
+def reply(id_, type_, **fields):
+    message = {"v": 1, "id": id_, "type": type_}
+    message.update(fields)
+    send(message)
+
+
+def safe_attr(value, name):
+    try:
+        return getattr(value, name, None)
+    except Exception:
+        return None
+
+
+def _is_pydantic_iter(value):
+    pydantic = sys.modules.get("pydantic")
+    base = getattr(pydantic, "BaseModel", None) if pydantic else None
+    return base is not None and getattr(type(value), "__iter__", None) is getattr(base, "__iter__", None)
+
+
+def jsonable(value, depth=0):
+    if depth > 64:
+        return "[too deep]"
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if value == value and value not in (float("inf"), float("-inf")) else str(value)
+    if isinstance(value, enum.Enum):
+        return jsonable(value.value, depth + 1)
+    if isinstance(value, (bytes, bytearray)):
+        return {"base64": base64.b64encode(bytes(value)).decode("ascii")}
+    if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
+        return value.isoformat()
+    if isinstance(value, (decimal.Decimal, uuid.UUID)):
+        return str(value)
+    if isinstance(value, collections.abc.Mapping):
+        return {str(k): jsonable(v, depth + 1) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [jsonable(v, depth + 1) for v in value]
+    dump = safe_attr(value, "model_dump")
+    if callable(dump):
+        try:
+            return jsonable(dump(mode="json"), depth + 1)
+        except TypeError:
+            return jsonable(dump(), depth + 1)
+    to_dict = safe_attr(value, "to_dict")
+    if callable(to_dict):
+        return jsonable(to_dict(), depth + 1)
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return jsonable(dataclasses.asdict(value), depth + 1)
+    if hasattr(value, "__dict__"):
+        return {k: jsonable(v, depth + 1) for k, v in vars(value).items() if not k.startswith("_")}
+    return str(value)
+
+
+def typed_error(error, is_sdk):
+    out = {"className": type(error).__name__, "isSdkError": is_sdk, "message": str(error) or type(error).__name__}
+    status = safe_attr(error, "status_code")
+    if not isinstance(status, int) or isinstance(status, bool):
+        status = safe_attr(error, "status")
+    if isinstance(status, int) and not isinstance(status, bool):
+        out["status"] = status
+    code = safe_attr(error, "code")
+    if isinstance(code, str):
+        out["code"] = code
+    request_id = safe_attr(error, "request_id")
+    if isinstance(request_id, str):
+        out["requestId"] = request_id
+    retryable = safe_attr(error, "retryable")
+    if isinstance(retryable, bool):
+        out["retryable"] = retryable
+    body = safe_attr(error, "body")
+    if body is not None:
+        try:
+            if isinstance(body, (bytes, bytearray)):
+                raw = bytes(body)
+            elif isinstance(body, str):
+                raw = body.encode("utf-8")
+            else:
+                raw = json.dumps(jsonable(body)).encode("utf-8")
+            out["bodyBase64"] = base64.b64encode(raw).decode("ascii")
+        except Exception:
+            pass
+    return out
+
+
+def host_failure(message, class_name="HostError"):
+    return {"kind": "error", "error": {"className": class_name, "isSdkError": False, "message": message}}
+
+
+def apply_env(env):
+    for key in list(os.environ.keys()):
+        if key not in _START_ENV:
+            del os.environ[key]
+    for key, value in _START_ENV.items():
+        os.environ[key] = value
+    for key, value in (env or {}).items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+
+def purge(name):
+    for key in list(sys.modules):
+        if key == name or key.startswith(name + "."):
+            del sys.modules[key]
+
+
+def infer_module(entry):
+    packages = sorted(name for name in os.listdir(entry) if os.path.isfile(os.path.join(entry, name, "__init__.py")))
+    if len(packages) != 1:
+        raise ValueError("set client.module: the import root holds " + (", ".join(packages) or "no packages"))
+    return packages[0]
+
+
+def own_classes(module):
+    prefix = module.__name__
+    out = []
+    for name, value in vars(module).items():
+        if isinstance(value, type) and (getattr(value, "__module__", "") == prefix or getattr(value, "__module__", "").startswith(prefix + ".")):
+            out.append(value)
+    return out
+
+
+def pick_class(module, name):
+    if name:
+        found = getattr(module, name, None)
+        if not isinstance(found, type):
+            raise ValueError("module " + module.__name__ + " has no class " + name)
+        return found
+    candidates = [c for c in own_classes(module) if c.__name__.endswith("Client") and not c.__name__.startswith("Async")]
+    if not candidates:
+        raise ValueError("module " + module.__name__ + " exports no class ending in Client; set client.export")
+    return candidates[0]
+
+
+def pick_async_class(module, name, sync_class):
+    if name:
+        found = getattr(module, name, None)
+        if not isinstance(found, type):
+            raise ValueError("module " + module.__name__ + " has no class " + name)
+        return found
+    found = getattr(module, "Async" + sync_class.__name__, None)
+    return found if isinstance(found, type) else None
+
+
+def run(awaitable):
+    return _LOOP.run_until_complete(awaitable)
+
+
+def close_clients():
+    for key in ("client", "aclient"):
+        client = _STATE.get(key)
+        _STATE[key] = None
+        if client is None:
+            continue
+        try:
+            closer = safe_attr(client, "aclose") or safe_attr(client, "close")
+            if callable(closer):
+                result = closer()
+                if inspect.isawaitable(result):
+                    run(result)
+        except Exception:
+            pass
+
+
+def walk(root, path):
+    current = root
+    for part in path:
+        if current is None:
+            return None
+        current = safe_attr(current, part)
+    return current if callable(current) else None
+
+
+def load(message):
+    close_clients()
+    apply_env(message.get("env"))
+    entry = message["entry"]
+    if entry not in sys.path:
+        sys.path.insert(0, entry)
+    spec = message.get("client") or {}
+    module_name = spec.get("module") or infer_module(entry)
+    purge(module_name)
+    importlib.invalidate_caches()
+    module = importlib.import_module(module_name)
+    _STATE["loads"] += 1
+    adapter = None
+    if message.get("adapter"):
+        adapter_spec = importlib.util.spec_from_file_location("wirekit_adapter_%d" % _STATE["loads"], message["adapter"])
+        if adapter_spec is None or adapter_spec.loader is None:
+            raise ImportError("cannot load adapter " + message["adapter"])
+        adapter = importlib.util.module_from_spec(adapter_spec)
+        adapter_spec.loader.exec_module(adapter)
+    options = dict(spec.get("options") or {})
+    options.pop("pythonFloor", None)
+    credentials = message.get("credentials") or {}
+    base_url = message["baseUrl"]
+    if adapter is not None and callable(safe_attr(adapter, "construct")):
+        client = adapter.construct(module, base_url, credentials, options)
+        aconstruct = safe_attr(adapter, "aconstruct")
+        aclient = run(aconstruct(module, base_url, credentials, options)) if callable(aconstruct) else None
+    else:
+        sync_class = pick_class(module, spec.get("export"))
+        client = sync_class(base_url=base_url, **credentials, **options)
+        async_class = pick_async_class(module, spec.get("asyncExport"), sync_class)
+        aclient = None
+        if async_class is not None:
+            async def make():
+                return async_class(base_url=base_url, **credentials, **options)
+            aclient = run(make())
+    bindings = message.get("bindings") or {}
+    missing = set()
+    for key, binding in bindings.items():
+        kind = binding.get("kind")
+        if kind == "python":
+            if walk(client, binding.get("path") or []) is None:
+                missing.add(key)
+        elif kind == "adapter":
+            if adapter is None or not callable(safe_attr(adapter, "invoke")):
+                missing.add(key)
+        else:
+            missing.add(key)
+    _STATE.update({"loaded": True, "client": client, "aclient": aclient, "adapter": adapter, "bindings": bindings, "missing": missing})
+    return {"operations": len(bindings) - len(missing), "missing": sorted(missing)}
+
+
+def bind_group(out, fields, values, group, lower=False):
+    names = {}
+    for field in fields:
+        names[field["wire"].lower() if lower else field["wire"]] = field["name"]
+    for key, value in (values or {}).items():
+        lookup = key.lower() if lower else key
+        if lookup not in names:
+            raise HostArgError(group + " parameter " + key + " has no keyword in the binding")
+        out[names[lookup]] = value
+
+
+def build_kwargs(binding, args, pager=None):
+    kwargs = binding.get("kwargs") or {}
+    out = {}
+    bind_group(out, kwargs.get("path") or [], args.get("path"), "path")
+    if pager is not None and pager.get("queryArg"):
+        if args.get("query"):
+            out[pager["queryArg"]] = dict(args["query"])
+    else:
+        bind_group(out, kwargs.get("query") or [], args.get("query"), "query")
+    bind_group(out, kwargs.get("headers") or [], args.get("headers"), "header", lower=True)
+    bind_group(out, kwargs.get("cookies") or [], args.get("cookies"), "cookie")
+    body_plan = kwargs.get("body")
+    if "body" in args:
+        body = args["body"]
+        if body_plan is None:
+            raise HostArgError("the call has a body and the binding names no body keyword")
+        if body_plan.get("mode") == "fields":
+            if not isinstance(body, dict):
+                raise HostArgError("a fields body binding needs a JSON object body")
+            bind_group(out, body_plan.get("fields") or [], body, "body")
+        else:
+            out[body_plan["name"]] = body
+    return out
+
+
+def option_kwargs(fn, options):
+    wanted = {}
+    if "idempotencyKey" in options:
+        wanted["idempotency_key"] = options["idempotencyKey"]
+    if "maxRetries" in options:
+        wanted["max_retries"] = options["maxRetries"]
+    if "timeoutMs" in options:
+        wanted["timeout"] = options["timeoutMs"] / 1000.0
+    if "headers" in options:
+        wanted["extra_headers"] = options["headers"]
+    if not wanted:
+        return {}
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return wanted
+    open_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    for name in wanted:
+        if name not in params and not open_kwargs:
+            raise HostArgError("the method takes no " + name + " keyword")
+    return wanted
+
+
+async def acollect(iterator, cap):
+    items = []
+    try:
+        async for item in iterator:
+            items.append(jsonable(item))
+            if len(items) >= cap:
+                break
+    finally:
+        closer = safe_attr(iterator, "aclose")
+        if callable(closer):
+            try:
+                await closer()
+            except Exception:
+                pass
+    return items
+
+
+def collect(produced, limit):
+    cap = min(limit if limit is not None else MAX_ITEMS, MAX_ITEMS)
+    value = produced
+    if inspect.isawaitable(value) and not hasattr(value, "__aiter__"):
+        value = run(value)
+    if hasattr(value, "__aiter__"):
+        return run(acollect(value, cap)) if cap > 0 else []
+    if value is None or isinstance(value, (str, bytes, bytearray, collections.abc.Mapping)) or _is_pydantic_iter(value):
+        return None
+    if not hasattr(value, "__iter__"):
+        return None
+    items = []
+    if cap > 0:
+        for item in value:
+            items.append(jsonable(item))
+            if len(items) >= cap:
+                break
+    closer = safe_attr(value, "close")
+    if inspect.isgenerator(value) and callable(closer):
+        closer()
+    return items
+
+
+def raw_value(result):
+    response = safe_attr(result, "response") or safe_attr(result, "http_response") or result
+    status = safe_attr(response, "status_code")
+    headers = safe_attr(response, "headers")
+    text = safe_attr(response, "text")
+    return {
+        "status": status if isinstance(status, int) else None,
+        "headers": [[str(k), str(v)] for k, v in (headers.items() if headers is not None else [])],
+        "body": text if isinstance(text, str) else None,
+    }
+
+
+def call(message):
+    key = message["opKey"]
+    binding = _STATE["bindings"].get(key)
+    if binding is None or key in _STATE["missing"]:
+        return None, ("unknown-op", "no resolved binding for " + key)
+    mode = message["mode"]
+    variant = message.get("variant") or "sync"
+    args = message["args"]
+    options = message.get("options") or {}
+    limit = message.get("limit")
+    target = _STATE["aclient"] if variant == "async" else _STATE["client"]
+    if target is None:
+        return host_failure("no " + variant + " client was constructed"), None
+    adapter = _STATE["adapter"]
+    if binding.get("kind") == "adapter":
+        name = "ainvoke" if variant == "async" else "invoke"
+        fn = safe_attr(adapter, name)
+        if not callable(fn):
+            return host_failure("the adapter has no " + name + "()"), None
+        try:
+            produced = fn(target, key, args, mode, limit, options)
+        except Exception as error:
+            return {"kind": "error", "error": typed_error(error, True)}, None
+    else:
+        pager = binding.get("pager") if mode == "iterate" else None
+        if mode == "raw":
+            path = binding.get("asyncPath") if variant == "async" and binding.get("asyncPath") else binding["path"]
+            fn = walk(target, ["with_raw_response"] + list(path)) or walk(target, list(path[:-1]) + ["with_raw_response", path[-1]])
+            if fn is None:
+                return None, ("unsupported-mode", "no with_raw_response form for " + ".".join(path))
+        elif pager is not None:
+            path = pager.get("asyncPath") if variant == "async" and pager.get("asyncPath") else pager["path"]
+            fn = walk(target, path)
+            if fn is None:
+                return host_failure("pager " + ".".join(path) + " does not resolve"), None
+        else:
+            path = binding.get("asyncPath") if variant == "async" and binding.get("asyncPath") else binding["path"]
+            fn = walk(target, path)
+            if fn is None:
+                return host_failure(".".join(path) + " does not resolve on the " + variant + " client"), None
+        try:
+            kwargs = build_kwargs(binding, args, pager)
+            kwargs.update(option_kwargs(fn, options))
+        except HostArgError as error:
+            return host_failure(str(error), "HostArgError"), None
+        try:
+            produced = fn(**kwargs)
+        except Exception as error:
+            return {"kind": "error", "error": typed_error(error, True)}, None
+    try:
+        if mode == "call":
+            value = run(produced) if inspect.isawaitable(produced) else produced
+            return {"kind": "value", "value": jsonable(value)}, None
+        if mode == "raw":
+            value = run(produced) if inspect.isawaitable(produced) else produced
+            return {"kind": "value", "value": raw_value(value)}, None
+        items = collect(produced, limit)
+        if items is None:
+            return host_failure("the call returned nothing iterable", "NotIterable"), None
+        if mode == "stream":
+            return {"kind": "value", "value": None, "chunks": items}, None
+        return {"kind": "value", "value": None, "items": items}, None
+    except Exception as error:
+        return {"kind": "error", "error": typed_error(error, True)}, None
+
+
+def handle(line):
+    try:
+        message = json.loads(line)
+    except ValueError:
+        reply(-1, "error", code="bad-message", message="not JSON")
+        return True
+    if not isinstance(message, dict) or message.get("v") != 1 or not isinstance(message.get("id"), int):
+        reply(message.get("id", -1) if isinstance(message, dict) and isinstance(message.get("id"), int) else -1, "error", code="bad-message", message="not a v1 message with an integer id")
+        return True
+    id_ = message["id"]
+    kind = message.get("type")
+    if kind == "hello":
+        runtime = platform.python_implementation().lower() + " " + platform.python_version()
+        reply(id_, "ready", language="python", runtime=runtime, host="wirekit-python/1", modes=["call", "iterate", "stream", "raw"])
+        return True
+    if kind == "load":
+        try:
+            result = load(message)
+        except BaseException as error:
+            if isinstance(error, KeyboardInterrupt):
+                raise
+            _STATE["loaded"] = False
+            reply(id_, "error", code="load-failed", message=type(error).__name__ + ": " + str(error))
+            return True
+        reply(id_, "loaded", operations=result["operations"], missing=result["missing"])
+        return True
+    if kind == "call":
+        if not _STATE["loaded"]:
+            reply(id_, "error", code="not-loaded", message="call before a successful load")
+            return True
+        started = time.perf_counter()
+        try:
+            outcome, problem = call(message)
+        except BaseException as error:
+            if isinstance(error, KeyboardInterrupt):
+                raise
+            outcome, problem = host_failure("host failed: " + type(error).__name__ + ": " + str(error)), None
+        if problem is not None:
+            reply(id_, "error", code=problem[0], message=problem[1])
+            return True
+        reply(id_, "result", callId=message.get("callId"), outcome=outcome, ms=int(round((time.perf_counter() - started) * 1000)))
+        return True
+    if kind == "close":
+        close_clients()
+        reply(id_, "closed")
+        return False
+    reply(id_, "error", code="bad-message", message="unknown request type " + str(kind))
+    return True
+
+
+def main():
+    while True:
+        line = sys.stdin.readline()
+        if not line:
+            break
+        if not line.strip():
+            continue
+        if not handle(line):
+            break
+    close_clients()
+
+
+main()
+`;
+
+/** The uv launcher for the host, with the floor taken from client.options.pythonFloor (default 3.9). */
+export function pythonHost(spec: { client?: { options?: Record<string, unknown> } }, scratch: string): HostProgram {
+  const floor = typeof spec.client?.options?.pythonFloor === "string" ? spec.client.options.pythonFloor : undefined;
+  const env = isolatedPythonEnv();
+  if (!commandOnPath("uv", env.PATH)) throw new WirekitError("toolchain-missing", "toolchain-missing: uv (Lockstep runs Python through uv; it is not on PATH)");
+  const file = join(scratch, PYTHON_HOST_FILE);
+  const { command, args } = pythonArgv(floor, true);
+  return {
+    command,
+    args: [...args, file],
+    cwd: scratch,
+    env,
+    prepare: async () => {
+      writeFileSync(file, PYTHON_HOST_SOURCE);
+    },
+  };
+}
