@@ -1002,6 +1002,8 @@ package ${ctx.pkg}
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 )
 
 // Nullable is a field that can be absent, JSON null, or a value. The zero
@@ -1064,11 +1066,22 @@ func (n *Nullable[T]) UnmarshalJSON(data []byte) error {
 func Ptr[T any](value T) *T { return &value }
 
 // decodeJSON decodes with UseNumber, so a free-form number keeps every digit.
+// It refuses anything after the first JSON value: a text body that starts
+// with a number ("2026-11-17T00:00:00Z step 1 ok") must be an error, never a
+// silent 2026.
 func decodeJSON(data []byte, out any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
-	return dec.Decode(out)
+	if err := dec.Decode(out); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errTrailingData
+	}
+	return nil
 }
+
+var errTrailingData = errors.New("unexpected data after the JSON value")
 
 // unmarshalObject decodes data into dst and returns the members dst does not
 // declare, so a field the API added after this SDK was generated survives a

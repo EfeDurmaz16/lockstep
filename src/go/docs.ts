@@ -580,6 +580,16 @@ func TestUnknownMembersSurviveARoundTrip(t *testing.T) {
 		t.Fatalf("round trip = %s, want %s", out, in)
 	}
 }
+
+func TestATextBodyIsNotDecodedAsItsLeadingNumber(t *testing.T) {
+	var out json.RawMessage
+	if err := decodeJSON([]byte(${goString("2026-11-17T00:00:00Z step 1 ok\n")}), &out); err == nil {
+		t.Fatalf("decoded %s from a text body", out)
+	}
+	if err := decodeJSON([]byte(${goString(' {"ok":true}\n')}), &out); err != nil {
+		t.Fatalf("JSON with surrounding space: %v", err)
+	}
+}
 ${credential}${pager}`;
 }
 
