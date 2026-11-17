@@ -2594,8 +2594,12 @@ function tsResponseKind(op: Operation): "json" | "sse" | "binary" | "text" {
   return "binary";
 }
 
+/**
+ * One event of the stream. Read from the `text/event-stream` schema, never from
+ * `success`: on an operation that also answers JSON, `success` is the JSON body.
+ */
 function tsSseItemType(op: Operation, typeAliases: Map<string, string>): string {
-  return tsType(op.success, typeAliases);
+  return op.streamEvent ? tsType(op.streamEvent, typeAliases) : "unknown";
 }
 
 function stripTsModuleMarks(marked: string): string {

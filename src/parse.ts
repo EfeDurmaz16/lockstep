@@ -478,6 +478,23 @@ function successFromResponses(
   return bodylessFallback ?? { schema: { kind: "any" }, status: 200 };
 }
 
+/**
+ * The schema of one event of the operation's event stream. Success entries are read
+ * first, in the order successFromResponses reads them, then any other entry.
+ */
+function sseEventSchema(doc: Json, responses: unknown): Schema | undefined {
+  if (!isRecord(responses)) return undefined;
+  const successCodes = successResponseCodes(responses);
+  const order = [...successCodes, ...(successCodes.length ? [] : ["default"]), ...Object.keys(responses)];
+  for (const code of new Set(order)) {
+    const entry = responses[code];
+    if (!isRecord(entry) || !isRecord(entry.content)) continue;
+    const sse = entry.content["text/event-stream"];
+    if (isRecord(sse) && sse.schema) return schemaFromOpenApi(doc, sse.schema);
+  }
+  return undefined;
+}
+
 function responsesHaveSse(responses: unknown): boolean {
   if (!isRecord(responses)) return false;
   for (const entry of Object.values(responses)) {
@@ -805,6 +822,7 @@ export function parseOpenApi(
     errorStatuses: number[];
     errorBodies?: Record<string, Schema>;
     stream: boolean;
+    streamEvent?: Schema;
     authRequirements: AuthRequirement[];
   }> = [];
 
@@ -943,6 +961,7 @@ export function parseOpenApi(
         errorStatuses: errorStatusesFrom(op.responses),
         errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
+        streamEvent: responsesHaveSse(op.responses) ? sseEventSchema(doc, op.responses) : undefined,
         authRequirements,
       });
     }
@@ -1006,6 +1025,7 @@ export function parseOpenApi(
       errorStatuses: item.errorStatuses,
       errorBodies: item.errorBodies,
       stream: item.stream || undefined,
+      ...(item.streamEvent ? { streamEvent: item.streamEvent } : {}),
       authRequirements: item.authRequirements,
     });
     grouped.set(resName, resource);

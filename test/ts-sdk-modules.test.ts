@@ -457,3 +457,66 @@ describe("what the spec does not make the caller pass or read", () => {
     expect(text).toMatch(/\(id: string, opts\?: RequestOptions\): APIPromise<void> \{\n[^\n]*method: "PUT"/);
   });
 });
+
+describe("a stream event is typed from the event-stream schema", () => {
+  // The OpenAI shape: one 200 carries a JSON body and an event stream, each with its own schema.
+  const spec = JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Chat API", version: "1.0.0" },
+    servers: [{ url: "https://api.chat.test" }],
+    components: {
+      schemas: {
+        Completion: { type: "object", required: ["id", "choices"], properties: { id: { type: "string" }, choices: { type: "array", items: { type: "object", properties: { message: { type: "object", properties: { content: { type: "string" } } } } } } } },
+        Chunk: { type: "object", required: ["id"], properties: { id: { type: "string" }, delta: { type: "string" } } },
+      },
+    },
+    paths: {
+      "/v1/chat": {
+        post: {
+          operationId: "createChat",
+          tags: ["chat"],
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { prompt: { type: "string" } } } } } },
+          responses: {
+            "200": {
+              description: "ok",
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/Completion" } },
+                "text/event-stream": { schema: { $ref: "#/components/schemas/Chunk" } },
+              },
+            },
+          },
+        },
+      },
+      "/v1/logs": {
+        post: {
+          operationId: "tailLogs",
+          tags: ["logs"],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Completion" } }, "text/event-stream": {} } } },
+        },
+      },
+    },
+  });
+  const ir = parseOpenApi("chat.json", spec);
+  const out = generateSurfaces(ir).files;
+
+  it("carries the event schema apart from the JSON success schema", () => {
+    const ops = new Map(ir.resources.flatMap((resource) => resource.operations).map((op) => [op.id, op]));
+    expect(ops.get("createChat")?.success).toMatchObject({ name: "Completion" });
+    expect(ops.get("createChat")?.streamEvent).toMatchObject({ name: "Chunk" });
+    expect(ops.get("tailLogs")?.streamEvent).toBeUndefined();
+  });
+
+  it("types the events with the stream schema, never with the JSON body", () => {
+    const chat = out["sdk/resources/chat.ts"] ?? "";
+    expect(chat).toMatch(/create\(body: [^)]*\): APIPromise<Array<Chunk>> \{/);
+    expect(chat).toMatch(/stream\(body: [^)]*\): Promise<SSEStream<Chunk>> \{/);
+    expect(chat).toMatch(/iterate\(body: [^)]*\): AsyncIterable<Chunk> \{/);
+    expect(chat).not.toContain("SSEStream<Completion>");
+  });
+
+  it("types the events unknown when the stream declares no schema", () => {
+    const logs = out["sdk/resources/logs.ts"] ?? "";
+    expect(logs).toMatch(/stream\(opts\?: RequestOptions\): Promise<SSEStream<unknown>> \{/);
+    expect(logs).not.toContain("SSEStream<Completion>");
+  });
+});

@@ -155,6 +155,13 @@ export interface Operation {
   errorBodies?: Record<string, Schema>;
   pagination?: Pagination;
   stream?: boolean;
+  /**
+   * The schema of one event when a success response declares `text/event-stream` with a
+   * schema. Kept apart from `success`: an operation that answers JSON or a stream (OpenAI
+   * chat) has one schema for the JSON body and another for each event. Absent when the
+   * stream declares no schema, so a typed client says `unknown` instead of guessing.
+   */
+  streamEvent?: Schema;
   graphql?: GraphqlTransport;
   /**
    * Effective security alternatives after applying OpenAPI operation override

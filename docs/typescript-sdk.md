@@ -75,7 +75,7 @@ publish:
 | `application/json` with an empty schema | `APIPromise<unknown>`. The spec promises JSON and says nothing about its shape |
 | `audio/*`, `image/*`, `application/octet-stream` and other non-text media | `APIPromise<Response>`, bytes untouched |
 | `text/*` | `APIPromise<string>` |
-| `text/event-stream` | `APIPromise<Array<Event>>`, plus `stream()` returning `SSEStream<Event>` and `iterate()` |
+| `text/event-stream` | `APIPromise<Array<Event>>`, plus `stream()` returning `SSEStream<Event>` and `iterate()`. `Event` is the `text/event-stream` schema, never the JSON body's schema when the same response declares both. With no event schema it is `unknown` |
 
 Every `APIPromise` has `withResponse()` (data, raw `Response`, request id) and `asResponse()`.
 
