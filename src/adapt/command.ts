@@ -1,6 +1,6 @@
 // `lockstep adapt`: map published SDKs to the spec by the routes they send, write runnable
 // adapters, and record the result in the project. src/cli.ts only parses flags and calls this.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { installPublished, installedPackageVersion, refuseRemotePackage } from "../adapt.js";
@@ -10,6 +10,7 @@ import { mapSurface } from "./map.js";
 import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkInstallDir, upsertClientEntry, writeAdapter, writeRegistryEntry, writeReport } from "./project.js";
 import { readJsSurface } from "./read-js.js";
 import { readPySurface } from "./read-py.js";
+import { prepareSandbox, SandboxRefusedError, sealSandbox } from "./sandbox.js";
 import { coverageOf, formatCoverageMarkdown, formatCoverageText } from "./report.js";
 import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
 import type { AdaptEcosystem, AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
@@ -135,6 +136,23 @@ function pythonPackageDir(target: string, pkg: string): string | undefined {
   return existsSync(join(target, want, "__init__.py")) ? join(target, want) : undefined;
 }
 
+/**
+ * Install the package into lockstep's own folder, or into a --sandbox the user named. A user
+ * folder is never wiped: see sandbox.ts. Returns the folder installed into.
+ */
+function installInto(target: AdaptTarget, projectRoot: string, sandboxFlag: string | undefined): string {
+  const ecosystem = target.language === "ts" ? "npm" : "pypi";
+  const sandbox = sandboxFlag ? resolve(sandboxFlag) : sdkInstallDir(projectRoot, ecosystem, target.package);
+  prepareSandbox(sandbox, !sandboxFlag);
+  try {
+    installPublished(target.package, target.language, sandbox);
+  } finally {
+    // Whatever the install wrote, even a half-finished one, is lockstep's to replace next time.
+    if (sandboxFlag) sealSandbox(sandbox);
+  }
+  return sandbox;
+}
+
 interface Located {
   surface: SdkSurface;
 }
@@ -148,9 +166,7 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
       const meta = statSync(dir).isDirectory() ? packageJson(dir) : undefined;
       version = typeof meta?.version === "string" ? meta.version : undefined;
     } else {
-      const sandbox = options.sandbox ? resolve(options.sandbox) : sdkInstallDir(projectRoot, "npm", target.package);
-      rmSync(sandbox, { recursive: true, force: true });
-      installPublished(target.package, "ts", sandbox);
+      const sandbox = installInto(target, projectRoot, options.sandbox);
       dir = join(sandbox, "node_modules", ...target.package.split("/"));
       version = installedPackageVersion(sandbox, target.package, "ts");
     }
@@ -193,9 +209,7 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
   if (target.fromDir) {
     dir = resolve(target.fromDir);
   } else {
-    const sandbox = options.sandbox ? resolve(options.sandbox) : sdkInstallDir(projectRoot, "pypi", target.package);
-    rmSync(sandbox, { recursive: true, force: true });
-    installPublished(target.package, "py", sandbox);
+    const sandbox = installInto(target, projectRoot, options.sandbox);
     version = installedPackageVersion(sandbox, target.package, "py");
     const found = pythonPackageDir(sandbox, target.package);
     if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
@@ -295,7 +309,12 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   }
   const runs: AdaptRun[] = [];
   const out: string[] = [];
+  /** Lines for stderr: failures and warnings. */
   const errors: string[] = [];
+  /** A requested target that failed for a real reason: an install error, an SDK the reader could not read. */
+  let failed = false;
+  /** Refused before anything ran: a --sandbox that holds someone else's files. */
+  let refused = false;
   const single = targets.length === 1;
   for (const target of targets) {
     let located: Located;
@@ -308,11 +327,14 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
         out.push(`adapt ${target.package}: not on ${target.ecosystem === "npm" ? "npm" : "PyPI"}, skipped`);
         continue;
       }
+      if (error instanceof SandboxRefusedError) refused = true;
+      else failed = true;
       errors.push(`adapt ${target.package} (${target.ecosystem}): ${message}`);
       continue;
     }
     if (!located.surface.version && args.versionFlag) located.surface.version = args.versionFlag;
     if (located.surface.methods.length === 0) {
+      failed = true;
       errors.push(`adapt ${target.package} (${target.ecosystem}): no client methods with HTTP calls were found. ${located.surface.notes.join(" ")}`.trim());
       continue;
     }
@@ -326,5 +348,7 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   const stdout = args.json
     ? `${JSON.stringify(runs.map((run) => ({ coverage: run.coverage, notes: run.surface.notes, mappings: run.mappings })), null, 2)}\n`
     : out.length ? `${out.join("\n\n")}\n` : "";
-  return { exitCode: runs.length ? 0 : 2, stdout, stderr: errors.length ? `${errors.join("\n")}\n` : "", runs };
+  const exitCode: AdaptResult["exitCode"] = refused || runs.length === 0 ? 2 : 0;
+  void failed;
+  return { exitCode, stdout, stderr: errors.length ? `${errors.join("\n")}\n` : "", runs };
 }
