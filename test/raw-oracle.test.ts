@@ -183,6 +183,15 @@ describe("raw-spec oracle", () => {
     expect(notes.validate(request("GET", "/v1/notes/7", { headers: { "x-api-key": "k" } })).operation?.key).toBe("GET /notes/{id}");
   });
 
+  it("routes a path the document wrote regex-escaped, as GitLab's NuGet feed does", () => {
+    const oracle = compileRawOracle({
+      openapi: "3.0.1",
+      paths: { "/api/v4/projects/{project_id}/packages/nuget/v2/Packages\\(\\)": { get: { operationId: "nugetPackages", responses: { "200": { description: "ok" } } } } },
+    });
+    expect(oracle.validate(request("GET", "/api/v4/projects/7/packages/nuget/v2/Packages()")).operation?.operationId).toBe("nugetPackages");
+    expect(oracle.validate(request("GET", "/api/v4/projects/7/packages/nuget/v2/Packages(/)")).violations.map((row) => row.kind)).toEqual(["route"]);
+  });
+
   it("flags a path or a method the document does not declare", () => {
     expect(messages(orders, request("GET", "/refunds", { headers: auth }))).toBe("the spec declares no such path");
     expect(messages(orders, request("DELETE", "/orders/1", { headers: auth }))).toContain("not the DELETE method");

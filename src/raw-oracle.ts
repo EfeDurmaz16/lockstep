@@ -127,7 +127,8 @@ function trimSlash(path: string): string {
 }
 
 function templateRegex(template: string): RegExp {
-  const source = trimSlash(template)
+  // GitLab writes `/Packages\\(\\)`: a regex-escaped path. The route is `/Packages()`.
+  const source = trimSlash(template.replace(/\\([()])/g, "$1"))
     .split(/(\{[^}]+\})/)
     .map((piece) => (piece.startsWith("{") && piece.endsWith("}") ? "[^/]+" : piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
     .join("");
