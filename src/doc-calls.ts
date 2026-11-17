@@ -7,6 +7,7 @@
 import type { ApiIR, Operation, Param, Resource } from "./ir.js";
 import { IDEMPOTENCY_HEADER } from "./ir.js";
 import { jsIdent } from "./ident.js";
+import { docsAuthScheme } from "./kit-brand.js";
 import { seedId } from "./serve.js";
 import { scalarKind } from "./schema.js";
 import {
@@ -116,7 +117,7 @@ function curlFor(api: ApiIR, op: Operation, args: ExampleArgs, apiKeyEnv: string
   for (const { name, value } of args.path) path = path.replace(`{${name}}`, encodeURIComponent(String(value)));
   const query = new URLSearchParams(Object.entries(args.query).flatMap(([key, value]): Array<[string, string]> =>
     (Array.isArray(value) ? value : [value]).map((item) => [key, String(item)])));
-  const scheme = api.authScheme ?? { kind: api.auth };
+  const scheme = docsAuthScheme(api);
   const lines: string[] = [];
   if (scheme.kind === "apiKey" && scheme.in === "query" && scheme.name) query.set(scheme.name, `$${apiKeyEnv}`);
   const qs = query.toString().replace(encodeURIComponent(`$${apiKeyEnv}`), `$${apiKeyEnv}`);

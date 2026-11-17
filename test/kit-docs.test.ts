@@ -84,13 +84,40 @@ describe("generated docs examples", () => {
 
   it("leads the README with install, auth and the write call, then pagination, errors and retries", () => {
     const readme = generateSurfaces(harbor).files["README.md"] ?? "";
-    const order = ["## Installation", "## Authentication", "## Usage", "client.orders.create(", "## Pagination", "## Errors", "## Retries and timeouts", "## Command line", "## Reference"];
+    const order = ["## Installation", "### Requirements", "## Authentication", "## Usage", "client.orders.create(", "## Pagination", "## Errors", "### Request IDs", "## Retries and timeouts", "## Command line", "## Reference", "## Versioning"];
     const positions = order.map((needle) => readme.indexOf(needle));
     expect(positions.every((position) => position >= 0), JSON.stringify(positions)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect(readme).toContain("npm install harbor");
     expect(readme).toContain('export HARBOR_API_KEY="your-api-key"');
     expect(readme).not.toMatch(/lockstep (generate|check|publish)/);
+  });
+
+  it("teaches the key for an API that declares security per operation only (Vercel shape)", () => {
+    const spec = JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "Vercel API", version: "1" },
+      servers: [{ url: "https://api.example.test" }],
+      // Vercel: an empty global security array, two schemes, each operation names one.
+      security: [],
+      components: {
+        securitySchemes: {
+          bearerToken: { type: "http", scheme: "bearer" },
+          oauth2: { type: "oauth2", flows: { authorizationCode: { authorizationUrl: "https://api.example.test/oauth/authorize", tokenUrl: "https://api.example.test/oauth/token", scopes: {} } } },
+        },
+      },
+      paths: {
+        "/v1/projects": {
+          get: { operationId: "listProjects", security: [{ bearerToken: [] }], responses: { 200: { description: "ok", content: { "application/json": { schema: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } } } } } } },
+        },
+      },
+    });
+    const files = generateSurfaces(parseOpenApi("vercel-slice", spec)).files;
+    const readme = files["README.md"] ?? "";
+    expect(readme).not.toContain("does not declare authentication");
+    expect(readme).toContain('export VERCEL_API_KEY="your-api-key"');
+    expect(readme).toContain("token: process.env.VERCEL_API_KEY");
+    expect(readme).not.toContain("Vercel API API");
   });
 
   it("writes a per-resource reference with params, returns and an example in each language", () => {

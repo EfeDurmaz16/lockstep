@@ -16,7 +16,7 @@ import { itemSchema, notFoundStatus, referenceExample, seedRecord, bodySurvivesE
 import { kitValidationTables } from "./kit-validate.js";
 import { omissionLine } from "./adapter.js";
 import { canonicalIrSha256 } from "./release-artifacts.js";
-import { kitBrand, type KitBrand } from "./kit-brand.js";
+import { docsAuthScheme, kitBrand, type KitBrand } from "./kit-brand.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
 import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
 import { renderLlmsTxt, renderSkillFrontmatter, skillName, type LlmsLink } from "./llms-txt.js";
@@ -68,7 +68,7 @@ const MAX_REFERENCE_ENUM = 6;
 const SOURCE_NAME = (api: ApiIR): "openapi.yaml" | "schema.graphql" => (api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml");
 
 function authKind(api: ApiIR): string {
-  return (api.authScheme ?? { kind: api.auth }).kind;
+  return docsAuthScheme(api).kind;
 }
 
 function hasAuth(api: ApiIR): boolean {
@@ -336,13 +336,15 @@ function installSection(input: KitDocsInput): string[] {
     "Python:",
     "",
     ...fence("bash", `pip install ${input.names.pythonDistribution}`),
-    `Requires Node.js ${input.nodeFloor} or later, or Python ${input.pythonFloor} or later. The Python package installs a sync client, \`${input.className}\`, and an async one, \`${input.asyncClassName}\`.`,
+    "### Requirements",
+    "",
+    `Node.js ${input.nodeFloor} or later, or Python ${input.pythonFloor} or later. The Python package installs a sync client, \`${input.className}\`, and an async one, \`${input.asyncClassName}\`.`,
     "",
   ];
 }
 
 function authSentence(api: ApiIR): string {
-  const scheme = api.authScheme ?? { kind: api.auth };
+  const scheme = docsAuthScheme(api);
   if (scheme.kind === "bearer") return `It is sent as a bearer token in the \`Authorization\` header.`;
   if (scheme.kind === "basic") return `It is sent as the HTTP Basic username with an empty password.`;
   if (scheme.kind === "apiKey") return `It is sent in the \`${scheme.name ?? "X-API-Key"}\` ${scheme.in === "query" ? "query parameter" : scheme.in === "cookie" ? "cookie" : "header"}.`;
@@ -489,19 +491,25 @@ function errorsSection(input: KitDocsInput): string[] {
     ...STATUS_ERRORS.map((row) => `| ${row.status} | \`${errorName(input, row.name)}\` | ${row.when} |`),
     "",
   ];
+  const requestIds = [
+    "### Request IDs",
+    "",
+    `The \`x-request-id\` response header is kept on every error as \`requestId\` (\`request_id\` in Python). Quote it when you report a failed call to the ${kitBrand(input.api).product} team.`,
+    "",
+  ];
   const target = allOps(input.api).find(({ op }) =>
     op.kind === "get" && op.pathParams.length > 0 && !op.stream && !op.graphql && !op.headerParams.some((param) => param.required) && !op.queryParams.some((param) => param.required),
   );
-  if (!target) return lines;
+  if (!target) return [...lines, ...requestIds];
   const identity = target.op.pathParams.at(-1)!;
   const kind = scalarKind(identity.schema, input.api.schemas);
   const resolved = resolveSchema(identity.schema, input.api.schemas);
-  if (resolved.kind === "string" && resolved.enum?.length) return lines;
+  if (resolved.kind === "string" && resolved.enum?.length) return [...lines, ...requestIds];
   const missing: Scalar = kind === "integer" || kind === "number" ? 999999 : `missing_${(target.resource.singular || "item").replace(/[^A-Za-z0-9]+/g, "_").toLowerCase()}`;
   const example = docExample(input, target.resource, target.op, {
     pathValue: (param) => (param === identity ? missing : seededPathValue(input.api, target.resource, param)),
   });
-  if (!example) return lines;
+  if (!example) return [...lines, ...requestIds];
   const status = notFoundStatus(target.op);
   const expected = { error: errorName(input, errorClassForStatus(status)), status };
   const base = errorName(input, "ApiError");
@@ -532,6 +540,7 @@ function errorsSection(input: KitDocsInput): string[] {
     "Output:",
     "",
     ...fence("json", JSON.stringify(expected)),
+    ...requestIds,
   ];
 }
 
@@ -968,7 +977,7 @@ function referencePage(input: KitDocsInput, group: NamespaceGroup): { page: stri
 }
 
 function renderApiIndex(input: KitDocsInput, groups: NamespaceGroup[]): string {
-  const lines = [`# ${input.api.name} API reference`, "", `${input.api.source.operationCount} operations. TypeScript names below; Python uses the same namespaces in snake_case.`, ""];
+  const lines = [`# ${kitBrand(input.api).product} API reference`, "", `${input.api.source.operationCount} operations. TypeScript names below; Python uses the same namespaces in snake_case.`, ""];
   for (const group of groups) {
     lines.push(`## ${group.name}`, "", "| Method | HTTP | Summary |", "| --- | --- | --- |");
     for (const { op, plan } of group.rows) {

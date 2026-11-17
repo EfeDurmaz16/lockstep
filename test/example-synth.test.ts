@@ -13,7 +13,7 @@ import {
 } from "../src/example-synth.js";
 import { exampleHintsFromText } from "../src/example-hints.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
-import { envPrefixFor } from "../src/kit-brand.js";
+import { envPrefixFor, productNameFor } from "../src/kit-brand.js";
 
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
@@ -126,5 +126,11 @@ describe("docs conventions", () => {
     expect(envPrefixFor("Vercel REST API")).toBe("VERCEL");
     expect(envPrefixFor("PokéAPI")).toBe("POKEAPI");
     expect(envPrefixFor("123 Cloud")).toBe("API_123_CLOUD");
+    // Docs say "the Vercel API", never "the Vercel API API".
+    expect(productNameFor("Vercel API")).toBe("Vercel");
+    expect(productNameFor("ElevenLabs API Documentation")).toBe("ElevenLabs");
+    expect(productNameFor("Vercel REST API")).toBe("Vercel");
+    expect(productNameFor("API")).toBe("API");
+    expect(productNameFor("Harbor")).toBe("Harbor");
   });
 });
