@@ -1161,3 +1161,31 @@ Measured before landing: 29 pagers across the example specs, both Catena
 specs, and Sardis. Two drop, both Sardis, both bare objects
 (`/ledger/entries`, `/agents/{agent_id}/activity`). Harbor, Whop, Jikan,
 the widget and customer fixtures, and Catena are unchanged.
+
+## The generated CLI owns its names, its env vars, and its output contract (2026-11-17)
+
+The customer's CLI was a thin JSON pass-through: SDK method names as verbs (`listItems`,
+`delete_`), every path param as a flag, a raw `--body`, and `LOCKSTEP_TOKEN` shared by every
+kit. The last one is a leak, not a style: two generated CLIs on one machine read the same
+variable, and each defaults to its own production URL, so a key exported for one vendor goes
+to the other. This reverses the 2026-08-28 house style for the CLI only. Founder review asked.
+
+First, names. The CLI uses the SDK's words in CLI casing (kebab-case), path params are
+positional in path order, and the SDK spelling still dispatches as a hidden alias so scripts
+written against the old CLI keep working. The surface plan's `cli` entry records the CLI
+spelling, so `surface-manifest.json`, skills, and `kitCalls` agree with the binary.
+
+Second, env vars. The CLI reads `<BIN>_API_KEY`, `<BIN>_BASE_URL`, `<BIN>_PROFILE`, and
+`<BIN>_CONFIG_DIR`, derived from the package bin, and never a `LOCKSTEP_` name. `check`
+passes the kit's own names to the CLI it spawns. Keys are never accepted as flags; `auth
+login` stores them in an owner-only profile file.
+
+Third, the output contract. On a terminal: tables and key-value views. Piped or `--json`:
+one JSON document that is exactly the SDK's return value, so check claim 2 still holds byte
+for byte. Paging flags (`--limit`, `--all`) are the one place the CLI owns the JSON shape,
+`{"data", "complete"}`, because the rows then come from several responses. Exit codes are
+0, 1 (API or network), 2 (usage, nothing sent), 4 (auth), 130 (interrupted).
+
+What would flip it: a buyer whose existing hand-written CLI already ships different env names
+can override them once an overlay field exists; the derivation stays the default.
+

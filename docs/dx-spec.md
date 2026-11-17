@@ -335,7 +335,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 
 ### CLI-07 Resource verb matches the SDK
 
-**Statement.** `cli <resource> <verb>` uses the same names as `client.resource.verb`.
+**Statement.** `cli <resource> <verb>` uses the same words as `client.resource.verb`, in CLI casing: `client.orders.listItems` is `cli orders list-items`. No language escapes (`delete_` is `delete`).
 **Why.** Humans and agents switch surfaces without a translation table.
 **Exemplar.** Twilio CLI `twilio api core messages create` next to `client.messages.create`. Stripe CLI resource CRUD next to `stripe.customers`. Shopify CLI is an app scaffold, not an Admin API client (N/A for that pairing).
 **Kind.** standard
