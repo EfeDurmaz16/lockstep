@@ -375,7 +375,11 @@ async function settle(
   const first = await readAll();
   const states = first.map((result) => result.state);
   const combined = combine(states);
-  let failed = first.some((result) => result.failed);
+  // On a completion, a missing outcome record is either a target still being
+  // dispatched or a stale KV miss. If it is a miss on the last completion, no
+  // later event would settle the check, so offer a retry: settling twice is
+  // harmless, never settling is not.
+  let failed = first.some((result) => result.failed) || (known === undefined && outcomes.some((outcome) => outcome === null));
   let written = false;
   let id = checkRunId;
   if (combined.status === "completed" && record.check !== null) {

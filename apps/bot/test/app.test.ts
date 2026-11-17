@@ -411,6 +411,27 @@ describe("retries and recovery (review finding 5)", () => {
   });
 });
 
+describe("eventual consistency", () => {
+  it("releases a completion that could not see a target's outcome yet, so a redelivery can finish the check", async () => {
+    const h = harness();
+    await send(h, "push", fixture("push-spec"));
+    const runs = [...h.fake.runs.values()];
+    for (const run of runs) h.fake.completeRun(run.id, "success");
+    for (const run of runs.slice(0, -1)) await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()));
+    // KV answers a fresh key with a stale miss: the docs outcome is not visible.
+    const get = h.kv.get.bind(h.kv);
+    h.kv.get = async (key) => (key.startsWith("target:push-4242-8d4e2c0f5b1a:acme/docs:") ? null : get(key));
+    const last = runs.at(-1);
+    if (last === undefined) throw new Error("no run");
+    const delivery = "cdcdcdcd-0000-4000-8000-000000000001";
+    const payload = runCompletedPayload(last.repo, last.id, new Date(h.clock.now * 1000).toISOString());
+    expect((await send(h, "workflow_run", payload, { delivery })).body).toMatchObject({ written: false, retryable: true });
+    h.kv.get = get;
+    expect((await send(h, "workflow_run", payload, { delivery })).body).toMatchObject({ written: true });
+    expect([...h.fake.checkRuns.values()][0]).toMatchObject({ status: "completed", conclusion: "success" });
+  });
+});
+
 describe("subrequest budget", () => {
   const N = 12;
 
