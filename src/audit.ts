@@ -907,6 +907,18 @@ export function harnessCouldNotDrive(result: Pick<AuditResult, "findings" | "run
   return !publishedClientProducedWire(result.runs);
 }
 
+/** Why an audit checked nothing, for `audit --require-live`, or undefined
+ * when it ran at least one scenario against live HTTP with at least one client. */
+export function auditCheckedNothing(result: Pick<AuditResult, "mode" | "runs">, config: Pick<AuditConfig, "clients" | "includeGenerated" | "scenarios">): string | undefined {
+  const reasons: string[] = [];
+  if (result.mode !== "live") reasons.push(`mode is ${result.mode ?? "unset"}, not live`);
+  if (!config.scenarios) reasons.push("no scenarios are declared");
+  if (!(config.clients ?? []).length && !config.includeGenerated) reasons.push("no clients are declared");
+  if (!reasons.length && !result.runs.length) reasons.push("no scenario ran");
+  if (!reasons.length) return undefined;
+  return `audit checked nothing: ${reasons.join(", ")}. Declare mode: live, scenarios, and clients in lockstep.yaml, and pass --base-url, or drop --require-live.`;
+}
+
 export function formatAuditHeadline(result: Pick<AuditResult, "name" | "findings" | "runs" | "mode">): string {
   const lead = harnessCouldNotDrive(result)
     ? "harness could not drive this client"

@@ -206,7 +206,7 @@ Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omi
 Show which generated files and symbols change.
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
-  trust: `lockstep trust [spec] [--base-url url] [--out dir] [--limit N] [--registry file]
+  trust: `lockstep trust [spec] [--base-url url] [--out dir] [--limit N] [--registry file] [--fail-on-auth]
 
 Integrator report. GET only against the live base URL (or the spec server).
 Writes a folder with VERDICT.md, spec-vs-wire findings, auth-class drift, and
@@ -216,13 +216,17 @@ published-client surface lag from the adapter registry. The default is 8 GETs;
 Without it, trust reads experiments/adapt/registry.json.
 No accounts. Token from LOCKSTEP_TOKEN only, never written to disk.
 Uses api.spec in lockstep.yaml when the path is omitted.
+--fail-on-auth exits 1 when any GET is refused with 401 or 403, so a wrong or
+expired token in CI fails the run instead of skipping those paths.
 `,
-  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]
+  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir] [--require-live]
 lockstep audit --demo [--out dir]
 
 Compare published clients to live HTTP. Generated replacements stay off
 unless includeGenerated is true.
 Defaults to lockstep.yaml in the current directory.
+--require-live exits 1 when the audit checked nothing: not mode live, no
+scenarios, no clients, or no scenario ran. CI nightly jobs pass it.
 
 audit --demo runs the Harbor reference before/after on a local HTTP server
 and writes harbor-before/, harbor-after/, and harbor-demo.html.

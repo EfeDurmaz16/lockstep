@@ -30,7 +30,7 @@ import { formatSdkQualityReport, runSdkQualityGate } from "./sdk-quality-gate.js
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
-import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
+import { auditCheckedNothing, formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
@@ -58,7 +58,7 @@ import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
 import { formatK14Report, runK14Prepare } from "./kit-panel.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
-import { formatTrust, runTrust, trustExitCode, writeTrustFolder } from "./trust.js";
+import { authRefusalFailure, formatTrust, runTrust, trustExitCode, writeTrustFolder } from "./trust.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
@@ -173,6 +173,7 @@ const BOOLEAN_FLAGS = new Set([
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--fail-on-auth", "--require-live",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -1173,7 +1174,9 @@ async function main(): Promise<void> {
     for (const finding of result.findings) {
       process.stdout.write(`  ${finding.severity} ${finding.id} ${finding.cause}\n`);
     }
-    process.exit(result.findings.length ? 1 : 0);
+    const nothing = argv.includes("--require-live") ? auditCheckedNothing(result, config) : undefined;
+    if (nothing) process.stderr.write(`${nothing}\n`);
+    process.exit(result.findings.length || nothing ? 1 : 0);
   }
   if (command === "demo-evolve") {
     const fixtures = packageRoot();
@@ -1266,7 +1269,10 @@ async function main(): Promise<void> {
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));
     process.stdout.write(`Wrote ${out}\n`);
-    process.exit(trustExitCode(report));
+    const failOnAuth = argv.includes("--fail-on-auth");
+    const refused = failOnAuth ? authRefusalFailure(report) : undefined;
+    if (refused) process.stderr.write(`${refused}\n`);
+    process.exit(trustExitCode(report, { failOnAuth }));
   }
   if (command === "run") {
     if (!argv[0]) usage();

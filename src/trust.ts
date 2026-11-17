@@ -410,10 +410,30 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
   );
 }
 
-export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" | "probed">): 0 | 1 {
+/** GET probes the API refused with 401 or 403: paths whose response shape was
+ * never checked because the credential was missing, wrong, expired, or short of access. */
+export function authRefusals(report: Pick<TrustReport, "probed">): TrustProbe[] {
+  return report.probed.filter((item) => item.status === 401 || item.status === 403);
+}
+
+/** The line `--fail-on-auth` prints when it fails the run, or undefined. */
+export function authRefusalFailure(report: Pick<TrustReport, "probed">): string | undefined {
+  const refused = authRefusals(report);
+  if (!refused.length) return undefined;
+  const paths = [...new Set(refused.map((item) => `${item.status} ${item.path}`))].slice(0, 5).join(", ");
+  return `trust: ${refused.length} of ${report.probed.length} GET probes were refused (401/403): ${paths}. The token is missing, wrong, expired, or lacks access, so those responses were not checked. Check the LOCKSTEP_TOKEN secret.`;
+}
+
+export function trustExitCode(
+  report: Pick<TrustReport, "findings" | "coverage" | "probed">,
+  options: { failOnAuth?: boolean } = {},
+): 0 | 1 {
   // No probe that received an HTTP status is no live evidence at all, however
   // many were attempted: an unreachable oracle must not pass.
   if (!report.probed.some((item) => item.status !== undefined)) return 1;
+  // In CI a rejected token turns the nightly check into a no-op, so CI asks
+  // for auth refusals to fail the run instead of reading as "ran fine".
+  if (options.failOnAuth && authRefusals(report).length) return 1;
   return report.findings.some((item) => item.severity !== "informational") ? 1 : 0;
 }
 
