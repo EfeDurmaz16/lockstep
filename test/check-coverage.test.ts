@@ -85,9 +85,11 @@ describe("check coverage and the raw-spec oracle", () => {
     const report = await runLocalCheck(ir, { limit: 1, claims: false, sweep: false });
     expect(report.coverage.swept).toBe(0);
     expect(report.coverage.skipped).toBeGreaterThan(0);
-    expect(report.operationCoverage.find((row) => row.status === "skipped")?.causes).toEqual([
-      "no sampled scenario reached it and the sweep is disabled",
-    ]);
+    const causes = report.operationCoverage.filter((row) => row.status === "skipped").map((row) => row.causes.join(" "));
+    expect(causes).toContain("no sampled scenario reached it and the sweep is disabled");
+    // The one scenario is the unauthorized probe: a 401 on every client is not a success path.
+    expect(causes).toContain("only an error path ran: a sampled scenario reached it and got 401, and the sweep is disabled");
+    expect(causes.every((cause) => cause.endsWith("the sweep is disabled"))).toBe(true);
     expect(report.coverage.percent).toBeLessThan(100);
   }, 120_000);
 });
@@ -212,6 +214,42 @@ describe("a path the reference server cannot route", () => {
     expect(row?.causes[0]).toMatch(/^the reference server could not route this path/);
     expect(report.coverage.failed).toBe(0);
     expect(report.ok, formatCheck(report)).toBe(true);
+  }, 120_000);
+});
+
+describe("an operation a scenario reached only on an error path", () => {
+  // PayPal Orders: GET /v2/checkout/orders/{id} is reached by the expected-404
+  // scenario only. Agreeing on a 404 says nothing about the success decode, so
+  // that operation must stay eligible for the sweep instead of counting as proven.
+  const PAYPAL = resolve("corpus/raw/paypal-orders.json");
+  const ir = parseOpenApi("paypal", readFileSync(PAYPAL, "utf8"));
+  const rawSpec = loadRawSpec(PAYPAL);
+  const GET_ORDER = "GET /v2/checkout/orders/{id}";
+
+  it("is not counted proven, and the sweep reaches its success path", async () => {
+    const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec });
+    const row = report.operationCoverage.find((entry) => entry.operation === GET_ORDER);
+    expect(row?.status, formatCheck(report)).toBe("swept");
+    expect(report.ok, formatCheck(report)).toBe(true);
+  }, 120_000);
+
+  it("fails a TypeScript SDK whose get-order decode is broken", async () => {
+    const base = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const sdk = base["sdk.ts"] ?? "";
+    const broken = sdk.replace(/(RESPONSE_SCHEMAS\["orders\.get"\] \?\? \{ kind: "any" \}, value\);\n\s+)return value;/, "$1return { mangled: true } as any;");
+    expect(broken).not.toBe(sdk);
+    const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec, files: { ...base, "sdk.ts": broken } });
+    const row = report.operationCoverage.find((entry) => entry.operation === GET_ORDER);
+    expect(row?.status, formatCheck(report)).toBe("failed");
+    expect(report.ok).toBe(false);
+  }, 120_000);
+
+  it("names the error path when nothing reached a success", async () => {
+    const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec, sweep: false });
+    const row = report.operationCoverage.find((entry) => entry.operation === GET_ORDER);
+    expect(row, formatCheck(report)).toMatchObject({ status: "skipped", languages: [] });
+    expect(row?.causes).toEqual(["only an error path ran: a sampled scenario reached it and got 404, and the sweep is disabled"]);
+    expect(report.coverage.percent).toBeLessThan(100);
   }, 120_000);
 });
 

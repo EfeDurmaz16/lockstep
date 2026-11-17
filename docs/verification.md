@@ -18,7 +18,7 @@ HTTP is the oracle. Compile success is not conformance.
 
 | Status | Meaning |
 | --- | --- |
-| `proven` | A sampled scenario exercised it. Generated TypeScript, Python and async Python each matched HTTP, and the raw-spec oracle accepted the requests |
+| `proven` | A sampled scenario ran its success path: HTTP answered 2xx, generated TypeScript, Python and async Python each matched it, and the raw-spec oracle accepted the requests. An operation a scenario reached only on an error path (an expected 404, an unauthorized probe) is not proven; it stays eligible for the sweep, and if nothing reaches a success it is skipped with the cause `only an error path ran` |
 | `swept` | No scenario reached it. One synthesized call through the generated TypeScript SDK matched HTTP and passed the oracle. Python is not run in the sweep |
 | `failed` | A client disagreed with HTTP, or the oracle rejected a request the spec would not accept |
 | `skipped` | Modeled and generated, not exercised. The cause is printed: an input the proposer could not synthesize, a streaming or GraphQL operation, a synthesized call the reference server answered with an error, a path the reference server could not route, or a reference-server answer that did not satisfy the response schema |

@@ -392,6 +392,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   };
   /** Per modeled operation: reached how, and what went wrong. Keyed by operation ref. */
   const reachedByScenario = new Set<string>();
+  /** Touched by a scenario, but no step on it got a matched 2xx. Value: the status it got. */
+  const errorPathOnly = new Map<string, string>();
   const findingsByRef = new Map<string, string[]>();
   let sweep: SweepOutcome = { swept: new Set(), findings: new Map(), skipped: new Map() };
   const clients: ClientTarget[] = [
@@ -439,8 +441,19 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         causes.push(cause);
         if (mismatch.operationId) findingsByRef.set(mismatch.operationId, [...(findingsByRef.get(mismatch.operationId) ?? []), cause]);
       }
-      for (const step of run.steps) reachedByScenario.add(step.operationId);
+      // Reached means a success ran and matched. Two clients agreeing on a 404
+      // prove they agree, not that the success decode works, so an operation
+      // a scenario touched only on an error path stays eligible for the sweep.
+      const stepKey = (row: { step: string; stepId?: string }) => `${row.stepId ?? ""}\u0000${row.step}`;
+      const mismatched = new Set(run.report.mismatches.map(stepKey));
+      for (const row of run.report.observations) {
+        if (row.surface !== "http" || !row.operationId) continue;
+        const status = row.status ?? 0;
+        if (row.ok && status >= 200 && status < 300 && !mismatched.has(stepKey(row))) reachedByScenario.add(row.operationId);
+        else if (!errorPathOnly.has(row.operationId)) errorPathOnly.set(row.operationId, row.status ? String(row.status) : "an error");
+      }
     }
+    for (const ref of reachedByScenario) errorPathOnly.delete(ref);
     if (sweepEnabled) {
       setPhase("sweep");
       sweep = await runSweep(ir, reachedByScenario, server, join(dir, "sdk.ts"), surfacePlan);
@@ -619,6 +632,15 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     await server.close();
   }
 
+  const skipReason = (ref: string): string => {
+    const errorStatus = errorPathOnly.get(ref);
+    const sweepCause = sweep.skipped.get(ref);
+    if (errorStatus) {
+      const head = `only an error path ran: a sampled scenario reached it and got ${errorStatus}`;
+      return sweepCause ? `${head}; the sweep: ${sweepCause}` : `${head}${sweepEnabled ? "" : ", and the sweep is disabled"}`;
+    }
+    return sweepCause ?? (sweepEnabled ? "no runnable scenario reached it" : "no sampled scenario reached it and the sweep is disabled");
+  };
   const modeled: ModeledOutcome[] = ir.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const ref = operationRef(ir, op);
@@ -632,8 +654,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         ...(viaScenario ? { reached: "scenario" as const } : viaSweep ? { reached: "sweep" as const } : {}),
         languages: viaScenario ? SCENARIO_LANGUAGES : ["typescript"],
         findings: [...(findingsByRef.get(ref) ?? []), ...(sweep.findings.get(ref) ?? [])],
-        skipReason: sweep.skipped.get(ref)
-          ?? (sweepEnabled ? "no runnable scenario reached it" : "no sampled scenario reached it and the sweep is disabled"),
+        skipReason: skipReason(ref),
       };
     }));
   const violations = recorder?.violations() ?? [];
