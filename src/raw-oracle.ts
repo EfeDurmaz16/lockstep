@@ -126,13 +126,23 @@ function trimSlash(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/, "") || "/" : path;
 }
 
-function templateRegex(template: string): RegExp {
-  // GitLab writes `/Packages\\(\\)`: a regex-escaped path. The route is `/Packages()`.
-  const source = trimSlash(template.replace(/\\([()])/g, "$1"))
+function templateSource(template: string): string {
+  return trimSlash(template)
     .split(/(\{[^}]+\})/)
     .map((piece) => (piece.startsWith("{") && piece.endsWith("}") ? "[^/]+" : piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
     .join("");
-  return new RegExp(`^${source}$`);
+}
+
+function templateRegex(template: string): RegExp {
+  // GitLab writes `/Packages\\(\\)`: a regex-escaped path. The route it means is
+  // `/Packages()`. A client that sends the path as written reaches the wire as
+  // `/Packages/(/)`, because HTTP clients turn `\` into `/`. Both are requests
+  // the document accounts for; which one the live API serves is not something
+  // the document can tell the oracle.
+  if (!template.includes("\\")) return new RegExp(`^${templateSource(template)}$`);
+  const meant = templateSource(template.replace(/\\([()])/g, "$1"));
+  const written = templateSource(template.replace(/\\/g, "/"));
+  return new RegExp(`^(?:${meant}|${written})$`);
 }
 
 function mediaType(header: string | string[] | undefined): string {

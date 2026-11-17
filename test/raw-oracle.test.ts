@@ -189,6 +189,8 @@ describe("raw-spec oracle", () => {
       paths: { "/api/v4/projects/{project_id}/packages/nuget/v2/Packages\\(\\)": { get: { operationId: "nugetPackages", responses: { "200": { description: "ok" } } } } },
     });
     expect(oracle.validate(request("GET", "/api/v4/projects/7/packages/nuget/v2/Packages()")).operation?.operationId).toBe("nugetPackages");
+    // A client that sends the path as written arrives as `/Packages/(/)`: HTTP clients turn `\\` into `/`.
+    expect(oracle.validate(request("GET", "/api/v4/projects/7/packages/nuget/v2/Packages/(/)")).operation?.operationId).toBe("nugetPackages");
     expect(oracle.validate(request("GET", "/api/v4/projects/7/packages/nuget/v2/Packages(/)")).violations.map((row) => row.kind)).toEqual(["route"]);
   });
 
