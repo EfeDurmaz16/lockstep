@@ -8,6 +8,7 @@
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, type Server } from "node:http";
 import { renameSync, writeFileSync } from "node:fs";
 import { harDocument, harEntry, type HarDocument, type HarEntry } from "./har.js";
+import { isSecretKey } from "../redact.js";
 import { isFormMedia, isJsonMedia, redactBody, redactHeaders, redactUrl, REDACTED, type RedactOptions } from "./redact.js";
 import type { Exchange, ExchangeBody } from "./types.js";
 
@@ -92,9 +93,33 @@ function bodyOf(buffer: Buffer, contentType: string | undefined): ExchangeBody |
   return { mediaType: type, text: buffer.toString("utf8") };
 }
 
-/** Raw credential values in a request, so an echo of them anywhere else is removed too. */
-function credentialValues(headers: Record<string, string>, url: URL): string[] {
+/** String values under secret-named keys of a JSON value (password, nested token). */
+function secretStrings(value: unknown, out: string[], key?: string): void {
+  if (typeof value === "string") {
+    if (key !== undefined && isSecretKey(key)) out.push(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) secretStrings(item, out, key);
+    return;
+  }
+  if (value && typeof value === "object") for (const [name, item] of Object.entries(value)) secretStrings(item, out, name);
+}
+
+/** Raw credential values in a request, so an echo of them anywhere else (a response body) is removed too. */
+function credentialValues(headers: Record<string, string>, url: URL, body: Buffer): string[] {
   const out: string[] = [];
+  const type = media(headers["content-type"]);
+  if (body.length && body.length <= MAX_STORED_BODY) {
+    if (isFormMedia(type)) for (const [name, value] of new URLSearchParams(body.toString("utf8"))) if (isSecretKey(name)) out.push(value);
+    if (isJsonMedia(type)) {
+      try {
+        secretStrings(JSON.parse(body.toString("utf8")), out);
+      } catch {
+        /* not JSON after all */
+      }
+    }
+  }
   const auth = headers.authorization ?? headers["proxy-authorization"];
   if (auth) out.push(auth, auth.replace(/^\s*\S+\s+/, ""));
   for (const name of ["x-api-key", "api-key", "apikey", "x-auth-token", "x-access-token"]) if (headers[name]) out.push(headers[name]!);
@@ -142,7 +167,6 @@ export async function startRecorder(options: RecorderOptions): Promise<Recorder>
       return;
     }
     const requestHeaders = flatHeaders(req.headers);
-    for (const value of credentialValues(requestHeaders, upstreamUrl)) secrets.add(value);
     let requestBuffer: Buffer;
     try {
       requestBuffer = await readBody(req);
@@ -151,6 +175,7 @@ export async function startRecorder(options: RecorderOptions): Promise<Recorder>
       res.end();
       return;
     }
+    for (const value of credentialValues(requestHeaders, upstreamUrl, requestBuffer)) secrets.add(value);
     const forwardHeaders: Record<string, string> = {};
     for (const [name, value] of Object.entries(requestHeaders)) if (!HOP_BY_HOP.has(name)) forwardHeaders[name] = value;
     let response: Response;
