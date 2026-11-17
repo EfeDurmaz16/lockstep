@@ -13,7 +13,7 @@ import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "./release-artifacts.js";
 import { renderKitDocs } from "./kit-docs.js";
-import { kitBrand } from "./kit-brand.js";
+import { docsAuthScheme, kitBrand } from "./kit-brand.js";
 import { exampleHintsFromText } from "./example-hints.js";
 import type { ExampleHints } from "./example-synth.js";
 import { buildDocCall, cliLine, documentedPathValue } from "./doc-calls.js";
@@ -6159,7 +6159,7 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: Namin
     "  completion <bash|zsh|fish|powershell>",
     "",
     "Env",
-    `  LOCKSTEP_BASE_URL${authOf(api).kind === "none" ? "" : "  LOCKSTEP_TOKEN"}`,
+    `  ${kitBrand(api).baseUrlEnv}${docsAuthScheme(api).kind === "none" ? "" : `  ${kitBrand(api).apiKeyEnv}`}`,
     "",
     "Exit",
     "  0 ok",
@@ -6424,8 +6424,9 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     process.exit(2);
   }
   const client = new ${className}({
-    baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
-    token: flags.token || process.env.LOCKSTEP_TOKEN,
+    // The API's own names first, the ones the README documents; the generator's stay as a fallback.
+    baseUrl: process.env.${kitBrand(api).baseUrlEnv} ?? process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
+    token: flags.token || process.env.${kitBrand(api).apiKeyEnv} || process.env.LOCKSTEP_TOKEN,
   });
   const runner = Object.hasOwn(RESOURCE_RUNNERS, resource) ? RESOURCE_RUNNERS[resource] : undefined;
   if (runner && (await runner(verb, flags, json, jsonl, client))) return;

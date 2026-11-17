@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { kitBrand } from "./kit-brand.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -295,7 +296,10 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
         const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => SdkClient;
         const client = new Client({ baseUrl: server.url, token: server.token });
-        const env = { ...process.env, LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+        // The kit CLI reads the API's own variables first, so a key or base URL the
+        // user exported for the real API must not leak into a reference-server run.
+        const brand = kitBrand(ir);
+        const env = { ...process.env, LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token, [brand.baseUrlEnv]: server.url, [brand.apiKeyEnv]: server.token };
         const cliFails: string[] = [];
         const mcpFails: string[] = [];
         const previousUrl = process.env.LOCKSTEP_BASE_URL;

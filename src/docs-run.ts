@@ -330,6 +330,14 @@ function shellCommand(body: string): string {
     .replace(/\\\s+/g, " ");
 }
 
+const SHELL_SETUP = /^(?:(?:npm (?:install|i)|pnpm (?:add|install)|yarn add|bun add|pip3? install|python3? -m pip install|uv (?:pip install|add))(?:\s|$)|export [A-Za-z_][A-Za-z0-9_]*=)/;
+
+/** A fence of install and export lines only: setup, never an example. */
+function shellSetupOnly(fence: DocFence): boolean {
+  const lines = fence.body.split("\n").map((line) => line.replace(/^\$\s+/, "").trim()).filter((line) => line && !line.startsWith("#"));
+  return lines.every((line) => SHELL_SETUP.test(line));
+}
+
 async function runCliFence(command: string, bin: string, root: string, env: NodeJS.ProcessEnv): Promise<unknown> {
   const words = shellWords(command, env);
   if (words[0] !== bin) throw new Error(`shell example does not start with ${bin}`);
@@ -359,9 +367,9 @@ export async function runDocsExamples(opts: {
     [brand.baseUrlEnv]: opts.baseUrl,
     [brand.apiKeyEnv]: opts.token ?? "",
   };
-  // The emitted CLI reads its base URL from the generator's variable today. The
-  // README never names it; the harness points the binary at the reference server.
-  const cliEnv: NodeJS.ProcessEnv = { ...env, LOCKSTEP_BASE_URL: opts.baseUrl };
+  // The CLI gets exactly the README's variables: if the binary ignored them, the
+  // README's "set <PRODUCT>_BASE_URL" would be false and this claim would show it.
+  const cliEnv: NodeJS.ProcessEnv = env;
   const bins = kitBins(opts.files);
   const className = clientClassName(opts.ir);
   const isCli = (fence: DocFence) => SHELL_LANGS.has(fence.lang) && bins.includes(shellWords(shellCommand(fence.body), {})[0] ?? "");
@@ -374,7 +382,13 @@ export async function runDocsExamples(opts: {
     for (const [index, fence] of fences.entries()) {
       const lang = reportedLang(fence);
       if (fence.lang === "json") continue;
-      if (SHELL_LANGS.has(fence.lang) && !isCli(fence)) continue;
+      if (SHELL_LANGS.has(fence.lang) && !isCli(fence) && !labeledUnrunnable(fence)) {
+        // Install and export lines set the reader up; every other shell fence is an
+        // example, and one that does not start with the kit's binary cannot run.
+        if (shellSetupOnly(fence)) continue;
+        examples.push({ lang, status: "fail", detail: `shell example does not start with ${bins.join(" or ") || "the kit's binary"}` });
+        continue;
+      }
       if (labeledUnrunnable(fence)) {
         examples.push({ lang, status: "unrunnable", detail: "labeled unrunnable" });
         continue;

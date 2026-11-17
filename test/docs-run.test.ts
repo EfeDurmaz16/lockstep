@@ -486,3 +486,52 @@ paths:
     expect(report.results.find((row) => row.id === "DOC-08")?.status).toBe("pass");
   });
 });
+
+describe("claim 4 does not skip a shell example it cannot run", () => {
+  async function run(readme: string, files: Record<string, string>) {
+    const server = await startReferenceServer(harbor);
+    try {
+      return await runDocsExamples({ ir: harbor, spec: "harbor", readme, files, baseUrl: server.url, token: server.token, reset: server.reset });
+    } finally {
+      await server.close();
+    }
+  }
+
+  it("fails a CLI fence whose command is not the kit's binary", async () => {
+    const files = generateSurfaces(harbor).files;
+    const readme = (files["README.md"] ?? "").replace(/```sh\nharbor /, "```sh\nnot-the-binary ");
+    expect(readme).toContain("not-the-binary orders");
+    const report = await run(readme, files);
+    expect(report.ok).toBe(false);
+    expect(report.examples.find((row) => row.lang === "cli")?.detail).toMatch(/does not start with harbor/);
+  }, 60_000);
+
+  it("runs the CLI with only the variables the README names", async () => {
+    // The README says HARBOR_BASE_URL points requests elsewhere; the shipped binary must read it.
+    const files = generateSurfaces(harbor).files;
+    expect(files["cli.ts"]).toContain("process.env.HARBOR_BASE_URL");
+    expect(files["cli.ts"]).toContain("process.env.HARBOR_API_KEY");
+    const report = await run(files["README.md"] ?? "", files);
+    expect(report.examples.find((row) => row.lang === "cli")?.status).toBe("pass");
+  }, 60_000);
+});
+
+describe("check keeps the user's real API variables out of reference-server runs", () => {
+  it("passes claim 2 while HARBOR_BASE_URL and HARBOR_API_KEY point at a real API", async () => {
+    // The kit CLI prefers the API's own variables. A user who exported them for the
+    // real API must not have check send CLI calls, or their key, there.
+    const { runLocalCheck } = await import("../src/check.js");
+    const saved = { url: process.env.HARBOR_BASE_URL, key: process.env.HARBOR_API_KEY };
+    process.env.HARBOR_BASE_URL = "http://127.0.0.1:9";
+    process.env.HARBOR_API_KEY = "user-real-key";
+    try {
+      const check = await runLocalCheck(harbor, { limit: 4, claims: true });
+      expect(check.ok, check.lines.join("\n")).toBe(true);
+    } finally {
+      if (saved.url === undefined) delete process.env.HARBOR_BASE_URL;
+      else process.env.HARBOR_BASE_URL = saved.url;
+      if (saved.key === undefined) delete process.env.HARBOR_API_KEY;
+      else process.env.HARBOR_API_KEY = saved.key;
+    }
+  }, 120_000);
+});
