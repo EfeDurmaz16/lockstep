@@ -551,8 +551,10 @@ def _last_row_id(rows: list[Any]) -> object:
     return None
 
 
-def _has_more_cursor(page: Mapping[str, Any], rows: list[Any]) -> object:
+def _has_more_next(page: object, rows: list[Any]) -> object:
     """The continuation of a \`has_more\` page that names no cursor: its last row's id, or a last_id beside the rows."""
+    if not _is_page(page) or (page.get("has_more") is not True and page.get("hasMore") is not True):
+        return None
     row_id = _last_row_id(rows)
     if row_id is not None:
         return row_id

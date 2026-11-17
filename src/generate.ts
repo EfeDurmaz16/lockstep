@@ -2424,7 +2424,7 @@ function pyListAllFn(
   const pyHasMore = (indent: string, linked: boolean) => `${op.pagination?.cursorPath ? "" : `${indent}if _is_page(page) and page.get("has_more") is False:
 ${indent}    break
 `}${indent}if (nxt is None or nxt == "")${linked ? " and linked_query is None" : ""} and rows and _is_page(page) and (page.get("has_more") is True or page.get("hasMore") is True):
-${pyByLastId ? `${indent}    nxt = _has_more_cursor(page, rows)
+${pyByLastId ? `${indent}    nxt = _has_more_next(page, rows)
 ${indent}    if nxt is None:
 ${indent}        raise PaginationError("the page says has_more but names no cursor, and its last row has no id")
 ` : `${indent}    raise PaginationError("the page says has_more but carries no cursor to continue with")

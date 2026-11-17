@@ -70,11 +70,12 @@ describe("incident rules on generated output", () => {
     expect(kit.py).toContain("def _has_more_next(");
     expect(checkIncidentRule(rule, kit).ok).toBe(true);
     const tsGate = "if (rec.has_more !== true && rec.hasMore !== true) return undefined;";
-    const pyGate = 'if not isinstance(page, dict) or (page.get("has_more") is not True and page.get("hasMore") is not True):\n        return None';
+    // #92 narrows decoded JSON with the _is_page TypeIs guard instead of isinstance(page, dict).
+    const pyGate = 'if not _is_page(page) or (page.get("has_more") is not True and page.get("hasMore") is not True):\n        return None';
     expect(kit.ts).toContain(tsGate);
     expect(kit.py).toContain(pyGate);
     expect(checkIncidentRule(rule, poison(kit, { ts: kit.ts.replace(tsGate, "") })).ok).toBe(false);
-    expect(checkIncidentRule(rule, poison(kit, { py: kit.py.replace(pyGate, "if not isinstance(page, dict):\n        return None") })).ok).toBe(false);
+    expect(checkIncidentRule(rule, poison(kit, { py: kit.py.replace(pyGate, "if not _is_page(page):\n        return None") })).ok).toBe(false);
   });
 
   it("scores Harbor and measures MI from the same verdicts", () => {
