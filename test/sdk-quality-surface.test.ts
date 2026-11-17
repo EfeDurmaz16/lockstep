@@ -337,13 +337,13 @@ describe("public SDK quality surface", () => {
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
     const declaration = files["dist/sdk.d.mts"]!;
-    const classStart = declaration.indexOf("export declare class HarborClient");
+    const classStart = declaration.indexOf(`export declare class ${target.semantic.ts.resourceClass}`);
     const classEnd = declaration.indexOf("\n}", classStart);
     expect(classStart).toBeGreaterThanOrEqual(0);
     const block = declaration.slice(classStart, classEnd);
     const changed = block.replace(
-      `        ${target.semantic.ts.method}: (id: string, opts?: RequestOptions)`,
-      `        ${target.semantic.ts.method}Broken: (id: string, opts?: RequestOptions)`,
+      `    ${target.semantic.ts.method}(id: string, opts?: RequestOptions)`,
+      `    ${target.semantic.ts.method}Broken(id: string, opts?: RequestOptions)`,
     );
     expect(changed).not.toBe(block);
     const tampered = {
@@ -422,11 +422,11 @@ describe("public SDK quality surface", () => {
     }));
     const structuredFiles = generateSurfaces(structured).files;
     const declaration = structuredFiles["dist/sdk.d.mts"]!;
-    const method = declaration.match(/        list: \(opts\?: RequestOptions\) => [^;]+;/)?.[0];
+    const method = declaration.match(/^    list\(opts\?: RequestOptions\): [^;]+;/m)?.[0];
     expect(method).toBeTruthy();
     const structuredGate = gatePublicSdkSurface(structured, {
       ...structuredFiles,
-      "dist/sdk.d.mts": declaration.replace(method!, "        list: (opts?: RequestOptions) => unknown;"),
+      "dist/sdk.d.mts": declaration.replace(method!, "    list(opts?: RequestOptions): unknown;"),
     });
     expect(structuredGate.mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ language: "typescript", operationRef: "listWidgets", code: "primary.type-escapes" }),
@@ -562,12 +562,17 @@ describe("public SDK quality surface", () => {
       operationRef: "createWidget",
       code: "primary.positional-request-parameters",
     }));
-    const current = "        create: (body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
-    const replacement = "        create: (request: { body: WidgetsCreateBody; query?: WidgetsCreateParams }, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
+    const current = "    create(body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions): APIPromise<WidgetsCreateResponse>;";
+    const replacement = "    create(request: { body: WidgetsCreateBody; query?: WidgetsCreateParams }, opts?: RequestOptions): APIPromise<WidgetsCreateResponse>;";
     expect(declaration).toContain(current);
+    // The raw surface is typed by reference to the resource method, so pin it to its
+    // wire signature first: this case changes the primary call only.
+    const rawCurrent = "    createWidget: WidgetsResource[\"create\"];";
+    const rawPinned = "    createWidget: (body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions) => APIPromise<WidgetsCreateResponse>;";
+    expect(declaration).toContain(rawCurrent);
     const manifest = inspectTypeScriptPublicSurface(api, {
       ...files,
-      "dist/sdk.d.mts": declaration.replace(current, replacement),
+      "dist/sdk.d.mts": declaration.replace(rawCurrent, rawPinned).replace(current, replacement),
     });
 
     expect(manifest.operations[0]?.primary.parameters).toEqual([
@@ -589,8 +594,8 @@ describe("public SDK quality surface", () => {
     }
 
     const declaration = files["dist/sdk.d.mts"]!;
-    const current = "        list: (query?: OrdersListParams, opts?: RequestOptions) => Promise<OrderPage> & APIPromise<OrderPage>;";
-    const changed = "        list: (query?: unknown, opts?: RequestOptions) => Promise<OrderPage> & APIPromise<OrderPage>;";
+    const current = "    list(query?: OrdersListParams, opts?: RequestOptions): PagePromise<OrderPage, Order>;";
+    const changed = "    list(query?: unknown, opts?: RequestOptions): PagePromise<OrderPage, Order>;";
     expect(declaration).toContain(current);
     const loose = inspectTypeScriptPublicSurface(api, {
       ...files,
@@ -645,8 +650,8 @@ describe("public SDK quality surface", () => {
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
     const declaration = files["dist/sdk.d.mts"]!;
-    const tsCurrent = "        get: (id: string, opts?: RequestOptions) => Promise<Customer> & APIPromise<Customer>;";
-    const tsChanged = "        get: (id: number, opts?: RequestOptions) => Promise<boolean> & APIPromise<boolean>;";
+    const tsCurrent = "    get(id: string, opts?: RequestOptions): APIPromise<Customer>;";
+    const tsChanged = "    get(id: number, opts?: RequestOptions): APIPromise<boolean>;";
     expect(declaration).toContain(tsCurrent);
     const tsManifest = inspectTypeScriptPublicSurface(api, {
       ...files,
@@ -680,8 +685,8 @@ describe("public SDK quality surface", () => {
   it("rejects undeclared union branches and accepts only IR-authorized branches", () => {
     const { api, files } = harbor();
     const declaration = files["dist/sdk.d.mts"]!;
-    const tsCurrent = "        get: (id: string, opts?: RequestOptions) => Promise<Customer> & APIPromise<Customer>;";
-    const tsWidened = "        get: (id: string | number, opts?: RequestOptions) => Promise<Customer | number> & APIPromise<Customer | number>;";
+    const tsCurrent = "    get(id: string, opts?: RequestOptions): APIPromise<Customer>;";
+    const tsWidened = "    get(id: string | number, opts?: RequestOptions): APIPromise<Customer | number>;";
     expect(declaration).toContain(tsCurrent);
     const tsManifest = inspectTypeScriptPublicSurface(api, {
       ...files,
@@ -757,11 +762,11 @@ describe("public SDK quality surface", () => {
   it("requires TypeScript pagination helpers to match parameters and yielded item types", () => {
     const { api, files } = harbor();
     const declaration = files["dist/sdk.d.mts"]!;
-    const helper = declaration.match(/^        paginate: .*;$/m)?.[0];
+    const helper = declaration.match(/^    paginate\(.*;$/m)?.[0];
     expect(helper).toBeTruthy();
     const manifest = inspectTypeScriptPublicSurface(api, {
       ...files,
-      "dist/sdk.d.mts": declaration.replace(helper!, "        paginate: (wrong: number) => AsyncGenerator<string>;"),
+      "dist/sdk.d.mts": declaration.replace(helper!, "    paginate(wrong: number): AsyncGenerator<string>;"),
     });
     const list = manifest.operations.find((operation) => operation.operationRef === "listOrders")!;
     expect(list.capabilities.pagination.present).toBe(false);
@@ -796,17 +801,17 @@ describe("public SDK quality surface", () => {
     const api = parseOpenApi("stream-contract.json", simpleSpec({ type: "string" }, "text/event-stream"));
     const files = generateSurfaces(api).files;
     const declaration = files["dist/sdk.d.mts"]!;
-    const typedDeclaration = declaration
-      .replace(/^(        stream: \([^\n]+\) => Promise<SSEStream)<unknown>/m, "$1<string>")
-      .replace(/^(        iterate: \([^\n]+\) => AsyncIterable)<unknown>/m, "$1<string>");
-    expect(typedDeclaration).not.toBe(declaration);
+    // The emitter types the events from the spec's SSE schema; nothing is hand-typed here.
+    const typedDeclaration = declaration;
+    expect(typedDeclaration).toMatch(/^    stream\([^\n]+\): Promise<SSEStream<string>>;$/m);
+    expect(typedDeclaration).toMatch(/^    iterate\([^\n]+\): AsyncIterable<string>;$/m);
     const typedTs = inspectTypeScriptPublicSurface(api, { ...files, "dist/sdk.d.mts": typedDeclaration });
     expect(typedTs.operations[0]?.capabilities.stream.present).toBe(true);
     const brokenTs = inspectTypeScriptPublicSurface(api, {
       ...files,
       "dist/sdk.d.mts": typedDeclaration.replace(
-        /^        iterate: .*;$/m,
-        "        iterate: (wrong: number) => AsyncGenerator<number>;",
+        /^    iterate\(.*;$/m,
+        "    iterate(wrong: number): AsyncGenerator<number>;",
       ),
     });
     expect(brokenTs.operations[0]?.capabilities.stream.present).toBe(false);

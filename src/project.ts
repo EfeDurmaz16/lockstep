@@ -50,6 +50,8 @@ export interface PublishConfig {
   version?: string;
   license?: string;
   repository?: string;
+  /** Upper snake prefix for the SDK's env vars: `<PREFIX>_API_KEY`, `<PREFIX>_BASE_URL`. Derived from the API name when absent. */
+  envPrefix?: string;
   npm?: NpmPublishIdentity;
   pypi?: PypiPublishIdentity;
 }
@@ -199,12 +201,14 @@ export function parsePublishConfig(value: unknown): PublishConfig | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("publish must be an object");
   const rec = value as Record<string, unknown>;
-  rejectUnknown(rec, ["version", "license", "repository", "npm", "pypi"], "publish");
+  rejectUnknown(rec, ["version", "license", "repository", "envPrefix", "npm", "pypi"], "publish");
 
   const version = optionalString(rec, "version", "publish.version");
   if (version && !EXACT_SEMVER.test(version)) throw new Error("publish.version must be an exact semantic version");
   const license = optionalString(rec, "license", "publish.license");
   const repository = optionalString(rec, "repository", "publish.repository");
+  const envPrefix = optionalString(rec, "envPrefix", "publish.envPrefix");
+  if (envPrefix !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(envPrefix)) throw new Error("publish.envPrefix must be upper snake case, such as ACME");
   if (repository) {
     const normalized = repository.startsWith("git+") ? repository.slice(4) : repository;
     let parsed: URL;
@@ -251,6 +255,7 @@ export function parsePublishConfig(value: unknown): PublishConfig | undefined {
     ...(version ? { version } : {}),
     ...(license ? { license } : {}),
     ...(repository ? { repository } : {}),
+    ...(envPrefix ? { envPrefix } : {}),
     ...(npm ? { npm } : {}),
     ...(pypi ? { pypi } : {}),
   };

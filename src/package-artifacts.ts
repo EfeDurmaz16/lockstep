@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import ts from "typescript";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
+import { compileTsSdkModules } from "./ts-sdk-modules.js";
 
 export interface PackageNames {
   npm: string;
@@ -18,6 +19,8 @@ export interface PackageArtifactSources {
   sdkPy: string;
   webhooksTs?: string;
   webhooksPy?: string;
+  /** The SDK module tree under `sdk/`. When present it is compiled per module so the package tree-shakes. */
+  sdkModules?: Record<string, string>;
 }
 
 export interface PackageArtifactOptions {
@@ -132,7 +135,7 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
   return { ...emitted };
 }
 
-function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean): string {
+function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false): string {
   const publish = options.publish;
   const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
   const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
@@ -145,6 +148,12 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
   };
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
+  if (modules) {
+    // One file per module, so importing a single resource does not pull in the others.
+    exports["./modules"] = { types: "./dist/sdk/index.d.mts", import: "./dist/sdk/index.mjs" };
+    exports["./core"] = { types: "./dist/sdk/core/client.d.mts", import: "./dist/sdk/core/client.mjs" };
+    exports["./resources/*"] = { types: "./dist/sdk/resources/*.d.mts", import: "./dist/sdk/resources/*.mjs" };
+  }
   return `${JSON.stringify({
     name: names.npm,
     version: options.version,
@@ -239,7 +248,8 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   }
   return {
     ...compiled,
-    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs)),
+    ...(sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
+    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules)),
     "pyproject.toml": pyproject(names, options),
     [`bin/${names.npmBin}.mjs`]: `#!/usr/bin/env node\nimport { main } from "../dist/cli.mjs";\n\nmain().catch((error) => {\n  const value = error && typeof error === "object" ? error : {};\n  process.stderr.write(JSON.stringify({ error: value.message ?? String(error), status: value.status }) + "\\n");\n  process.exit(1);\n});\n`,
     ...packageParents,
