@@ -150,6 +150,12 @@ export interface Operation {
   errorBodies?: Record<string, Schema>;
   pagination?: Pagination;
   stream?: boolean;
+  /**
+   * The success response declares a JSON body beside its event stream (OpenAI's chat
+   * completions): the operation answers JSON unless the caller asks for the stream.
+   * Set only together with `stream`.
+   */
+  streamJson?: boolean;
   graphql?: GraphqlTransport;
   /**
    * Effective security alternatives after applying OpenAPI operation override

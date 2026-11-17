@@ -4046,8 +4046,9 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     reg.types.set(ident, `${ident} = ${pyUnion([...new Set(rendered)], pep604)}`);
     return ident;
   };
-  // The decoded value a raw method returns: bytes for a binary media type, a list of events for SSE.
-  const pyReturnType = (op: Operation, alias: string): string => op.stream
+  // The decoded value a raw method returns: bytes for a binary media type, a list of events for
+  // SSE. An operation that answers JSON beside its stream returns the JSON; \`.stream()\` streams.
+  const pyReturnType = (op: Operation, alias: string): string => op.stream && !op.streamJson
     ? "list[object]"
     : pyBinarySuccess(op)
       ? "bytes"
@@ -4138,7 +4139,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         ? `        if body is None:  # pyright: ignore[reportUnnecessaryComparison]\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
         : "";
     pyErrorType(op, opAlias);
-    const media = (op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : "")
+    const media = (op.stream && !op.streamJson ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : "")
       // The declared media type decides `-> bytes`, so it decides the decode too, not the response label.
       + (pyBinarySuccess(op) ? ", binary=True" : "");
     const encoding = op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : "";
@@ -4537,7 +4538,7 @@ ${members.join("\n\n")}`);
         : `${setup}        return ${call}`;
       const doc = withExample(
         withRaises(pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs)), op),
-        op.stream ? undefined : pyExampleCall(resource, op, pyIdent(ns), planned.semantic.py.method, asyncMode),
+        op.stream && !op.streamJson ? undefined : pyExampleCall(resource, op, pyIdent(ns), planned.semantic.py.method, asyncMode),
         asyncMode,
       );
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:

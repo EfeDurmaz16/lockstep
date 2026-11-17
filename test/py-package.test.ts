@@ -566,6 +566,70 @@ print(json.dumps(out))
     }
   }, 90_000);
 
+  it("answers JSON from the plain method of an operation that also streams, and streams from .stream()", async () => {
+    // Trimmed from OpenAI's POST /chat/completions: 200 declares application/json and text/event-stream.
+    const event = { type: "object", properties: { id: { type: "string" }, delta: { type: "string" } } };
+    const spec = JSON.stringify({
+      openapi: "3.1.0", info: { title: "Chat", version: "1" }, servers: [{ url: "http://127.0.0.1:1" }],
+      paths: {
+        "/chat/completions": {
+          post: {
+            operationId: "createChatCompletion", tags: ["chat"],
+            requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["model"], properties: { model: { type: "string" }, stream: { type: "boolean" } } } } } },
+            responses: { "200": { description: "ok", content: {
+              "application/json": { schema: { type: "object", required: ["id"], properties: { id: { type: "string" }, content: { type: "string" } } } },
+              "text/event-stream": { schema: event },
+            } } },
+          },
+        },
+        "/events": {
+          get: { operationId: "listEvents", tags: ["events"], responses: { "200": { description: "ok", content: { "text/event-stream": { schema: event } } } } },
+        },
+      },
+    });
+    const ir = parseOpenApi("chat", spec);
+    const ops = ir.resources.flatMap((resource) => resource.operations);
+    expect(ops.find((op) => op.id === "createChatCompletion")).toMatchObject({ stream: true, streamJson: true });
+    expect(ops.find((op) => op.id === "listEvents")?.streamJson).toBeUndefined();
+    const files = generateSurfaces(ir).files;
+    const chat = files["src/chat/resources/chat_completions.py"] ?? "";
+    expect(chat).toMatch(/def create\([^\n]*\) -> ChatCompletionsCreateResponse:/);
+    expect(chat).not.toMatch(/def create\([^\n]*\) -> list\[object\]:/);
+    const dir = kitDir(files);
+    rmSync(join(dir, "sdk.py"));
+    const accepts: string[] = [];
+    const server = await listen((req, res) => {
+      const accept = String(req.headers.accept ?? "");
+      accepts.push(accept);
+      if (accept.includes("text/event-stream")) {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end('data: {"id": "c1", "delta": "hel"}\n\ndata: {"id": "c1", "delta": "lo"}\n\n');
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "c1", content: "hello" }));
+    });
+    try {
+      const result = await python(dir, `
+import asyncio, chat
+client = chat.ChatClient(${JSON.stringify(server.url)}, "k")
+aclient = chat.AsyncChatClient(${JSON.stringify(server.url)}, "k")
+out = {"sync": client.chat_completions.create(model="m")}
+with client.chat_completions.stream(model="m", stream=True) as events:
+    out["stream"] = [event["delta"] for event in events]
+async def run():
+    return await aclient.chat_completions.create(model="m")
+out["async"] = asyncio.run(run())
+print(json.dumps(out))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual({ sync: { id: "c1", content: "hello" }, stream: ["hel", "lo"], async: { id: "c1", content: "hello" } });
+      expect(accepts).toEqual(["application/json", "text/event-stream", "application/json"]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
   it("documents resource methods with a runnable example", () => {
     const customers = harborFiles[`${pkg}/resources/customers.py`] ?? "";
     expect(customers).toContain(">>> from harbor import HarborClient");

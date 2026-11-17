@@ -485,6 +485,15 @@ function responsesHaveSse(responses: unknown): boolean {
   return false;
 }
 
+/** The chosen success response declares JSON beside `text/event-stream`: it answers JSON unless asked to stream. */
+function successHasJsonBesideSse(responses: unknown, status: number): boolean {
+  if (!isRecord(responses)) return false;
+  const entry = responses[String(status)];
+  if (!isRecord(entry) || !isRecord(entry.content)) return false;
+  const media = Object.keys(entry.content).map((key) => (key.split(";")[0] ?? "").trim().toLowerCase());
+  return media.includes("text/event-stream") && media.some((key) => /json/.test(key));
+}
+
 const ERROR_CODE = /^(default|[45](?:\d\d|XX))$/i;
 
 /**
@@ -802,6 +811,7 @@ export function parseOpenApi(
     errorStatuses: number[];
     errorBodies?: Record<string, Schema>;
     stream: boolean;
+    streamJson: boolean;
     authRequirements: AuthRequirement[];
   }> = [];
 
@@ -933,6 +943,7 @@ export function parseOpenApi(
         errorStatuses: errorStatusesFrom(op.responses),
         errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
+        streamJson: successHasJsonBesideSse(op.responses, success.status),
         authRequirements,
       });
     }
@@ -995,6 +1006,7 @@ export function parseOpenApi(
       errorStatuses: item.errorStatuses,
       errorBodies: item.errorBodies,
       stream: item.stream || undefined,
+      streamJson: (item.stream && item.streamJson) || undefined,
       authRequirements: item.authRequirements,
     });
     grouped.set(resName, resource);
