@@ -52,6 +52,9 @@ export async function routesFromSource(source: string, options: { languages?: Ro
     if (resolved.package) {
       extraction.package = resolved.package;
       if (!options.label) extraction.label = resolved.package.name;
+    } else if (resolved.kind === "github" && !extraction.package && !options.label) {
+      // A fetched repo with no manifest is named after the repo, not the temp folder it was cloned into.
+      extraction.label = /^github:[^/]+\/([^#]+)/.exec(source)?.[1] ?? extraction.label;
     }
     return extraction;
   } finally {

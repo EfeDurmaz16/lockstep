@@ -387,7 +387,12 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
       for (let b = a + 1; b < sets.length; b += 1) {
         const onlyA = [...sets[a]!].some((verb) => !sets[b]!.has(verb));
         const onlyB = [...sets[b]!].some((verb) => !sets[a]!.has(verb));
-        if (onlyA && onlyB) {
+        // When some surface has verbs from both sides, both operations exist and the two
+        // surfaces are each just incomplete. That is a presence gap, not a verb disagreement.
+        const aOnly = [...sets[a]!].filter((verb) => !sets[b]!.has(verb));
+        const bOnly = [...sets[b]!].filter((verb) => !sets[a]!.has(verb));
+        const bothExist = sets.some((set) => aOnly.some((verb) => set.has(verb)) && bOnly.some((verb) => set.has(verb)));
+        if (onlyA && onlyB && !bothExist) {
           conflict = [keys[a]!, keys[b]!];
           break;
         }

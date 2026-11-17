@@ -224,3 +224,14 @@ describe("fleet: docs reader", () => {
     expect(endpoint!.shape).toBe("POST /form/{}/webhooks");
   });
 });
+
+describe("fleet: verb drift needs a real disagreement", () => {
+  it("does not report verb drift between two partial SDKs when a third has both verbs on that path", () => {
+    const report = buildFleet(
+      [sdk("full", [route("GET", "/s/{id}"), route("DELETE", "/s/{id}")]), sdk("reads", [route("GET", "/s/{id}")]), sdk("writes", [route("DELETE", "/s/{id}")])],
+      { now: NOW },
+    );
+    expect(report.findings.map((finding) => finding.kind)).not.toContain("verb-drift");
+    expect(report.findings.map((finding) => finding.kind).sort()).toEqual(["missing-in-sdk", "missing-in-sdk"]);
+  });
+});
