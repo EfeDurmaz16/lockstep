@@ -50,6 +50,7 @@ A run with no evidence is never a pass. Each of these exits 2 and prints `lockst
 | --- | --- |
 | any | usage error, unknown flag, missing or unreadable spec, unsupported format, spec URL that does not answer 2xx, any thrown error, stdout closed before the output was written (`lockstep inspect \| head`), unless an exit code was already set |
 | `check`, `audit`, `trust` | the spec is the placeholder `lockstep init` wrote, unless `--allow-stub` |
+| `check` | the spec declares no operations and no webhooks (a webhooks-only document still passes) |
 | `check --against`, `check --emulate` | the comparison is INCONCLUSIVE: no covered operation, or `--limit` left eligible reads unprobed |
 | `audit` | no audit mode (only `mode: live` runs scenarios), 0 scenarios, no step that expects success got a 2xx from HTTP (every step a 404, refused, or redirected), no client configured, or the harness could not drive any client |
 | `trust` | no probeable GET, `--limit 0`, no HTTP response, or no GET returned a readable 2xx on the URL it asked (every probe a 404, refused with 401 or 403, or redirected, for example to a login page) |

@@ -60,7 +60,7 @@ import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import { assertReadableSpec } from "./spec-format.js";
 import { isSpecUrl, SpecSources, specUrlArgs, usesProjectSpec } from "./spec-source.js";
 import { ALLOW_STUB_FLAG, assertNotStub, detectStub, stubWarning } from "./stub.js";
-import { CannotJudgeError, EXIT, formatCannotJudge, judgeAdapt, judgeAudit, judgeOracleCheck, judgeTrust, type Judgment } from "./exit-policy.js";
+import { CannotJudgeError, EXIT, formatCannotJudge, judgeAdapt, judgeAudit, judgeCheckScope, judgeOracleCheck, judgeTrust, type Judgment } from "./exit-policy.js";
 import { harnessCouldNotDrive } from "./audit.js";
 import { formatServeBanner } from "./serve-banner.js";
 import { writeCompareRaw } from "./compare-raw.js";
@@ -784,6 +784,11 @@ async function main(): Promise<void> {
     const project = projectOf(argv);
     const stub = refuseStub("check", argv, project);
     const ir = loadProjectApi(argv);
+    const scope = judgeCheckScope(ir);
+    if (scope) {
+      process.exitCode = reportJudgment(scope);
+      return;
+    }
     const limitRaw = arg("--limit", argv);
     const limit = positiveNumberFlag("--limit", limitRaw, true) ?? 20;
     const against = arg("--against", argv);

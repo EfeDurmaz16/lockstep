@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EXIT, formatCannotJudge, formatExitTable, judgeAdapt, judgeAudit, judgeOracleCheck, judgeTrust } from "../src/exit-policy.js";
+import { EXIT, formatCannotJudge, formatExitTable, judgeAdapt, judgeAudit, judgeCheckScope, judgeOracleCheck, judgeTrust } from "../src/exit-policy.js";
 import type { AuditFinding } from "../src/audit.js";
 import type { TrustProbe, TrustReport } from "../src/trust.js";
 import { formatServeBanner, serveAuthLine } from "../src/serve-banner.js";
@@ -173,5 +173,18 @@ describe("serve banner", () => {
     expect(serveAuthLine({ auth: "apiKey", authScheme: { kind: "apiKey", in: "header", name: "X-Api-Key" } }, "t")).toBe('auth: send header "X-Api-Key: t"');
     expect(serveAuthLine({ auth: "apiKey", authScheme: { kind: "apiKey", in: "query", name: "api_key" } }, "t")).toBe("auth: add ?api_key=t to each request");
     expect(formatServeBanner({ name: "Open", auth: "none" }, "http://x", "t")).not.toContain("LOCKSTEP_TOKEN");
+  });
+});
+
+describe("judgeCheckScope", () => {
+  const op = { operations: [{}] };
+  it("cannot judge a spec with no operations, no webhooks and no omissions", () => {
+    expect(judgeCheckScope({ name: "Shared", resources: [] })?.exit).toBe(EXIT.cannotJudge);
+    expect(judgeCheckScope({ name: "Shared", resources: [{ operations: [] }] })?.cannotJudge?.reason).toContain("declares no operations and no webhooks");
+  });
+  it("leaves operations, webhooks-only and omissions-only specs to check", () => {
+    expect(judgeCheckScope({ name: "A", resources: [op] })).toBeUndefined();
+    expect(judgeCheckScope({ name: "W", resources: [], webhooks: { events: [{}] } })).toBeUndefined();
+    expect(judgeCheckScope({ name: "O", resources: [], omitted: [{}] })).toBeUndefined();
   });
 });

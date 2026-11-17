@@ -254,6 +254,28 @@ export function judgeAdapt(input: {
   );
 }
 
+/* ----------------------------------------------------------------- check */
+
+/**
+ * A spec with no operations and no webhooks gives check nothing to compare: all four
+ * claims pass vacuously and the run said PASS. A webhooks-only document still exits 0
+ * (its claims say "no operations", and the corpus counts it as a pass), and a spec
+ * whose only operations were omitted fails on the omissions (exit 1).
+ */
+export function judgeCheckScope(ir: {
+  name: string;
+  resources: readonly { operations: readonly unknown[] }[];
+  webhooks?: { events: readonly unknown[] };
+  omitted?: readonly unknown[];
+}): Judgment | undefined {
+  const operations = ir.resources.reduce((sum, resource) => sum + resource.operations.length, 0);
+  if (operations > 0 || (ir.webhooks?.events.length ?? 0) > 0 || (ir.omitted?.length ?? 0) > 0) return undefined;
+  return cannot("check", `the spec ("${ir.name}") declares no operations and no webhooks, so check has nothing to compare`, [
+    "point api.spec at the file that declares your paths (lockstep init --force lists what it found)",
+    "lockstep inspect   (shows what Lockstep read from the spec)",
+  ]);
+}
+
 /* ----------------------------------------------------------- check --against */
 
 export function judgeOracleCheck(report: { ok: boolean; findings: number; inconclusive: boolean }, refusedOmissions: boolean): Judgment {

@@ -308,6 +308,37 @@ describe("vacuous success becomes exit 2", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  // review of #89: init adopted schemas/common.yaml (0 operations), then check said
+  // "the spec declares no operations" four times, PASS, exit 0.
+  it("check on a spec with no operations and no webhooks exits 2", async () => {
+    const dir = project("zero-ops");
+    mkdirSync(join(dir, "schemas"));
+    writeFileSync(join(dir, "schemas/common.yaml"), 'openapi: 3.0.3\ninfo: {title: Shared components, version: "1"}\npaths: {}\ncomponents:\n  schemas:\n    Id: {type: string}\n');
+    const direct = await lockstep(dir, ["check", "schemas/common.yaml", "--json"]);
+    expect(direct.status).toBe(2);
+    expect(direct.stdout).toBe("");
+    expect(direct.stderr).toContain('lockstep check cannot judge: the spec ("Shared components") declares no operations and no webhooks');
+    const init = await lockstep(dir, ["init"]);
+    expect(init.stdout).toContain("also found schemas/common.yaml (OpenAPI 3.0.3, 0 operations), not used");
+    const afterInit = await lockstep(dir, ["check"]);
+    expect(afterInit.status).toBe(2);
+    expect(afterInit.stdout).not.toContain("Result: PASS");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("check on a webhooks-only spec still passes with the corpus verdict shape", async () => {
+    const dir = project("webhooks-only");
+    writeFileSync(join(dir, "notifications.json"), JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "N", version: "1.0.0" },
+      webhooks: { "payment.settled": { post: { requestBody: { content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } }, responses: { 200: { description: "ok" } } } } },
+    }));
+    const run = await lockstep(dir, ["check", "notifications.json", "--json"]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(Object.keys(JSON.parse(run.stdout))).toEqual(["ok", "claims", "omissions"]);
+    rmSync(dir, { recursive: true, force: true });
+  }, 180_000);
+
   it("a thrown error exits 2, not 1, so CI does not read it as a finding", async () => {
     const dir = project("missing");
     const inspect = await lockstep(dir, ["inspect", "missing.yaml"]);
