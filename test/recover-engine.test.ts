@@ -80,6 +80,16 @@ describe("recover: six SDKs and docs, no spec, no traffic", async () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("says a body field only source code named was never observed, at low confidence", () => {
+    const fields = Object.values(doc.components.schemas as Record<string, { properties?: Record<string, { "x-lockstep-source": Provenance }> }>).flatMap((schema) => Object.values(schema.properties ?? {}));
+    const unseen = fields.filter((field) => field["x-lockstep-source"].samples === 0);
+    expect(unseen.length).toBeGreaterThan(0);
+    for (const field of unseen) {
+      expect(field["x-lockstep-source"].confidence).toBe("low");
+      expect(field["x-lockstep-source"].note).toMatch(/^named by source code or docs; never observed/);
+    }
+  });
+
   it("says that response shapes and auth are unknown without traffic", () => {
     expect(report.review.map((item) => item.kind)).toEqual(expect.arrayContaining(["not-observed", "auth"]));
   });

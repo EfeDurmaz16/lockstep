@@ -245,7 +245,9 @@ function objectSchema(shape: Shape, pointer: string, context: SchemaContext): Re
     if (always) required.push(key);
     const optionalNote = present < object.count ? `present in ${present} of ${object.count} samples` : undefined;
     const provenance = (schema["x-lockstep-source"] as Provenance | undefined) ?? provenanceOf(child);
-    if (optionalNote && !provenance.note) provenance.note = optionalNote;
+    // A field no sample carried was named by an SDK or docs page; say that, not "present in 0 of 1".
+    if (present === 0) Object.assign(provenance, { confidence: "low", note: `named by source code or docs; never observed${schema.type ? "" : ", so the type is unknown"}` });
+    else if (optionalNote && !provenance.note) provenance.note = optionalNote;
     properties[key] = schema.$ref ? { ...schema } : { ...schema, "x-lockstep-source": provenance };
   }
   return {
