@@ -1512,6 +1512,223 @@
           }
         ]
       }
+    },
+    {
+      "id": "timestamp-shifted-hours",
+      "rule": "volatile.write-timestamp",
+      "role": "keeps",
+      "source": "review of PR 79: a timezone bug that keeps the Z suffix shifts created_at by 3 hours after a write",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "https://api.x.test/v1/things",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "name": "a"
+            },
+            "value": {
+              "id": "t_1"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "name": "a"
+            },
+            "value": {
+              "id": "t_2"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.x.test/v1/things/t_1",
+          "http": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": {
+              "id": "t_1",
+              "created_at": "2026-11-17T10:00:00Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": {
+              "id": "t_1",
+              "created_at": "2026-11-17T13:00:00Z"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.created_at",
+            "severity": "high",
+            "cause": "$.created_at: HTTP \"2026-11-17T10:00:00Z\", client \"2026-11-17T13:00:00Z\""
+          }
+        ],
+        "waived": [
+          "volatile.minted-id"
+        ]
+      }
+    },
+    {
+      "id": "timestamp-date-only",
+      "rule": "volatile.write-timestamp",
+      "role": "keeps",
+      "source": "review of PR 79: a date-only due_date off by one day after a write was waived",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "https://api.x.test/v1/invoices",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "amount": 5
+            },
+            "value": {
+              "id": "in_1",
+              "due_date": "2026-12-01"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "amount": 5
+            },
+            "value": {
+              "id": "in_2",
+              "due_date": "2026-11-30"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.due_date",
+            "severity": "high"
+          }
+        ],
+        "waived": [
+          "volatile.minted-id"
+        ]
+      }
+    },
+    {
+      "id": "timestamp-non-time-field",
+      "rule": "volatile.write-timestamp",
+      "role": "keeps",
+      "source": "review of PR 79: any ISO-shaped string was treated as a write time, whatever the field name",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "https://api.x.test/v1/meetings",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "title": "x"
+            },
+            "value": {
+              "id": "m_1",
+              "slot": "2026-11-18T09:00:00Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "title": "x"
+            },
+            "value": {
+              "id": "m_2",
+              "slot": "2026-11-18T09:00:30Z"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.slot",
+            "severity": "high"
+          }
+        ],
+        "waived": [
+          "volatile.minted-id"
+        ]
+      }
+    },
+    {
+      "id": "timestamp-epoch-years-apart",
+      "rule": "volatile.write-timestamp",
+      "role": "keeps",
+      "source": "review of PR 79: a PATCH that returns expires_at years off was waived",
+      "steps": [
+        {
+          "method": "PATCH",
+          "url": "https://api.x.test/v1/keys/k_1",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "n": 1
+            },
+            "value": {
+              "expires_at": 1700003600
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "n": 1
+            },
+            "value": {
+              "expires_at": 1000000000
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.expires_at",
+            "severity": "high",
+            "cause": "$.expires_at: HTTP 1700003600, client 1000000000"
+          }
+        ]
+      }
     }
   ]
 }

@@ -92,9 +92,9 @@ export const AUDIT_RULES: readonly AuditRule[] = [
   {
     id: "volatile.write-timestamp",
     family: "volatile",
-    action: "Compare a timestamp by format, not value, when the scenario wrote at or before this step.",
-    removes: "created_at and updated_at differ by milliseconds because HTTP and the client wrote at different times.",
-    keeps: "Any timestamp on a scenario with no earlier write, any timestamp the request carried, and a format change (ISO to epoch, Z to an offset, seconds to milliseconds).",
+    action: "When the scenario wrote at or before this step, waive a date-time under a time field name (created_at, updatedAt) when both sides use one format and are no further apart than the run took, plus 5 seconds of clock skew.",
+    removes: "created_at and updated_at differ by seconds because HTTP and the client wrote at different times.",
+    keeps: "Any timestamp on a scenario with no earlier write, any timestamp the request carried, a format change (ISO to epoch, Z to an offset, seconds to milliseconds), a date-only value, a date-time under another field name, and two times further apart than the run (a timezone shift that keeps Z, another day).",
     evidence: "Every create on a live API that returns created_at.",
     counted: true,
   },
@@ -184,6 +184,8 @@ export interface StepContext {
   echoed: ReadonlySet<string>;
   /** Dispatch-key headers compare() checks on its own after the did-not-run check. */
   deferredHeaders?: ReadonlySet<string>;
+  /** How far apart two write timestamps may be, in ms: the measured run span plus skew. */
+  writeWindowMs: number;
 }
 
 export interface RequestSide {
@@ -200,12 +202,23 @@ export interface NormalizerOptions {
   hiddenKeys?: readonly string[];
   /** Credentials this run used; a value containing one never prints. */
   secrets?: readonly (string | undefined)[];
+  /**
+   * Wall-clock ms from the first HTTP request to the end of each client's run, by
+   * client id. Two write timestamps further apart than this, plus skew, are a real
+   * difference. A client with no entry gets DEFAULT_WRITE_WINDOW_MS.
+   */
+  runSpanMs?: Readonly<Record<string, number>>;
 }
+
+/** Write-timestamp window when the run did not record its timing (replays, direct compare() calls). */
+export const DEFAULT_WRITE_WINDOW_MS = 5 * 60_000;
+/** Added to a measured run span: server clock rounding to the second and network time. */
+export const TIMESTAMP_SKEW_MS = 5_000;
 
 export interface AuditNormalizer {
   readonly policy: DisplayPolicy;
   readonly applications: NormalizationApplication[];
-  context(input: Omit<StepContext, "echoed" | "wroteBefore" | "method">, steps: readonly RequestSide[], index: number): StepContext;
+  context(input: Omit<StepContext, "echoed" | "wroteBefore" | "method" | "writeWindowMs">, steps: readonly RequestSide[], index: number): StepContext;
   request(context: StepContext, http: RequestSide | undefined, client: RequestSide | undefined): Difference | undefined;
   responseHeaders(context: StepContext, http?: Record<string, string>, client?: Record<string, string>): Difference | undefined;
   /** Every real response-value difference, after the volatile rules, in walk order. */
@@ -271,6 +284,24 @@ export function timestampFormat(value: unknown): string | undefined {
   if (typeof value !== "string" || !ISO_TIMESTAMP.test(value)) return undefined;
   // Fractions vary in length run to run (.12 then .123); the zone style does not.
   return value.replace(/\.\d+/, ".f").replace(/\d/g, "9");
+}
+
+/**
+ * A date-time as epoch milliseconds, or undefined when the value is not one. A
+ * date-only string is not a write time: a day apart is a real difference.
+ */
+export function timestampMs(value: unknown): number | undefined {
+  const format = timestampFormat(value);
+  if (format === "epoch-seconds") return (value as number) * 1000;
+  if (format === "epoch-milliseconds") return value as number;
+  if (format === undefined || typeof value !== "string" || !/[T ]\d{2}:\d{2}/.test(value)) return undefined;
+  // Date.parse keeps milliseconds and drops finer digits; both sides lose the same.
+  const parsed = Date.parse(value.replace(/(\.\d{3})\d+/, "$1"));
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+function seconds(ms: number): string {
+  return ms < 1000 ? `${ms}ms` : `${Math.round(ms / 100) / 10}s`;
 }
 
 function echoedValues(request: RequestSide | undefined): Set<string> {
@@ -408,16 +439,18 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
   };
 
   function context(
-    input: Omit<StepContext, "echoed" | "wroteBefore" | "method">,
+    input: Omit<StepContext, "echoed" | "wroteBefore" | "method" | "writeWindowMs">,
     steps: readonly RequestSide[],
     index: number,
   ): StepContext {
     const own = steps[index];
     const method = (own?.method ?? "GET").toUpperCase();
     const upTo = index < 0 ? [] : steps.slice(0, index + 1);
+    const span = input.clientId !== undefined ? options.runSpanMs?.[input.clientId] : undefined;
     return {
       ...input,
       method,
+      writeWindowMs: span !== undefined && Number.isFinite(span) && span >= 0 ? span + TIMESTAMP_SKEW_MS : DEFAULT_WRITE_WINDOW_MS,
       wroteBefore: upTo.some((step) => !SAFE_METHODS.has((step.method ?? "GET").toUpperCase())),
       echoed: echoedValues(own),
     };
@@ -658,12 +691,17 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
       }
       return false;
     }
-    if (ctx.wroteBefore && !echoed) {
-      const left = timestampFormat(a);
-      const looksLikeTime = TIME_FIELD.test(field) || (typeof a === "string" && left !== undefined);
-      if (looksLikeTime && left && left === timestampFormat(b)) {
-        waive(ctx, "volatile.write-timestamp", path, show(a, field), show(b, field), `the scenario wrote at or before ${ctx.method} ${ctx.step}; both use format ${left}`);
-        return true;
+    if (ctx.wroteBefore && !echoed && TIME_FIELD.test(field)) {
+      const format = timestampFormat(a);
+      const left = timestampMs(a);
+      const right = timestampMs(b);
+      if (format && format === timestampFormat(b) && left !== undefined && right !== undefined) {
+        const gap = Math.abs(right - left);
+        if (gap <= ctx.writeWindowMs) {
+          waive(ctx, "volatile.write-timestamp", path, show(a, field), show(b, field),
+            `the scenario wrote at or before ${ctx.method} ${ctx.step}; both use format ${format} and are ${seconds(gap)} apart, inside the ${seconds(ctx.writeWindowMs)} run window`);
+          return true;
+        }
       }
     }
     return false;

@@ -34,7 +34,7 @@ application; `report.json` has them under `normalization.applications`.
 | `header.json-charset` | `application/json` against `application/json; charset=utf-8`. | Another media type, or a charset other than UTF-8. |
 | `header.transport-noise` | User-Agent, Accept-Encoding, Content-Length, Host, Connection; an absent, JSON-equivalent or event-stream Accept; Date, Server, ETag and request-id response headers. | Accept of another media family (text/html), and every other request header HTTP sent, cookies included. |
 | `volatile.minted-id` | On a POST, an id the server minted, when both ids have the same shape (type, prefix, character class). | Ids on reads, ids the request carried, and a nulled, dropped, retyped or reshaped id (`email_8` against `order_9`). |
-| `volatile.write-timestamp` | A timestamp whose value differs but whose format matches, when the scenario wrote at or before the step. | Timestamps on scenarios with no earlier write, timestamps the request carried, and any format change (ISO to epoch, `Z` to an offset). |
+| `volatile.write-timestamp` | A date-time under a time field name (`created_at`, `updatedAt`, `expires_at`) when the scenario wrote at or before the step, both sides use one format, and the two are no further apart than the run took plus 5 seconds. | Timestamps on scenarios with no earlier write, timestamps the request carried, any format change (ISO to epoch, `Z` to an offset), date-only values, date-times under other field names, and two times further apart than the run (a timezone shift that keeps `Z`, another day). |
 | `volatile.request-id` | `request_id`, `trace_id`, `correlation_id` values in bodies. | A request id the client drops, nulls or retypes. |
 | `volatile.rate-limit` | Rate-limit remaining, reset and used counters, and Retry-After, when the format matches. | A rate-limit header the client response lacks, a format change, and every limit header. |
 | `ordering.query` | Query parameters in another order. | A missing, extra or changed parameter, and repeated keys against a comma-joined value. |
@@ -125,6 +125,10 @@ written to `EXPLAIN.md` in the audit folder.
   findings, and 0 after the fix.
 
 ## Limits
+
+- The write-timestamp window is the wall-clock time from the first HTTP request to the
+  end of that client's run. A replay or a direct `compare()` call has no measured run,
+  so it uses 5 minutes.
 
 - A POST that returns existing resources (a search) is treated as a create, so two ids
   of the same shape are waived there.

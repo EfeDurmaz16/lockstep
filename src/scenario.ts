@@ -211,6 +211,9 @@ export async function executeScenario(
   const http: Observation[] = [];
 
   await options.reset?.();
+  // Write timestamps from HTTP and a client can be at most this run apart.
+  const startedAt = Date.now();
+  const runSpanMs: Record<string, number> = {};
   for (const step of scenario.steps) {
     const token = step.auth === false || scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
@@ -264,6 +267,7 @@ export async function executeScenario(
             error: `published Python client ${client.id} did not execute: explicit dependency provenance required`,
           }))
         : await runPython(client.path, client.className, ir, resolved, runOpts);
+    runSpanMs[client.id] = Date.now() - startedAt;
     for (const row of observed) {
       others.push({ ...row, label: client.label, clientId: client.id });
     }
@@ -273,6 +277,7 @@ export async function executeScenario(
         ignore: scenario.ignore ?? [],
         hiddenKeys: options.normalize.hiddenKeys ?? [],
         secrets: [options.token, ...Object.values(options.credentials ?? {})],
+        runSpanMs,
       })
     : undefined;
   return {

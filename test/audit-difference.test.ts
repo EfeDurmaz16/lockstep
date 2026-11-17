@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { confidenceFor, displayPolicy, displayValue, judge, renderCause, type Difference } from "../src/audit-difference.js";
-import { createAuditNormalizer, idShape, timestampFormat } from "../src/audit-normalize.js";
+import { createAuditNormalizer, idShape, timestampFormat, timestampMs } from "../src/audit-normalize.js";
 import { compare, type Observation } from "../src/harness.js";
 
 const http = (value: unknown): Observation => ({
@@ -59,6 +59,30 @@ describe("lead difference", () => {
     const sdk: Observation = { ...client({ ok: true }), request: post({ amount: 1, extra: true }), wire: [] };
     const report = compare([oracle], [sdk], {}, [], undefined, createAuditNormalizer());
     expect(report.mismatches.map((row) => row.cause)).toEqual(["request body $.amount: HTTP 100, client 1"]);
+  });
+});
+
+describe("write timestamp window", () => {
+  const write = (created_at: string, surface: "http" | "ts"): Observation => {
+    const base = surface === "http" ? http({ id: "t_1", created_at }) : client({ id: "t_1", created_at });
+    return { ...base, request: { ...base.request!, method: "POST", body: { name: "a" } }, ...(surface === "ts" ? { wire: [] } : {}) };
+  };
+
+  it("waives a gap inside the measured run span and reports one outside it", () => {
+    const oracle = [write("2026-11-17T10:00:00Z", "http")];
+    const sdk = [write("2026-11-17T10:01:00Z", "ts")];
+    const unmeasured = compare(oracle, sdk, {}, [], undefined, createAuditNormalizer());
+    expect(unmeasured.mismatches).toEqual([]);
+    expect(unmeasured.normalization?.map((row) => row.rule)).toContain("volatile.write-timestamp");
+    const measured = compare(oracle, sdk, {}, [], undefined, createAuditNormalizer({ runSpanMs: { sdk: 1_000 } }));
+    expect(measured.mismatches.map((row) => row.cause)).toEqual(["$.created_at: HTTP \"2026-11-17T10:00:00Z\", client \"2026-11-17T10:01:00Z\""]);
+  });
+
+  it("reads epoch seconds, epoch milliseconds and date-times, never a date alone", () => {
+    expect(timestampMs(1_700_000_000)).toBe(1_700_000_000_000);
+    expect(timestampMs(1_700_000_000_000)).toBe(1_700_000_000_000);
+    expect(timestampMs("2026-11-17T02:12:01.123456Z")).toBe(Date.parse("2026-11-17T02:12:01.123Z"));
+    expect(timestampMs("2026-11-17")).toBeUndefined();
   });
 });
 
