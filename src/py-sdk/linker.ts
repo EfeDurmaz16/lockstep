@@ -38,7 +38,7 @@ const FROM_IMPORTS: Array<{ from: string; names: string[] }> = [
       "Literal", "Mapping", "NamedTuple", "Optional", "Tuple", "TypeVar", "Union", "cast",
     ],
   },
-  { from: "typing_extensions", names: ["NotRequired", "TypedDict"] },
+  { from: "typing_extensions", names: ["NotRequired", "TypedDict", "TypeIs"] },
 ];
 
 /** Imports that bind an alias (`quote as _urlquote`) or a renamed third-party symbol. */
@@ -216,6 +216,28 @@ export interface LinkedSdk {
   definedIn: Map<string, string>;
 }
 
+/**
+ * `__all__` for a module whose underscore names other package modules import.
+ * It is the module's interface: every public name it defines, plus the private
+ * helpers the rest of the package uses. Listing them is what tells a type
+ * checker such a helper is used, so strict mode does not report it as dead.
+ * A module that shares no private name gets none, and keeps Python's default.
+ */
+function moduleAll(module: string, codes: string[], sharedNames: Set<string> | undefined): string | undefined {
+  // A private module (`_utils`) is a helper library for the package: all of it is interface,
+  // including a helper this particular API never calls.
+  const libraryModule = (module.split("/").pop() ?? "").startsWith("_") && !module.endsWith("__init__");
+  if (!libraryModule && ![...(sharedNames ?? [])].some((name) => name.startsWith("_"))) return undefined;
+  const names: string[] = [];
+  for (const code of codes) {
+    for (const name of topLevelNames(code)) {
+      if (name.startsWith("__") || names.includes(name)) continue;
+      if (libraryModule || !name.startsWith("_") || sharedNames?.has(name)) names.push(name);
+    }
+  }
+  return `__all__ = [\n${names.map((name) => `    ${JSON.stringify(name)},`).join("\n")}\n]`;
+}
+
 function layerOf(layers: string[], module: string): number {
   const exact = layers.indexOf(module);
   if (exact !== -1) return exact;
@@ -246,12 +268,13 @@ export function linkPythonSdk(blocks: PyBlock[], options: LinkOptions): LinkedSd
     }
   }
 
-  const modules: Record<string, string> = {};
+  const imports = new Map<string, { runtime: Map<string, Set<string>>; typeOnly: Map<string, Set<string>> }>();
+  /** Names each module's code is imported for, by the module that defines them. */
+  const shared = new Map<string, Set<string>>();
   for (const [module, codes] of byModule) {
-    const body = codes.join("\n\n\n");
     const own = new Set<string>();
     for (const code of codes) for (const name of topLevelNames(code)) own.add(name);
-    const refs = referencedNames(body);
+    const refs = referencedNames(codes.join("\n\n\n"));
     const runtime = new Map<string, Set<string>>();
     const typeOnly = new Map<string, Set<string>>();
     const myLayer = layerOf(options.layers, module);
@@ -263,7 +286,30 @@ export function linkPythonSdk(blocks: PyBlock[], options: LinkOptions): LinkedSd
       const set = target.get(home) ?? new Set<string>();
       set.add(name);
       target.set(home, set);
+      const exported = shared.get(home) ?? new Set<string>();
+      exported.add(name);
+      shared.set(home, exported);
     }
+    imports.set(module, { runtime, typeOnly });
+  }
+  // A verbatim module (the package `__init__`) imports by name too.
+  for (const text of Object.values(options.verbatim ?? {})) {
+    for (const match of text.matchAll(/^from \.([A-Za-z_.]*) import ([^\n(]+|\([^)]*\))/gm)) {
+      const home = (match[1] ?? "").replaceAll(".", "/");
+      const names = (match[2] ?? "").replace(/[()]/g, "").split(",").map((part) => part.trim().split(/\s+as\s+/)[0]?.trim() ?? "").filter(Boolean);
+      const target = byModule.has(home) ? home : byModule.has(`${home}/__init__`) ? `${home}/__init__` : undefined;
+      if (!target) continue;
+      const exported = shared.get(target) ?? new Set<string>();
+      for (const name of names) if (definedIn.get(name) === target) exported.add(name);
+      shared.set(target, exported);
+    }
+  }
+
+  const modules: Record<string, string> = {};
+  for (const [module, codes] of byModule) {
+    const body = codes.join("\n\n\n");
+    const refs = referencedNames(body);
+    const { runtime, typeOnly } = imports.get(module)!;
     const internal = (map: Map<string, Set<string>>, indent: string) => [...map.entries()]
       .sort(([left], [right]) => layerOf(options.layers, left) - layerOf(options.layers, right) || left.localeCompare(right))
       .map(([home, names]) => `${indent}from ${relativeFrom(module, home)} import ${[...names].sort().join(", ")}`);
@@ -277,6 +323,7 @@ export function linkPythonSdk(blocks: PyBlock[], options: LinkOptions): LinkedSd
       external || undefined,
       runtimeLines.length ? runtimeLines.join("\n") : undefined,
       typeLines.length ? `if TYPE_CHECKING:\n${typeLines.join("\n")}` : undefined,
+      moduleAll(module, codes, shared.get(module)),
     ].filter((part): part is string => Boolean(part));
     modules[`${module}.py`] = `${header.join("\n\n")}\n\n\n${body}\n`;
   }

@@ -174,7 +174,7 @@ export function pyValidationSource(tables: KitValidationTables): string {
 _KIT_VALIDATION: dict[str, Any] = json.loads(r"""${payload.replace(/"""/g, '\\"\\"\\"')}""")
 
 
-def _check_value(schema: dict[str, Any], value: object, path: str) -> None:
+def _check_value(schema: Mapping[str, Any], value: object, path: str) -> None:
     if schema.get("nullable") and value is None:
         return
     kind = schema.get("kind")
@@ -203,25 +203,32 @@ def _check_value(schema: dict[str, Any], value: object, path: str) -> None:
             raise ValidationError(path, f"{path}: expected boolean")
         return
     if kind == "array":
-        if not isinstance(value, list):
+        if not _is_list(value):
             raise ValidationError(path, f"{path}: expected array")
-        items = schema.get("items")
-        if items is not None:
+        items: object = schema.get("items")
+        if _is_dict(items):
             for index, item in enumerate(value):
                 _check_value(items, item, f"{path}[{index}]")
         return
     if kind == "object":
-        if not isinstance(value, dict):
+        if not _is_dict(value):
             raise ValidationError(path, f"{path}: expected object")
-        for key in schema.get("required") or []:
-            if key not in value:
-                raise ValidationError(f"{path}.{key}", f"{path}.{key}: missing required field")
-        for key, field in (schema.get("properties") or {}).items():
-            if key in value:
-                _check_value(field, value[key], f"{path}.{key}")
+        required: object = schema.get("required")
+        if _is_list(required):
+            for key in required:
+                if key not in value:
+                    raise ValidationError(f"{path}.{key}", f"{path}.{key}: missing required field")
+        properties: object = schema.get("properties")
+        if _is_dict(properties):
+            for key, field in properties.items():
+                if key in value and _is_dict(field):
+                    _check_value(field, value[key], f"{path}.{key}")
         return
     if kind == "union":
-        for variant in schema.get("variants") or []:
+        variants: object = schema.get("variants")
+        for variant in variants if _is_list(variants) else []:
+            if not _is_dict(variant):
+                continue
             try:
                 _check_value(variant, value, path)
                 return

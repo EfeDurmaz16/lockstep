@@ -221,14 +221,28 @@ ${pythonClassifiers(options.pythonRequires).map((line) => `  ${JSON.stringify(li
 dependencies = [
   "httpx>=0.27.0",
   "pydantic>=2.11,<2.14",
-  "typing-extensions>=4.1.0; python_version < '3.11'",
+  "typing-extensions>=4.10",
 ]
 
 ${repository && /^https:\/\//.test(repository) ? `[project.urls]
 Repository = ${JSON.stringify(repository)}
 
 ` : ""}[dependency-groups]
-dev = ["pyright==1.1.411"]
+dev = ["pyright==1.1.411", "mypy>=1.19"]
+
+# The package passes pyright strict and mypy --strict. Package modules share
+# underscore helpers, so private usage across them is not an error; these are
+# the two relaxations hand-maintained Python SDKs also make.
+[tool.pyright]
+include = [${JSON.stringify(packageRoot)}]
+typeCheckingMode = "strict"
+pythonVersion = ${JSON.stringify(/>=\s*(3\.\d+)/.exec(options.pythonRequires)?.[1] ?? "3.9")}
+reportPrivateUsage = false
+reportImportCycles = false
+
+[tool.mypy]
+strict = true
+files = [${JSON.stringify(packageRoot)}]
 
 [tool.hatch.build]
 reproducible = true

@@ -82,6 +82,19 @@ describe("python package linker", () => {
     expect(stripPythonLiterals('x = f"{Upload(a)}" + "Upload"')).toContain("Upload(a)");
   });
 
+  it("lists a private module's helpers in __all__, so strict checkers do not call them dead", () => {
+    const linked = linkPythonSdk([
+      { module: "_utils", code: "def _used() -> int:\n    return 1\n\n\ndef _spare() -> int:\n    return 2" },
+      { module: "resources/things", code: "class Things:\n    pass\n\n\nclass _ThingsOperations:\n    pass\n\n\ndef _local() -> int:\n    return _used()" },
+      { module: "_client", code: "class Client(_ThingsOperations):\n    things: Things" },
+    ], { layers: ["_utils", "resources/*", "_client"] });
+    // A helper library module exports all of itself, including a helper this API never calls.
+    expect(linked.modules["_utils.py"]).toContain('__all__ = [\n    "_used",\n    "_spare",\n]');
+    // A public module keeps its public names and adds only the private names others import.
+    expect(linked.modules["resources/things.py"]).toContain('__all__ = [\n    "Things",\n    "_ThingsOperations",\n]');
+    expect(linked.singleFile).not.toContain("__all__");
+  });
+
   it("refuses two modules defining the same name, which the single file would silently merge", () => {
     expect(() => linkPythonSdk([
       { module: "_types", code: "X = 1" },
@@ -177,6 +190,20 @@ print(json.dumps({
     const dir = kitDir();
     const result = spawnSync("uv", ["run", "--python", "3.9", "--with", "mypy==1.18.2", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", "--with", "typing-extensions", "mypy", "--strict", "--python-version", "3.9", "-p", "harbor"], { cwd: join(dir, "src"), encoding: "utf8" });
     expect(result.stdout + result.stderr).toContain("Success: no issues found");
+  }, 180_000);
+
+  it("passes pyright strict under the pyproject config it ships", () => {
+    const dir = kitDir();
+    const pyproject = harborFiles["pyproject.toml"] ?? "";
+    expect(pyproject).toMatch(/\[tool\.pyright\]\ninclude = \["src\/harbor"\]\ntypeCheckingMode = "strict"\npythonVersion = "3\.9"/);
+    // The only relaxations are the two hand-maintained SDKs make; anything else would hide a defect.
+    expect([...pyproject.matchAll(/^(report\w+) = false$/gm)].map((match) => match[1])).toEqual(["reportPrivateUsage", "reportImportCycles"]);
+    const interpreter = spawnSync("uv", ["run", "--python", "3.9", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", "--with", "typing-extensions", "python", "-c", "import sys; print(sys.executable)"], { cwd: dir, encoding: "utf8" });
+    const executable = interpreter.stdout.trim();
+    expect(executable, interpreter.stderr).not.toBe("");
+    const result = spawnSync(resolve("node_modules/.bin/pyright"), ["--pythonpath", executable], { cwd: dir, encoding: "utf8" });
+    expect(result.stdout.trim().split("\n").filter((line) => / - error: /.test(line)).slice(0, 10)).toEqual([]);
+    expect(result.stdout).toContain("0 errors");
   }, 180_000);
 });
 

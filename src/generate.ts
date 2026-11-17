@@ -2134,7 +2134,7 @@ function pyListAllFn(
   // in raises instead of silently ending the walk with zero rows.
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
-    : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
+    : `(${pyPathRead(items)} or []) if _is_page(page) else []`;
   const progressCheck = `            page_key = _pagination_page_key(rows)
             if page_key == last_page_key:
                 raise RuntimeError("pagination made no progress: repeated page")
@@ -2201,7 +2201,7 @@ function pyListAllFn(
       : "";
     if (style === "page") {
       const advance = op.pagination.cursorPath
-        ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+        ? `            nxt = (${pyNextCursor}) if _is_page(page) else None
             if not rows or nxt is None:
                 break
             try:
@@ -2243,7 +2243,7 @@ ${bodyLimitRead}        while True:
             page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
             rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
-            if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
+            if _is_page(page) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
             if not rows:
                 break${pyShortPageStop}
@@ -2261,7 +2261,7 @@ ${bodyLimitRead}        while True:
             page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
             rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
-            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+            nxt = (${pyNextCursor}) if _is_page(page) else None
             if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
@@ -2314,7 +2314,7 @@ ${yieldRows(8)}${wrap}`;
   }
   if (style === "page") {
     const advance = op.pagination?.cursorPath
-      ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+      ? `            nxt = (${pyNextCursor}) if _is_page(page) else None
             if nxt is None:
                 break
             try:
@@ -2345,7 +2345,7 @@ ${progressCheck}${yieldRows(12)}
             # Following a next link past the end is an unbounded GET flood of a live API.
             if not rows:
                 break
-            linked_next = page.get("next") if isinstance(page, dict) else None
+            linked_next = page.get("next") if _is_page(page) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
                 try:
@@ -2382,9 +2382,9 @@ ${progressCheck}${yieldRows(12)}
             if not rows:
                 break
             # An explicit next of None (or "") is the wire saying done. Absence says nothing.
-            if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
+            if _is_page(page) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
-            linked_query = _continuation_query(page.get("next") if isinstance(page, dict) else None, self.base_url, ${JSON.stringify(op.path)}, request_q)
+            linked_query = _continuation_query(page.get("next") if _is_page(page) else None, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
                 try:
                     linked_offset = int(linked_query.get(${JSON.stringify(cursorKey)}, ""))
@@ -2411,8 +2411,8 @@ ${pyLimitRead}        while True:
             page: Any = ${awaitList}self.${list}(cast(Any, request_q)${callControls})
             rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
-            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
-            linked_next = page.get("next") if isinstance(page, dict) else None
+            nxt = (${pyNextCursor}) if _is_page(page) else None
+            linked_next = page.get("next") if _is_page(page) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
                 q = linked_query
@@ -4092,9 +4092,9 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     const call = asyncMode ? "await self._client._arequest" : "self._client._request";
     const pyRet = pyReturnType(op, opAlias);
     const bodyGuard = op.bodyRequired
-      ? `        if isinstance(body, _NotGiven) or body is None:\n            raise TypeError("body is required")\n`
+      ? `        if isinstance(body, _NotGiven) or body is None:  # pyright: ignore[reportUnnecessaryIsInstance, reportUnnecessaryComparison]\n            raise TypeError("body is required")\n`
       : op.body
-        ? `        if body is None:\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
+        ? `        if body is None:  # pyright: ignore[reportUnnecessaryComparison]\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
         : "";
     pyErrorType(op, opAlias);
     const media = op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : "";
@@ -4333,16 +4333,16 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
             setup.push(`        if not isinstance(${bodySelector}, _NotGiven):`);
           }
           setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
-          setup.push(`            if not isinstance(${bodySelector}, dict): raise TypeError("body must be a dict${bodySchema.nullable ? ", JSON_NULL" : ""}, or NOT_GIVEN")`);
+          setup.push(`            if not isinstance(${bodySelector}, dict): raise TypeError("body must be a dict${bodySchema.nullable ? ", JSON_NULL" : ""}, or NOT_GIVEN")  # pyright: ignore[reportUnnecessaryIsInstance]`);
           setup.push(`            ${bodyBag} = dict(${bodySelector})`);
         }
         const bodyPresent = "_body_present";
-        const bodyPresenceInputs = [
-          ...(requiredInputs ? ["True"] : []),
+        // A required body field means the body is always sent: no presence flag to compute.
+        const bodyPresenceInputs = requiredInputs ? [] : [
           ...objectBranchInputs,
           ...(bodySelector ? [`not isinstance(${bodySelector}, _NotGiven)`] : []),
         ];
-        setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
+        if (!requiredInputs) setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
         // Presence is the only client-side body gate, mirroring the TypeScript signature that
         // makes a required body a compile error. A partial body (a PATCH with one nullable
         // field) is sent as given, because HTTP and the TypeScript surface accept it.
@@ -4350,7 +4350,7 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
         if (!optionalBody && requiredObjectFields.length && !requiredInputs) {
           setup.push(`        if not ${bodyPresent}: raise TypeError("body is required")`);
         }
-        callArgs.push(optionalBody
+        callArgs.push(optionalBody && !requiredInputs
           ? `cast(Any, ${bodyBag}) if ${bodyPresent} else NOT_GIVEN`
           : `cast(Any, ${bodyBag})`);
       } else {
@@ -7325,10 +7325,16 @@ function generateWebhooksPy(api: ApiIR, pythonFloor: string): string {
     pep604,
   );
   const signature = webhooks.signature;
+  // Import only what the aliases name: nested schema types stay in the types module,
+  // and a strict type checker reports an import nothing reads.
+  const aliasText = `${payloads.join("\n")}\n${union}`;
+  const named = (name: string) => new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`).test(aliasText);
+  const typing = pep604 ? [] : [...(signature ? ["Optional"] : []), "Union"].filter((name) => name === "Optional" || named(name));
+  const used = imported.filter(named);
   const imports = [
     ...(signature ? ["import hashlib", "import hmac", "import json", "import os", "import time"] : []),
-    ...(pep604 ? [] : ["from typing import Optional, Union"]),
-    ...(imported.length ? [`from sdk import ${imported.join(", ")}`] : []),
+    ...(typing.length ? [`from typing import ${typing.join(", ")}`] : []),
+    ...(used.length ? [`from sdk import ${used.join(", ")}`] : []),
   ];
   const head = `"""Inbound. Your server receives these; it does not call them.
 

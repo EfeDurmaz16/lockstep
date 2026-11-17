@@ -137,7 +137,7 @@ class ApiResponse(tuple[_ResponseT, httpx.Response, ${opt("str")}], Generic[_Res
     __slots__ = ()
 
     def __new__(cls, data: _ResponseT, response: httpx.Response, request_id: ${opt("str")} = None) -> ApiResponse[_ResponseT]:
-        return tuple.__new__(cls, (data, response, request_id))
+        return super().__new__(cls, (data, response, request_id))
 
     @property
     def data(self) -> _ResponseT:
@@ -180,7 +180,30 @@ class Upload:
     def __init__(self, data: bytes, filename: str, content_type: str = "application/octet-stream") -> None:
         self.data: bytes = bytes(data)
         self.filename: str = filename
-        self.content_type: str = content_type`;
+        self.content_type: str = content_type
+
+
+# Decoded JSON is \`object\` until checked. These narrow it for type checkers exactly
+# as isinstance does at runtime, so the code after a check is typed, not Unknown.
+def _is_dict(value: object) -> TypeIs[dict[str, object]]:
+    return isinstance(value, dict)
+
+
+def _is_list(value: object) -> TypeIs[list[object]]:
+    return isinstance(value, list)
+
+
+def _is_sequence(value: object) -> TypeIs[Union[list[object], tuple[object, ...]]]:
+    return isinstance(value, (list, tuple))
+
+
+def _is_mapping(value: object) -> TypeIs[Mapping[str, object]]:
+    return isinstance(value, Mapping)
+
+
+def _is_page(value: object) -> TypeIs[dict[str, Any]]:
+    """A decoded list page. Pagers read its fields loosely, so they are Any, not object."""
+    return isinstance(value, dict)`;
 }
 
 export function utilsModule(ctx: PyRuntimeContext): string {
@@ -252,14 +275,14 @@ def _redact_body(value: object, seen: ${opt("set[int]")} = None) -> object:
         if isinstance(value, Upload):
             return {"data": "[BINARY]", "filename": value.filename, "content_type": value.content_type}
         return "[BINARY]"
-    if not isinstance(value, (dict, list, tuple)):
+    if not (_is_dict(value) or _is_sequence(value)):
         return value
     seen = set() if seen is None else seen
     marker = id(value)
     if marker in seen:
         return "[CIRCULAR]"
     seen.add(marker)
-    if isinstance(value, dict):
+    if _is_dict(value):
         return {
             key: "[REDACTED]" if _body_credential_like(key) else _redact_body(item, seen)
             for key, item in value.items()
@@ -274,16 +297,16 @@ def _form_pairs(body: object) -> list[tuple[str, str]]:
     def walk(prefix: str, value: object) -> None:
         if value is None:
             return
-        if isinstance(value, (list, tuple)):
+        if _is_sequence(value):
             for item in value:
                 walk(prefix, item)
-        elif isinstance(value, dict):
+        elif _is_dict(value):
             for key, inner in value.items():
                 walk(f"{prefix}[{key}]" if prefix else str(key), inner)
         else:
             out.append((prefix, str(value)))
 
-    if isinstance(body, dict):
+    if _is_dict(body):
         for key, value in body.items():
             walk(str(key), value)
     return out
@@ -296,18 +319,20 @@ def _multipart_pairs(body: object) -> list[tuple[str, _MultipartValue]]:
     def walk(prefix: str, value: object) -> None:
         if value is None:
             return
-        if isinstance(value, (Upload, bytes, bytearray, memoryview)):
+        if isinstance(value, (Upload, bytes, bytearray)):
             out.append((prefix, value))
-        elif isinstance(value, (list, tuple)):
+        elif isinstance(value, memoryview):
+            out.append((prefix, value.tobytes()))
+        elif _is_sequence(value):
             for item in value:
                 walk(prefix, item)
-        elif isinstance(value, dict):
+        elif _is_dict(value):
             for key, inner in value.items():
                 walk(f"{prefix}[{key}]" if prefix else str(key), inner)
         else:
             out.append((prefix, str(value)))
 
-    if isinstance(body, dict):
+    if _is_dict(body):
         for key, value in body.items():
             walk(str(key), value)
     return out
@@ -338,18 +363,20 @@ def _safe_multipart_metadata(value: object, label: str) -> str:
 
 
 def _error_code(body: object) -> ${opt("str")}:
-    if not isinstance(body, dict):
+    if not _is_dict(body):
         return None
-    nested = body.get("error") if isinstance(body.get("error"), dict) else body
-    value = nested.get("code") if isinstance(nested, dict) else None
+    error = body.get("error")
+    nested = error if _is_dict(error) else body
+    value = nested.get("code")
     return value if isinstance(value, str) else None
 
 
 def _error_param(body: object) -> ${opt("str")}:
-    if not isinstance(body, dict):
+    if not _is_dict(body):
         return None
-    nested = body.get("error") if isinstance(body.get("error"), dict) else body
-    value = nested.get("param") if isinstance(nested, dict) else None
+    error = body.get("error")
+    nested = error if _is_dict(error) else body
+    value = nested.get("param")
     return value if isinstance(value, str) else None
 
 
@@ -358,22 +385,22 @@ def _error_detail(body: object) -> ${opt("str")}:
     if isinstance(body, str):
         text = " ".join(body.split())
         return text[:300] if text else None
-    if not isinstance(body, dict):
+    if not _is_dict(body):
         return None
     for holder in (body.get("error"), body):
         if isinstance(holder, str) and holder.strip():
             return holder.strip()[:300]
-        if isinstance(holder, dict):
+        if _is_dict(holder):
             for key in ("message", "detail", "title", "error_description", "description"):
                 value = holder.get(key)
                 if isinstance(value, str) and value.strip():
                     return value.strip()[:300]
     errors = body.get("errors")
-    if isinstance(errors, list) and errors:
+    if _is_list(errors) and errors:
         first = errors[0]
         if isinstance(first, str) and first.strip():
             return first.strip()[:300]
-        if isinstance(first, dict):
+        if _is_dict(first):
             message = first.get("message")
             if isinstance(message, str) and message.strip():
                 return message.strip()[:300]
@@ -433,10 +460,10 @@ def _loose_cursor(page: Mapping[str, object]) -> object:
     # A nested next is a cursor. A top-level next is usually a link.
     for envelope in ${pyLiteral(ctx.cursorEnvelopes)}:
         holder = page if not envelope else page.get(envelope)
-        if not isinstance(holder, dict):
+        if not _is_dict(holder):
             continue
         block = holder.get("pagination")
-        if not isinstance(block, dict):
+        if not _is_dict(block):
             continue
         nested = _cursor_value(block, ${pyLiteral(ctx.nestedCursorKeys)})
         if nested is not None:
@@ -465,28 +492,29 @@ def _continuation_query(next_value: object, base_url: str, path: str, current_qu
         return None
     out: dict[str, Any] = {}
     for key, value in parse_qsl(linked.query, keep_blank_values=True):
+        current: object = out.get(key)
         if key not in out:
             out[key] = value
-        elif isinstance(out[key], list):
-            out[key].append(value)
+        elif _is_list(current):
+            current.append(value)
         else:
-            out[key] = [out[key], value]
+            out[key] = [current, value]
     return out
 
 
 def _loose_rows(page: object, strict: bool = False) -> list[Any]:
     """Rows for an undeclared itemsPath: the same keys the harness reads."""
-    if isinstance(page, list):
+    if _is_list(page):
         return page
-    if not isinstance(page, dict):
+    if not _is_dict(page):
         return []
     for key in ${pyLiteral(ctx.looseRowKeys)}:
         rows = page.get(key)
-        if isinstance(rows, list):
+        if _is_list(rows):
             return rows
     # One array-valued field outside the error/meta envelope keys is unambiguously the rows.
     skip = ${pyLiteral([...ctx.envelopeSkip])}
-    arrays = [value for key, value in page.items() if key not in skip and isinstance(value, list)]
+    arrays = [value for key, value in page.items() if key not in skip and _is_list(value)]
     if len(arrays) == 1:
         return arrays[0]
     # A paginated page whose rows cannot be located must not read as an empty API.
@@ -512,7 +540,7 @@ def _retry_delay(attempt: int, headers: Mapping[str, str]) -> float:
 def _is_credential(value: object) -> bool:
     if isinstance(value, (BearerAuth, ApiKeyAuth, BasicAuth)):
         return True
-    return isinstance(value, dict) and value.get("kind") in ("bearer", "apiKey", "basic")
+    return _is_dict(value) and value.get("kind") in ("bearer", "apiKey", "basic")
 
 
 def _origin(url: str) -> tuple[str, str, ${opt("int")}]:
@@ -530,11 +558,11 @@ def _origin(url: str) -> tuple[str, str, ${opt("int")}]:
 
 
 def _credential_kind(value: object) -> object:
-    return value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
+    return value.get("kind") if _is_dict(value) else getattr(value, "kind", None)
 
 
 def _credential_value(value: object, name: str, default: object = None) -> object:
-    return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
+    return value.get(name, default) if _is_dict(value) else getattr(value, name, default)
 
 
 def _legacy_credential(token: ${opt("str")}, scheme: Mapping[str, Any]) -> ${opt("AuthCredential")}:
@@ -550,7 +578,7 @@ def _legacy_credential(token: ${opt("str")}, scheme: Mapping[str, Any]) -> ${opt
 
 
 def _provider_for(configured: object, scheme_name: str, alternative_size: int) -> object:
-    if isinstance(configured, Mapping) and not _is_credential(configured):
+    if _is_mapping(configured) and not _is_credential(configured):
         return configured.get(scheme_name)
     return configured if alternative_size == 1 else None
 
@@ -752,16 +780,20 @@ class GraphqlError(ApiError):
 
 def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
     """A GraphQL error or missing selected field fails and preserves partial data."""
-    data = payload.get("data") if isinstance(payload, dict) else None
-    errors = payload.get("errors") if isinstance(payload, dict) else None
-    status = int(last_response.get("status", 200)) if isinstance(last_response, dict) else 200
-    request_id = last_response.get("request_id") if isinstance(last_response, dict) else None
-    headers = last_response.get("headers", {}) if isinstance(last_response, dict) else {}
+    data = payload.get("data") if _is_dict(payload) else None
+    errors = payload.get("errors") if _is_dict(payload) else None
+    record: dict[str, object] = last_response if _is_dict(last_response) else {}
+    raw_status = record.get("status", 200)
+    status = int(raw_status) if isinstance(raw_status, (int, float, str)) else 200
+    raw_request_id = record.get("request_id")
+    request_id = raw_request_id if isinstance(raw_request_id, str) else None
+    raw_headers = record.get("headers")
+    headers = {str(key): str(value) for key, value in raw_headers.items()} if _is_dict(raw_headers) else {}
     if errors:
-        if isinstance(last_response, dict):
+        if _is_dict(last_response):
             last_response["graphql_errors"] = _redact_body(errors)
         raise GraphqlError(status, errors, data, request_id, headers)
-    if not isinstance(data, dict) or field not in data:
+    if not _is_dict(data) or field not in data:
         raise GraphqlError(status, [{"message": f'GraphQL response carried neither data for "{field}" nor an error'}], data, request_id, headers)
     return data[field]
 
@@ -1055,7 +1087,7 @@ ${asyncMode ? `            if inspect.isawaitable(delay):
                 delay = await delay
 ` : ""}        else:
             delay = retry_after if retry_after is not None else _retry_delay(attempt, {})
-        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:
+        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("retry delay must be a non-negative finite number")
         if time.monotonic() - started + delay > self._max_elapsed_time:
             return False
@@ -1136,7 +1168,7 @@ ${asyncMode ? `            except asyncio.CancelledError as cause:
             request_id = response.headers.get(_REQUEST_ID_HEADER)
             self._record_response(response, request_id)
             parsed = self._decode(response, accept, request_id)
-            if graphql_field is not None and isinstance(parsed, dict) and parsed.get("errors"):
+            if graphql_field is not None and _is_dict(parsed) and parsed.get("errors"):
                 _graphql_unwrap(parsed, graphql_field, self.last_response)
             if response.status_code >= 400:
                 last = _error_from_status(response.status_code, parsed, request_id, response.headers, response)
@@ -1157,9 +1189,10 @@ class _BaseClient:
     """Configuration and request policy shared by the sync and async clients."""
 
     def __init__(self, *, ${configArgs}) -> None:
-        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
+        # Runtime guards for untyped callers; type checkers already enforce these.
+        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("max_retries must be a non-negative integer")
-        if timeout is not None and not isinstance(timeout, httpx.Timeout) and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0):
+        if timeout is not None and not isinstance(timeout, httpx.Timeout) and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("timeout must be a positive number or an httpx.Timeout")
         if max_elapsed_time is not None and (not math.isfinite(max_elapsed_time) or max_elapsed_time <= 0):
             raise TypeError("max_elapsed_time must be a positive number")
@@ -1177,7 +1210,7 @@ class _BaseClient:
         self.last_event_id: ${opt("str")} = None
 
     def _record_attempt(self, method: str, url: str, path: str, headers: Mapping[str, str]) -> None:
-        body_record = self.last_request.get("body") if isinstance(self.last_request, dict) else None
+        body_record = self.last_request.get("body") if self.last_request is not None else None
         self.last_request = {"method": method, "url": _redact_url(url, path), "headers": _redact_headers(headers), "body": body_record}
 
     def _record_response(self, response: httpx.Response, request_id: ${opt("str")}) -> None:
@@ -1195,7 +1228,7 @@ class _BaseClient:
         value = self.timeout if timeout is None else timeout
         if isinstance(value, httpx.Timeout):
             return value
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("timeout must be a positive number or an httpx.Timeout")
         return float(value)
 
@@ -1208,7 +1241,7 @@ class _BaseClient:
             def wire_query(value: object) -> object:
                 if isinstance(value, bool):
                     return "true" if value else "false"
-                if isinstance(value, (list, tuple)):
+                if _is_sequence(value):
                     return [wire_query(item) for item in value]
                 return value
             encoded = urlencode({key: wire_query(value) for key, value in query.items() if value is not None}, doseq=True)
@@ -1219,10 +1252,10 @@ class _BaseClient:
             headers[key.lower()] = str(value)
         data: ${opt("bytes")} = None
         boundary = ""
-        wire_body = body
+        wire_body: object = body
         if graphql_query is not None:
             headers["content-type"] = "application/json"
-            variables = None if body is JSON_NULL else (body if body is not None else {})
+            variables: object = None if body is JSON_NULL else (body if body is not None else {})
             wire_body = {"query": graphql_query, "variables": variables}
             data = json.dumps(wire_body).encode()
         elif body is JSON_NULL or (method not in ("GET", "HEAD") and body is not None):
@@ -1284,7 +1317,7 @@ class _BaseClient:
         """Retries are decided after _prepare: whether a replay is safe depends on the key."""
         unsafe = method not in _SAFE_METHODS
         requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and _IDEMPOTENCY_HEADER in headers)) else 0))
-        if not isinstance(requested, int) or isinstance(requested, bool) or requested < 0:
+        if not isinstance(requested, int) or isinstance(requested, bool) or requested < 0:  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("max_retries must be a non-negative integer")
         # The key is a ceiling on the budget, not a default the caller can raise past.
         retries = 0 if (unsafe and not retry and _IDEMPOTENCY_HEADER not in headers) else requested
