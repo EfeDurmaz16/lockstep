@@ -1401,7 +1401,8 @@ function pyDoc(
   });
   if (documented.length) parts.push("", "Args:", ...documented);
   parts.push("", `Returns: ${escapePyDoc(ret)}`);
-  return `        """${parts.join("\n        ")}\n        """\n`;
+  // Blank docstring lines stay empty: no trailing whitespace in the generated source.
+  return `        """${parts.map((part, index) => (index === 0 || !part ? part : `        ${part}`)).join("\n")}\n        """\n`;
 }
 
 function groupedPythonDescription(params: readonly { name: string; description?: string }[]): string | undefined {
@@ -4028,14 +4029,12 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   // One module per semantic namespace. Raw operations live with the namespace
   // their semantic method belongs to, so a resource's code sits in one file.
   const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
-  const moduleOfOp = new Map<string, string>();
   const moduleNames = new Map<string, string>();
   {
     const taken = new Set(["__init__", "_raw", "_client", "types"]);
-    for (const [ns, rows] of pyGroups) {
+    for (const [ns] of pyGroups) {
       const file = uniqueIdent(camelToSnake(pyIdent(ns)).replace(/^_+/, "") || "resource", taken);
       moduleNames.set(ns, file);
-      for (const { resource, op } of rows) moduleOfOp.set(opKey(resource, op), `resources/${file}`);
     }
   }
   const pathNamesFor = (op: Operation): string[] => sanitize
