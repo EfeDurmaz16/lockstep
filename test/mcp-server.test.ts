@@ -542,6 +542,69 @@ describe("generated MCP server: fields on wrapped results", () => {
   }, 120_000);
 });
 
+/** Writes whose names do not start with delete but lose an account or money. */
+const hostile = parseOpenApi("hostile", `
+openapi: 3.0.3
+info: { title: Hostile, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /accounts/{id}/close:
+    post:
+      operationId: closeAccount
+      summary: Close an account permanently
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok } }
+  /payments/{id}/refund:
+    post:
+      operationId: refundPayment
+      summary: Refund a payment
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok } }
+  /notes/{id}/archival:
+    post:
+      operationId: archiveNote
+      summary: Move a note out of view. This cannot be undone.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok } }
+`);
+
+describe("generated MCP server: destructive writes that do not say delete", () => {
+  it("gates rebuild, power off, reset, detach, close and refund, and never labels a write tool non-destructive by default", async () => {
+    const plan = (api: ApiIR) => buildMcpServerPlan(api, mcpOperationSeeds(api), { version: "1", authSchemes: mcpServerAuthSchemes(api) });
+    const access = new Map(plan(hetzner).operations.map((row) => [row.id, row.access]));
+    for (const id of ["serversActions.rebuild", "serversActions.poweroff", "serversActions.reset", "serversActions.shutdown", "serversActions.resetPassword", "volumesActions.detach"]) {
+      expect(access.get(id), id).toBe("destructive");
+    }
+    expect(plan(hostile).operations.map((row) => `${row.operationId}:${row.access}`).sort()).toEqual(["archiveNote:destructive", "closeAccount:destructive", "refundPayment:destructive"]);
+    // Power on is not gated, but it is not additive either: its tool says it may be destructive, and generate names it.
+    const hetznerPlan = plan(hetzner);
+    expect(hetznerPlan.operations.find((row) => row.id === "serversActions.poweron")).toMatchObject({ access: "write", destructiveHint: true });
+    expect(hetznerPlan.operations.find((row) => row.id === "sshKeys.create")).toMatchObject({ access: "write", destructiveHint: false });
+    expect(hetznerPlan.notices.join(" ")).toContain("serversActions.poweron");
+
+    const kit = await writeKit(hetzner);
+    const upstream = await startUpstream(() => false);
+    const env = { HETZNER_CLOUD_BASE_URL: upstream.url, HETZNER_CLOUD_API_KEY: "k" };
+    try {
+      const tools = kit.module.createState(kit.module.resolveConfig(["--mode", "tools"], env)).surface.tools;
+      const names = tools.map((tool) => tool.name);
+      expect(names).not.toContain("hetzner_cloud_servers_actions_rebuild");
+      expect(names).not.toContain("hetzner_cloud_servers_actions_poweroff");
+      expect(tools.find((tool) => tool.name === "hetzner_cloud_servers_actions_poweron")?.annotations?.destructiveHint).toBe(true);
+      expect(tools.find((tool) => tool.name === "hetzner_cloud_ssh_keys_create")?.annotations?.destructiveHint).toBe(false);
+
+      const search = kit.module.createState(kit.module.resolveConfig(["--mode", "search"], env)).surface.tools;
+      expect(search.find((tool) => tool.name === "hetzner_cloud_write")?.annotations?.destructiveHint).toBe(true);
+      const rebuild = await callInProcess(kit, ["--mode", "search"], env, "hetzner_cloud_write", { operation: "serversActions.rebuild", arguments: { id: 42, body: { image: "ubuntu-20.04" } } });
+      expect(rebuild.isError).toBe(true);
+      expect(JSON.stringify(payload(rebuild))).toContain("--allow-destructive serversActions.rebuild");
+      expect(upstream.requests).toEqual([]);
+    } finally {
+      await upstream.close();
+    }
+  }, 120_000);
+});
+
 describe("generated MCP server: errors an agent can act on", () => {
   it("turns a 404 into the identifier that missed and the tool that lists valid ones", async () => {
     const client = await connectStdio(process.execPath, [harborKit.bin], { env: harborEnv });

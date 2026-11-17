@@ -335,6 +335,7 @@ async function generate(argv: string[]): Promise<void> {
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
+  for (const notice of files.notices ?? []) process.stderr.write(`${notice}\n`);
   reportKitCompile(out);
 }
 

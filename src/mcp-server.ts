@@ -68,6 +68,8 @@ export interface McpOperationRow {
   inputSchema: Json;
   outputSchema?: Json;
   access: "read" | "write" | "destructive";
+  /** The MCP hint: true for a gated operation and for a write that may change or lose existing data. */
+  destructiveHint: boolean;
   idempotent: boolean;
   deprecated: boolean;
   required: string[];
@@ -111,6 +113,8 @@ export interface McpServerPlan {
   groups: McpGroupRow[];
   /** `id -> SDK call expression`, in operation order. */
   calls: Array<{ id: string; call: string }>;
+  /** What the operator should know at generate time: writes that run without an allow list, gaps in auth. */
+  notices: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -346,7 +350,37 @@ function plainPath(path: string | undefined): string | undefined {
   return plain && /^[A-Za-z0-9_.-]+$/.test(plain) ? plain : undefined;
 }
 
-const DESTRUCTIVE_WORD = /^(delete|destroy|purge|remove|wipe|erase|revoke|terminate)/i;
+/**
+ * Words that mark a write as one that loses data, money or service: matched as a whole
+ * word anywhere in the verb or the last path segment (`resetPassword`,
+ * `/servers/{id}/actions/poweroff`, `/payments/{id}/refund`), not only as a prefix.
+ * A false positive costs the operator one allow-list entry; a false negative lets an
+ * agent wipe a disk with the operator's token.
+ */
+const DESTRUCTIVE_WORDS = new Set([
+  "delete", "destroy", "purge", "remove", "wipe", "erase", "revoke", "terminate",
+  "rebuild", "reset", "poweroff", "shutdown", "reboot", "restart", "stop", "kill",
+  "detach", "unassign", "unlink", "disconnect", "uninstall", "unpublish", "unsubscribe",
+  "disable", "deactivate", "suspend", "expire", "cancel", "close", "void", "refund",
+  "rotate", "archive", "transfer", "merge", "clear", "drop", "truncate", "overwrite",
+  "restore", "rollback", "revert", "discard", "flush",
+]);
+/** Two-word forms of the same: `power_off`, `shut-down`. */
+const DESTRUCTIVE_PAIRS = new Set(["power off", "shut down", "tear down"]);
+/** Summary phrases that say the change is permanent, whatever the verb. */
+const PERMANENT_TEXT = /\b(permanent(ly)?|irreversibl[ey]|cannot be undone|can ?not be reversed)\b/i;
+/** Verbs that only add: a write whose verb or summary starts with one is not flagged as destructive. */
+const ADDITIVE_WORDS = new Set(["create", "add", "insert", "append", "post", "upload", "import", "invite", "register", "submit", "attach", "assign", "enable", "request", "start", "generate", "issue", "open", "new"]);
+
+/** Lower-case words of an identifier or sentence: `resetPassword`, `reset_password` and `Reset password` all give `reset password`. */
+function wordsOf(text: string): string[] {
+  return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function hasDestructiveWord(text: string): boolean {
+  const list = wordsOf(text);
+  return list.some((word, index) => DESTRUCTIVE_WORDS.has(word) || DESTRUCTIVE_PAIRS.has(`${word} ${list[index + 1] ?? ""}`));
+}
 
 function selectorMatches(row: { id: string; tool: string; operationId: string; method: string; path: string; resource: string }, selector: string): boolean {
   if (selector === "*") return true;
@@ -355,13 +389,32 @@ function selectorMatches(row: { id: string; tool: string; operationId: string; m
   return selector.endsWith(".*") && row.resource === selector.slice(0, -2);
 }
 
-function accessOf(op: Operation, verb: string): "read" | "write" | "destructive" {
+function lastSegmentOf(path: string): string {
+  return path.split("/").filter((part) => part && !part.startsWith("{")).at(-1) ?? "";
+}
+
+export function accessOf(op: Operation, verb: string): "read" | "write" | "destructive" {
   const method = op.method.toUpperCase();
   const safe = (SAFE_METHODS as readonly string[]).includes(method) || method === "HEAD" || (Boolean(op.graphql) && (op.kind === "get" || op.kind === "list"));
   if (safe) return "read";
-  const lastSegment = op.path.split("/").filter((part) => part && !part.startsWith("{")).at(-1) ?? "";
-  if (op.destructive || method === "DELETE" || DESTRUCTIVE_WORD.test(verb) || DESTRUCTIVE_WORD.test(lastSegment)) return "destructive";
+  if (op.destructive || method === "DELETE" || hasDestructiveWord(verb) || hasDestructiveWord(lastSegmentOf(op.path))) return "destructive";
+  if (PERMANENT_TEXT.test(`${op.summary ?? ""} ${firstSentence(op.description)}`)) return "destructive";
   return "write";
+}
+
+/**
+ * The MCP destructiveHint of a write that is not gated: false only when the write
+ * clearly adds (its verb and its summary both start with an additive word).
+ * An update, a state change or an unknown action may destroy something, and the
+ * protocol's own default for an unknown tool is true.
+ */
+function additiveWrite(verb: string, summary: string): boolean {
+  const additive = (text: string): boolean => {
+    const first = wordsOf(text)[0] ?? "";
+    return ADDITIVE_WORDS.has(first) || (first.length > 4 && first.endsWith("s") && ADDITIVE_WORDS.has(first.slice(0, -1)));
+  };
+  // Both must agree: an SDK names an action endpoint createSetRule, its summary says "Set Rules".
+  return additive(verb) && (!wordsOf(summary).length || additive(summary));
 }
 
 function paramSchema(param: Param, schemas: Record<string, Schema>): Json {
@@ -524,6 +577,7 @@ export function buildMcpServerPlan(
         },
       },
       access,
+      destructiveHint: access === "destructive" || (access === "write" && !additiveWrite(verb, summary)),
       idempotent: op.idempotent,
       deprecated: Boolean(op.deprecated),
       required,
@@ -577,7 +631,22 @@ export function buildMcpServerPlan(
       operations: members.map((row) => row.id),
     });
   }
-  return { identity, operations, groups, calls };
+  return { identity, operations, groups, calls, notices: mcpServerNotices(operations) };
+}
+
+/** Writes that run without an allow list but may change or lose existing data. The operator gates one with mcp.destructive. */
+export function ungatedWrites(operations: readonly McpOperationRow[]): McpOperationRow[] {
+  return operations.filter((row) => row.access === "write" && row.destructiveHint);
+}
+
+function mcpServerNotices(operations: readonly McpOperationRow[]): string[] {
+  const notices: string[] = [];
+  const ungated = ungatedWrites(operations);
+  if (ungated.length) {
+    const shown = ungated.slice(0, 15).map((row) => row.id).join(", ");
+    notices.push(`mcp: ${ungated.length} write${ungated.length === 1 ? "" : "s"} run without an allow list and may change existing data: ${shown}${ungated.length > 15 ? `, and ${ungated.length - 15} more (MCP.md lists them)` : ""}. Add any that can lose data, money or service to mcp.destructive.`);
+  }
+  return notices;
 }
 
 /** The source of the kit's `mcp-server.ts`. */
@@ -632,6 +701,7 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
   const hasAuth = identity.auth.schemes.length > 0 || operations.length > 0;
   const env = `${identity.auth.tokenEnv}=...`;
   const destructive = operations.filter((row) => row.access === "destructive");
+  const ungated = ungatedWrites(operations);
   const reads = operations.filter((row) => row.access === "read").length;
   const stdioConfig = {
     mcpServers: {
@@ -684,6 +754,10 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
     destructive.length
       ? `- This API has ${destructive.length}: ${destructive.slice(0, 12).map((row) => `\`${row.id}\``).join(", ")}${destructive.length > 12 ? ", ..." : ""}. Enable one with \`--allow-destructive ${destructive[0]?.id}\`, or all with \`--allow-destructive '*'\`.`
       : "- This API has none.",
+    "- An operation counts as destructive when it uses DELETE, or its name or path says it deletes, wipes, resets, powers off, detaches, cancels, refunds, transfers or similar, or its summary says the change is permanent.",
+    ...(ungated.length
+      ? [`- ${ungated.length} other write${ungated.length === 1 ? "" : "s"} run${ungated.length === 1 ? "s" : ""} without an allow list and may change existing data (their tools carry \`destructiveHint: true\`, so a client that confirms destructive tools asks first): ${ungated.slice(0, 40).map((row) => `\`${row.id}\``).join(", ")}${ungated.length > 40 ? ", ..." : ""}. To gate one, list it under \`mcp.destructive\` in the generator config and regenerate.`]
+      : []),
     "- `--read-only` exposes read operations only and wins over every allow list.",
     "- `--toolsets` and `--tools` limit the surface to named resources or operations.",
     "- The credential is read from the environment by the server. It is never an argument, never in a tool result, and never in a log line. Logs go to stderr as JSON.",

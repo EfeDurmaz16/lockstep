@@ -34,6 +34,8 @@ export interface OperationRow {
   inputSchema: JsonSchema;
   outputSchema?: JsonSchema;
   access: Access;
+  /** The MCP hint: true for a gated operation and for a write that may change or lose existing data. */
+  destructiveHint: boolean;
   idempotent: boolean;
   deprecated: boolean;
   required: string[];
@@ -781,11 +783,11 @@ export async function runOperation(row: OperationRow, input: unknown, config: Se
 // Surfaces
 // ---------------------------------------------------------------------------
 
-function annotationsOf(title: string, access: Access, idempotent: boolean): ToolAnnotations {
+function annotationsOf(title: string, access: Access, idempotent: boolean, destructive = access === "destructive"): ToolAnnotations {
   return {
     title,
     readOnlyHint: access === "read",
-    destructiveHint: access === "destructive",
+    destructiveHint: access !== "read" && destructive,
     idempotentHint: access === "read" ? true : idempotent,
     openWorldHint: true,
   };
@@ -798,7 +800,7 @@ function operationTool(row: OperationRow): ToolDefinition {
     description: row.description,
     inputSchema: row.inputSchema,
     ...(row.outputSchema ? { outputSchema: row.outputSchema } : {}),
-    annotations: annotationsOf(row.title, row.access, row.idempotent),
+    annotations: annotationsOf(row.title, row.access, row.idempotent, row.destructiveHint),
   };
 }
 
@@ -1026,7 +1028,8 @@ function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHa
         description: "Run one " + SERVER.title + " operation that creates, changes or removes data. Use it only when the user asked for the change, after " + names.describe + " told you the arguments. Destructive operations run only if the server operator allowed them. Example: " + JSON.stringify({ operation: sample.id, arguments: sample.example }),
         inputSchema: callSchema("write"),
         outputSchema: callOutput,
-        annotations: annotationsOf("Write to " + SERVER.title, writes.some((row) => row.access === "destructive") ? "destructive" : "write", false),
+        // One tool runs every write, so a client that confirms destructive tools must confirm it.
+        annotations: annotationsOf("Write to " + SERVER.title, "write", false, true),
       },
       run: call("write"),
     });
@@ -1055,7 +1058,7 @@ function groupTool(group: GroupRow, members: OperationRow[], config: ServerConfi
         additionalProperties: false,
       },
       outputSchema: { type: "object", properties: { result: {}, page: { type: "object" }, truncated: { type: "object" }, notice: { type: "object" } } },
-      annotations: annotationsOf(group.title, access, members.every((row) => row.idempotent)),
+      annotations: annotationsOf(group.title, access, members.every((row) => row.idempotent), members.some((row) => row.destructiveHint)),
     },
     run: async (args, ctx) => {
       const row = members.find((item) => item.verb === args.action);

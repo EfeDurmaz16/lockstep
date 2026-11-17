@@ -8262,6 +8262,8 @@ Do not invent identifiers. If a required path parameter is missing, ask.
 
 export interface GenerateResult {
   files: Record<string, string>;
+  /** Things the operator should know about the generated kit, printed by `generate`. */
+  notices?: string[];
 }
 
 function applyErrorNames(source: string, errors: Record<string, string>): string {
@@ -8733,7 +8735,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   files["release-manifest.json"] = "";
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
   files["artifact-manifest.json"] = renderArtifactManifest(api, files);
-  return { files };
+  return { files, ...(mcpPlan.notices.length ? { notices: mcpPlan.notices } : {}) };
 }
 
 export function operationByKind(resource: Resource, kind: Operation["kind"]): Operation | undefined {
