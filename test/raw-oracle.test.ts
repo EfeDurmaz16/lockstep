@@ -258,6 +258,47 @@ describe("raw-spec oracle", () => {
     expect(body(false).validate(sent).violations.map((row) => row.message)).toEqual(["required multipart part avatar missing from the request body"]);
   });
 
+  it("rejects an empty body the document leaves optional but whose fields it requires", () => {
+    // OpenAPI 3 form login written without `requestBody.required: true`, the
+    // common style: Adyen Checkout marks 1 of 24 bodies required, and 22 of
+    // the other 23 require fields inside the body.
+    const doc = {
+      openapi: "3.0.3",
+      info: { title: "login", version: "1" },
+      paths: {
+        "/login": {
+          post: {
+            requestBody: {
+              content: {
+                "application/x-www-form-urlencoded": {
+                  schema: { type: "object", required: ["username", "password"], properties: { username: { type: "string" }, password: { type: "string" } } },
+                },
+              },
+            },
+            responses: { "200": { description: "ok" } },
+          },
+        },
+        "/search": {
+          post: {
+            requestBody: { content: { "application/json": { schema: { type: "object", properties: { q: { type: "string" } } } } } },
+            responses: { "200": { description: "ok" } },
+          },
+        },
+      },
+    };
+    const oracle = compileRawOracle(doc);
+    expect(oracle.validate(request("POST", "/login")).violations).toEqual([{
+      operation: "POST /login",
+      kind: "body-missing",
+      message: "no request body was sent; the spec leaves the body optional but requires username, password inside it (application/x-www-form-urlencoded)",
+    }]);
+    // Nothing required inside: an optional body may be left out.
+    expect(oracle.validate(request("POST", "/search")).violations).toEqual([]);
+    // A body that carries the fields is fine.
+    const sent = request("POST", "/login", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "username=a&password=b" });
+    expect(oracle.validate(sent).violations).toEqual([]);
+  });
+
   it("stays silent on a schema it cannot resolve", () => {
     expect(orders.validate(request("POST", "/loose", { headers: json, body: "{}" })).violations).toEqual([]);
   });

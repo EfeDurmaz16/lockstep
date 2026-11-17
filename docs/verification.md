@@ -41,7 +41,7 @@ The oracle closes that loop. It reads the OpenAPI or Swagger document directly (
 | The path and method are declared | `route` |
 | A credential the operation's `security` requires is present (API key header, query or cookie; `Authorization: Bearer` or `Basic`; any `Authorization` for OAuth 2 and OpenID Connect) | `auth` |
 | Required query, header and cookie parameters are sent | `parameter` |
-| A required request body is sent | `body-missing` |
+| A required request body is sent. A body the document leaves optional counts as required when every declared encoding requires fields inside it (Adyen Checkout marks 1 of 24 bodies required; 22 of the rest require fields) | `body-missing` |
 | The content type is one the operation declares | `content-type` |
 | A JSON body parses | `body-malformed` |
 | Required JSON fields (nested, through `allOf`, `oneOf`, `anyOf`; `readOnly` skipped), required form fields, required multipart parts, and non-empty file parts are present | `body-field` |

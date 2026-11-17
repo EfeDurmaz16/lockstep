@@ -450,7 +450,19 @@ function bodyViolations(doc: Json, op: CompiledOperation, request: ObservedReque
   const sent = mediaType(request.headers["content-type"]);
 
   if (request.body.length === 0) {
-    if (!rule.required) return [];
+    if (!rule.required) {
+      // Most real documents never write `requestBody.required: true` (Adyen
+      // Checkout marks 1 of 24), yet require fields inside the body. Read
+      // literally an absent body is fine; no server that requires
+      // `merchantAccount` accepts a payment without one. When every declared
+      // encoding requires fields, an empty request cannot satisfy any of them.
+      const perType = rule.content.map((entry) => requiredNames(doc, entry.schema));
+      if (!perType.length || perType.some((names) => names.length === 0)) return [];
+      return [{
+        kind: "body-missing",
+        message: `no request body was sent; the spec leaves the body optional but requires ${perType[0]!.join(", ")} inside it (${accepts.join(" or ")})`,
+      }];
+    }
     const fields = requiredNames(doc, rule.content[0]?.schema);
     return [{
       kind: "body-missing",

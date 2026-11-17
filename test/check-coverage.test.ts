@@ -296,6 +296,35 @@ describe("claims 2 and 3 call what the spec accepts", () => {
   }, 120_000);
 });
 
+describe("a body the document leaves optional but whose fields it requires", () => {
+  // Adyen Checkout marks 1 of 24 request bodies `required: true`. The oracle
+  // read the other 23 as optional, so a kit that sent no body to POST /payments
+  // passed as swept with the oracle silent.
+  const ADYEN = resolve("corpus/raw/adyen-checkout.json");
+  const rawSpec = loadRawSpec(ADYEN);
+
+  it("fails a kit that drops every POST body, and keeps the honest kit green", async () => {
+    const honest = await runLocalCheck(parseOpenApi("adyen", readFileSync(ADYEN, "utf8")), { limit: 3, claims: false, rawSpec });
+    expect(honest.oracle.violations, formatCheck(honest)).toEqual([]);
+    expect(honest.ok, formatCheck(honest)).toBe(true);
+
+    const lossy = parseOpenApi("adyen", readFileSync(ADYEN, "utf8"));
+    for (const op of lossy.resources.flatMap((resource) => resource.operations)) {
+      if (op.method.toUpperCase() === "POST" && op.body) {
+        delete op.body;
+        delete op.bodyEncoding;
+        op.bodyRequired = false;
+      }
+    }
+    const report = await runLocalCheck(lossy, { limit: 3, claims: false, rawSpec });
+    expect(report.ok).toBe(false);
+    expect(report.oracle.violations.length).toBeGreaterThan(20);
+    const payments = report.operationCoverage.find((row) => row.operation === "POST /payments");
+    expect(payments).toMatchObject({ status: "failed", oracle: "fail" });
+    expect(payments?.causes[0]).toMatch(/^oracle: no request body was sent; the spec leaves the body optional but requires amount, merchantAccount/);
+  }, 120_000);
+});
+
 describe("coverage accounting", () => {
   it("parses a share or a count and refuses anything else", () => {
     expect(parseOmissionThreshold(undefined)).toEqual({ kind: "percent", value: 10, text: "10%" });
