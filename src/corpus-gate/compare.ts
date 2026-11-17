@@ -24,10 +24,10 @@ export function compareTables(
   againstPath?: string,
   maxUnavailable = DEFAULT_MAX_UNAVAILABLE,
 ): GateVerdict {
-  const unavailable = current.results.filter((result) => result.stages.input.status === "fail");
-  const inputUnavailable = unavailable.map((result) => result.id);
-  const rotted = inputUnavailable.length > maxUnavailable;
-  const rot = rotted ? { inputUnavailable, maxUnavailable } : inputUnavailable.length ? { inputUnavailable } : {};
+  const unavailable = current.results.filter(inputUnavailable);
+  const unavailableIds = unavailable.map((result) => result.id);
+  const rotted = unavailableIds.length > maxUnavailable;
+  const rot = rotted ? { inputUnavailable: unavailableIds, maxUnavailable } : unavailableIds.length ? { inputUnavailable: unavailableIds } : {};
   if (!baseline) return { verdict: rotted ? "red" : "baseline", regressions: [], improvements: [], notCompared: [], ...rot };
   const before = new Map(baseline.results.map((result) => [result.id, result]));
   const regressions: GateChange[] = [];
@@ -47,7 +47,7 @@ export function compareTables(
       notCompared.push({ id: now.id, reason: "the baseline never measured this spec" });
       continue;
     }
-    if (now.stages.input.status === "fail") {
+    if (inputUnavailable(now)) {
       notCompared.push({ id: now.id, reason: `input unavailable (${now.stages.input.class ?? "input"}): ${now.stages.input.detail ?? ""}`.trim() });
       continue;
     }
@@ -64,6 +64,11 @@ export function compareTables(
     notCompared,
     ...rot,
   };
+}
+
+/** The pinned bytes could not be fetched or no longer match. A runner error is not this. */
+export function inputUnavailable(result: SpecResult): boolean {
+  return result.stages.input.status === "fail" && (result.stages.input.class === "input-fetch" || result.stages.input.class === "input-hash");
 }
 
 /** Failure classes that mean "never measured", not "measured and failed". */

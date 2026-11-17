@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { inputUnavailable } from "../src/corpus-gate/compare.js";
 import { cachePath, materialize, sha256Hex } from "../src/corpus-gate/fetch.js";
 import { childEnv, DEFAULT_PYTHON, runChild, runCorpus, runSpec, Slots, type RunOptions } from "../src/corpus-gate/run.js";
 import type { GateSpec, SpecResult } from "../src/corpus-gate/types.js";
@@ -107,6 +108,20 @@ describe("corpus gate: processes and scheduling", () => {
     const results = await runCorpus(specs, options, fake);
     expect(ran).toEqual(["a", "b"]);
     expect(results.map((result) => result.failure?.class ?? "ran")).toEqual(["ran", "ran", "budget"]);
+  });
+});
+
+describe("corpus gate: a runner bug", () => {
+  it("costs one row that the gate counts as worse, never the whole table", async () => {
+    const specs = [gateSpec("a", "aaaa"), gateSpec("b", "bbb")];
+    const options = { jobs: 2, budgetSeconds: 60, log: () => {} } as unknown as RunOptions;
+    const results = await runCorpus(specs, options, async (entry) => {
+      if (entry.id === "a") throw new Error("boom");
+      return { id: entry.id, sha256: entry.sha256, band: entry.band, stages: {} as SpecResult["stages"], metrics: {}, seconds: 1 };
+    });
+    expect(results[0]).toMatchObject({ id: "a", failure: { stage: "input", class: "runner-error" } });
+    expect(inputUnavailable(results[0] as SpecResult)).toBe(false);
+    expect(results[1]?.id).toBe("b");
   });
 });
 

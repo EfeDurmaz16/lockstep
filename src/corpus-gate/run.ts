@@ -423,7 +423,16 @@ export async function runCorpus(
           results.set(spec.id, unmeasured(spec));
           return;
         }
-        const result = await runOne(spec, options);
+        let result: SpecResult;
+        try {
+          result = await runOne(spec, options);
+        } catch (error) {
+          // A runner bug must cost one row, not the whole night's table.
+          const detail = error instanceof Error ? error.message : String(error);
+          const stages = emptyStages("blocked");
+          stages.input = { status: "fail", class: "runner-error", detail: detail.slice(0, 220) };
+          result = { id: spec.id, sha256: spec.sha256, band: spec.band, stages, metrics: {}, failure: { stage: "input", class: "runner-error" }, seconds: 0 };
+        }
         results.set(spec.id, result);
         finished += 1;
         const failure = result.failure ? `${result.failure.stage}:${result.failure.class}` : "all stages pass";
