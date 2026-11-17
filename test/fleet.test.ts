@@ -7,6 +7,7 @@ import { extractDocsText } from "../src/routes/docs.js";
 import { buildFleet, evidenceLocation, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
 import { escapeGoModule, fetchRelease, registryUrl, type FetchLike } from "../src/routes/registry.js";
 import { renderHtml, renderMarkdown } from "../src/routes/render.js";
+import { resolveSource } from "../src/routes/source.js";
 
 const F = resolve("test/fixtures/fleet");
 const SDKS = ["node", "python", "go", "php", "ruby", "java"].map((name) => `${name}=${join(F, name)}`);
@@ -388,5 +389,25 @@ describe("fleet: labels and finding text are checked facts", () => {
     const finding = report.findings.find((entry) => entry.kind === "prefix-drift")!;
     expect(finding.detail).toContain("docs carries it on 2 route(s)");
     expect(finding.detail).not.toContain("No other route");
+  });
+});
+
+describe("fleet: fetched sources", () => {
+  const meta = { "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": { dist: { tarball: "https://registry.npmjs.org/big/-/big-1.0.0.tgz" } } } };
+  const fetchWith = (archive: Partial<Awaited<ReturnType<FetchLike>>>): FetchLike => async (url) =>
+    url.endsWith("/big")
+      ? { ok: true, status: 200, json: async () => meta, arrayBuffer: async () => new ArrayBuffer(0) }
+      : { ok: true, status: 200, json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(0), ...archive };
+
+  it("refuses an archive whose declared size is over the cap before reading it", async () => {
+    const fetchImpl = fetchWith({ headers: { get: (name: string) => (name === "content-length" ? String(5_000) : null) }, arrayBuffer: async () => { throw new Error("must not read the body"); } });
+    await expect(resolveSource("npm:big", { fetch: fetchImpl, maxBytes: 1_000 })).rejects.toThrow(/larger than/);
+  });
+
+  it("stops reading a stream that passes the cap when no size was declared", async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({ pull(controller) { pulled += 1; controller.enqueue(new Uint8Array(400)); if (pulled > 50) controller.close(); } });
+    await expect(resolveSource("npm:big", { fetch: fetchWith({ headers: { get: () => null }, body }), maxBytes: 1_000 })).rejects.toThrow(/larger than/);
+    expect(pulled).toBeLessThan(10);
   });
 });

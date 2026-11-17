@@ -2,7 +2,15 @@
 // Every call is one unauthenticated GET to a public registry.
 import type { PackageIdentity } from "./types.js";
 
-export type FetchLike = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; arrayBuffer(): Promise<ArrayBuffer> }>;
+export type FetchLike = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  /** Present on a real fetch Response; used to refuse an oversized archive before reading it. */
+  headers?: { get(name: string): string | null };
+  body?: ReadableStream<Uint8Array> | null;
+}>;
 
 export interface ReleaseInfo {
   registry: PackageIdentity["registry"];
