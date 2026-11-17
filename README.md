@@ -19,9 +19,15 @@ UNDERSTAND → GENERATE → VERIFY → EVOLVE
 
 ## Install
 
-Node 22 or newer. pnpm via Corepack.
+Node 22 or newer. Lockstep is not on npm yet, so start from a tarball (`docs/install.md` says how to make one), with nothing installed first:
 
-For an API repository, pack Lockstep from a built checkout, then install the tarball:
+```bash
+npx --yes --package ./lockstep-0.2.0.tgz lockstep init
+```
+
+After the first npm release this becomes `npx lockstep init`. Do not run that yet: the npm name `lockstep` belongs to an unrelated package today.
+
+To keep it in an API repository, install the tarball (pnpm via Corepack):
 
 ```bash
 pnpm add -D /path/to/lockstep-0.2.0.tgz

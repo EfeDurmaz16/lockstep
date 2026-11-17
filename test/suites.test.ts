@@ -1,0 +1,25 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { RELEASE_SUITE, SLOW_SUITE } from "./suites.js";
+
+describe("test suites", () => {
+  it("names only test files that exist", () => {
+    const missing = [...SLOW_SUITE, ...RELEASE_SUITE].filter((path) => !existsSync(resolve(path)));
+    expect(missing).toEqual([]);
+  });
+
+  it("puts each file in exactly one suite", () => {
+    const all = [...SLOW_SUITE, ...RELEASE_SUITE];
+    const repeated = all.filter((path, index) => all.indexOf(path) !== index);
+    expect(repeated).toEqual([]);
+  });
+
+  it("wires each suite to a named package script", () => {
+    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { scripts: Record<string, string> };
+    expect(pkg.scripts.test).toBe("vitest run --project default");
+    expect(pkg.scripts["test:slow"]).toBe("vitest run --project slow");
+    expect(pkg.scripts["test:release"]).toBe("vitest run --project release");
+    expect(pkg.scripts["test:all"]).toBe("vitest run");
+  });
+});

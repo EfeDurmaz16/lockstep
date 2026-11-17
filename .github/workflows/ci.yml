@@ -33,7 +33,7 @@ jobs:
       - run: pnpm build
       - run: pnpm quality:check
       - run: pnpm exec tsc -p tsconfig.json --noEmit
-      - run: pnpm test
+      - run: pnpm test:all
       - run: pnpm lockstep help
       - run: pnpm lockstep inspect
       - run: pnpm lockstep generate

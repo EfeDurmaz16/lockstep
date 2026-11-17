@@ -1,8 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { formatArtifactProof, runArtifactProof, type ArtifactCommandRunner, type ArtifactProofReport } from "./artifact-proof.js";
+import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION } from "./artifact-toolchain.js";
+import { probePublishPrerequisites, toolchainMode, type ToolchainMode, type ToolchainProbe } from "./toolchain.js";
 import { declaredPythonPackages } from "./package-artifacts.js";
 import { requireLivePublishIdentity, type PublishConfig } from "./project.js";
 import { strictTypeErrors } from "./typecheck.js";
@@ -16,6 +19,11 @@ export interface PublishOptions {
   initialRelease?: boolean;
   /** Test seam for the artifact proof's subprocesses. */
   proofRunner?: ArtifactCommandRunner;
+  /** Test seam for the prerequisite and toolchain probes. Defaults to the
+   * proof runner when one is given, else the real machine. */
+  toolchainProbe?: ToolchainProbe;
+  /** Defaults to process.version. */
+  nodeVersion?: string;
 }
 
 export interface PublishTarget {
@@ -34,6 +42,8 @@ export interface PublishReport {
   targets: PublishTarget[];
   lines: string[];
   proof?: ArtifactProofReport;
+  /** pinned when the archives are byte-reproducible; absent when refused before the proof. */
+  toolchain?: ToolchainMode;
 }
 
 export function provedPublishCommand(
@@ -211,6 +221,23 @@ export function runPublish(
     ...publishGate(dir, options.identity),
     ...(options.live ? requireLivePublishIdentity(options.identity, options) : []),
   ];
+  const probe: ToolchainProbe | undefined = options.toolchainProbe
+    ?? (options.proofRunner
+      ? (command, args) => options.proofRunner!(command, args, { cwd: dir, env: process.env })
+      : undefined);
+  // Every missing tool is named here, before anything is built, so a person
+  // installs all of them in one pass.
+  const prerequisites = probePublishPrerequisites({ pypi: options.pypi, ...(probe ? { probe } : {}), ...(options.nodeVersion ? { nodeVersion: options.nodeVersion } : {}) });
+  for (const row of prerequisites.requirements.filter((requirement) => !requirement.ok)) {
+    problems.push(`${row.needs}; found ${row.found ?? "nothing"}. Fix: ${row.fix}`);
+  }
+  const mode = toolchainMode({ ...(probe ? { probe } : {}), ...(options.nodeVersion ? { nodeVersion: options.nodeVersion } : {}) });
+  if (options.live && mode !== "pinned") {
+    problems.push(
+      `a live upload needs Node ${ARTIFACT_NODE_VERSION} and npm ${ARTIFACT_NPM_VERSION} so the uploaded bytes are reproducible; `
+        + "this machine has another toolchain. A dry run works here.",
+    );
+  }
   const pkg = existsSync(join(dir, "package.json"))
     ? (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string })
     : {};
@@ -246,19 +273,40 @@ export function runPublish(
     for (const problem of problems) lines.push(`  - ${problem}`);
     return { ok: false, live: options.live, targets, lines };
   }
+  // On a local toolchain the archives are proved in a temp directory, never
+  // in the kit's immutable release/ folder: a later pinned run must be free
+  // to write the reproducible bytes there.
+  const localRelease = mode === "local" ? mkdtempSync(join(tmpdir(), "lockstep-local-release-")) : undefined;
+  try {
+    return publishProved(dir, options, run, { targets, lines, mode, localRelease });
+  } finally {
+    if (localRelease) rmSync(localRelease, { recursive: true, force: true });
+  }
+}
+
+function publishProved(
+  dir: string,
+  options: PublishOptions,
+  run: PublishCommandRunner,
+  state: { targets: PublishTarget[]; lines: string[]; mode: ToolchainMode; localRelease: string | undefined },
+): PublishReport {
+  const { targets, lines, mode, localRelease } = state;
   const proof = runArtifactProof(dir, {
     publish: options.identity,
     previousManifestPath: options.previousManifestPath,
     initialRelease: options.initialRelease,
+    toolchain: mode,
+    ...(options.nodeVersion ? { nodeVersion: options.nodeVersion } : {}),
+    ...(localRelease ? { releaseDir: localRelease } : {}),
     ...(options.proofRunner ? { runner: options.proofRunner } : {}),
   });
   lines.push(formatArtifactProof(proof).trimEnd());
-  if (!proof.ok) return { ok: false, live: options.live, targets, lines, proof };
+  if (!proof.ok) return { ok: false, live: options.live, targets, lines, proof, toolchain: mode };
   if (!proof.artifacts) {
     lines.push("publish refused: artifact proof did not materialize immutable release bytes");
-    return { ok: false, live: options.live, targets, lines, proof };
+    return { ok: false, live: options.live, targets, lines, proof, toolchain: mode };
   }
-  const releaseDir = join(dir, "release");
+  const releaseDir = localRelease ?? join(dir, "release");
   let failed = false;
   for (const target of targets) {
     target.command = provedPublishCommand(target.registry, releaseDir, proof.artifacts, options);
@@ -278,8 +326,14 @@ export function runPublish(
     }
   }
   const ok = targets.every((target) => target.ok);
+  if (mode === "local") {
+    lines.push(
+      `local toolchain: archive contents proved, bytes not reproducible. The archives were checked in a temp dir and release/ was not written. `
+        + `A live upload needs Node ${ARTIFACT_NODE_VERSION} and npm ${ARTIFACT_NPM_VERSION}.`,
+    );
+  }
   if (ok && !options.live) lines.push("dry run complete. Re-run with --live to upload.");
-  return { ok, live: options.live, targets, lines, proof };
+  return { ok, live: options.live, targets, lines, proof, toolchain: mode };
 }
 
 export function formatPublish(report: PublishReport): string {
