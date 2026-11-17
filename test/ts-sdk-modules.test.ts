@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clientClassName, generateSurfaces, tsEnvPrefix } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
-import { linkTsSdkModules, splitMarkedTsSdk } from "../src/ts-sdk-modules.js";
+import { compileTsSdkModules, linkTsSdkModules, splitMarkedTsSdk } from "../src/ts-sdk-modules.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -162,6 +162,18 @@ describe("module layout", () => {
   it("strict-compiles as a module tree", () => {
     const errors = strictTypeErrors(dir, ["sdk/index.ts"]);
     expect(errors).toEqual([]);
+  });
+
+  it("declares no any in the compiled module types", () => {
+    const leaks = Object.entries(files)
+      .filter(([path]) => path.startsWith("dist/sdk/") && path.endsWith(".d.mts"))
+      .flatMap(([path, text]) => text.split("\n").filter((line) => /(?:[:<|(,]\s*)any\b/.test(line)).map((line) => `${path}: ${line.trim()}`));
+    expect(leaks).toEqual([]);
+  });
+
+  it("refuses to compile a module whose declaration would degrade to any", () => {
+    expect(() => compileTsSdkModules({ "sdk/core/names.ts": "export const NAMES = new Set([\"a\"]);\n" })).toThrow(/NAMES[^\n]*any/);
+    expect(compileTsSdkModules({ "sdk/core/names.ts": "/** Matches any name. */\nexport const NAMES: Set<string> = new Set([\"a\"]);\n" })["dist/sdk/core/names.d.mts"]).toContain("Set<string>");
   });
 
   it("refuses two modules that declare the same name", () => {

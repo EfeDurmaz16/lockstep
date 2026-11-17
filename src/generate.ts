@@ -3258,7 +3258,7 @@ export type AuthRequirementSpec = { schemes: Array<{ name: string; scopes: strin
 
 const AUTH_SCHEMES: Record<string, AuthSchemeSpec> = ${JSON.stringify(compiledAuthSchemes)};
 const LEGACY_AUTH_SCHEME = ${JSON.stringify(api.authRequirements?.[0]?.schemes[0]?.name ?? Object.keys(compiledAuthSchemes).sort()[0] ?? "")};
-const AUTH_QUERY_NAMES = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
+const AUTH_QUERY_NAMES: Set<string> = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
     .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
     .map((scheme) => scheme.name as string))});
 const DEFAULT_BASE_URL = ${JSON.stringify(api.baseUrl)};
@@ -3525,9 +3525,9 @@ function errorParam(body: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-const SENSITIVE_HEADER_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
-const SENSITIVE_QUERY_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).query)});
-const ALWAYS_SENSITIVE_HEADER_NAMES = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
+const SENSITIVE_HEADER_NAMES: Set<string> = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
+const SENSITIVE_QUERY_NAMES: Set<string> = new Set<string>(${JSON.stringify(credentialNames(api).query)});
+const ALWAYS_SENSITIVE_HEADER_NAMES: Set<string> = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
 
 function credentialLike(name: string): boolean {
   const compact = name.toLowerCase().replace(/[-_]/g, "");
@@ -3566,7 +3566,7 @@ function redactUrl(url: URL, pathTemplate?: string): string {
   return copy.toString();
 }
 
-function redactBody(value: unknown, seen = new WeakSet<object>()): unknown {
+function redactBody(value: unknown, seen: WeakSet<object> = new WeakSet<object>()): unknown {
   if (value === null || typeof value !== "object") return value;
   if (value instanceof Blob || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return "[BINARY]";
   if (seen.has(value)) return "[CIRCULAR]";

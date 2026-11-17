@@ -187,11 +187,22 @@ export function compileTsSdkModules(files: Record<string, string>): Record<strin
       fileName: `${path.slice(0, -3)}.mts`,
       reportDiagnostics: false,
     }).outputText;
-    emitted[`${base}.d.mts`] = ts.transpileDeclaration(text, {
+    const declaration = ts.transpileDeclaration(text, {
       compilerOptions: { target: ts.ScriptTarget.ES2022 },
       fileName: `${path.slice(0, -3)}.mts`,
       reportDiagnostics: false,
     }).outputText;
+    // transpileDeclaration cannot infer: a declaration without an annotation becomes any,
+    // and a strict consumer would never see the hole. Fail generation instead.
+    const degraded = declaration
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/"(?:[^"\\\n]|\\.)*"/g, '""')
+      .split("\n")
+      .filter((line) => !/^\s*\/\//.test(line) && /(?:[:<|(,]\s*)any\b/.test(line));
+    if (degraded.length) {
+      throw new Error(`SDK module ${path} declares any (annotate it): ${degraded.map((line) => line.trim()).join("; ")}`);
+    }
+    emitted[`${base}.d.mts`] = declaration;
   }
   return emitted;
 }
