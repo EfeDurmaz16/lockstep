@@ -170,7 +170,7 @@ export function provenanceOf(shape: Shape, note?: string, extra: Partial<Provena
 }
 
 /** Fields that name or identify things are never enums, however often a value repeats. */
-const NOT_ENUM_FIELD = /(^|[._-])(id|ids|uuid|key|token|name|title|email|url|uri|href|slug|sku|path|description|label|cursor|hash|sha)$|[a-z]Id$/i;
+const NOT_ENUM_FIELD = /(^|[._-])(id|ids|uuid|key|token|names?|title|email|url|uri|href|slug|sku|path|description|labels?|tags?|keywords?|categories|category|topics?|cursor|hash|sha)$|[a-z]Id$/i;
 const ID_VALUE = /^[A-Za-z]{1,12}_[A-Za-z0-9]*\d[A-Za-z0-9]*$|\d{3,}/;
 
 function enumValues(shape: Shape, pointer: string): Record<string, number> | undefined {
