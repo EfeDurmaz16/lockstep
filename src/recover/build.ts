@@ -17,6 +17,7 @@ import { confidenceFor, emptyShape, mergeShapes, observe, observeWireValue, prov
 import { AUTH_QUERY, authFromRequest, isFormMedia, isJsonMedia, parseJsonText, REDACTED } from "./redact.js";
 import { collectIds, splitPath, TemplateSet } from "./template.js";
 import { UNKNOWN_ORIGIN } from "./postman.js";
+import { chooseOrigin } from "./host.js";
 import type { Confidence, EvidenceSource, Exchange, ExchangeBody, ObservedAuth, Provenance, RecoverReport, ReviewItem, StaticRoute } from "./types.js";
 
 export interface RecoverInput {
@@ -251,17 +252,26 @@ export function recover(input: RecoverInput): RecoverReport {
   }
 
   // Traffic origin and base path come first: the wire is what the routes must match.
-  const originCounts = new Map<string, number>();
-  for (const exchange of input.exchanges) {
-    try {
-      const origin = new URL(exchange.url).origin;
-      if (origin !== UNKNOWN_ORIGIN) originCounts.set(origin, (originCounts.get(origin) ?? 0) + 1);
-    } catch {
-      /* skipped below */
-    }
-  }
   const forced = input.baseUrl ? new URL(input.baseUrl) : undefined;
-  const mainOrigin = forced?.origin ?? [...originCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const choice = chooseOrigin(input.exchanges, {
+    ...(input.baseUrl ? { forced: input.baseUrl } : {}),
+    namedHosts: input.docs.flatMap((entry) => entry.docs.hosts),
+    skip: UNKNOWN_ORIGIN,
+    authOf: (exchange) => authFromRequest(exchange.requestHeaders, exchange.url) !== undefined || (exchange.declaredAuth !== undefined && exchange.declaredAuth !== "none"),
+  });
+  const mainOrigin = choice.origin;
+  if (choice.ambiguous && mainOrigin) {
+    review.push({
+      kind: "base-url",
+      severity: "high",
+      title: `Traffic went to ${choice.ranked.length} hosts that look like an API; the draft uses ${mainOrigin}`,
+      detail: `${choice.ranked.map((entry) => `${entry.origin} (${entry.requests} request(s), ${entry.shapes} route shape(s), ${entry.authenticated} authenticated)`).join("; ")}. The draft describes one host and leaves the others out.`,
+      operations: [],
+      evidence: [],
+      resolution: `servers[0] is ${mainOrigin}. Pass --base-url to pick another host.`,
+    });
+  }
+  if (choice.telemetry.length) notes.push(`Set aside telemetry hosts: ${choice.telemetry.join(", ")}.`);
   const dropped = new Map<string, number>();
   const exchanges = input.exchanges.filter((exchange) => {
     let origin: string;

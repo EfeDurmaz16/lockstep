@@ -216,10 +216,12 @@ export async function runImport(args: ImportArgs): Promise<CommandResult> {
   if (report.summary.operations === 0) return { exitCode: 2, stdout: "", stderr: `lockstep import: no API operations were found in ${args.file}.\n` };
   const json = `${JSON.stringify(report.document, null, 2)}\n`;
   const counts = `${report.summary.operations} operation(s), ${report.summary.observed} with observed responses, ${report.summary.schemas} schema(s), ${report.review.length} review item(s)`;
-  if (!args.out) return { exitCode: 0, stdout: json, stderr: `lockstep import ${args.format}: ${counts}. Run lockstep recover --${args.format} ${args.file} for the review report.\n` };
+  // import prints no review report, so what most needs a look goes to stderr before anything is written.
+  const warnings = report.review.filter((item) => item.severity === "high").map((item) => `warning: ${item.title}. ${item.resolution}\n`).join("");
+  if (!args.out) return { exitCode: 0, stdout: json, stderr: `${warnings}lockstep import ${args.format}: ${counts}. Run lockstep recover --${args.format} ${args.file} for the review report.\n` };
   mkdirSync(dirname(args.out), { recursive: true });
   writeFileSync(args.out, json);
-  return { exitCode: 0, stdout: `${counts}\nwrote ${args.out}\n`, stderr: report.notes.map((note) => `note: ${note}\n`).join("") };
+  return { exitCode: 0, stdout: `${counts}\nwrote ${args.out}\n`, stderr: `${warnings}${report.notes.map((note) => `note: ${note}\n`).join("")}` };
 }
 
 export interface RecordArgs {
