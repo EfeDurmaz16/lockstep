@@ -293,6 +293,21 @@ describe("routes: one module shipped in several builds is read once", () => {
     });
   });
 
+  it("reads src/lib/*.ts and not the compiled lib/*.mjs next to it (npm:openai helpers)", () => {
+    const helper = "export class Poller { poll(id) { return this._client.get(`/vector_stores/${id}/files`); } }";
+    withFiles({ "src/lib/polling.ts": helper, "lib/polling.mjs": helper, "lib/polling.js": helper, "src/resources/files.ts": client }, (dir) => {
+      const result = extractRoutes(dir);
+      expect([...new Set(result.callSites.map((site) => site.file))]).toEqual(["src/lib/polling.ts", "src/resources/files.ts"]);
+      expect(result.notes.join(" ")).not.toContain("lib/polling.mjs");
+    });
+  });
+
+  it("keeps a published package's dist/ when the only file outside it is an entry stub", () => {
+    withFiles({ "index.js": "module.exports = require('./dist/client');", "dist/client.js": "class C { list() { return this.client.get('/things'); } }" }, (dir) => {
+      expect(extractRoutes(dir).callSites.map((site) => `${site.file} ${site.shape}`)).toEqual(["dist/client.js GET /things"]);
+    });
+  });
+
   it("keeps two different modules that share a file name", () => {
     withFiles({ "src/index.ts": "export class A { a() { return this.http.get('/a/1'); } }", "src/lib/index.ts": "export class B { b() { return this.http.get('/b/1'); } }" }, (dir) => {
       expect(extractRoutes(dir).callSites.map((site) => site.path)).toEqual(["/a/1", "/b/1"]);
