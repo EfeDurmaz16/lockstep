@@ -1174,4 +1174,6 @@ Idempotency differs from TypeScript on purpose. Both retry an unsafe write only 
 
 Without a Go toolchain on PATH, `generate` skips the gate and `check` skips the Go column, and both say so. Neither reports a pass it did not run.
 
-Not done yet: a Go webhook verifier (the 2026-08 refusal stands until a customer receives webhooks in Go; its stated reason is gone), GraphQL operations in Go (`check` skips the Go column for a GraphQL API and names why), `io.Reader` uploads, `time.Time` for `date-time`, and running the README Go fence in claim 4.
+Scale. The same emitter gates clean on GitHub REST (1278 operations, 37 s) and the Anthropic mock spec (164 operations). A response body that is not one JSON value is a decode error, never a silent prefix (a text log that starts `2026-` used to decode as `2026`). Credentials can come from a function called per attempt (`WithAPIKeyFunc`), and `WithLogger` writes one `log/slog` record per attempt without header or query values.
+
+Not done yet: a Go webhook verifier (the 2026-08 refusal stands until a customer receives webhooks in Go; its stated reason is gone), GraphQL operations in Go (`check` skips the Go column for a GraphQL API and names why), `io.Reader` uploads, `time.Time` for `date-time`, `Link` header pagination and typed `additionalProperties` maps (both need the IR to carry them first), an OpenTelemetry submodule, and running the README Go fence in claim 4.
