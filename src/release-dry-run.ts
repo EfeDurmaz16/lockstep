@@ -177,6 +177,7 @@ export function runReleaseDryRun(options: ReleaseDryRunOptions): ReleaseDryRunRe
     if (Number(node.split(".")[0]) < MINIMUM_NODE_MAJOR) prerequisites.push(`Node ${MINIMUM_NODE_MAJOR} or newer; found ${node}. Fix: nvm install ${MINIMUM_NODE_MAJOR}`);
     if (npm.status !== 0) prerequisites.push("npm on PATH; found nothing. Fix: install Node from nodejs.org, which ships npm");
     if (!existsSync(join(root, "dist/src/cli.js"))) prerequisites.push("a built checkout; dist/src/cli.js is missing. Fix: pnpm build");
+    if (options.spec !== undefined && !existsSync(options.spec)) prerequisites.push(`--spec ${options.spec} does not exist. Fix: pass the path of an OpenAPI file, or drop --spec to use the stub`);
     checks.push(prerequisites.length
       ? { id: "prerequisites", status: "failed", detail: prerequisites.join("; ") }
       : { id: "prerequisites", status: "ok", detail: `Node ${node}, npm ${npm.stdout.trim()}` });

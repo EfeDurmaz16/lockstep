@@ -2,9 +2,9 @@
 // `pnpm release:dry-run`, which builds first. Nothing is published.
 //
 //   pnpm release:dry-run [-- --spec <openapi file>] [--no-smoke] [--offline] [--tag <dist-tag>] [--out <dir>] [--keep] [--json]
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { formatReleaseDryRun, runReleaseDryRun } from "../dist/src/release-dry-run.js";
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const options = { root: fileURLToPath(new URL("..", import.meta.url)) };
@@ -32,6 +32,12 @@ for (let index = 0; index < args.length; index += 1) {
     process.exit(2);
   }
 }
+if (options.spec !== undefined && !existsSync(options.spec)) {
+  process.stderr.write(`--spec ${options.spec} does not exist\n`);
+  process.exit(2);
+}
+// Imported after the arguments are checked, so a usage error needs no build.
+const { formatReleaseDryRun, runReleaseDryRun } = await import("../dist/src/release-dry-run.js");
 const report = runReleaseDryRun(options);
 process.stdout.write(json ? `${JSON.stringify(report, null, 2)}\n` : formatReleaseDryRun(report));
 if (options.keep) process.stdout.write(`kept ${report.workDir}\n`);

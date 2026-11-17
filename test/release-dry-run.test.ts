@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -122,6 +123,22 @@ describe("release dry run", () => {
     expect(report.ok).toBe(false);
     expect(report.checks[0]?.detail).toContain("Node 22 or newer; found 20.19.0");
     expect(calls.map((call) => call.args[0])).toEqual(["--version"]);
+  });
+
+  it("names a --spec that does not exist as a prerequisite instead of crashing after the pack", () => {
+    const { runner, calls } = fakeRunner();
+    const spec = join(tmpdir(), "lockstep-no-such-dir", "openapi.yaml");
+    const report = runReleaseDryRun({ root: fixtureRoot(), runner, nodeVersion: "v22.23.2", spec });
+    expect(report.ok).toBe(false);
+    expect(report.checks[0]).toMatchObject({ id: "prerequisites", status: "failed" });
+    expect(report.checks[0]?.detail).toContain(`--spec ${spec} does not exist`);
+    expect(calls.map((call) => call.args[0])).toEqual(["--version"]);
+  });
+
+  it("exits 2 from the script on a --spec that does not exist, before it packs anything", () => {
+    const result = spawnSync(process.execPath, ["scripts/release.mjs", "--spec", "/nonexistent/openapi.yaml"], { encoding: "utf8" });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe("--spec /nonexistent/openapi.yaml does not exist\n");
   });
 
   it("refuses a tarball that leaks test files", () => {
