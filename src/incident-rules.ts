@@ -155,6 +155,31 @@ function has(text: string, pattern: RegExp): boolean {
   return pattern.test(text);
 }
 
+/**
+ * The has_more fallback the pagers call only when the server cursor is empty: it continues
+ * after the last row's id only when the page says has_more and the cursor parameter is
+ * after-style (Resend, Stripe, OpenAI lists). wd-050 is a pager that continues after the last
+ * id on a list the server pages with a cursor, so IR-02 scores last-id use outside this
+ * fallback. A fallback that lost its has_more gate is kept, and fails.
+ */
+const HAS_MORE_FALLBACKS: { pattern: RegExp; gate: RegExp }[] = [
+  {
+    pattern: /(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?(?:export\s+)?function hasMoreNext\([\s\S]*?\n}\n/g,
+    gate: /if \(rec\.has_more !== true && rec\.hasMore !== true\) return undefined;/,
+  },
+  {
+    pattern: /def _has_more_next\([\s\S]*?\n\n\n/g,
+    gate: /page\.get\("has_more"\) is not True and page\.get\("hasMore"\) is not True\):\s*return None/,
+  },
+];
+
+function withoutHasMoreFallback(text: string): string {
+  return HAS_MORE_FALLBACKS.reduce(
+    (current, { pattern, gate }) => current.replace(pattern, (block) => gate.test(block) ? "" : block),
+    text,
+  );
+}
+
 function kitFrom(ir: ApiIR): GeneratedKit {
   const files = generateSurfaces(ir).files;
   return { ir, ts: files["sdk.ts"] ?? "", py: files["sdk.py"] ?? "", cli: files["cli.ts"] ?? "", mcp: files["mcp.ts"] ?? "" };
@@ -170,7 +195,7 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       }
       return { id: rule.id, ok: true, detail: "bounded retry with header" };
     case "IR-02":
-      if (has(src, /after\s*=\s*last|last_id|rows\.at\(-1\)|rows\[-1\]\.id/)) return { id: rule.id, ok: false, detail: "last-id-as-after" };
+      if (has(withoutHasMoreFallback(src), /after\s*=\s*last|last_id|rows\.at\(-1\)|rows\[-1\]\.id/)) return { id: rule.id, ok: false, detail: "last-id-as-after" };
       if (has(src, /class Next\b|HasMore\.from_dict|Next\.from_dict/)) return { id: rule.id, ok: false, detail: "pagination $ref became a model" };
       const lists = kit.ir.resources.flatMap((resource) => resource.operations.filter((op) => op.kind === "list" || op.pagination));
       if (lists.length && !has(kit.ts, /async \*paginate|async \*listAll|AsyncGenerator/) && !has(kit.py, /def paginate|def list_all|yield from/)) {
