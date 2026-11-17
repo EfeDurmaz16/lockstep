@@ -16,7 +16,8 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - `examples/github`, `LICENSE` and `CHANGELOG.md` ship in the tarball. `docs/ci.md` already told users to copy `examples/github`.
 - The package name and the command name are two constants in `src/product.ts`. `pnpm product:sync` writes them into package.json, and a test fails when the two disagree.
 - `pnpm release:dry-run` proves the package without publishing: manifest fields, production dependency licenses, the packed file list, the zero-install start from that tarball in a clean directory with an empty npm cache, the registry name, and `npm publish --dry-run`. It works on Node 22.
-- A `prepublishOnly` guard refuses `npm publish` from a checkout. `.github/workflows/release.yml` is the only publish path. It is manual, proves the package first, and its publish job (npm trusted publishing over OIDC, no token) is off unless both a manual input and a repository variable turn it on.
+- A plain `npm publish` from a checkout is stopped by a `prepublishOnly` guard. `--ignore-scripts` or a tarball publish bypass it, so protection rests on npm 2FA and trusted publishing.
+- `.github/workflows/release.yml` is the intended publish path. It is manual, proves the package first, publishes only from `main`, and its publish job (npm trusted publishing over OIDC, no token) is off unless both a manual input and a repository variable turn it on. Both modes upload the exact tarball whose sha256 the dry run recorded.
 
 ### Kit publish
 

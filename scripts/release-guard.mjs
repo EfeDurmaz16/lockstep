@@ -1,7 +1,9 @@
-// prepublishOnly guard. A laptop `npm publish` or `pnpm publish` from this
-// checkout stops here. Releases go out from .github/workflows/release.yml,
-// which publishes the tarball the dry run proved (a tarball publish runs no
-// lifecycle scripts, so it never reaches this file). Dry runs pass through.
+// prepublishOnly guard. A plain `npm publish` or `pnpm publish` from this
+// checkout stops here. It is a speed bump, not a lock: `--ignore-scripts` and
+// a tarball publish run no lifecycle scripts and never reach this file. The
+// real gate is npm 2FA and trusted publishing. Releases go out from
+// .github/workflows/release.yml, which publishes the tarball the dry run
+// proved. Dry runs pass through.
 const dryRun = process.env.npm_config_dry_run === "true";
 if (!dryRun) {
   process.stderr.write(

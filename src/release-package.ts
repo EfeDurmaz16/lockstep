@@ -121,9 +121,9 @@ export function checkManifest(root: string, pkg: ReleaseManifestFields = readMan
   if (pkg.publishConfig?.access !== "public") visibility.push('publishConfig.access must be "public"');
   const prepublish = pkg.scripts?.prepublishOnly;
   if (typeof prepublish !== "string" || !prepublish.includes("scripts/release-guard.mjs")) {
-    visibility.push("prepublishOnly must run scripts/release-guard.mjs so a laptop npm publish is refused");
+    visibility.push("prepublishOnly must run scripts/release-guard.mjs so a plain npm publish from a checkout stops");
   }
-  checks.push(check("manifest.public", visibility, "public, laptop publish refused by prepublishOnly guard"));
+  checks.push(check("manifest.public", visibility, "public; a plain npm publish from a checkout stops at the prepublishOnly guard (--ignore-scripts or a tarball publish bypass it; npm 2FA and trusted publishing are the real gate)"));
 
   const license: string[] = [];
   if (typeof pkg.license !== "string" || !ALLOWED_LICENSES.includes(pkg.license)) {
