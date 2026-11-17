@@ -434,7 +434,7 @@ describe("lockstep names report", () => {
     expect(report.rows).toHaveLength(12);
     expect(report.summary.fallbacks).toEqual([]);
     const add = report.rows.find((row) => row.operationId === "addOrderItem")!;
-    expect(add.emitted).toMatchObject({ ts: "orders.addItem", python: "orders.add_item", cli: "orders add-item", go: "AddOrderItem" });
+    expect(add.emitted).toMatchObject({ ts: "orders.addItem", python: "orders.add_item", cli: "orders add-item", go: "Orders.AddItem" });
     expect(add.rule.method).toBe("id.verb");
     expect(add.alternatives.map((alt) => alt.name)).toEqual(expect.arrayContaining(["orders.create", "orders.items.add"]));
     const text = formatNamesReport(report, { why: true });

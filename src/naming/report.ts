@@ -76,7 +76,7 @@ export function buildNamesReport(api: ApiIR, options: { naming?: NamingOverlay; 
   } finally {
     setLockForAliases(api, undefined);
   }
-  const go = goMethodNames(api);
+  const go = goMethodNames(api, surface);
   const ops: Operation[] = api.resources.flatMap((resource) => resource.operations);
   const byRule: Record<string, number> = {};
   const adjusted: Record<string, number> = {};

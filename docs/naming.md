@@ -3,8 +3,9 @@
 How an operation in your spec becomes `client.emails.send()` in TypeScript,
 `client.emails.send()` in Python and `emails send` on the CLI. One engine
 decides those names. It is deterministic: the same spec and the same
-`lockstep.yaml` give the same names. Go method names and classic MCP tool
-names do not read it yet (see [Casing per surface](#casing-per-surface)).
+`lockstep.yaml` give the same names. The Go module takes its service and method
+names from the TypeScript names; classic MCP tool names do not read the engine yet
+(see [Casing per surface](#casing-per-surface)).
 
 See what it decided, and why:
 
@@ -18,7 +19,7 @@ lockstep names --strict   # exit 1 if any emitted name is a fallback
 
 ```text
 orders.addItem    POST /v1/orders/{id}/items  id.verb
-    python orders.add_item  cli orders add-item  mcp orders_addItem  go AddOrderItem
+    python orders.add_item  cli orders add-item  mcp orders_addItem  go Orders.AddItem
     why  resource: static path segments, in order
     why  method: operationId "addOrderItem" leads with the verb "add"
     why  flat: orders is the resource; items joins the method
@@ -154,11 +155,12 @@ that carries it, instead of leaving a name unchanged:
 | Python | snake_case. Keywords get the PEP 8 underscore: `import_`. | `api_keys.rotate` |
 | CLI | resource then verb in kebab-case. The TypeScript spelling (`apiKeys rotate`) runs the same command, so a script written against an older kit keeps working. A kebab word that would shadow another command is not used. | `api-keys rotate` |
 | MCP (classic tools) | resource and verb as the TypeScript SDK spells them, joined by an underscore. A tool name is a contract with every agent prompt that mentions it, and there is no alias mechanism, so it is not respelled. | `apiKeys_rotate` |
-| Go | still named by operationId. | `RotateApiKey` |
+| Go | a service per resource and an exported method, both from the TypeScript names (`docs/limitations.md` lists the two exceptions). | `APIKeys.Rotate` |
 
 `lockstep names --json` also carries the engine's own spelling for MCP
-(`api_keys_rotate`) and Go (`APIKeys.Rotate`) under `proposed`. Those two
-emitters do not consume it yet.
+(`api_keys_rotate`) and Go (`APIKeys.Rotate`) under `proposed`. The MCP
+emitter does not consume it yet; Go matches it except where
+`docs/limitations.md` says otherwise.
 
 ## Benchmark
 
