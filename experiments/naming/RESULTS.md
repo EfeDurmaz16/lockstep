@@ -196,3 +196,28 @@ node experiments/naming/benchmark.mjs --table
 twilio.json github.json slack.json`. The specs are not committed: they are
 large and they are other companies' files. `results/*.json` holds the counts
 and every disagreement with its category.
+
+### Where the specs came from, and the two rows a checkout cannot rerun
+
+- **resend.** The tables above use `resend.yaml` from `resend/resend-openapi`
+  at commit `0b2a456ec468f07eb2e6fac73f0a76fb5463823c` (main on 2026-11-17,
+  142 operations). The corpus snapshot `experiments/corpus/snapshots/resend.yaml`
+  is older: 99 operations parse, 88 join. On the snapshot, word agreement is
+  51/88 (58.0%) before, 64/88 (72.7%) after and 82/88 (93.2%) nested. Read the
+  snapshot number beside the table's 72/123 (58.5%): the flat default is
+  below the audit's 90% target on both, nested is above it on both.
+- **anthropic.** `experiments/benchmark/specs/anthropic.spec` is a local,
+  ignored file (98 operations) whose source was not recorded. The row is 0 in
+  every column for the reason given above, so no conclusion rests on it.
+- The other six rows use the corpus snapshots, which `pnpm corpus:fetch`
+  restores.
+
+### Review fixes after these tables
+
+`results/*.json` were written before the review fixes on this branch. Rerun
+on the corpus snapshots with the final tree, only three cells move: OpenAI
+word agreement flat 63 to 62 and nested 85 to 84 (`videos.remix` is now
+`videos.createRemix`, because the author wrote `CreateVideoRemix`), and Twilio
+nested 119 to 122 (`messages.feedback.create`, `calls.siprec.create`,
+`incomingPhoneNumbers.assignedAddOns.remove`). Fallback names stay 0, now
+counted from the engine's `collision.fallback` tag as well as by spelling.
