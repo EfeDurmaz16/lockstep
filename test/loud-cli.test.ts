@@ -84,6 +84,8 @@ function project(prefix: string): string {
 
 let files: Server;
 let filesUrl = "";
+/** Paths the spec file server was asked for, to prove a refused URL was never requested. */
+const served: string[] = [];
 const notFound: { server?: Server; url: string } = { url: "" };
 const toLogin: { server?: Server; url: string } = { url: "" };
 
@@ -105,6 +107,12 @@ beforeAll(async () => {
     if (build.status !== 0) throw new Error(`tsc failed: ${build.stdout}${build.stderr}`);
   }
   files = createServer((req, res) => {
+    served.push(req.url ?? "");
+    if (req.url === "/secret") {
+      res.setHeader("content-type", "text/plain");
+      res.end("SECRET_KEY: hunter2\n  bad: [unclosed\n");
+      return;
+    }
     if (req.url === "/openapi.yaml") {
       res.setHeader("content-type", "application/yaml");
       res.end(readFileSync(RESEND, "utf8"));
@@ -369,12 +377,47 @@ describe("spec URLs work wherever a spec does", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  // The fixture server is on 127.0.0.1, which a project-file URL may reach only with the flag.
   it("reads api.spec as a URL from lockstep.yaml", async () => {
     const dir = project("project-url");
     writeFileSync(join(dir, "lockstep.yaml"), `name: Resend\napi:\n  spec: ${filesUrl}/openapi.yaml\n`);
-    const inspect = await lockstep(dir, ["inspect"]);
+    const inspect = await lockstep(dir, ["inspect", "--allow-private-spec-url"]);
     expect(inspect.status).toBe(0);
     expect(inspect.stdout).toContain("Resend");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // review of #89: a lockstep.yaml from a pull request could make CI GET an internal address.
+  it("refuses a loopback api.spec URL from lockstep.yaml without the flag", async () => {
+    const dir = project("project-url-private");
+    writeFileSync(join(dir, "lockstep.yaml"), `name: Resend\napi:\n  spec: ${filesUrl}/openapi.yaml\n`);
+    const before = served.length;
+    const inspect = await lockstep(dir, ["inspect"]);
+    expect(inspect.status).toBe(2);
+    expect(inspect.stderr).toContain(`api.spec in lockstep.yaml is ${filesUrl}/openapi.yaml, at 127.0.0.1: a loopback, private or link-local address.`);
+    expect(inspect.stderr).toContain("--allow-private-spec-url");
+    expect(served.length).toBe(before);
+    // Typed on the command line, the same URL is the user's own choice.
+    expect((await lockstep(dir, ["inspect", `${filesUrl}/openapi.yaml`])).status).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // review of #89: a parser error quoted the first line of a fetched non-spec body.
+  it("describes a fetched body it cannot read by size, not by its text", async () => {
+    const dir = project("url-secret");
+    const inspect = await lockstep(dir, ["inspect", `${filesUrl}/secret`]);
+    expect(inspect.status).toBe(2);
+    expect(inspect.stderr).toContain(`${filesUrl}/secret is not a spec Lockstep reads: unrecognized text, 37 bytes, content-type text/plain.`);
+    expect(inspect.stderr).not.toContain("hunter2");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("never prints the password in a spec URL", async () => {
+    const dir = project("url-userinfo");
+    const inspect = await lockstep(dir, ["inspect", `${filesUrl.replace("http://", "http://user:PASSW0RD@")}/openapi.yaml`]);
+    expect(inspect.status).toBe(2);
+    expect(inspect.stderr).toContain("spec URLs with embedded credentials are not supported");
+    expect(inspect.stderr).not.toContain("PASSW0RD");
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -382,7 +425,7 @@ describe("spec URLs work wherever a spec does", () => {
     const dir = project("adapt-url");
     writeFileSync(join(dir, "lockstep.yaml"), `name: Resend\napi:\n  spec: ${filesUrl}/openapi.yaml\n`);
     writeFileSync(join(dir, "exports.json"), JSON.stringify({ Resend: { emails: { send: "fn", get: "fn" } } }));
-    const adapt = await lockstep(dir, ["adapt", "resend", "--exports", "exports.json", "--language", "ts", "--pkg-version", "6.38.1", "--registry", join(dir, "registry.json")]);
+    const adapt = await lockstep(dir, ["adapt", "resend", "--exports", "exports.json", "--language", "ts", "--pkg-version", "6.38.1", "--registry", join(dir, "registry.json"), "--allow-private-spec-url"]);
     expect(adapt.stderr).not.toContain("was not fetched");
     expect(adapt.stdout).toContain("adapt resend:");
     rmSync(dir, { recursive: true, force: true });

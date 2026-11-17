@@ -58,7 +58,7 @@ import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import { assertReadableSpec } from "./spec-format.js";
-import { isSpecUrl, SpecSources, specUrlArgs, usesProjectSpec } from "./spec-source.js";
+import { ALLOW_PRIVATE_SPEC_URL_FLAG, isSpecUrl, SpecSources, specUrlArgs, usesProjectSpec } from "./spec-source.js";
 import { ALLOW_STUB_FLAG, assertNotStub, detectStub, stubWarning } from "./stub.js";
 import { CannotJudgeError, EXIT, formatCannotJudge, judgeAdapt, judgeAudit, judgeCheckScope, judgeOracleCheck, judgeTrust, type Judgment } from "./exit-policy.js";
 import { harnessCouldNotDrive } from "./audit.js";
@@ -174,7 +174,7 @@ const BOOLEAN_FLAGS = new Set([
   "--accept-all", "--all", "--baseline", "--claims-max-ops", "--demo", "--fail-on-predicted",
   "--force", "--help", "--house", "--json", "--matrix", "--no-docker", "--no-generator",
   "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
-  "--python-lie", "--review", "--sanitize", "--skip-runtime", ALLOW_STUB_FLAG,
+  "--python-lie", "--review", "--sanitize", "--skip-runtime", ALLOW_STUB_FLAG, ALLOW_PRIVATE_SPEC_URL_FLAG,
   "--live", "--npm", "--pypi",
   "--initial-release",
   "--update-lock",
@@ -259,9 +259,15 @@ function parseApiSource(
 ): ApiIR {
   // Name a Postman, HAR, protobuf, HTML ... input before the parser misreads it.
   const sniff = assertReadableSpec(path, text, { contentType: sources.contentType(path) });
-  return isGraphqlSource(path) || sniff.format === "graphql-sdl"
-    ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
-    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature);
+  try {
+    return isGraphqlSource(path) || sniff.format === "graphql-sdl"
+      ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
+      : parseOpenApi(path, text, options?.overlay, options?.webhookSignature);
+  } catch (error) {
+    // A fetched body of no known format: never echo it (it may be an internal page).
+    if (isSpecUrl(path) && sniff.format === "unknown") throw sources.describeUnparsed(path, sniff.label, error);
+    throw error;
+  }
 }
 
 function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
@@ -637,17 +643,20 @@ async function corpusStats(manifestPath: string): Promise<void> {
 async function prefetchSpecs(command: string, argv: string[]): Promise<void> {
   const flagValue = (name: string) => arg(name, argv);
   const urls = specUrlArgs(command, positionals(argv), flagValue);
+  let projectUrl: string | undefined;
   if (usesProjectSpec(command, positionals(argv), flagValue)) {
     // No spec argument: the project file may name a URL. A broken project file is the
     // command's own error to report, not the prefetch's.
     try {
       const spec = projectOf(argv)?.spec;
-      if (isSpecUrl(spec)) urls.push(spec);
+      if (isSpecUrl(spec)) projectUrl = spec;
     } catch {
       /* the command reports it */
     }
   }
   await sources.prefetch(urls);
+  // A lockstep.yaml can arrive in a pull request: its URL may not reach this host's network.
+  if (projectUrl) await sources.prefetch([projectUrl], { origin: "project", publicHostsOnly: !argv.includes(ALLOW_PRIVATE_SPEC_URL_FLAG) });
 }
 
 function printProjectHint(project?: ProjectConfig): void {

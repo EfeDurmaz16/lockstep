@@ -60,7 +60,9 @@ Still exit 1, not 2: `check` on a spec with omitted operations reports FAIL, and
 
 ## Spec input
 
-Every command that reads a spec takes a path or an `http(s)` URL: `inspect`, `analyze`, `generate`, `polish`, `upgrade`, `check`, `propose`, `serve`, `trust`, `diff`, `regenerate`, `run`, `ingest`, and `adapt --spec`. `api.spec` in `lockstep.yaml` may be a URL too. URLs are fetched once, without credentials, with a 30 second timeout. Relative `$ref`s inside a fetched spec are not fetched.
+Every command that reads a spec takes a path or an `http(s)` URL: `inspect`, `analyze`, `generate`, `polish`, `upgrade`, `check`, `propose`, `serve`, `trust`, `diff`, `regenerate`, `run`, `ingest`, and `adapt --spec`. `api.spec` in `lockstep.yaml` may be a URL too. URLs are fetched once, without credentials, with a 30 second timeout and a 64 MiB limit counted as the body streams in. A URL with a user or password in it is refused without a request. Relative `$ref`s inside a fetched spec are not fetched.
+
+A URL typed on the command line is fetched from any host. A URL that comes from `api.spec` in `lockstep.yaml` is fetched only from a public host: a loopback, private, link-local (cloud metadata), or carrier-NAT address, or a redirect to one, exits 2 before any request is sent, unless `--allow-private-spec-url` is passed. A `lockstep.yaml` can arrive in a pull request, and a bot running on it should not read the runner's network. When a fetched body is no format Lockstep knows, the error gives its size and content type, never its text.
 
 Lockstep reads OpenAPI 3.x, Swagger 2.0, and GraphQL SDL. Before parsing, it names any other format it recognizes and says what to do instead, then exits 2:
 
