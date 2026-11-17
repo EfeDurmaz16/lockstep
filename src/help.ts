@@ -121,7 +121,7 @@ Writes lockstep.lock and regenerates only when at least one unit is
 accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
-  check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--json]
+  check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--require-oracle] [--json]
 lockstep check [spec] --against <url> [--limit N] [--token T] [--header 'K: V']
 lockstep check [spec] --emulate <service> [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
@@ -144,6 +144,9 @@ The reference server also validates every request against the raw OpenAPI
 or Swagger document, not the compiled IR: route, credential, required
 parameters, content type, and required JSON, form and multipart fields.
 A kit that drops a body the document requires fails with the cause.
+--require-oracle fails the run when that validation cannot run (the
+source is not an OpenAPI or Swagger document). --max-omitted, --no-sweep
+and --require-oracle apply to the local check only.
 --json prints the lockstep.check/v2 result with per-operation status.
 
 --against probes every parameter-free GET and seeded GET-by-id calls, then

@@ -109,6 +109,23 @@ export interface CheckOptions {
   maxOmitted?: string;
   /** Exercise every modeled operation no scenario reached. Default true. */
   sweep?: boolean;
+  /** Fail when the raw-spec oracle cannot run (no OpenAPI or Swagger document). */
+  requireOracle?: boolean;
+}
+
+/** Flags that shape the local coverage run and mean nothing to `--against` or `--emulate`. */
+export const LOCAL_CHECK_FLAGS = ["--max-omitted", "--no-sweep", "--require-oracle"] as const;
+
+/**
+ * The error to print when a local-only flag is combined with `--against` or
+ * `--emulate`. Those paths still refuse on any unwaived omission and never
+ * sweep, so accepting the flag silently would promise what does not happen.
+ */
+export function localFlagConflict(argv: string[]): string | undefined {
+  const remote = argv.includes("--against") ? "--against" : argv.includes("--emulate") ? "--emulate" : undefined;
+  const given = LOCAL_CHECK_FLAGS.filter((flag) => argv.includes(flag));
+  if (!remote || !given.length) return undefined;
+  return `${given.join(", ")} ${given.length === 1 ? "applies" : "apply"} to the local check only; ${remote} still refuses on any unwaived omission and does not sweep`;
 }
 
 function materialize(value: unknown): unknown {
@@ -733,14 +750,16 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         reason: ir.resources.some((resource) => resource.operations.some((op) => op.graphql))
           ? "the source is GraphQL; the oracle reads OpenAPI and Swagger documents"
           : "no raw OpenAPI or Swagger document was given to check",
+        ...(options.requireOracle ? { required: true } : {}),
       };
   const claim = (id: ClaimResult["id"]) => claims.find((row) => row.id === id);
   const sampled = [
     ...(claim("2")?.ok ? [`CLI and MCP on ${plural(selectedCalls.length, "selected call")}`] : []),
     ...(claim("4")?.ok ? ["README examples"] : []),
   ];
-  const summary = summaryLine({ summary: coverageSummary, oracle, scenarios: readyScenarios.length, sampled });
-  const ok = claims.every((claim) => claim.ok) && violations.length === 0 && coverageSummary.withinThreshold;
+  const summary = summaryLine({ summary: coverageSummary, oracle, scenarios: readyScenarios.length, proposed: proposed.length, sampled });
+  const oracleRan = Boolean(recorder) || !options.requireOracle;
+  const ok = claims.every((claim) => claim.ok) && violations.length === 0 && coverageSummary.withinThreshold && oracleRan;
   const written = Object.keys(generated).filter((name) => !name.startsWith("skills/") && name !== "ir.json");
   const lines = [
     "LOCKSTEP CHECK",
@@ -761,7 +780,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     `✓ ${written.join(", ")}`,
     "",
     "Proposal",
-    `✓ ${coverage.scenarios} scenarios, ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources`,
+    `✓ ${coverage.scenarios} proposed scenarios, ${readyScenarios.length} runnable, ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources`,
     "",
     "Sampled checks",
     ...claims.flatMap((claim) => formatSampledCheck(claim).split("\n")),

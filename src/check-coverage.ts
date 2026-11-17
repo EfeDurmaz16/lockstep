@@ -63,6 +63,8 @@ export interface OracleSummary {
   requests: number;
   operationsObserved: number;
   violations: RecordedViolation[];
+  /** `--require-oracle`: an unavailable oracle fails the run. */
+  required?: boolean;
   /** Requests check built itself without an input the kit exposes. Listed, not counted. */
   excused?: ExcusedViolation[];
   reason?: string;
@@ -238,7 +240,10 @@ export function coverageLines(operations: OperationCoverage[], summary: Coverage
 
 export function oracleLines(oracle: OracleSummary): string[] {
   if (oracle.status === "unavailable") {
-    return [`- not run: ${oracle.reason ?? "no raw OpenAPI or Swagger document"}. The reference server is built from the same IR as the kit, so a construct the parser dropped is invisible to this run.`];
+    return [
+      `${oracle.required ? "✗" : "-"} not run: ${oracle.reason ?? "no raw OpenAPI or Swagger document"}. The reference server is built from the same IR as the kit, so a construct the parser dropped is invisible to this run.`,
+      ...(oracle.required ? ["  --require-oracle makes an unavailable oracle a failure"] : []),
+    ];
   }
   const head = `${oracle.status === "pass" ? "✓" : "✗"} ${plural(oracle.requests, "request")} on ${plural(oracle.operationsObserved, "operation")} validated against the raw ${oracle.dialect === "swagger" ? "Swagger" : "OpenAPI"} document, ${plural(oracle.violations.length, "violation")}`;
   const excused = oracle.excused ?? [];
@@ -258,19 +263,21 @@ export function oracleLines(oracle: OracleSummary): string[] {
 export function summaryLine(input: {
   summary: CoverageSummary;
   oracle: OracleSummary;
+  /** Scenarios that ran, out of `proposed`. */
   scenarios: number;
+  proposed: number;
   sampled: string[];
 }): string {
   const { summary, oracle } = input;
   const parts = [
-    `Proven: ${plural(summary.proven, "operation")} in 3 languages over ${plural(input.scenarios, "scenario")}`,
+    `Proven: ${plural(summary.proven, "operation")} in 3 languages over ${input.scenarios} runnable of ${plural(input.proposed, "proposed scenario")}`,
     `Swept: ${plural(summary.swept, "operation")} in TypeScript only`,
     ...(summary.failed ? [`Failed: ${plural(summary.failed, "operation")}`] : []),
     `Sampled: ${input.sampled.length ? input.sampled.join(", ") : "nothing"}`,
     `Skipped: ${plural(summary.skipped, "modeled operation")} not exercised`,
     `Omitted: ${summary.omitted + summary.waived} of ${summary.declared} declared, not modeled and not verified`,
     oracle.status === "unavailable"
-      ? "Oracle: not run"
+      ? `Oracle: not run${oracle.required ? ", required by --require-oracle" : ""}`
       : `Oracle: ${plural(oracle.requests, "request")} checked against the raw spec, ${plural(oracle.violations.length, "violation")}`,
   ];
   return `${parts.join(". ")}.`;

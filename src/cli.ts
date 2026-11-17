@@ -35,7 +35,7 @@ import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
-import { checkJson, formatCheck, runLocalCheck } from "./check.js";
+import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "./check.js";
 import { parseOmissionThreshold } from "./check-coverage.js";
 import { loadRawSpec } from "./raw-oracle.js";
 import { formatOracleCheck, runOracleCheck, withEmulator } from "./oracle-check.js";
@@ -174,6 +174,7 @@ const BOOLEAN_FLAGS = new Set([
   "--update-lock",
   "--accept-removals",
   "--no-sweep",
+  "--require-oracle",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -717,6 +718,12 @@ async function main(): Promise<void> {
     const files = refused
       ? undefined
       : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
+    const conflict = localFlagConflict(argv);
+    if (conflict) {
+      process.stderr.write(`${conflict}\n`);
+      process.exitCode = 2;
+      return;
+    }
     if (against || emulate) {
       const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string, evidence?: import("./emulator-driver.js").EmulatorFixtureEvidence) => runOracleCheck(ir, url, {
@@ -748,6 +755,7 @@ async function main(): Promise<void> {
       rawSpec: loadRawSpec(specFrom(argv, project), project?.overlay),
       maxOmitted: arg("--max-omitted", argv),
       sweep: !argv.includes("--no-sweep"),
+      requireOracle: argv.includes("--require-oracle"),
     });
     if (argv.includes("--json")) {
       process.stdout.write(`${JSON.stringify(checkJson(ir, report), null, 2)}\n`);

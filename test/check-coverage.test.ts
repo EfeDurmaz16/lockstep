@@ -1,7 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkJson, formatCheck, runLocalCheck } from "../src/check.js";
+import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "../src/check.js";
 import { buildCoverage, parseOmissionThreshold, routeKey, withinOmissionThreshold } from "../src/check-coverage.js";
 import { generateSurfaces } from "../src/generate.js";
 import type { ApiIR } from "../src/ir.js";
@@ -42,6 +43,11 @@ describe("check coverage and the raw-spec oracle", () => {
     const report = await runLocalCheck(ir, { limit: 6, rawSpec: loadRawSpec(NOTES) });
     const text = formatCheck(report);
     expect(report.ok).toBe(false);
+    // Proposed and runnable are different counts; both lines say which is which.
+    const [, proposed, runnable] = /✓ (\d+) proposed scenarios, (\d+) runnable,/.exec(text) ?? [];
+    expect(Number(runnable)).toBe(report.scenarios);
+    expect(Number(proposed)).toBeGreaterThan(report.scenarios);
+    expect(report.summary).toContain(`over ${runnable} runnable of ${proposed} proposed scenarios`);
     expect(report.oracle.status).toBe("fail");
     expect(report.oracle.violations.map((row) => `${row.operation} ${row.kind}`).sort()).toEqual([
       "POST /login body-missing",
@@ -77,7 +83,7 @@ describe("check coverage and the raw-spec oracle", () => {
     expect(json).toMatchObject({ schema: "lockstep.check/v2", ok: true, result: "PASS", omissions: [] });
     expect(json.operations).toHaveLength(c.declared);
     expect(Object.keys(json.operations[0]!).sort()).toEqual(["causes", "languages", "operation", "operationId", "oracle", "resource", "status"]);
-    expect(json.summary).toMatch(/^Proven: \d+ operations in 3 languages over \d+ scenarios\. Swept: \d+ operations? in TypeScript only\./);
+    expect(json.summary).toMatch(/^Proven: \d+ operations in 3 languages over \d+ runnable of \d+ proposed scenarios\. Swept: \d+ operations? in TypeScript only\./);
   }, 120_000);
 
   it("leaves unreached operations skipped, not verified, when the sweep is off", async () => {
@@ -130,6 +136,11 @@ describe("each of the four claims can go red", () => {
     const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
     expect(row?.status).toBe("failed");
     expect(row?.causes.join(" ")).toMatch(/itemz|no route|declares no such path/);
+    // The other half of the proof: with the sweep off the same kit passes, so
+    // the sweep is what catches it.
+    const off = await runLocalCheck(ir, { limit: 6, files, rawSpec, sweep: false });
+    expect(off.ok, formatCheck(off)).toBe(true);
+    expect(off.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items")?.status).toBe("skipped");
   }, 120_000);
 
   // The sweep used to read the client's error text to decide skip versus fail,
@@ -323,6 +334,33 @@ describe("a body the document leaves optional but whose fields it requires", () 
     expect(payments).toMatchObject({ status: "failed", oracle: "fail" });
     expect(payments?.causes[0]).toMatch(/^oracle: no request body was sent; the spec leaves the body optional but requires amount, merchantAccount/);
   }, 120_000);
+});
+
+describe("flags that only the local check reads", () => {
+  it("--require-oracle fails a run whose oracle could not run", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(HARBOR, "utf8"));
+    const report = await runLocalCheck(ir, { limit: 1, claims: false, requireOracle: true });
+    expect(report.oracle).toMatchObject({ status: "unavailable", required: true });
+    expect(report.ok).toBe(false);
+    expect(formatCheck(report)).toContain("--require-oracle makes an unavailable oracle a failure");
+    // Without the flag the same run passes and says the oracle did not run.
+    expect((await runLocalCheck(ir, { limit: 1, claims: false })).ok).toBe(true);
+  }, 120_000);
+
+  it("refuses --max-omitted, --no-sweep and --require-oracle beside --against or --emulate", () => {
+    expect(localFlagConflict(["check", "spec.yaml", "--against", "http://127.0.0.1:1", "--max-omitted", "50%"])).toBe(
+      "--max-omitted applies to the local check only; --against still refuses on any unwaived omission and does not sweep",
+    );
+    expect(localFlagConflict(["check", "spec.yaml", "--emulate", "github", "--no-sweep", "--require-oracle"])).toMatch(/^--no-sweep, --require-oracle apply to the local check only; --emulate/);
+    expect(localFlagConflict(["check", "spec.yaml", "--max-omitted", "0"])).toBeUndefined();
+    expect(localFlagConflict(["check", "spec.yaml", "--against", "http://127.0.0.1:1"])).toBeUndefined();
+  });
+
+  it("exits 2 from the command line instead of ignoring the flag", () => {
+    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", NOTES, "--against", "http://127.0.0.1:1", "--max-omitted", "50%"], { encoding: "utf8" });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("--max-omitted applies to the local check only");
+  }, 60_000);
 });
 
 describe("coverage accounting", () => {

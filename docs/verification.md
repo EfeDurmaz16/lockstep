@@ -58,9 +58,9 @@ Schema tag `lockstep.check/v2`. Exit code 0 when `ok` is true, 1 otherwise.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `schema` | `"lockstep.check/v2"` | Shape version |
-| `ok` | boolean | All claims held, zero oracle violations, omissions within the threshold |
+| `ok` | boolean | All claims held, zero oracle violations, omissions within the threshold, and with `--require-oracle` the oracle ran |
 | `result` | `"PASS"` or `"FAIL"` | Same verdict as text |
-| `summary` | string | One line: proven, swept, sampled, skipped, omitted, oracle |
+| `summary` | string | One line: proven (over `runnable of proposed` scenarios), swept, sampled, skipped, omitted, oracle |
 | `coverage` | object | `declared`, `modeled`, `proven`, `swept`, `failed`, `skipped`, `omitted` (unwaived), `waived`, `percent`, `omittedPercent`, `threshold`, `withinThreshold`. `proven + swept + failed + skipped + omitted + waived = declared` |
 | `claims` | array | `{ id: "1".."4", title, ok, detail }`, unchanged from the earlier shape |
 | `oracle` | object | `status` (`pass`, `fail`, `unavailable`), `dialect` (`openapi`, `swagger`), `requests`, `operationsObserved`, `reason` when unavailable, and `violations`: `{ operation, operationId?, kind, message, parameter?, phase, agents, count }`. `parameter` is `{ in, name }` on `parameter` violations. `phase` is `scenarios`, `sweep`, `cli and mcp` or `docs`. `excused`, when present, lists violations check provoked itself (same shape plus `reason`); they do not count |
