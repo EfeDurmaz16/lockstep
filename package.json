@@ -50,6 +50,7 @@
     "docs/generate.md",
     "docs/verification.md",
     "docs/cli.md",
+    "docs/naming.md",
     "docs/ci.md",
     "docs/security.md",
     "docs/limitations.md",

@@ -5,6 +5,8 @@ import { parse as parseYaml } from "yaml";
 import { webhookSignatureFrom, type WebhookSignature } from "./ir.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import type { NamingOverlay } from "./semantic-name.js";
+import { parseNamesConfig } from "./naming/config.js";
+import type { NamesConfig } from "./naming/engine.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./generate.js";
 
@@ -66,6 +68,8 @@ type RawProject = {
   evolve?: { before?: string; after?: string; scenarios?: string };
   overlay?: unknown;
   naming?: NamingOverlay;
+  /** The naming engine's policy and per-operation overrides. See docs/naming.md. */
+  names?: unknown;
   webhooks?: { signature?: unknown };
   publish?: unknown;
 };
@@ -160,7 +164,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     overlay: overlayFromUnknown(raw.overlay),
     webhookSignature: webhookSignatureFrom(raw.webhooks?.signature),
     mcpMode: parseMcpMode(raw.generate?.mcp),
-    naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
+    naming: namingFrom(raw.naming, parseNamesConfig(raw.names)),
     publish: parsePublishConfig(raw.publish),
     style: {
       fullDocs: raw.generate?.fullDocs,
@@ -278,6 +282,13 @@ export function parseMcpMode(value: unknown): McpMode {
   if (value === undefined || value === null) return "code";
   if (value === "code" || value === "classic") return value;
   throw new Error(`generate.mcp must be code or classic, got ${JSON.stringify(value)}`);
+}
+
+/** One overlay for the emitters: the older `naming:` maps plus the `names:` policy. */
+function namingFrom(legacy: unknown, names: NamesConfig | undefined): NamingOverlay | undefined {
+  const base = isNamingOverlay(legacy) ? legacy : undefined;
+  if (!base && !names) return undefined;
+  return { ...base, ...(names ? { names } : {}) };
 }
 
 function isNamingOverlay(value: unknown): value is NamingOverlay {

@@ -15,12 +15,14 @@ import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
+import { fromIdent, kebab, tsMemberIdent } from "./naming/words.js";
 import {
   buildLockfile,
   formatLockfile,
   LOCKFILE_NAME,
   lookupUnit,
   namingFromLock,
+  namingUnit,
   operationSourceHash,
   operationUnitKey,
   type LockDocs,
@@ -764,11 +766,41 @@ function compactPathIdent(path: string): string {
 }
 
 function aliasIdent(raw: string, lang: "js" | "py"): string {
-  return lang === "py" ? pyIdent(camelToSnake(raw)) : jsIdent(raw);
+  // A method is a class member. TypeScript reserves no word in member position
+  // (`client.items.delete()` is legal), so nothing gets a trailing underscore.
+  return lang === "py" ? pyIdent(camelToSnake(raw)) : tsMemberIdent(raw);
+}
+
+/** The client property a resource chain is stored under, per language. */
+function nsIdentOf(resource: string, lang: "js" | "py"): string {
+  return lang === "py"
+    ? reserveClientMember(pyIdent(camelToSnake(resource)), PY_CLIENT_MEMBERS)
+    : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
+}
+
+/** The member a parent resource exposes for one child namespace. */
+function accessorIdent(segment: string, lang: "js" | "py"): string {
+  const ident = aliasIdent(segment, lang);
+  // The emitted resource classes keep their client under these names.
+  return ident === (lang === "py" ? "_client" : "client") ? `${ident}_` : ident;
 }
 
 /** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
-function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py"): string {
+function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py", fallbacks?: readonly string[]): string {
+  // The naming engine already settled every twin inside a namespace. What is
+  // left is a word the emitter itself owns there (a pager, a stream helper, a
+  // child accessor), and the engine supplied the spellings to step to. No raw
+  // operationId and no bare HTTP verb is ever a candidate on this path.
+  if (fallbacks) {
+    for (const raw of [preferred, ...fallbacks]) {
+      const name = raw === preferred ? preferred : aliasIdent(raw, lang);
+      if (name && !used.has(name)) {
+        used.add(name);
+        return name;
+      }
+    }
+    return uniqueIdent(aliasIdent(`${fallbacks.at(-1) ?? preferred}${compactPathIdent(op.path)}`, lang), used);
+  }
   const hint = lastPathHint(op);
   // When the preferred verb is taken, the author's own operationId names the
   // sibling better than a bare HTTP method ever does: a two-op dispatch family
@@ -892,9 +924,26 @@ export interface PythonSemanticInputPlan {
   readonly cookies: readonly PythonSemanticFieldPlan[];
 }
 
+/**
+ * One namespace of the resource tree. `client.inboxes.threads.emails` is three
+ * of these: each parent exposes its children as accessors, and a namespace
+ * that only holds children (`terminal` in `terminal.readers`) still gets a class.
+ */
+export interface SurfaceNamespacePlan {
+  /** camelCase chain from the client down. */
+  readonly path: readonly string[];
+  readonly hasOperations: boolean;
+  readonly ts: { readonly resource: string; readonly accessor: string; readonly resourceClass: string };
+  readonly py: { readonly resource: string; readonly accessor: string; readonly resourceClass: string; readonly asyncResourceClass: string };
+  /** Children, by their `ts.resource`. */
+  readonly children: readonly string[];
+}
+
 export interface SurfacePlan {
   readonly version: 1;
   readonly operations: readonly SurfaceOperationPlan[];
+  /** Present when at least one resource nests under another. */
+  readonly namespaces?: readonly SurfaceNamespacePlan[];
 }
 
 function freezeSurfaceValue<T>(value: T): T {
@@ -998,16 +1047,45 @@ function pythonSemanticInputs(api: ApiIR, op: Operation, sanitize: boolean): Pyt
 export function buildSurfacePlan(
   api: ApiIR,
   sanitize = true,
-  naming?: NamingOverlay,
+  namingInput?: NamingOverlay,
 ): SurfacePlan {
+  // Every caller gets the naming engine's plan, whether or not it threaded one.
+  const naming = namingInput?.plan ? namingInput : namingFromLock(api, lockForAliases.get(api), namingInput);
   const tsIds = methodIds(api, "js", sanitize, naming);
   const pyIds = methodIds(api, "py", sanitize, naming);
   const tsAliases = resourceAliasMaps(api, "js", sanitize, tsIds, naming);
   const pyAliases = resourceAliasMaps(api, "py", sanitize, pyIds, naming);
   const tsResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "js", naming, resource.name))))];
+  const cliNames = cliSpelling(api, tsAliases, naming);
   const pyResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "py", naming, resource.name))))];
-  const tsClasses = surfaceResourceClassNames(api, tsResources, "js");
-  const pyClasses = surfaceResourceClassNames(api, pyResources, "py");
+  const nodes = [...(naming.plan?.nodes.values() ?? [])];
+  const nested = nodes.some((node) => node.children.length > 0);
+  const extra = (lang: "js" | "py", have: string[]): string[] =>
+    nested ? [...new Set(nodes.map((node) => nsIdentOf(node.resource, lang)))].filter((name) => !have.includes(name)) : [];
+  const tsClasses = surfaceResourceClassNames(api, [...tsResources, ...extra("js", tsResources)], "js");
+  const pyClasses = surfaceResourceClassNames(api, [...pyResources, ...extra("py", pyResources)], "py");
+  const namespaces = nested
+    ? nodes.map((node): SurfaceNamespacePlan => {
+        const tsResource = nsIdentOf(node.resource, "js");
+        const pyResource = nsIdentOf(node.resource, "py");
+        return Object.freeze({
+          path: Object.freeze([...node.path]),
+          hasOperations: tsResources.includes(tsResource),
+          ts: Object.freeze({
+            resource: tsResource,
+            accessor: accessorIdent(node.segment, "js"),
+            resourceClass: tsClasses.get(tsResource)?.sync ?? "ApiResource",
+          }),
+          py: Object.freeze({
+            resource: pyResource,
+            accessor: accessorIdent(node.segment, "py"),
+            resourceClass: pyClasses.get(pyResource)?.sync ?? "ApiResource",
+            asyncResourceClass: pyClasses.get(pyResource)?.async ?? "AsyncApiResource",
+          }),
+          children: Object.freeze(node.children.map((child) => nsIdentOf(child, "js"))),
+        });
+      })
+    : undefined;
   const operations = api.resources.flatMap((resource) => resource.operations.map((op): SurfaceOperationPlan => {
     const key = opKey(resource, op);
     const tsResource = surfaceNs(op, "js", naming, resource.name);
@@ -1038,7 +1116,7 @@ export function buildSurfacePlan(
           inputs: pythonSemanticInputs(api, op, sanitize),
         }),
       }),
-      cli: Object.freeze({ resource: tsResource, command: tsMethod }),
+      cli: Object.freeze({ resource: cliNames.resource(tsResource), command: cliNames.verb(tsResource, tsMethod) }),
       mcp: Object.freeze({ resource: tsResource, verb: tsMethod }),
       docs: Object.freeze({ resource: tsResource, method: tsMethod }),
     });
@@ -1046,6 +1124,7 @@ export function buildSurfacePlan(
   const plan: SurfacePlan = Object.freeze({
     version: 1,
     operations: Object.freeze(operations),
+    ...(namespaces ? { namespaces: Object.freeze(namespaces) } : {}),
   });
   return plan;
 }
@@ -1061,10 +1140,8 @@ export function setLockForAliases(api: ApiIR, lock?: Lockfile): void {
 }
 
 function pinnedAlias(api: ApiIR, op: Operation, lang: "js" | "py"): string | undefined {
-  const lock = lockForAliases.get(api);
-  if (!lock) return undefined;
-  const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
-  return unit?.alias?.[lang];
+  // Hash-independent, like the frozen name: a doc edit must not move a shipped alias.
+  return namingUnit(lockForAliases.get(api), op)?.alias?.[lang];
 }
 
 function resourceAliasMaps(
@@ -1092,7 +1169,7 @@ function resourceAliasMaps(
     // A hand-edited or corrupt lock must not smuggle a non-identifier or a
     // reserved member onto the surface; a pin the sanitizer would rewrite is
     // ignored and the ladder re-derives.
-    if (aliasIdent(pinned, lang) !== pinned) continue;
+    if (aliasIdent(pinned, lang) !== pinned && (lang !== "js" || jsIdent(pinned) !== pinned)) continue;
     if (pinned === PAGER_PRIMARY[lang] || pinned === PAGER_DEPRECATED[lang]) continue;
     // The TS resource class backing field; a pin may not shadow it either.
     if (lang === "js" && pinned === "client") continue;
@@ -1125,12 +1202,22 @@ function resourceAliasMaps(
       if (lang === "py") nsRows.add("stream");
     }
   }
+  // A child namespace is a member of its parent's class.
+  for (const node of naming?.plan?.nodes.values() ?? []) {
+    const used = usedByNs.get(nsIdentOf(node.resource, lang));
+    if (!used) continue;
+    for (const child of node.children) {
+      const segment = naming?.plan?.nodes.get(child)?.segment;
+      if (segment) used.add(accessorIdent(segment, lang));
+    }
+  }
   for (const { resource, op, ns } of rows) {
     if (out.has(opKey(resource, op))) continue;
     const used = usedByNs.get(ns) ?? new Set<string>();
     let preferred = resourceAlias(op, lang, naming);
     if (lang === "py") preferred = pyIdent(preferred);
-    out.set(opKey(resource, op), takeResourceAlias(op, preferred, used, lang));
+    const fallbacks = op.graphql ? undefined : nameSurfaceOperation(op, naming).fallbacks;
+    out.set(opKey(resource, op), takeResourceAlias(op, preferred, used, lang, fallbacks));
   }
   return out;
 }
@@ -1145,9 +1232,7 @@ function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay, gql
   // A GraphQL op's route is always POST /graphql, so the path classifier cannot
   // name it; the SDL front end already grouped ops by the type graph.
   const resource = op.graphql && gqlResource ? gqlResource : nameSurfaceOperation(op, naming).resource;
-  return lang === "py"
-    ? reserveClientMember(pyIdent(camelToSnake(resource)), PY_CLIENT_MEMBERS)
-    : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
+  return nsIdentOf(resource, lang);
 }
 
 function groupSurfaceEntries(
@@ -2653,6 +2738,15 @@ ${bodyLines}
   );
 
   const surfaceGroups = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder);
+  const namespacePlans = surfacePlan.namespaces ?? [];
+  const namespaceByResource = new Map(namespacePlans.map((row) => [row.ts.resource, row]));
+  const childNamespaces = (ns: string): SurfaceNamespacePlan[] =>
+    (namespaceByResource.get(jsIdent(ns))?.children ?? []).flatMap((child) => namespaceByResource.get(child) ?? []);
+  // Namespaces that hold children and no operation of their own.
+  const holderNamespaces = namespacePlans.filter((row) => !row.hasOperations);
+  const tsChildGetters = (ns: string): string[] =>
+    childNamespaces(ns).map((child) =>
+      `  /** \`${child.path.join(".")}\` operations. */\n  get ${tsProp(child.ts.accessor)}(): ${className}[${JSON.stringify(child.ts.resource)}] {\n    return this.client.${child.ts.resource};\n  }`);
   const resourceFields = surfaceGroups.map(([ns, rows]) => {
     const memberGap = resolved.blankLineRhythm ? "\n\n" : "\n";
     const fields = rows.map(({ resource, op }) => {
@@ -2689,8 +2783,15 @@ ${bodyLines}
       fields.push(`    ${tsProp(streamName)}: (${contract.params}) => Promise<SSEStream<unknown>>;`);
       fields.push(`    ${tsProp(iterateName)}: (${contract.params}) => AsyncIterable<unknown>;`);
     }
+    for (const child of childNamespaces(ns)) {
+      fields.push(`    /** \`${child.path.join(".")}\` operations. */\n    readonly ${tsProp(child.ts.accessor)}: ${className}[${JSON.stringify(child.ts.resource)}];`);
+    }
     return `  ${jsIdent(ns)}: {\n${fields.join(memberGap)}\n  };`;
-  }).join("\n");
+  }).concat(holderNamespaces.map((holder) => {
+    const fields = childNamespaces(holder.ts.resource).map((child) =>
+      `    /** \`${child.path.join(".")}\` operations. */\n    readonly ${tsProp(child.ts.accessor)}: ${className}[${JSON.stringify(child.ts.resource)}];`);
+    return `  ${holder.ts.resource}: {\n${fields.join("\n")}\n  };`;
+  })).join("\n");
   const rawFields = api.resources.flatMap((resource) => resource.operations.map((op) => {
     const alias = aliasName(aliasesMap, resource, op);
     const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
@@ -2700,7 +2801,7 @@ ${bodyLines}
     const raw = planFor(resource, op).raw.ts;
     return `      ${tsProp(raw)}: ${className}.prototype.${raw}.bind(this),`;
   }));
-  const resourceClassDefs = surfaceGroups.map(([_ns, rows]) => {
+  const resourceClassDefs = surfaceGroups.map(([ns, rows]) => {
     const classId = planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass;
     const members = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
@@ -2745,16 +2846,22 @@ ${bodyLines}
       members.push(`  readonly ${tsProp(streamName)} = (${contract.params}): Promise<SSEStream<unknown>> => this.client.${streamManagerIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
       members.push(`  readonly ${tsProp(iterateName)} = (${contract.params}): AsyncIterable<unknown> => this.client.${streamIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
     }
+    members.push(...tsChildGetters(ns));
     return `export class ${classId} {
   private readonly client: ${className};
   constructor(client: ${className}) { this.client = client; }
 
 ${members.join("\n\n")}
 }`;
-  }).join("\n\n");
+  }).concat(holderNamespaces.map((holder) => `export class ${holder.ts.resourceClass} {
+  private readonly client: ${className};
+  constructor(client: ${className}) { this.client = client; }
+
+${tsChildGetters(holder.ts.resource).join("\n\n")}
+}`)).join("\n\n");
   const aliases = surfaceGroups.map(([ns, rows]) =>
     `    this.${jsIdent(ns)} = new ${planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass}(this);`,
-  );
+  ).concat(holderNamespaces.map((holder) => `    this.${holder.ts.resource} = new ${holder.ts.resourceClass}(this);`));
 
   const sseHelper = stream
     ? `async function* readSseStream(response: Response, onId: (id: string) => void, onReader?: (reader: ReadableStreamDefaultReader<Uint8Array>) => void): AsyncGenerator<unknown> {
@@ -4414,7 +4521,21 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocPar
 ${members.join("\n\n")}`;
   });
 
-  const pyResourceDefs = pyGroups.flatMap(([_ns, rows]) => [false, true].map((asyncMode) => {
+  const pyNamespacePlans = surfacePlan.namespaces ?? [];
+  const pyNamespaceByResource = new Map(pyNamespacePlans.map((row) => [row.py.resource, row]));
+  const pyNamespaceByTs = new Map(pyNamespacePlans.map((row) => [row.ts.resource, row]));
+  const pyHolderNamespaces = pyNamespacePlans.filter((row) => !row.hasOperations);
+  const pyChildProperties = (ns: string, asyncMode: boolean): string[] =>
+    (pyNamespaceByResource.get(pyIdent(ns))?.children ?? []).flatMap((child) => {
+      const row = pyNamespaceByTs.get(child);
+      if (!row) return [];
+      const cls = asyncMode ? row.py.asyncResourceClass : row.py.resourceClass;
+      return [`    @property
+    def ${row.py.accessor}(self) -> "${cls}":
+        """\`${row.path.join(".")}\` operations."""
+        return self._client.${row.py.resource}`];
+    });
+  const pyResourceDefs = pyGroups.flatMap(([ns, rows]) => [false, true].map((asyncMode) => {
     const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
     const resourceClass = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
     const clientType = asyncMode ? `Async${className}` : className;
@@ -4499,6 +4620,7 @@ ${setup}        return self._client.${helper.stream}(${contract.callArgs.join(",
         """Iterate decoded events for this resource."""
 ${setup}        return self._client.${helper.iterate}(${contract.callArgs.join(", ")})`);
     }
+    members.push(...pyChildProperties(ns, asyncMode));
     return `class ${resourceClass}:
     """Typed operations for this API resource."""
 
@@ -4506,7 +4628,13 @@ ${setup}        return self._client.${helper.iterate}(${contract.callArgs.join("
         self._client = client
 
 ${members.join("\n\n")}`;
-  }));
+  })).concat(pyHolderNamespaces.flatMap((holder) => [false, true].map((asyncMode) => `class ${asyncMode ? holder.py.asyncResourceClass : holder.py.resourceClass}:
+    """Namespace for \`${holder.path.join(".")}\` resources."""
+
+    def __init__(self, client: ${asyncMode ? `Async${className}` : className}) -> None:
+        self._client = client
+
+${pyChildProperties(holder.py.resource, asyncMode).join("\n\n")}`)));
 
   const pyWithRawApiDefs = [false, true].map((asyncMode) => {
     const apiClass = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
@@ -4615,7 +4743,10 @@ ${aliases.join("\n")}`;
     const cls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
     const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasName(aliasesMap, resource, op)}=self.${planFor(resource, op).raw.py}`);
     return `        self.${pyIdent(ns)}: ${cls} = ${cls}(self)\n${compatibility.join("\n")}`;
-  });
+  }).concat(pyHolderNamespaces.map((holder) => {
+    const cls = asyncMode ? holder.py.asyncResourceClass : holder.py.resourceClass;
+    return `        self.${holder.py.resource}: ${cls} = ${cls}(self)`;
+  }));
 
   // Hoisted shapes come after the component types. Nothing here is order sensitive: a
   // class body annotation is a string, and the functional form quotes what it names.
@@ -4624,7 +4755,7 @@ ${aliases.join("\n")}`;
   const resourceTypes = pyGroups.flatMap(([_ns, rows]) => {
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
     return [planned.semantic.py.resourceClass, planned.semantic.py.asyncResourceClass];
-  });
+  }).concat(pyHolderNamespaces.flatMap((holder) => [holder.py.resourceClass, holder.py.asyncResourceClass]));
   const asyncClassName = `Async${className}`;
   const publicNames = [...new Set([
     "NOT_GIVEN", "JsonNull", "JSON_NULL", "BearerAuth", "ApiKeyAuth", "BasicAuth", "ApiResponse",
@@ -6044,29 +6175,77 @@ function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
   ].join(" ");
 }
 
-function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
-  const ns = namespace;
+/** A CLI word is kebab-case: the SDK's `listItems` is typed `list-items`. */
+export function cliWord(ident: string): string {
+  return ident.split(".").map((part) => kebab(fromIdent(part)) || part).join(".");
+}
+
+/**
+ * How the CLI spells each resource and command. The dispatcher's keys stay the
+ * SDK's member names, so a kit that already taught `orders listItems` keeps
+ * working; the kebab spelling is what help, completion and docs show, and both
+ * are accepted. A kebab word that would shadow another name is not used.
+ */
+export interface CliSpelling {
+  resource(ns: string): string;
+  verb(ns: string, verb: string): string;
+  /** kebab resource to dispatcher key. */
+  readonly resourceAliases: Record<string, string>;
+  /** dispatcher resource key, then kebab command to dispatcher verb. */
+  readonly verbAliases: Record<string, Record<string, string>>;
+}
+
+function aliasTable(names: readonly string[]): Map<string, string> {
+  const taken = new Set(names);
+  const byKebab = new Map<string, string[]>();
+  for (const name of new Set(names)) {
+    const word = cliWord(name);
+    if (word === name || taken.has(word)) continue;
+    byKebab.set(word, [...(byKebab.get(word) ?? []), name]);
+  }
+  const shown = new Map<string, string>();
+  for (const [word, owners] of byKebab) if (owners.length === 1) shown.set(owners[0]!, word);
+  return shown;
+}
+
+export function cliSpelling(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): CliSpelling {
+  const groups = groupSurfaceEntries(api, "js", naming);
+  const resources = aliasTable(groups.map(([ns]) => ns));
+  const verbs = new Map<string, Map<string, string>>();
+  for (const [ns, rows] of groups) verbs.set(ns, aliasTable(rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op))));
+  const invert = (table: Map<string, string>) => Object.fromEntries([...table].map(([name, word]) => [word, name]));
+  return {
+    resource: (ns) => resources.get(ns) ?? ns,
+    verb: (ns, verb) => verbs.get(ns)?.get(verb) ?? verb,
+    resourceAliases: invert(resources),
+    verbAliases: Object.fromEntries([...verbs].filter(([, table]) => table.size > 0).map(([ns, table]) => [ns, invert(table)])),
+  };
+}
+
+function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>, spelling: CliSpelling): string {
+  const ns = spelling.resource(namespace);
+  const shown = (resource: Resource, op: Operation) => spelling.verb(namespace, aliasName(aliasesMap, resource, op));
   const lines = [ns, ""];
   for (const { resource, op } of rows) {
-    const verb = aliasName(aliasesMap, resource, op);
+    const verb = shown(resource, op);
     const flags = cliFlags(op, schemas);
     lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
   }
   const list = rows.find(({ op }) => op.kind === "list");
   const get = rows.find(({ op }) => op.kind === "get" && op.pathParams[0]);
   lines.push("", "Examples");
-  if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, list.resource, list.op)} --json`);
+  if (list) lines.push(`  ${ns} ${shown(list.resource, list.op)} --json`);
   if (get && get.op.pathParams[0]) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
+    lines.push(`  ${ns} ${shown(get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
   }
   const first = rows[0];
   if (!list && !get && first) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, first.resource, first.op)} --json`);
+    lines.push(`  ${ns} ${shown(first.resource, first.op)} --json`);
   }
   return lines.join("\n");
 }
 
-function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
+function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming: NamingOverlay | undefined, spelling: CliSpelling): string {
   const lines = [
     `${api.name} CLI`,
     "",
@@ -6086,8 +6265,8 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: Namin
     "Resources",
   ];
   for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
-    const verbs = [...new Set(rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op)))];
-    lines.push(`  ${ns.padEnd(16)} ${verbs.join(", ")}`);
+    const verbs = [...new Set(rows.map(({ resource, op }) => spelling.verb(ns, aliasName(aliasesMap, resource, op))))];
+    lines.push(`  ${spelling.resource(ns).padEnd(16)} ${verbs.join(", ")}`);
   }
   return lines.join("\n");
 }
@@ -6099,6 +6278,7 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
   const className = clientClassName(api);
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+  const spelling = cliSpelling(api, aliasesMap, naming);
   const commands = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const verb = aliasName(aliasesMap, resource, op);
@@ -6123,10 +6303,10 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
   const resourceHelp = Object.fromEntries(
     groupSurfaceEntries(api, "js", naming).map(([namespace, rows]) => [
       namespace,
-      cliResourceHelp(namespace, rows, aliasesMap, api.schemas),
+      cliResourceHelp(namespace, rows, aliasesMap, api.schemas, spelling),
     ]),
   );
-  const rootHelp = cliRootHelp(api, aliasesMap, naming);
+  const rootHelp = cliRootHelp(api, aliasesMap, naming, spelling);
 
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams
@@ -6254,10 +6434,13 @@ const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, nul
 const ROOT_HELP = ${JSON.stringify(rootHelp)};
 const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(
     [...new Set(commands.map((command) => command.resource))].map((resource) => [
-      resource,
-      commands.filter((command) => command.resource === resource).map((command) => command.verb),
+      spelling.resource(resource),
+      commands.filter((command) => command.resource === resource).map((command) => spelling.verb(resource, command.verb)),
     ]),
   ))};
+// Kebab spellings of the SDK's member names. Both spellings run the same command.
+const RESOURCE_ALIASES: Record<string, string> = ${JSON.stringify(spelling.resourceAliases)};
+const VERB_ALIASES: Record<string, Record<string, string>> = ${JSON.stringify(spelling.verbAliases)};
 const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
 
 function writeCompletion(shell: string) {
@@ -6323,7 +6506,10 @@ ${runnerMap}
 
 export async function main(argv: string[] = process.argv.slice(2)) {
   const { flags, rest, json, jsonl, help } = parseArgs(argv);
-  const [resource, verb] = rest;
+  const [typedResource, typedVerb] = rest;
+  const resource = typedResource !== undefined && Object.hasOwn(RESOURCE_ALIASES, typedResource) ? RESOURCE_ALIASES[typedResource] : typedResource;
+  const verbs = resource !== undefined && Object.hasOwn(VERB_ALIASES, resource) ? VERB_ALIASES[resource] : undefined;
+  const verb = typedVerb !== undefined && verbs && Object.hasOwn(verbs, typedVerb) ? verbs[typedVerb] : typedVerb;
   if (resource === "completion") {
     writeCompletion(verb ?? "");
     return;
@@ -6346,7 +6532,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
   });
   const runner = Object.hasOwn(RESOURCE_RUNNERS, resource) ? RESOURCE_RUNNERS[resource] : undefined;
   if (runner && (await runner(verb, flags, json, jsonl, client))) return;
-  process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
+  process.stderr.write(\`unknown command: \${typedResource} \${typedVerb}\\n\`);
   process.exit(2);
 }
 
@@ -6360,14 +6546,26 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
 `;
 }
 
-function generateGoSdk(api: ApiIR): string {
-  const className = clientClassName(api);
+/** The method each operation gets on the Go client. Go still names by operationId. */
+export function goMethodNames(api: ApiIR): Map<Operation, string> {
   // Two operationIds can sanitize to one Go identifier (delete-webhook and
   // delete_webhook); Go rejects the duplicate method, so ids are deduped here.
   const usedGoIds = new Set(GO_CLIENT_MEMBERS);
+  const out = new Map<Operation, string>();
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      out.set(op, uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds));
+    }
+  }
+  return out;
+}
+
+function generateGoSdk(api: ApiIR): string {
+  const className = clientClassName(api);
+  const goNames = goMethodNames(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds);
+      const id = goNames.get(op) ?? goIdent(op.id);
       const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push("body any");
@@ -7918,16 +8116,18 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
   }
   lines.push("## Resources", "");
   const compact = api.source.operationCount > COMPACT_DOCS_OPS;
-  for (const [namespace, rows] of groupSurfaceEntries(api, "js", naming)) {
+  const spelling = cliSpelling(api, aliasesMap, naming);
+  for (const [group, rows] of groupSurfaceEntries(api, "js", naming)) {
+    const namespace = spelling.resource(group);
     lines.push(`### ${namespace}`, "");
     if (compact) {
-      const verbs = rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op));
+      const verbs = rows.map(({ resource, op }) => spelling.verb(group, aliasName(aliasesMap, resource, op)));
       lines.push(`${rows.length} operations: ${verbs.slice(0, 24).join(", ")}${verbs.length > 24 ? ", …" : ""}`);
       lines.push("");
       continue;
     }
     for (const { resource, op } of rows) {
-      const verb = aliasName(aliasesMap, resource, op);
+      const verb = spelling.verb(group, aliasName(aliasesMap, resource, op));
       const extras = [
         ...op.headerParams.map((param) => `header ${param.name}`),
         ...op.cookieParams.map((param) => `cookie ${param.name}`),
@@ -8657,7 +8857,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "CHANGELOG.md": renderChangelog(api, version),
     ...generateQuickstarts(api, options?.publish, naming),
     ...artifacts,
-    "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations }, null, 2)}\n`,
+    "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
     "AGENTS.md": generateAgentsMd(api, mode, sanitize, naming),
     "ci/lockstep.yml": renderReleaseWorkflow({
       publish: options?.publish ?? {},
@@ -8680,7 +8880,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   } catch (error) {
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
-  const skillIds = methodIds(api, "js", sanitize);
+  const skillIds = methodIds(api, "js", sanitize, naming);
   const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds, naming);
   if (api.resources.length > SKILL_PER_RESOURCE_MAX) {
     files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api, naming);

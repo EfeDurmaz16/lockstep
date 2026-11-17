@@ -1,0 +1,2688 @@
+{
+ "sdk": "stripe",
+ "version": "22.5.0",
+ "family": "handwritten-style, generated in house",
+ "how": "cjs/resources/**: directory and file name are the resource chain, each method's _makeRequest call is the route",
+ "rows": [
+  {
+   "method": "POST",
+   "route": "/oauth/deauthorize",
+   "name": "oAuth.deauthorize"
+  },
+  {
+   "method": "POST",
+   "route": "/oauth/token",
+   "name": "oAuth.token"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/account",
+   "name": "accounts.retrieveCurrent"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/account_links",
+   "name": "accountLinks.create"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/account_sessions",
+   "name": "accountSessions.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts",
+   "name": "accounts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts",
+   "name": "accounts.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/accounts/{}",
+   "name": "accounts.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts/{}",
+   "name": "accounts.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}",
+   "name": "accounts.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts/{}/capabilities",
+   "name": "accounts.listCapabilities"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts/{}/capabilities/{}",
+   "name": "accounts.retrieveCapability"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/capabilities/{}",
+   "name": "accounts.updateCapability"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts/{}/external_accounts",
+   "name": "accounts.listExternalAccounts"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/external_accounts",
+   "name": "accounts.createExternalAccount"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/accounts/{}/external_accounts/{}",
+   "name": "accounts.deleteExternalAccount"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts/{}/external_accounts/{}",
+   "name": "accounts.retrieveExternalAccount"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/external_accounts/{}",
+   "name": "accounts.updateExternalAccount"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/login_links",
+   "name": "accounts.createLoginLink"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts/{}/persons",
+   "name": "accounts.listPersons"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/persons",
+   "name": "accounts.createPerson"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/accounts/{}/persons/{}",
+   "name": "accounts.deletePerson"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/accounts/{}/persons/{}",
+   "name": "accounts.retrievePerson"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/persons/{}",
+   "name": "accounts.updatePerson"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/reject",
+   "name": "accounts.reject"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/accounts/{}/unreject",
+   "name": "accounts.unreject"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/apple_pay/domains",
+   "name": "applePayDomains.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/apple_pay/domains",
+   "name": "applePayDomains.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/apple_pay/domains/{}",
+   "name": "applePayDomains.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/apple_pay/domains/{}",
+   "name": "applePayDomains.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/application_fees",
+   "name": "applicationFees.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/application_fees/{}",
+   "name": "applicationFees.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/application_fees/{}/refunds",
+   "name": "applicationFees.listRefunds"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/application_fees/{}/refunds",
+   "name": "applicationFees.createRefund"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/application_fees/{}/refunds/{}",
+   "name": "applicationFees.retrieveRefund"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/application_fees/{}/refunds/{}",
+   "name": "applicationFees.updateRefund"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/apps/secrets",
+   "name": "apps.secrets.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/apps/secrets",
+   "name": "apps.secrets.create"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/apps/secrets/delete",
+   "name": "apps.secrets.deleteWhere"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/apps/secrets/find",
+   "name": "apps.secrets.find"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/balance",
+   "name": "balance.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/balance_settings",
+   "name": "balanceSettings.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/balance_settings",
+   "name": "balanceSettings.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/balance_transactions",
+   "name": "balanceTransactions.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/balance_transactions/{}",
+   "name": "balanceTransactions.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing_portal/configurations",
+   "name": "billingPortal.configurations.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing_portal/configurations",
+   "name": "billingPortal.configurations.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing_portal/configurations/{}",
+   "name": "billingPortal.configurations.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing_portal/configurations/{}",
+   "name": "billingPortal.configurations.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing_portal/sessions",
+   "name": "billingPortal.sessions.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/alerts",
+   "name": "billing.alerts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/alerts",
+   "name": "billing.alerts.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/alerts/{}",
+   "name": "billing.alerts.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/alerts/{}/activate",
+   "name": "billing.alerts.activate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/alerts/{}/archive",
+   "name": "billing.alerts.archive"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/alerts/{}/deactivate",
+   "name": "billing.alerts.deactivate"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/credit_balance_summary",
+   "name": "billing.creditBalanceSummary.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/credit_balance_transactions",
+   "name": "billing.creditBalanceTransactions.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/credit_balance_transactions/{}",
+   "name": "billing.creditBalanceTransactions.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/credit_grants",
+   "name": "billing.creditGrants.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/credit_grants",
+   "name": "billing.creditGrants.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/credit_grants/{}",
+   "name": "billing.creditGrants.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/credit_grants/{}",
+   "name": "billing.creditGrants.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/credit_grants/{}/expire",
+   "name": "billing.creditGrants.expire"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/credit_grants/{}/void",
+   "name": "billing.creditGrants.voidGrant"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/meter_event_adjustments",
+   "name": "billing.meterEventAdjustments.create"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/meter_events",
+   "name": "billing.meterEvents.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/meters",
+   "name": "billing.meters.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/meters",
+   "name": "billing.meters.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/meters/{}",
+   "name": "billing.meters.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/meters/{}",
+   "name": "billing.meters.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/meters/{}/deactivate",
+   "name": "billing.meters.deactivate"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/billing/meters/{}/event_summaries",
+   "name": "billing.meters.listEventSummaries"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/billing/meters/{}/reactivate",
+   "name": "billing.meters.reactivate"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/charges",
+   "name": "charges.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/charges",
+   "name": "charges.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/charges/{}",
+   "name": "charges.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/charges/{}",
+   "name": "charges.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/charges/{}/capture",
+   "name": "charges.capture"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/charges/search",
+   "name": "charges.search"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkout/sessions",
+   "name": "checkout.sessions.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/checkout/sessions",
+   "name": "checkout.sessions.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkout/sessions/{}",
+   "name": "checkout.sessions.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/checkout/sessions/{}",
+   "name": "checkout.sessions.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/checkout/sessions/{}/expire",
+   "name": "checkout.sessions.expire"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkout/sessions/{}/line_items",
+   "name": "checkout.sessions.listLineItems"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/climate/orders",
+   "name": "climate.orders.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/climate/orders",
+   "name": "climate.orders.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/climate/orders/{}",
+   "name": "climate.orders.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/climate/orders/{}",
+   "name": "climate.orders.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/climate/orders/{}/cancel",
+   "name": "climate.orders.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/climate/products",
+   "name": "climate.products.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/climate/products/{}",
+   "name": "climate.products.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/climate/suppliers",
+   "name": "climate.suppliers.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/climate/suppliers/{}",
+   "name": "climate.suppliers.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/confirmation_tokens/{}",
+   "name": "confirmationTokens.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/country_specs",
+   "name": "countrySpecs.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/country_specs/{}",
+   "name": "countrySpecs.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/coupons",
+   "name": "coupons.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/coupons",
+   "name": "coupons.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/coupons/{}",
+   "name": "coupons.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/coupons/{}",
+   "name": "coupons.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/coupons/{}",
+   "name": "coupons.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/credit_notes",
+   "name": "creditNotes.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/credit_notes",
+   "name": "creditNotes.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/credit_notes/{}",
+   "name": "creditNotes.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/credit_notes/{}",
+   "name": "creditNotes.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/credit_notes/{}/lines",
+   "name": "creditNotes.listLineItems"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/credit_notes/{}/void",
+   "name": "creditNotes.voidCreditNote"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/credit_notes/preview",
+   "name": "creditNotes.preview"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/credit_notes/preview/lines",
+   "name": "creditNotes.listPreviewLineItems"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer_sessions",
+   "name": "customerSessions.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers",
+   "name": "customers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers",
+   "name": "customers.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customers/{}",
+   "name": "customers.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}",
+   "name": "customers.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}",
+   "name": "customers.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/balance_transactions",
+   "name": "customers.listBalanceTransactions"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/balance_transactions",
+   "name": "customers.createBalanceTransaction"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/balance_transactions/{}",
+   "name": "customers.retrieveBalanceTransaction"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/balance_transactions/{}",
+   "name": "customers.updateBalanceTransaction"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/cash_balance",
+   "name": "customers.retrieveCashBalance"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/cash_balance",
+   "name": "customers.updateCashBalance"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/cash_balance_transactions",
+   "name": "customers.listCashBalanceTransactions"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/cash_balance_transactions/{}",
+   "name": "customers.retrieveCashBalanceTransaction"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customers/{}/discount",
+   "name": "customers.deleteDiscount"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/funding_instructions",
+   "name": "customers.createFundingInstructions"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/payment_methods",
+   "name": "customers.listPaymentMethods"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/payment_methods/{}",
+   "name": "customers.retrievePaymentMethod"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/sources",
+   "name": "customers.listSources"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/sources",
+   "name": "customers.createSource"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customers/{}/sources/{}",
+   "name": "customers.deleteSource"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/sources/{}",
+   "name": "customers.retrieveSource"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/sources/{}",
+   "name": "customers.updateSource"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/sources/{}/verify",
+   "name": "customers.verifySource"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/tax_ids",
+   "name": "customers.listTaxIds"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/tax_ids",
+   "name": "customers.createTaxId"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customers/{}/tax_ids/{}",
+   "name": "customers.deleteTaxId"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/tax_ids/{}",
+   "name": "customers.retrieveTaxId"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/search",
+   "name": "customers.search"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/disputes",
+   "name": "disputes.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/disputes/{}",
+   "name": "disputes.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/disputes/{}",
+   "name": "disputes.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/disputes/{}/close",
+   "name": "disputes.close"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/entitlements/active_entitlements",
+   "name": "entitlements.activeEntitlements.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/entitlements/active_entitlements/{}",
+   "name": "entitlements.activeEntitlements.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/entitlements/features",
+   "name": "entitlements.features.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/entitlements/features",
+   "name": "entitlements.features.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/entitlements/features/{}",
+   "name": "entitlements.features.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/entitlements/features/{}",
+   "name": "entitlements.features.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/ephemeral_keys",
+   "name": "ephemeralKeys.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/ephemeral_keys/{}",
+   "name": "ephemeralKeys.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/events",
+   "name": "events.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/events/{}",
+   "name": "events.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/exchange_rates",
+   "name": "exchangeRates.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/exchange_rates/{}",
+   "name": "exchangeRates.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/file_links",
+   "name": "fileLinks.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/file_links",
+   "name": "fileLinks.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/file_links/{}",
+   "name": "fileLinks.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/file_links/{}",
+   "name": "fileLinks.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/files",
+   "name": "files.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/files",
+   "name": "files.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/files/{}",
+   "name": "files.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/financial_connections/accounts",
+   "name": "financialConnections.accounts.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/financial_connections/accounts/{}",
+   "name": "financialConnections.accounts.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/financial_connections/accounts/{}/disconnect",
+   "name": "financialConnections.accounts.disconnect"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/financial_connections/accounts/{}/owners",
+   "name": "financialConnections.accounts.listOwners"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/financial_connections/accounts/{}/refresh",
+   "name": "financialConnections.accounts.refresh"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/financial_connections/accounts/{}/subscribe",
+   "name": "financialConnections.accounts.subscribe"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/financial_connections/accounts/{}/unsubscribe",
+   "name": "financialConnections.accounts.unsubscribe"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/financial_connections/sessions",
+   "name": "financialConnections.sessions.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/financial_connections/sessions/{}",
+   "name": "financialConnections.sessions.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/financial_connections/transactions",
+   "name": "financialConnections.transactions.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/financial_connections/transactions/{}",
+   "name": "financialConnections.transactions.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/forwarding/requests",
+   "name": "forwarding.requests.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/forwarding/requests",
+   "name": "forwarding.requests.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/forwarding/requests/{}",
+   "name": "forwarding.requests.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/identity/verification_reports",
+   "name": "identity.verificationReports.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/identity/verification_reports/{}",
+   "name": "identity.verificationReports.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/identity/verification_sessions",
+   "name": "identity.verificationSessions.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/identity/verification_sessions",
+   "name": "identity.verificationSessions.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/identity/verification_sessions/{}",
+   "name": "identity.verificationSessions.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/identity/verification_sessions/{}",
+   "name": "identity.verificationSessions.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/identity/verification_sessions/{}/cancel",
+   "name": "identity.verificationSessions.cancel"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/identity/verification_sessions/{}/redact",
+   "name": "identity.verificationSessions.redact"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoice_payments",
+   "name": "invoicePayments.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoice_payments/{}",
+   "name": "invoicePayments.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoice_rendering_templates",
+   "name": "invoiceRenderingTemplates.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoice_rendering_templates/{}",
+   "name": "invoiceRenderingTemplates.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoice_rendering_templates/{}/archive",
+   "name": "invoiceRenderingTemplates.archive"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoice_rendering_templates/{}/unarchive",
+   "name": "invoiceRenderingTemplates.unarchive"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoiceitems",
+   "name": "invoiceItems.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoiceitems",
+   "name": "invoiceItems.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/invoiceitems/{}",
+   "name": "invoiceItems.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoiceitems/{}",
+   "name": "invoiceItems.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoiceitems/{}",
+   "name": "invoiceItems.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoices",
+   "name": "invoices.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices",
+   "name": "invoices.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/invoices/{}",
+   "name": "invoices.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoices/{}",
+   "name": "invoices.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}",
+   "name": "invoices.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/add_lines",
+   "name": "invoices.addLines"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/attach_payment",
+   "name": "invoices.attachPayment"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/finalize",
+   "name": "invoices.finalizeInvoice"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoices/{}/lines",
+   "name": "invoices.listLineItems"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/lines/{}",
+   "name": "invoices.updateLineItem"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/mark_uncollectible",
+   "name": "invoices.markUncollectible"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/pay",
+   "name": "invoices.pay"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/remove_lines",
+   "name": "invoices.removeLines"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/send",
+   "name": "invoices.sendInvoice"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/update_lines",
+   "name": "invoices.updateLines"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/{}/void",
+   "name": "invoices.voidInvoice"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/invoices/create_preview",
+   "name": "invoices.createPreview"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/invoices/search",
+   "name": "invoices.search"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/authorizations",
+   "name": "issuing.authorizations.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/authorizations/{}",
+   "name": "issuing.authorizations.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/authorizations/{}",
+   "name": "issuing.authorizations.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/authorizations/{}/approve",
+   "name": "issuing.authorizations.approve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/authorizations/{}/decline",
+   "name": "issuing.authorizations.decline"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/cardholders",
+   "name": "issuing.cardholders.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/cardholders",
+   "name": "issuing.cardholders.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/cardholders/{}",
+   "name": "issuing.cardholders.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/cardholders/{}",
+   "name": "issuing.cardholders.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/cards",
+   "name": "issuing.cards.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/cards",
+   "name": "issuing.cards.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/cards/{}",
+   "name": "issuing.cards.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/cards/{}",
+   "name": "issuing.cards.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/disputes",
+   "name": "issuing.disputes.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/disputes",
+   "name": "issuing.disputes.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/disputes/{}",
+   "name": "issuing.disputes.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/disputes/{}",
+   "name": "issuing.disputes.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/disputes/{}/submit",
+   "name": "issuing.disputes.submit"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/personalization_designs",
+   "name": "issuing.personalizationDesigns.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/personalization_designs",
+   "name": "issuing.personalizationDesigns.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/personalization_designs/{}",
+   "name": "issuing.personalizationDesigns.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/personalization_designs/{}",
+   "name": "issuing.personalizationDesigns.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/physical_bundles",
+   "name": "issuing.physicalBundles.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/physical_bundles/{}",
+   "name": "issuing.physicalBundles.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/tokens",
+   "name": "issuing.tokens.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/tokens/{}",
+   "name": "issuing.tokens.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/tokens/{}",
+   "name": "issuing.tokens.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/transactions",
+   "name": "issuing.transactions.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/issuing/transactions/{}",
+   "name": "issuing.transactions.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/issuing/transactions/{}",
+   "name": "issuing.transactions.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/mandates/{}",
+   "name": "mandates.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_attempt_records",
+   "name": "paymentAttemptRecords.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_attempt_records/{}",
+   "name": "paymentAttemptRecords.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_intents",
+   "name": "paymentIntents.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents",
+   "name": "paymentIntents.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_intents/{}",
+   "name": "paymentIntents.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents/{}",
+   "name": "paymentIntents.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_intents/{}/amount_details_line_items",
+   "name": "paymentIntents.listAmountDetailsLineItems"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents/{}/apply_customer_balance",
+   "name": "paymentIntents.applyCustomerBalance"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents/{}/cancel",
+   "name": "paymentIntents.cancel"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents/{}/capture",
+   "name": "paymentIntents.capture"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents/{}/confirm",
+   "name": "paymentIntents.confirm"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents/{}/increment_authorization",
+   "name": "paymentIntents.incrementAuthorization"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_intents/{}/verify_microdeposits",
+   "name": "paymentIntents.verifyMicrodeposits"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_intents/search",
+   "name": "paymentIntents.search"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_links",
+   "name": "paymentLinks.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_links",
+   "name": "paymentLinks.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_links/{}",
+   "name": "paymentLinks.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_links/{}",
+   "name": "paymentLinks.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_links/{}/line_items",
+   "name": "paymentLinks.listLineItems"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_method_configurations",
+   "name": "paymentMethodConfigurations.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_method_configurations",
+   "name": "paymentMethodConfigurations.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_method_configurations/{}",
+   "name": "paymentMethodConfigurations.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_method_configurations/{}",
+   "name": "paymentMethodConfigurations.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_method_domains",
+   "name": "paymentMethodDomains.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_method_domains",
+   "name": "paymentMethodDomains.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_method_domains/{}",
+   "name": "paymentMethodDomains.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_method_domains/{}",
+   "name": "paymentMethodDomains.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_method_domains/{}/validate",
+   "name": "paymentMethodDomains.validate"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_methods",
+   "name": "paymentMethods.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_methods",
+   "name": "paymentMethods.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_methods/{}",
+   "name": "paymentMethods.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_methods/{}",
+   "name": "paymentMethods.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_methods/{}/attach",
+   "name": "paymentMethods.attach"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_methods/{}/detach",
+   "name": "paymentMethods.detach"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_records",
+   "name": "paymentRecords.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payment_records/{}",
+   "name": "paymentRecords.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_records/{}/report_payment_attempt",
+   "name": "paymentRecords.reportPaymentAttempt"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_records/{}/report_payment_attempt_canceled",
+   "name": "paymentRecords.reportPaymentAttemptCanceled"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_records/{}/report_payment_attempt_failed",
+   "name": "paymentRecords.reportPaymentAttemptFailed"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_records/{}/report_payment_attempt_guaranteed",
+   "name": "paymentRecords.reportPaymentAttemptGuaranteed"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_records/{}/report_payment_attempt_informational",
+   "name": "paymentRecords.reportPaymentAttemptInformational"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_records/{}/report_refund",
+   "name": "paymentRecords.reportRefund"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payment_records/report_payment",
+   "name": "paymentRecords.reportPayment"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payouts",
+   "name": "payouts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payouts",
+   "name": "payouts.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payouts/{}",
+   "name": "payouts.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payouts/{}",
+   "name": "payouts.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payouts/{}/cancel",
+   "name": "payouts.cancel"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/payouts/{}/reverse",
+   "name": "payouts.reverse"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/plans",
+   "name": "plans.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/plans",
+   "name": "plans.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/plans/{}",
+   "name": "plans.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/plans/{}",
+   "name": "plans.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/plans/{}",
+   "name": "plans.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/prices",
+   "name": "prices.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/prices",
+   "name": "prices.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/prices/{}",
+   "name": "prices.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/prices/{}",
+   "name": "prices.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/prices/search",
+   "name": "prices.search"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/products",
+   "name": "products.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/products",
+   "name": "products.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/products/{}",
+   "name": "products.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/products/{}",
+   "name": "products.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/products/{}",
+   "name": "products.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/products/{}/features",
+   "name": "products.listFeatures"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/products/{}/features",
+   "name": "products.createFeature"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/products/{}/features/{}",
+   "name": "products.deleteFeature"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/products/{}/features/{}",
+   "name": "products.retrieveFeature"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/products/search",
+   "name": "products.search"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/promotion_codes",
+   "name": "promotionCodes.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/promotion_codes",
+   "name": "promotionCodes.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/promotion_codes/{}",
+   "name": "promotionCodes.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/promotion_codes/{}",
+   "name": "promotionCodes.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/quotes",
+   "name": "quotes.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/quotes",
+   "name": "quotes.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/quotes/{}",
+   "name": "quotes.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/quotes/{}",
+   "name": "quotes.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/quotes/{}/accept",
+   "name": "quotes.accept"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/quotes/{}/cancel",
+   "name": "quotes.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/quotes/{}/computed_upfront_line_items",
+   "name": "quotes.listComputedUpfrontLineItems"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/quotes/{}/finalize",
+   "name": "quotes.finalizeQuote"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/quotes/{}/line_items",
+   "name": "quotes.listLineItems"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/quotes/{}/pdf",
+   "name": "quotes.pdf"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/radar/early_fraud_warnings",
+   "name": "radar.earlyFraudWarnings.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/radar/early_fraud_warnings/{}",
+   "name": "radar.earlyFraudWarnings.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/radar/payment_evaluations",
+   "name": "radar.paymentEvaluations.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/radar/value_list_items",
+   "name": "radar.valueListItems.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/radar/value_list_items",
+   "name": "radar.valueListItems.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/radar/value_list_items/{}",
+   "name": "radar.valueListItems.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/radar/value_list_items/{}",
+   "name": "radar.valueListItems.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/radar/value_lists",
+   "name": "radar.valueLists.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/radar/value_lists",
+   "name": "radar.valueLists.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/radar/value_lists/{}",
+   "name": "radar.valueLists.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/radar/value_lists/{}",
+   "name": "radar.valueLists.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/radar/value_lists/{}",
+   "name": "radar.valueLists.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/refunds",
+   "name": "refunds.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/refunds",
+   "name": "refunds.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/refunds/{}",
+   "name": "refunds.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/refunds/{}",
+   "name": "refunds.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/refunds/{}/cancel",
+   "name": "refunds.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/reporting/report_runs",
+   "name": "reporting.reportRuns.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/reporting/report_runs",
+   "name": "reporting.reportRuns.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/reporting/report_runs/{}",
+   "name": "reporting.reportRuns.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/reporting/report_types",
+   "name": "reporting.reportTypes.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/reporting/report_types/{}",
+   "name": "reporting.reportTypes.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/reviews",
+   "name": "reviews.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/reviews/{}",
+   "name": "reviews.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/reviews/{}/approve",
+   "name": "reviews.approve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/setup_attempts",
+   "name": "setupAttempts.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/setup_intents",
+   "name": "setupIntents.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/setup_intents",
+   "name": "setupIntents.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/setup_intents/{}",
+   "name": "setupIntents.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/setup_intents/{}",
+   "name": "setupIntents.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/setup_intents/{}/cancel",
+   "name": "setupIntents.cancel"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/setup_intents/{}/confirm",
+   "name": "setupIntents.confirm"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/setup_intents/{}/verify_microdeposits",
+   "name": "setupIntents.verifyMicrodeposits"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/shipping_rates",
+   "name": "shippingRates.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/shipping_rates",
+   "name": "shippingRates.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/shipping_rates/{}",
+   "name": "shippingRates.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/shipping_rates/{}",
+   "name": "shippingRates.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/sigma/scheduled_query_runs",
+   "name": "sigma.scheduledQueryRuns.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/sigma/scheduled_query_runs/{}",
+   "name": "sigma.scheduledQueryRuns.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/sources",
+   "name": "sources.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/sources/{}",
+   "name": "sources.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/sources/{}",
+   "name": "sources.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/sources/{}/source_transactions",
+   "name": "sources.listSourceTransactions"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/sources/{}/verify",
+   "name": "sources.verify"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscription_items",
+   "name": "subscriptionItems.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscription_items",
+   "name": "subscriptionItems.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/subscription_items/{}",
+   "name": "subscriptionItems.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscription_items/{}",
+   "name": "subscriptionItems.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscription_items/{}",
+   "name": "subscriptionItems.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscription_schedules",
+   "name": "subscriptionSchedules.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscription_schedules",
+   "name": "subscriptionSchedules.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscription_schedules/{}",
+   "name": "subscriptionSchedules.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscription_schedules/{}",
+   "name": "subscriptionSchedules.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscription_schedules/{}/cancel",
+   "name": "subscriptionSchedules.cancel"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscription_schedules/{}/release",
+   "name": "subscriptionSchedules.release"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscriptions",
+   "name": "subscriptions.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscriptions",
+   "name": "subscriptions.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/subscriptions/{}",
+   "name": "subscriptions.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscriptions/{}",
+   "name": "subscriptions.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscriptions/{}",
+   "name": "subscriptions.update"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/subscriptions/{}/discount",
+   "name": "subscriptions.deleteDiscount"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscriptions/{}/migrate",
+   "name": "subscriptions.migrate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscriptions/{}/resume",
+   "name": "subscriptions.resume"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscriptions/search",
+   "name": "subscriptions.search"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax_codes",
+   "name": "taxCodes.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax_codes/{}",
+   "name": "taxCodes.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax_ids",
+   "name": "taxIds.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax_ids",
+   "name": "taxIds.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/tax_ids/{}",
+   "name": "taxIds.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax_ids/{}",
+   "name": "taxIds.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax_rates",
+   "name": "taxRates.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax_rates",
+   "name": "taxRates.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax_rates/{}",
+   "name": "taxRates.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax_rates/{}",
+   "name": "taxRates.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/associations/find",
+   "name": "tax.associations.find"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax/calculations",
+   "name": "tax.calculations.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/calculations/{}",
+   "name": "tax.calculations.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/calculations/{}/line_items",
+   "name": "tax.calculations.listLineItems"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/registrations",
+   "name": "tax.registrations.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax/registrations",
+   "name": "tax.registrations.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/registrations/{}",
+   "name": "tax.registrations.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax/registrations/{}",
+   "name": "tax.registrations.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/settings",
+   "name": "tax.settings.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax/settings",
+   "name": "tax.settings.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/transactions/{}",
+   "name": "tax.transactions.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tax/transactions/{}/line_items",
+   "name": "tax.transactions.listLineItems"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax/transactions/create_from_calculation",
+   "name": "tax.transactions.createFromCalculation"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tax/transactions/create_reversal",
+   "name": "tax.transactions.createReversal"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/terminal/configurations",
+   "name": "terminal.configurations.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/configurations",
+   "name": "terminal.configurations.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/terminal/configurations/{}",
+   "name": "terminal.configurations.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/terminal/configurations/{}",
+   "name": "terminal.configurations.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/configurations/{}",
+   "name": "terminal.configurations.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/connection_tokens",
+   "name": "terminal.connectionTokens.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/terminal/locations",
+   "name": "terminal.locations.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/locations",
+   "name": "terminal.locations.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/terminal/locations/{}",
+   "name": "terminal.locations.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/terminal/locations/{}",
+   "name": "terminal.locations.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/locations/{}",
+   "name": "terminal.locations.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/onboarding_links",
+   "name": "terminal.onboardingLinks.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/terminal/readers",
+   "name": "terminal.readers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers",
+   "name": "terminal.readers.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/terminal/readers/{}",
+   "name": "terminal.readers.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/terminal/readers/{}",
+   "name": "terminal.readers.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}",
+   "name": "terminal.readers.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/cancel_action",
+   "name": "terminal.readers.cancelAction"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/collect_inputs",
+   "name": "terminal.readers.collectInputs"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/collect_payment_method",
+   "name": "terminal.readers.collectPaymentMethod"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/confirm_payment_intent",
+   "name": "terminal.readers.confirmPaymentIntent"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/process_payment_intent",
+   "name": "terminal.readers.processPaymentIntent"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/process_setup_intent",
+   "name": "terminal.readers.processSetupIntent"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/refund_payment",
+   "name": "terminal.readers.refundPayment"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/terminal/readers/{}/set_reader_display",
+   "name": "terminal.readers.setReaderDisplay"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/confirmation_tokens",
+   "name": "testHelpers.confirmationTokens.create"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/customers/{}/fund_cash_balance",
+   "name": "testHelpers.customers.fundCashBalance"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/authorizations",
+   "name": "testHelpers.issuing.authorizations.create"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/authorizations/{}/capture",
+   "name": "testHelpers.issuing.authorizations.capture"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/authorizations/{}/expire",
+   "name": "testHelpers.issuing.authorizations.expire"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/authorizations/{}/finalize_amount",
+   "name": "testHelpers.issuing.authorizations.finalizeAmount"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/authorizations/{}/fraud_challenges/respond",
+   "name": "testHelpers.issuing.authorizations.respond"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/authorizations/{}/increment",
+   "name": "testHelpers.issuing.authorizations.increment"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/authorizations/{}/reverse",
+   "name": "testHelpers.issuing.authorizations.reverse"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/cards/{}/shipping/deliver",
+   "name": "testHelpers.issuing.cards.deliverCard"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/cards/{}/shipping/fail",
+   "name": "testHelpers.issuing.cards.failCard"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/cards/{}/shipping/return",
+   "name": "testHelpers.issuing.cards.returnCard"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/cards/{}/shipping/ship",
+   "name": "testHelpers.issuing.cards.shipCard"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/cards/{}/shipping/submit",
+   "name": "testHelpers.issuing.cards.submitCard"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/personalization_designs/{}/activate",
+   "name": "testHelpers.issuing.personalizationDesigns.activate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/personalization_designs/{}/deactivate",
+   "name": "testHelpers.issuing.personalizationDesigns.deactivate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/personalization_designs/{}/reject",
+   "name": "testHelpers.issuing.personalizationDesigns.reject"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/transactions/{}/refund",
+   "name": "testHelpers.issuing.transactions.refund"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/transactions/create_force_capture",
+   "name": "testHelpers.issuing.transactions.createForceCapture"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/issuing/transactions/create_unlinked_refund",
+   "name": "testHelpers.issuing.transactions.createUnlinkedRefund"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/refunds/{}/expire",
+   "name": "testHelpers.refunds.expire"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/terminal/readers/{}/present_payment_method",
+   "name": "testHelpers.terminal.readers.presentPaymentMethod"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/terminal/readers/{}/succeed_input_collection",
+   "name": "testHelpers.terminal.readers.succeedInputCollection"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/terminal/readers/{}/timeout_input_collection",
+   "name": "testHelpers.terminal.readers.timeoutInputCollection"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/test_helpers/test_clocks",
+   "name": "testHelpers.testClocks.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/test_clocks",
+   "name": "testHelpers.testClocks.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/test_helpers/test_clocks/{}",
+   "name": "testHelpers.testClocks.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/test_helpers/test_clocks/{}",
+   "name": "testHelpers.testClocks.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/test_clocks/{}/advance",
+   "name": "testHelpers.testClocks.advance"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/inbound_transfers/{}/fail",
+   "name": "testHelpers.treasury.inboundTransfers.fail"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/inbound_transfers/{}/return",
+   "name": "testHelpers.treasury.inboundTransfers.returnInboundTransfer"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/inbound_transfers/{}/succeed",
+   "name": "testHelpers.treasury.inboundTransfers.succeed"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_payments/{}",
+   "name": "testHelpers.treasury.outboundPayments.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_payments/{}/fail",
+   "name": "testHelpers.treasury.outboundPayments.fail"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_payments/{}/post",
+   "name": "testHelpers.treasury.outboundPayments.post"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_payments/{}/return",
+   "name": "testHelpers.treasury.outboundPayments.returnOutboundPayment"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_transfers/{}",
+   "name": "testHelpers.treasury.outboundTransfers.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_transfers/{}/fail",
+   "name": "testHelpers.treasury.outboundTransfers.fail"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_transfers/{}/post",
+   "name": "testHelpers.treasury.outboundTransfers.post"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/outbound_transfers/{}/return",
+   "name": "testHelpers.treasury.outboundTransfers.returnOutboundTransfer"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/received_credits",
+   "name": "testHelpers.treasury.receivedCredits.create"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/test_helpers/treasury/received_debits",
+   "name": "testHelpers.treasury.receivedDebits.create"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/tokens",
+   "name": "tokens.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/tokens/{}",
+   "name": "tokens.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/topups",
+   "name": "topups.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/topups",
+   "name": "topups.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/topups/{}",
+   "name": "topups.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/topups/{}",
+   "name": "topups.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/topups/{}/cancel",
+   "name": "topups.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/transfers",
+   "name": "transfers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/transfers",
+   "name": "transfers.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/transfers/{}",
+   "name": "transfers.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/transfers/{}",
+   "name": "transfers.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/transfers/{}/reversals",
+   "name": "transfers.listReversals"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/transfers/{}/reversals",
+   "name": "transfers.createReversal"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/transfers/{}/reversals/{}",
+   "name": "transfers.retrieveReversal"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/transfers/{}/reversals/{}",
+   "name": "transfers.updateReversal"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/credit_reversals",
+   "name": "treasury.creditReversals.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/credit_reversals",
+   "name": "treasury.creditReversals.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/credit_reversals/{}",
+   "name": "treasury.creditReversals.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/debit_reversals",
+   "name": "treasury.debitReversals.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/debit_reversals",
+   "name": "treasury.debitReversals.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/debit_reversals/{}",
+   "name": "treasury.debitReversals.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/financial_accounts",
+   "name": "treasury.financialAccounts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/financial_accounts",
+   "name": "treasury.financialAccounts.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/financial_accounts/{}",
+   "name": "treasury.financialAccounts.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/financial_accounts/{}",
+   "name": "treasury.financialAccounts.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/financial_accounts/{}/close",
+   "name": "treasury.financialAccounts.close"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/financial_accounts/{}/features",
+   "name": "treasury.financialAccounts.retrieveFeatures"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/financial_accounts/{}/features",
+   "name": "treasury.financialAccounts.updateFeatures"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/inbound_transfers",
+   "name": "treasury.inboundTransfers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/inbound_transfers",
+   "name": "treasury.inboundTransfers.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/inbound_transfers/{}",
+   "name": "treasury.inboundTransfers.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/inbound_transfers/{}/cancel",
+   "name": "treasury.inboundTransfers.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/outbound_payments",
+   "name": "treasury.outboundPayments.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/outbound_payments",
+   "name": "treasury.outboundPayments.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/outbound_payments/{}",
+   "name": "treasury.outboundPayments.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/outbound_payments/{}/cancel",
+   "name": "treasury.outboundPayments.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/outbound_transfers",
+   "name": "treasury.outboundTransfers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/outbound_transfers",
+   "name": "treasury.outboundTransfers.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/outbound_transfers/{}",
+   "name": "treasury.outboundTransfers.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/treasury/outbound_transfers/{}/cancel",
+   "name": "treasury.outboundTransfers.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/received_credits",
+   "name": "treasury.receivedCredits.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/received_credits/{}",
+   "name": "treasury.receivedCredits.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/received_debits",
+   "name": "treasury.receivedDebits.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/received_debits/{}",
+   "name": "treasury.receivedDebits.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/transaction_entries",
+   "name": "treasury.transactionEntries.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/transaction_entries/{}",
+   "name": "treasury.transactionEntries.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/transactions",
+   "name": "treasury.transactions.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/treasury/transactions/{}",
+   "name": "treasury.transactions.retrieve"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/webhook_endpoints",
+   "name": "webhookEndpoints.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/webhook_endpoints",
+   "name": "webhookEndpoints.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/webhook_endpoints/{}",
+   "name": "webhookEndpoints.del"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/webhook_endpoints/{}",
+   "name": "webhookEndpoints.retrieve"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/webhook_endpoints/{}",
+   "name": "webhookEndpoints.update"
+  }
+ ]
+}

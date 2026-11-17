@@ -355,7 +355,8 @@ describe("faz3 bug 4: a non-JSON 2xx response is not force-parsed as JSON", () =
     });
     try {
       const client = await make(server.url);
-      const body = await client.zen.list();
+      // operationId getZen on a singular route: one thing is read, so the method is get.
+      const body = await client.zen.get();
       expect(body).toBe("Speak like a human.");
     } finally {
       await server.close();

@@ -1271,6 +1271,7 @@ export function parseOpenApi(
       id: asString(item.op.operationId, `${resName}_${item.kind}_${index + 1}`),
       idAuthored: Boolean(asString(item.op.operationId)),
       name: opName(item.kind, resName),
+      ...(asString(item.op["x-lockstep-name"]).trim() ? { nameOverride: asString(item.op["x-lockstep-name"]).trim() } : {}),
       kind: item.kind,
       method: item.method,
       path: item.path,

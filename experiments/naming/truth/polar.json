@@ -1,0 +1,888 @@
+{
+ "sdk": "@polar-sh/sdk",
+ "version": "0.49.0",
+ "family": "speakeasy-generated",
+ "how": "src/sdk/*.ts: getters are the resource chain, each method calls one src/funcs/*.ts, which carries the route",
+ "rows": [
+  {
+   "method": "GET",
+   "route": "/v1/benefit-grants",
+   "name": "benefitGrants.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/benefits",
+   "name": "benefits.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/benefits",
+   "name": "benefits.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/benefits/{}",
+   "name": "benefits.delete"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/benefits/{}",
+   "name": "benefits.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/benefits/{}",
+   "name": "benefits.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/benefits/{}/grants",
+   "name": "benefits.grants"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkout-links",
+   "name": "checkoutLinks.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/checkout-links",
+   "name": "checkoutLinks.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/checkout-links/{}",
+   "name": "checkoutLinks.delete"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkout-links/{}",
+   "name": "checkoutLinks.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/checkout-links/{}",
+   "name": "checkoutLinks.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkouts",
+   "name": "checkouts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/checkouts",
+   "name": "checkouts.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkouts/{}",
+   "name": "checkouts.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/checkouts/{}",
+   "name": "checkouts.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/checkouts/client/{}",
+   "name": "checkouts.clientGet"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/checkouts/client/{}",
+   "name": "checkouts.clientUpdate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/checkouts/client/{}/confirm",
+   "name": "checkouts.clientConfirm"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/custom-fields",
+   "name": "customFields.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/custom-fields",
+   "name": "customFields.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/custom-fields/{}",
+   "name": "customFields.delete"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/custom-fields/{}",
+   "name": "customFields.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/custom-fields/{}",
+   "name": "customFields.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-meters",
+   "name": "customerMeters.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-meters/{}",
+   "name": "customerMeters.get"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/benefit-grants",
+   "name": "customerPortal.benefitGrants.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/benefit-grants/{}",
+   "name": "customerPortal.benefitGrants.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customer-portal/benefit-grants/{}",
+   "name": "customerPortal.benefitGrants.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/customer-session/introspect",
+   "name": "customerPortal.customerSession.introspect"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/customer-session/user",
+   "name": "customerPortal.customerSession.getAuthenticatedUser"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/customers/me",
+   "name": "customerPortal.customers.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customer-portal/customers/me",
+   "name": "customerPortal.customers.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/customers/me/payment-methods",
+   "name": "customerPortal.customers.listPaymentMethods"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/customers/me/payment-methods",
+   "name": "customerPortal.customers.addPaymentMethod"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/downloadables",
+   "name": "customerPortal.downloadables.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/license-keys",
+   "name": "customerPortal.licenseKeys.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/license-keys/{}",
+   "name": "customerPortal.licenseKeys.get"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/license-keys/activate",
+   "name": "customerPortal.licenseKeys.activate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/license-keys/deactivate",
+   "name": "customerPortal.licenseKeys.deactivate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/license-keys/validate",
+   "name": "customerPortal.licenseKeys.validate"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/members",
+   "name": "customerPortal.members.listMembers"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/members",
+   "name": "customerPortal.members.addMember"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customer-portal/members/{}",
+   "name": "customerPortal.members.removeMember"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customer-portal/members/{}",
+   "name": "customerPortal.members.updateMember"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/meters",
+   "name": "customerPortal.customerMeters.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/meters/{}",
+   "name": "customerPortal.customerMeters.get"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/orders",
+   "name": "customerPortal.orders.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/orders/{}",
+   "name": "customerPortal.orders.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customer-portal/orders/{}",
+   "name": "customerPortal.orders.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/orders/{}/confirm-payment",
+   "name": "customerPortal.orders.confirmRetryPayment"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/orders/{}/invoice",
+   "name": "customerPortal.orders.invoice"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/orders/{}/invoice",
+   "name": "customerPortal.orders.generateInvoice"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/orders/{}/payment-status",
+   "name": "customerPortal.orders.getPaymentStatus"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/orders/{}/receipt",
+   "name": "customerPortal.orders.receipt"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/organizations/{}",
+   "name": "customerPortal.organizations.get"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/seats",
+   "name": "customerPortal.seats.listSeats"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/seats",
+   "name": "customerPortal.seats.assignSeat"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customer-portal/seats/{}",
+   "name": "customerPortal.seats.revokeSeat"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-portal/seats/{}/resend",
+   "name": "customerPortal.seats.resendInvitation"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/seats/subscriptions",
+   "name": "customerPortal.seats.listClaimedSubscriptions"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/subscriptions",
+   "name": "customerPortal.subscriptions.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customer-portal/subscriptions/{}",
+   "name": "customerPortal.subscriptions.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/subscriptions/{}",
+   "name": "customerPortal.subscriptions.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customer-portal/subscriptions/{}",
+   "name": "customerPortal.subscriptions.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/wallets",
+   "name": "customerPortal.wallets.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-portal/wallets/{}",
+   "name": "customerPortal.wallets.get"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-seats",
+   "name": "customerSeats.listSeats"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-seats",
+   "name": "customerSeats.assignSeat"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customer-seats/{}",
+   "name": "customerSeats.revokeSeat"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-seats/{}/resend",
+   "name": "customerSeats.resendInvitation"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-seats/claim",
+   "name": "customerSeats.claimSeat"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customer-seats/claim/{}",
+   "name": "customerSeats.getClaimInfo"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customer-sessions",
+   "name": "customerSessions.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers",
+   "name": "customers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers",
+   "name": "customers.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customers/{}",
+   "name": "customers.delete"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}",
+   "name": "customers.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customers/{}",
+   "name": "customers.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/{}/members",
+   "name": "customers.members.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customers/{}/members/{}",
+   "name": "customers.members.delete"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/members/{}",
+   "name": "customers.members.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customers/{}/members/{}",
+   "name": "customers.members.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/payment-methods",
+   "name": "customers.listPaymentMethods"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/{}/state",
+   "name": "customers.getState"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/export",
+   "name": "customers.export"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/customers/external/{}",
+   "name": "customers.deleteExternal"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/external/{}",
+   "name": "customers.getExternal"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/customers/external/{}",
+   "name": "customers.updateExternal"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/customers/external/{}/members",
+   "name": "customers.members.createExternal"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/customers/external/{}/state",
+   "name": "customers.getStateExternal"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/discounts",
+   "name": "discounts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/discounts",
+   "name": "discounts.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/discounts/{}",
+   "name": "discounts.delete"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/discounts/{}",
+   "name": "discounts.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/discounts/{}",
+   "name": "discounts.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/disputes",
+   "name": "disputes.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/disputes/{}",
+   "name": "disputes.get"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/disputes/{}/accept",
+   "name": "disputes.accept"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/event-types",
+   "name": "eventTypes.list"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/event-types/{}",
+   "name": "eventTypes.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/events",
+   "name": "events.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/events/{}",
+   "name": "events.get"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/events/ingest",
+   "name": "events.ingest"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/events/names",
+   "name": "events.listNames"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/files",
+   "name": "files.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/files",
+   "name": "files.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/files/{}",
+   "name": "files.delete"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/files/{}",
+   "name": "files.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/files/{}/uploaded",
+   "name": "files.uploaded"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/license-keys",
+   "name": "licenseKeys.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/license-keys/{}",
+   "name": "licenseKeys.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/license-keys/{}",
+   "name": "licenseKeys.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/license-keys/{}/activations/{}",
+   "name": "licenseKeys.getActivation"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/license-keys/activate",
+   "name": "licenseKeys.activate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/license-keys/deactivate",
+   "name": "licenseKeys.deactivate"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/license-keys/validate",
+   "name": "licenseKeys.validate"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/members",
+   "name": "members.listMembers"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/meters",
+   "name": "meters.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/meters",
+   "name": "meters.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/meters/{}",
+   "name": "meters.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/meters/{}",
+   "name": "meters.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/meters/{}/quantities",
+   "name": "meters.quantities"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/metrics",
+   "name": "metrics.get"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/metrics/dashboards",
+   "name": "metrics.listDashboards"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/metrics/dashboards",
+   "name": "metrics.createDashboard"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/metrics/dashboards/{}",
+   "name": "metrics.deleteDashboard"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/metrics/dashboards/{}",
+   "name": "metrics.getDashboard"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/metrics/dashboards/{}",
+   "name": "metrics.updateDashboard"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/metrics/export",
+   "name": "metrics.export"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/metrics/limits",
+   "name": "metrics.limits"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/oauth2/authorize",
+   "name": "oauth2.authorize"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/oauth2/introspect",
+   "name": "oauth2.introspect"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/oauth2/register",
+   "name": "oauth2.clients.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/oauth2/register/{}",
+   "name": "oauth2.clients.delete"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/oauth2/register/{}",
+   "name": "oauth2.clients.get"
+  },
+  {
+   "method": "PUT",
+   "route": "/v1/oauth2/register/{}",
+   "name": "oauth2.clients.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/oauth2/revoke",
+   "name": "oauth2.revoke"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/oauth2/token",
+   "name": "oauth2.token"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/oauth2/userinfo",
+   "name": "oauth2.userinfo"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/orders",
+   "name": "orders.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/orders",
+   "name": "orders.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/orders/{}",
+   "name": "orders.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/orders/{}",
+   "name": "orders.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/orders/{}/finalize",
+   "name": "orders.finalize"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/orders/{}/invoice",
+   "name": "orders.invoice"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/orders/{}/invoice",
+   "name": "orders.generateInvoice"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/orders/{}/receipt",
+   "name": "orders.receipt"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/orders/export",
+   "name": "orders.export"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/organizations",
+   "name": "organizations.listOrganizations"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/organizations",
+   "name": "organizations.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/organizations/{}",
+   "name": "organizations.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/organizations/{}",
+   "name": "organizations.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payments",
+   "name": "payments.list"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/payments/{}",
+   "name": "payments.get"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/products",
+   "name": "products.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/products",
+   "name": "products.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/products/{}",
+   "name": "products.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/products/{}",
+   "name": "products.update"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/products/{}/benefits",
+   "name": "products.updateBenefits"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/refunds",
+   "name": "refunds.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/refunds",
+   "name": "refunds.create"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscriptions",
+   "name": "subscriptions.list"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/subscriptions",
+   "name": "subscriptions.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/subscriptions/{}",
+   "name": "subscriptions.revoke"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscriptions/{}",
+   "name": "subscriptions.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/subscriptions/{}",
+   "name": "subscriptions.update"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/subscriptions/export",
+   "name": "subscriptions.export"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/webhooks/deliveries",
+   "name": "webhooks.listWebhookDeliveries"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/webhooks/endpoints",
+   "name": "webhooks.listWebhookEndpoints"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/webhooks/endpoints",
+   "name": "webhooks.createWebhookEndpoint"
+  },
+  {
+   "method": "DELETE",
+   "route": "/v1/webhooks/endpoints/{}",
+   "name": "webhooks.deleteWebhookEndpoint"
+  },
+  {
+   "method": "GET",
+   "route": "/v1/webhooks/endpoints/{}",
+   "name": "webhooks.getWebhookEndpoint"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/webhooks/endpoints/{}",
+   "name": "webhooks.updateWebhookEndpoint"
+  },
+  {
+   "method": "PATCH",
+   "route": "/v1/webhooks/endpoints/{}/secret",
+   "name": "webhooks.resetWebhookEndpointSecret"
+  },
+  {
+   "method": "POST",
+   "route": "/v1/webhooks/events/{}/redeliver",
+   "name": "webhooks.redeliverWebhookEvent"
+  }
+ ]
+}

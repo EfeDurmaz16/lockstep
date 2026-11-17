@@ -129,7 +129,8 @@ describe("P5 leftover names", () => {
   it("names a query-stuck path as a domain verb", () => {
     const ir = parseOpenApi("ack", ACK);
     const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
-    expect(ts).toMatch(/\back:\s*\(/);
+    // The route ends in the verb; the work it acts on joins it: environments.ackWork.
+    expect(ts).toMatch(/\backWork:\s*\(/);
     expect(ts).not.toContain("ackBetaTrue");
     const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
     expect(again).toBe(ts);

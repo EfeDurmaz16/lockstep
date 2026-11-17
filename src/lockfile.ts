@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ApiIR, Operation, Resource } from "./ir.js";
 import { nameSurfaceOperation, type NamingOverlay } from "./semantic-name.js";
+import { operationKey, planNames, type FrozenName } from "./naming/engine.js";
 
 export const LOCKFILE_NAME = "lockstep.lock";
 export const LOCKFILE_FORMAT = 1 as const;
@@ -20,6 +21,8 @@ export interface LockUnit {
   key: string;
   sourceHash: string;
   resource?: string;
+  /** The resource chain the unit was emitted under, `["inboxes", "threads"]`. Absent on locks written before resources nested. */
+  resourcePath?: string[];
   method?: string;
   /** The final surface alias per language: what the collision ladder settled
    *  on. Pinned so a regenerate never renames an established member. */
@@ -119,6 +122,10 @@ function parseUnit(key: string, raw: unknown): LockUnit {
     key: typeof rec.key === "string" ? rec.key : key,
     sourceHash: rec.sourceHash,
     resource: typeof rec.resource === "string" ? rec.resource : undefined,
+    resourcePath:
+      Array.isArray(rec.resourcePath) && rec.resourcePath.length > 0 && rec.resourcePath.every((part) => typeof part === "string" && part)
+        ? (rec.resourcePath as string[])
+        : undefined,
     method: typeof rec.method === "string" ? rec.method : undefined,
     alias:
       rec.alias && typeof rec.alias === "object" && !Array.isArray(rec.alias)
@@ -167,6 +174,7 @@ function canonicalUnit(unit: LockUnit): LockUnit {
     key: unit.key,
     sourceHash: unit.sourceHash,
     ...(unit.resource !== undefined ? { resource: unit.resource } : {}),
+    ...(unit.resourcePath !== undefined ? { resourcePath: unit.resourcePath } : {}),
     ...(unit.method !== undefined ? { method: unit.method } : {}),
     ...(unit.alias !== undefined ? { alias: unit.alias } : {}),
     ...(unit.httpMethod !== undefined ? { httpMethod: unit.httpMethod } : {}),
@@ -196,6 +204,17 @@ export function lookupUnit(lock: Lockfile | undefined, key: string, sourceHash: 
   return shouldReuse(unit, sourceHash) ? unit : undefined;
 }
 
+/**
+ * The unit that pins an operation's shipped name, whatever its source hash.
+ * The hash gates prose (docs, polish), which goes stale when the spec text
+ * moves. A name does not: a new parameter description must not rename a
+ * method callers already wrote. The key is method, path and operationId, so a
+ * unit found here is the same operation. Only `lockstep upgrade` moves it.
+ */
+export function namingUnit(lock: Lockfile | undefined, op: Pick<Operation, "method" | "path" | "id">): LockUnit | undefined {
+  return lock?.units[operationUnitKey(op.method, op.path, op.id)];
+}
+
 export function operationSourceHash(op: Operation): string {
   return hashSource({
     method: op.method,
@@ -223,10 +242,33 @@ export function operationSourceHash(op: Operation): string {
 export function namingFromLock(api: ApiIR, lock?: Lockfile, policy?: NamingOverlay): NamingOverlay {
   const methods = { ...policy?.methods };
   const resources = { ...policy?.resources };
+  // A name a kit already shipped is frozen: the engine reads it back verbatim
+  // and plans every other operation around it. Only `lockstep upgrade`, which
+  // builds without the old lock, lets a frozen name move. A changed source
+  // hash does not: see namingUnit.
+  const frozen = new Map<string, FrozenName>();
   if (lock) {
     for (const resource of api.resources) {
       for (const op of resource.operations) {
-        const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
+        const unit = namingUnit(lock, op);
+        if (!unit?.method || !unit.resource) continue;
+        frozen.set(operationKey(op), {
+          resource: unit.resource,
+          method: unit.method,
+          ...(unit.resourcePath ? { resourcePath: unit.resourcePath } : {}),
+        });
+      }
+    }
+  }
+  const plan = planNames(api, {
+    config: policy?.names,
+    legacy: { resources: policy?.resources, methods: policy?.methods },
+    frozen,
+  });
+  if (lock) {
+    for (const resource of api.resources) {
+      for (const op of resource.operations) {
+        const unit = namingUnit(lock, op);
         if (!unit) continue;
         if (unit.method) {
           methods[`${op.method.toUpperCase()} ${op.path}`] = unit.method;
@@ -240,7 +282,7 @@ export function namingFromLock(api: ApiIR, lock?: Lockfile, policy?: NamingOverl
       }
     }
   }
-  return { resources, methods, errors: policy?.errors };
+  return { resources, methods, errors: policy?.errors, names: policy?.names, plan };
 }
 
 
@@ -269,6 +311,12 @@ export function recordAliases(
   }
 }
 
+/** The chain is recorded only when it nests; a flat resource is its own chain. */
+function resourcePathOf(naming: NamingOverlay, op: Operation): string[] | undefined {
+  const path = naming.plan?.byKey.get(operationKey(op))?.resourcePath;
+  return path && path.length > 1 ? [...path] : undefined;
+}
+
 export function buildLockfile(api: ApiIR, options?: { naming?: NamingOverlay; lockfile?: Lockfile }): Lockfile {
   const naming = namingFromLock(api, options?.lockfile, options?.naming);
   const next = emptyLockfile();
@@ -292,6 +340,7 @@ export function buildLockfile(api: ApiIR, options?: { naming?: NamingOverlay; lo
         key,
         sourceHash: hash,
         resource: named.resource,
+        ...(resourcePathOf(naming, op) ? { resourcePath: resourcePathOf(naming, op) } : {}),
         method: named.method,
         httpMethod: op.method.toUpperCase(),
         path: op.path,
