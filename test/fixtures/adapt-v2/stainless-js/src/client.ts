@@ -7,7 +7,7 @@ export interface ClientOptions {
 
 // Not instantiated by anything and sends nothing: the old picker took a class like this.
 export class Usage {
-  constructor(private readonly client: Acme) {}
+  constructor(protected readonly client: Acme) {}
 }
 
 export class Acme {
