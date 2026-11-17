@@ -1007,7 +1007,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
   const lines = [
     "# Agent notes",
     "",
-    `This folder is the ${brand.product} SDK kit: a TypeScript SDK (\`sdk.ts\`, npm \`${input.names.npm}\`), a Python SDK (\`src/${input.names.pythonImport.split(".").join("/")}/\`, pip \`${input.names.pythonDistribution}\`), the \`${input.names.npmBin}\` CLI (\`cli.ts\`), and the \`mcp.ts\` dispatch module. It covers ${input.api.source.operationCount} operations on ${input.api.resources.length} resources. The customer owns this folder. Nothing here calls a Lockstep server.`,
+    `This folder is the ${brand.product} SDK kit: a TypeScript SDK (\`sdk.ts\`, npm \`${input.names.npm}\`), a Python SDK (\`src/${input.names.pythonImport.split(".").join("/")}/\`, pip \`${input.names.pythonDistribution}\`), the \`${input.names.npmBin}\` CLI (\`cli.ts\`), and the \`mcp.ts\` dispatch module. It covers ${input.api.source.operationCount} operations on ${input.api.resources.length} resources. The customer owns this folder. Nothing here calls a generator service.`,
     "",
     `## Calling the ${brand.product} API`,
     "",
@@ -1196,7 +1196,12 @@ export function renderKitDocs(input: KitDocsInput, skillPerResourceMax: number):
     ],
   });
   const fullOrder = ["README.md", "AGENTS.md", "api.md", ...pages.map((page) => page.path), "CHANGELOG.md", ...(input.migration ? ["MIGRATION.md"] : [])];
-  files["llms-full.txt"] = `# ${brand.product}\n\n> ${summary}\n\n${fullOrder.map((path) => `<!-- source: ${path} -->\n\n${(files[path] ?? "").trim()}\n`).join("\n")}`;
+  // API users read llms-full.txt; the AGENTS.md commands for maintaining the kit folder stay out of it.
+  const forUsers = (path: string): string => {
+    const text = files[path] ?? "";
+    return path === "AGENTS.md" ? text.split("\n## Commands\n")[0]! : text;
+  };
+  files["llms-full.txt"] = `# ${brand.product}\n\n> ${summary}\n\n${fullOrder.map((path) => `<!-- source: ${path} -->\n\n${forUsers(path).trim()}\n`).join("\n")}`;
   if (write) examples.push(write);
   if (read) examples.push(read);
   return { files, examples };

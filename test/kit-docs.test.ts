@@ -79,6 +79,11 @@ describe("generated docs examples", () => {
         expect(findPlaceholders(fences), `${name} ${path}`).toEqual([]);
         if (path !== "sdk.ts") expect(body, `${name} ${path}`).not.toContain("LOCKSTEP_");
       }
+      // API users read these; only spec prose may name the generator (Harbor's own description does).
+      const prose = text.match(/lockstep/gi)?.length ?? 0;
+      for (const path of ["README.md", "llms.txt", "llms-full.txt"]) {
+        expect((files[path] ?? "").match(/lockstep/gi)?.length ?? 0, `${name} ${path}`).toBeLessThanOrEqual(path === "llms.txt" ? 0 : prose);
+      }
     }
   }, 180_000);
 
