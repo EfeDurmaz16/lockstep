@@ -94,7 +94,7 @@ Generated kit Python targets `python.floor` (default `3.9`). Sync is the default
 
 `lockstep diff` is predicted. It exits 0. `lockstep diff --observe` is executed. Live `--base-url` exits 1 only when a predicted removal is gone on the wire.
 
-See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/security.md`, and `docs/limitations.md`.
+See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/security.md`, and `docs/limitations.md`. `docs/corpus.md` explains the nightly acceptance gate over 100 public specs and where its dated tables live.
 
 Measured evidence lives in `experiments/`. Compile success is not API compatibility.
 
