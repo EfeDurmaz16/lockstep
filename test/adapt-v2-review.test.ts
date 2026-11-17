@@ -1,4 +1,5 @@
 // One test per finding of the adversarial review of adapt v2 (PR #96).
+import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -9,6 +10,7 @@ import { readJsSurface } from "../src/adapt/read-js.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
 import { prepareSandbox, SANDBOX_MARKER, SandboxRefusedError, sealSandbox } from "../src/adapt/sandbox.js";
 import { parseOpenApi } from "../src/parse.js";
+import { startReferenceServer } from "../src/serve.js";
 
 const FIX = resolve("test/fixtures/adapt-v2");
 const scratch: string[] = [];
@@ -19,6 +21,17 @@ function tempDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   scratch.push(dir);
   return dir;
+}
+function runProcess(command: string, args: string[]): Promise<{ stdout: string; stderr: string; status: number | null }> {
+  return new Promise((resolveRun, reject) => {
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+    child.on("error", reject);
+    child.on("close", (status) => resolveRun({ stdout, stderr, status }));
+  });
 }
 function loadOpenApi(path: string) {
   return parseOpenApi(path, readFileSync(path, "utf8"));
@@ -177,4 +190,53 @@ describe("mapping rules on cross-resource and name-only traps", () => {
     expect(result.stdout).toMatch(/: 4 of 11 operations mapped by route\n/);
     expect(result.stdout).toMatch(/by name\s+2 /);
   });
+});
+
+// The flat Python client was "7 of 7, all high", but login(username, password) was called as
+// login(body): it sends form={...}, which the reader did not see as a body. Run every method.
+describe("every generated method of the flat Python adapter runs", () => {
+  it("calls each notes-py method with the SDK's own signature against the reference server", async () => {
+    const project = tempDir("lockstep-adapt-notes-py-");
+    const ir = loadOpenApi(join(FIX, "notes.yaml"));
+    const result = await runAdapt({ ir, positionals: [], fromDir: join(FIX, "notes-py"), projectRoot: project });
+    expect(result.runs[0]!.coverage.unplanned).toEqual([]);
+    const server = await startReferenceServer(ir, 0);
+    try {
+      const script = [
+        "import json, sys, urllib.error",
+        "sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2])",
+        "from notes_py import NotesPyPublished",
+        "client = NotesPyPublished(sys.argv[3], token=sys.argv[4])",
+        "out = {}",
+        "def run(name, call):",
+        "    try:",
+        "        value = call()",
+        "        out[name] = 'ok'",
+        "        return value",
+        "    except urllib.error.HTTPError as error:",
+        "        out[name] = 'http %d' % error.code",
+        "    except Exception as error:",
+        "        out[name] = '%s: %s' % (type(error).__name__, error)",
+        "note = run('createNote', lambda: client.createNote(body={'title': 'from the adapter', 'tags': ['a']})) or {}",
+        "note_id = str(note.get('id', 'missing'))",
+        "run('listNotes', lambda: client.listNotes(query={'limit': 5}))",
+        "run('getNote', lambda: client.getNote(note_id))",
+        "run('updateNote', lambda: client.updateNote(note_id, body={'title': 'renamed'}))",
+        "run('uploadAttachment', lambda: client.uploadAttachment(note_id, body={'file': 'bytes'}))",
+        "run('login', lambda: client.login_2(body={'username': 'u', 'password': 'p'}))",
+        "run('deleteNote', lambda: client.deleteNote(note_id))",
+        "print(json.dumps(out))",
+      ].join("\n");
+      // Not spawnSync: the reference server runs in this process and must keep answering.
+      const run = await runProcess("python3", ["-I", "-c", script, join(project, "adapters"), join(FIX, "notes-py"), server.url, server.token]);
+      expect(run.stderr).toBe("");
+      const outcome = JSON.parse(run.stdout) as Record<string, string>;
+      // The SDK may get an HTTP error back (the fixture does not encode multipart); it must never be called wrong.
+      expect(Object.entries(outcome).filter(([, value]) => /Error|NotImplemented/.test(value))).toEqual([]);
+      expect(outcome).toMatchObject({ createNote: "ok", getNote: "ok", updateNote: "ok", deleteNote: "ok", listNotes: "ok" });
+      expect(outcome.login).toMatch(/^(ok|http \d+)$/);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 });

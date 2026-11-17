@@ -245,7 +245,8 @@ def body_of(node, fn, fn_params, line):
     r = ref(node, fn, fn_params, line)
     return {"kind": "param", "ref": r} if r is not None else None
 
-BODY_KW = ("json", "data", "body", "payload")
+# form= (urlencoded) and files= (multipart) carry the body too: login(username, password) sends form={...}.
+BODY_KW = ("json", "data", "body", "payload", "form", "files", "content")
 QUERY_KW = ("params", "query", "query_params", "qs")
 
 def bind(fn, fn_params, call, verb, expected_shape):

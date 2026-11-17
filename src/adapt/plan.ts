@@ -150,6 +150,13 @@ export function planCall(op: Operation, method: SdkMethod, route: SdkRoute | und
     return { kind: "omit" };
   });
   while (args.length && args[args.length - 1]!.kind === "omit") args.pop();
+  // Python declares its defaults, so a required parameter with nothing to pass is a TypeError at
+  // run time. Leave the call unplanned instead: the row shows in coverage.unplanned and the adapter
+  // method says why. (Compiled JavaScript marks no parameter optional, so this holds for Python only.)
+  if (language === "py") {
+    const unfilled = params.some((param, index) => !param.optional && !param.rest && (args[index] === undefined || args[index]!.kind === "omit"));
+    if (unfilled) return undefined;
+  }
   return {
     target: method.path,
     ...(method.isStatic ? { isStatic: true } : {}),
