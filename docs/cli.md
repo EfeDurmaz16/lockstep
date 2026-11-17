@@ -41,7 +41,7 @@ One table for every command. A CI step or a bot can tell "drift found" (1) from 
 | Exit | Name | Meaning |
 | --- | --- | --- |
 | 0 | ok | The command ran and judged. Nothing disagreed. |
-| 1 | finding | The command ran and judged. Something disagreed: a mismatch, a failed claim, an observed break, audit findings, or operations Lockstep could not model. |
+| 1 | finding | The command ran and judged. Something disagreed: a mismatch, a failed claim, an observed break, audit findings, or (for `check` only) operations Lockstep could not model. |
 | 2 | cannot judge | The command could not judge: a usage error, an unreadable or unsupported input, the init stub, an unreachable server, or nothing to compare. The output names the next command to run. |
 
 A run with no evidence is never a pass. Each of these exits 2 and prints `lockstep <command> cannot judge: <reason>` followed by `Next:` and the commands to run:
@@ -52,11 +52,11 @@ A run with no evidence is never a pass. Each of these exits 2 and prints `lockst
 | `check`, `audit`, `trust` | the spec is the placeholder `lockstep init` wrote, unless `--allow-stub` |
 | `check` | the spec declares no operations and no webhooks (a webhooks-only document still passes) |
 | `check --against`, `check --emulate` | the comparison is INCONCLUSIVE: no covered operation, or `--limit` left eligible reads unprobed |
-| `audit` | no audit mode (only `mode: live` runs scenarios), 0 scenarios, no step that expects success got a 2xx from HTTP (every step a 404, refused, or redirected), no client configured, or the harness could not drive any client |
-| `trust` | no probeable GET, `--limit 0`, no HTTP response, or no GET returned a readable 2xx on the URL it asked (every probe a 404, refused with 401 or 403, or redirected, for example to a login page) |
+| `audit` | the spec has operations Lockstep cannot model (unless waived), no audit mode (only `mode: live` runs scenarios), 0 scenarios, no step that expects success got a 2xx from HTTP (every step a 404, refused, or redirected), no client configured, or the harness could not drive any client |
+| `trust` | the spec has operations Lockstep cannot model (unless waived), no probeable GET, `--limit 0`, no HTTP response, or no GET returned a readable 2xx on the URL it asked (every probe a 404, refused with 401 or 403, or redirected, for example to a login page) |
 | `adapt` | the package mapped 0 operations; no registry entry is written |
 
-Still exit 1, not 2: `check` on a spec with omitted operations reports FAIL, and `check --against` on one reports the omissions. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
+Operations Lockstep cannot model mean different things per command. `check` judges the kit it generates, so a spec with omitted operations is a finding about that kit: FAIL, exit 1 (and `check --against` reports the omissions, exit 1). `audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2: nothing was compared. A bot reading `check` sees 1; reading `audit` or `trust`, 2 and the omissions named in the message. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
 
 ## Spec input
 

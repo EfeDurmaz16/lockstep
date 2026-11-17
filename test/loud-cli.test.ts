@@ -356,6 +356,38 @@ describe("vacuous success becomes exit 2", () => {
   });
 });
 
+// review of #89: docs/cli.md listed omissions under exit 1 for every command, while
+// audit and trust refuse to start (exit 2). The docs now say so; this pins both.
+describe("operations Lockstep cannot model", () => {
+  const OMITTING = `openapi: 3.0.3
+info: {title: Omit, version: "1"}
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses: {"200": {description: ok, content: {application/json: {schema: {type: array, items: {type: string}}}}}}
+    post:
+      operationId: uploadThing
+      requestBody: {content: {application/xml: {schema: {type: string}}}}
+      responses: {"200": {description: ok}}
+`;
+
+  it("are a finding for check (exit 1) and a refusal for trust (exit 2)", async () => {
+    const dir = project("omissions");
+    writeFileSync(join(dir, "spec.yaml"), OMITTING);
+    const check = await lockstep(dir, ["check", "spec.yaml"]);
+    expect(check.status).toBe(1);
+    expect(check.stdout).toContain("Result: FAIL");
+    const trust = await lockstep(dir, ["trust", "spec.yaml", "--base-url", notFound.url, "--registry", "none.json"]);
+    expect(trust.status).toBe(2);
+    expect(trust.stderr).toContain("POST /things - request body content-type application/xml is not supported");
+    const docs = readFileSync(resolve("docs/cli.md"), "utf8");
+    expect(docs).toContain("or (for `check` only) operations Lockstep could not model");
+    expect(docs).toContain("`audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2");
+    rmSync(dir, { recursive: true, force: true });
+  }, 180_000);
+});
+
 describe("spec URLs work wherever a spec does", () => {
   it("inspect accepts an http URL", async () => {
     const dir = project("inspect-url");
