@@ -1,8 +1,10 @@
 # Naming
 
-How an operation in your spec becomes `client.emails.send()`, `emails send`
-on the CLI and a tool name over MCP. One engine decides every name. It is
-deterministic: the same spec and the same `lockstep.yaml` give the same names.
+How an operation in your spec becomes `client.emails.send()` in TypeScript,
+`client.emails.send()` in Python and `emails send` on the CLI. One engine
+decides those names. It is deterministic: the same spec and the same
+`lockstep.yaml` give the same names. Go method names and classic MCP tool
+names do not read it yet (see [Casing per surface](#casing-per-surface)).
 
 See what it decided, and why:
 
@@ -42,9 +44,14 @@ orders.addItem    POST /v1/orders/{id}/items  id.verb
 | `config.verbs` | Your house word for an inferred CRUD verb. | `delete: remove` |
 | `collision` | Two operations in one resource want one name. The second gets a second word. | `PUT` beside `PATCH` is `replace` |
 
-A name is never an underscore escape (`delete_`), a numeric suffix, a bare
-HTTP verb the route does not end in, or a raw operationId. `lockstep names
---strict` fails if one appears.
+The collision ladder reaches for words that mean something first: `replace`
+for a PUT, the author's whole phrase, the route's spelling, the path
+parameter (`getByEmail`), the version (`listV2`), the leaf. When none of those
+is free it falls back to `via <method>`, the whole route, the raw
+operationId, and last a number. A name from those rungs is tagged
+`collision.fallback`, counted under "fallback names", and fails `lockstep
+names --strict`, as does an underscore escape (`delete_`) or a bare HTTP verb
+the route does not end in. On the benchmark APIs no name reaches them.
 
 ### Details worth knowing
 
@@ -123,7 +130,21 @@ names:
 `lockstep.yaml` wins over the spec, and the lockfile wins over both. A name a
 kit has shipped is frozen: an override on a shipped operation shows in
 `lockstep names` as the alternative, and takes effect with `lockstep upgrade`.
-A `names:` key the engine does not know is an error, not a silent no-op.
+The pin holds when the operation's description, parameters or auth change;
+only the method, path and operationId identify it.
+
+An override that cannot be honored stops `generate` and `names` with the key
+that carries it, instead of leaving a name unchanged:
+
+- a `names:` key the engine does not know;
+- a `names.operations` key that matches no operation (an HTTP method may be
+  written in any case: `get /v1/orders/{id}` is `GET /v1/orders/{id}`), or two
+  keys for one operation;
+- two explicit names that ask for one member, or one that asks for a member
+  `lockstep.lock` pins for another operation (rename one, or run `lockstep
+  upgrade` to move the shipped one);
+- a name the TypeScript SDK would have to rewrite: anything but letters and
+  digits, or `constructor`. This applies to `x-lockstep-name` too.
 
 ## Casing per surface
 
