@@ -403,11 +403,16 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     if (others.length === 0) continue;
     consumed.add(row.shape);
     const onlyDocs = offenders.every((id) => byId.get(id)!.kind === "docs");
+    // Say how many routes of each offender carry the prefix, counted, not assumed.
+    const carrying = offenders.map((id) => ({ id, count: judgedRows.filter((other) => other.presentIn.includes(id) && (other.shape.split(" ")[1] ?? "").startsWith(`/${first}/`)).length }));
+    const prefixCount = carrying.every((entry) => entry.count === 1)
+      ? `It is the only route of ${listLabels(offenders.map(label))} that carries that prefix`
+      : `${listLabels(carrying.map((entry) => `${label(entry.id)} carries it on ${entry.count} route(s)`))}`;
     findings.push({
       kind: "prefix-drift",
       severity: onlyDocs ? "low" : "high",
       title: `${listLabels(offenders.map(label))} ${offenders.length > 1 ? "use" : "uses"} ${row.verb} ${row.path}; ${listLabels(others.map(label))} ${others.length > 1 ? "use" : "uses"} ${twin.path}`,
-      detail: `The same operation is written with and without the /${first} prefix. No other route of ${listLabels(offenders.map(label))} carries that prefix, so one of the two URLs is likely wrong for the configured base URL.`,
+      detail: `The same operation is written with and without the /${first} prefix. ${prefixCount}, so one of the two URLs is likely wrong for the configured base URL.`,
       operations: [row.shape, twin.shape],
       surfaces: offenders,
       evidence: [...offenders.flatMap((id) => row.cells[id]!.evidence), ...others.flatMap((id) => twin.cells[id]!.evidence.slice(0, 1))],

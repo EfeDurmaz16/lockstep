@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fleetReport, runFleet } from "../src/routes/command.js";
+import { distinctLabels, fleetReport, runFleet } from "../src/routes/command.js";
 import { extractDocsText } from "../src/routes/docs.js";
 import { buildFleet, evidenceLocation, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
 import { escapeGoModule, fetchRelease, registryUrl, type FetchLike } from "../src/routes/registry.js";
@@ -364,3 +364,29 @@ describe("fleet: the docs reader weighs where an endpoint was written", () => {
   });
 });
 
+describe("fleet: labels and finding text are checked facts", () => {
+  it("suffixes every colliding SDK label with its language, and with its source when that is not enough", () => {
+    const labels = distinctLabels([
+      { label: "jotform", languages: ["ts"], source: "npm:jotform" },
+      { label: "jotform", languages: ["python"], source: "pypi:jotform" },
+      { label: "acme", languages: ["go"], source: "github:acme/a" },
+      { label: "acme", languages: ["go"], source: "github:acme/b" },
+      { label: "solo", languages: ["php"], source: "solo" },
+    ]).map((entry) => entry.label);
+    expect(labels).toEqual(["jotform (ts)", "jotform (python)", "acme (github:acme/a)", "acme (github:acme/b)", "solo"]);
+  });
+
+  it("counts how many routes of the offender carry the prefix instead of asserting there are none", () => {
+    const report = buildFleet(
+      [
+        sdk("one", [route("GET", "/user/logout"), route("GET", "/a"), route("GET", "/b")]),
+        sdk("two", [route("GET", "/user/logout"), route("GET", "/a"), route("GET", "/b")]),
+        { id: "docs", kind: "docs", label: "docs", source: "docs", routes: [route("GET", "/v1/user/logout"), route("POST", "/v1/webhooks"), route("GET", "/a"), route("GET", "/b")] },
+      ],
+      { now: NOW },
+    );
+    const finding = report.findings.find((entry) => entry.kind === "prefix-drift")!;
+    expect(finding.detail).toContain("docs carries it on 2 route(s)");
+    expect(finding.detail).not.toContain("No other route");
+  });
+});
