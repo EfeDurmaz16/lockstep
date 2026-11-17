@@ -38,7 +38,9 @@ describe("resource alias collisions", () => {
     const py = files["sdk.py"] ?? "";
     const cli = files["cli.ts"] ?? "";
 
-    expect(py).toContain("list=self.exchanges_2");
+    // Operation methods live on client.raw; the exchanges resource binds list to the renamed one.
+    expect(py).toContain("list=self.raw.exchanges_2");
+    expect(py).toContain("_data = self._client.raw.exchanges_2(");
     expect(cli).toContain("client.exchanges_2(");
     expect(cli).not.toContain("client.exchanges(");
   });

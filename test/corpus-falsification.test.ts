@@ -30,9 +30,10 @@ describe("corpus result falsification", () => {
   it("turns Widget red when a generated Python route is wrong", async () => {
     const ir = loadSpec("widget", "examples/widget/openapi.yaml");
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const python = files["sdk.py"] ?? "";
-    files["sdk.py"] = python.replaceAll('f"/users', 'f"/broken-users');
-    expect(files["sdk.py"]).not.toBe(python);
+    // check runs the package under src/widget/, so break the route wherever Python code carries it.
+    const routed = Object.keys(files).filter((path) => path.endsWith(".py") && (files[path] ?? "").includes('f"/users'));
+    expect(routed).toContain("src/widget/resources/users.py");
+    for (const path of routed) files[path] = (files[path] ?? "").replaceAll('f"/users', 'f"/broken-users');
 
     const report = await runLocalCheck(ir, { files, limit: 2, claims: false });
     const claim = report.claims.find((row) => row.id === "1");

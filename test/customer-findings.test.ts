@@ -112,14 +112,16 @@ describe("fable-review findings stay fixed", () => {
   it("keeps snake-folded Python pager defs distinct and paired with their own base method", () => {
     const py = generateSurfaces(parseOpenApi("s", SNAKE_FOLD), { sanitizeIds: true }).files["sdk.py"] ?? "";
     for (const cls of py.split(/\nclass /).slice(1)) {
-      const pagers = [...cls.matchAll(/def (paginate_\w+)\(([^)]*)\):[\s\S]*?self\.(\w+)\(/g)];
+      // Raw pagers are private (_paginate_*) and carry a return annotation.
+      const pagers = [...cls.matchAll(/def (_?paginate_\w+)\(([^)]*)\)[^:\n]*:[\s\S]*?self\.(\w+)\(/g)];
       if (!pagers.length) continue;
       const names = pagers.map((m) => m[1]);
       expect(new Set(names).size).toBe(names.length);
       const bases = pagers.map((m) => m[3]);
       expect(new Set(bases).size).toBe(bases.length);
     }
-    expect(py).toMatch(/def paginate_things\(/);
+    expect(py).toMatch(/def _paginate_things\([\s\S]*?self\.listThings\(/);
+    expect(py).toMatch(/def _paginate_things_2\([\s\S]*?self\.list_things\(/);
   });
 
   it("sends the declared non-JSON success media as the Python Accept header", () => {
