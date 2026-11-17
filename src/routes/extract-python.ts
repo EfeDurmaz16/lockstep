@@ -109,6 +109,11 @@ def path_of(node, fn, line, depth=0):
         return fmt_braces(template, node) if template is not None else None
     if isinstance(node, ast.IfExp):
         return path_of(node.orelse, fn, line, depth + 1) or path_of(node.body, fn, line, depth + 1)
+    # A path builder that takes the base path first: build_paginated_path(base_path, params).
+    if isinstance(node, ast.Call) and node.args:
+        callee = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        if callee != "format" and ("path" in callee.lower() or "url" in callee.lower()):
+            return path_of(node.args[0], fn, line, depth + 1)
     return None
 
 def strip_holes(text):
@@ -199,11 +204,15 @@ def scan(path, rel):
             if not isinstance(call, ast.Call) or id(call) in seen:
                 continue
             seen.add(id(call))
-            if isinstance(call.func, ast.Attribute):
-                callee = call.func.attr
-                receiver = hole(call.func.value) if not isinstance(call.func.value, ast.Call) else None
-            elif isinstance(call.func, ast.Name):
-                callee, receiver = call.func.id, None
+            func = call.func
+            # request.Request[Response](path=..., verb="post"): the subscript is a type argument.
+            while isinstance(func, ast.Subscript):
+                func = func.value
+            if isinstance(func, ast.Attribute):
+                callee = func.attr
+                receiver = hole(func.value) if not isinstance(func.value, ast.Call) else None
+            elif isinstance(func, ast.Name):
+                callee, receiver = func.id, None
             else:
                 continue
             values = list(call.args) + [k.value for k in call.keywords]
@@ -214,7 +223,7 @@ def scan(path, rel):
                 if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value in VERBS:
                     verb = value.value
             for k in call.keywords:
-                if k.arg == "method" and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and k.value.value.upper() in VERBS:
+                if k.arg in ("method", "verb", "http_method") and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and k.value.value.upper() in VERBS:
                     verb = k.value.value.upper()
             raw, path_node = None, None
             for value in values:
@@ -246,7 +255,7 @@ def scan(path, rel):
                         continue
                     take(arg, payload)
                 for k in call.keywords:
-                    if k.value is path_node or k.arg in ("method", "headers", "timeout", "url", "path", "auth", "verify", "stream"):
+                    if k.value is path_node or k.arg in ("method", "verb", "http_method", "headers", "timeout", "url", "path", "auth", "verify", "stream", "options"):
                         continue
                     if isinstance(k.value, ast.Constant) and k.value.value is None:
                         continue

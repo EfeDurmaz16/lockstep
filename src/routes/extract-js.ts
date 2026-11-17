@@ -109,18 +109,40 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
 
   // Resolve an identifier to its initializer inside the nearest enclosing function, so two
   // functions that each declare `url` do not overwrite one another.
+  // Two blocks of one function may each declare `url`; the declaration whose block holds the
+  // use, and that comes before it, is the one in scope (resend Contacts.list declares it twice).
   const initializerOf = (id: ts.Identifier): ts.Expression | undefined => {
     const scope: ts.Node = enclosingFunction(id) ?? source;
+    const use = id.getStart(source);
     let found: ts.Expression | undefined;
+    let foundDepth = -1;
+    let fallback: ts.Expression | undefined;
+    const blockOf = (node: ts.Node): ts.Node => {
+      for (let current = node.parent; current; current = current.parent) {
+        if (ts.isBlock(current) || ts.isSourceFile(current) || ts.isCaseClause(current) || ts.isDefaultClause(current) || ts.isFunctionLike(current)) return current;
+      }
+      return source;
+    };
+    const depthOf = (node: ts.Node): number => {
+      let depth = 0;
+      for (let current = node.parent; current; current = current.parent) depth += 1;
+      return depth;
+    };
     const search = (node: ts.Node): void => {
-      if (found) return;
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === id.text && node.initializer && node.initializer !== id) {
-        found = node.initializer;
-        return;
+        fallback ??= node.initializer;
+        const block = blockOf(node.parent);
+        const inScope = block.getStart(source) <= use && use <= block.getEnd() && node.getStart(source) <= use;
+        const depth = depthOf(block);
+        if (inScope && depth >= foundDepth) {
+          found = node.initializer;
+          foundDepth = depth;
+        }
       }
       ts.forEachChild(node, search);
     };
     search(scope);
+    found ??= fallback;
     // A module-level constant (const BASE = "/v1") is visible from every function.
     if (!found && scope !== source) {
       for (const statement of source.statements) {
@@ -133,14 +155,29 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
     return found;
   };
 
-  // Path helpers: function formPath(id) { return `/form/${id}` } and const p = (id) => "/x/" + id.
-  const helpers = new Map<string, ts.Expression>();
+  // Path helpers: function formPath(id) { return `/form/${id}` }, const p = (id) => "/x/" + id, and
+  // helpers that take the base path as an argument and may return early, such as
+  // buildPaginationUrl(base, options) { ...; return qs ? `${base}?${qs}` : base }.
+  interface PathHelper {
+    fn: ts.FunctionLikeDeclaration;
+    expression: ts.Expression;
+  }
+  const helpers = new Map<string, PathHelper>();
+  const pathLike = (expression: ts.Expression): boolean =>
+    ts.isStringLiteralLike(expression) || ts.isTemplateExpression(expression) || ts.isBinaryExpression(expression) || ts.isConditionalExpression(expression);
   const collectHelpers = (node: ts.Node): void => {
     const returned = (fn: ts.FunctionLikeDeclaration): ts.Expression | undefined => {
       if (!fn.body) return undefined;
       if (!ts.isBlock(fn.body)) return fn.body;
-      const only = fn.body.statements.length === 1 ? fn.body.statements[0] : undefined;
-      return only && ts.isReturnStatement(only) ? only.expression : undefined;
+      // Every return of this function (not of nested ones); the first that reads as a path wins.
+      const returns: ts.Expression[] = [];
+      const walk = (inner: ts.Node): void => {
+        if (inner !== fn.body && ts.isFunctionLike(inner)) return;
+        if (ts.isReturnStatement(inner) && inner.expression) returns.push(inner.expression);
+        ts.forEachChild(inner, walk);
+      };
+      walk(fn.body);
+      return returns.find(pathLike);
     };
     let name: string | undefined;
     let fn: ts.FunctionLikeDeclaration | undefined;
@@ -156,16 +193,30 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
     }
     if (name && fn) {
       const expression = returned(fn);
-      if (expression && (ts.isStringLiteralLike(expression) || ts.isTemplateExpression(expression) || ts.isBinaryExpression(expression))) helpers.set(name, expression);
+      if (expression && pathLike(expression)) helpers.set(name, { fn, expression });
     }
     ts.forEachChild(node, collectHelpers);
   };
   collectHelpers(source);
 
-  const helperOf = (node: ts.Expression): ts.Expression | undefined => {
+  const helperOf = (node: ts.Expression): PathHelper | undefined => {
     if (!ts.isCallExpression(node)) return undefined;
     const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : undefined;
     return callee ? helpers.get(callee) : undefined;
+  };
+
+  /**
+   * Inside a helper body, the helper's own parameters stand for the arguments of the call
+   * being read: buildPaginationUrl("/api-keys", options) reads `base` as "/api-keys".
+   */
+  type HelperEnv = Map<string, { argument: ts.Expression; outer: HelperEnv | undefined }>;
+  const envFor = (helper: PathHelper, call: ts.CallExpression, outer: HelperEnv | undefined): HelperEnv => {
+    const env: HelperEnv = new Map();
+    helper.fn.parameters.forEach((parameter, index) => {
+      const argument = call.arguments[index];
+      if (argument && ts.isIdentifier(parameter.name)) env.set(parameter.name.text, { argument, outer });
+    });
+    return env;
   };
 
   const parameterOf = (id: ts.Identifier): ts.ParameterDeclaration | undefined => {
@@ -187,44 +238,46 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
     return holeFromChain(chain);
   };
 
-  const pathOf = (node: ts.Expression, depth = 0): string | undefined => {
-    if (depth > 4) return undefined;
+  const pathOf = (node: ts.Expression, depth = 0, env?: HelperEnv): string | undefined => {
+    if (depth > 10) return undefined;
     if (ts.isIdentifier(node)) {
+      const bound = env?.get(node.text);
+      if (bound) return pathOf(bound.argument, depth + 1, bound.outer);
       const init = initializerOf(node);
       return init ? pathOf(init, depth + 1) : undefined;
     }
-    if (ts.isConditionalExpression(node)) return pathOf(node.whenFalse, depth + 1) ?? pathOf(node.whenTrue, depth + 1);
-    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) return pathOf(node.expression, depth + 1);
-    if (ts.isAwaitExpression(node)) return pathOf(node.expression, depth + 1);
+    if (ts.isConditionalExpression(node)) return pathOf(node.whenFalse, depth + 1, env) ?? pathOf(node.whenTrue, depth + 1, env);
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) return pathOf(node.expression, depth + 1, env);
+    if (ts.isAwaitExpression(node)) return pathOf(node.expression, depth + 1, env);
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
     if (ts.isTemplateExpression(node)) {
       let out = node.head.text;
       for (const span of node.templateSpans) {
         // A helper call or a string constant inside the template is part of the path, not a parameter.
-        const inner = helperOf(span.expression) || ts.isIdentifier(span.expression) ? pathOf(span.expression, depth + 1) : undefined;
+        const inner = helperOf(span.expression) || ts.isIdentifier(span.expression) ? pathOf(span.expression, depth + 1, env) : undefined;
         out += (inner !== undefined && /^\/|^https?:/.test(inner) ? inner : `{${holeName(span.expression)}}`) + span.literal.text;
       }
       return out;
     }
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-      const left = pathOf(node.left, depth + 1) ?? `{${holeName(node.left)}}`;
-      const right = pathOf(node.right, depth + 1) ?? `{${holeName(node.right)}}`;
+      const left = pathOf(node.left, depth + 1, env) ?? `{${holeName(node.left)}}`;
+      const right = pathOf(node.right, depth + 1, env) ?? `{${holeName(node.right)}}`;
       // Two unknown halves are not a path.
       if (!/[A-Za-z0-9/]/.test((left + right).replace(/\{[^}]*\}/g, ""))) return undefined;
       return left + right;
     }
     const helper = helperOf(node);
-    if (helper) return pathOf(helper, depth + 1);
+    if (helper && ts.isCallExpression(node)) return pathOf(helper.expression, depth + 1, envFor(helper, node, env));
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const name = node.expression.name.text;
       // "/a/b".concat(id) and ["/a", id].join("/") show up in older bundles.
       if (name === "concat") {
-        const head = pathOf(node.expression.expression, depth + 1);
+        const head = pathOf(node.expression.expression, depth + 1, env);
         if (head === undefined) return undefined;
-        return head + node.arguments.map((argument) => pathOf(argument, depth + 1) ?? `{${holeName(argument)}}`).join("");
+        return head + node.arguments.map((argument) => pathOf(argument, depth + 1, env) ?? `{${holeName(argument)}}`).join("");
       }
       if (name === "join" && ts.isArrayLiteralExpression(node.expression.expression) && node.arguments[0] && ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text === "/") {
-        return node.expression.expression.elements.map((element) => pathOf(element, depth + 1) ?? `{${holeName(element)}}`).join("/");
+        return node.expression.expression.elements.map((element) => pathOf(element, depth + 1, env) ?? `{${holeName(element)}}`).join("/");
       }
     }
     return undefined;
