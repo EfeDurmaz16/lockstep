@@ -6209,7 +6209,10 @@ export function mcpServerAuthSchemes(api: ApiIR): Array<{ name: string; kind: st
   return mcpRequiredAuth(api).entries.map(({ name, scheme }) => ({ name, kind: scheme.kind }));
 }
 
-export function mcpOperationSeeds(api: ApiIR, sanitize = true, naming?: NamingOverlay): McpOperationSeed[] {
+export function mcpOperationSeeds(api: ApiIR, sanitize = true, namingInput?: NamingOverlay): McpOperationSeed[] {
+  // The naming engine's plan, as buildSurfacePlan takes it: a caller that threads no
+  // overlay (mcp-eval) must name the same tools the generated server carries.
+  const naming = namingInput?.plan ? namingInput : namingFromLock(api, lockForAliases.get(api), namingInput);
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   return api.resources.flatMap((resource) =>
