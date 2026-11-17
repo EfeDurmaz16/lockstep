@@ -27,6 +27,7 @@ import {
   goPaginationFile,
   goStreamFile,
   goTypesFile,
+  goParamsFile,
   type GoAuthSchemeSpec,
   type GoRuntimeContext,
 } from "./runtime.js";
@@ -201,6 +202,9 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     fileNames.add(file);
     files[file] = renderService(pkg, service);
   }
+  // One package-level helper for structured parameters, emitted once and only
+  // when a service spells one: two service files used to declare it twice.
+  if (Object.values(files).some((text) => text.includes("paramValues("))) files["go/params.go"] = goParamsFile(ctx);
   const plan: GoKitPlan = {
     module,
     pkg,
@@ -266,7 +270,10 @@ function buildOperation(
     let local = goLocal(param.name);
     while (usedLocals.has(local)) local = `${local}2`;
     usedLocals.add(local);
-    const type = paramGoType(models, param, `${opName}${goExported(param.name)}`);
+    const declared = paramGoType(models, param, `${opName}${goExported(param.name)}`);
+    // A path segment is text. A union (GitHub's workflow_id is an integer or a
+    // file name), an object or a list there takes the segment as a string.
+    const type: GoType = declared.kind === "scalar" || declared.kind === "enum" ? declared : { expr: "string", kind: "scalar", scalar: "string" };
     const scalar: GoScalar = type.scalar ?? "string";
     return { wire: param.name, local, scalar, type };
   });
@@ -387,7 +394,9 @@ function buildOperation(
     }
     lines.push("\tr := &request{", ...fieldsLit.map((field) => `\t\t${field},`), "\t}");
     if (bodyPlan) {
-      if (bodyPlan.optional && bodyPlan.type.startsWith("*")) lines.push("\tif body != nil {", "\t\tr.body, r.hasBody = body, true", "\t}");
+      // An optional body is a pointer, a slice, a map or raw JSON (nil when
+      // absent) or a union, a struct value whose IsZero is its presence test.
+      if (bodyPlan.optional && bodyType?.kind === "union") lines.push("\tif !body.IsZero() {", "\t\tr.body, r.hasBody = body, true", "\t}");
       else if (bodyPlan.optional) lines.push("\tif body != nil {", "\t\tr.body, r.hasBody = body, true", "\t}");
       else lines.push("\tr.body, r.hasBody = body, true");
       if (bodyEncoding === "form") lines.push("\tr.encode = func() ([]byte, string, error) { return encodeForm(r.body) }");
@@ -549,15 +558,27 @@ function renderParams(
       if (field.location === "header") return `r.header.Add(${goString(field.wire)}, ${valueExpr})`;
       return `r.cookies = append(r.cookies, escapeComponent(${goString(field.wire)})+"="+escapeComponent(${valueExpr}))`;
     };
-    const text = (expr: string, item: GoType): string => {
-      if (item.kind === "scalar" || item.kind === "enum") return scalarText(item.scalar, item.kind, expr);
-      return `jsonText(${expr})`;
-    };
+    const scalar = (item: GoType): boolean => item.kind === "scalar" || item.kind === "enum";
+    const text = (expr: string, item: GoType): string => scalarText(item.scalar, item.kind as "scalar" | "enum", expr);
+    // A structured value (a union, a map, raw JSON, a list of objects) is
+    // spelled the way the TypeScript client spells it: one value per list
+    // item, a string bare, anything else as compact JSON. See paramValues.
+    const structured = (expr: string, indent: string): string[] => [
+      `${indent}for _, value := range paramValues(${expr}) {`,
+      `${indent}\t${emit("value")}`,
+      `${indent}}`,
+    ];
     if (type.kind === "slice") {
       const item = type.elem ?? { expr: "string", kind: "scalar", scalar: "string" as const };
-      lines.push(`\tfor _, item := range ${name} {`, `\t\t${emit(text("item", item))}`, "\t}");
-    } else if (type.kind === "map" || type.kind === "raw" || type.kind === "union") {
-      lines.push(`\tif ${name} != nil {`, `\t\t${emit(`jsonText(${name})`)}`, "\t}");
+      if (scalar(item)) lines.push(`\tfor _, item := range ${name} {`, `\t\t${emit(text("item", item))}`, "\t}");
+      else lines.push(`\tfor _, item := range ${name} {`, ...structured("item", "\t\t"), "\t}");
+    } else if (type.kind === "union") {
+      // A union is a struct value; IsZero is its presence test.
+      lines.push(`\tif !${name}.IsZero() {`, ...structured(name, "\t\t"), "\t}");
+    } else if (type.kind === "map" || type.kind === "raw") {
+      lines.push(`\tif ${name} != nil {`, ...structured(name, "\t\t"), "\t}");
+    } else if (!scalar(type)) {
+      lines.push(...structured(name, "\t"));
     } else if (field.required) {
       lines.push(`\t${emit(text(name, type))}`);
     } else {
@@ -565,9 +586,6 @@ function renderParams(
     }
   }
   lines.push("}");
-  if (fields.some((field) => !["scalar", "enum", "slice"].includes(field.goType.kind) || (field.goType.kind === "slice" && !["scalar", "enum"].includes(field.goType.elem?.kind ?? "")))) {
-    lines.push("", "// jsonText encodes a structured parameter value as compact JSON.", "func jsonText(value any) string {", "\traw, _ := json.Marshal(value)", "\treturn string(raw)", "}");
-  }
   return lines.join("\n");
 }
 
@@ -582,13 +600,7 @@ function renderService(pkg: string, service: { field: string; type: string; buil
     if (built.paramsDecl) parts.push("", built.paramsDecl);
     parts.push("", built.code);
   }
-  let source = parts.join("\n");
-  // One jsonText helper per file at most.
-  const helper = "\n\n// jsonText encodes a structured parameter value as compact JSON.\nfunc jsonText(value any) string {\n\traw, _ := json.Marshal(value)\n\treturn string(raw)\n}";
-  if (source.split(helper).length > 2) {
-    const first = source.indexOf(helper);
-    source = source.slice(0, first + helper.length) + source.slice(first + helper.length).split(helper).join("");
-  }
+  const source = parts.join("\n");
   const imports = ["context"];
   if (/\bfmt\./.test(source)) imports.push("fmt");
   if (/\bio\./.test(source)) imports.push("io");

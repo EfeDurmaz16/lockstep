@@ -934,6 +934,65 @@ func retryAfter(header http.Header) time.Duration {
 `;
 }
 
+/**
+ * params.go: one helper that spells a structured query, header or cookie
+ * parameter (a union, a map, raw JSON, a list of objects) the way the
+ * TypeScript client does, so the Go wire compares equal in check.
+ */
+export function goParamsFile(ctx: GoRuntimeContext): string {
+  return String.raw`${GO_HEADER}
+
+package ${ctx.pkg}
+
+import (
+	"bytes"
+	"encoding/json"
+	"strconv"
+)
+
+// paramValues spells a structured parameter value: a list becomes one value
+// per item (OpenAPI's form style with explode, the default), a string stays
+// bare, a number or boolean is its literal, and anything else is compact JSON.
+// A null or absent value sends nothing.
+func paramValues(value any) []string {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var decoded any
+	if decoder.Decode(&decoded) != nil || decoded == nil {
+		return nil
+	}
+	list, ok := decoded.([]any)
+	if !ok {
+		return []string{paramText(decoded)}
+	}
+	out := make([]string, 0, len(list))
+	for _, item := range list {
+		if item != nil {
+			out = append(out, paramText(item))
+		}
+	}
+	return out
+}
+
+func paramText(value any) string {
+	switch v := value.(type) {
+	case string:
+		return v
+	case json.Number:
+		return v.String()
+	case bool:
+		return strconv.FormatBool(v)
+	}
+	raw, _ := json.Marshal(value)
+	return string(raw)
+}
+`;
+}
+
 /** types.go: optional and null fields, unknown-field preservation, JSON decoding. */
 export function goTypesFile(ctx: GoRuntimeContext): string {
   return `${GO_HEADER}

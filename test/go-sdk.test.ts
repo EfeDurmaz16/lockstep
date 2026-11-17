@@ -134,6 +134,80 @@ describe("generated Go module", () => {
   }, 120_000);
 });
 
+describe("unions in parameters and bodies (GitHub REST, 1278 operations, did not build)", () => {
+  // Trimmed from GitHub's spec: dependabot `has` (string or list), actions
+  // `workflow_id` (integer or file name) and issues `labels` (an optional body
+  // that is an object or a list). Two services carry a union query parameter.
+  const has = { name: "has", in: "query", schema: { oneOf: [{ type: "string" }, { type: "array", items: { type: "string", enum: ["patch"] } }] } };
+  const text = spec({
+    "/orgs/{org}/alerts": {
+      get: { operationId: "listOrgAlerts", parameters: [{ name: "org", in: "path", required: true, schema: { type: "string" } }, has], responses: ok({ type: "array", items: { type: "object", properties: { id: { type: "integer" } } } }) },
+    },
+    "/enterprises/{enterprise}/alerts": {
+      get: { operationId: "listEnterpriseAlerts", parameters: [{ name: "enterprise", in: "path", required: true, schema: { type: "string" } }, has], responses: ok({ type: "array", items: { type: "object", properties: { id: { type: "integer" } } } }) },
+    },
+    "/workflows/{workflow_id}": {
+      get: { operationId: "getWorkflow", parameters: [{ name: "workflow_id", in: "path", required: true, schema: { oneOf: [{ type: "integer" }, { type: "string" }] } }], responses: ok({ type: "object", properties: { id: { type: "integer" } } }) },
+    },
+    "/issues/{number}/labels": {
+      put: {
+        operationId: "setLabels",
+        parameters: [{ name: "number", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: { required: false, content: { "application/json": { schema: { oneOf: [{ type: "object", properties: { labels: { type: "array", items: { type: "string" } } } }, { type: "array", items: { type: "string" } }] } } } },
+        responses: ok({ type: "array", items: { type: "object", properties: { name: { type: "string" } } } }),
+      },
+    },
+  });
+
+  it("builds, and spells a union query value the way the TypeScript client does", () => {
+    const files = kit("fixture.json", text);
+    const source = goSources(files);
+    expect(source).toMatch(/func \(s \*\w+\) Get\(ctx context\.Context, workflowID string,/);
+    expect(source.match(/^func paramValues\(/gm)?.length).toBe(1);
+    const unionType = /Has (\w+) `json:"has,omitempty"`/.exec(source)?.[1];
+    const service = /func \(s \*(\w+)\) \w+\(ctx context\.Context, org string/.exec(source)?.[1];
+    const method = /func \(s \*\w+\) (\w+)\(ctx context\.Context, org string/.exec(source)?.[1];
+    const params = /org string, params \*(\w+),/.exec(source)?.[1];
+    expect([unionType, service, method, params].every(Boolean), source.slice(0, 400)).toBe(true);
+    const field = /^\t(\w+) +\*?(\w+)\n/m.exec(files["go/client.go"]!.split("type Client struct {")[1]!.split("}")[0]!.split("\n").filter((line) => line.includes(`*${service}`)).join("\n") + "\n")?.[1];
+    expect(field).toBeTruthy();
+    const pkg = /^package (\w+)$/m.exec(files["go/client.go"]!)![1];
+    files["go/wire_test.go"] = [
+      `package ${pkg}`,
+      "",
+      "import (",
+      '\t"context"',
+      '\t"net/http"',
+      '\t"net/http/httptest"',
+      '\t"testing"',
+      ")",
+      "",
+      "func TestUnionWire(t *testing.T) {",
+      "\tvar seen []string",
+      "\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {",
+      "\t\tseen = append(seen, r.URL.RequestURI())",
+      '\t\t_, _ = w.Write([]byte("[]"))',
+      "\t}))",
+      "\tdefer srv.Close()",
+      "\tc := NewClient(WithBaseURL(srv.URL))",
+      `\tone, _ := ${unionType}FromString("patch")`,
+      `\tif _, err := c.${field}.${method}(context.Background(), "acme", &${params}{Has: one}); err != nil {`,
+      "\t\tt.Fatal(err)",
+      "\t}",
+      `\tif _, err := c.${field}.${method}(context.Background(), "acme", &${params}{}); err != nil {`,
+      "\t\tt.Fatal(err)",
+      "\t}",
+      '\tif len(seen) != 2 || seen[0] != "/orgs/acme/alerts?has=patch" || seen[1] != "/orgs/acme/alerts" {',
+      '\t\tt.Fatalf("wire %q", seen)',
+      "\t}",
+      "}",
+      "",
+    ].join("\n");
+    const result = gate(files);
+    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
+  }, 180_000);
+});
+
 describe("Go names", () => {
   it("spells initialisms the Go way", () => {
     expect(goExported("customer_id")).toBe("CustomerID");
