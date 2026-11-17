@@ -1188,3 +1188,11 @@ one process used to share that variable, so one vendor's key reached the other v
 Responses stay plain dicts typed by TypedDict by default, with pydantic models only under
 `validate=True`. Model-first responses (`customer.email`) are a separate, breaking change: the
 TypeScript kit returns plain JSON too, and `check` compares the two.
+
+The package passes pyright strict, not only mypy --strict, and its `pyproject.toml` carries both
+configs so a buyer reruns them with bare `pyright` and `mypy`. Two rules are relaxed, the same two
+hand-maintained SDKs relax: `reportPrivateUsage` (modules share underscore helpers) and
+`reportImportCycles` (annotation-only references between resources and the client). Decoded JSON
+is narrowed with `TypeIs` guards in `_types` instead of bare `isinstance(x, dict)`, which leaves
+`dict[Unknown, Unknown]` behind. A module whose underscore helpers other modules import lists them
+in `__all__`, which is how a strict checker knows they are used.

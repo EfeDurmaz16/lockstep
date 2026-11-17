@@ -11,7 +11,7 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | File | Role |
 | --- | --- |
 | `sdk.ts` | TypeScript client. Named interfaces, `request<T>`, typed `paginate`; `listAll` collects every row into one array |
-| `src/<import>/` | The Python package `lockstep check` verifies and the wheel ships, where `<import>` is `publish.pypi.import` or the distribution slug made safe for Python. `_client.py` holds the sync and async clients, `_base_client.py` the shared request core, `_exceptions.py` the errors, `types/` the schema types, `resources/<name>.py` one module per resource, `_raw.py` the operation-level surface. Passes `mypy --strict` and pyright |
+| `src/<import>/` | The Python package `lockstep check` verifies and the wheel ships, where `<import>` is `publish.pypi.import` or the distribution slug made safe for Python. `_client.py` holds the sync and async clients, `_base_client.py` the shared request core, `_exceptions.py` the errors, `types/` the schema types, `resources/<name>.py` one module per resource, `_raw.py` the operation-level surface. Passes `mypy --strict` and pyright strict; `pyproject.toml` carries both configs |
 | `src/<import>/py.typed` | PEP 561 marker inside the Python import package |
 | `sdk.py` | The same Python code in one file, for tools that load a single module. Not shipped in the wheel |
 | `dist/` | Compiled `sdk`, `cli`, `mcp`, and `webhooks` as `.mjs`, `.cjs`, `.d.mts`, and `.d.cts`. The npm package entry |
