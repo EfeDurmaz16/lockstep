@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { type Installer, runAdapt } from "../src/adapt/command.js";
+import { mapSurface } from "../src/adapt/map.js";
+import { readJsSurface } from "../src/adapt/read-js.js";
+import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
 import { prepareSandbox, SANDBOX_MARKER, SandboxRefusedError, sealSandbox } from "../src/adapt/sandbox.js";
 import { parseOpenApi } from "../src/parse.js";
 
@@ -19,6 +22,20 @@ function tempDir(prefix: string): string {
 }
 function loadOpenApi(path: string) {
   return parseOpenApi(path, readFileSync(path, "utf8"));
+}
+function jsSurface(dir: string, pkg: string): SdkSurface {
+  const read = readJsSurface(dir);
+  return {
+    language: "ts",
+    ecosystem: "local",
+    package: pkg,
+    root: dir,
+    importPath: join(dir, "index.js"),
+    entry: read.entry,
+    methods: read.methods,
+    extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
+    notes: read.notes,
+  };
 }
 
 describe("--sandbox never deletes a folder lockstep did not write", () => {
@@ -106,5 +123,58 @@ describe("an SDK the reader cannot see into is never reported as missing", () =>
     expect(result.stdout).toMatch(/0 of 1 operations mapped by route/);
     expect(result.stderr).toMatch(/could not read this SDK/);
     expect(result.exitCode).toBe(1);
+  });
+});
+
+// cross-js: the review's repro SDK. One shared word is not agreement, a name never speaks for a
+// verb it contradicts, and a method that already serves one operation is not another's drift.
+describe("mapping rules on cross-resource and name-only traps", () => {
+  const ir = loadOpenApi(join(FIX, "cross.yaml"));
+  const surface = jsSurface(join(FIX, "cross-js"), "cross-js");
+  const rows = mapSurface(ir, surface);
+  const row = (id: string): OperationMapping => rows.find((mapping) => mapping.operationId === id)!;
+
+  it("keeps emails.attachments.list below high for GET /emails although both say email", () => {
+    expect(row("listEmails")).toMatchObject({ target: "emails.attachments.list", evidence: "route", confidence: "medium" });
+    expect(row("listEmails").reasons.join(" ")).toMatch(/names attachment, which \/emails does not have/);
+  });
+
+  it("keeps emails.get below high for GET /emails/{id}/attachments", () => {
+    expect(row("listAttachments")).toMatchObject({ target: "emails.get", evidence: "route", confidence: "medium" });
+    expect(row("listAttachments").reasons.join(" ")).toMatch(/ends in attachments/);
+  });
+
+  it("reads this.call(\"GET\", id) through call(verb, id) as the route it sends", () => {
+    expect(row("getOrder")).toMatchObject({ target: "orders.get", evidence: "route", confidence: "high" });
+    expect(row("getOrder").call?.args).toEqual([{ kind: "pathParam", name: "id" }]);
+    expect(surface.methods.some((method) => method.path === "orders.call")).toBe(false);
+  });
+
+  it("never lets a get method stand in for DELETE, by name or as drift", () => {
+    expect(row("getInvoice")).toMatchObject({ target: "invoices.get", evidence: "name", confidence: "low" });
+    for (const id of ["deleteInvoice", "deleteOrder"]) {
+      expect(row(id)).toMatchObject({ target: "", evidence: "none" });
+      expect(row(id).call).toBeUndefined();
+      expect(row(id).drift).toBeUndefined();
+    }
+  });
+
+  it("lets one unreadable method stand in for one operation only", () => {
+    expect(row("voidInvoice")).toMatchObject({ target: "invoices.void", evidence: "name" });
+    expect(row("voidInvoices")).toMatchObject({ target: "", evidence: "none" });
+    expect(row("voidInvoices").reasons.join(" ")).toMatch(/already stands in for voidInvoice/);
+  });
+
+  it("does not call a method that serves another operation the drift of this one", () => {
+    expect(row("listContactSegments")).toMatchObject({ target: "contacts.segments.list", confidence: "high" });
+    expect(row("listSegmentContacts")).toMatchObject({ target: "", evidence: "none" });
+    expect(row("listSegmentContacts").drift).toBeUndefined();
+    expect(row("listSegmentContacts").call).toBeUndefined();
+  });
+
+  it("counts only route rows in the headline", async () => {
+    const result = await runAdapt({ ir, positionals: [], fromDir: join(FIX, "cross-js"), projectRoot: tempDir("lockstep-adapt-cross-") });
+    expect(result.stdout).toMatch(/: 4 of 11 operations mapped by route\n/);
+    expect(result.stdout).toMatch(/by name\s+2 /);
   });
 });

@@ -9,8 +9,8 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { extractRoutes, sourceFiles } from "../routes/extract.js";
-import { cleanPath, isBareVerb, isTransportName, pathShape } from "../routes/normalize.js";
-import type { CallSite, RouteExtraction } from "../routes/types.js";
+import { cleanPath, isBareVerb, isTransportName, pathShape, routeShape } from "../routes/normalize.js";
+import type { CallSite, HttpVerb, RouteExtraction } from "../routes/types.js";
 import type { BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
 
 interface ClassInfo {
@@ -19,6 +19,8 @@ interface ClassInfo {
   source: ts.SourceFile;
   node: ts.ClassLikeDeclaration;
   methods: Map<string, ts.FunctionLikeDeclaration>;
+  /** Every instance method with a body, private and underscore ones included: delegation reaches the wire through them. */
+  allFns: Map<string, ts.FunctionLikeDeclaration>;
   /** Properties that hold another class: emails -> Emails. */
   children: Map<string, string>;
   /** Properties that are another property under a second name: audiences -> segments. */
@@ -126,12 +128,14 @@ function collectClasses(files: { rel: string; source: ts.SourceFile; text: strin
             source,
             node,
             methods: new Map(),
+            allFns: new Map(),
             children: new Map(),
             aliases: new Map(),
             exported: exportedNames.has(name) || (ts.isClassDeclaration(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)),
             ...(renamed.has(name) ? { exportedAs: renamed.get(name)! } : {}),
           };
           for (const member of node.members) {
+            if (ts.isMethodDeclaration(member) && member.name && !isStaticMember(member) && member.body) info.allFns.set(member.name.getText(source), member);
             if (ts.isMethodDeclaration(member) && member.name && !isPrivateMember(member) && !isStaticMember(member) && member.body) {
               const memberName = member.name.getText(source);
               if (!memberName.startsWith("_") && !memberName.startsWith("#")) info.methods.set(memberName, member);
@@ -534,11 +538,11 @@ function findCall(fn: ts.FunctionLikeDeclaration, source: ts.SourceFile, line: n
   return found;
 }
 
-function bindSite(tracer: Tracer, fn: ts.FunctionLikeDeclaration, source: ts.SourceFile, site: CallSite): RouteBinding {
+function bindSite(tracer: Tracer, fn: ts.FunctionLikeDeclaration, source: ts.SourceFile, site: CallSite, env?: Env): RouteBinding {
   const unknown: RouteBinding = { holes: site.pathParams.map(() => undefined) };
   const call = findCall(fn, source, site.line, site.callee);
   if (!call) return unknown;
-  const ctx: Ctx = { fn, source };
+  const ctx: Ctx = { fn, source, ...(env ? { env } : {}) };
   const args = [...(call.arguments ?? [])];
   const expected = pathShape(site.path);
   let pathIndex = -1;
@@ -578,6 +582,37 @@ function bindSite(tracer: Tracer, fn: ts.FunctionLikeDeclaration, source: ts.Sou
     if (next) binding.body = tracer.body(next, ctx);
   }
   return binding;
+}
+
+const VERBS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]);
+
+/** A literal HTTP verb, directly or through the caller's argument: this.call("GET", id) into call(verb, id). */
+function literalVerb(node: ts.Expression, env: Env | undefined, depth = 0): HttpVerb | undefined {
+  if (depth > 4) return undefined;
+  const value = unwrap(node);
+  if (ts.isStringLiteralLike(value) && VERBS.has(value.text.toUpperCase())) return value.text.toUpperCase() as HttpVerb;
+  if (ts.isIdentifier(value)) {
+    const bound = env?.get(value.text);
+    if (bound) return literalVerb(bound.argument, bound.ctx.env, depth + 1);
+  }
+  if (ts.isObjectLiteralExpression(value)) {
+    const method = value.properties.find((property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && /^(method|verb)$/.test(property.name.getText()));
+    if (method) return literalVerb(method.initializer, env, depth + 1);
+  }
+  return undefined;
+}
+
+/** Render traced pieces as a path template; holes are named after the caller's parameter they came from. */
+function renderPieces(pieces: Piece[], params: MethodParam[]): string | undefined {
+  const names: string[] = [];
+  const raw = pieces.map((piece) => {
+    if (typeof piece === "string") return piece;
+    names.push(piece.ref ? piece.ref.path[piece.ref.path.length - 1] ?? params[piece.ref.param]?.name ?? "id" : "id");
+    return `{h${names.length - 1}}`;
+  }).join("");
+  const cleaned = cleanPath(raw);
+  if (!cleaned) return undefined;
+  return cleaned.path.replace(/\{h(\d+)\}/g, (_, index: string) => `{${names[Number(index)]!.replace(/[^A-Za-z0-9_]/g, "_")}}`);
 }
 
 /** Same-class methods this method calls: send() { return this.create(...) }. */
@@ -681,16 +716,81 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
     return [...own, ...delegated];
   };
 
+  /**
+   * Routes a method sends through a same-class helper whose own call could not be read alone,
+   * because its verb or path is a parameter: get(id) { return this.call("GET", id) } with
+   * call(verb, id) { return this.http.request(verb, `/orders/${id}`) }. The helper is read
+   * with its parameters bound to this call's arguments.
+   */
+  const inlinedRoutes = (info: ClassInfo, name: string, fn: ts.FunctionLikeDeclaration): SdkRoute[] => {
+    const out: SdkRoute[] = [];
+    const callerParams = paramsOf(fn, info.source);
+    const visit = (node: ts.Node): void => {
+      if (node !== fn && ts.isFunctionLike(node) && node !== fn.body) {
+        // Nested callbacks still run as part of this method.
+      }
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.expression.kind === ts.SyntaxKind.ThisKeyword) {
+        const helperName = node.expression.name.text;
+        const helper = info.allFns.get(helperName);
+        if (helper && helperName !== name) {
+          const env: Env = new Map();
+          helper.parameters.forEach((parameter, index) => {
+            const argument = node.arguments[index];
+            if (argument && ts.isIdentifier(parameter.name)) env.set(parameter.name.text, { argument, ctx: { fn, source: info.source } });
+          });
+          const key = `${info.name}.${helperName}`;
+          const sites = [
+            ...extraction.unparsed.filter((site) => site.method === key && site.file === info.file && (site.reason === "verb-unknown" || site.reason === "dynamic-path")).map((site) => ({ line: site.line, callee: site.callee, verb: undefined as HttpVerb | undefined })),
+            ...(sitesByImpl.get(key) ?? []).filter((site) => site.file === info.file).map((site) => ({ line: site.line, callee: site.callee, verb: site.verb as HttpVerb | undefined })),
+          ];
+          for (const site of sites) {
+            const inner = findCall(helper, info.source, site.line, site.callee);
+            if (!inner || !ts.isCallExpression(inner)) continue;
+            const ctx: Ctx = { fn: helper, source: info.source, env };
+            const verb = site.verb ?? inner.arguments.map((argument) => literalVerb(argument, env)).find((found) => found !== undefined);
+            if (!verb) continue;
+            let path: string | undefined;
+            for (const argument of inner.arguments) {
+              if (literalVerb(argument, env)) continue;
+              const target = ts.isObjectLiteralExpression(argument)
+                ? argument.properties.find((property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && /^(url|path|endpoint)$/.test(property.name.getText(info.source)))?.initializer
+                : argument;
+              const pieces = target ? tracer.pieces(target, ctx) : undefined;
+              path = pieces ? renderPieces(pieces, callerParams) : undefined;
+              if (path) break;
+            }
+            if (!path) continue;
+            const pseudo: CallSite = {
+              verb, path, shape: routeShape(verb, path), pathParams: [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!), query: [], body: [],
+              paramsEvidence: "none", paramsOpen: true, file: info.file, line: site.line, method: key, callee: site.callee, confidence: "medium", language: "js",
+            };
+            out.push({ verb, path, shape: pseudo.shape, file: info.file, line: site.line, binding: bindSite(tracer, helper, info.source, pseudo, env), via: [helperName] });
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    if (fn.body) visit(fn.body);
+    return out;
+  };
+
   const plumbing = (name: string): boolean => isBareVerb(name) || /^(request|fetch\w*|send(Request)?|call|execute|perform)$/i.test(name) || (isTransportName(name) && /request|fetch/i.test(name));
 
   const build = (info: ClassInfo, prefix: string, trail: Set<string>, out: SdkMethod[]): void => {
     if (trail.has(info.name) || trail.size > 5) return;
     const nextTrail = new Set([...trail, info.name]);
     for (const [name, fn] of info.methods) {
-      const routes = routesOf(info, name);
-      const unread = unreadByImpl.get(`${info.name}.${name}`) ?? [];
-      // Transport plumbing on the client (get, post, request, fetchRequest) is how methods send, not a method a caller uses.
-      if (routes.length === 0 && unread.length === 0 && plumbing(name)) continue;
+      let routes = routesOf(info, name);
+      let unread = unreadByImpl.get(`${info.name}.${name}`) ?? [];
+      if (routes.length === 0) {
+        const inlined = inlinedRoutes(info, name, fn);
+        if (inlined.length) {
+          routes = inlined;
+          unread = [];
+        }
+      }
+      // Transport plumbing on the client (get, post, request, fetchRequest, call(verb, id)) is how methods send, not a method a caller uses.
+      if (routes.length === 0 && plumbing(name) && unread.every((site) => site.reason === "verb-unknown")) continue;
       if (routes.length === 0 && (sitesByImpl.has(`${info.name}.${name}`) === false) && extraction.wrappers.includes(`${info.name}.${name}`)) continue;
       out.push({
         path: prefix ? `${prefix}.${name}` : name,

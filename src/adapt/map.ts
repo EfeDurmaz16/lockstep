@@ -4,9 +4,15 @@
 // Two rules carry the correctness:
 //   - A method whose route was read is never mapped to an operation with a different route.
 //     Name matching mapped GET /emails to emails.attachments.list because the words matched.
-//   - A pair whose resource words disagree with the path (audiences.list sending GET /segments)
+//   - A pair whose resource words disagree with the path (audiences.list sending GET /segments,
+//     emails.attachments.list sending GET /emails, emails.get sending GET /emails/{id}/attachments)
 //     is never high, even when the route matches: it is an alias or a naming bug, and a
-//     reviewer should see it.
+//     reviewer should see it. One shared word is not agreement.
+//   - A name stands in for at most one operation, never for a verb its own name contradicts
+//     (orders.get is not DELETE /orders/{id}), and never counts as mapped in the headline.
+//   - Drift is named only when the SDK plausibly meant this operation: same path with another
+//     verb, or a path one static segment off. A method that already serves another operation
+//     is that operation's, not a drifted copy of this one.
 import type { ApiIR, Operation } from "../ir.js";
 import { identWords, pathShape } from "../routes/normalize.js";
 import type { OperationMapping, SdkMethod, SdkRoute, SdkSurface } from "./types.js";
@@ -23,18 +29,30 @@ export function stem(word: string): string {
   const lower = word.toLowerCase();
   if (lower.length > 4 && lower.endsWith("ies")) return `${lower.slice(0, -3)}y`;
   if (lower.length > 3 && lower.endsWith("ses")) return lower.slice(0, -2);
+  // inboxes, batches, pushes: the plural adds "es", not "s".
+  if (lower.length > 4 && /(x|ch|sh|z)es$/.test(lower)) return lower.slice(0, -2);
   if (lower.length > 3 && lower.endsWith("s") && !lower.endsWith("ss")) return lower.slice(0, -1);
   return lower;
 }
 
-/** Static words of a path, stemmed, with kebab and snake segments also joined: api-keys gives api, key, apikey. */
+/**
+ * Static words of a path, stemmed, with kebab and snake segments also joined (api-keys gives
+ * api, key, apikey) and two adjacent static segments joined (/oauth/grants gives oauthgrant,
+ * the word oauthGrants carries).
+ */
 export function pathWords(path: string): Set<string> {
   const out = new Set<string>();
+  let previous: string | undefined;
   for (const segment of path.split("/")) {
-    if (!segment || segment.startsWith("{") || /^v\d+(\.\d+)?$/i.test(segment)) continue;
+    if (!segment || segment.startsWith("{") || /^v\d+(\.\d+)?$/i.test(segment)) {
+      previous = undefined;
+      continue;
+    }
     const words = segment.split(/[-_.]/).filter(Boolean);
     for (const word of words) out.add(stem(word));
     out.add(stem(words.join("")));
+    if (previous) out.add(stem(`${previous}${words.join("")}`));
+    previous = words.join("");
   }
   return out;
 }
@@ -50,6 +68,48 @@ export function methodWords(path: string): string[] {
     if (index < parts.length - 1 && split.length > 1) words.push(stem(split.join("")));
   });
   return [...new Set(words.filter((word) => word.length > 1))];
+}
+
+/** Verb words grouped by what they do: a leaf in one group contradicts an operation in another. */
+const VERB_CLASSES: Record<string, string[]> = {
+  read: ["get", "retrieve", "read", "fetch", "find", "list", "all", "search"],
+  create: ["create", "add", "new", "post"],
+  update: ["update", "set", "edit", "modify", "patch", "put"],
+  delete: ["delete", "del", "remove", "destroy"],
+};
+
+function verbClassOf(op: Operation): string | undefined {
+  const verb = op.method.toUpperCase();
+  if (verb === "GET" || verb === "HEAD") return "read";
+  if (verb === "POST") return "create";
+  if (verb === "PUT" || verb === "PATCH") return "update";
+  if (verb === "DELETE") return "delete";
+  return undefined;
+}
+
+/** The method's leaf verb says another kind of action than the operation: get for DELETE, delete for GET. */
+export function leafVerbContradicts(op: Operation, method: SdkMethod): boolean {
+  const leaf = identWords(method.path.split(".").pop() ?? "")[0] ?? "";
+  const leafClass = Object.entries(VERB_CLASSES).find(([, words]) => words.includes(leaf))?.[0];
+  if (!leafClass) return false;
+  const opClass = verbClassOf(op);
+  // POST also carries actions and reads by body (search, list with filters); only a write verb of another kind contradicts it.
+  if (opClass === "create") return leafClass === "update" || leafClass === "delete";
+  return opClass !== undefined && leafClass !== opClass;
+}
+
+/** Words the method's leaf says, verbs included: inboxes.threads.emails.reply says reply. */
+function leafWords(method: SdkMethod): string[] {
+  return identWords(method.path.split(".").pop() ?? "").map(stem);
+}
+
+/** The last static segment of the path is not among the method's words: emails.get sending GET /emails/{id}/attachments. */
+function lastSegmentUnnamed(op: Operation, method: SdkMethod, words: string[]): string | undefined {
+  if (!words.length) return undefined;
+  const last = op.path.split("/").filter((part) => part && !part.startsWith("{") && !/^v\d+(\.\d+)?$/i.test(part)).pop();
+  if (!last) return undefined;
+  const said = new Set([...words, ...leafWords(method)]);
+  return [...pathWords(last)].some((word) => said.has(word)) ? undefined : last;
 }
 
 function leafVerbAgrees(op: Operation, method: SdkMethod): boolean {
@@ -77,7 +137,9 @@ function fitOf(op: Operation, method: SdkMethod, route: SdkRoute, matchedBy: Fit
   const path = pathWords(op.path);
   const words = methodWords(method.path);
   const corroborated = words.some((word) => path.has(word));
-  const strangers = words.filter((word) => !path.has(word));
+  // A joined word (inboxthreademail from InboxThreadEmails) is no stranger when each of its words is in the path.
+  const joined = new Map(method.path.split(".").slice(0, -1).map((part) => identWords(part)).filter((split) => split.length > 1).map((split) => [stem(split.join("")), split.map(stem)] as const));
+  const strangers = words.filter((word) => !path.has(word) && !(joined.get(word)?.every((part) => path.has(part)) ?? false));
   let score = 0;
   if (route.via.length === 0) score += 4;
   if (!method.aliasOf) score += 2;
@@ -140,120 +202,171 @@ function opsOf(ir: ApiIR): Operation[] {
   return ir.resources.flatMap((resource) => resource.operations);
 }
 
+/** Static segments of a path, and how many segments it has: /v1/shipments/{id} gives [v1, shipments] of 3. */
+function segments(path: string): string[] {
+  return path.split("/").filter(Boolean);
+}
+
+/** Same number of segments, holes in the same places, and exactly one static segment different. */
+function oneSegmentOff(a: string, b: string): boolean {
+  const left = segments(pathShape(a));
+  const right = segments(pathShape(b));
+  if (left.length !== right.length) return false;
+  let differ = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    const x = left[index]!;
+    const y = right[index]!;
+    if ((x === "{}") !== (y === "{}")) return false;
+    if (x !== y) differ += 1;
+  }
+  return differ === 1;
+}
+
+type Base = Pick<OperationMapping, "operationId" | "method" | "path" | "pathParams">;
+
+function baseOf(op: Operation): Base {
+  return {
+    operationId: op.id,
+    method: op.method.toUpperCase(),
+    path: op.path,
+    pathParams: op.pathParams.map((param) => ({ name: param.name, integer: param.schema.kind === "integer" })),
+  };
+}
+
+/** Pass 1: the method that sends this operation's route, if any. */
+function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof indexRoutes>, prefix: string): { row: OperationMapping; method: SdkMethod } | undefined {
+  const hits = index.get(routeKey(op.method, op.path)) ?? [];
+  if (!hits.length) return undefined;
+  const exact = hits.filter((hit) => hit.matchedBy === "exact");
+  const pool = exact.length ? exact : hits;
+  const fits = pool.map((hit) => fitOf(op, hit.method, hit.route, hit.matchedBy)).sort((a, b) => b.score - a.score || a.method.path.length - b.method.path.length || a.method.path.localeCompare(b.method.path));
+  const best = fits[0]!;
+  // The same implementation reached by a second path (InboxThreadEmails.list and
+  // InboxThreads.Emails.list) is one method, not a competing one.
+  const sameCode = (fit: typeof best): boolean => fit.method.impl === best.method.impl && siteOf(fit.route) === siteOf(best.route);
+  const runnerUp = fits.find((fit) => fit.method !== best.method && !sameCode(fit));
+  const reasons: string[] = [`sends ${best.route.verb} ${best.route.path} at ${siteOf(best.route)}`];
+  if (best.route.via.length) reasons.push(`through ${best.route.via.join(" -> ")}`);
+  if (best.matchedBy === "base-path") reasons.push(`matched after aligning the base path ${prefix}`);
+  let confidence: "high" | "medium" = "high";
+  if (best.method.aliasOf) {
+    confidence = "medium";
+    reasons.push(`alias: ${best.method.path} is ${best.method.aliasOf} under another name`);
+  }
+  if (best.words.length > 0 && !best.corroborated) {
+    confidence = "medium";
+    reasons.push(`resource words disagree: the method says ${best.words.join(", ")}, the path says ${[...pathWords(op.path)].join(", ") || "nothing"}`);
+  } else if (best.strangers.length > 0) {
+    // emails.attachments.list sending GET /emails shares "email" and still names another resource.
+    confidence = "medium";
+    reasons.push(`resource words disagree: the method names ${best.strangers.join(", ")}, which ${op.path} does not have`);
+  }
+  const unnamed = lastSegmentUnnamed(op, best.method, best.words);
+  if (unnamed && !(best.words.length > 0 && !best.corroborated)) {
+    confidence = "medium";
+    reasons.push(`the path ends in ${unnamed}, which ${best.method.path} does not name`);
+  }
+  if (runnerUp && runnerUp.score === best.score) {
+    confidence = "medium";
+    reasons.push(`${runnerUp.method.path} sends the same route and scores the same`);
+  }
+  const alternatives = [...new Set(fits.filter((fit) => fit.method !== best.method).map((fit) => fit.method.path))];
+  const call = planCall(op, best.method, best.route, surface.language);
+  return {
+    method: best.method,
+    row: {
+      ...baseOf(op),
+      target: best.method.path,
+      confidence,
+      evidence: "route",
+      reasons,
+      sites: [...new Set(fits.filter((fit) => fit.method === best.method).map((fit) => siteOf(fit.route)))],
+      ...(alternatives.length ? { alternatives } : {}),
+      ...(call ? { call } : {}),
+    },
+  };
+}
+
 /** Map every spec operation to the SDK method that sends its route. */
 export function mapSurface(ir: ApiIR, surface: SdkSurface): OperationMapping[] {
   const prefix = serverPrefix(ir);
   const index = indexRoutes(surface, prefix);
-  // Methods whose route could not be read are the only ones a name may speak for.
+  const ops = opsOf(ir);
+  const rows = new Map<string, OperationMapping>();
+  /** Methods that serve an operation by the route they send. They are that operation's, and nothing else's drift. */
+  const claimed = new Set<SdkMethod>();
+  for (const op of ops) {
+    const found = byRouteRow(op, surface, index, prefix);
+    if (!found) continue;
+    rows.set(op.id, found.row);
+    claimed.add(found.method);
+  }
+
+  // Pass 2, name fallback: only methods with no readable route, only when every resource word
+  // fits the path and the leaf verb does not contradict the operation, and one operation per method.
   const unreadable = surface.methods.filter((method) => method.routes.length === 0 && method.unread.length > 0);
-  return opsOf(ir).map((op): OperationMapping => {
-    const base = {
-      operationId: op.id,
-      method: op.method.toUpperCase(),
-      path: op.path,
-      pathParams: op.pathParams.map((param) => ({ name: param.name, integer: param.schema.kind === "integer" })),
-    };
-    const key = routeKey(op.method, op.path);
-    const hits = index.get(key) ?? [];
-    if (hits.length) {
-      const exact = hits.filter((hit) => hit.matchedBy === "exact");
-      const pool = exact.length ? exact : hits;
-      const fits = pool.map((hit) => fitOf(op, hit.method, hit.route, hit.matchedBy)).sort((a, b) => b.score - a.score || a.method.path.length - b.method.path.length || a.method.path.localeCompare(b.method.path));
-      const best = fits[0]!;
-      // The same implementation reached by a second path (InboxThreadEmails.list and
-      // InboxThreads.Emails.list) is one method, not a competing one.
-      const sameCode = (fit: typeof best): boolean => fit.method.impl === best.method.impl && siteOf(fit.route) === siteOf(best.route);
-      const runnerUp = fits.find((fit) => fit.method !== best.method && !sameCode(fit));
-      const reasons: string[] = [`sends ${best.route.verb} ${best.route.path} at ${siteOf(best.route)}`];
-      if (best.route.via.length) reasons.push(`through ${best.route.via.join(" -> ")}`);
-      if (best.matchedBy === "base-path") reasons.push(`matched after aligning the base path ${prefix}`);
-      let confidence: "high" | "medium" = "high";
-      if (best.method.aliasOf) {
-        confidence = "medium";
-        reasons.push(`alias: ${best.method.path} is ${best.method.aliasOf} under another name`);
-      }
-      if (best.words.length > 0 && !best.corroborated) {
-        confidence = "medium";
-        reasons.push(`resource words disagree: the method says ${best.words.join(", ")}, the path says ${[...pathWords(op.path)].join(", ") || "nothing"}`);
-      }
-      if (runnerUp && runnerUp.score === best.score) {
-        confidence = "medium";
-        reasons.push(`${runnerUp.method.path} sends the same route and scores the same`);
-      }
-      const alternatives = [...new Set(fits.filter((fit) => fit.method !== best.method).map((fit) => fit.method.path))];
-      const call = planCall(op, best.method, best.route, surface.language);
-      return {
-        ...base,
-        target: best.method.path,
-        confidence,
-        evidence: "route",
-        reasons,
-        sites: [...new Set(fits.filter((fit) => fit.method === best.method).map((fit) => siteOf(fit.route)))],
-        ...(alternatives.length ? { alternatives } : {}),
-        ...(call ? { call } : {}),
-      };
-    }
-    // Name fallback: only methods with no readable route, and only when every resource word fits the path.
-    const ranked = unreadable
-      .map((method) => ({ method, score: nameScore(op, method) }))
-      .filter((row) => row.score > 0)
-      .sort((a, b) => b.score - a.score || a.method.path.localeCompare(b.method.path));
-    const guess = ranked[0];
-    if (guess) {
-      const unread = guess.method.unread[0]!;
-      const call = planCall(op, guess.method, undefined, surface.language);
-      return {
-        ...base,
-        target: guess.method.path,
-        confidence: "low",
-        evidence: "name",
-        reasons: [`route not readable (${unread.reason} at ${unread.file}:${unread.line}); the name agrees, unverified`],
-        sites: guess.method.unread.map((site) => `${site.file}:${site.line}`),
-        ...(call ? { call } : {}),
-      };
-    }
-    // Missing. Say what the SDK does instead when it reaches the same path with another verb, or
-    // when a method's name and verb fit but its path differs: both are drift a reviewer must see.
-    const shapePath = pathShape(op.path);
-    const otherVerb = surface.methods.flatMap((method) => method.routes.filter((route) => route.via.length === 0 && pathShape(route.path) === shapePath && route.verb !== op.method.toUpperCase()).map((route) => ({ method, route })));
-    if (otherVerb.length) {
-      const pick = otherVerb.sort((a, b) => nameScore(op, b.method) - nameScore(op, a.method))[0]!;
-      const call = planCall(op, pick.method, pick.route, surface.language);
-      return {
-        ...base,
-        target: "",
-        confidence: "low",
-        evidence: "none",
-        reasons: ["no SDK method sends this route", `${pick.method.path} sends ${pick.route.verb} ${pick.route.path} (${siteOf(pick.route)}) where the spec says ${op.method.toUpperCase()}`],
-        drift: { target: pick.method.path, sends: `${pick.route.verb} ${pick.route.path}`, site: siteOf(pick.route) },
-        ...(call ? { call } : {}),
-      };
-    }
-    const holeCount = op.pathParams.length;
-    const fitting = surface.methods.filter((method) => method.routes.length > 0 && nameScore(op, method) > 0 && method.routes.some((route) => route.verb === op.method.toUpperCase() && route.binding.holes.length === holeCount));
-    const agreeing = fitting.filter((method) => leafVerbAgrees(op, method));
-    const near = (agreeing.length ? agreeing : fitting).slice(0, 3);
+  const candidates = ops
+    .filter((op) => !rows.has(op.id))
+    .flatMap((op) => unreadable
+      .filter((method) => !leafVerbContradicts(op, method))
+      .map((method) => ({ op, method, score: nameScore(op, method), arity: method.params.filter((param) => !param.optional && !param.rest).length === op.pathParams.length ? 1 : 0 }))
+      .filter((row) => row.score > 0))
+    .sort((a, b) => b.score - a.score || b.arity - a.arity || a.method.path.localeCompare(b.method.path) || a.op.id.localeCompare(b.op.id));
+  const standsIn = new Map<SdkMethod, string>();
+  for (const { op, method } of candidates) {
+    if (rows.has(op.id) || standsIn.has(method)) continue;
+    standsIn.set(method, op.id);
+    const unread = method.unread[0]!;
+    const call = planCall(op, method, undefined, surface.language);
+    rows.set(op.id, {
+      ...baseOf(op),
+      target: method.path,
+      confidence: "low",
+      evidence: "name",
+      reasons: [`route not readable (${unread.reason} at ${unread.file}:${unread.line}); the name agrees, unverified`],
+      sites: method.unread.map((site) => `${site.file}:${site.line}`),
+      ...(call ? { call } : {}),
+    });
+  }
+
+  // Pass 3, missing. Name what the SDK does instead only when it plausibly meant this operation.
+  return ops.map((op): OperationMapping => {
+    const done = rows.get(op.id);
+    if (done) return done;
+    const base = baseOf(op);
+    const lost = candidates.find((row) => row.op === op);
     const reasons = ["no SDK method sends this route"];
-    const sentBy = (method: SdkMethod): SdkRoute => method.routes.find((route) => route.verb === op.method.toUpperCase() && route.binding.holes.length === holeCount)!;
-    for (const method of near) {
-      const sent = sentBy(method);
-      reasons.push(`${method.path} has a fitting name but sends ${sent.verb} ${sent.path} (${siteOf(sent)})`);
-    }
-    const closest = near[0];
-    if (closest && agreeing.includes(closest)) {
-      const sent = sentBy(closest);
-      const call = planCall(op, closest, sent, surface.language);
-      return {
-        ...base,
-        target: "",
-        confidence: "low",
-        evidence: "none",
-        reasons,
-        drift: { target: closest.path, sends: `${sent.verb} ${sent.path}`, site: siteOf(sent) },
-        ...(call ? { call } : {}),
-      };
-    }
-    return { ...base, target: "", confidence: "low", evidence: "none", reasons };
+    if (lost) reasons.push(`${lost.method.path} fits by name but its route is not readable and it already stands in for ${standsIn.get(lost.method)}`);
+    const free = (method: SdkMethod): boolean => !claimed.has(method);
+    const verb = op.method.toUpperCase();
+    // Same path, another verb: updateNote sends PUT /notes/{id} where the spec says PATCH.
+    const shapePath = pathShape(op.path);
+    const otherVerb = surface.methods
+      .filter(free)
+      .flatMap((method) => method.routes.filter((route) => route.via.length === 0 && pathShape(route.path) === shapePath && route.verb !== verb).map((route) => ({ method, route })))
+      .filter((hit) => !leafVerbContradicts(op, hit.method));
+    // One static segment off, same verb, and the name fits: createShipment sends POST /v1/shipment.
+    const holeCount = op.pathParams.length;
+    const offByOne = surface.methods
+      .filter(free)
+      .filter((method) => nameScore(op, method) > 0 && leafVerbAgrees(op, method))
+      .flatMap((method) => method.routes.filter((route) => route.verb === verb && route.binding.holes.length === holeCount && oneSegmentOff(route.path, op.path)).map((route) => ({ method, route })));
+    const pick = [...otherVerb.sort((a, b) => nameScore(op, b.method) - nameScore(op, a.method)), ...offByOne][0];
+    if (!pick) return { ...base, target: "", confidence: "low", evidence: "none", reasons };
+    const sameShape = pathShape(pick.route.path) === shapePath;
+    reasons.push(sameShape
+      ? `${pick.method.path} sends ${pick.route.verb} ${pick.route.path} (${siteOf(pick.route)}) where the spec says ${verb}`
+      : `${pick.method.path} has a fitting name but sends ${pick.route.verb} ${pick.route.path} (${siteOf(pick.route)})`);
+    const call = planCall(op, pick.method, pick.route, surface.language);
+    return {
+      ...base,
+      target: "",
+      confidence: "low",
+      evidence: "none",
+      reasons,
+      drift: { target: pick.method.path, sends: `${pick.route.verb} ${pick.route.path}`, site: siteOf(pick.route) },
+      ...(call ? { call } : {}),
+    };
   });
 }
 
