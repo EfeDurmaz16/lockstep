@@ -415,6 +415,18 @@ describe("lockstep names report", () => {
     expect(JSON.parse(formatNamesReport(report, { format: "json" })).rows).toHaveLength(12);
   });
 
+  it("counts a name the collision ladder reached by its last resort as a fallback", () => {
+    // A trailing slash names nothing, so both routes read as GET /widgets and only the last rungs tell them apart.
+    const report = buildNamesReport(parseOpenApi("naming.json", spec({ "GET /widgets": {}, "GET /widgets/": {} })));
+    const twin = report.rows.find((row) => row.path === "/widgets/")!;
+    expect(twin.emitted.ts).toBe("widgets.listViaGet");
+    expect(twin.rule.adjusted).toContain("collision.fallback");
+    expect(report.summary.fallbacks).toEqual(["ts widgets.listViaGet"]);
+    // A second word from the route is not a fallback: PUT beside PATCH is replace, v2 beside v1 is listV2.
+    expect(buildNamesReport(parseOpenApi("naming.json", spec({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} }))).summary.fallbacks).toEqual([]);
+    expect(buildNamesReport(parseOpenApi("naming.json", spec({ "GET /v1/widgets": {}, "GET /v2/widgets": {} }))).summary.fallbacks).toEqual([]);
+  });
+
   it("reports the names the kit emits, read back from the surface plan", () => {
     const api = harbor();
     const report = buildNamesReport(api);

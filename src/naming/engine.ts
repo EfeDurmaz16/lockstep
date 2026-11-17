@@ -64,7 +64,9 @@ export type NameRule =
   | "config.verbs"
   | "fold"
   | "depth"
-  | "collision";
+  | "collision"
+  /** The collision ladder ran out of words that mean something: `via <method>`, the whole route, the raw operationId, a number. */
+  | "collision.fallback";
 
 export interface NameOverride {
   /** Dotted resource path, `inboxes.threads`. */
@@ -938,8 +940,14 @@ function versionWord(path: string): string | undefined {
   return match?.[1]?.toLowerCase();
 }
 
-/** Second words for a twin, most readable first. None is an underscore, an HTTP verb alone, or a raw id. */
-function collisionCandidates(draft: Draft, winner: Draft | undefined): string[][] {
+interface CollisionCandidate {
+  words: string[];
+  /** A last resort: it tells the twins apart without saying anything a caller would recognize. */
+  fallback?: boolean;
+}
+
+/** Second words for a twin, most readable first. None is an underscore or an HTTP verb alone; the last rungs are marked. */
+function collisionCandidates(draft: Draft, winner: Draft | undefined): CollisionCandidate[] {
   const base = draft.method;
   const out: string[][] = [];
   if (draft.op.method === "put" && base[0] === "update") out.push(["replace", ...base.slice(1)]);
@@ -964,10 +972,9 @@ function collisionCandidates(draft: Draft, winner: Draft | undefined): string[][
   const mine = new Set(draft.resource.flat());
   const extra = raw.filter((word) => !mine.has(word));
   if (extra.length) out.push([...base, "for", ...extra]);
-  out.push([...base, "via", draft.op.method]);
-  out.push([...base, ...raw, ...paramWords(draft.op.path)]);
-  if (draft.op.idAuthored) out.push([...base, ...words(draft.op.id)]);
-  return out;
+  const lastResort: string[][] = [[...base, "via", draft.op.method], [...base, ...raw, ...paramWords(draft.op.path)]];
+  if (draft.op.idAuthored) lastResort.push([...base, ...words(draft.op.id)]);
+  return [...out.map((list) => ({ words: list })), ...lastResort.map((list) => ({ words: list, fallback: true }))];
 }
 
 function resolveCollisions(drafts: Draft[]): void {
@@ -1022,10 +1029,12 @@ function resolveCollisions(drafts: Draft[]): void {
         throw new Error(`naming: ${name} is wanted twice: ${theirs}, and ${mine}. Give one of them another name${upgrade}.`);
       }
       let chosen: string[] | undefined;
+      let fallback = false;
       for (const candidate of collisionCandidates(draft, winner)) {
-        const ident = camel(candidate).toLowerCase();
+        const ident = camel(candidate.words).toLowerCase();
         if (ident && !used.has(ident)) {
-          chosen = candidate;
+          chosen = candidate.words;
+          fallback = candidate.fallback === true;
           break;
         }
       }
@@ -1034,10 +1043,12 @@ function resolveCollisions(drafts: Draft[]): void {
         let n = 2;
         while (used.has(`${want}${n}`)) n += 1;
         chosen = [...draft.method, String(n)];
+        fallback = true;
       }
       draft.method = chosen;
       draft.methodIdent = undefined;
       draft.adjusted.push("collision");
+      if (fallback) draft.adjusted.push("collision.fallback");
       draft.why.push(
         winner
           ? `collision: ${key}.${taken} is ${winner.op.method.toUpperCase()} ${winner.op.path}, so this one is ${camel(chosen)}`

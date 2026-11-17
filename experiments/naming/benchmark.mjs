@@ -92,10 +92,14 @@ function categorize(ours, theirs) {
   return "different words: the SDK's name is not derivable from the route or the operationId";
 }
 
-/** An underscore, or a bare HTTP verb the route itself does not end in (`/outbound_payments/{id}/post` is a real `post`). */
-const isFallback = (name, path) => {
+/**
+ * A last rung of the engine's collision ladder (it tags those, so builds with
+ * `lockstep names` count them exactly), an underscore, or a bare HTTP verb the
+ * route itself does not end in (`/outbound_payments/{id}/post` is a real `post`).
+ */
+const isFallback = (name, path, ladder = false) => {
   const member = name.split(".").at(-1);
-  if (/_/.test(name)) return true;
+  if (ladder || /_/.test(name)) return true;
   return /^(post|put|patch)$/.test(member) && !path.replace(/\/+$/, "").toLowerCase().endsWith(`/${member}`);
 };
 
@@ -126,7 +130,13 @@ async function run() {
     let rows;
     if (report) {
       const built = report.buildNamesReport(ir, nesting ? { naming: { names: { nesting } } } : {});
-      rows = built.rows.map((row) => ({ method: row.httpMethod, path: row.path, operationId: row.operationId, name: row.emitted.ts }));
+      rows = built.rows.map((row) => ({
+        method: row.httpMethod,
+        path: row.path,
+        operationId: row.operationId,
+        name: row.emitted.ts,
+        ladder: row.rule.adjusted.includes("collision.fallback"),
+      }));
     } else {
       rows = buildSurfacePlan(ir).operations.map((row) => ({
         method: row.method,
@@ -162,7 +172,7 @@ async function run() {
       joined: pairs.length,
       exact: pairs.filter((pair) => pair.exact).length,
       words: pairs.filter((pair) => pair.words).length,
-      fallbacks: rows.filter((row) => isFallback(row.name, row.path)).map((row) => row.name),
+      fallbacks: rows.filter((row) => isFallback(row.name, row.path, row.ladder)).map((row) => row.name),
       categories,
       // Agreeing pairs are counted above; only the disagreements are worth reading.
       disagreements: label === "before" ? [] : pairs.filter((pair) => !pair.words),

@@ -34,7 +34,11 @@ export interface NamesReport {
     resources: number;
     byRule: Record<string, number>;
     adjusted: Record<string, number>;
-    /** Emitted TypeScript or Python members that carry an underscore fallback or a bare HTTP verb. Expected 0. */
+    /**
+     * Emitted members a person would not have written: a last rung of the
+     * collision ladder (tagged `collision.fallback` by the engine), an
+     * underscore escape or a bare HTTP verb. Expected 0; `--strict` fails otherwise.
+     */
     fallbacks: string[];
   };
   rows: NamesReportRow[];
@@ -87,8 +91,11 @@ export function buildNamesReport(api: ApiIR, options: { naming?: NamingOverlay; 
     // A name the author or the route spelled out is never a fallback, whatever it looks like.
     const inferred = planned.rules.method === "crud" || planned.rules.adjusted.includes("collision");
     const tsNamespace = ts.split(".").slice(0, -1).some((part) => /_/.test(part));
-    if (tsNamespace || (inferred && isFallbackName(emitted.semantic.ts.method, "ts"))) fallbacks.push(`ts ${ts}`);
-    if (inferred && isFallbackName(emitted.semantic.py.method, "python")) fallbacks.push(`python ${python}`);
+    // The engine says when its collision ladder ran out of meaningful words; the
+    // spelling checks below catch what an emitter's own alias ladder adds after it.
+    const ladder = planned.rules.adjusted.includes("collision.fallback");
+    if (ladder || tsNamespace || (inferred && isFallbackName(emitted.semantic.ts.method, "ts"))) fallbacks.push(`ts ${ts}`);
+    if (!ladder && inferred && isFallbackName(emitted.semantic.py.method, "python")) fallbacks.push(`python ${python}`);
     return {
       operationId: op.id,
       httpMethod: planned.httpMethod,
