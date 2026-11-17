@@ -54,12 +54,12 @@ describe("generated public-surface DX", () => {
 
     expect(list.semantic.ts).toMatchObject({ resource: "orders", method: "listItems" });
     expect(list.semantic.py).toMatchObject({ resource: "orders", method: "list_items" });
-    expect(list.cli).toEqual({ resource: "orders", command: "listItems" });
+    expect(list.cli).toEqual({ resource: "orders", command: "list-items" });
     expect(list.mcp).toEqual({ resource: "orders", verb: "listItems" });
     expect(list.docs).toEqual({ resource: "orders", method: "listItems" });
     expect(add.semantic.ts).toMatchObject({ resource: "orders", method: "addItem" });
     expect(add.semantic.py).toMatchObject({ resource: "orders", method: "add_item" });
-    expect(add.cli).toEqual({ resource: "orders", command: "addItem" });
+    expect(add.cli).toEqual({ resource: "orders", command: "add-item" });
     expect(add.mcp).toEqual({ resource: "orders", verb: "addItem" });
     expect(add.docs).toEqual({ resource: "orders", method: "addItem" });
 
@@ -88,7 +88,8 @@ describe("generated public-surface DX", () => {
       const pythonMethod = method!.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
       expect(operation.semantic.ts).toMatchObject({ resource: "projects", method });
       expect(operation.semantic.py).toMatchObject({ resource: "projects", method: pythonMethod });
-      expect(operation.cli).toEqual({ resource: "projects", command: method });
+      // Same word in CLI casing: getCategory is get-category.
+      expect(operation.cli).toEqual({ resource: "projects", command: method!.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`) });
       expect(operation.mcp).toEqual({ resource: "projects", verb: method });
       expect(operation.docs).toEqual({ resource: "projects", method });
     }
