@@ -10,6 +10,7 @@ import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../src/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
+import { cliProcessEnv } from "../src/cli-kit/model.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
 const ir = parseOpenApi("harbor", spec);
@@ -72,18 +73,21 @@ describe("generated CLI behavior", () => {
 
   it("emits a real completion script per shell (CLI-05)", async () => {
     const dir = writeHarborCli();
+    // The scripts call back into the CLI (`harbor __complete ...`), so the words come from the command table.
     const bash = await runCli(dir, ["completion", "bash"]);
     expect(bash.status).toBe(0);
     expect(bash.stderr).toBe("");
-    expect(bash.stdout).toContain("complete -F");
-    expect(bash.stdout).toContain("customers");
+    expect(bash.stdout).toContain("complete -o default -F _harbor harbor");
+    expect(bash.stdout).toContain("harbor __complete");
     const zsh = await runCli(dir, ["completion", "zsh"]);
     expect(zsh.status).toBe(0);
-    expect(zsh.stdout).toContain("#compdef");
-    expect(zsh.stdout).toContain("customers");
+    expect(zsh.stdout).toContain("#compdef harbor");
+    expect(zsh.stdout).toContain("compdef _harbor harbor");
     const fish = await runCli(dir, ["completion", "fish"]);
     expect(fish.status).toBe(0);
-    expect(fish.stdout).toContain("__fish_use_subcommand");
+    expect(fish.stdout).toContain("complete -c harbor -f");
+    const words = await runCli(dir, ["__complete", "cus"]);
+    expect(words.stdout).toBe("customers\n");
     const pwsh = await runCli(dir, ["completion", "powershell"]);
     expect(pwsh.status).toBe(0);
     expect(pwsh.stdout).toContain("Register-ArgumentCompleter");
@@ -101,10 +105,10 @@ describe("generated CLI behavior", () => {
         customers: { get: (id: string) => Promise<unknown>; list: () => Promise<unknown> };
       };
       const client = new Client({ baseUrl: server.url, token: server.token });
-      const env = { LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+      const env = cliProcessEnv(generateSurfaces(ir).files, server.url, server.token);
       const got = await client.customers.get("customer_1");
       const listed = await client.customers.list();
-      const cliGet = await runCli(dir, ["customers", "get", "--id", "customer_1", "--json"], env);
+      const cliGet = await runCli(dir, ["customers", "get", "customer_1", "--json"], env);
       const cliList = await runCli(dir, ["customers", "list", "--json"], env);
       const again = await runCli(dir, ["customers", "get", "--id", "customer_1", "--json"], env);
       expect(cliGet.status).toBe(0);
@@ -122,35 +126,34 @@ describe("generated CLI behavior", () => {
     const dir = writeHarborCli();
     const server = await startReferenceServer(ir);
     try {
-      const env = { LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+      const env = cliProcessEnv(generateSurfaces(ir).files, server.url, server.token);
       const help = await runCli(dir, ["orders", "--help"]);
-      expect(help.stdout).toContain("  list-items --id <id>");
+      expect(help.stdout).toContain("list-items");
       expect(help.stdout).not.toContain("listItems");
-      const order = JSON.parse((await runCli(dir, ["orders", "list", "--json"], env)).stdout) as { data: Array<{ id: string }> };
-      const id = order.data[0]!.id;
-      const kebab = await runCli(dir, ["orders", "list-items", "--id", id, "--json"], env);
-      const camel = await runCli(dir, ["orders", "listItems", "--id", id, "--json"], env);
-      expect(kebab.status).toBe(0);
+      const listed = JSON.parse((await runCli(dir, ["orders", "list", "--json"], env)).stdout) as Array<{ id: string }> | { data: Array<{ id: string }> };
+      const id = (Array.isArray(listed) ? listed : listed.data)[0]!.id;
+      const kebab = await runCli(dir, ["orders", "list-items", id, "--json"], env);
+      const camel = await runCli(dir, ["orders", "listItems", id, "--json"], env);
+      expect(kebab.status, kebab.stderr).toBe(0);
       expect(kebab.stderr).toBe("");
+      expect(camel.status, camel.stderr).toBe(0);
       expect(camel.stdout).toBe(kebab.stdout);
       const unknown = await runCli(dir, ["orders", "list-item"], env);
       expect(unknown.status).toBe(2);
-      expect(unknown.stderr).toContain("unknown command: orders list-item");
+      expect(unknown.stderr).toContain("list-item");
     } finally {
       await server.close();
     }
   });
 
-  it("exits 1 when the API rejects the call (CLI-03)", async () => {
+  it("exits 4 with a JSON auth error when the API rejects the credential (CLI-03)", async () => {
     const dir = writeHarborCli();
     const server = await startReferenceServer(ir);
     try {
-      const result = await runCli(dir, ["customers", "get", "--id", "customer_1", "--json"], {
-        LOCKSTEP_BASE_URL: server.url,
-        LOCKSTEP_TOKEN: "wrong",
-      });
-      expect(result.status).toBe(1);
-      expect(JSON.parse(result.stderr)).toMatchObject({ status: 401 });
+      const result = await runCli(dir, ["customers", "get", "customer_1", "--json"], cliProcessEnv(generateSurfaces(ir).files, server.url, "wrong"));
+      expect(result.status).toBe(4);
+      expect(result.stdout).toBe("");
+      expect(JSON.parse(result.stderr)).toMatchObject({ status: 401, reason: "unauthenticated", exit_code: 4 });
     } finally {
       await server.close();
     }

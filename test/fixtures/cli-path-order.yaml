@@ -1,0 +1,68 @@
+openapi: 3.0.3
+info:
+  title: Path Order
+  version: "1"
+servers:
+  - url: http://127.0.0.1
+paths:
+  /orgs/{org_id}/requests/{id}:
+    get:
+      tags: [orgs]
+      operationId: getRequest
+      parameters:
+        # Declared in the opposite order to the path: the CLI must still take <org-id> first.
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: org_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  org_id: { type: string }
+    delete:
+      tags: [orgs]
+      operationId: deleteRequest
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: org_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: deleted
+  /orgs/{org_id}/counters/{counter}:
+    get:
+      tags: [orgs]
+      operationId: getCounter
+      parameters:
+        - name: org_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: counter
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  counter: { type: integer, format: int64 }

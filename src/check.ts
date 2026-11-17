@@ -9,6 +9,7 @@ import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
 import { fidelityLines, fidelitySummary, type FidelitySummary } from "./fidelity.js";
 import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles, validateValue } from "./generate.js";
+import { cliProcessEnv } from "./cli-kit/model.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
 import { compare, isRequestCause, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
@@ -590,7 +591,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
         const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => SdkClient;
         const client = new Client({ baseUrl: server.url, token: server.token });
-        const env = { ...process.env, LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+        // The kit's CLI reads its own product-named variables, never the generator's.
+        const env = { ...process.env, ...cliProcessEnv(generated, server.url, server.token) };
         const cliFails: string[] = [];
         const mcpFails: string[] = [];
         const previousUrl = process.env.LOCKSTEP_BASE_URL;

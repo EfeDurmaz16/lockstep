@@ -1196,6 +1196,7 @@ hand-maintained SDKs relax: `reportPrivateUsage` (modules share underscore helpe
 is narrowed with `TypeIs` guards in `_types` instead of bare `isinstance(x, dict)`, which leaves
 `dict[Unknown, Unknown]` behind. A module whose underscore helpers other modules import lists them
 in `__all__`, which is how a strict checker knows they are used.
+
 ## Go executes in check (2026-11-17). This reverses the language freeze for Go only
 
 The product now promises an SDK, CLI, and MCP at the quality of the best hand-made ones, verified against HTTP. The freeze held Go back for one reason: there is no proof in a language we do not run. Go now runs. `generate` gates the `go/` module with `gofmt -l`, `go vet`, `go build`, and `go test` (runtime tests for retries, Retry-After, idempotency keys, cancellation and error fields, plus `Example` functions with checked output). `check` replays the claim 1 scenarios through the typed Go SDK against the reference server and puts the rows through the same `compare` as TypeScript and Python. Seeded mutations of the Go output (a wrong path, a misnamed JSON tag, a dropped query parameter, a pager that follows the wrong continuation, a file that does not compile) turn claim 1 red. A non-compiling `sdk.go` used to pass.
@@ -1211,3 +1212,31 @@ Without a Go toolchain on PATH, `generate` skips the gate and `check` skips the 
 Scale. The same emitter gates clean on GitHub REST (1278 operations, 37 s) and the Anthropic mock spec (164 operations). A response body that is not one JSON value is a decode error, never a silent prefix (a text log that starts `2026-` used to decode as `2026`). Credentials can come from a function called per attempt (`WithAPIKeyFunc`), and `WithLogger` writes one `log/slog` record per attempt without header or query values.
 
 Not done yet: a Go webhook verifier (the 2026-08 refusal stands until a customer receives webhooks in Go; its stated reason is gone), GraphQL operations in Go (`check` skips the Go column for a GraphQL API and names why), `io.Reader` uploads, `time.Time` for `date-time`, `Link` header pagination and typed `additionalProperties` maps (both need the IR to carry them first), an OpenTelemetry submodule, and running the README Go fence in claim 4.
+
+## The generated CLI owns its names, its env vars, and its output contract (2026-11-17)
+
+The customer's CLI was a thin JSON pass-through: SDK method names as verbs (`listItems`,
+`delete_`), every path param as a flag, a raw `--body`, and `LOCKSTEP_TOKEN` shared by every
+kit. The last one is a leak, not a style: two generated CLIs on one machine read the same
+variable, and each defaults to its own production URL, so a key exported for one vendor goes
+to the other. This reverses the 2026-08-28 house style for the CLI only. Founder review asked.
+
+First, names. The CLI uses the SDK's words in CLI casing (kebab-case), path params are
+positional in path order, and the SDK spelling still dispatches as a hidden alias so scripts
+written against the old CLI keep working. The surface plan's `cli` entry records the CLI
+spelling, so `surface-manifest.json`, skills, and `kitCalls` agree with the binary.
+
+Second, env vars. The CLI reads `<BIN>_API_KEY`, `<BIN>_BASE_URL`, `<BIN>_PROFILE`, and
+`<BIN>_CONFIG_DIR`, derived from the package bin, and never a `LOCKSTEP_` name. `check`
+passes the kit's own names to the CLI it spawns. Keys are never accepted as flags; `auth
+login` stores them in an owner-only profile file.
+
+Third, the output contract. On a terminal: tables and key-value views. Piped or `--json`:
+one JSON document that is exactly the SDK's return value, so check claim 2 still holds byte
+for byte. Paging flags (`--limit`, `--all`) are the one place the CLI owns the JSON shape,
+`{"data", "complete"}`, because the rows then come from several responses. Exit codes are
+0, 1 (API or network), 2 (usage, nothing sent), 4 (auth), 130 (interrupted).
+
+What would flip it: a buyer whose existing hand-written CLI already ships different env names
+can override them once an overlay field exists; the derivation stays the default.
+

@@ -3,6 +3,7 @@ import ts from "typescript";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
 import { compileTsSdkModules } from "./ts-sdk-modules.js";
+import { bundleCli } from "./cli-kit/bundle.js";
 
 export interface PackageNames {
   npm: string;
@@ -183,6 +184,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
       "bin",
       "tests/smoke.mjs",
       "README.md",
+      "CLI.md",
       "CHANGELOG.md",
       "quickstart.mjs",
       "artifact-manifest.json",
@@ -303,7 +305,8 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
     ...(sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
     "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules)),
     "pyproject.toml": pyproject(names, options),
-    [`bin/${names.npmBin}.mjs`]: `#!/usr/bin/env node\nimport { main } from "../dist/cli.mjs";\n\nmain().catch((error) => {\n  const value = error && typeof error === "object" ? error : {};\n  process.stderr.write(JSON.stringify({ error: value.message ?? String(error), status: value.status }) + "\\n");\n  process.exit(1);\n});\n`,
+    // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
+    [`bin/${names.npmBin}.mjs`]: bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
     ...packageParents,
     ...(sources.pyModules
       ? Object.fromEntries(Object.entries(sources.pyModules).map(([file, text]) => [`${packageDir}/${file}`, text]))

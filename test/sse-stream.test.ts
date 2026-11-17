@@ -9,6 +9,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { spawnPython } from "../src/python-floor.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const spec = JSON.stringify({
   openapi: "3.1.0",
@@ -38,8 +39,6 @@ it("keeps a declared nested SSE route on its established namespace across every 
 
   expect(stream.semantic.ts).toMatchObject({ resource: "ticksStream", method: "list" });
   expect(stream.semantic.py).toMatchObject({ resource: "ticks_stream", method: "list" });
-  // The CLI shows the namespace in kebab-case; the alias table sends it back to
-  // ticksStream, so the namespace itself is unchanged and the camelCase spelling still runs.
   expect(stream.cli).toEqual({ resource: "ticks-stream", command: "list" });
   expect(stream.mcp).toEqual({ resource: "ticksStream", verb: "list" });
   expect(stream.docs).toEqual({ resource: "ticksStream", method: "list" });
@@ -47,8 +46,7 @@ it("keeps a declared nested SSE route on its established namespace across every 
   expect(files["sdk.ts"]).toContain("  async stream(");
   expect(files["sdk.ts"]).toContain("  async *iterate(");
   expect(files["sdk.py"]).toContain("self.ticks_stream:");
-  expect(files["cli.ts"]).toContain('"ticks-stream":["list"]');
-  expect(files["cli.ts"]).toContain('const RESOURCE_ALIASES: Record<string, string> = {"ticks-stream":"ticksStream"};');
+  expect(readCliSpec(files["cli.ts"] ?? "")?.commands.find((command) => command.key === "ticks-stream list")?.output).toBe("stream");
   expect(files["mcp.ts"]).toContain('"resource": "ticksStream"');
   // The README quickstart only shows a safe, runnable non-stream call, so the
   // stream namespace is pinned through its operation reference row instead.

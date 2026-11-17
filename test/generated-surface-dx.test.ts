@@ -89,7 +89,8 @@ describe("generated public-surface DX", () => {
       const pythonMethod = method!.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
       expect(operation.semantic.ts).toMatchObject({ resource: "projects", method });
       expect(operation.semantic.py).toMatchObject({ resource: "projects", method: pythonMethod });
-      expect(operation.cli).toEqual({ resource: "projects", command: pythonMethod.replace(/_/g, "-") });
+      // Same word in CLI casing: getCategory is get-category.
+      expect(operation.cli).toEqual({ resource: "projects", command: method!.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`) });
       expect(operation.mcp).toEqual({ resource: "projects", verb: method });
       expect(operation.docs).toEqual({ resource: "projects", method });
     }

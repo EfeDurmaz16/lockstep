@@ -8,6 +8,8 @@ import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces, kitCalls } from "../src/generate.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
+import { cliProcessEnv } from "../src/cli-kit/model.js";
 
 function specWith(kind: string): string {
   return JSON.stringify({
@@ -33,6 +35,11 @@ function specWith(kind: string): string {
 
 function cli(kind: string): string {
   return generateSurfaces(parseOpenApi(`${kind}.json`, specWith(kind))).files["cli.ts"] ?? "";
+}
+
+/** The type the command table gives the `id` path argument; the runtime parses it before any SDK call. */
+function idType(source: string): string | undefined {
+  return readCliSpec(source)?.commands[0]?.options.find((option) => option.wire === "id" && option.in === "path")?.type;
 }
 
 function writeCli(files: Record<string, string>): string {
@@ -70,7 +77,7 @@ function runCli(
   });
 }
 
-async function runKitCli(specName: string, spec: string, value?: string) {
+async function runKitCli(specName: string, spec: string, value?: string, argv?: string[]) {
   const ir = parseOpenApi(specName, spec);
   const files = generateSurfaces(ir).files;
   const call = kitCalls(ir)[0];
@@ -78,10 +85,10 @@ async function runKitCli(specName: string, spec: string, value?: string) {
   const dir = writeCli(files);
   const server = await startReferenceServer(ir);
   try {
-    const args = value === undefined
+    const args = argv ?? (value === undefined
       ? call.cliArgs
-      : [call.resource, call.verb, `--${ir.resources[0]?.operations[0]?.pathParams.at(-1)?.name ?? "id"}`, value, "--json"];
-    return await runCli(dir, args, { LOCKSTEP_BASE_URL: server.url });
+      : [call.cliArgs[0] ?? "", call.cliArgs[1] ?? "", `--${ir.resources[0]?.operations[0]?.pathParams.at(-1)?.name ?? "id"}`, value, "--json"]);
+    return await runCli(dir, args, cliProcessEnv(files, server.url));
   } finally {
     await server.close();
   }
@@ -134,26 +141,26 @@ function strictErrors(files: Record<string, string>, source: string): string[] {
 
 describe("generated CLI argument types", () => {
   it("parses a numeric path param before calling the SDK", () => {
-    expect(cli("integer")).toContain('cliInteger("id", flags["id"])');
-    expect(cli("number")).toContain('cliNumber("id", flags["id"])');
+    expect(idType(cli("integer"))).toBe("integer");
+    expect(idType(cli("number"))).toBe("number");
   });
 
   it("parses a boolean path param before calling the SDK", () => {
-    expect(cli("boolean")).toContain('cliBoolean("id", flags["id"])');
+    expect(idType(cli("boolean"))).toBe("boolean");
   });
 
   it("leaves a string path param alone", () => {
     const source = cli("string");
-    expect(source).toContain('client.getThing(flags["id"])');
-    expect(source).not.toContain("cliNumber");
+    expect(idType(source)).toBe("string");
+    expect(source).toContain('"things get": (client, input) => client.getThing(input.path[0] as never, input.opts)');
   });
 });
 
 describe("CLI argument edge cases", () => {
-  it("treats a boolean flag with no value as missing, not as true", () => {
-    const source = cli("boolean");
-    expect(source).toContain('if (value === "true" || value === "1") return true;');
-    expect(source).not.toContain('value === "" || value === "true"');
+  it("treats a boolean flag with no value as missing, not as true", async () => {
+    const result = await runKitCli("boolean.json", specWith("boolean"), undefined, ["things", "get", "--id", "--dry-run"]);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("--id needs a value");
   });
 
   it("parses a path param whose type is a union of one scalar kind", () => {
@@ -176,7 +183,7 @@ describe("CLI argument edge cases", () => {
       },
     });
     const files = generateSurfaces(parseOpenApi("union.json", spec)).files;
-    expect(files["cli.ts"]).toContain('cliNumber("id", flags["id"])');
+    expect(idType(files["cli.ts"] ?? "")).toBe("number");
   });
 
   it("seeds a mixed nested path with a value per parameter type", () => {
@@ -269,9 +276,10 @@ describe("integer CLI parsing", () => {
     expect(result.stderr).toContain("--id must be an integer");
   });
 
-  it("accepts a fractional number", () => {
-    const source = cli("number");
-    expect(source).toContain('cliNumber("id", flags["id"])');
-    expect(source).not.toContain('cliInteger("id", flags["id"])');
+  it("accepts a fractional number", async () => {
+    const result = await runKitCli("number.json", specWith("number"), undefined, ["things", "get", "1.5", "--dry-run", "--json"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ method: "GET", url: expect.stringMatching(/\/things\/1\.5$/) });
+    expect(idType(cli("number"))).toBe("number");
   });
 });

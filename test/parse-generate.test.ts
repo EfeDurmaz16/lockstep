@@ -5,6 +5,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces, validateValue } from "../src/generate.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 
@@ -121,7 +122,8 @@ describe("generate", () => {
     expect(files["cli.ts"]).toContain("--help");
     expect(files["cli.ts"]).toContain("Resources");
     expect(files["cli.ts"]).toContain("Examples");
-    expect(files["cli.ts"]).toContain("RESOURCE_HELP");
+    expect(readCliSpec(files["cli.ts"] ?? "")?.resources.map((resource) => resource.name)).toEqual(["users"]);
+    expect(files["CLI.md"]).toContain("### users");
     expect(files["adapter.ts"]).toContain("listUsers");
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');
@@ -401,14 +403,19 @@ paths:
     );
     const files = generateSurfaces(harbor).files;
     expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
-    expect(files["cli.ts"]).toContain("health get --json");
+    const cli = readCliSpec(files["cli.ts"] ?? "");
+    const healthExamples = cli?.commands.find((command) => command.key === "health get")?.examples ?? [];
+    expect(healthExamples[0]).toBe("health get");
+    expect(healthExamples.some((example) => example.startsWith("health get --json"))).toBe(true);
     expect(files["sdk.ts"]).toContain("  listItems(");
     expect(files["sdk.ts"]).toContain("  addItem(");
     expect(files["sdk.ts"]).not.toContain("ordersItems:");
     expect(files["mcp.ts"]).toContain('"resource": "orders"');
     expect(files["mcp.ts"]).toContain('"verb": "listItems"');
     expect(files["mcp.ts"]).toContain('"verb": "addItem"');
-    expect(files["cli.ts"]).toContain('verb === "get"');
+    // Short verbs, in CLI casing: the SDK's listItems is list-items, positional id first.
+    expect(cli?.commands.filter((command) => command.resource === "orders").map((command) => command.name)).toEqual(["list", "create", "get", "list-items", "add-item"]);
+    expect(cli?.commands.find((command) => command.key === "orders get")?.options[0]).toMatchObject({ flag: "id", positional: true, required: true });
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');
     expect(files["mcp.ts"]).toContain("isError: true");
@@ -503,7 +510,8 @@ paths:
     expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
     expect(files["AGENTS.md"]).not.toContain("LOCKSTEP_TOKEN");
     expect(files["lockstep.yaml"]).not.toContain("tokenEnv:");
-    expect(files["cli.ts"]).not.toContain("LOCKSTEP_BASE_URL  LOCKSTEP_TOKEN");
+    expect(files["cli.ts"]).not.toContain("LOCKSTEP_");
+    expect(readCliSpec(files["cli.ts"] ?? "")?.auth).toBe("none");
   });
 
   it("falls back to a dictionary for unresolved Python type names", () => {

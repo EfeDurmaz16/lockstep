@@ -6,6 +6,8 @@ import { buildSurfacePlan, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { pythonImportArgs, spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
+import { kebab } from "../src/cli-kit/model.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3",
@@ -91,8 +93,9 @@ describe("one native surface plan", () => {
 
     expect(manifest.version).toBe(1);
     expect(first["surface-manifest.json"]).toBe(second["surface-manifest.json"]);
-    expect(row.cli.resource).toBe(row.mcp.resource);
-    expect(row.cli.command).toBe(row.mcp.verb);
+    // The CLI uses the same words in CLI casing: kebab-case of the MCP resource and verb.
+    expect(row.cli.resource).toBe(kebab(row.mcp.resource));
+    expect(row.cli.command).toBe(kebab(row.mcp.verb));
     expect(row.docs).toEqual({ resource: row.semantic.ts.resource, method: row.semantic.ts.method });
     expect(first["sdk.ts"]).toContain(`export class ${row.semantic.ts.resource[0]!.toUpperCase()}${row.semantic.ts.resource.slice(1)}Resource`);
     expect(first["sdk.ts"]).toContain("readonly raw: ");
@@ -102,8 +105,7 @@ describe("one native surface plan", () => {
     expect(first["sdk.py"]).toMatch(/^class RawAPI\(_[A-Za-z]+Operations[^)]*\):$/m);
     expect(first["sdk.py"]).toMatch(/^class AsyncRawAPI\(_Async[A-Za-z]+Operations[^)]*\):$/m);
     expect(first["sdk.py"]).not.toContain("SimpleNamespace");
-    expect(first["cli.ts"]).toContain(`${JSON.stringify(row.cli.resource)}:`);
-    expect(first["cli.ts"]).toContain(JSON.stringify(row.cli.command));
+    expect(readCliSpec(first["cli.ts"] ?? "")?.commands.map((command) => command.key)).toContain(`${row.cli.resource} ${row.cli.command}`);
     expect(first["mcp.ts"]).toContain(`"verb": ${JSON.stringify(row.mcp.verb)}`);
     expect(first["README.md"]).toContain(row.docs.method);
   });
