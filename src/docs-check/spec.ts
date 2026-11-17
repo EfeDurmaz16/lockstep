@@ -1,0 +1,358 @@
+import { operationRouteRef, operationsOf, type ApiIR, type Operation, type Param, type Schema } from "../ir.js";
+import { resolveSchema } from "../schema.js";
+
+/** The spec seen from docs: routes to match, hosts that count as "this API". */
+export interface SpecIndex {
+  ir: ApiIR;
+  ops: Operation[];
+  hosts: Set<string>;
+  /** Path part of the server URL, such as `/v1`, or empty. */
+  basePath: string;
+}
+
+/** Hosts that stand in for "the API" in examples and never mean another service. */
+const STAND_IN_HOSTS = /(^|\.)(example\.(com|org|net)|localhost|127\.0\.0\.1|0\.0\.0\.0|your[-_]?(domain|api|host)[\w.-]*)$/i;
+
+export function buildSpecIndex(ir: ApiIR, extraHosts: string[] = []): SpecIndex {
+  const hosts = new Set<string>(extraHosts.map((host) => host.toLowerCase()));
+  let basePath = "";
+  try {
+    const url = new URL(ir.baseUrl);
+    hosts.add(url.host.toLowerCase());
+    basePath = url.pathname.replace(/\/+$/, "");
+  } catch {
+    /* relative or templated base URL */
+  }
+  return { ir, ops: operationsOf(ir), hosts, basePath };
+}
+
+/** Whether a URL host is this API: the spec server, a stand-in host, or a subdomain sibling of the spec host. */
+export function hostIsApi(index: SpecIndex, host: string | undefined): boolean {
+  if (!host) return true;
+  const bare = host.replace(/:\d+$/, "");
+  if (index.hosts.has(host) || index.hosts.has(bare)) return true;
+  if (STAND_IN_HOSTS.test(bare)) return true;
+  return false;
+}
+
+const DOC_PLACEHOLDER = /^(\{\{?[^}]+\}?\}|:[A-Za-z_][\w-]*|<[^>]+>|\$\{?[A-Za-z_][\w]*\}?|\[[^\]]+\]|%[A-Za-z_]+%|[A-Z][A-Z0-9_]{2,}|YOUR_[\w]+)$/;
+
+export function isDocPlaceholder(segment: string): boolean {
+  return DOC_PLACEHOLDER.test(segment);
+}
+
+function segmentsOf(path: string): string[] {
+  return path.split("/").filter(Boolean);
+}
+
+function normalizePath(path: string): string {
+  let out = path.replace(/\/{2,}/g, "/");
+  if (out.length > 1) out = out.replace(/\/+$/, "");
+  return out.startsWith("/") ? out : `/${out}`;
+}
+
+function templateRegex(segment: string): RegExp {
+  const body = segment
+    .split(/(\{[^}]+\})/)
+    .map((part) => (part.startsWith("{") ? "[^/]+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    .join("");
+  return new RegExp(`^${body}$`);
+}
+
+/** 0 when the segments do not match; higher is a more literal match. */
+function segmentScore(spec: string, doc: string): number {
+  if (spec === doc) return 3;
+  const pureTemplate = /^\{[^}]+\}$/.test(spec);
+  if (pureTemplate) return 2;
+  if (spec.includes("{")) return isDocPlaceholder(doc) ? 0 : templateRegex(spec).test(doc) ? 2 : 0;
+  return 0;
+}
+
+function pathScore(specPath: string, docPath: string): number {
+  const a = segmentsOf(specPath);
+  const b = segmentsOf(docPath);
+  if (a.length !== b.length) return 0;
+  let score = 1;
+  for (let i = 0; i < a.length; i += 1) {
+    const s = segmentScore(a[i]!, decodeSegment(b[i]!));
+    if (!s) return 0;
+    score += s;
+  }
+  return score;
+}
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+export type RouteMatch =
+  | { kind: "match"; op: Operation; path: string; pathValues: Record<string, string> }
+  | { kind: "wrong-method"; template: string; allowed: string[]; path: string }
+  | { kind: "none"; path: string; nearest?: { method: string; path: string } };
+
+function candidatesFor(index: SpecIndex, path: string): string[] {
+  const normal = normalizePath(path);
+  const out = [normal];
+  if (index.basePath && normal.startsWith(`${index.basePath}/`)) out.push(normal.slice(index.basePath.length));
+  if (index.basePath && !normal.startsWith(`${index.basePath}/`)) out.push(`${index.basePath}${normal}`);
+  return out;
+}
+
+function pathValues(template: string, path: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const a = segmentsOf(template);
+  const b = segmentsOf(path);
+  a.forEach((segment, i) => {
+    const name = /^\{([^}]+)\}$/.exec(segment)?.[1];
+    if (name && b[i] !== undefined) out[name] = decodeSegment(b[i]!);
+  });
+  return out;
+}
+
+export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const temp = row[j]!;
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = temp;
+    }
+  }
+  return row[b.length]!;
+}
+
+/** The closest name by edit distance, case and separator blind, if it is close enough to be a rename or typo. */
+export function nearestName(name: string, choices: Iterable<string>): string | undefined {
+  const fold = (value: string) => value.toLowerCase().replace(/[-_\s]/g, "");
+  const target = fold(name);
+  let best: string | undefined;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const choice of choices) {
+    if (choice === name) continue;
+    const folded = fold(choice);
+    if (folded === target) return choice;
+    const distance = levenshtein(target, folded);
+    const prefix = folded.startsWith(target) || target.startsWith(folded) || (target.length >= 2 && folded.endsWith(target)) || (folded.length >= 2 && target.endsWith(folded));
+    const score = prefix ? Math.min(distance, 2) - 0.5 : distance;
+    if (score < bestScore) {
+      bestScore = score;
+      best = choice;
+    }
+  }
+  if (!best) return undefined;
+  const limit = Math.max(2, Math.floor(Math.max(target.length, fold(best).length) * 0.4));
+  return bestScore <= limit ? best : undefined;
+}
+
+function templateShape(path: string): string {
+  return segmentsOf(path).map((segment) => (segment.startsWith("{") || isDocPlaceholder(segment) ? "{}" : segment)).join("/");
+}
+
+export function matchRoute(index: SpecIndex, method: string, rawPath: string): RouteMatch {
+  const verb = method.toLowerCase();
+  let best: { op: Operation; score: number; path: string } | undefined;
+  let bestTemplate: { template: string; score: number; path: string } | undefined;
+  for (const path of candidatesFor(index, rawPath)) {
+    for (const op of index.ops) {
+      const score = pathScore(op.path, path);
+      if (!score) continue;
+      if (!bestTemplate || score > bestTemplate.score) bestTemplate = { template: op.path, score, path };
+      if (op.method === verb && (!best || score > best.score)) best = { op, score, path };
+    }
+  }
+  if (best && (!bestTemplate || best.score >= bestTemplate.score)) {
+    return { kind: "match", op: best.op, path: best.path, pathValues: pathValues(best.op.path, best.path) };
+  }
+  if (bestTemplate) {
+    if (best && verb === "head" && best.op.method === "get") {
+      return { kind: "match", op: best.op, path: best.path, pathValues: pathValues(best.op.path, best.path) };
+    }
+    if (verb === "head") {
+      const get = index.ops.find((op) => op.method === "get" && op.path === bestTemplate!.template);
+      if (get) return { kind: "match", op: get, path: bestTemplate.path, pathValues: pathValues(get.path, bestTemplate.path) };
+    }
+    const allowed = index.ops.filter((op) => op.path === bestTemplate!.template).map((op) => op.method.toUpperCase());
+    return { kind: "wrong-method", template: bestTemplate.template, allowed, path: bestTemplate.path };
+  }
+  const shape = templateShape(normalizePath(rawPath).replace(index.basePath && normalizePath(rawPath).startsWith(`${index.basePath}/`) ? index.basePath : "", ""));
+  let nearest: { method: string; path: string } | undefined;
+  let nearestScore = Number.POSITIVE_INFINITY;
+  for (const op of index.ops) {
+    const distance = levenshtein(shape, templateShape(op.path)) + (op.method === verb ? 0 : 0.5);
+    if (distance < nearestScore) {
+      nearestScore = distance;
+      nearest = { method: op.method.toUpperCase(), path: op.path };
+    }
+  }
+  const limit = Math.max(3, Math.floor(shape.length * 0.34));
+  return { kind: "none", path: normalizePath(rawPath), nearest: nearestScore <= limit ? nearest : undefined };
+}
+
+export function opLabel(op: Operation): string {
+  return operationRouteRef(op);
+}
+
+/** An object schema seen through refs and unions: the fields any variant declares. */
+export interface ObjectView {
+  properties: Record<string, Schema>;
+  /** Required in every variant. */
+  required: string[];
+  /** False when nothing is declared, so any key is allowed. */
+  closed: boolean;
+}
+
+export function objectView(schema: Schema | undefined, schemas: Record<string, Schema>, value?: unknown, depth = 0): ObjectView | undefined {
+  if (!schema || depth > 8) return undefined;
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "object") {
+    const names = Object.keys(resolved.properties);
+    return { properties: resolved.properties, required: resolved.required, closed: names.length > 0 };
+  }
+  if (resolved.kind === "union") {
+    const disc = resolved.discriminator;
+    if (disc && value && typeof value === "object" && !Array.isArray(value)) {
+      const tag = (value as Record<string, unknown>)[disc.property];
+      const target = typeof tag === "string" ? disc.mapping[tag] : undefined;
+      if (target && schemas[target]) return objectView({ kind: "ref", name: target }, schemas, value, depth + 1);
+    }
+    const views = resolved.variants
+      .map((variant) => objectView(variant, schemas, value, depth + 1))
+      .filter((view): view is ObjectView => Boolean(view));
+    if (!views.length) return undefined;
+    const properties: Record<string, Schema> = {};
+    for (const view of views) for (const [name, field] of Object.entries(view.properties)) properties[name] ??= field;
+    const required = views[0]!.required.filter((name) => views.every((view) => view.required.includes(name)));
+    return { properties, required, closed: views.every((view) => view.closed) };
+  }
+  return undefined;
+}
+
+/** Allowed string values, or undefined when the schema admits any string. */
+export function enumValues(schema: Schema | undefined, schemas: Record<string, Schema>, depth = 0): string[] | undefined {
+  if (!schema || depth > 6) return undefined;
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "string") return resolved.enum?.length ? resolved.enum : undefined;
+  if (resolved.kind === "union") {
+    const out: string[] = [];
+    let stringVariants = 0;
+    for (const variant of resolved.variants) {
+      const kind = resolveSchema(variant, schemas).kind;
+      if (kind !== "string") continue;
+      stringVariants += 1;
+      const values = enumValues(variant, schemas, depth + 1);
+      if (!values) return undefined;
+      out.push(...values);
+    }
+    return stringVariants ? out : undefined;
+  }
+  return undefined;
+}
+
+/** Every property name anywhere under a schema, for nested docs rows whose parent is unknown. */
+export function allFieldNames(schema: Schema | undefined, schemas: Record<string, Schema>, out = new Set<string>(), seen = new Set<string>(), depth = 0): Set<string> {
+  if (!schema || depth > 10) return out;
+  if (schema.kind === "ref") {
+    if (seen.has(schema.name)) return out;
+    seen.add(schema.name);
+  }
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "object") {
+    for (const [name, field] of Object.entries(resolved.properties)) {
+      out.add(name);
+      allFieldNames(field, schemas, out, seen, depth + 1);
+    }
+  } else if (resolved.kind === "array") allFieldNames(resolved.items, schemas, out, seen, depth + 1);
+  else if (resolved.kind === "union") for (const variant of resolved.variants) allFieldNames(variant, schemas, out, seen, depth + 1);
+  return out;
+}
+
+const VALUE_PLACEHOLDER = /^(\{\{.*\}\}|<.*>|\$\{?[A-Za-z_][\w]*\}?|YOUR_[\w]+|\.\.\.|…|xxx+|string|value)$|^\[.*\]$/i;
+
+export function isValuePlaceholder(value: unknown): boolean {
+  return typeof value === "string" && VALUE_PLACEHOLDER.test(value.trim());
+}
+
+/** A sample value for a field a fix has to add. Enums and formats first; a named placeholder otherwise. */
+export function suggestValue(schema: Schema | undefined, name: string, schemas: Record<string, Schema>): unknown {
+  if (!schema) return `<${name}>`;
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "string") {
+    if (resolved.enum?.length) return resolved.enum[0];
+    if (resolved.format === "email" || /email/i.test(name)) return "user@example.com";
+    if (resolved.format === "date-time") return "2026-01-01T00:00:00Z";
+    if (resolved.format === "date") return "2026-01-01";
+    return `<${name}>`;
+  }
+  if (resolved.kind === "integer" || resolved.kind === "number") return 1;
+  if (resolved.kind === "boolean") return true;
+  if (resolved.kind === "array") return [];
+  if (resolved.kind === "object") return {};
+  if (resolved.kind === "union") {
+    const values = enumValues(resolved, schemas);
+    if (values?.length) return values[0];
+  }
+  return `<${name}>`;
+}
+
+export function paramExample(param: Param, schemas: Record<string, Schema>): string {
+  if (param.example !== undefined) return String(param.example);
+  if (param.default !== undefined) return String(param.default);
+  const value = suggestValue(param.schema, param.name, schemas);
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+export type JsonKind = "string" | "number" | "integer" | "boolean" | "array" | "object" | "null";
+
+export function jsonKind(value: unknown): JsonKind {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "number") return Number.isInteger(value) ? "integer" : "number";
+  if (typeof value === "string" || typeof value === "boolean" || typeof value === "object") return typeof value as JsonKind;
+  return "string";
+}
+
+/** The JSON kinds a schema accepts, or undefined when it accepts anything. */
+export function acceptedKinds(schema: Schema | undefined, schemas: Record<string, Schema>, depth = 0): Set<JsonKind> | undefined {
+  if (!schema || depth > 6) return undefined;
+  const resolved = resolveSchema(schema, schemas);
+  const nullable = "nullable" in resolved && resolved.nullable;
+  const out = new Set<JsonKind>(nullable ? ["null"] : []);
+  switch (resolved.kind) {
+    case "any":
+    case "ref":
+      return undefined;
+    case "string":
+      out.add("string");
+      return out;
+    case "number":
+      out.add("number");
+      out.add("integer");
+      return out;
+    case "integer":
+      out.add("integer");
+      return out;
+    case "boolean":
+      out.add("boolean");
+      return out;
+    case "array":
+      out.add("array");
+      return out;
+    case "object":
+      out.add("object");
+      return out;
+    case "union":
+      for (const variant of resolved.variants) {
+        const kinds = acceptedKinds(variant, schemas, depth + 1);
+        if (!kinds) return undefined;
+        for (const kind of kinds) out.add(kind);
+      }
+      return out;
+  }
+}

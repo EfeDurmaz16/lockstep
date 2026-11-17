@@ -1,3 +1,5 @@
+import { DOCS_CHECK_HELP } from "./docs-check/help-text.js";
+
 const PRODUCT = `lockstep <command>
 
 Two sides, one machine. Providers check their spec and shipped clients against HTTP.
@@ -18,6 +20,7 @@ Provider loop
   regenerate [old] [new]                    which generated files change
   audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
   adapt <package> [--spec file]             draft a published-SDK adapter for review
+  docs-check <docs-dir|url> [--spec f] [--sdk dir]  docs examples vs spec, SDKs and CLI
   run <openapi-or-url>                      generate into lockstep-out
 
 Integrator
@@ -73,6 +76,7 @@ Lab
 `;
 
 const COMMANDS: Record<string, string> = {
+  "docs-check": DOCS_CHECK_HELP,
   inspect: `lockstep inspect [spec]
 
 Print resources, operations, and auth from an OpenAPI file or GraphQL SDL.
