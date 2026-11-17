@@ -30,6 +30,8 @@ import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
 import { GraphqlError, readGraphqlResponse } from "./graphql.js";
+import { confidenceFor, judge, renderCause, worstFirst, type Confidence, type Difference } from "./audit-difference.js";
+import type { AuditNormalizer, NormalizationApplication, StepContext } from "./audit-normalize.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -158,6 +160,16 @@ export interface Mismatch {
   label?: string;
   clientId?: string;
   class: FindingClass;
+  /** Set when compare() ran with an audit normalizer: the first real difference, structured. */
+  difference?: Difference;
+  /** Every real value difference on this step, first one included. */
+  differences?: Difference[];
+  /** Buyer impact for the difference's kind. */
+  impact?: string;
+  /** Why this severity, from the severity table. */
+  severityReason?: string;
+  confidence?: Confidence;
+  confidenceReasons?: string[];
 }
 
 export interface ConformanceReport {
@@ -165,6 +177,8 @@ export interface ConformanceReport {
   oracle: Surface;
   observations: Observation[];
   mismatches: Mismatch[];
+  /** Every audit normalization rule application on this run. Absent without a normalizer. */
+  normalization?: NormalizationApplication[];
 }
 
 export function asRunOptions(baseUrlOrOptions: string | RunOptions): RunOptions {
@@ -1133,9 +1147,11 @@ export function compare(
   schemas: Record<string, Schema>,
   ignore: string[] = [],
   isVolatile?: (key: string) => boolean,
+  normalizer?: AuditNormalizer,
 ): ConformanceReport {
   const mismatches: Mismatch[] = [];
   const observations = [...oracle, ...others];
+  const oracleRequests = oracle.map((item) => ({ ...item.request, method: item.request?.method }));
   for (const observed of others) {
     const expected = oracle.find((item) =>
       observed.stepId && item.stepId
@@ -1143,6 +1159,21 @@ export function compare(
         : item.step === observed.step,
     );
     if (!expected) continue;
+    if (normalizer) {
+      // Audit mode: named normalization rules, structured differences, buyer severity.
+      const context = normalizer.context({
+        step: observed.step,
+        ...(observed.stepId ? { stepId: observed.stepId } : {}),
+        ...(observed.operationId ? { operationId: observed.operationId } : {}),
+        ...(observed.clientId ? { clientId: observed.clientId } : {}),
+        ...(observed.label ? { label: observed.label } : {}),
+      }, oracleRequests, oracle.indexOf(expected));
+      const deferred = new Set((expected.dispatchHeaders ?? []).map((name) => name.toLowerCase()));
+      for (const group of auditStepDifferences(expected, observed, { ...context, deferredHeaders: deferred }, normalizer)) {
+        mismatches.push(makeAuditMismatch(expected, observed, group, context));
+      }
+      continue;
+    }
     const requestCause = requestDiff(expected, observed, ignore);
     if (requestCause) {
       mismatches.push(makeMismatch(expected, observed, requestCause));
@@ -1289,6 +1320,150 @@ export function compare(
     oracle: "http",
     observations: observations.map(scrubPublicObservation),
     mismatches: mismatches.map(scrubPublicMismatch),
+    ...(normalizer ? { normalization: normalizer.applications.map((item) => scrubDiagnosticValue(item) as NormalizationApplication) } : {}),
+  };
+}
+
+interface DifferenceGroup {
+  difference: Difference;
+  related?: Difference[];
+}
+
+function firstLine(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const line = text.split("\n").map((item) => item.trim()).find(Boolean) ?? "";
+  return redactString(line.length > 200 ? `${line.slice(0, 200)}...` : line);
+}
+
+/** The audit-mode twin of compare()'s per-step flow. Same order of checks, structured output. */
+function auditStepDifferences(
+  expected: Observation,
+  observed: Observation,
+  context: StepContext,
+  normalizer: AuditNormalizer,
+): DifferenceGroup[] {
+  const wire = observed.wire?.[0];
+  const actual = wire?.url
+    ? { method: wire.method, url: wire.url, headers: wire.requestHeaders, body: wire.requestBody }
+    : observed.request;
+  const request = normalizer.request(context, expected.request, actual, wire?.url ? "wire" : "record");
+  if (request) {
+    return [{
+      difference: {
+        ...request,
+        clientOk: observed.ok,
+        ...(observed.status !== undefined ? { clientStatus: observed.status } : {}),
+      },
+    }];
+  }
+  if (clientDidNotRun(observed)) {
+    return [{ difference: { kind: "harness", path: "$", http: "ran", client: "did not run", detail: `published client did not execute: ${observed.error ?? "error"}` } }];
+  }
+  const droppedKey = (expected.dispatchHeaders ?? []).find((name) => {
+    const sent = (headers?: Record<string, string>) => Boolean(headers && Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase()));
+    return sent(expected.request?.headers) && !sent(observed.request?.headers);
+  });
+  if (droppedKey) {
+    return [{ difference: { kind: "request.header", path: `request.header.${droppedKey.toLowerCase()}`, http: "sent", client: "missing", detail: `missing dispatch header ${droppedKey}` } }];
+  }
+  const status = (http: number | string | undefined, client: number | string | undefined): DifferenceGroup => ({
+    difference: { kind: "outcome.status", path: "status", http: String(http ?? "none"), client: String(client ?? "none") },
+  });
+  const expectStatus = expected.expectStatus ?? observed.expectStatus;
+  if (expectStatus !== undefined) {
+    if (expected.status !== expectStatus) return [status(`${expected.status ?? "none"} (scenario expects ${expectStatus})`, observed.status)];
+    if (observed.status !== undefined && observed.status !== expectStatus) return [status(expected.status, observed.status)];
+    if (!observed.ok || observed.status === expectStatus) return [];
+  }
+  if (!expected.ok && !observed.ok) {
+    if (expected.status !== undefined && observed.status !== undefined && expected.status !== observed.status) {
+      return [status(expected.status, observed.status)];
+    }
+    return [];
+  }
+  if (expected.ok !== observed.ok) {
+    const detail = firstLine(expected.ok ? observed.error : expected.error);
+    return [{
+      difference: {
+        kind: expected.ok ? "outcome.client-failed" : "outcome.http-failed",
+        path: "outcome",
+        http: expected.ok ? String(expected.status ?? "ok") : String(expected.status ?? "error"),
+        client: expected.ok ? (observed.status !== undefined ? String(observed.status) : "error") : String(observed.status ?? "ok"),
+        ...(detail ? { detail } : {}),
+        clientOk: observed.ok,
+        ...(observed.status !== undefined ? { clientStatus: observed.status } : {}),
+      },
+    }];
+  }
+  if (expected.status !== undefined && observed.status !== undefined && expected.status !== observed.status) {
+    return [status(expected.status, observed.status)];
+  }
+  const header = normalizer.responseHeaders(context, expected.response?.headers, observed.response?.headers);
+  if (header) return [{ difference: header }];
+  const out: DifferenceGroup[] = [];
+  if (expected.stream && Array.isArray(expected.value) && Array.isArray(observed.value)) {
+    const streamCause = compareEvents(expected.value, observed.value);
+    if (streamCause) out.push({ difference: { kind: "stream", path: "$", http: "events", client: "events", detail: streamCause } });
+  } else {
+    // Worst first: the finding leads with its most severe difference, not the first key walked.
+    const found = worstFirst(normalizer.values(context, expected.value, observed.value));
+    if (found.length) {
+      const unwrap = envelopeUnwrapKey(expected.value, observed.value);
+      out.push(unwrap
+        ? { difference: { kind: "value.envelope", path: `$.${unwrap}`, http: "envelope", client: `HTTP.${unwrap}`, detail: describeCause(expected.value, observed.value) } }
+        : { difference: found[0]!, related: found });
+    }
+  }
+  const pagination = (detail: string): DifferenceGroup => ({ difference: { kind: "pagination", path: "$", http: "walk", client: "walk", detail } });
+  if (expected.walk && observed.walkError) {
+    out.push(pagination(`pagination: generated pager could not walk pages: ${observed.walkError}`));
+  } else if (expected.walk && !observed.walk) {
+    out.push(pagination("pagination: generated surface did not produce walk evidence"));
+  } else if (expected.walk && observed.walk) {
+    const walkCause = compareWalks(expected.walk, observed.walk);
+    if (walkCause) out.push(pagination(walkCause));
+  }
+  return out;
+}
+
+function makeAuditMismatch(expected: Observation, observed: Observation, group: DifferenceGroup, context: StepContext): Mismatch {
+  const { difference } = group;
+  const cause = redactString(renderCause(difference));
+  const values = difference.kind.startsWith("request.")
+    ? { expected: requestSummary(expected), observed: requestSummary(observed) }
+    : difference.kind === "pagination"
+      ? { expected: expected.walk?.ids, observed: observed.walk?.ids }
+      : { expected: expected.value, observed: observed.value ?? observed.error };
+  const safeExpected = redactValue(values.expected);
+  const safeObserved = redactValue(values.observed);
+  const findingClass = difference.kind === "harness" ? "harness" : classifyFindingClass(cause, safeObserved);
+  const judgement = judge(difference);
+  const confidence = confidenceFor(difference, {
+    clientRequest: observed.wire?.length ? "wire" : observed.ok ? "client-record" : "planned",
+    wroteBefore: context.wroteBefore,
+    wroteHere: context.writes,
+    harness: findingClass === "harness",
+  });
+  return {
+    step: observed.step,
+    stepId: observed.stepId,
+    operationId: observed.operationId,
+    surface: observed.surface,
+    expected: safeExpected,
+    observed: safeObserved,
+    cause,
+    severity: judgement.severity,
+    expectedStatus: expected.status,
+    observedStatus: observed.status,
+    label: observed.label,
+    clientId: observed.clientId,
+    class: findingClass,
+    difference,
+    ...(group.related && group.related.length > 1 ? { differences: group.related } : {}),
+    impact: judgement.impact,
+    severityReason: judgement.reason,
+    confidence: confidence.level,
+    confidenceReasons: confidence.reasons,
   };
 }
 
@@ -1333,7 +1508,7 @@ function scrubPublicObservation(observation: Observation): Observation {
 
 function scrubPublicMismatch(mismatch: Mismatch): Mismatch {
   const safe = scrubDiagnosticValue(mismatch) as Mismatch;
-  if (isRequestCause(mismatch.cause)) return safe;
+  if (isRequestCause(mismatch.cause) || mismatch.difference?.kind.startsWith("request.")) return safe;
   return {
     ...safe,
     expected: scrubResponseValue(mismatch.expected),

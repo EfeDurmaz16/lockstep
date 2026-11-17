@@ -222,7 +222,7 @@ Exit 1 on a blocking finding. Exit 2 when no GET returned 2xx (every probe
 a 404 or a 401), nothing was probeable, or the spec is the init placeholder.
 Uses api.spec in lockstep.yaml when the path is omitted. The spec may be a URL.
 `,
-  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]
+  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir] [--explain]
 lockstep audit --demo [--out dir]
 
 Compare published clients to live HTTP. Generated replacements stay off
@@ -231,6 +231,11 @@ Defaults to lockstep.yaml in the current directory.
 Exit 1 on findings. Exit 2 when nothing was compared: no mode: live, 0
 scenarios, no client, a client the harness could not drive, or the init
 placeholder spec (--allow-stub runs it anyway).
+
+Named normalization rules waive live-API noise (minted ids, write timestamps,
+Content-Type on bodiless requests). Every waiver is listed in normalization.md.
+--explain prints why each finding has its severity and confidence, and every
+waived difference. The same text is written to EXPLAIN.md.
 
 audit --demo runs the Harbor reference before/after on a local HTTP server
 and writes harbor-before/, harbor-after/, and harbor-demo.html.

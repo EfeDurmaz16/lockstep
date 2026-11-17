@@ -34,6 +34,7 @@ import { fidelityLines } from "./fidelity.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
 import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
+import { normalizationSummary, renderExplain } from "./audit-explain.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
@@ -188,6 +189,7 @@ const BOOLEAN_FLAGS = new Set([
   "--fetch-refs",
   "--no-sweep",
   "--require-oracle",
+  "--explain",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -1310,8 +1312,12 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatAuditHeadline(result));
     for (const finding of result.findings) {
-      process.stdout.write(`  ${finding.severity} ${finding.id} ${finding.cause}\n`);
+      const confidence = finding.confidence === "high" ? "" : ` (confidence ${finding.confidence})`;
+      process.stdout.write(`  ${finding.severity} ${finding.id} ${finding.cause}${confidence}\n`);
     }
+    const waived = normalizationSummary(result);
+    if (waived) process.stdout.write(`${waived}\n`);
+    if (argv.includes("--explain")) process.stdout.write(`\n${renderExplain(result)}`);
     process.exit(reportJudgment(judgeAudit({
       result,
       clients: (config.clients?.length ?? 0) + (result.generated ? 2 : 0),

@@ -4,6 +4,7 @@ import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
 import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
+import { createAuditNormalizer } from "./audit-normalize.js";
 
 const UNAUTHORIZED_PROBE_CREDENTIAL = "lockstep-invalid-credential";
 
@@ -192,10 +193,17 @@ export function applyDispatchDefaults(ir: ApiIR, step: Step): void {
   }
 }
 
+/** Turns on audit normalization for a live run. `check` leaves it off: it resets its
+ *  reference server between surfaces, so every value must match exactly. */
+export interface AuditNormalizeOption {
+  /** Field names whose values are never printed in cause lines. */
+  hiddenKeys?: string[];
+}
+
 export async function executeScenario(
   ir: ApiIR,
   scenario: Scenario,
-  options: RunOptions & { reset?: () => void | Promise<void> },
+  options: RunOptions & { reset?: () => void | Promise<void>; normalize?: AuditNormalizeOption },
   clients: ClientTarget[],
 ): Promise<ScenarioRun> {
   const bindings: Record<string, unknown> = {};
@@ -203,12 +211,18 @@ export async function executeScenario(
   const http: Observation[] = [];
 
   await options.reset?.();
+  // Write timestamps from HTTP and a client can be at most this run apart.
+  const startedAt = Date.now();
+  const runSpanMs: Record<string, number> = {};
+  // A path the scenario captures from a step is the id of the resource that step made.
+  const capturePaths: Record<string, string[]> = {};
   for (const step of scenario.steps) {
     const token = step.auth === false || scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
     if (!concrete) continue;
     applyDispatchDefaults(ir, concrete);
     resolved.push(concrete);
+    if (step.capture) capturePaths[concrete.id ?? concrete.name] = Object.values(step.capture);
     const observed = await runHttp(ir, [concrete], { ...options, token });
     http.push(...observed);
     const value = observed[0]?.value;
@@ -256,14 +270,24 @@ export async function executeScenario(
             error: `published Python client ${client.id} did not execute: explicit dependency provenance required`,
           }))
         : await runPython(client.path, client.className, ir, resolved, runOpts);
+    runSpanMs[client.id] = Date.now() - startedAt;
     for (const row of observed) {
       others.push({ ...row, label: client.label, clientId: client.id });
     }
   }
+  const normalizer = options.normalize
+    ? createAuditNormalizer({
+        ignore: scenario.ignore ?? [],
+        hiddenKeys: options.normalize.hiddenKeys ?? [],
+        secrets: [options.token, ...Object.values(options.credentials ?? {})],
+        runSpanMs,
+        capturePaths,
+      })
+    : undefined;
   return {
     scenarioId: scenario.id,
     scenario: scenario.name,
     steps: resolved,
-    report: compare(http, others, ir.schemas, scenario.ignore ?? []),
+    report: compare(http, others, ir.schemas, scenario.ignore ?? [], undefined, normalizer),
   };
 }
