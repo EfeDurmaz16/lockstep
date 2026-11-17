@@ -111,12 +111,21 @@ export function checkFailureClass(output: string): string {
   if (crash) return `check-${crash}`;
   if (/not run[;,]? .*(omitted|incomplete)|IR is incomplete/i.test(output)) return "check-refused-omissions";
   if (/INCONCLUSIVE/.test(output)) return "check-inconclusive";
-  const claim = /^✗ Check (\d)/m.exec(output);
+  // Older builds print "Claim N", current ones "Check N".
+  const claim = /^✗ (?:Check|Claim) (\d)/m.exec(output);
   if (claim) return `check-claim-${claim[1]}`;
   if (/^✗ Proposal/m.test(output) || /no runnable scenarios|no scenarios/i.test(output)) return "check-no-scenarios";
   if (/^✗ Generation/m.test(output)) return "check-generation";
   if (/^✗ API/m.test(output)) return "check-parse";
   return "check-error";
+}
+
+/** The first failed claim and the line or two under it, which name the cause. */
+export function checkFailureDetail(stdout: string): string | undefined {
+  const notRun = /^\s+(not run[^\n]*)/m.exec(stdout)?.[1];
+  if (notRun) return notRun.trim();
+  const block = /^✗ (?:Check|Claim) \d[^\n]*\n((?:[ \t]+[^\n]*\n?){1,2})/m.exec(stdout)?.[1];
+  return block ? block.split("\n").map((line) => line.trim()).filter(Boolean).join("; ") : undefined;
 }
 
 /** The first line worth showing a reviewer: an error message, not a stack frame. */

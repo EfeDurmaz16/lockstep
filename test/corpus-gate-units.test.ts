@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   checkFailureClass,
+  checkFailureDetail,
   omissionClass,
   parseFailureClass,
   readInspect,
@@ -71,6 +72,13 @@ describe("corpus gate: reading CLI output", () => {
     const refused = "✗ Check 1 generated SDKs match HTTP on proposed runnable scenarios\n  not run; 1 declared operation was omitted: POST /v1/oauth2/token - form body is not a named-field object\nResult: FAIL";
     expect(checkFailureClass(refused)).toBe("check-refused-omissions");
     expect(checkFailureClass("✓ Check 1 ok\n✗ Check 2 selected CLI JSON calls match the SDK\n  cli printed a different body\nResult: FAIL")).toBe("check-claim-2");
+  });
+
+  it("reads a failed claim in the older wording and keeps the finding that names the cause", () => {
+    // Real check output on the pinned JSONPlaceholder spec at d6b0082.
+    const output = "✗ Claim 1 SDK equals HTTP\n  21 findings\n  post-lifecycle / generated TypeScript / create post: authorization: expected absent, observed <observed:string>\n✓ Claim 2 CLI equals SDK\n";
+    expect(checkFailureClass(output)).toBe("check-claim-1");
+    expect(checkFailureDetail(output)).toBe("21 findings; post-lifecycle / generated TypeScript / create post: authorization: expected absent, observed <observed:string>");
   });
 
   it("counts strict type errors by code", () => {
