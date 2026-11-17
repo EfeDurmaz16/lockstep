@@ -561,7 +561,7 @@ function ctorArgs(params: MethodParam[]): { args: CtorArg[]; keywords: { token?:
 }
 
 /** Read a Python SDK folder (a wheel install, an sdist, or a checkout) into callable methods. */
-export function readPySurface(root: string): PySurfaceRead {
+export function readPySurface(root: string, options: { exportName?: string } = {}): PySurfaceRead {
   const extraction = extractRoutes(root, { languages: ["python"] });
   const files = sourceFiles(root, ["python"]);
   const absolute = resolve(root);
@@ -750,14 +750,15 @@ export function readPySurface(root: string): PySurfaceRead {
   };
   let bestClass: { cls: PyClass; methods: SdkMethod[]; rank: number[] } | undefined;
   for (const cls of read.classes) {
-    if (instantiated.has(keyOf(cls)) || cls.nested || !cls.init) continue;
+    // --ctor names the client class; nothing else is considered then.
+    if (options.exportName ? cls.name !== options.exportName : instantiated.has(keyOf(cls)) || cls.nested || !cls.init) continue;
     const methods = methodsOf(cls, "", new Set()).filter((method) => !method.isStatic);
     const score = rank(cls, methods);
     if (!bestClass || better(score, bestClass.rank)) bestClass = { cls, methods, rank: score };
   }
   const tokenAttr = read.moduleAttrs.find((name) => /^(api_key|token|access_token|key)$/.test(name));
   const baseUrlAttr = read.moduleAttrs.find((name) => /^(api_url|base_url|api_base|host|endpoint)$/.test(name));
-  if (routed(moduleMethods) > (bestClass ? routed(bestClass.methods) : 0)) {
+  if (!options.exportName && routed(moduleMethods) > (bestClass ? routed(bestClass.methods) : 0)) {
     const where = moduleOf(root, undefined);
     if (!baseUrlAttr) notes.push("No module-level base URL setting was found; the adapter cannot point this SDK at the audited server.");
     return {
@@ -769,7 +770,7 @@ export function readPySurface(root: string): PySurfaceRead {
     };
   }
   if (!bestClass) {
-    notes.push("No client class with an __init__ was found in the source.");
+    notes.push(options.exportName ? `No class named ${options.exportName} was found.` : "No client class with an __init__ was found in the source.");
     return { methods: [], entry: { kind: "module" }, extraction, ...moduleOf(root, undefined), notes };
   }
   const where = moduleOf(root, bestClass.cls.file);

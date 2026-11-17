@@ -285,7 +285,7 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
     if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
     dir = found;
   }
-  const read = readPySurface(dir);
+  const read = readPySurface(dir, options.exportName ? { exportName: options.exportName } : {});
   return {
     surface: {
       language: "py",

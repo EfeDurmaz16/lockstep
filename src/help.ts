@@ -224,10 +224,15 @@ method sends the operation's verb and path and its resource words agree; a name
 match is a low fallback, used only for a method whose route could not be read.
 Coverage lists spec operations no method sends (with the method that drifted,
 when one fits by name) and routes the SDK sends that the spec does not declare.
-Writes adapters/<pkg>_<lang>.ts|py, .lockstep/registry.json (audit reads it),
-.lockstep/adapt/<id>.md|json, and the clients entry in lockstep.yaml.
+Writes adapters/<pkg>_<lang>.ts|py, .lockstep/registry.json (audit and trust
+read it), .lockstep/adapt/<id>.md|json, and the clients entry in lockstep.yaml.
+pkg@1.2.3 (pypi:pkg==1.2.3) pins a version. --restore reinstalls the recorded
+versions into the git-ignored .lockstep/sdks/ without remapping (run it in CI
+before audit). --sandbox dir installs there; a folder lockstep did not write is
+refused, never wiped. --ctor Class picks the client class.
 --exports keeps the v1 name matcher for a package with no readable source.
-Exit 0 when an SDK was mapped, 2 when none could be read. See docs/adapt.md.
+Exit 0 when every SDK was mapped, 1 when one failed or could not be read well
+enough to call anything missing, 2 when none could be mapped. See docs/adapt.md.
 `,
   routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
 

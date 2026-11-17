@@ -1101,6 +1101,10 @@ async function main(): Promise<void> {
     // v2 maps by the routes the SDK sends. --exports has no source to read, so it keeps the
     // v1 name matcher, whose rows say so.
     if (!arg("--exports", argv)) {
+      if (arg("--import", argv)) {
+        process.stderr.write("--import is a v1 flag that only works with --exports. adapt imports the package's own entry; pass --ctor <Class> to choose the client class.\n");
+        process.exit(2);
+      }
       const fromDir = arg("--from-dir", argv);
       const outFlag = arg("--out", argv);
       const registryFlag = arg("--registry", argv);
