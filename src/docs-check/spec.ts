@@ -283,6 +283,53 @@ export function matchRoute(index: SpecIndex, method: string, rawPath: string): R
   return { kind: "none", path: normalizePath(rawPath), nearest: nearestScore <= limit ? nearest : undefined };
 }
 
+/** Formats a plain lowercase word can never satisfy. */
+const ID_FORMATS = /^(uuid|guid|date|date-time|email|uri|url|ulid|int32|int64|hostname|ipv4|ipv6|byte)$/i;
+
+export interface SwallowedSegment {
+  /** The path parameter that matched, `email_id`. */
+  name: string;
+  /** The docs word it matched, `sending`. */
+  value: string;
+  template: string;
+  why: "sibling-literal" | "format";
+}
+
+/**
+ * A plain word sitting where the spec has a path parameter, when that is more
+ * likely a route the spec lacks than an id: `POST /emails/sending` matched to
+ * `/emails/{email_id}` while `/emails/batch` sits beside it, or `/segments/metrics`
+ * where `{id}` is a uuid. Without this the route matches silently, or reads as
+ * wrong-method when the swallowing template has other verbs.
+ */
+export function swallowedSegment(index: SpecIndex, template: string, path: string): SwallowedSegment | undefined {
+  const spec = segmentsOf(template);
+  const doc = segmentsOf(path);
+  for (let i = 0; i < spec.length; i += 1) {
+    const name = /^\{([^}]+)\}$/.exec(spec[i]!)?.[1];
+    const value = doc[i] === undefined ? undefined : decodeSegment(doc[i]!);
+    if (!name || !value || !/^[a-z][a-z_-]{2,}$/.test(value)) continue;
+    const prefix = spec.slice(0, i).join("/");
+    const sibling = index.ops.some((op) => {
+      const other = segmentsOf(op.path);
+      return other.length > i && other.slice(0, i).join("/") === prefix && !other[i]!.includes("{") && other[i] !== value;
+    });
+    if (sibling) return { name, value, template, why: "sibling-literal" };
+    const param = index.ops.filter((op) => op.path === template).flatMap((op) => op.pathParams).find((item) => item.name === name);
+    const resolved = param ? resolveSchema(param.schema, index.ir.schemas) : undefined;
+    const formatFails = resolved && ((resolved.kind === "string" && resolved.format && ID_FORMATS.test(resolved.format)) || resolved.kind === "integer" || resolved.kind === "number");
+    if (formatFails) return { name, value, template, why: "format" };
+  }
+  return undefined;
+}
+
+/** The message for a swallowed segment, shared by code blocks and prose. */
+export function swallowedMessage(method: string, path: string, swallowed: SwallowedSegment): string {
+  const parent = swallowed.template.split("/").slice(0, swallowed.template.split("/").findIndex((segment) => segment === `{${swallowed.name}}`)).join("/") || "/";
+  const why = swallowed.why === "sibling-literal" ? `but ${parent} has literal routes beside it` : `but {${swallowed.name}} has a format a plain word cannot meet`;
+  return `${method} ${path} is not in the spec; ${swallowed.value} fills {${swallowed.name}} of ${swallowed.template}, ${why}, so the docs likely name a route the spec lacks`;
+}
+
 export function opLabel(op: Operation): string {
   return operationRouteRef(op);
 }

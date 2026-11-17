@@ -8,6 +8,8 @@ import {
   isValuePlaceholder,
   jsonKind,
   matchRoute,
+  swallowedMessage,
+  swallowedSegment,
   nearestName,
   objectView,
   opLabel,
@@ -211,6 +213,18 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
       offset: urlSpan?.start,
       line: call.line,
       edits: edits.length ? edits : undefined,
+    });
+    return { issues };
+  }
+  const swallowed = route.kind === "match" ? swallowedSegment(index, route.op.path, route.path) : swallowedSegment(index, route.template, route.path);
+  if (swallowed) {
+    issues.push({
+      kind: "unknown-endpoint",
+      severity: "warning",
+      message: swallowedMessage(call.method, call.path, swallowed),
+      found: `${call.method} ${call.path}`,
+      offset: urlSpan?.start,
+      line: call.line,
     });
     return { issues };
   }

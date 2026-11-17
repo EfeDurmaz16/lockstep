@@ -281,3 +281,48 @@ describe("spec servers that are templated or missing", () => {
     expect([docsCheckExitCode(report), docsCheckExitCode(report, true)]).toEqual([0, 2]);
   });
 });
+
+const MAIL = `
+openapi: 3.1.0
+info: { title: Mail, version: 1.0.0 }
+servers: [{ url: https://api.mail.test }]
+paths:
+  /emails:
+    post: { operationId: sendEmail, responses: { '200': { description: OK } } }
+  /emails/batch:
+    post: { operationId: sendBatch, responses: { '200': { description: OK } } }
+  /emails/{email_id}:
+    parameters: [{ name: email_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getEmail, responses: { '200': { description: OK } } }
+    patch: { operationId: updateEmail, responses: { '200': { description: OK } } }
+  /segments/{id}:
+    get:
+      operationId: getSegment
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK } }
+`;
+
+describe("a path parameter that swallows a route the spec lacks", () => {
+  const mail = buildSpecIndex(parseOpenApi("mail.yaml", MAIL));
+  const mailCheck = (code: string) => {
+    const [call] = parseCurlCalls(code);
+    return checkHttpCall(mail, call!, code).issues.map((issue) => [issue.kind, issue.severity, issue.message]);
+  };
+
+  it("warns unknown-endpoint, not wrong-method, when a word fills an id beside sibling literal routes", () => {
+    expect(mailCheck("curl -X POST https://api.mail.test/emails/sending")).toEqual([
+      ["unknown-endpoint", "warning", "POST /emails/sending is not in the spec; sending fills {email_id} of /emails/{email_id}, but /emails has literal routes beside it, so the docs likely name a route the spec lacks"],
+    ]);
+    expect(mailCheck("curl https://api.mail.test/emails/4ef9a417-02e9")).toEqual([]);
+  });
+
+  it("warns when the word fails the parameter's format", () => {
+    expect(mailCheck("curl https://api.mail.test/segments/metrics").map(([kind, severity]) => [kind, severity])).toEqual([["unknown-endpoint", "warning"]]);
+    expect(mailCheck("curl https://api.mail.test/segments/78261eea-8f8b-4381-83c6-79fa7120f1cf")).toEqual([]);
+  });
+
+  it("reports the same for an endpoint named in prose", async () => {
+    const report = await runDocsCheck({ source: "docs", pages: [{ file: "p.md", format: "markdown", text: "Legacy clients call POST /emails/sending instead." }], spec: { path: "mail.yaml", ir: parseOpenApi("mail.yaml", MAIL), text: MAIL } });
+    expect(report.prose.map((finding) => [finding.kind, finding.severity])).toEqual([["unknown-endpoint", "warning"]]);
+  });
+});

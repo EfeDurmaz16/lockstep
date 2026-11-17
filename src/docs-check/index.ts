@@ -7,7 +7,7 @@ import { extractPage } from "./extract.js";
 import { pythonHttpCalls } from "./py-parse.js";
 import { checkPythonSdkCalls, readPythonScript, type PySdkIndex } from "./py-sdk.js";
 import { parseCliInvocations, parseCurlCalls, parseHttpBlock, type HttpCall } from "./shell.js";
-import { allFieldNames, buildSpecIndex, hostIsApi, markDeclaredOpenObjects, matchRoute, nearestName, objectView, opLabel, specServers, type SpecIndex } from "./spec.js";
+import { allFieldNames, buildSpecIndex, hostIsApi, markDeclaredOpenObjects, matchRoute, nearestName, objectView, opLabel, specServers, swallowedMessage, swallowedSegment, type SpecIndex } from "./spec.js";
 import { crawlDocs, readLocalDocs, type CrawlOptions } from "./source.js";
 import { checkScriptExamples, type TsSdk } from "./ts-check.js";
 import type {
@@ -315,6 +315,11 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
         if (seen.has(key)) continue;
         seen.add(key);
         const route = matchRoute(index, mention.method, path);
+        const swallowed = route.kind === "none" ? undefined : swallowedSegment(index, route.kind === "match" ? route.op.path : route.template, route.path);
+        if (swallowed) {
+          prose.push({ kind: "unknown-endpoint", severity: "warning", file: mention.file, line: mention.line, language: "prose", message: swallowedMessage(mention.method, path, swallowed), found: key });
+          continue;
+        }
         if (route.kind === "match") {
           if (mention.source !== "prose") context.ops.push(route.op);
           continue;
