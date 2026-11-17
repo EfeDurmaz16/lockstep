@@ -48,7 +48,7 @@ export function renderMarkdown(report: FleetReport): string {
   lines.push("| --- | --- | ---: | ---: | --- | ---: | --- | --- |");
   for (const surface of report.surfaces) {
     lines.push(
-      `| ${mdCell(surface.label)} | ${surface.kind}${surface.languages.length ? ` (${surface.languages.join(", ")})` : ""} | ${surface.operations} | ${coverage(surface, report)} | ${mdCell(releaseText(surface))} | ${surface.releaseLagDays !== undefined ? `${surface.releaseLagDays} d` : ""} | ${dateOnly(surface.lastCommit)} | ${surface.confidence ? `${surface.confidence.level} (${surface.confidence.extracted} read, ${surface.confidence.unparsed} unread)` : ""} |`,
+      `| ${mdCell(surface.label)} | ${surface.kind}${surface.languages.length ? ` (${surface.languages.join(", ")})` : ""} | ${surface.operations} | ${coverage(surface, report)} | ${mdCell(releaseText(surface))} | ${surface.releaseLagDays !== undefined ? `${surface.releaseLagDays} d` : ""} | ${dateOnly(surface.lastCommit)} | ${surface.judged ? "" : "**not judged**: "}${surface.confidence ? `${surface.confidence.level} (${surface.confidence.extracted} read, ${surface.confidence.unparsed} unread${surface.confidence.methodRatio !== undefined ? `, ${Math.round(surface.confidence.methodRatio * 100)}% of public methods reached` : ""})` : surface.judged ? "" : mdCell(surface.notJudged ?? "")} |`,
     );
   }
   lines.push("");
@@ -164,7 +164,7 @@ export function renderHtml(report: FleetReport): string {
     .map((surface) => {
       const lag = surface.releaseLagDays !== undefined ? `${surface.releaseLagDays} d` : "";
       const unreleased = surface.unreleasedDays && surface.unreleasedDays > 30 ? `<div class="sub">${surface.unreleasedDays} d of unreleased commits</div>` : "";
-      return `<tr><td><b>${esc(surface.label)}</b><div class="sub">${esc(surface.kind)}${surface.languages.length ? `, ${esc(surface.languages.join(", "))}` : ""}</div></td><td class="n">${surface.operations}<div class="sub">${coverage(surface, report)} of all</div></td><td>${esc(releaseText(surface))}${unreleased}</td><td class="n when">${lag}</td><td class="when">${dateOnly(surface.lastCommit)}</td><td>${surface.confidence ? `${esc(surface.confidence.level)}<div class="sub">${surface.confidence.extracted} read, ${surface.confidence.unparsed} unread</div>` : ""}</td></tr>`;
+      return `<tr><td><b>${esc(surface.label)}</b><div class="sub">${esc(surface.kind)}${surface.languages.length ? `, ${esc(surface.languages.join(", "))}` : ""}</div></td><td class="n">${surface.operations}<div class="sub">${coverage(surface, report)} of all</div></td><td>${esc(releaseText(surface))}${unreleased}</td><td class="n when">${lag}</td><td class="when">${dateOnly(surface.lastCommit)}</td><td>${surface.judged ? "" : `<b>not judged</b><div class="sub">${esc(surface.notJudged ?? "")}</div>`}${surface.confidence ? `${esc(surface.confidence.level)}<div class="sub">${surface.confidence.extracted} read, ${surface.confidence.unparsed} unread${surface.confidence.methodRatio !== undefined ? `, ${Math.round(surface.confidence.methodRatio * 100)}% of public methods reached` : ""}</div>` : ""}</td></tr>`;
     })
     .join("");
   let lastGroup = "";

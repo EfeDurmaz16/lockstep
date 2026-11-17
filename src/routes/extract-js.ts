@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { asVerb, holeFromChain } from "./normalize.js";
-import type { Candidate, FileExtraction, ParamEvidence, RouteLanguage } from "./types.js";
+import type { Candidate, FileExtraction, MethodDecl, ParamEvidence, RouteLanguage } from "./types.js";
 
 /** Property names of interfaces and object type aliases, collected across every file of one SDK. */
 export type TypeIndex = Map<string, string[]>;
@@ -193,7 +193,12 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
       const init = initializerOf(node);
       return init ? pathOf(init, depth + 1) : undefined;
     }
-    if (ts.isConditionalExpression(node)) return pathOf(node.whenFalse, depth + 1) ?? pathOf(node.whenTrue, depth + 1);
+    // Inside a larger template a conditional is a value, not a route choice: read it only when both branches agree.
+    if (ts.isConditionalExpression(node)) {
+      const yes = pathOf(node.whenTrue, depth + 1);
+      const no = pathOf(node.whenFalse, depth + 1);
+      return yes !== undefined && yes === no ? yes : undefined;
+    }
     if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) return pathOf(node.expression, depth + 1);
     if (ts.isAwaitExpression(node)) return pathOf(node.expression, depth + 1);
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -228,6 +233,27 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
       }
     }
     return undefined;
+  };
+
+  /**
+   * Every path a conditional can produce, one per branch: `kind === "a" ? "/alpha" : "/beta"` is
+   * two routes, not the last one. undefined when any branch cannot be read, so the call is reported
+   * as unparsed instead of half-read.
+   */
+  const pathsOf = (node: ts.Expression, depth = 0): string[] | undefined => {
+    let current = node;
+    while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isNonNullExpression(current) || ts.isAwaitExpression(current)) current = current.expression;
+    if (depth < 4 && ts.isIdentifier(current)) {
+      const init = initializerOf(current);
+      if (init) return pathsOf(init, depth + 1);
+    }
+    if (depth < 4 && ts.isConditionalExpression(current)) {
+      const yes = pathsOf(current.whenTrue, depth + 1);
+      const no = pathsOf(current.whenFalse, depth + 1);
+      return yes && no ? [...new Set([...yes, ...no])] : undefined;
+    }
+    const single = pathOf(current, depth);
+    return single === undefined ? undefined : [single];
   };
 
   const enclosingName = (node: ts.Node): string => {
@@ -360,12 +386,17 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
       } else if (ts.isIdentifier(expression)) callee = expression.text;
       if (callee && args.length > 0) {
         let verbLiteral: string | undefined;
+        let verbLoose = false;
         for (const argument of args) {
-          if (ts.isStringLiteralLike(argument) && asVerb(argument.text) && argument.text === argument.text.toUpperCase()) verbLiteral = argument.text;
+          if (ts.isStringLiteralLike(argument) && asVerb(argument.text)) {
+            verbLiteral = argument.text;
+            verbLoose = argument.text !== argument.text.toUpperCase();
+          }
           if (ts.isObjectLiteralExpression(argument)) {
             for (const property of argument.properties) {
               if (ts.isPropertyAssignment(property) && property.name.getText(source).replace(/['"]/g, "") === "method" && ts.isStringLiteralLike(property.initializer) && asVerb(property.initializer.text)) {
                 verbLiteral = property.initializer.text;
+                verbLoose = false;
               }
             }
           }
@@ -374,6 +405,7 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
         // url: or path: property (axios({ url, method })) is read the same way.
         let pathArgument: ts.Expression | undefined;
         let rawPath: string | undefined;
+        let altPaths: string[] = [];
         for (const argument of args) {
           if (ts.isStringLiteralLike(argument) && asVerb(argument.text) && argument.text === verbLiteral) continue;
           let target: ts.Expression = argument;
@@ -382,9 +414,9 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
             if (!urlProperty) continue;
             target = urlProperty.initializer;
           }
-          const resolved = pathOf(target);
+          const resolved = pathsOf(target);
           if (resolved !== undefined) {
-            rawPath = resolved;
+            [rawPath, ...altPaths] = resolved;
             pathArgument = argument;
             break;
           }
@@ -401,6 +433,7 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
           }
         }
         const first0 = verbLiteral && ts.isStringLiteralLike(first) && first.text === verbLiteral ? args[1] ?? first : first;
+        const handlerArg = args.slice(1).some((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
         candidates.push({
           file,
           line: lineOf(node),
@@ -409,7 +442,10 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
           ...(receiver ? { receiver } : {}),
           method: enclosingName(node),
           ...(verbLiteral ? { verbLiteral } : {}),
+          ...(verbLoose ? { verbLoose: true } : {}),
+          ...(verbLiteral && args.every((argument) => ts.isStringLiteralLike(argument) && asVerb(argument.text)) ? { verbOnly: true } : {}),
           ...(rawPath !== undefined ? { rawPath } : {}),
+          ...(altPaths.length ? { altPaths } : {}),
           ...(firstIsParam ? { pathFromParam: true } : {}),
           pathArgText: first0.getText(source),
           query: params.query,
@@ -418,11 +454,62 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
           paramsEvidence: params.evidence,
           paramsOpen: params.open,
           ...(params.encoding ? { encoding: params.encoding } : {}),
+          ...(handlerArg ? { handlerArg: true } : {}),
         });
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { candidates, errors: [] };
+  return { candidates, errors: [], methods: publicMethods(source, file, language, enclosingName, lineOf) };
+}
+
+/** Methods a user of the SDK can call: public class methods, exported functions, prototype methods. */
+function publicMethods(
+  source: ts.SourceFile,
+  file: string,
+  language: RouteLanguage,
+  nameOf: (node: ts.Node) => string,
+  lineOf: (node: ts.Node) => number,
+): MethodDecl[] {
+  const out: MethodDecl[] = [];
+  const describe = (body: ts.Node, at: ts.Node): void => {
+    const selfCalls = new Set<string>();
+    let hasCall = false;
+    const walk = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) || ts.isNewExpression(node) || ts.isTaggedTemplateExpression(node)) {
+        hasCall = true;
+        const callee = ts.isTaggedTemplateExpression(node) ? node.tag : node.expression;
+        if (ts.isIdentifier(callee)) selfCalls.add(callee.text);
+        else if (ts.isPropertyAccessExpression(callee) && (callee.expression.kind === ts.SyntaxKind.ThisKeyword || ts.isIdentifier(callee.expression))) selfCalls.add(callee.name.text);
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(body);
+    out.push({ file, line: lineOf(at), method: nameOf(body), selfCalls: [...selfCalls], hasCall, language });
+  };
+  const hidden = (node: ts.Node): boolean =>
+    (ts.canHaveModifiers(node) ? ts.getModifiers(node) ?? [] : []).some((modifier) => modifier.kind === ts.SyntaxKind.PrivateKeyword || modifier.kind === ts.SyntaxKind.ProtectedKeyword);
+  const visit = (node: ts.Node): void => {
+    if (ts.isMethodDeclaration(node) && node.body && ts.isClassLike(node.parent)) {
+      const name = node.name.getText(source);
+      if (!ts.isPrivateIdentifier(node.name) && !name.startsWith("_") && !hidden(node)) describe(node.body, node);
+    } else if (ts.isPropertyDeclaration(node) && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer)) && ts.isClassLike(node.parent)) {
+      const name = node.name.getText(source);
+      if (!ts.isPrivateIdentifier(node.name) && !name.startsWith("_") && !hidden(node)) describe(node.initializer.body, node);
+    } else if (ts.isFunctionDeclaration(node) && node.body && node.name && node.parent === source) {
+      const exported = (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+      if (exported && !node.name.text.startsWith("_")) describe(node.body, node);
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      (ts.isFunctionExpression(node.right) || ts.isArrowFunction(node.right)) &&
+      /^(?:[A-Za-z_$][\w$]*\.prototype\.|(?:module\.)?exports\.)[A-Za-z$][\w$]*$/.test(node.left.getText(source))
+    ) {
+      describe(node.right.body, node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return out;
 }

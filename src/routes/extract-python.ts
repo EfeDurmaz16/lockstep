@@ -11,6 +11,7 @@ VERBS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"}
 NOISE = {"str", "int", "quote", "quote_plus", "urlencode", "format", "self", "cls"}
 QUERY_KW = {"params", "query", "query_params", "qs"}
 BODY_KW = {"data", "json", "body", "payload", "form", "files"}
+VERB_KW = {"method", "verb", "http_method", "http_verb"}
 
 def hole(node):
     if isinstance(node, ast.Call):
@@ -108,8 +109,24 @@ def path_of(node, fn, line, depth=0):
         template = path_of(node.func.value, fn, line, depth + 1)
         return fmt_braces(template, node) if template is not None else None
     if isinstance(node, ast.IfExp):
-        return path_of(node.orelse, fn, line, depth + 1) or path_of(node.body, fn, line, depth + 1)
+        # Inside a larger template a conditional is a value: read it only when both branches agree.
+        a, b = path_of(node.body, fn, line, depth + 1), path_of(node.orelse, fn, line, depth + 1)
+        return a if a is not None and a == b else None
     return None
+
+def paths_of(node, fn, line, depth=0):
+    """Every path a conditional can produce, one per branch; None when any branch is unreadable."""
+    if depth < 4 and isinstance(node, ast.Name) and fn is not None:
+        value = assigned(fn, node.id, line)
+        if value is not None:
+            return paths_of(value, fn, line, depth + 1)
+    if depth < 4 and isinstance(node, ast.IfExp):
+        a, b = paths_of(node.body, fn, line, depth + 1), paths_of(node.orelse, fn, line, depth + 1)
+        if a is None or b is None:
+            return None
+        return list(dict.fromkeys(a + b))
+    p = path_of(node, fn, line, depth)
+    return None if p is None else [p]
 
 def strip_holes(text):
     out, depth = "", 0
@@ -199,36 +216,40 @@ def scan(path, rel):
             if not isinstance(call, ast.Call) or id(call) in seen:
                 continue
             seen.add(id(call))
-            if isinstance(call.func, ast.Attribute):
-                callee = call.func.attr
-                receiver = hole(call.func.value) if not isinstance(call.func.value, ast.Call) else None
-            elif isinstance(call.func, ast.Name):
-                callee, receiver = call.func.id, None
+            func = call.func
+            # request.Request[Email](path=..., verb="get"): a generic class subscripted before the call.
+            if isinstance(func, ast.Subscript):
+                func = func.value
+            if isinstance(func, ast.Attribute):
+                callee = func.attr
+                receiver = hole(func.value) if not isinstance(func.value, ast.Call) else None
+            elif isinstance(func, ast.Name):
+                callee, receiver = func.id, None
             else:
                 continue
             values = list(call.args) + [k.value for k in call.keywords]
             if not values:
                 continue
-            verb = None
-            for value in values:
-                if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value in VERBS:
-                    verb = value.value
+            verb, loose = None, False
+            for value in call.args:
+                if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.upper() in VERBS:
+                    verb, loose = value.value.upper(), value.value not in VERBS
             for k in call.keywords:
-                if k.arg == "method" and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and k.value.value.upper() in VERBS:
-                    verb = k.value.value.upper()
-            raw, path_node = None, None
+                if k.arg in VERB_KW and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and k.value.value.upper() in VERBS:
+                    verb, loose = k.value.value.upper(), False
+            raw, path_node, alts = None, None, []
             for value in values:
                 if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.upper() in VERBS:
                     continue
                 if isinstance(value, (ast.Dict, ast.List, ast.Tuple)):
                     continue
-                p = path_of(value, fn, call.lineno)
-                if p is not None:
-                    raw, path_node = p, value
+                ps = paths_of(value, fn, call.lineno)
+                if ps:
+                    raw, alts, path_node = ps[0], ps[1:], value
                     break
             params = set(a.arg for a in (fn.args.args + fn.args.kwonlyargs)) if fn is not None else set()
             first = values[0]
-            if verb and isinstance(first, ast.Constant) and first.value == verb and len(values) > 1:
+            if verb and isinstance(first, ast.Constant) and isinstance(first.value, str) and first.value.upper() == verb and len(values) > 1:
                 first = values[1]
             from_param = raw is None and isinstance(first, ast.Name) and first.id in params and (fn is None or assigned(fn, first.id, call.lineno) is None)
             query, body, payload, evidence, open_ = [], [], [], "literal", False
@@ -246,7 +267,7 @@ def scan(path, rel):
                         continue
                     take(arg, payload)
                 for k in call.keywords:
-                    if k.value is path_node or k.arg in ("method", "headers", "timeout", "url", "path", "auth", "verify", "stream"):
+                    if k.value is path_node or k.arg in VERB_KW or k.arg in ("headers", "timeout", "url", "path", "auth", "verify", "stream"):
                         continue
                     if isinstance(k.value, ast.Constant) and k.value.value is None:
                         continue
@@ -258,7 +279,10 @@ def scan(path, rel):
                     "paramsEvidence": evidence, "paramsOpen": open_}
             if receiver: item["receiver"] = receiver
             if verb: item["verbLiteral"] = verb
+            if verb and loose: item["verbLoose"] = True
+            if verb and all(isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value.upper() in VERBS for v in values): item["verbOnly"] = True
             if raw is not None: item["rawPath"] = raw
+            if alts: item["altPaths"] = alts
             if from_param: item["pathFromParam"] = True
             if any(k.arg in ("data", "form") for k in call.keywords): item["encoding"] = "form"
             if any(k.arg == "json" for k in call.keywords): item["encoding"] = "json"
@@ -272,15 +296,51 @@ def scan(path, rel):
     for fn in fns:
         visit_calls(fn, fn)
     visit_calls(tree, None)
+    return out, public_methods(tree, rel, owners)
+
+HIDDEN_DECORATORS = {"property", "setter", "getter", "deleter", "overload", "abstractmethod", "cached_property"}
+
+def public_methods(tree, rel, owners):
+    """Public functions at module level and public methods of top-level and nested classes."""
+    out = []
+    def decorated_away(fn):
+        for d in fn.decorator_list:
+            name = d.attr if isinstance(d, ast.Attribute) else getattr(d, "id", None)
+            if name in HIDDEN_DECORATORS:
+                return True
+        return False
+    def describe(fn, owner):
+        self_calls, has_call = set(), False
+        raised = set(id(n.exc) for n in ast.walk(fn) if isinstance(n, ast.Raise) and n.exc is not None)
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Call) and id(node) not in raised:
+                has_call = True
+                f = node.func
+                if isinstance(f, ast.Name):
+                    self_calls.add(f.id)
+                elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in ("self", "cls"):
+                    self_calls.add(f.attr)
+        out.append({"file": rel, "line": fn.lineno, "method": (owner + "." + fn.name) if owner else fn.name,
+                    "selfCalls": sorted(self_calls), "hasCall": has_call, "language": "python"})
+    def walk(body, owner):
+        for item in body:
+            if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if not item.name.startswith("_") and not decorated_away(item):
+                    describe(item, owner)
+            elif isinstance(item, ast.ClassDef) and not item.name.startswith("_"):
+                walk(item.body, item.name)
+    walk(tree.body, None)
     return out
 
-result = {"candidates": [], "errors": []}
+result = {"candidates": [], "errors": [], "methods": []}
 for line in sys.stdin.read().splitlines():
     if not line.strip():
         continue
     path, rel = line.split("\t")
     try:
-        result["candidates"].extend(scan(path, rel))
+        found, methods = scan(path, rel)
+        result["candidates"].extend(found)
+        result["methods"].extend(methods)
     except Exception as error:  # SyntaxError on Python 2 sources, decoding problems
         result["errors"].append({"file": rel, "line": getattr(error, "lineno", 1) or 1, "callee": "", "method": "",
                                  "reason": "parse-error", "snippet": str(error)[:160], "language": "python"})
@@ -302,5 +362,5 @@ export function extractPythonFiles(files: { path: string; rel: string }[]): File
   });
   if (run.error || run.status !== 0) return undefined;
   const parsed = JSON.parse(run.stdout) as FileExtraction;
-  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors };
+  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] };
 }

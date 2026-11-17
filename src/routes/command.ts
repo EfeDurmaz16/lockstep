@@ -71,8 +71,16 @@ export function formatRoutesText(extraction: RouteExtraction): string {
   const percent = Math.round(extraction.confidence.ratio * 100);
   lines.push(`${extraction.label} (${extraction.languages.join(", ") || "no supported language"}), ${extraction.filesScanned} file(s) read`);
   lines.push(
-    `${extraction.callSites.length} call site(s), ${extraction.operations.length} operation(s), ${extraction.unparsed.length} unparsed. Extraction confidence: ${extraction.confidence.level}${extraction.confidence.extracted + extraction.confidence.unparsed > 0 ? ` (${percent}%)` : ""}.`,
+    `${extraction.callSites.length} call site(s), ${extraction.operations.length} operation(s), ${extraction.unparsed.length} unparsed. Extraction confidence: ${extraction.confidence.level}${extraction.confidence.extracted + extraction.confidence.unparsed > 0 ? ` (${percent}%)` : ""}. ${extraction.confidence.basis}`,
   );
+  const coverage = extraction.coverage;
+  if (coverage.publicMethods > 0) {
+    lines.push(`${coverage.reached} of ${coverage.publicMethods} public method(s) reach a call site or an unparsed site (${Math.round(coverage.ratio * 100)}%).`);
+  }
+  if (coverage.silentFiles.length) {
+    const shown = coverage.silentFiles.slice(0, 8).join(", ");
+    lines.push(`${coverage.silentFiles.length} file(s) declare public methods but hold no call site: ${shown}${coverage.silentFiles.length > 8 ? `, and ${coverage.silentFiles.length - 8} more` : ""}.`);
+  }
   if (extraction.callSites.length) {
     const pathWidth = Math.min(48, Math.max(...extraction.callSites.map((site) => site.path.length)));
     const methodWidth = Math.min(40, Math.max(...extraction.callSites.map((site) => site.method.length)));
@@ -220,10 +228,11 @@ export function formatFleetText(report: FleetReport): string {
   lines.push(`${report.summary.operations} operations, ${report.summary.inEverySurface} in every surface. Reference: ${report.reference}.`);
   lines.push("");
   const width = Math.max(...report.surfaces.map((surface) => surface.label.length), 7);
-  lines.push(`${pad("SURFACE", width + 2)}${pad("OPS", 6)}${pad("RELEASE", 44)}${pad("LAG", 8)}LAST COMMIT`);
+  lines.push(`${pad("SURFACE", width + 2)}${pad("OPS", 6)}${pad("READ", 12)}${pad("RELEASE", 44)}${pad("LAG", 8)}LAST COMMIT`);
   for (const surface of report.surfaces) {
     const release = surface.release?.status === "ok" ? `${surface.release.latestVersion} ${surface.release.registry} ${(surface.release.releasedAt ?? "").slice(0, 10)}` : surface.kind === "sdk" ? (surface.release ? `not on ${surface.release.registry}` : "unknown") : "";
-    lines.push(`${pad(surface.label, width + 2)}${pad(String(surface.operations), 6)}${pad(release.slice(0, 42), 44)}${pad(surface.releaseLagDays !== undefined ? `${surface.releaseLagDays}d` : "", 8)}${(surface.lastCommit ?? "").slice(0, 10)}`);
+    const read = surface.judged ? surface.confidence?.level ?? "" : "not judged";
+    lines.push(`${pad(surface.label, width + 2)}${pad(String(surface.operations), 6)}${pad(read, 12)}${pad(release.slice(0, 42), 44)}${pad(surface.releaseLagDays !== undefined ? `${surface.releaseLagDays}d` : "", 8)}${(surface.lastCommit ?? "").slice(0, 10)}`);
   }
   if (report.findings.length) {
     lines.push("");
