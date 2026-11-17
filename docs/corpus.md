@@ -135,6 +135,29 @@ cannot pass by shrinking.
 The gate is a ratchet, not an absolute bar. The first committed table says what main does
 today, failures included. The gate only promises that no spec gets worse than that.
 
+## The current bar
+
+`corpus/gate/results/2026-11-17-fa44b9b.{json,md}` is the first table: main at `fa44b9b`,
+run locally on 2026-11-17 by the gate runner at `25d759b` (Node 22.23.2, darwin-arm64,
+6 jobs, `--timeout-scale 2`, 1275 s wall).
+
+| Stage | Specs passing |
+| --- | ---: |
+| parse | 96/100 |
+| generate | 95/100 |
+| strict typecheck | 91/100 |
+| Python import | 89/100 |
+| `check --limit 5` | 46/100 |
+
+22292 operations kept, 422 omitted. The largest first-failure classes: `check` refused to
+run because of omissions on 24 specs, check claim 1 failed on 13, and Cloudflare, Sentry,
+Snyk and Square do not parse (`parse-auth`). Stripe keeps 430 operations and omits 273 GETs
+with a form body, and its generate step hits V8's string length limit.
+
+A second full run of the same build at a heavier machine load (2702 s wall) gave the same
+stage outcomes, first failure class and operation counts for all 100 specs, so the table
+is not a product of timing.
+
 ## Raise the bar
 
 Nightly runs upload the merged table as the `corpus-gate-table` artifact. When a run is green
