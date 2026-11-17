@@ -14,7 +14,7 @@ import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
-import { tsMemberIdent } from "./naming/words.js";
+import { fromIdent, kebab, tsMemberIdent } from "./naming/words.js";
 import {
   buildLockfile,
   formatLockfile,
@@ -1054,6 +1054,7 @@ export function buildSurfacePlan(
   const tsAliases = resourceAliasMaps(api, "js", sanitize, tsIds, naming);
   const pyAliases = resourceAliasMaps(api, "py", sanitize, pyIds, naming);
   const tsResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "js", naming, resource.name))))];
+  const cliNames = cliSpelling(api, tsAliases, naming);
   const pyResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "py", naming, resource.name))))];
   const nodes = [...(naming.plan?.nodes.values() ?? [])];
   const nested = nodes.some((node) => node.children.length > 0);
@@ -1113,7 +1114,7 @@ export function buildSurfacePlan(
           inputs: pythonSemanticInputs(api, op, sanitize),
         }),
       }),
-      cli: Object.freeze({ resource: tsResource, command: tsMethod }),
+      cli: Object.freeze({ resource: cliNames.resource(tsResource), command: cliNames.verb(tsResource, tsMethod) }),
       mcp: Object.freeze({ resource: tsResource, verb: tsMethod }),
       docs: Object.freeze({ resource: tsResource, method: tsMethod }),
     });
@@ -6174,29 +6175,77 @@ function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
   ].join(" ");
 }
 
-function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
-  const ns = namespace;
+/** A CLI word is kebab-case: the SDK's `listItems` is typed `list-items`. */
+export function cliWord(ident: string): string {
+  return ident.split(".").map((part) => kebab(fromIdent(part)) || part).join(".");
+}
+
+/**
+ * How the CLI spells each resource and command. The dispatcher's keys stay the
+ * SDK's member names, so a kit that already taught `orders listItems` keeps
+ * working; the kebab spelling is what help, completion and docs show, and both
+ * are accepted. A kebab word that would shadow another name is not used.
+ */
+export interface CliSpelling {
+  resource(ns: string): string;
+  verb(ns: string, verb: string): string;
+  /** kebab resource to dispatcher key. */
+  readonly resourceAliases: Record<string, string>;
+  /** dispatcher resource key, then kebab command to dispatcher verb. */
+  readonly verbAliases: Record<string, Record<string, string>>;
+}
+
+function aliasTable(names: readonly string[]): Map<string, string> {
+  const taken = new Set(names);
+  const byKebab = new Map<string, string[]>();
+  for (const name of new Set(names)) {
+    const word = cliWord(name);
+    if (word === name || taken.has(word)) continue;
+    byKebab.set(word, [...(byKebab.get(word) ?? []), name]);
+  }
+  const shown = new Map<string, string>();
+  for (const [word, owners] of byKebab) if (owners.length === 1) shown.set(owners[0]!, word);
+  return shown;
+}
+
+export function cliSpelling(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): CliSpelling {
+  const groups = groupSurfaceEntries(api, "js", naming);
+  const resources = aliasTable(groups.map(([ns]) => ns));
+  const verbs = new Map<string, Map<string, string>>();
+  for (const [ns, rows] of groups) verbs.set(ns, aliasTable(rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op))));
+  const invert = (table: Map<string, string>) => Object.fromEntries([...table].map(([name, word]) => [word, name]));
+  return {
+    resource: (ns) => resources.get(ns) ?? ns,
+    verb: (ns, verb) => verbs.get(ns)?.get(verb) ?? verb,
+    resourceAliases: invert(resources),
+    verbAliases: Object.fromEntries([...verbs].filter(([, table]) => table.size > 0).map(([ns, table]) => [ns, invert(table)])),
+  };
+}
+
+function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>, spelling: CliSpelling): string {
+  const ns = spelling.resource(namespace);
+  const shown = (resource: Resource, op: Operation) => spelling.verb(namespace, aliasName(aliasesMap, resource, op));
   const lines = [ns, ""];
   for (const { resource, op } of rows) {
-    const verb = aliasName(aliasesMap, resource, op);
+    const verb = shown(resource, op);
     const flags = cliFlags(op, schemas);
     lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
   }
   const list = rows.find(({ op }) => op.kind === "list");
   const get = rows.find(({ op }) => op.kind === "get" && op.pathParams[0]);
   lines.push("", "Examples");
-  if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, list.resource, list.op)} --json`);
+  if (list) lines.push(`  ${ns} ${shown(list.resource, list.op)} --json`);
   if (get && get.op.pathParams[0]) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
+    lines.push(`  ${ns} ${shown(get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
   }
   const first = rows[0];
   if (!list && !get && first) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, first.resource, first.op)} --json`);
+    lines.push(`  ${ns} ${shown(first.resource, first.op)} --json`);
   }
   return lines.join("\n");
 }
 
-function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
+function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming: NamingOverlay | undefined, spelling: CliSpelling): string {
   const lines = [
     `${api.name} CLI`,
     "",
@@ -6216,8 +6265,8 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: Namin
     "Resources",
   ];
   for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
-    const verbs = [...new Set(rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op)))];
-    lines.push(`  ${ns.padEnd(16)} ${verbs.join(", ")}`);
+    const verbs = [...new Set(rows.map(({ resource, op }) => spelling.verb(ns, aliasName(aliasesMap, resource, op))))];
+    lines.push(`  ${spelling.resource(ns).padEnd(16)} ${verbs.join(", ")}`);
   }
   return lines.join("\n");
 }
@@ -6229,6 +6278,7 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
   const className = clientClassName(api);
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+  const spelling = cliSpelling(api, aliasesMap, naming);
   const commands = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const verb = aliasName(aliasesMap, resource, op);
@@ -6253,10 +6303,10 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
   const resourceHelp = Object.fromEntries(
     groupSurfaceEntries(api, "js", naming).map(([namespace, rows]) => [
       namespace,
-      cliResourceHelp(namespace, rows, aliasesMap, api.schemas),
+      cliResourceHelp(namespace, rows, aliasesMap, api.schemas, spelling),
     ]),
   );
-  const rootHelp = cliRootHelp(api, aliasesMap, naming);
+  const rootHelp = cliRootHelp(api, aliasesMap, naming, spelling);
 
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams
@@ -6384,10 +6434,13 @@ const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, nul
 const ROOT_HELP = ${JSON.stringify(rootHelp)};
 const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(
     [...new Set(commands.map((command) => command.resource))].map((resource) => [
-      resource,
-      commands.filter((command) => command.resource === resource).map((command) => command.verb),
+      spelling.resource(resource),
+      commands.filter((command) => command.resource === resource).map((command) => spelling.verb(resource, command.verb)),
     ]),
   ))};
+// Kebab spellings of the SDK's member names. Both spellings run the same command.
+const RESOURCE_ALIASES: Record<string, string> = ${JSON.stringify(spelling.resourceAliases)};
+const VERB_ALIASES: Record<string, Record<string, string>> = ${JSON.stringify(spelling.verbAliases)};
 const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
 
 function writeCompletion(shell: string) {
@@ -6453,7 +6506,10 @@ ${runnerMap}
 
 export async function main(argv: string[] = process.argv.slice(2)) {
   const { flags, rest, json, jsonl, help } = parseArgs(argv);
-  const [resource, verb] = rest;
+  const [typedResource, typedVerb] = rest;
+  const resource = typedResource !== undefined && Object.hasOwn(RESOURCE_ALIASES, typedResource) ? RESOURCE_ALIASES[typedResource] : typedResource;
+  const verbs = resource !== undefined && Object.hasOwn(VERB_ALIASES, resource) ? VERB_ALIASES[resource] : undefined;
+  const verb = typedVerb !== undefined && verbs && Object.hasOwn(verbs, typedVerb) ? verbs[typedVerb] : typedVerb;
   if (resource === "completion") {
     writeCompletion(verb ?? "");
     return;
@@ -6476,7 +6532,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
   });
   const runner = Object.hasOwn(RESOURCE_RUNNERS, resource) ? RESOURCE_RUNNERS[resource] : undefined;
   if (runner && (await runner(verb, flags, json, jsonl, client))) return;
-  process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
+  process.stderr.write(\`unknown command: \${typedResource} \${typedVerb}\\n\`);
   process.exit(2);
 }
 
@@ -8029,16 +8085,18 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
   }
   lines.push("## Resources", "");
   const compact = api.source.operationCount > COMPACT_DOCS_OPS;
-  for (const [namespace, rows] of groupSurfaceEntries(api, "js", naming)) {
+  const spelling = cliSpelling(api, aliasesMap, naming);
+  for (const [group, rows] of groupSurfaceEntries(api, "js", naming)) {
+    const namespace = spelling.resource(group);
     lines.push(`### ${namespace}`, "");
     if (compact) {
-      const verbs = rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op));
+      const verbs = rows.map(({ resource, op }) => spelling.verb(group, aliasName(aliasesMap, resource, op)));
       lines.push(`${rows.length} operations: ${verbs.slice(0, 24).join(", ")}${verbs.length > 24 ? ", …" : ""}`);
       lines.push("");
       continue;
     }
     for (const { resource, op } of rows) {
-      const verb = aliasName(aliasesMap, resource, op);
+      const verb = spelling.verb(group, aliasName(aliasesMap, resource, op));
       const extras = [
         ...op.headerParams.map((param) => `header ${param.name}`),
         ...op.cookieParams.map((param) => `cookie ${param.name}`),

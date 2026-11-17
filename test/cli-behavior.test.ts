@@ -118,6 +118,29 @@ describe("generated CLI behavior", () => {
     }
   });
 
+  it("shows a two-word command in kebab-case and still runs the camelCase spelling", async () => {
+    const dir = writeHarborCli();
+    const server = await startReferenceServer(ir);
+    try {
+      const env = { LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+      const help = await runCli(dir, ["orders", "--help"]);
+      expect(help.stdout).toContain("  list-items --id <id>");
+      expect(help.stdout).not.toContain("listItems");
+      const order = JSON.parse((await runCli(dir, ["orders", "list", "--json"], env)).stdout) as { data: Array<{ id: string }> };
+      const id = order.data[0]!.id;
+      const kebab = await runCli(dir, ["orders", "list-items", "--id", id, "--json"], env);
+      const camel = await runCli(dir, ["orders", "listItems", "--id", id, "--json"], env);
+      expect(kebab.status).toBe(0);
+      expect(kebab.stderr).toBe("");
+      expect(camel.stdout).toBe(kebab.stdout);
+      const unknown = await runCli(dir, ["orders", "list-item"], env);
+      expect(unknown.status).toBe(2);
+      expect(unknown.stderr).toContain("unknown command: orders list-item");
+    } finally {
+      await server.close();
+    }
+  });
+
   it("exits 1 when the API rejects the call (CLI-03)", async () => {
     const dir = writeHarborCli();
     const server = await startReferenceServer(ir);
