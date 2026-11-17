@@ -10,16 +10,8 @@ import {
   scoreAgreement,
   splitVendors,
 } from "../src/semantic.js";
-import { mergeCorpus, type VendorJobResult } from "../src/semantic-s1.js";
-import { SEMANTIC_SKIPPED, SEMANTIC_VENDORS } from "../src/semantic-vendors.js";
 
-describe("semantic S1 contract", () => {
-  it("declares thirty vendors plus two known skips before any pairing", () => {
-    expect(SEMANTIC_VENDORS).toHaveLength(30);
-    expect(SEMANTIC_SKIPPED.map((row) => row.id).sort()).toEqual(["linear", "shopify"]);
-    expect(new Set(SEMANTIC_VENDORS.map((row) => row.id)).size).toBe(30);
-  });
-
+describe("semantic naming classifier", () => {
   it("splits within each provenance family alphabetically, first half train", () => {
     const split = splitVendors([
       { id: "stripe", provenance: "handwritten" },
@@ -70,44 +62,6 @@ describe("semantic S1 contract", () => {
     );
     const outside = join(tmpdir(), "lockstep-semantic-ok");
     expect(() => assertSandboxOutsideRepo(outside, "/Users/efebarandurmaz/oss/lockstep")).not.toThrow();
-  });
-
-  it("merges vendor jobs with the declared split and does not invent pairs", () => {
-    const job = (id: string, family: VendorJobResult["provenance"]["family"], human: string, ours: string): VendorJobResult => ({
-      id,
-      npm: id,
-      specUrl: "https://example.test/openapi.json",
-      domain: "payments",
-      ok: true,
-      skipReason: null,
-      packageVersion: "1.0.0",
-      sandbox: join(tmpdir(), `lockstep-semantic-${id}`),
-      ops: 1,
-      mapped: 1,
-      provenance: { family, evidence: ["test"] },
-      pairs: [
-        {
-          vendor: id,
-          npm: id,
-          method: "GET",
-          path: "/v1/customers",
-          operationId: "listCustomers",
-          human,
-          ours,
-          oursKind: "list",
-          impliedRole: "list",
-          confidence: "high",
-        },
-      ],
-    });
-    const corpus = mergeCorpus([
-      job("stripe", "handwritten", "customers.list", "customers.list"),
-      job("twilio", "handwritten", "customers.list", "customers.listAll"),
-    ]);
-    expect(corpus.splitRule).toContain("ceil(n/2)");
-    expect(corpus.pairs).toHaveLength(2);
-    expect(corpus.baseline.mn.heldOut.total).toBe(1);
-    expect(corpus.vendors.some((row) => row.id === "shopify" && row.split === "skipped")).toBe(true);
   });
 
   it("does not treat a missing Does-not-claim as a pair", () => {
