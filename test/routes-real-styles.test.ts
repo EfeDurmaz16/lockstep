@@ -9,7 +9,7 @@ import { finalizeCandidates } from "../src/routes/finalize.js";
 import { cleanPath } from "../src/routes/normalize.js";
 import { extractRoutes } from "../src/routes/extract.js";
 import { runRoutes } from "../src/routes/command.js";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -254,5 +254,48 @@ describe("routes: confidence is measured against public methods, not only agains
     expect(result.coverage.publicMethods).toBeGreaterThan(0);
     expect(result.coverage.ratio).toBeGreaterThanOrEqual(0.9);
     expect(result.confidence.level).toBe("high");
+  });
+});
+
+describe("routes: one module shipped in several builds is read once", () => {
+  const withFiles = (files: Record<string, string>, run: (dir: string) => void): void => {
+    const dir = mkdtempSync(join(tmpdir(), "routes-builds-"));
+    try {
+      for (const [name, text] of Object.entries(files)) {
+        mkdirSync(join(dir, name, ".."), { recursive: true });
+        writeFileSync(join(dir, name), text);
+      }
+      run(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const client = "class LoopsClient { findContact(email) { return this.http.get(`/v1/contacts/find?email=${email}`); } deleteContact(id) { return this.http.post('/v1/contacts/delete', { id }); } }";
+
+  it("reads dist/index.esm.js or dist/index.cjs, not both (npm:loops)", () => {
+    withFiles({ "package.json": '{"name":"loops","main":"./dist/index.cjs","module":"./dist/index.esm.js"}', "dist/index.cjs": client, "dist/index.esm.js": client }, (dir) => {
+      expect([...new Set(extractRoutes(dir).callSites.map((site) => site.file))]).toEqual(["dist/index.esm.js"]);
+    });
+  });
+
+  it("reads src/*.ts and not the compiled copy mirrored outside src (npm:openai)", () => {
+    withFiles({ "src/resources/files.ts": client, "resources/files.mjs": client, "resources/files.js": client }, (dir) => {
+      expect(extractRoutes(dir).callSites.map((site) => site.file)).toEqual(["src/resources/files.ts", "src/resources/files.ts"]);
+    });
+  });
+
+  it("drops a file whose calls repeat another file's exactly, and says so", () => {
+    withFiles({ "bundle/a.js": client, "vendor-copy/b.js": client }, (dir) => {
+      const result = extractRoutes(dir);
+      expect(result.callSites.map((site) => site.file)).toEqual(["bundle/a.js", "bundle/a.js"]);
+      expect(result.coverage.publicMethods).toBe(2);
+      expect(result.notes.join(" ")).toContain("vendor-copy/b.js");
+    });
+  });
+
+  it("keeps two different modules that share a file name", () => {
+    withFiles({ "src/index.ts": "export class A { a() { return this.http.get('/a/1'); } }", "src/lib/index.ts": "export class B { b() { return this.http.get('/b/1'); } }" }, (dir) => {
+      expect(extractRoutes(dir).callSites.map((site) => site.path)).toEqual(["/a/1", "/b/1"]);
+    });
   });
 });
