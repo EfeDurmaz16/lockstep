@@ -33,7 +33,7 @@ application; `report.json` has them under `normalization.applications`.
 | `header.bodiless-content-type` | A request Content-Type when neither side sent a body (resend sets it on GET). | Any request with a body: a missing or different Content-Type still fires. |
 | `header.json-charset` | `application/json` against `application/json; charset=utf-8`. | Another media type, or a charset other than UTF-8. |
 | `header.transport-noise` | User-Agent, Accept-Encoding, Content-Length, Host, Connection; an absent, JSON-equivalent or event-stream Accept; Date, Server, ETag and request-id response headers. | Accept of another media family (text/html), and every other request header HTTP sent, cookies included. |
-| `volatile.minted-id` | On a POST, an id the server minted, when both ids have the same shape (type, prefix, character class). | Ids on reads, ids the request carried, and a nulled, dropped, retyped or reshaped id (`email_8` against `order_9`). |
+| `volatile.minted-id` | On a POST, the id of the resource the POST made (the top-level `id`, `uuid` or `guid`, or a path the scenario captures from that step), when both ids have the same shape (type, prefix, character class). | Ids on reads, ids the request carried, a nulled, dropped, retyped or reshaped id (`email_8` against `order_9`), an id of 0, and every other id in a POST response: foreign keys (`author_id`) and ids in arrays or nested objects. |
 | `volatile.write-timestamp` | A date-time under a time field name (`created_at`, `updatedAt`, `expires_at`) when the scenario wrote at or before the step, both sides use one format, and the two are no further apart than the run took plus 5 seconds. | Timestamps on scenarios with no earlier write, timestamps the request carried, any format change (ISO to epoch, `Z` to an offset), date-only values, date-times under other field names, and two times further apart than the run (a timezone shift that keeps `Z`, another day). |
 | `volatile.request-id` | `request_id`, `trace_id`, `correlation_id` values in bodies. | A request id the client drops, nulls or retypes. |
 | `volatile.rate-limit` | Rate-limit remaining, reset and used counters, and Retry-After, when the format matches. | A rate-limit header the client response lacks, a format change, and every limit header. |
@@ -90,8 +90,9 @@ Every finding has `confidence` (`high`, `medium`, `low`) and the reasons that se
 
 - `high`: both requests were recorded on the wire, and no earlier write in the scenario
   could make HTTP and the client read different server state.
-- `medium`: the scenario wrote before this response, or the client request comes from
-  the client's own record instead of the wire.
+- `medium`: this step or an earlier one wrote, so HTTP and the client may hold different
+  server state, or the client request comes from the client's own record instead of the
+  wire.
 - `low`: no client request was recorded (the request shown is the plan), or the harness
   could not run the client.
 
@@ -130,8 +131,13 @@ written to `EXPLAIN.md` in the audit folder.
   end of that client's run. A replay or a direct `compare()` call has no measured run,
   so it uses 5 minutes.
 
-- A POST that returns existing resources (a search) is treated as a create, so two ids
-  of the same shape are waived there.
+- A POST that answers a top-level id is treated as a create: a POST search that answers
+  `{"id": "search_1", "data": [...]}` has its search id waived by shape. The rows in
+  `data` are compared by value.
+- Other ids in a POST response (foreign keys, line items) are compared by value and
+  reported at medium confidence: HTTP and the client each wrote, so a minted line-item
+  id differs on every run. List such fields under `ignore:` in the scenario, or capture
+  the id when a later step reads it.
 - A list read after a write in the same scenario sees the client's extra row. That is
   reported, at medium confidence, not waived.
 - Normalization is audit only. `check` and the live oracle keep their strict compare.

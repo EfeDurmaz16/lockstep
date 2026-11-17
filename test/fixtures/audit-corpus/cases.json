@@ -1729,6 +1729,161 @@
           }
         ]
       }
+    },
+    {
+      "id": "minted-id-foreign-key",
+      "rule": "volatile.minted-id",
+      "role": "keeps",
+      "source": "review of PR 79: on a POST every *_id of one shape was waived, so wrong foreign keys passed",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "https://api.x.test/v1/comments",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "text": "x"
+            },
+            "value": {
+              "id": 12,
+              "author_id": 7,
+              "org_id": "11111111-1111-4111-8111-111111111111"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "text": "x"
+            },
+            "value": {
+              "id": 13,
+              "author_id": 99,
+              "org_id": "22222222-2222-4222-8222-222222222222"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.author_id",
+            "severity": "high",
+            "cause": "$.author_id: HTTP 7, client 99"
+          }
+        ],
+        "waived": [
+          "volatile.minted-id"
+        ]
+      }
+    },
+    {
+      "id": "minted-id-in-array",
+      "rule": "volatile.minted-id",
+      "role": "keeps",
+      "source": "review of PR 79: a POST search that returns another row passed because data[0].id kept its shape",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "https://api.x.test/v1/search",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "q": "x"
+            },
+            "value": {
+              "data": [
+                {
+                  "id": "c_1",
+                  "name": "A"
+                }
+              ]
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "q": "x"
+            },
+            "value": {
+              "data": [
+                {
+                  "id": "c_9",
+                  "name": "A"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.data[0].id",
+            "severity": "high",
+            "cause": "$.data[0].id: HTTP \"c_1\", client \"c_9\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "minted-id-zero",
+      "rule": "volatile.minted-id",
+      "role": "keeps",
+      "source": "review of PR 79: a client that returns id 0 for a created row passed because 0 is an integer too",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "https://api.x.test/v1/things",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "name": "a"
+            },
+            "value": {
+              "id": 4812
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "content-type": "application/json"
+            },
+            "body": {
+              "name": "a"
+            },
+            "value": {
+              "id": 0
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.id",
+            "severity": "high",
+            "cause": "$.id: HTTP 4812, client 0"
+          }
+        ]
+      }
     }
   ]
 }

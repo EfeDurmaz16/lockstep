@@ -214,12 +214,15 @@ export async function executeScenario(
   // Write timestamps from HTTP and a client can be at most this run apart.
   const startedAt = Date.now();
   const runSpanMs: Record<string, number> = {};
+  // A path the scenario captures from a step is the id of the resource that step made.
+  const capturePaths: Record<string, string[]> = {};
   for (const step of scenario.steps) {
     const token = step.auth === false || scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
     if (!concrete) continue;
     applyDispatchDefaults(ir, concrete);
     resolved.push(concrete);
+    if (step.capture) capturePaths[concrete.id ?? concrete.name] = Object.values(step.capture);
     const observed = await runHttp(ir, [concrete], { ...options, token });
     http.push(...observed);
     const value = observed[0]?.value;
@@ -278,6 +281,7 @@ export async function executeScenario(
         hiddenKeys: options.normalize.hiddenKeys ?? [],
         secrets: [options.token, ...Object.values(options.credentials ?? {})],
         runSpanMs,
+        capturePaths,
       })
     : undefined;
   return {

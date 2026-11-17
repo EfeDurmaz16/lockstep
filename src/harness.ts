@@ -1432,6 +1432,7 @@ function makeAuditMismatch(expected: Observation, observed: Observation, group: 
   const confidence = confidenceFor(difference, {
     clientRequest: observed.wire?.length ? "wire" : observed.ok ? "client-record" : "planned",
     wroteBefore: context.wroteBefore,
+    wroteHere: context.writes,
     harness: findingClass === "harness",
   });
   return {

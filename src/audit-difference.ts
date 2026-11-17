@@ -68,6 +68,8 @@ export interface ConfidenceInput {
   clientRequest: "wire" | "client-record" | "planned";
   /** The scenario wrote before or at this step, so HTTP and the client may read different state. */
   wroteBefore: boolean;
+  /** This step is itself a write: HTTP and the client each made their own resource here. */
+  wroteHere?: boolean;
   /** A harness finding is about Lockstep's driver, not the client. */
   harness: boolean;
 }
@@ -298,7 +300,9 @@ export function confidenceFor(difference: Difference, input: ConfidenceInput): C
     reasons.push("both requests were recorded on the wire");
   }
   const responseSide = difference.kind.startsWith("value.") || difference.kind === "pagination" || difference.kind === "response.header";
-  if (responseSide && input.wroteBefore) {
+  if (responseSide && input.wroteHere) {
+    lower("medium", "HTTP and the client each wrote in this step, so the server may have stored or minted different values for each");
+  } else if (responseSide && input.wroteBefore) {
     lower("medium", "the scenario wrote before this step, so HTTP and the client may have read different server state");
   } else if (responseSide) {
     reasons.push("no earlier write in the scenario, so HTTP and the client read the same server state");

@@ -86,6 +86,29 @@ describe("write timestamp window", () => {
   });
 });
 
+describe("minted id on a POST", () => {
+  const created = (value: unknown, surface: "http" | "ts"): Observation => {
+    const base = surface === "http" ? http(value) : client(value);
+    return { ...base, request: { ...base.request!, method: "POST", body: { name: "a" } }, ...(surface === "ts" ? { wire: [] } : {}) };
+  };
+
+  it("waives the id the scenario captures from an envelope", () => {
+    const oracle = [created({ data: { id: "thing_1" } }, "http")];
+    const sdk = [created({ data: { id: "thing_2" } }, "ts")];
+    expect(compare(oracle, sdk, {}, [], undefined, createAuditNormalizer()).mismatches.map((row) => row.cause))
+      .toEqual(["$.data.id: HTTP \"thing_1\", client \"thing_2\""]);
+    const captured = compare(oracle, sdk, {}, [], undefined, createAuditNormalizer({ capturePaths: { s1: ["data.id"] } }));
+    expect(captured.mismatches).toEqual([]);
+    expect(captured.normalization?.map((row) => `${row.rule} ${row.path}`)).toEqual(["volatile.minted-id $.data.id"]);
+  });
+
+  it("reports a foreign key that differs at medium confidence, because each side wrote", () => {
+    const report = compare([created({ id: 1, author_id: 7 }, "http")], [created({ id: 2, author_id: 99 }, "ts")], {}, [], undefined, createAuditNormalizer());
+    expect(report.mismatches.map((row) => [row.cause, row.confidence])).toEqual([["$.author_id: HTTP 7, client 99", "medium"]]);
+    expect(report.mismatches[0]?.confidenceReasons?.join(" ")).toMatch(/each wrote in this step/);
+  });
+});
+
 describe("id and timestamp shapes", () => {
   it("treats a growing counter as one shape and a different prefix as another", () => {
     expect(idShape("email_9")).toBe(idShape("email_10"));
@@ -93,6 +116,8 @@ describe("id and timestamp shapes", () => {
     expect(idShape("3f2a1b9c-1d2e-4f3a-9b8c-7d6e5f4a3b2c")).toBe("uuid");
     expect(idShape("")).toBeUndefined();
     expect(idShape(8)).toBe(idShape(9));
+    expect(idShape(0)).toBeUndefined();
+    expect(idShape(-1)).toBeUndefined();
   });
 
   it("keeps timestamp zone style and unit in the format", () => {

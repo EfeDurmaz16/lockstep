@@ -83,9 +83,9 @@ export const AUDIT_RULES: readonly AuditRule[] = [
   {
     id: "volatile.minted-id",
     family: "volatile",
-    action: "On a POST, compare an id the server minted by shape: same type, same prefix, same character class.",
+    action: "On a POST, compare the id of the resource the POST made by shape (same type, same prefix, same character class): the top-level id, uuid or guid, or a path the scenario captures from that step.",
     removes: "HTTP and the client each POST, so the server mints email_8 for one and email_9 for the other.",
-    keeps: "An id on any read, an id the request carried (echoed), and an id the client nulled, dropped, retyped, or reshaped (email_8 against order_9 or \"\").",
+    keeps: "An id on any read, an id the request carried (echoed), an id the client nulled, dropped, retyped, reshaped (email_8 against order_9 or \"\") or set to 0, and every other id in a POST response: foreign keys (author_id), and ids inside arrays or nested objects. Those are reported at medium confidence.",
     evidence: "cold-start F01 on resend emails.send: \"id: expected string, observed string\".",
     counted: true,
   },
@@ -186,6 +186,10 @@ export interface StepContext {
   deferredHeaders?: ReadonlySet<string>;
   /** How far apart two write timestamps may be, in ms: the measured run span plus skew. */
   writeWindowMs: number;
+  /** This step itself is not a safe read: HTTP and the client each wrote here. */
+  writes: boolean;
+  /** Paths ("$.data.id") the scenario captures from this step's response: the resource's own id. */
+  ownIdPaths: ReadonlySet<string>;
 }
 
 export interface RequestSide {
@@ -208,6 +212,8 @@ export interface NormalizerOptions {
    * difference. A client with no entry gets DEFAULT_WRITE_WINDOW_MS.
    */
   runSpanMs?: Readonly<Record<string, number>>;
+  /** Capture paths per step (keyed by step id, or step name without one). The id a later step reads. */
+  capturePaths?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Write-timestamp window when the run did not record its timing (replays, direct compare() calls). */
@@ -215,10 +221,13 @@ export const DEFAULT_WRITE_WINDOW_MS = 5 * 60_000;
 /** Added to a measured run span: server clock rounding to the second and network time. */
 export const TIMESTAMP_SKEW_MS = 5_000;
 
+/** What compare() knows about a step before the normalizer adds its facts. */
+export type StepInput = Omit<StepContext, "echoed" | "wroteBefore" | "method" | "writeWindowMs" | "writes" | "ownIdPaths">;
+
 export interface AuditNormalizer {
   readonly policy: DisplayPolicy;
   readonly applications: NormalizationApplication[];
-  context(input: Omit<StepContext, "echoed" | "wroteBefore" | "method" | "writeWindowMs">, steps: readonly RequestSide[], index: number): StepContext;
+  context(input: StepInput, steps: readonly RequestSide[], index: number): StepContext;
   request(context: StepContext, http: RequestSide | undefined, client: RequestSide | undefined): Difference | undefined;
   responseHeaders(context: StepContext, http?: Record<string, string>, client?: Record<string, string>): Difference | undefined;
   /** Every real response-value difference, after the volatile rules, in walk order. */
@@ -235,7 +244,8 @@ const RESPONSE_NOISE_HEADERS = new Set([
 
 const RESPONSE_FRAMING_HEADERS = new Set(["connection", "keep-alive", "content-length", "transfer-encoding"]);
 
-const ID_FIELD = /^(id|_id|uuid|guid)$|[a-z0-9](_id|Id|ID|_uuid)$/;
+/** The resource's own id at the top of a POST response. Foreign keys (author_id) are not it. */
+const OWN_ID_FIELD = /^(id|_id|uuid|guid)$/;
 const REQUEST_ID_FIELD = /^(request|trace|correlation|span)[_-]?id$|^(requestId|traceId|correlationId|spanId)$/i;
 // Same shapes as VOLATILE_KEY's time arms, plus "date" style suffixes.
 const TIME_FIELD = /^(created|updated|modified|deleted|timestamp|time|date)$|(_at|_on|_time|_date|At|On|Time|Timestamp)$/;
@@ -257,9 +267,12 @@ function sameJson(a: unknown, b: unknown): boolean {
   return a === b;
 }
 
-/** The shape of a server-minted id. Two ids with the same shape are the same kind of id. */
+/**
+ * The shape of a server-minted id. Two ids with the same shape are the same kind
+ * of id. No server mints 0, a negative or a fraction, so those have no shape.
+ */
 export function idShape(value: unknown): string | undefined {
-  if (typeof value === "number") return Number.isInteger(value) ? "integer" : "number";
+  if (typeof value === "number") return Number.isInteger(value) && value > 0 ? "integer" : undefined;
   if (typeof value !== "string" || !value) return undefined;
   if (UUID.test(value)) return "uuid";
   const cut = value.match(/^(.*[_:.-])([^_:.-]*)$/);
@@ -399,6 +412,12 @@ function queryMap(search: string): Map<string, string[]> {
   return out;
 }
 
+/** A capture path ("data.id", "$.items.0.id") in the form walk() reports ("$.data.id", "$.items[0].id"). */
+function walkPath(capture: string): string {
+  return capture.replace(/^\$\.?/, "").split(".").filter(Boolean)
+    .reduce((path, part) => /^\d+$/.test(part) ? `${path}[${part}]` : childPath(path, part), "$");
+}
+
 function childPath(path: string, field: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$-]*$/.test(field) ? `${path}.${field}` : `${path}[${JSON.stringify(field)}]`;
 }
@@ -439,7 +458,7 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
   };
 
   function context(
-    input: Omit<StepContext, "echoed" | "wroteBefore" | "method" | "writeWindowMs">,
+    input: StepInput,
     steps: readonly RequestSide[],
     index: number,
   ): StepContext {
@@ -451,6 +470,8 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
       ...input,
       method,
       writeWindowMs: span !== undefined && Number.isFinite(span) && span >= 0 ? span + TIMESTAMP_SKEW_MS : DEFAULT_WRITE_WINDOW_MS,
+      writes: !SAFE_METHODS.has(method),
+      ownIdPaths: new Set((options.capturePaths?.[input.stepId ?? input.step] ?? []).map(walkPath)),
       wroteBefore: upTo.some((step) => !SAFE_METHODS.has((step.method ?? "GET").toUpperCase())),
       echoed: echoedValues(own),
     };
@@ -683,7 +704,8 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
       }
       return false;
     }
-    if (ID_FIELD.test(field) && ctx.method === "POST" && !echoed) {
+    const ownId = (path === childPath("$", field) && OWN_ID_FIELD.test(field)) || ctx.ownIdPaths.has(path);
+    if (ownId && ctx.method === "POST" && !echoed) {
       const left = idShape(a);
       if (left && left === idShape(b)) {
         waive(ctx, "volatile.minted-id", path, show(a, field), show(b, field), `POST ran once for HTTP and once for the client; both ids have shape ${left}`);
