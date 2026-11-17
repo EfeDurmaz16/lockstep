@@ -77,7 +77,7 @@ export async function upsertComment(
   }
   try {
     if (existing) {
-      if (existing.body === body) return { action: "unchanged", id: existing.id, url: existing.html_url, ...duplicates };
+      if (sameText(existing.body, body)) return { action: "unchanged", id: existing.id, url: existing.html_url, ...duplicates };
       const updated = await client.mutate<CommentRow>("PATCH", `${repoPath(repo)}/issues/comments/${existing.id}`, { body }, `update the Lockstep comment on ${where}`);
       return { action: client.write ? "updated" : "would-update", id: existing.id, url: updated?.html_url ?? existing.html_url, ...duplicates };
     }
@@ -243,7 +243,7 @@ export async function upsertIssue(client: GitHubClient, repo: RepoRef, input: Is
         await client.mutate("PATCH", `${repoPath(repo)}/issues/${existing.number}`, { body: input.body, state: "closed", state_reason: "completed" }, `close resolved Lockstep issue ${where}#${existing.number}`);
         return { action: client.write ? "updated" : "would-update", id: existing.number, url: existing.html_url, note: "closed: nothing left to report", ...duplicates };
       }
-      if (existing.body === input.body && existing.title === input.title) {
+      if (sameText(existing.body, input.body) && existing.title === input.title) {
         return { action: "unchanged", id: existing.number, url: existing.html_url, ...duplicates };
       }
       const updated = await client.mutate<IssueRow>("PATCH", `${repoPath(repo)}/issues/${existing.number}`, { title: input.title, body: input.body }, `update Lockstep issue ${where}#${existing.number}`);
@@ -259,6 +259,16 @@ export async function upsertIssue(client: GitHubClient, repo: RepoRef, input: Is
     if (forbidden(error)) return { action: "forbidden", note: error.message };
     throw error;
   }
+}
+
+/**
+ * Bodies compared as GitHub stores them: it may turn line endings into CRLF
+ * and drop trailing whitespace, so a byte compare would turn "unchanged" into
+ * an edit on every run.
+ */
+export function sameText(stored: string | null | undefined, wanted: string): boolean {
+  const normal = (text: string): string => text.replace(/\r\n?/g, "\n").split("\n").map((line) => line.trimEnd()).join("\n").trimEnd();
+  return typeof stored === "string" && normal(stored) === normal(wanted);
 }
 
 /** Cut a Markdown body to GitHub's limit, keeping the marker and saying that it was cut. */

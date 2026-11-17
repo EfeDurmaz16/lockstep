@@ -58,6 +58,19 @@ describe("sticky pull request comment", () => {
     expect(fake.writes()).toEqual([]);
   });
 
+  it("reads a body GitHub stored with CRLF line endings and no trailing spaces as unchanged", async () => {
+    // A body edited in the GitHub web editor (a ticked checkbox) comes back with CRLF line endings.
+    fake = await startFake();
+    fake.seedRepo("acme/api");
+    fake.seedComment("acme/api", 7, `${MARK}\r\n| a | b |\r\nlast`);
+    fake.clearRequests();
+    const result = await upsertComment(clientFor(fake, true), REPO, 7, MARK, `${MARK}\n| a | b |  \nlast\n`);
+    expect(result.action).toBe("unchanged");
+    expect(fake.writes()).toEqual([]);
+    // A real difference is still an edit.
+    expect((await upsertComment(clientFor(fake, true), REPO, 7, MARK, `${MARK}\n| a | c |\nlast\n`)).action).toBe("updated");
+  });
+
   it("reports a read-only token (a fork pull request) instead of failing the run", async () => {
     fake = await startFake({ readOnly: true });
     fake.seedRepo("acme/api");
@@ -102,6 +115,15 @@ describe("issue per hand-written SDK", () => {
     expect((await upsertIssue(clientFor(fake, true), REPO, { ...input, body: `${mark}\nfindings v2` })).action).toBe("unchanged");
     expect(fake.writes()).toEqual([]);
     expect(fake.issues("acme/api").map((issue) => issue.body)).toEqual([`${mark}\nfindings v2`]);
+  });
+
+  it("reads an issue body stored with CRLF line endings as unchanged", async () => {
+    fake = await startFake();
+    fake.seedRepo("acme/api");
+    fake.seedIssue("acme/api", { title: input.title, body: `${mark}\r\nfindings v1`, labels: ["lockstep"] });
+    fake.clearRequests();
+    expect((await upsertIssue(clientFor(fake, true), REPO, input)).action).toBe("unchanged");
+    expect(fake.writes()).toEqual([]);
   });
 
   it("still finds its issue after a human removed the label", async () => {
