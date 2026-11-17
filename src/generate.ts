@@ -4090,7 +4090,11 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     return op.path
       .replace(/</g, "%3C")
       .replace(/>/g, "%3E")
-      .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
+      .replace(/\{([^}]+)\}/g, (_, name: string) => {
+        const local = pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name);
+        // Single quotes: the call sits inside an f"..." string, and Python 3.9 forbids reusing its quote.
+        return `{_path_param(${local}, '${local}')}`;
+      });
   };
   const rawArgs = (op: Operation, alias: string, pathNames: string[]): string[] => {
     const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;

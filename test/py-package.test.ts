@@ -456,6 +456,68 @@ print(json.dumps({"copy": row(copy.copy(original)), "pickle": row(pickle.loads(p
     }
   }, 90_000);
 
+  it("refuses an empty or dot path parameter, and drops the body headers when a redirect drops the body", async () => {
+    const spec = `openapi: 3.1.0
+info: { title: Items, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /items:
+    post:
+      operationId: createItem
+      tags: [items]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /items/{id}:
+    get:
+      operationId: getItem
+      tags: [items]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+`;
+    const dir = kitDir(generateSurfaces(parseOpenApi("items", spec)).files);
+    const seen: Array<{ method: string; url: string; type: string }> = [];
+    const server = await listen((req, res) => {
+      seen.push({ method: req.method ?? "", url: req.url ?? "", type: String(req.headers["content-type"] ?? "") });
+      req.resume();
+      if (req.method === "POST") {
+        res.writeHead(302, { location: "/items/landing" });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    try {
+      const result = await python(dir, `
+import items
+client = items.ItemsClient(${JSON.stringify(server.url)}, "t")
+out = {"created": client.items.create(name="x"), "dotted": client.items.get("a.b")}
+for value in ("", ".", ".."):
+    try:
+        client.items.get(value)
+        out[repr(value)] = "sent"
+    except ValueError as error:
+        out[repr(value)] = str(error)
+print(json.dumps(out))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual({
+        created: { ok: true },
+        dotted: { ok: true },
+        "''": "path parameter id cannot be ''",
+        "'.'": "path parameter id cannot be '.'",
+        "'..'": "path parameter id cannot be '..'",
+      });
+      expect(seen).toEqual([
+        { method: "POST", url: "/items", type: "application/json" },
+        { method: "GET", url: "/items/landing", type: "" },
+        { method: "GET", url: "/items/a.b", type: "" },
+      ]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
   it("sends its own user agent and accepts an httpx.Timeout", async () => {
     const dir = kitDir();
     const agents: string[] = [];

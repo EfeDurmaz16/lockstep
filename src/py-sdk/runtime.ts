@@ -233,6 +233,19 @@ def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
 
 
+def _path_param(value: object, name: str) -> str:
+    """A path parameter as one URL segment.
+
+    An empty value or a dot segment is refused: \`get("")\` would request the collection and
+    \`get("..")\` the parent path, which httpx normalizes away, so the call would reach another
+    resource with the caller's credentials.
+    """
+    text = str(value)
+    if text in ("", ".", ".."):
+        raise ValueError(f"path parameter {name} cannot be {text!r}")
+    return _path_seg(text)
+
+
 def _credential_like(name: object) -> bool:
     compact = str(name).lower().replace("-", "").replace("_", "")
     return compact == "password" or compact == "privatekey" or compact.endswith("secret") or compact.endswith("key") or "token" in compact or "credential" in compact or compact.endswith("signature")
@@ -1083,9 +1096,10 @@ ${asyncMode ? `                        if inspect.isawaitable(credential):
         current_url = url
         current_method = method
         current_data = data
+        current_headers = headers
         auth_query_names = {str(scheme.get("name")) for scheme in _AUTH_SCHEMES.values() if scheme.get("kind") == "apiKey" and scheme.get("in") == "query" and scheme.get("name")}
         for redirects in range(6):
-            request = self._http.build_request(current_method, current_url, content=current_data, headers=headers, timeout=timeout)
+            request = self._http.build_request(current_method, current_url, content=current_data, headers=current_headers, timeout=timeout)
             response = ${asyncMode ? "await " : ""}self._http.send(request, stream=stream, follow_redirects=False)
             if response.status_code not in (301, 302, 303, 307, 308) or not response.headers.get("location"):
                 return response
@@ -1108,6 +1122,8 @@ ${asyncMode ? `                        if inspect.isawaitable(credential):
             if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
                 current_method = "GET"
                 current_data = None
+                # The body is dropped, so the headers that described it go too.
+                current_headers = {key: value for key, value in current_headers.items() if key.lower() not in ("content-type", "content-length")}
             current_url = next_url
         raise ApiConnectionError(ValueError("too many redirects"))`;
   const wait = (asyncMode: boolean) => `    ${asyncMode ? "async " : ""}def _wait_before_retry(self, attempt: int, response: ${opt("httpx.Response")} = None, error: object = None, started: float = 0.0) -> bool:
