@@ -7,7 +7,7 @@ import { extractPage } from "./extract.js";
 import { pythonHttpCalls } from "./py-parse.js";
 import { checkPythonSdkCalls, readPythonScript, type PySdkIndex } from "./py-sdk.js";
 import { parseCliInvocations, parseCurlCalls, parseHttpBlock, type HttpCall } from "./shell.js";
-import { allFieldNames, buildSpecIndex, hostIsApi, markDeclaredOpenObjects, matchRoute, nearestName, objectView, opLabel, type SpecIndex } from "./spec.js";
+import { allFieldNames, buildSpecIndex, hostIsApi, markDeclaredOpenObjects, matchRoute, nearestName, objectView, opLabel, specServers, type SpecIndex } from "./spec.js";
 import { crawlDocs, readLocalDocs, type CrawlOptions } from "./source.js";
 import { checkScriptExamples, type TsSdk } from "./ts-check.js";
 import type {
@@ -124,7 +124,7 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
       if (crawl.limitHit) notes.push(`stopped at --max-pages ${options.crawl?.maxPages ?? 50}; more pages exist in scope`);
     } else pages = readLocalDocs(options.source);
   }
-  const index: SpecIndex | undefined = options.spec ? buildSpecIndex(options.spec.ir, options.hosts) : undefined;
+  const index: SpecIndex | undefined = options.spec ? buildSpecIndex(options.spec.ir, options.hosts, options.spec.text !== undefined ? specServers(options.spec.text) : undefined) : undefined;
   if (options.spec?.text) markDeclaredOpenObjects(options.spec.ir.schemas, options.spec.text);
   const tsSdks = options.tsSdks ?? [];
   const pySdks = options.pySdks ?? [];
@@ -376,6 +376,10 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
       if (edits.length) example.corrected = applyEdits(example.code, edits);
     }
   }
+  const unmatchedHost = index ? foreignHost(examples, index) : undefined;
+  if (unmatchedHost) {
+    notes.push(`${unmatchedHost.skipped} of ${unmatchedHost.requests} curl and HTTP examples call ${unmatchedHost.host}, which no spec server names, so they were not checked. If it is this API, rerun with --host ${unmatchedHost.host}`);
+  }
   const all = [...examples.flatMap((example) => example.findings), ...prose];
   const checked = examples.filter((example) => example.status !== "skipped").length;
   if (!index) notes.push("no spec given: curl, HTTP and response samples were not checked");
@@ -402,8 +406,28 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
     examples,
     prose,
     crawl,
+    ...(unmatchedHost ? { unmatchedHost } : {}),
     notes,
   };
+}
+
+/**
+ * The one host most request examples call when no spec server names it: a
+ * templated or missing `servers` entry, or docs that use a different domain.
+ * Reported when the spec has no literal host, or when that host takes more
+ * than half of the curl and HTTP examples, so a silent skip cannot pass as green.
+ */
+function foreignHost(examples: ExampleResult[], index: SpecIndex): DocsCheckReport["unmatchedHost"] {
+  const requests = examples.filter((example) => example.language === "curl" || example.language === "http");
+  const counts = new Map<string, number>();
+  for (const example of requests) {
+    const host = example.status === "skipped" ? /^calls (\S+), not the spec server$/.exec(example.reason ?? "")?.[1] : undefined;
+    if (host) counts.set(host, (counts.get(host) ?? 0) + 1);
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!top) return undefined;
+  if (index.concreteHost && top[1] * 2 <= requests.length) return undefined;
+  return { host: top[0], skipped: top[1], requests: requests.length };
 }
 
 /** `{"statusCode": 422, "message": ...}` and friends: an error sample, not the success shape. */

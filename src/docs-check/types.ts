@@ -191,6 +191,11 @@ export interface DocsCheckReport {
   /** Findings from parameter docs and endpoint mentions outside code blocks. */
   prose: Finding[];
   crawl?: CrawlStats;
+  /**
+   * Set when most curl and HTTP examples call one host no spec server names (or the
+   * spec names none): those examples were skipped, and `--host` would check them.
+   */
+  unmatchedHost?: { host: string; skipped: number; requests: number };
   notes: string[];
 }
 

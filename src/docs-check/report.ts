@@ -12,11 +12,14 @@ export interface FormatOptions {
 
 /**
  * Exit policy. 2: nothing could be checked (no pages, or every example and
- * parameter row was skipped), so a green would be a lie. 1: at least one error
+ * parameter row was skipped), so a green would be a lie; with --strict, also
+ * when most requests call a host no spec server names. 1: at least one error
  * finding, or any finding with --strict. 0: everything checked matched.
  */
 export function docsCheckExitCode(report: DocsCheckReport, strict = false): 0 | 1 | 2 {
   if (!report.counts.pages) return 2;
+  // Most requests went to a host the spec does not name: under --strict that is a setup error, not a pass.
+  if (strict && report.unmatchedHost) return 2;
   if (!report.counts.checked && !report.counts.paramDocs && !report.prose.length) return 2;
   if (report.counts.errors > 0) return 1;
   if (strict && report.counts.warnings > 0) return 1;
@@ -40,7 +43,7 @@ function groupSkips(examples: ExampleResult[]): [string, number][] {
   const counts = new Map<string, number>();
   for (const example of examples) {
     if (example.status !== "skipped") continue;
-    const reason = (example.reason ?? "skipped").replace(/^calls \S+, not the spec server$/, "calls another host, not the spec server");
+    const reason = example.reason ?? "skipped";
     counts.set(reason, (counts.get(reason) ?? 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);

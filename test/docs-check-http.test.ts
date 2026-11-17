@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { checkHttpCall } from "../src/docs-check/check-http.js";
 import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
+import { docsCheckExitCode, formatDocsCheck } from "../src/docs-check/report.js";
 import { parseCurlCalls, parseHttpBlock, parseShell } from "../src/docs-check/shell.js";
 import { buildSpecIndex, declaredOpenShapes, markDeclaredOpenObjects, matchRoute } from "../src/docs-check/spec.js";
 
@@ -214,5 +215,69 @@ describe("objects that declare additionalProperties inline or nested", () => {
     });
     const findings = report.examples.flatMap((example) => example.findings.map((finding) => [finding.kind, finding.found]));
     expect(findings).toEqual([["unknown-field", "context.ipp"]]);
+  });
+});
+
+const WIDGETS = (servers: string) => `
+openapi: 3.1.0
+info: { title: Acme, version: 1.0.0 }
+${servers}
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - { name: sort, in: query, required: true, schema: { type: string } }
+      responses: { '200': { description: OK } }
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses: { '201': { description: Created } }
+`;
+
+const WIDGET_PAGE = [
+  "```bash",
+  "curl https://us.api.acme.com/v2/widgets?order=asc",
+  "```",
+  "",
+  "```bash",
+  "curl https://us.api.acme.com/v2/widgets?sort=name",
+  "```",
+  "",
+  "```bash",
+  `curl -X POST /widgets -d '{"name":"n"}'`,
+  "```",
+].join("\n");
+
+async function widgets(servers: string) {
+  const text = WIDGETS(servers);
+  return runDocsCheck({ source: "docs", pages: [{ file: "w.md", format: "markdown", text: WIDGET_PAGE }], spec: { path: "w.yaml", ir: parseOpenApi("w.yaml", text), text } });
+}
+
+describe("spec servers that are templated or missing", () => {
+  it("matches a templated server host by its variables instead of skipping every absolute curl", async () => {
+    const report = await widgets("servers: [{ url: 'https://{region}.api.acme.com/v2', variables: { region: { default: us, enum: [us, eu] } } }]");
+    expect(report.examples.map((example) => [example.status, example.findings.map((finding) => finding.kind)])).toEqual([
+      ["drift", ["unknown-param", "missing-required"]],
+      ["ok", []],
+      ["ok", []],
+    ]);
+    expect(docsCheckExitCode(report)).toBe(1);
+  });
+
+  it("a host outside a variable's enum is still another host", async () => {
+    const report = await widgets("servers: [{ url: 'https://{region}.api.acme.com/v2', variables: { region: { default: eu, enum: [eu] } } }]");
+    expect(report.examples[0]!.reason).toBe("calls us.api.acme.com, not the spec server");
+  });
+
+  it("names the host and the --host flag when most requests go to a host the spec does not declare", async () => {
+    const report = await widgets("");
+    expect(report.examples.map((example) => example.status)).toEqual(["skipped", "skipped", "ok"]);
+    expect(report.unmatchedHost).toEqual({ host: "us.api.acme.com", skipped: 2, requests: 3 });
+    expect(report.notes).toContain("2 of 3 curl and HTTP examples call us.api.acme.com, which no spec server names, so they were not checked. If it is this API, rerun with --host us.api.acme.com");
+    expect(formatDocsCheck(report, "text")).toContain("calls us.api.acme.com, not the spec server");
+    expect([docsCheckExitCode(report), docsCheckExitCode(report, true)]).toEqual([0, 2]);
   });
 });

@@ -7,31 +7,111 @@ export interface SpecIndex {
   ir: ApiIR;
   ops: Operation[];
   hosts: Set<string>;
+  /** Hosts of templated servers (`https://{region}.api.acme.com`), one pattern per server. */
+  hostPatterns: RegExp[];
   /** Path part of the server URL, such as `/v1`, or empty. */
   basePath: string;
+  /** False when no server names a literal host (none declared, or every host is templated). */
+  concreteHost: boolean;
+}
+
+/** One `servers` entry, raw: the URL template and its variables. */
+export interface ServerEntry {
+  url: string;
+  variables?: Record<string, { default?: unknown; enum?: unknown[] }>;
 }
 
 /** Hosts that stand in for "the API" in examples and never mean another service. */
 const STAND_IN_HOSTS = /(^|\.)(example\.(com|org|net)|localhost|127\.0\.0\.1|0\.0\.0\.0|your[-_]?(domain|api|host)[\w.-]*)$/i;
 
-export function buildSpecIndex(ir: ApiIR, extraHosts: string[] = []): SpecIndex {
-  const hosts = new Set<string>(extraHosts.map((host) => host.toLowerCase()));
-  let basePath = "";
+/** The parser's base URL when a spec declares no server at all. */
+const NO_SERVER = "http://127.0.0.1";
+
+/** Every server a spec declares (OpenAPI 3 `servers`, Swagger 2 `host`), from the raw text. */
+export function specServers(specText: string): ServerEntry[] {
+  let doc: unknown;
   try {
-    const url = new URL(ir.baseUrl);
-    hosts.add(url.host.toLowerCase());
-    basePath = url.pathname.replace(/\/+$/, "");
+    doc = specText.trimStart().startsWith("{") ? JSON.parse(specText) : parseYaml(specText);
   } catch {
-    /* relative or templated base URL */
+    return [];
   }
-  return { ir, ops: operationsOf(ir), hosts, basePath };
+  if (!doc || typeof doc !== "object") return [];
+  const root = doc as { servers?: unknown; host?: unknown; basePath?: unknown; schemes?: unknown };
+  if (Array.isArray(root.servers)) {
+    return root.servers
+      .filter((entry): entry is { url: string; variables?: ServerEntry["variables"] } => Boolean(entry) && typeof (entry as { url?: unknown }).url === "string")
+      .map((entry) => ({ url: entry.url, variables: entry.variables && typeof entry.variables === "object" ? entry.variables : undefined }));
+  }
+  if (typeof root.host === "string" && root.host) {
+    const scheme = Array.isArray(root.schemes) && typeof root.schemes[0] === "string" ? root.schemes[0] : "https";
+    return [{ url: `${scheme}://${root.host}${typeof root.basePath === "string" ? root.basePath : ""}` }];
+  }
+  return [];
 }
 
-/** Whether a URL host is this API: the spec server, a stand-in host, or a subdomain sibling of the spec host. */
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** `{region}.api.acme.com` as a pattern: each variable is its enum and default values, or one host label when it has neither. */
+function hostPattern(host: string, variables: ServerEntry["variables"] = {}): RegExp {
+  const body = host
+    .split(/(\{[^}]+\})/)
+    .map((part) => {
+      const name = /^\{([^}]+)\}$/.exec(part)?.[1];
+      if (!name) return escapeRegex(part.toLowerCase());
+      const variable = variables[name];
+      const values = [...(Array.isArray(variable?.enum) ? variable.enum : []), ...(variable?.enum ? [] : variable?.default !== undefined ? [variable.default] : [])]
+        .filter((value) => value !== undefined && value !== null)
+        .map((value) => escapeRegex(String(value).toLowerCase()));
+      return values.length ? `(?:${[...new Set(values)].join("|")})` : "[^./:]+";
+    })
+    .join("");
+  return new RegExp(`^${body}$`, "i");
+}
+
+/** A server URL with each variable replaced by its default (or first enum value, or a stand-in). */
+function substituteDefaults(template: string, variables: ServerEntry["variables"] = {}): string {
+  return template.replace(/\{([^}]+)\}/g, (_, name: string) => {
+    const variable = variables[name];
+    const value = variable?.default ?? (Array.isArray(variable?.enum) ? variable.enum[0] : undefined);
+    return value === undefined || value === null ? "x" : String(value);
+  });
+}
+
+export function buildSpecIndex(ir: ApiIR, extraHosts: string[] = [], servers?: ServerEntry[]): SpecIndex {
+  const hosts = new Set<string>(extraHosts.map((host) => host.toLowerCase()));
+  const hostPatterns: RegExp[] = [];
+  let basePath: string | undefined;
+  let concreteHost = false;
+  const entries = servers ?? (ir.baseUrl && ir.baseUrl !== NO_SERVER ? [{ url: ir.baseUrl }] : []);
+  for (const entry of entries) {
+    const authority = /^[a-z][\w+.-]*:\/\/([^/?#]+)/i.exec(entry.url)?.[1];
+    try {
+      const url = new URL(substituteDefaults(entry.url, entry.variables));
+      basePath ??= url.pathname.replace(/\/+$/, "");
+    } catch {
+      /* relative server URL: the path is the base */
+      if (entry.url.startsWith("/")) basePath ??= substituteDefaults(entry.url, entry.variables).replace(/\/+$/, "");
+    }
+    if (!authority) continue;
+    if (authority.includes("{")) hostPatterns.push(hostPattern(authority, entry.variables));
+    else {
+      hosts.add(authority.toLowerCase());
+      hosts.add(authority.toLowerCase().replace(/:\d+$/, ""));
+      concreteHost = true;
+    }
+  }
+  return { ir, ops: operationsOf(ir), hosts, hostPatterns, basePath: basePath ?? "", concreteHost };
+}
+
+/** Whether a URL host is this API: a spec server (templated ones by pattern), a --host, or a stand-in host. */
 export function hostIsApi(index: SpecIndex, host: string | undefined): boolean {
   if (!host) return true;
-  const bare = host.replace(/:\d+$/, "");
-  if (index.hosts.has(host) || index.hosts.has(bare)) return true;
+  const lower = host.toLowerCase();
+  const bare = lower.replace(/:\d+$/, "");
+  if (index.hosts.has(lower) || index.hosts.has(bare)) return true;
+  if (index.hostPatterns.some((pattern) => pattern.test(lower) || pattern.test(bare))) return true;
   if (STAND_IN_HOSTS.test(bare)) return true;
   return false;
 }

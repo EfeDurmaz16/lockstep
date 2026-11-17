@@ -168,6 +168,7 @@ export async function docsCheckCommand(argv: string[]): Promise<void> {
   }
   process.stdout.write(formatDocsCheck(report, args.format, { workspace: process.env.GITHUB_WORKSPACE || invoked }));
   const code = docsCheckExitCode(report, args.strict);
-  if (code === 2 && args.format !== "json") process.stderr.write("docs-check: nothing could be checked. See the skipped reasons above.\n");
+  if (code === 2 && args.strict && report.unmatchedHost) process.stderr.write(`docs-check: most requests call ${report.unmatchedHost.host}, which no spec server names. Rerun with --host ${report.unmatchedHost.host} if it is this API.\n`);
+  else if (code === 2 && args.format !== "json") process.stderr.write("docs-check: nothing could be checked. See the skipped reasons above.\n");
   process.exit(code);
 }
