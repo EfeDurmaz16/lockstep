@@ -118,12 +118,18 @@ interface Bindings {
   imported: string[];
   sdkName?: string;
   importSpecifiers: ts.Node[];
+  /** `import ... from "sdk"` declarations. */
+  importDecls: ts.ImportDeclaration[];
+  /** `const { X } = require("sdk")` declarations. */
+  requireDecls: ts.VariableDeclaration[];
 }
 
 function collectBindings(sf: ts.SourceFile, sdkNames: string[]): Bindings {
   const sdk = new Set<string>();
   const imported: string[] = [];
   const importSpecifiers: ts.Node[] = [];
+  const importDecls: ts.ImportDeclaration[] = [];
+  const requireDecls: ts.VariableDeclaration[] = [];
   let sdkName: string | undefined;
   const isSdk = (spec: string) => sdkNames.find((name) => spec === name || spec.startsWith(`${name}/`));
   const declarations: ts.VariableDeclaration[] = [];
@@ -135,6 +141,7 @@ function collectBindings(sf: ts.SourceFile, sdkNames: string[]): Bindings {
       if (matched) {
         sdkName = matched;
         importSpecifiers.push(node.moduleSpecifier);
+        importDecls.push(node);
         const clause = node.importClause;
         if (clause?.name) sdk.add(clause.name.text);
         if (clause?.namedBindings && ts.isNamespaceImport(clause.namedBindings)) sdk.add(clause.namedBindings.name.text);
@@ -158,6 +165,7 @@ function collectBindings(sf: ts.SourceFile, sdkNames: string[]): Bindings {
         const matched = isSdk(spec);
         if (matched) {
           sdkName = matched;
+          requireDecls.push(node);
           for (const name of bindingNames(node.name)) sdk.add(name);
         }
       }
@@ -198,7 +206,7 @@ function collectBindings(sf: ts.SourceFile, sdkNames: string[]): Bindings {
       }
     }
   }
-  return { sdk, results, imported, sdkName, importSpecifiers };
+  return { sdk, results, imported, sdkName, importSpecifiers, importDecls, requireDecls };
 }
 
 function nodeAt(sf: ts.SourceFile, position: number): ts.Node | undefined {
@@ -236,6 +244,133 @@ function resultAccess(node: ts.Node, bindings: Bindings): ts.PropertyAccessExpre
   if (!current || !ts.isPropertyAccessExpression(current)) return undefined;
   const root = rootIdentifier(current);
   return root && bindings.results.has(root.text) ? current : undefined;
+}
+
+/**
+ * A name destructured from an SDK value: `const { data, eror } = await resend.emails.send()`,
+ * `const { has_more } = page` where `page` holds an SDK result, or `const { emails } = resend`.
+ * Returns the binding element and what kind of drift a missing name there is.
+ */
+function destructuredField(node: ts.Node, bindings: Bindings): { element: ts.BindingElement; kind: FindingKind } | undefined {
+  if (!ts.isIdentifier(node) || !ts.isBindingElement(node.parent)) return undefined;
+  const element = node.parent;
+  if (element.propertyName ? element.propertyName !== node : element.name !== node) return undefined;
+  let pattern: ts.Node = element.parent;
+  while (ts.isObjectBindingPattern(pattern) && ts.isBindingElement(pattern.parent)) pattern = pattern.parent.parent;
+  if (!ts.isObjectBindingPattern(pattern) || !ts.isVariableDeclaration(pattern.parent) || !pattern.parent.initializer) return undefined;
+  if (requireTarget(pattern.parent.initializer)) return undefined;
+  const init = stripWrappers(pattern.parent.initializer);
+  const root = rootIdentifier(init);
+  if (!root) return undefined;
+  if (bindings.results.has(root.text)) return { element, kind: "unknown-response-field" };
+  if (!bindings.sdk.has(root.text)) return undefined;
+  const isCall = ts.isCallExpression(init) && ts.isPropertyAccessExpression(init.expression);
+  return { element, kind: isCall ? "unknown-response-field" : "unknown-sdk-method" };
+}
+
+/** Diagnostic codes TypeScript gives an import of a name the module does not export. */
+const IMPORT_CODES = new Set([2305, 2724, 2613, 2614, 1192, 2459, 2460]);
+
+function within(node: ts.Node, sf: ts.SourceFile, position: number): boolean {
+  return position >= node.getStart(sf) && position < node.getEnd();
+}
+
+/** Every identifier in the file that names the same symbol as `name`, so a renamed import is renamed where it is used too. */
+function renameEverywhere(sf: ts.SourceFile, checker: ts.TypeChecker, name: ts.Identifier, to: string): TextEdit[] {
+  const symbol = checker.getSymbolAtLocation(name);
+  const edits: TextEdit[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && node.text === name.text && (node === name || (symbol && checker.getSymbolAtLocation(node) === symbol))) {
+      edits.push({ start: node.getStart(sf), end: node.getEnd(), text: to });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return edits;
+}
+
+/**
+ * Imports of names the SDK does not export. These make the client `any`, so
+ * without this pass the block would be skipped and a renamed SDK class would
+ * exit 0. Each one is an unknown-sdk-method with the export it most likely meant.
+ */
+function importIssues(sf: ts.SourceFile, checker: ts.TypeChecker, diagnostics: readonly ts.Diagnostic[], bindings: Bindings): { issues: CallIssue[]; positions: Set<number> } {
+  const issues: CallIssue[] = [];
+  const positions = new Set<number>();
+  const reported = new Set<number>();
+  const exportsOf = (decl: ts.ImportDeclaration): string[] => {
+    const moduleSymbol = checker.getSymbolAtLocation(decl.moduleSpecifier);
+    return moduleSymbol ? checker.getExportsOfModule(moduleSymbol).map((symbol) => symbol.getName()).filter((name) => name !== "default") : [];
+  };
+  for (const diagnostic of diagnostics) {
+    if (diagnostic.start === undefined) continue;
+    const start = diagnostic.start;
+    const text = flatten(diagnostic.messageText);
+    const at = nodeAt(sf, start);
+    // `import Parcel from "sdk"` when the SDK has no default export: with synthetic defaults TypeScript
+    // types `Parcel` as the module namespace and only complains where it is constructed or called.
+    if ((diagnostic.code === 2351 || diagnostic.code === 2349) && at && ts.isIdentifier(at)) {
+      const decl = bindings.importDecls.find((item) => item.importClause?.name?.text === at.text || (item.importClause?.namedBindings && ts.isNamespaceImport(item.importClause.namedBindings) && item.importClause.namedBindings.name.text === at.text));
+      if (!decl) continue;
+      positions.add(start);
+      const clause = decl.importClause!;
+      const local = clause.name?.text === at.text ? clause.name : (clause.namedBindings as ts.NamespaceImport).name;
+      const exports = exportsOf(decl);
+      const named = exports.includes(local.text) ? local.text : nearestName(local.text, exports);
+      const expected = named ? (named === local.text ? `{ ${named} }` : `{ ${named} as ${local.text} }`) : undefined;
+      const position = local.getStart(sf);
+      if (reported.has(position)) continue;
+      reported.add(position);
+      const replace = local === clause.name ? (clause.namedBindings ? undefined : clause.name) : clause.namedBindings;
+      issues.push({
+        kind: "unknown-sdk-method",
+        severity: "error",
+        message: `${bindings.sdkName}: ${local === clause.name ? "has no default export" : "the namespace import is not constructable or callable"}; import the named export${expected ? ` ${expected}` : ""}`,
+        offset: position,
+        line: lineOf(sf, position),
+        found: local === clause.name ? "default" : `* as ${local.text}`,
+        expected,
+        edits: expected && replace ? [{ start: replace.getStart(sf), end: replace.getEnd(), text: expected }] : undefined,
+      });
+      continue;
+    }
+    const decl = bindings.importDecls.find((item) => within(item, sf, start));
+    const requireDecl = !decl ? bindings.requireDecls.find((item) => within(item.name, sf, start)) : undefined;
+    if (decl ? !IMPORT_CODES.has(diagnostic.code) : !(requireDecl && (IMPORT_CODES.has(diagnostic.code) || diagnostic.code === 2339 || diagnostic.code === 2551))) continue;
+    const node = at;
+    if (!node || !ts.isIdentifier(node)) continue;
+    const exports = decl ? exportsOf(decl) : propertyNamesOf(checker, checker.getTypeAtLocation(requireDecl!.initializer!));
+    const isDefault = Boolean(decl?.importClause?.name === node) && (diagnostic.code === 1192 || diagnostic.code === 2613);
+    const didYouMean = /Did you mean '([\w$]+)'\?/.exec(text)?.[1];
+    let edits: TextEdit[] | undefined;
+    let expected: string | undefined;
+    if (isDefault) {
+      const named = exports.includes(node.text) ? node.text : nearestName(node.text, exports);
+      if (named) {
+        expected = named === node.text ? `{ ${named} }` : `{ ${named} as ${node.text} }`;
+        if (!decl!.importClause!.namedBindings) edits = [{ start: node.getStart(sf), end: node.getEnd(), text: expected }];
+      }
+    } else {
+      expected = didYouMean && exports.includes(didYouMean) ? didYouMean : nearestName(node.text, exports);
+      const specifier = node.parent;
+      const local = ts.isImportSpecifier(specifier) && specifier.propertyName === node ? undefined : ts.isBindingElement(specifier) && specifier.propertyName === node ? undefined : node;
+      if (expected) edits = local ? renameEverywhere(sf, checker, local, expected) : [{ start: node.getStart(sf), end: node.getEnd(), text: expected }];
+    }
+    positions.add(start);
+    if (reported.has(start)) continue;
+    reported.add(start);
+    issues.push({
+      kind: "unknown-sdk-method",
+      severity: "error",
+      message: `${bindings.sdkName}: ${text.split("\n").slice(0, 3).join(" ")}`,
+      offset: start,
+      line: lineOf(sf, start),
+      found: isDefault ? "default" : node.text,
+      expected,
+      edits,
+    });
+  }
+  return { issues, positions };
 }
 
 function flatten(message: string | ts.DiagnosticMessageChain): string {
@@ -321,6 +456,21 @@ function editsFor(
     return { expected: names.join(", ") || undefined };
   }
   return {};
+}
+
+/**
+ * The fix for a destructured name the result lacks. `{ state: current }` becomes
+ * `{ status: current }`; a shorthand `{ hasMore }` becomes `{ has_more: hasMore }`
+ * so the local name the rest of the example uses stays the same.
+ */
+function destructureEdits(text: string, ident: ts.Identifier, element: ts.BindingElement, sf: ts.SourceFile, checker: ts.TypeChecker): { edits?: TextEdit[]; expected?: string } {
+  const pattern = element.parent as ts.ObjectBindingPattern;
+  const taken = new Set(pattern.elements.map((item) => (item.propertyName ?? item.name).getText(sf)));
+  const fromTs = /Did you mean '([^']+)'\?/.exec(text)?.[1];
+  const suggestion = fromTs ?? nearestName(ident.text, propertyNamesOf(checker, checker.getTypeAtLocation(pattern)).filter((name) => !taken.has(name)));
+  if (!suggestion) return {};
+  const replacement = element.propertyName ? suggestion : `${/^[A-Za-z_$][\w$]*$/.test(suggestion) ? suggestion : JSON.stringify(suggestion)}: ${ident.text}`;
+  return { edits: [{ start: ident.getStart(sf), end: ident.getEnd(), text: replacement }], expected: suggestion };
 }
 
 /** `JSON.stringify({...})`, a JSON string literal, or a const holding an object literal. */
@@ -602,26 +752,30 @@ export function checkScriptExamples(inputs: TsExampleInput[], sdks: TsSdk[]): Ma
     };
     countCalls(sf);
     outcome.sdkCalls = sdkCalls;
+    // A name the SDK does not export makes the client `any`: report the import before any skip below.
+    const imports = importIssues(sf, checker, diagnostics, bindings);
+    outcome.issues.push(...imports.issues);
+    if (imports.issues.length) outcome.sdkCalls = Math.max(sdkCalls, 1);
     if (!sdkCalls) {
-      if (!outcome.httpCalls.length) outcome.skipped = `imports ${bindings.sdkName} but calls nothing on it`;
+      if (!outcome.httpCalls.length && !imports.issues.length) outcome.skipped = `imports ${bindings.sdkName} but calls nothing on it`;
       continue;
     }
     if (anyRoot) {
-      outcome.skipped = `the ${bindings.sdkName} client type resolved to any, so its calls cannot be checked`;
+      if (!imports.issues.length) outcome.skipped = `the ${bindings.sdkName} client type resolved to any, so its calls cannot be checked`;
       continue;
     }
     for (const diagnostic of diagnostics) {
-      if (!SDK_CODES.has(diagnostic.code) || diagnostic.start === undefined) continue;
+      if (!SDK_CODES.has(diagnostic.code) || diagnostic.start === undefined || imports.positions.has(diagnostic.start)) continue;
       const text = flatten(diagnostic.messageText);
       const node = nodeAt(sf, diagnostic.start);
       if (!node) continue;
-      const inImport = bindings.importSpecifiers.length && ts.findAncestor(node, (n) => ts.isImportDeclaration(n));
       const sdkCall = enclosingSdkCall(node, bindings);
       const access = !sdkCall ? resultAccess(node, bindings) : undefined;
-      if (!sdkCall && !access && !inImport) continue;
+      const destructured = !sdkCall && !access && (diagnostic.code === 2339 || diagnostic.code === 2551) ? destructuredField(node, bindings) : undefined;
+      if (!sdkCall && !access && !destructured) continue;
       if (access && !(diagnostic.code === 2339 || diagnostic.code === 2551)) continue;
-      const kind: FindingKind = access ? "unknown-response-field" : inImport ? "unknown-sdk-method" : classify(diagnostic.code, text, sdkCall!.inCallee);
-      const { edits, expected } = editsFor(kind, text, node, sf, checker);
+      const kind: FindingKind = destructured ? destructured.kind : access ? "unknown-response-field" : classify(diagnostic.code, text, sdkCall!.inCallee);
+      const { edits, expected } = destructured ? destructureEdits(text, node as ts.Identifier, destructured.element, sf, checker) : editsFor(kind, text, node, sf, checker);
       const found = ts.isIdentifier(node) ? node.text : undefined;
       outcome.issues.push({
         kind,

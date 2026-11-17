@@ -46,6 +46,37 @@ describe("TypeScript and JavaScript SDK examples, typechecked against the SDK so
     expect(outcome.issues.map((issue) => [issue.kind, issue.line])).toEqual([["unknown-response-field", 3]]);
   });
 
+  it("unknown-response-field: a field destructured from the SDK result, awaited or from a held result", () => {
+    const code = `${TS_HEAD}const { data, items } = await parcel.messages.list();\nconst { id, state: current } = await parcel.messages.get("m_1");\nconst page = await parcel.messages.list();\nconst { has_more, hasMore } = page;`;
+    const outcome = ts(code);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.line])).toEqual([
+      ["unknown-response-field", "items", 2],
+      ["unknown-response-field", "state", 3],
+      ["unknown-response-field", "hasMore", 5],
+    ]);
+    expect(applyEdits(code, outcome.issues.flatMap((issue) => issue.edits ?? []))).toContain("{ id, status: current }");
+  });
+
+  it("does not flag a destructure that matches the result type or that reads a non-SDK value", () => {
+    const outcome = ts(`${TS_HEAD}const { data, has_more } = await parcel.messages.list();\nconst { nope } = { yes: 1 };`);
+    expect(outcome.issues).toEqual([]);
+  });
+
+  it("unknown-sdk-method: an import name the SDK does not export, instead of skipping the any-typed client", () => {
+    const named = ts(`import { ParcelClient } from "parcel-sdk";\nconst p = new ParcelClient({ apiKey: "k" });\nawait p.messages.list();`);
+    expect([named.skipped, named.issues.map((issue) => [issue.kind, issue.found, issue.expected])]).toEqual([undefined, [["unknown-sdk-method", "ParcelClient", "Parcel"]]]);
+    const typo = `import { Parcle } from "parcel-sdk";\nconst p = new Parcle();\nawait p.messages.list();`;
+    const typoOutcome = ts(typo);
+    expect(typoOutcome.issues.map((issue) => [issue.kind, issue.expected])).toEqual([["unknown-sdk-method", "Parcel"]]);
+    expect(applyEdits(typo, typoOutcome.issues[0]!.edits!)).toContain(`import { Parcel } from "parcel-sdk"`);
+    const fallback = `import Parcel from "parcel-sdk";\nconst p = new Parcel();\nawait p.messages.list();`;
+    const defaultOutcome = ts(fallback);
+    expect(defaultOutcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-sdk-method", "default", "{ Parcel }"]]);
+    expect(applyEdits(fallback, defaultOutcome.issues[0]!.edits!)).toContain(`import { Parcel } from "parcel-sdk"`);
+    const cjs = ts(`const { ParcelClient } = require("parcel-sdk");\nconst p = new ParcelClient({ apiKey: "k" });\np.messages.list();`, "javascript");
+    expect([cjs.skipped, cjs.issues.map((issue) => [issue.kind, issue.found, issue.expected])]).toEqual([undefined, [["unknown-sdk-method", "ParcelClient", "Parcel"]]]);
+  });
+
   it("checks CommonJS JavaScript through require()", () => {
     const outcome = ts(`const { Parcel } = require("parcel-sdk");\nconst parcel = new Parcel();\nparcel.messages.lst();`, "javascript");
     expect(outcome.issues.map((issue) => issue.kind)).toEqual(["unknown-sdk-method"]);
