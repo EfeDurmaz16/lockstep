@@ -45,6 +45,34 @@ function render(run: Row[]): string[] {
   return keyed.map((row) => `${row.indent}${`${row.key}:`.padEnd(width)} ${row.rest}`);
 }
 
+/**
+ * Whether a raw string is still open at the end of `line`. Backticks inside a
+ * "..." string or a '...' rune do not open one (a query parameter named f`x
+ * is spelled "f`x"), and the rest of the line after // is a comment.
+ */
+function rawOpenAfter(line: string, inRaw: boolean): boolean {
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i]!;
+    if (inRaw) {
+      if (ch === "`") inRaw = false;
+      i += 1;
+    } else if (ch === "`") {
+      inRaw = true;
+      i += 1;
+    } else if (ch === '"' || ch === "'") {
+      i += 1;
+      while (i < line.length && line[i] !== ch) i += line[i] === "\\" ? 2 : 1;
+      i += 1;
+    } else if (ch === "/" && line[i + 1] === "/") {
+      return false;
+    } else {
+      i += 1;
+    }
+  }
+  return inRaw;
+}
+
 /** Align gofmt columns. Idempotent: formatting formatted source changes nothing. */
 export function goFormat(source: string): string {
   const lines = source.split("\n").map((line) => line.replace(/[ \t]+$/, ""));
@@ -56,15 +84,15 @@ export function goFormat(source: string): string {
   };
   let inRawString = false;
   for (const line of lines) {
-    const ticks = (line.match(/`/g) ?? []).length;
     // A line inside a multi-line raw string is data, never code to align.
     if (inRawString) {
       flush();
       out.push(line);
-      if (ticks % 2 === 1) inRawString = false;
+      inRawString = rawOpenAfter(line, true);
       continue;
     }
-    const row = parse(line);
+    const opensRaw = rawOpenAfter(line, false);
+    const row = opensRaw ? undefined : parse(line);
     if (row && (!run.length || sameRun(run[run.length - 1]!, row))) {
       run.push(row);
       continue;
@@ -75,7 +103,7 @@ export function goFormat(source: string): string {
       continue;
     }
     out.push(line);
-    if (ticks % 2 === 1 && !line.trimStart().startsWith("//")) inRawString = true;
+    inRawString = opensRaw;
   }
   flush();
   return out.join("\n");

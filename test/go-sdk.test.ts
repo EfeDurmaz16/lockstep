@@ -239,6 +239,13 @@ describe("Go names", () => {
     expect(goFormat(once)).toBe(once);
     expect(once).toContain('\tID:          "a  b",');
   });
+
+  it("does not read a backtick inside a quoted string as a raw string (f`x stopped alignment)", () => {
+    const source = 'func f(r *request) {\n\tr.query.Add("f`x", v)\n}\n\nvar r = &request{\n\tmethod: "POST",\n\troute: "/odd",\n}\n';
+    expect(goFormat(source)).toContain('\tmethod: "POST",\n\troute:  "/odd",');
+    const raw = "var s = `a\nb \"`\nvar t = T{\n\tA: 1,\n\tBB: 2,\n}\n";
+    expect(goFormat(raw)).toContain("\tA:  1,\n\tBB: 2,");
+  });
 });
 
 describe("check runs the Go SDK against HTTP", () => {
