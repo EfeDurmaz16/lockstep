@@ -176,7 +176,9 @@ function routePullRequest(event: PullRequestEvent, context: RouteContext): Decis
   return {
     kind: "dispatch",
     plan: {
-      dispatchId: `pr-${installation.installationId}-${event.number}-${event.headSha.slice(0, 12)}`,
+      // The base SHA is part of the id: reopening an unchanged head after the
+      // base branch moved is a new comparison and must run again.
+      dispatchId: `pr-${installation.installationId}-${event.number}-${event.headSha.slice(0, 12)}-${event.baseSha.slice(0, 12)}`,
       installationId: installation.installationId,
       trigger: "spec_pull_request",
       deliveryId: context.deliveryId,

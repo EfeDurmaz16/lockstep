@@ -68,10 +68,19 @@ export class GitHubApiError extends Error {
     readonly path: string,
     readonly status: number,
     readonly githubMessage: string,
+    // GitHub signals a rate limit with 429, or with 403 plus
+    // x-ratelimit-remaining: 0 or a retry-after header. A rate-limited 403 is
+    // worth retrying; a permissions 403 is not.
+    readonly rateLimited = false,
   ) {
     super(`${method} ${path} returned ${status}${githubMessage ? `: ${githubMessage}` : ""}`);
   }
 }
+
+// Every GitHub call is bounded so background work on Workers (30 seconds of
+// waitUntil after the response) fails, and releases its delivery claim,
+// instead of being cut off mid-flight.
+export const DEFAULT_CALL_TIMEOUT_MS = 8_000;
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -102,17 +111,20 @@ export type GitHubClientOptions = {
   apiUrl: string;
   fetch: FetchLike;
   appJwt: () => Promise<string>;
+  timeoutMs?: number;
 };
 
 export class FetchGitHubApi implements GitHubApi {
   readonly #apiUrl: string;
   readonly #fetch: FetchLike;
   readonly #appJwt: () => Promise<string>;
+  readonly #timeoutMs: number;
 
   constructor(options: GitHubClientOptions) {
     this.#apiUrl = options.apiUrl.replace(/\/+$/, "");
     this.#fetch = options.fetch;
     this.#appJwt = options.appJwt;
+    this.#timeoutMs = options.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
   }
 
   async #call(method: string, path: string, bearer: string, body?: unknown): Promise<{ status: number; json: Obj | null }> {
@@ -122,7 +134,7 @@ export class FetchGitHubApi implements GitHubApi {
       "user-agent": USER_AGENT,
       "x-github-api-version": API_VERSION,
     };
-    const init: RequestInit = { method, headers };
+    const init: RequestInit = { method, headers, signal: AbortSignal.timeout(this.#timeoutMs) };
     if (body !== undefined) {
       headers["content-type"] = "application/json";
       init.body = JSON.stringify(body);
@@ -130,7 +142,10 @@ export class FetchGitHubApi implements GitHubApi {
     const response = await this.#fetch(`${this.#apiUrl}${path}`, init);
     const json = await readJson(response);
     if (response.status < 200 || response.status >= 300) {
-      throw new GitHubApiError(method, path, response.status, messageOf(json));
+      const rateLimited =
+        response.status === 429 ||
+        (response.status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after")));
+      throw new GitHubApiError(method, path, response.status, messageOf(json), rateLimited);
     }
     return { status: response.status, json };
   }

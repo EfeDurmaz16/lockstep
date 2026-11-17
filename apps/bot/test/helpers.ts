@@ -34,13 +34,13 @@ export type Harness = {
   clock: { now: number };
 };
 
-export function harness(options: { config?: InstallationsConfig; settings?: Partial<AppSettings>; privateKey?: string } = {}): Harness {
+export function harness(options: { config?: InstallationsConfig; settings?: Partial<AppSettings>; privateKey?: string; timeoutMs?: number } = {}): Harness {
   const clock = { now: FIXTURE_TIME + 60 };
   const nowSeconds = () => clock.now;
   const { privateKey, publicKey } = appKeys();
   const fake = new GitHubFake(fakeRepos(), new Set([4242]), publicKey, TEST_ISSUER, nowSeconds);
   const signer = new AppJwtSigner(TEST_ISSUER, options.privateKey ?? privateKey, nowSeconds);
-  const github = new FetchGitHubApi({ apiUrl: "https://api.github.test", fetch: fake.fetch, appJwt: () => signer.token() });
+  const github = new FetchGitHubApi({ apiUrl: "https://api.github.test", fetch: fake.fetch, appJwt: () => signer.token(), ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }) });
   const logger = new MemoryLogger();
   const kv = new MemoryStore(nowSeconds);
   const store = new BotStore(kv);

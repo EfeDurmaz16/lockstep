@@ -62,6 +62,30 @@ function json(status: number, body: Record<string, unknown>): Response {
   });
 }
 
+async function readCapped(request: Request, limit: number): Promise<Uint8Array | null> {
+  if (request.body === null) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 function eventAction(event: WebhookEvent): string | undefined {
   return "action" in event ? event.action : undefined;
 }
@@ -156,7 +180,17 @@ export function createApp(deps: AppDeps): BotApp {
       };
     }
     const outcome = await refreshForRun(decision.installationId, decision.repo, decision.runId, dispatcher);
-    return { status: outcome.kind, ...(outcome.kind === "refreshed" ? { dispatchId: outcome.dispatchId, combined: outcome.combined, written: outcome.written } : {}) };
+    // A completion that found no run index may be ours and early (KV can
+    // answer a fresh key with a stale miss), and a failed GitHub read or check
+    // write leaves the check unsettled. Either way, keep the delivery
+    // redeliverable: settling twice is harmless, never settling is not.
+    const retry = outcome.kind === "not_ours" || (outcome.kind === "refreshed" && outcome.retryable);
+    if (retry) await release();
+    return {
+      status: outcome.kind,
+      retryable: retry,
+      ...(outcome.kind === "refreshed" ? { dispatchId: outcome.dispatchId, combined: outcome.combined, written: outcome.written } : {}),
+    };
   }
 
   async function handleWebhook(request: Request, context: WaitUntil | undefined): Promise<Response> {
@@ -177,8 +211,11 @@ export function createApp(deps: AppDeps): BotApp {
       logger.log("warn", "rejected: body too large", { delivery, event: eventName, reason: "too_large" });
       return json(413, { status: "rejected", reason: "too_large" });
     }
-    const body = new Uint8Array(await request.arrayBuffer());
-    if (body.length > settings.maxBodyBytes) {
+    // Read at most the cap, whatever Content-Length said or whether it was
+    // sent at all: an unsigned chunked body must not be buffered whole before
+    // the signature check can refuse it.
+    const body = await readCapped(request, settings.maxBodyBytes);
+    if (body === null) {
       logger.log("warn", "rejected: body too large", { delivery, event: eventName, reason: "too_large" });
       return json(413, { status: "rejected", reason: "too_large" });
     }

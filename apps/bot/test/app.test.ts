@@ -177,6 +177,99 @@ describe("spec push", () => {
   });
 });
 
+describe("review findings (codex adversarial pass)", () => {
+  it("treats a rate-limited 403 as retryable and releases the delivery", async () => {
+    const h = harness();
+    h.fake.failNext.set("POST /repos/acme/docs/actions/workflows/lockstep-docs.yml/dispatches", { status: 403, headers: { "x-ratelimit-remaining": "0" } });
+    const delivery = "cccccccc-0000-4000-8000-000000000001";
+    expect((await send(h, "push", fixture("push-spec"), { delivery })).body.retryable).toBe(true);
+    expect((await send(h, "push", fixture("push-spec"), { delivery })).status).toBe(202);
+    expect(h.fake.runs.size).toBe(3);
+  });
+
+  it("keeps the delivery claimed when a started workflow lost its record, so a retry cannot start it twice", async () => {
+    const h = harness();
+    const put = h.kv.put.bind(h.kv);
+    h.kv.put = async (key, value, options) => {
+      if (key.startsWith("target:push-4242-8d4e2c0f5b1a:acme/sdk-typescript:")) throw new Error("kv unavailable");
+      return put(key, value, options);
+    };
+    h.fake.failNext.set("POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches", 503);
+    const delivery = "dddddddd-0000-4000-8000-000000000001";
+    const first = await send(h, "push", fixture("push-spec"), { delivery });
+    expect(first.body.retryable).toBe(false);
+    expect((await send(h, "push", fixture("push-spec"), { delivery })).status).toBe(409);
+    expect([...h.fake.runs.values()].filter((run) => run.repo === "acme/sdk-typescript")).toHaveLength(1);
+  });
+
+  it("times out a stalled GitHub call and offers a retry instead of hanging past the Workers budget", async () => {
+    const h = harness({ timeoutMs: 50 });
+    h.fake.hang.add("POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches");
+    const result = await send(h, "push", fixture("push-spec"));
+    expect(result.body.retryable).toBe(true);
+    expect(result.body.targets).toContainEqual(expect.objectContaining({ repo: "acme/sdk-python", outcome: "error", message: "TimeoutError" }));
+  });
+
+  it("refuses an oversized chunked body without buffering it, before the signature check", async () => {
+    const h = harness({ settings: { maxBodyBytes: 1024 } });
+    const chunk = new TextEncoder().encode(`{"padding":"${"x".repeat(4096)}"}`);
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 1000) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const headers = { "content-type": "application/json", "x-github-event": "push", "x-github-delivery": "eeeeeeee-0000-4000-8000-000000000001", "x-hub-signature-256": `sha256=${"0".repeat(64)}` };
+    const request = new Request("https://bot.test/webhook", { method: "POST", headers, body: stream, duplex: "half" } as RequestInit);
+    const response = await h.app.fetch(request);
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(5);
+    expect(h.logger.lines.at(-1)).toMatchObject({ reason: "too_large" });
+  });
+
+  it("keeps an early completion redeliverable when its run is not indexed yet", async () => {
+    const h = harness();
+    const delivery = "ffffffff-0000-4000-8000-000000000001";
+    const payload = runCompletedPayload("acme/sdk-typescript", 9000001, new Date(h.clock.now * 1000).toISOString());
+    expect((await send(h, "workflow_run", payload, { delivery })).body).toMatchObject({ status: "not_ours", retryable: true });
+    expect((await send(h, "workflow_run", payload, { delivery })).status).toBe(202);
+  });
+
+  it("releases the last completion when the check write fails, so a redelivery can finish the check", async () => {
+    const h = harness();
+    await send(h, "pull_request", fixture("pull-request-synchronize"));
+    const run = h.fake.runFor("acme/api");
+    const check = [...h.fake.checkRuns.values()][0];
+    h.fake.completeRun(run.id, "success");
+    h.fake.failNext.set(`PATCH /repos/acme/api/check-runs/${check?.id}`, 503);
+    const delivery = "abababab-0000-4000-8000-000000000001";
+    const payload = runCompletedPayload("acme/api", run.id, new Date(h.clock.now * 1000).toISOString());
+    expect((await send(h, "workflow_run", payload, { delivery })).body).toMatchObject({ written: false, retryable: true });
+    expect(check?.status).toBe("in_progress");
+    expect((await send(h, "workflow_run", payload, { delivery })).body).toMatchObject({ written: true, retryable: false });
+    expect(check).toMatchObject({ status: "completed", conclusion: "success" });
+  });
+
+  it("does not write a result when the run moved to a new attempt while settling", async () => {
+    const h = harness();
+    await send(h, "pull_request", fixture("pull-request-synchronize"));
+    const run = h.fake.runFor("acme/api");
+    h.fake.completeRun(run.id, "success");
+    // Right after the first read answers "success, attempt 1", someone re-runs it.
+    h.fake.onGetRun = (seen) => {
+      h.fake.onGetRun = null;
+      seen.attempt = 2;
+      seen.status = "in_progress";
+      seen.conclusion = null;
+    };
+    const result = await send(h, "workflow_run", runCompletedPayload("acme/api", run.id, new Date(h.clock.now * 1000).toISOString()));
+    expect(result.body.written).toBe(false);
+    expect([...h.fake.checkRuns.values()][0]?.status).toBe("in_progress");
+  });
+});
+
 describe("replay protection", () => {
   it("rejects the same delivery twice", async () => {
     const h = harness();

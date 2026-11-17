@@ -42,7 +42,12 @@ export class GitHubFake {
   readonly runs = new Map<number, FakeRun>();
   readonly checkRuns = new Map<number, FakeCheckRun>();
   readonly tokens = new Map<string, Token>();
-  readonly failNext = new Map<string, number>(); // "POST /repos/acme/docs/..." -> status
+  readonly failNext = new Map<string, number | { status: number; headers: Record<string, string> }>(); // "POST /repos/acme/docs/..." -> status
+  // Requests to these "METHOD /path" keys never answer; they end only when the
+  // caller's AbortSignal fires, like a stalled connection.
+  readonly hang = new Set<string>();
+  // Runs after a GET of a workflow run has been answered.
+  onGetRun: ((run: FakeRun) => void) | null = null;
   // Runs after a dispatch is accepted and before its response is returned, to
   // model a run that finishes (and whose webhook arrives) before the App's
   // dispatch call has even returned.
@@ -92,10 +97,20 @@ export class GitHubFake {
     if (headers.get("accept") !== "application/vnd.github+json") return respond(415, { message: "Unsupported Accept" });
     if (!headers.get("user-agent")) return respond(403, { message: "Request forbidden by administrative rules. Please make sure your request has a User-Agent header" });
 
+    if (this.hang.has(`${method} ${path}`)) {
+      const signal = init.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      });
+    }
     const forced = this.failNext.get(`${method} ${path}`);
     if (forced !== undefined) {
       this.failNext.delete(`${method} ${path}`);
-      return respond(forced, { message: "Server Error" });
+      if (typeof forced === "number") return respond(forced, { message: "Server Error" });
+      return new Response(JSON.stringify({ message: "API rate limit exceeded for installation." }), {
+        status: forced.status,
+        headers: { "content-type": "application/json", ...forced.headers },
+      });
     }
 
     const tokenMatch = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(path);
@@ -149,7 +164,7 @@ export class GitHubFake {
       if (!can("actions", "read")) return denied();
       const run = this.runs.get(Number(runMatch[1]));
       if (run === undefined || run.repo !== fullName) return respond(404, { message: "Not Found" });
-      return respond(200, {
+      const answer = respond(200, {
         id: run.id,
         name: "lockstep",
         event: "workflow_dispatch",
@@ -159,6 +174,8 @@ export class GitHubFake {
         html_url: `https://github.com/${fullName}/actions/runs/${run.id}`,
         path: `.github/workflows/${run.workflow}`,
       });
+      this.onGetRun?.(run);
+      return answer;
     }
 
     if (rest === "/check-runs" && method === "POST") {

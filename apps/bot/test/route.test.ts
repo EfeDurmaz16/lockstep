@@ -105,7 +105,7 @@ describe("spec pull request", () => {
   it("runs the spec repo pull request workflow from the spec branch and checks the head commit", () => {
     const result = plan(decide("pull_request", fixture("pull-request-synchronize")));
     expect(result.trigger).toBe("spec_pull_request");
-    expect(result.dispatchId).toBe("pr-4242-12-c0ffee000000");
+    expect(result.dispatchId).toBe("pr-4242-12-c0ffee000000-6113728f27ae");
     expect(result.targets).toEqual([{ repo: "acme/api", role: "spec", workflow: "lockstep-pr.yml", ref: "main" }]);
     expect(result.check).toEqual({ repo: "acme/api", headSha: "c0ffee0000000000000000000000000000000012" });
     expect(result.shared.pull_request).toEqual({
@@ -115,6 +115,12 @@ describe("spec pull request", () => {
       base_ref: "main",
       from_fork: false,
     });
+  });
+
+  it("runs again when an unchanged head is reopened against a base that moved", () => {
+    const first = plan(decide("pull_request", fixture("pull-request-synchronize")));
+    const reopened = setPath(setPath(fixture("pull-request-synchronize"), "action", "reopened"), "pull_request.base.sha", "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2");
+    expect(plan(decide("pull_request", reopened)).dispatchId).not.toBe(first.dispatchId);
   });
 
   it("denies a pull request from a fork unless the installation allows it", () => {
