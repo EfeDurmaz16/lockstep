@@ -130,6 +130,46 @@ describe("each of the four claims can go red", () => {
     expect(row?.causes.join(" ")).toMatch(/itemz|no route|declares no such path/);
   }, 120_000);
 
+  // The sweep used to read the client's error text to decide skip versus fail,
+  // and a client that mangles a good answer wrote the same text as a server that
+  // sent a bad one. Each of these passed with the operation marked skipped and
+  // the stand-in server blamed. The verdict now comes from the HTTP answer.
+  const ITEMS_RETURN = /(RESPONSE_SCHEMAS\["listOrderItems"\] \?\? \{ kind: "any" \}, value\);\n\s+)return value;/;
+  const swept = async (files: Record<string, string>) => {
+    const report = await runLocalCheck(ir, { limit: 6, claims: false, files, rawSpec });
+    const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
+    return { report, row };
+  };
+
+  it("sweep: an SDK that strips a required field from each row fails", async () => {
+    const files = mutate("sdk.ts", ITEMS_RETURN, "$1return (value as any[]).map((row: any) => { const copy = { ...row }; delete copy.sku; return copy; }) as any;");
+    const { report, row } = await swept(files);
+    expect(report.ok).toBe(false);
+    expect(row?.status).toBe("failed");
+    expect(row?.causes.join(" ")).toMatch(/^generated TypeScript: .*sku/);
+    expect(row?.causes.join(" ")).not.toContain("reference server");
+  }, 120_000);
+
+  it("sweep: an SDK that returns another shape than the array it was sent fails", async () => {
+    const files = mutate("sdk.ts", ITEMS_RETURN, "$1return {} as any;");
+    const { report, row } = await swept(files);
+    expect(report.ok).toBe(false);
+    expect(row?.status).toBe("failed");
+    expect(row?.causes.join(" ")).toMatch(/expected array/);
+  }, 120_000);
+
+  it("sweep: an SDK that throws a missing-argument error before sending fails", async () => {
+    const files = mutate(
+      "sdk.ts",
+      "listOrderItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {",
+      'listOrderItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {\n    if (id) throw new Error("missing required argument id");',
+    );
+    const { report, row } = await swept(files);
+    expect(report.ok).toBe(false);
+    expect(row?.status).toBe("failed");
+    expect(row?.causes.join(" ")).toContain("missing required argument id");
+  }, 120_000);
+
   it("claim 2: a CLI whose JSON is not the SDK's", async () => {
     const files = mutate(
       "cli.ts",
@@ -147,6 +187,31 @@ describe("each of the four claims can go red", () => {
   it("claim 4: a README example that documents another call", async () => {
     const files = mutate("README.md", /customers\.list\(\)/g, 'customers.get("customer_missing")');
     expect((await red(files)).ids).toEqual(["4"]);
+  }, 120_000);
+});
+
+describe("a path the reference server cannot route", () => {
+  // GitLab writes `/groups/{id}/(-/)epics`. The oracle accepts the request as
+  // written; the stand-in server has no route for it. That is a limit of the
+  // stand-in, so the operation is skipped with that cause, not failed as a kit bug.
+  const doc = {
+    openapi: "3.0.3",
+    info: { title: "groups", version: "1" },
+    paths: {
+      "/groups/{id}": { get: { operationId: "getGroup", parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Group" } } } } } } },
+      "/groups/{id}/(-/)epics": { get: { operationId: "listEpics", parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Group" } } } } } } } },
+    },
+    components: { schemas: { Group: { type: "object", required: ["id"], properties: { id: { type: "integer" }, name: { type: "string" } } } } },
+  };
+
+  it("is skipped with the stand-in server named, and the run is not failed by it", async () => {
+    const ir = parseOpenApi("groups", JSON.stringify(doc));
+    const report = await runLocalCheck(ir, { limit: 1, claims: false, rawSpec: doc });
+    const row = report.operationCoverage.find((entry) => entry.operation === "GET /groups/{id}/(-/)epics");
+    expect(row, formatCheck(report)).toMatchObject({ status: "skipped", oracle: "pass" });
+    expect(row?.causes[0]).toMatch(/^the reference server could not route this path/);
+    expect(report.coverage.failed).toBe(0);
+    expect(report.ok, formatCheck(report)).toBe(true);
   }, 120_000);
 });
 

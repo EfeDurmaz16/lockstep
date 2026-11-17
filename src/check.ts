@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { operationRef, type ApiIR } from "./ir.js";
+import { operationRef, type ApiIR, type Schema } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
-import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles } from "./generate.js";
+import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles, validateValue } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
-import { compare, runHttp, runPython, runTs, type Step } from "./harness.js";
+import { compare, isRequestCause, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
+import { specWireFindings } from "./spec-wire.js";
 import { coverageOf, operationProbes, proposeScenarios, scenarioInputGaps, type ProposedScenario } from "./propose.js";
 import { seedId, startReferenceServer, type ServeHandle } from "./serve.js";
 import { scalarKind } from "./schema.js";
@@ -210,6 +211,50 @@ interface SweepOutcome {
   skipped: Map<string, string>;
 }
 
+export type SweepVerdict = { kind: "finding" } | { kind: "skip"; cause: string };
+
+const UNPROVEN_ANSWER = "the reference server's answer did not satisfy the declared response schema, so the call proves nothing";
+
+/**
+ * What the reference server's answer got wrong by the response schema, or
+ * undefined when it is a valid answer. Two validators: the one the harness runs
+ * on the client's value (so equal values get equal verdicts), and the stricter
+ * spec-wire reader that resolves named schemas, the way the SDK's own validator does.
+ */
+function serverAnswerProblem(http: Observation, schemas: Record<string, Schema>): string | undefined {
+  if (!http.ok || http.value === undefined || !http.schema || http.stream) return undefined;
+  try {
+    validateValue(http.schema, http.value);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  const strict = specWireFindings(http.schema, http.value, schemas).find((finding) => finding.kind !== "extra_field");
+  return strict ? `${strict.path}: ${strict.detail}` : undefined;
+}
+
+/**
+ * Whether one sweep mismatch is a finding about the kit or a statement about
+ * the stand-in server. Decided from the HTTP side only. The client's error text
+ * cannot tell an SDK that mangled a good answer from a server that sent a bad
+ * one ("missing required" reads the same in both), and reading it let a broken
+ * decode pass as skipped with the server blamed.
+ */
+export function sweepVerdict(mismatch: Mismatch, http: Observation | undefined, schemas: Record<string, Schema>): SweepVerdict {
+  if (mismatch.surface === "http") {
+    if (mismatch.class === "harness" && mismatch.cause.startsWith("reference server never routed")) {
+      // A limit of the stand-in server. The raw-spec oracle saw the same
+      // request and fails the operation by itself if the route is wrong.
+      return { kind: "skip", cause: "the reference server could not route this path, so the call proves nothing; the raw-spec oracle still judged the request" };
+    }
+    if (mismatch.class === "spec") return { kind: "skip", cause: `${UNPROVEN_ANSWER} (${mismatch.cause.replace(/^spec: /, "")})` };
+    return { kind: "finding" };
+  }
+  // A request built differently is about the client whatever came back.
+  if (isRequestCause(mismatch.cause)) return { kind: "finding" };
+  const problem = http ? serverAnswerProblem(http, schemas) : undefined;
+  return problem ? { kind: "skip", cause: `${UNPROVEN_ANSWER} (${problem})` } : { kind: "finding" };
+}
+
 /**
  * One synthesized call per modeled operation that no scenario reached, through
  * raw HTTP and through the generated TypeScript SDK, in the same order from the
@@ -284,20 +329,16 @@ async function runSweep(
     await server.reset();
     const observed = await runTs(sdkPath, clientClassName(ir), ir, steps, { ...target, target: "generated-semantic" });
     const report = compare(http, observed.map((row) => ({ ...row, label: "generated TypeScript" })), ir.schemas, SWEEP_IGNORE);
-    const errorOfStep = new Map(observed.map((row) => [row.step, row.error ?? ""]));
+    const httpOfStep = new Map(http.map((row) => [row.step, row]));
+    const skip = (ref: string, cause: string) => {
+      if (!outcome.skipped.has(ref)) outcome.skipped.set(ref, redactString(cause));
+    };
     for (const mismatch of report.mismatches) {
       const ref = refOfStep.get(mismatch.step);
       if (!ref) continue;
-      // The harness validates each answer against the response schema, and the
-      // reference server can answer a synthesized delete or patch with a shape
-      // that schema rejects. That is a statement about the stand-in server, not
-      // about the kit, so it is a skip with a cause and never a red.
-      const harnessValidation = errorOfStep.get(mismatch.step)?.startsWith(`${mismatch.step}.`)
-        || errorOfStep.get(mismatch.step)?.startsWith(`${mismatch.step}:`);
-      if (mismatch.class === "spec" || harnessValidation) {
-        if (!outcome.skipped.has(ref)) {
-          outcome.skipped.set(ref, redactString(`the reference server's answer did not satisfy the declared response schema, so the call proves nothing (${mismatch.cause.replace(/^spec: /, "")})`));
-        }
+      const verdict = sweepVerdict(mismatch, httpOfStep.get(mismatch.step), ir.schemas);
+      if (verdict.kind === "skip") {
+        skip(ref, verdict.cause);
         continue;
       }
       outcome.findings.set(ref, [...(outcome.findings.get(ref) ?? []), redactString(`generated TypeScript: ${mismatch.cause}`)]);
