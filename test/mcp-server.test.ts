@@ -10,7 +10,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces, kitVersion, mcpOperationSeeds, mcpServerAuthSchemes } from "../src/generate.js";
 import { buildMcpServerPlan, parseMcpServerConfig, snakeName, type McpServerConfig } from "../src/mcp-server.js";
 import { connectHttp, connectStdio, type McpToolInfo, type McpToolResult } from "../src/mcp-client.js";
-import { runMcpEval } from "../src/mcp-eval.js";
+import { mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "../src/mcp-eval.js";
 import { fatIr } from "../src/mcp-budget.js";
 import { startReferenceServer, type ServeHandle } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
@@ -1038,6 +1038,18 @@ describe("mcp-eval", () => {
       expect(report.sdkEqual).toBe(report.sdkCompared);
       expect(report.totalTokens).toBe(report.listTokens + report.callTokens);
       expect(report.driver).toContain("No model was run");
+      // Derived tasks reuse the operation's own summary; the report says so.
+      expect(report.taskSource).toContain("own summary");
     }
+  }, 120_000);
+
+  it("runs tasks worded by people instead of the spec's own summaries", async () => {
+    const ids = mcpEvalOperationIds(harbor);
+    expect(() => parseEvalTasks([{ intent: "x", operation: "orders.lst" }], ids)).toThrow(/operation must be an operation id/);
+    expect(() => parseEvalTasks([{ intent: "x", operation: "orders.list", kind: "paginate" }], ids)).toThrow(/only call tasks/);
+    const tasks = parseEvalTasks([{ intent: "is the service up", operation: "health.get" }, { intent: "list orders", operation: "orders.list" }], ids);
+    const report = await runMcpEval(harbor, { mode: "tools", tasks });
+    expect(report.tasks.map((task) => task.id)).toEqual(["file:0:health.get", "file:1:orders.list"]);
+    expect(report.taskSource).toBe("2 tasks from a file, worded by people");
   }, 120_000);
 });

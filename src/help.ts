@@ -59,7 +59,7 @@ Lab
   patrol [--date YYYY-MM-DD] [--out dir]
   ci-proof
   mcp-bakeoff
-  mcp-eval [spec] [--mode tools|search|both] [--limit N] [--json]
+  mcp-eval [spec] [--mode tools|search|both] [--limit N] [--tasks file] [--json]
   docs-run
   kit-benchmark
   kit-panel
@@ -265,15 +265,18 @@ Run the 20 Harbor tasks and 10 polar-slice tasks through generated
 search and execute. Writes experiments/agents/mcp-session.json and
 polar-slice-session.json. Lab command.
 `,
-  "mcp-eval": `lockstep mcp-eval [spec] [--mode tools|search|both] [--limit N] [--json]
+  "mcp-eval": `lockstep mcp-eval [spec] [--mode tools|search|both] [--limit N] [--tasks file] [--json]
 
 Generate the kit, start the reference server, spawn the kit's own MCP
 server over stdio and run agent tasks through the protocol: call each
 sampled operation, follow a paged list to the end, recover from a 404
 using the server's hint, and fix an argument the server rejected. Scores
 tasks passed, right operation chosen, MCP result equal to the SDK result,
-and tokens used. The driver is scripted; no model is run. A failed task
-exits 1. Lab command.
+and tokens used. The driver is scripted; no model is run. Derived tasks
+are worded with each operation's own summary, so "right operation" is
+close to a lookup; --tasks takes a JSON array of { intent, operation,
+values } worded independently of the tool text. A failed task exits 1.
+Lab command.
 `,
   "docs-run": `lockstep docs-run
 

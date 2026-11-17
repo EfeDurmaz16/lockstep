@@ -7,7 +7,7 @@ import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import type { McpServerConfig } from "./mcp-server.js";
-import { formatMcpEval, runMcpEval } from "./mcp-eval.js";
+import { formatMcpEval, mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "./mcp-eval.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
@@ -127,6 +127,7 @@ const VALUE_FLAGS = new Set([
   "--ir",
   "--gen",
   "--limit",
+  "--tasks",
   "--only",
   "--port",
   "--scenarios",
@@ -976,9 +977,11 @@ async function main(): Promise<void> {
       process.exit(2);
     }
     const limitRaw = arg("--limit", argv);
+    const tasksFile = arg("--tasks", argv);
+    const tasks = tasksFile ? parseEvalTasks(JSON.parse(readFileSync(userFile(tasksFile), "utf8")), mcpEvalOperationIds(ir, mcpServerOf(project))) : undefined;
     const reports = [];
     for (const mode of wanted === "both" ? (["tools", "search"] as const) : ([wanted] as const)) {
-      reports.push(await runMcpEval(ir, { mode, config: mcpServerOf(project), limit: limitRaw ? Number(limitRaw) : undefined }));
+      reports.push(await runMcpEval(ir, { mode, config: mcpServerOf(project), limit: limitRaw ? Number(limitRaw) : undefined, ...(tasks ? { tasks } : {}) }));
     }
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(reports, null, 2)}\n` : formatMcpEval(reports));
     // Set the status and return: process.exit() can drop the tail of a piped report.

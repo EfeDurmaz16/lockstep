@@ -116,7 +116,9 @@ Generates the kit, starts the reference server, spawns the kit's own server bina
 
 It reports tasks passed, right operation chosen, reads equal to the SDK, and tokens (tool list, calls, total).
 
-The shipped driver is scripted: it picks tools by word overlap and follows hints by pattern. It measures whether the surface can be driven from its own text. It is not a model's success rate, and the report says so. `AgentDriver` in `src/mcp-eval.ts` is the seam for a model-backed driver.
+The shipped driver is scripted: it picks tools by word overlap and follows hints by pattern. It measures whether the surface can be driven from its own text. It is not a model's success rate, and the report says so.
+
+The derived tasks are worded with each operation's own summary, and the tool text carries the same summary, so "right operation" on derived tasks is close to a lookup: the Harbor 15/15 says the surface is reachable, not that an agent would find it. The Sentry misses are operations that share a summary. To measure selection honestly, write tasks in your users' words and pass them with `--tasks tasks.json` (a JSON array of `{ "intent": "...", "operation": "orders.list", "values": {...} }`); the report names its task source. The MCP = SDK check is independent of the wording. `AgentDriver` in `src/mcp-eval.ts` is the seam for a model-backed driver.
 
 Measured on 2026-11-17:
 

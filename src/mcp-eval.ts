@@ -78,6 +78,8 @@ export interface McpEvalReport {
   api: string;
   mode: "tools" | "search";
   driver: string;
+  /** Where the task wording came from. Derived tasks reuse each operation's own summary, which the tools also show. */
+  taskSource: string;
   operations: number;
   tools: number;
   /** Tokens of the tool list a client loads before the first call. */
@@ -250,9 +252,45 @@ function intentOf(row: McpOperationRow, values: Record<string, unknown>): string
   return `${row.summary}${named.length ? ` for ${named.join(", ")}` : ""}`;
 }
 
+/** The operation ids a tasks file may name. */
+export function mcpEvalOperationIds(api: ApiIR, config?: McpServerConfig): string[] {
+  return buildMcpServerPlan(api, mcpOperationSeeds(api), { config, version: kitVersion(api), authSchemes: mcpServerAuthSchemes(api) }).operations.map((row) => row.id);
+}
+
+/** What a derived task's wording is, said in every report so a reader does not mistake it for a blind test. */
+export const DERIVED_TASK_SOURCE = "derived from the spec: each call task is the operation's own summary, which the tool text also carries, so \"right operation\" is close to a lookup. Pass --tasks to word tasks independently.";
+
+/**
+ * Parse a tasks file: a JSON array of { intent, operation, values?, kind?, id? }.
+ * kind defaults to call; only call tasks are accepted from a file, because the
+ * other kinds need setup the file cannot describe.
+ */
+export function parseEvalTasks(raw: unknown, operations: readonly string[]): EvalTask[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new Error("--tasks must be a JSON array of tasks");
+  return raw.map((item, index) => {
+    const where = `--tasks[${index}]`;
+    if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error(`${where} must be an object`);
+    const task = item as Record<string, unknown>;
+    if (typeof task.intent !== "string" || !task.intent.trim()) throw new Error(`${where}.intent must be a non-empty string`);
+    if (typeof task.operation !== "string" || !operations.includes(task.operation)) {
+      throw new Error(`${where}.operation must be an operation id such as ${operations[0] ?? "orders.list"}, got ${JSON.stringify(task.operation)}`);
+    }
+    if (task.kind !== undefined && task.kind !== "call") throw new Error(`${where}.kind: only call tasks can come from a file`);
+    if (task.values !== undefined && (typeof task.values !== "object" || task.values === null || Array.isArray(task.values))) throw new Error(`${where}.values must be an object`);
+    return {
+      id: typeof task.id === "string" && task.id ? task.id : `file:${index}:${task.operation}`,
+      kind: "call" as const,
+      intent: task.intent.trim(),
+      values: (task.values as Record<string, unknown> | undefined) ?? {},
+      operation: task.operation,
+    };
+  });
+}
+
 /**
  * Tasks derived from the API itself, so the harness runs on any spec the reference
- * server can serve. Deterministic: same IR, same tasks, in resource order.
+ * server can serve. Deterministic: same IR, same tasks, in resource order. The
+ * wording is the operation's own summary: see DERIVED_TASK_SOURCE.
  */
 export function buildEvalTasks(api: ApiIR, plan: McpServerPlan, limit = 40): EvalTask[] {
   const seeds = mcpOperationSeeds(api);
@@ -346,6 +384,8 @@ export interface McpEvalOptions {
   mode: "tools" | "search";
   config?: McpServerConfig;
   driver?: AgentDriver;
+  /** Tasks written by people, worded independently of the tool text. Default: derived from the spec. */
+  tasks?: EvalTask[];
   /** Cap on call tasks. Default 40. */
   limit?: number;
   /** Keep the generated kit on disk (for debugging). Default false. */
@@ -379,7 +419,7 @@ export async function runMcpEval(api: ApiIR, options: McpEvalOptions): Promise<M
     const opOf = new Map(plan.operations.map((row, index) => [row.id, { row, op: seeds[index]?.op, sdkVerb: seeds[index]?.verb ?? row.verb }]));
     const results: EvalTaskResult[] = [];
 
-    for (const task of buildEvalTasks(api, plan, options.limit)) {
+    for (const task of options.tasks ?? buildEvalTasks(api, plan, options.limit)) {
       reference.reset();
       let calls = 0;
       let tokens = 0;
@@ -446,6 +486,7 @@ export async function runMcpEval(api: ApiIR, options: McpEvalOptions): Promise<M
       api: api.name,
       mode: options.mode,
       driver: driver.name,
+      taskSource: options.tasks ? `${options.tasks.length} tasks from a file, worded by people` : DERIVED_TASK_SOURCE,
       operations: plan.operations.length,
       tools: tools.length,
       listTokens,
@@ -470,6 +511,7 @@ export function formatMcpEval(reports: McpEvalReport[]): string {
   if (!first) return "no eval was run\n";
   lines.push(`# MCP eval: ${first.api}`, "");
   lines.push(`Driver: ${first.driver}`);
+  lines.push(`Tasks: ${first.taskSource}`);
   lines.push("Each task runs through the MCP protocol against the kit's own server binary over stdio, on the reference server. Tokens are characters / 4.", "");
   lines.push("| Mode | Operations | Tools | Tool list tokens | Tasks | Passed | Right operation | MCP = SDK (reads) | Call tokens | Tokens per task | Session total |");
   lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
