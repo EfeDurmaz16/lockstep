@@ -660,10 +660,10 @@ aclient = files.AsyncFilesClient(${JSON.stringify(server.url)})
 def row(data):
     return {"type": type(data).__name__, "bytes": list(data) if isinstance(data, bytes) else repr(data)}
 async def run_async():
-    return {name: row(await aclient.files.list_content(name)) for name in names}
+    return {name: row(await aclient.files.download_content(name)) for name in names}
 print(json.dumps({
     "raw": row(client.raw.downloadFile("octet")),
-    "sync": {name: row(client.files.list_content(name)) for name in names},
+    "sync": {name: row(client.files.download_content(name)) for name in names},
     "async": asyncio.run(run_async()),
 }))
 `);
