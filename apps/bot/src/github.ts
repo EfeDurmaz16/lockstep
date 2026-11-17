@@ -1,4 +1,4 @@
-// GitHub REST client over plain fetch. No SDK: the App calls six endpoints.
+// GitHub REST client over plain fetch. No SDK: the App calls seven endpoints.
 //
 //   POST  /app/installations/{id}/access_tokens          App JWT
 //   GET   /repos/{owner}/{repo}                          installation token (metadata: read)
@@ -6,6 +6,7 @@
 //   GET   /repos/{owner}/{repo}/actions/runs/{run_id}    (actions: read)
 //   POST  /repos/{owner}/{repo}/check-runs               (checks: write)
 //   PATCH /repos/{owner}/{repo}/check-runs/{id}          (checks: write)
+//   GET   /repos/{owner}/{repo}/commits/{sha}/check-runs (checks: read, covered by write)
 //
 // Every installation token is minted for the exact repositories and the exact
 // permissions of one call site, so a token used to dispatch an SDK workflow
@@ -59,6 +60,10 @@ export interface GitHubApi {
   getWorkflowRun(token: string, repo: string, runId: number): Promise<RunStatus>;
   createCheckRun(token: string, repo: string, body: CheckRunCreate): Promise<{ id: number }>;
   updateCheckRun(token: string, repo: string, checkRunId: number, body: CheckRunUpdate): Promise<void>;
+  // The id of a check run on this commit with this name and external id, or
+  // null. Used only to recover a check whose create response was lost, so the
+  // App completes that check instead of opening a second one.
+  findCheckRun(token: string, repo: string, headSha: string, name: string, externalId: string): Promise<number | null>;
 }
 
 export class GitHubApiError extends Error {
@@ -224,6 +229,20 @@ export class FetchGitHubApi implements GitHubApi {
       ...(body.conclusion === undefined ? {} : { conclusion: body.conclusion }),
       output: body.output,
     });
+  }
+
+  async findCheckRun(token: string, repo: string, headSha: string, name: string, externalId: string): Promise<number | null> {
+    const query = new URLSearchParams({ check_name: name, filter: "all", per_page: "100" });
+    const path = `${repoPath(repo)}/commits/${encodeURIComponent(headSha)}/check-runs`;
+    const { json } = await this.#call("GET", `${path}?${query.toString()}`, token);
+    const runs = json?.check_runs;
+    if (!Array.isArray(runs)) throw new GitHubApiError("GET", path, 200, "response has no check_runs");
+    for (const run of runs as unknown[]) {
+      if (typeof run !== "object" || run === null) continue;
+      const { id, external_id: external } = run as Record<string, unknown>;
+      if (external === externalId && typeof id === "number" && Number.isSafeInteger(id)) return id;
+    }
+    return null;
   }
 }
 

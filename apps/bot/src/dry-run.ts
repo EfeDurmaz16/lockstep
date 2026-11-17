@@ -19,7 +19,8 @@ export type DryRunCall =
   | { call: "dispatchWorkflow"; repo: string; workflow: string; ref: string; inputs: Record<string, string> }
   | { call: "getWorkflowRun"; repo: string; runId: number }
   | { call: "createCheckRun"; repo: string; body: CheckRunCreate }
-  | { call: "updateCheckRun"; repo: string; checkRunId: number; body: CheckRunUpdate };
+  | { call: "updateCheckRun"; repo: string; checkRunId: number; body: CheckRunUpdate }
+  | { call: "findCheckRun"; repo: string; headSha: string; name: string; externalId: string };
 
 export class DryRunGitHubApi implements GitHubApi {
   readonly calls: DryRunCall[] = [];
@@ -56,5 +57,10 @@ export class DryRunGitHubApi implements GitHubApi {
 
   async updateCheckRun(_token: string, repo: string, checkRunId: number, body: CheckRunUpdate): Promise<void> {
     this.calls.push({ call: "updateCheckRun", repo, checkRunId, body });
+  }
+
+  async findCheckRun(_token: string, repo: string, headSha: string, name: string, externalId: string): Promise<number | null> {
+    this.calls.push({ call: "findCheckRun", repo, headSha, name, externalId });
+    return null;
   }
 }

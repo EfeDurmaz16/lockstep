@@ -18,6 +18,14 @@
 // them sees the last run finish writes the result; the others write nothing,
 // so an in-progress state can never overwrite a final one.
 //
+// If step 1 fails (GitHub 5xx, a timeout, a rate limit), the runs still start
+// and the check is created by whichever settle writes the final state. It
+// first looks for a check run with this dispatch's external id on the commit,
+// so a create whose response was lost is completed, not duplicated. A missing
+// check never becomes a silent drop: the commit gets its one result when the
+// last run finishes, and the delivery is released so a redelivery can open
+// the in-progress check sooner.
+//
 // Idempotency: the dispatch id is derived from the event (spec SHA, pull
 // request number and head SHA, release id, or cron tick). A retry of the same
 // dispatch skips targets whose outcome record says dispatched, so a
@@ -76,10 +84,19 @@ function plannedState(planned: { repo: string; workflow: string }): TargetState 
   return { repo: planned.repo, workflow: planned.workflow, state: "dispatching" };
 }
 
-async function ensureCheckRun(plan: DispatchPlan, deps: DispatcherDeps): Promise<number | null> {
-  if (plan.check === null) return null;
+type CheckAttempt = { id: number | null; retryable: boolean };
+
+function storeCheckRunId(deps: DispatcherDeps, dispatchId: string, repo: string, id: number): Promise<void> {
+  return deps.store.putCheckRunId(dispatchId, id).catch(() => {
+    // The next final write finds the check by its external id instead.
+    deps.logger.log("error", "check run created but its id was not stored", { dispatchId, repo });
+  });
+}
+
+async function ensureCheckRun(plan: DispatchPlan, deps: DispatcherDeps): Promise<CheckAttempt> {
+  if (plan.check === null) return { id: null, retryable: false };
   const existing = await deps.store.getCheckRunId(plan.dispatchId);
-  if (existing !== null) return existing;
+  if (existing !== null) return { id: existing, retryable: false };
   try {
     const token = await deps.tokens.token({ installationId: plan.installationId, repositories: [plan.check.repo], permissions: CHECK_PERMISSIONS });
     const states = plan.targets.map(plannedState);
@@ -90,17 +107,17 @@ async function ensureCheckRun(plan: DispatchPlan, deps: DispatcherDeps): Promise
       status: "in_progress",
       output: renderCheckOutput(plan.trigger, states, combine(states)),
     });
-    try {
-      await deps.store.putCheckRunId(plan.dispatchId, created.id);
-    } catch {
-      deps.logger.log("error", "check run created but its id was not stored", { dispatchId: plan.dispatchId, repo: plan.check.repo });
-    }
-    return created.id;
+    await storeCheckRunId(deps, plan.dispatchId, plan.check.repo, created.id);
+    return { id: created.id, retryable: false };
   } catch (error) {
-    // Reporting is secondary to dispatching. Without a check the customer
-    // still gets the runs; the log says why the check is missing.
-    deps.logger.log("warn", "could not create check run", { dispatchId: plan.dispatchId, repo: plan.check.repo, detail: errorMessage(error) });
-    return null;
+    // Dispatching goes ahead without it. The final settle creates the check
+    // (see the header), and a retryable failure releases the delivery.
+    deps.logger.log("warn", "could not create check run; it will be created with the final result", {
+      dispatchId: plan.dispatchId,
+      repo: plan.check.repo,
+      detail: errorMessage(error),
+    });
+    return { id: null, retryable: isRetryable(error) };
   }
 }
 
@@ -150,7 +167,8 @@ async function dispatchTarget(plan: DispatchPlan, target: PlannedTarget, deps: D
 }
 
 export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Promise<DispatchOutcome> {
-  const checkRunId = await ensureCheckRun(plan, deps);
+  const check = await ensureCheckRun(plan, deps);
+  let checkRunId = check.id;
   const record: DispatchRecord = {
     v: 1,
     dispatchId: plan.dispatchId,
@@ -171,8 +189,12 @@ export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Pro
   const bookkeepingLost = results.some((result) => result.bookkeepingLost);
 
   let combined: Combined | null = null;
-  if (record.check !== null && checkRunId !== null) {
-    combined = (await settle(record, checkRunId, deps, targets)).combined;
+  let checkMissing = false;
+  if (record.check !== null) {
+    const settled = await settle(record, checkRunId, deps, targets);
+    combined = settled.combined;
+    checkRunId = settled.checkRunId;
+    checkMissing = checkRunId === null;
   }
   const failed = targets.filter((target) => target.outcome === "error").length;
   deps.logger.log(failed > 0 ? "warn" : "info", "dispatch finished", {
@@ -184,31 +206,49 @@ export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Pro
   // Retry only when it cannot start anything twice: a lost record for a
   // started workflow outranks a retryable failure elsewhere. A missed run is
   // recoverable by hand; a double run of a release or sync job may not be.
-  const retryable = !bookkeepingLost && targets.some((target) => target.outcome === "error" && target.retryable);
+  const retryable = !bookkeepingLost && (targets.some((target) => target.outcome === "error" && target.retryable) || (checkMissing && check.retryable));
   if (bookkeepingLost) deps.logger.log("error", "not offering a retry: a started workflow has no stored record", { dispatchId: plan.dispatchId });
   return { dispatchId: plan.dispatchId, checkRunId, targets, combined, retryable };
 }
 
-async function writeCheck(
-  deps: DispatcherDeps,
-  installationId: number,
-  repo: string,
-  checkRunId: number,
-  trigger: string,
-  states: TargetState[],
-  combined: Extract<Combined, { status: "completed" }>,
-): Promise<boolean> {
+type FinalCheck = {
+  installationId: number;
+  dispatchId: string;
+  check: { repo: string; headSha: string };
+  trigger: string;
+  states: TargetState[];
+  combined: Extract<Combined, { status: "completed" }>;
+};
+
+// Writes the final state. With no known check run id (the create failed or its
+// id was not stored), it adopts the check run that carries this dispatch's
+// external id on the commit, if there is one, or creates it already completed.
+// Returns the check run id written, or null when the write failed.
+async function writeFinalCheck(deps: DispatcherDeps, checkRunId: number | null, final: FinalCheck): Promise<number | null> {
+  const { repo, headSha } = final.check;
+  const output = renderCheckOutput(final.trigger, final.states, final.combined);
   try {
-    const token = await deps.tokens.token({ installationId, repositories: [repo], permissions: CHECK_PERMISSIONS });
-    await deps.github.updateCheckRun(token, repo, checkRunId, {
+    const token = await deps.tokens.token({ installationId: final.installationId, repositories: [repo], permissions: CHECK_PERMISSIONS });
+    const id = checkRunId ?? (await deps.github.findCheckRun(token, repo, headSha, deps.checkName, final.dispatchId));
+    if (id !== null) {
+      await deps.github.updateCheckRun(token, repo, id, { status: "completed", conclusion: final.combined.conclusion, output });
+      if (checkRunId === null) await storeCheckRunId(deps, final.dispatchId, repo, id);
+      return id;
+    }
+    const created = await deps.github.createCheckRun(token, repo, {
+      name: deps.checkName,
+      headSha,
+      externalId: final.dispatchId,
       status: "completed",
-      conclusion: combined.conclusion,
-      output: renderCheckOutput(trigger, states, combined),
+      conclusion: final.combined.conclusion,
+      output,
     });
-    return true;
+    deps.logger.log("info", "check run created with the final result", { dispatchId: final.dispatchId, repo });
+    await storeCheckRunId(deps, final.dispatchId, repo, created.id);
+    return created.id;
   } catch (error) {
-    deps.logger.log("warn", "could not update check run", { repo, detail: errorMessage(error) });
-    return false;
+    deps.logger.log("warn", checkRunId === null ? "could not create check run" : "could not update check run", { dispatchId: final.dispatchId, repo, detail: errorMessage(error) });
+    return null;
   }
 }
 
@@ -235,13 +275,14 @@ async function readState(record: TargetRecord, installationId: number, deps: Dis
 
 // Reads every target's outcome and run state and completes the check if, and
 // only if, every target is done. `known` passes outcomes the caller already
-// holds so executePlan does not re-read what it just wrote.
+// holds so executePlan does not re-read what it just wrote. Returns the check
+// run id, which is new when this call had to create the check.
 async function settle(
   record: DispatchRecord,
   checkRunId: number | null,
   deps: DispatcherDeps,
   known?: TargetRecord[],
-): Promise<{ combined: Combined; written: boolean; retryable: boolean }> {
+): Promise<{ combined: Combined; written: boolean; retryable: boolean; checkRunId: number | null }> {
   const outcomes = await Promise.all(
     record.targets.map(async (planned, index) => known?.[index] ?? (await deps.store.getTargetDispatch(record.dispatchId, planned.repo, planned.workflow))),
   );
@@ -258,7 +299,8 @@ async function settle(
   const combined = combine(states);
   let failed = first.some((result) => result.failed);
   let written = false;
-  if (combined.status === "completed" && record.check !== null && checkRunId !== null) {
+  let id = checkRunId;
+  if (combined.status === "completed" && record.check !== null) {
     // Read once more right before writing. If any run moved (a re-run
     // started, a new attempt finished) between the two reads, a newer event
     // owns the result and this one writes nothing. This narrows, but cannot
@@ -267,13 +309,16 @@ async function settle(
     const second = await readAll();
     failed ||= second.some((result) => result.failed);
     if (fingerprint(first) === fingerprint(second)) {
-      written = await writeCheck(deps, record.installationId, record.check.repo, checkRunId, record.trigger, states, combined);
+      const check = { repo: record.check.repo, headSha: record.check.headSha };
+      const wrote = await writeFinalCheck(deps, id, { installationId: record.installationId, dispatchId: record.dispatchId, check, trigger: record.trigger, states, combined });
+      written = wrote !== null;
+      id = wrote ?? id;
       failed ||= !written;
     } else {
       deps.logger.log("info", "runs changed while settling; leaving the check to the newer event", { dispatchId: record.dispatchId });
     }
   }
-  return { combined, written, retryable: failed };
+  return { combined, written, retryable: failed, checkRunId: id };
 }
 
 export type RefreshOutcome =

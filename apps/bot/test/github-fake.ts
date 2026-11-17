@@ -11,6 +11,9 @@
 //     (403 "Resource not accessible by integration" otherwise)
 //   - workflow_dispatch needs a workflow that exists and accepts exactly the
 //     declared inputs (404 and 422 otherwise)
+//
+// It is the seventh endpoint too: GET .../commits/{ref}/check-runs, which the
+// App uses to find a check run it created but never heard back about.
 
 import { type KeyObject, createPublicKey, verify } from "node:crypto";
 
@@ -43,6 +46,12 @@ export class GitHubFake {
   readonly checkRuns = new Map<number, FakeCheckRun>();
   readonly tokens = new Map<string, Token>();
   readonly failNext = new Map<string, number | { status: number; headers: Record<string, string> }>(); // "POST /repos/acme/docs/..." -> status
+  // Like failNext, but every request to the key fails until it is deleted:
+  // an outage, not a blip.
+  readonly down = new Map<string, number>();
+  // Requests to these keys take effect, then answer 502 as if the response
+  // was lost on the way back: GitHub did the work, the caller cannot tell.
+  readonly loseResponse = new Set<string>();
   // Requests to these "METHOD /path" keys never answer; they end only when the
   // caller's AbortSignal fires, like a stalled connection.
   readonly hang = new Set<string>();
@@ -103,6 +112,8 @@ export class GitHubFake {
         signal?.addEventListener("abort", () => reject(signal.reason));
       });
     }
+    const outage = this.down.get(`${method} ${path}`);
+    if (outage !== undefined) return respond(outage, { message: "Server Error" });
     const forced = this.failNext.get(`${method} ${path}`);
     if (forced !== undefined) {
       this.failNext.delete(`${method} ${path}`);
@@ -113,6 +124,15 @@ export class GitHubFake {
       });
     }
 
+    const answer = await this.#route(method, path, url, auth, body);
+    if (this.loseResponse.has(`${method} ${path}`)) {
+      this.loseResponse.delete(`${method} ${path}`);
+      return respond(502, { message: "Server Error" });
+    }
+    return answer;
+  };
+
+  async #route(method: string, path: string, url: URL, auth: string, body: Record<string, unknown> | null): Promise<Response> {
     const tokenMatch = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(path);
     if (tokenMatch !== null && method === "POST") return this.#mintToken(Number(tokenMatch[1]), auth, body);
 
@@ -197,6 +217,18 @@ export class GitHubFake {
       return respond(201, { id, head_sha: check.head_sha, name: check.name, status: check.status, conclusion: check.conclusion, external_id: check.external_id, html_url: `https://github.com/${fullName}/runs/${id}` });
     }
 
+    const listMatch = /^\/commits\/([^/]+)\/check-runs$/.exec(rest);
+    if (listMatch !== null && method === "GET") {
+      if (!can("checks", "read")) return denied();
+      const ref = decodeURIComponent(listMatch[1] as string);
+      const name = url.searchParams.get("check_name");
+      const found = [...this.checkRuns.values()].filter((check) => check.repo === fullName && check.head_sha === ref && (name === null || check.name === name));
+      return respond(200, {
+        total_count: found.length,
+        check_runs: found.map((check) => ({ id: check.id, head_sha: check.head_sha, name: check.name, external_id: check.external_id, status: check.status, conclusion: check.conclusion })),
+      });
+    }
+
     const checkMatch = /^\/check-runs\/(\d+)$/.exec(rest);
     if (checkMatch !== null && method === "PATCH") {
       if (!can("checks", "write")) return denied();
@@ -211,7 +243,7 @@ export class GitHubFake {
     }
 
     return respond(404, { message: "Not Found" });
-  };
+  }
 
   #mintToken(installationId: number, auth: string, body: Record<string, unknown> | null): Response {
     const jwt = auth.replace(/^Bearer /, "");

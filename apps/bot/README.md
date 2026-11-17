@@ -22,6 +22,8 @@ Anything else from a configured repo is ignored (200). Anything from an unconfig
 
 The combined check is `success` only when every dispatched run succeeded. A run that could not be dispatched, or that failed, makes it `failure`. A run the App could not observe (GitHub returned no run id) keeps an otherwise green set at `neutral`. While any run is still going the check stays `in_progress`.
 
+If GitHub refuses to create the check when the runs start (a 5xx, a timeout, a rate limit), the runs start anyway and the check is created, already completed, by whichever completion sees the last run finish. Before creating it, the App looks for a check run on the commit with the dispatch id as its external id, so a create whose response was lost is completed rather than duplicated.
+
 ## 2. How a delivery is handled
 
 Each step is a hard stop. Nothing later runs if an earlier step refuses.
@@ -45,7 +47,7 @@ The App asks for five repository permissions and nothing at the organization lev
 | Contents | read | GitHub only delivers `push` and `release` webhooks to Apps with Contents read. | The App makes no Contents API call. It never reads a file. |
 | Pull requests | read | GitHub only delivers `pull_request` webhooks to Apps with Pull requests read. | No pull request API call. No comments. |
 | Actions | write | `POST /repos/{o}/{r}/actions/workflows/{wf}/dispatches` starts the customer workflow. Read is included and covers `GET .../actions/runs/{id}` and the `workflow_run` webhook. | No rerun, cancel, log, artifact, cache, secret, or variable call. |
-| Checks | write | Creates and completes the one `Lockstep` check run on the spec commit. Only Apps can create check runs. | No other repo's checks; tokens for this are scoped to the spec repo. |
+| Checks | write | Creates and completes the one `Lockstep` check run on the spec commit, and lists the check runs on that commit to find one whose create response was lost. Only Apps can create check runs. | No other repo's checks; tokens for this are scoped to the spec repo. |
 
 Deliberately not requested:
 

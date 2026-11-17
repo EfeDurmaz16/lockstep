@@ -270,6 +270,58 @@ describe("review findings (codex adversarial pass)", () => {
   });
 });
 
+describe("review findings (second adversarial pass)", () => {
+  const SPEC_SHA = "8d4e2c0f5b1a3c7d9e2f4a6b8c0d1e3f5a7b9c1d";
+
+  async function completeAll(h: ReturnType<typeof harness>, conclusion: string): Promise<unknown[]> {
+    const written: unknown[] = [];
+    for (const run of [...h.fake.runs.values()]) {
+      h.fake.completeRun(run.id, conclusion);
+      h.clock.now += 30;
+      const result = await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()));
+      written.push(result.body.written);
+    }
+    return written;
+  }
+
+  it("creates the check with the final result when GitHub refused it at dispatch time", async () => {
+    const h = harness();
+    h.fake.down.set("POST /repos/acme/api/check-runs", 502);
+    const first = await send(h, "push", fixture("push-spec"));
+    expect(first.status).toBe(202);
+    // The runs still start, and the delivery is released so a redelivery can open the check sooner.
+    expect(first.body).toMatchObject({ checkRunId: null, retryable: true });
+    expect(h.fake.runs.size).toBe(3);
+    expect(h.fake.checkRuns.size).toBe(0);
+
+    h.fake.down.delete("POST /repos/acme/api/check-runs");
+    expect(await completeAll(h, "failure")).toEqual([false, false, true]);
+    expect([...h.fake.checkRuns.values()]).toEqual([
+      expect.objectContaining({ repo: "acme/api", head_sha: SPEC_SHA, external_id: "push-4242-8d4e2c0f5b1a", status: "completed", conclusion: "failure" }),
+    ]);
+
+    // The id is stored: a later completion (a re-run) updates that check, never a second one.
+    const run = h.fake.runFor("acme/docs");
+    h.fake.completeRun(run.id, "success");
+    h.clock.now += 30;
+    expect((await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()))).body.written).toBe(true);
+    expect(h.fake.checkRuns.size).toBe(1);
+  });
+
+  it("completes the check GitHub created when the create response was lost, instead of opening a second", async () => {
+    const h = harness();
+    h.fake.loseResponse.add("POST /repos/acme/api/check-runs");
+    const first = await send(h, "push", fixture("push-spec"));
+    expect(first.body).toMatchObject({ checkRunId: null });
+    const ghost = [...h.fake.checkRuns.values()][0];
+    expect(ghost).toMatchObject({ status: "in_progress", external_id: "push-4242-8d4e2c0f5b1a" });
+
+    expect(await completeAll(h, "success")).toEqual([false, false, true]);
+    expect(h.fake.checkRuns.size).toBe(1);
+    expect(ghost).toMatchObject({ status: "completed", conclusion: "success" });
+  });
+});
+
 describe("replay protection", () => {
   it("rejects the same delivery twice", async () => {
     const h = harness();
