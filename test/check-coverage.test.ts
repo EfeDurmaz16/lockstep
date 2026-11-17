@@ -130,7 +130,8 @@ describe("each of the four claims can go red", () => {
   it("claim 1: a wrong route on an operation no scenario may reach (audit mutation M02)", async () => {
     // On main this passed: listOrderItems was outside the sample. The sweep
     // calls every modeled operation once, so the bad route has nowhere to hide.
-    const files = mutate("sdk.ts", '"GET", `/v1/orders/${encodeURIComponent(String(params.id))}/items`', '"GET", `/v1/orders/${encodeURIComponent(String(params.id))}/itemz`');
+    // #85 resource methods send through execute with a urlPath template.
+    const files = mutate("sdk.ts", 'path: urlPath`/v1/orders/${id}/items`, idempotent: true, check: "listOrderItems"', 'path: urlPath`/v1/orders/${id}/itemz`, idempotent: true, check: "listOrderItems"');
     const { report, ids } = await red(files);
     expect(ids).toContain("1");
     const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
@@ -147,7 +148,8 @@ describe("each of the four claims can go red", () => {
   // and a client that mangles a good answer wrote the same text as a server that
   // sent a bad one. Each of these passed with the operation marked skipped and
   // the stand-in server blamed. The verdict now comes from the HTTP answer.
-  const ITEMS_RETURN = /(RESPONSE_SCHEMAS\["listOrderItems"\] \?\? \{ kind: "any" \}, value\);\n\s+)return value;/;
+  // The #85 list-items method: one execute call, which takes a .map over its value.
+  const ITEMS_RETURN = /(return this\._client\.execute<Array<LineItem>>\(\{ method: "GET", path: urlPath`\/v1\/orders\/\$\{id\}\/items`, idempotent: true, check: "listOrderItems", opts \}\));/;
   const swept = async (files: Record<string, string>) => {
     const report = await runLocalCheck(ir, { limit: 6, claims: false, files, rawSpec });
     const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
@@ -155,7 +157,7 @@ describe("each of the four claims can go red", () => {
   };
 
   it("sweep: an SDK that strips a required field from each row fails", async () => {
-    const files = mutate("sdk.ts", ITEMS_RETURN, "$1return (value as any[]).map((row: any) => { const copy = { ...row }; delete copy.sku; return copy; }) as any;");
+    const files = mutate("sdk.ts", ITEMS_RETURN, "$1.map((value) => (value as any[]).map((row: any) => { const copy = { ...row }; delete copy.sku; return copy; }) as any);");
     const { report, row } = await swept(files);
     expect(report.ok).toBe(false);
     expect(row?.status).toBe("failed");
@@ -164,7 +166,7 @@ describe("each of the four claims can go red", () => {
   }, 120_000);
 
   it("sweep: an SDK that returns another shape than the array it was sent fails", async () => {
-    const files = mutate("sdk.ts", ITEMS_RETURN, "$1return {} as any;");
+    const files = mutate("sdk.ts", ITEMS_RETURN, "$1.map(() => ({}) as any);");
     const { report, row } = await swept(files);
     expect(report.ok).toBe(false);
     expect(row?.status).toBe("failed");
@@ -174,8 +176,9 @@ describe("each of the four claims can go red", () => {
   it("sweep: an SDK that throws a missing-argument error before sending fails", async () => {
     const files = mutate(
       "sdk.ts",
-      "listOrderItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {",
-      'listOrderItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {\n    if (id) throw new Error("missing required argument id");',
+      // #84 names the method orders.listItems; #85 makes it a resource class method.
+      "listItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {",
+      'listItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {\n    if (id) throw new Error("missing required argument id");',
     );
     const { report, row } = await swept(files);
     expect(report.ok).toBe(false);
@@ -184,10 +187,11 @@ describe("each of the four claims can go red", () => {
   }, 120_000);
 
   it("claim 2: a CLI whose JSON is not the SDK's", async () => {
+    // The #93 CLI's JSON writer.
     const files = mutate(
       "cli.ts",
-      'process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + "\\n")',
-      'process.stdout.write(JSON.stringify(value) + " \\n")',
+      'out((shaped === undefined ? "null" : JSON.stringify(shaped)) + "\\n");',
+      'out((shaped === undefined ? "null" : JSON.stringify(shaped)) + " \\n");',
     );
     expect((await red(files)).ids).toEqual(["2"]);
   }, 120_000);
@@ -198,7 +202,8 @@ describe("each of the four claims can go red", () => {
   }, 120_000);
 
   it("claim 4: a README example that documents another call", async () => {
-    const files = mutate("README.md", /customers\.list\(\)/g, 'customers.get("customer_missing")');
+    // The #95 README documents the read with its output; point it at a record that does not exist.
+    const files = mutate("README.md", 'const order = await client.orders.get("order_1");', 'const order = await client.orders.get("order_missing");');
     expect((await red(files)).ids).toEqual(["4"]);
   }, 120_000);
 });
@@ -247,7 +252,8 @@ describe("an operation a scenario reached only on an error path", () => {
   it("fails a TypeScript SDK whose get-order decode is broken", async () => {
     const base = generateSurfaces(ir, { sanitizeIds: true }).files;
     const sdk = base["sdk.ts"] ?? "";
-    const broken = sdk.replace(/(RESPONSE_SCHEMAS\["orders\.get"\] \?\? \{ kind: "any" \}, value\);\n\s+)return value;/, "$1return { mangled: true } as any;");
+    // The #85 get-order method: one execute call, which takes a .map over its value.
+    const broken = sdk.replace(/(\(\{ method: "GET", path: urlPath`\/v2\/checkout\/orders\/\$\{id\}`[^\n]*check: "orders\.get", opts \}\));/, "$1.map(() => ({ mangled: true }) as any);");
     expect(broken).not.toBe(sdk);
     const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec, files: { ...base, "sdk.ts": broken } });
     const row = report.operationCoverage.find((entry) => entry.operation === GET_ORDER);

@@ -5,19 +5,20 @@ import { parseOpenApi } from "../src/parse.js";
 
 const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse-fidelity/${name}`, import.meta.url), "utf8");
 
-/** The body of one generated Go method, from its signature to the closing brace. */
-function goMethod(go: string, name: string): string {
-  const start = go.indexOf(`) ${name}(`);
-  if (start === -1) throw new Error(`no Go method ${name}`);
-  return go.slice(start, go.indexOf("\n}", start));
+/** Every generated Go method body in the go/ module (#91), from its receiver to the closing brace. */
+function goMethods(files: Record<string, string>): string[] {
+  const go = Object.entries(files).filter(([path]) => path.startsWith("go/") && path.endsWith(".go")).map(([, text]) => text).join("\n");
+  return go.split(/\nfunc /).slice(1).map((body) => `func ${body.slice(0, body.indexOf("\n}"))}`);
 }
 
 describe("Go surface sends the wire constants that select an operation", () => {
   it("sends ?beta=true on the beta twin and nothing extra on the GA operation", () => {
-    const go = generateSurfaces(parseOpenApi("anthropic.json", fixture("anthropic.json")), { sanitizeIds: true }).files["sdk.go"] ?? "";
-    expect(goMethod(go, "BetaMessagesPost")).toContain('"/v1/messages?beta=true"');
-    expect(goMethod(go, "MessagesPost")).toContain('"/v1/messages"');
-    expect(goMethod(go, "MessagesPost")).not.toContain("beta");
+    const files = generateSurfaces(parseOpenApi("anthropic.json", fixture("anthropic.json")), { sanitizeIds: true }).files;
+    const messages = goMethods(files).filter((body) => /method: "POST",\s+route:\s+"\/v1\/messages",/.test(body));
+    // The beta twin and the GA operation share the route; only the constant tells them apart.
+    expect(messages).toHaveLength(2);
+    expect(messages.filter((body) => body.includes('query:  url.Values{"beta": {"true"}}'))).toHaveLength(1);
+    expect(messages.filter((body) => !body.includes('"beta": {'))).toHaveLength(1);
   });
 
   it("sends a one-value required header as a header", () => {
@@ -35,8 +36,8 @@ describe("Go surface sends the wire constants that select an operation", () => {
         },
       },
     });
-    const go = generateSurfaces(parseOpenApi("target", spec), { sanitizeIds: true }).files["sdk.go"] ?? "";
-    expect(goMethod(go, "ListTables")).toContain('[2]string{"X-Amz-Target", "DynamoDB_20120810.ListTables"}');
-    expect(go).toContain("for _, h := range headers {");
+    const files = generateSurfaces(parseOpenApi("target", spec), { sanitizeIds: true }).files;
+    const listTables = goMethods(files).find((body) => body.includes("X-Amz-Target"));
+    expect(listTables).toContain('header: http.Header{"X-Amz-Target": {"DynamoDB_20120810.ListTables"}}');
   });
 });

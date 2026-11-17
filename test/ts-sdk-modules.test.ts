@@ -216,7 +216,8 @@ describe("module layout", () => {
 
   it("never emits a placeholder example", () => {
     expect(files["sdk.ts"]).not.toContain("{ ... }");
-    expect(files["sdk/resources/charges.ts"]).toContain("await client.charges.create({ amount: 1, currency: \"usd\" });");
+    // #95 writes the hover example from the shared synthesizer, the call the README shows.
+    expect(files["sdk/resources/charges.ts"]).toContain('await client.charges.create({ amount: 2000, currency: "USD" })');
   });
 });
 

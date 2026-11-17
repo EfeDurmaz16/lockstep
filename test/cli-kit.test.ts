@@ -233,8 +233,9 @@ describe("customer branding", () => {
   });
 
   it("tells README and AGENTS.md readers that the CLI reads its own key variable", () => {
-    expect(harborFiles["README.md"]).toContain("the `harbor` CLI reads `HARBOR_API_KEY` instead (see `CLI.md`)");
-    expect(harborFiles["AGENTS.md"]).toContain("The CLI reads its own key variable, named in `CLI.md`.");
+    // #95 writes these docs now; the CLI's own variable is named in both.
+    expect(harborFiles["README.md"]).toContain("The CLI reads its key from `HARBOR_API_KEY`");
+    expect(harborFiles["AGENTS.md"]).toContain("The CLI reads `HARBOR_API_KEY` itself.");
     expect(harborFiles["CLI.md"]).toContain("HARBOR_API_KEY");
   });
 
