@@ -105,16 +105,54 @@ def path_of(node, fn, line, depth=0):
             if isinstance(value, ast.Constant):
                 out += str(value.value)
             else:
-                out += "{" + hole(value) + "}"
+                # f"{inbox_path(inbox_id)}/drafts": a module-level helper that returns a path is
+                # part of the template, not a parameter.
+                inner = helper_path(value.value, depth) if isinstance(value, ast.FormattedValue) else None
+                out += inner if inner is not None else "{" + hole(value) + "}"
         return out
+    if isinstance(node, ast.Call):
+        inner = helper_path(node, depth)
+        if inner is not None:
+            return inner
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
         template = path_of(node.func.value, fn, line, depth + 1)
         return fmt_braces(template, node) if template is not None else None
     if isinstance(node, ast.IfExp):
         # Inside a larger template a conditional is a value: read it only when both branches agree.
+        # A branch that only appends a query string (f"{base}?{qs}" if qs else base) agrees.
         a, b = path_of(node.body, fn, line, depth + 1), path_of(node.orelse, fn, line, depth + 1)
-        return a if a is not None and a == b else None
+        return a.split("?")[0] if a is not None and b is not None and a.split("?")[0] == b.split("?")[0] else None
+    # A path builder that takes the base path first: build_paginated_path(base_path, params).
+    if isinstance(node, ast.Call) and node.args:
+        callee = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        if callee != "format" and ("path" in callee.lower() or "url" in callee.lower()):
+            return path_of(node.args[0], fn, line, depth + 1)
     return None
+
+# Module-level functions anywhere in the SDK that return a path: def inbox_path(inbox_id): return
+# f"/inboxes/{quote(inbox_id)}". Filled before any file is scanned, so a helper in _query.py is
+# seen from _inbox_drafts.py.
+PATH_HELPERS = {}
+
+def collect_path_helpers(tree):
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or node.name in PATH_HELPERS:
+            continue
+        returns = [sub.value for sub in ast.walk(node) if isinstance(sub, ast.Return) and sub.value is not None]
+        if len(returns) == 1 and isinstance(returns[0], (ast.JoinedStr, ast.Constant, ast.BinOp)):
+            PATH_HELPERS[node.name] = (node, returns[0])
+
+def helper_path(node, depth):
+    if not isinstance(node, ast.Call) or depth > 3:
+        return None
+    callee = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ""
+    found = PATH_HELPERS.get(callee)
+    if found is None:
+        return None
+    fn, value = found
+    p = path_of(value, fn, value.lineno, depth + 1)
+    # Only a helper whose own text starts the path counts; f"{base}?{qs}" is a query builder.
+    return p if p is not None and p.startswith("/") and any(ch.isalpha() for ch in strip_holes(p)) else None
 
 def paths_of(node, fn, line, depth=0):
     """Every path a conditional can produce, one per branch; None when any branch is unreadable."""
@@ -200,9 +238,11 @@ def names_of(node, fn, line, funcs, depth=0):
         return [], "none", True
     return [], "none", True
 
+TREES = {}
+
 def scan(path, rel):
     out = []
-    tree = ast.parse(open(path, encoding="utf-8", errors="replace").read())
+    tree = TREES.pop(path, None) or ast.parse(open(path, encoding="utf-8", errors="replace").read())
     funcs = {}
     owners = {}
     for node in ast.walk(tree):
@@ -220,7 +260,7 @@ def scan(path, rel):
             seen.add(id(call))
             func = call.func
             # request.Request[Email](path=..., verb="get"): a generic class subscripted before the call.
-            if isinstance(func, ast.Subscript):
+            while isinstance(func, ast.Subscript):
                 func = func.value
             if isinstance(func, ast.Attribute):
                 callee = func.attr
@@ -270,7 +310,7 @@ def scan(path, rel):
                         continue
                     take(arg, payload)
                 for k in call.keywords:
-                    if k.value is path_node or k.arg in VERB_KW or k.arg in ("headers", "timeout", "url", "path", "auth", "verify", "stream"):
+                    if k.value is path_node or k.arg in VERB_KW or k.arg in ("headers", "timeout", "url", "path", "auth", "verify", "stream", "options"):
                         continue
                     if isinstance(k.value, ast.Constant) and k.value.value is None:
                         continue
@@ -336,9 +376,14 @@ def public_methods(tree, rel, owners):
     return out
 
 result = {"candidates": [], "errors": [], "methods": []}
-for line in sys.stdin.read().splitlines():
-    if not line.strip():
-        continue
+lines = [line for line in sys.stdin.read().splitlines() if line.strip()]
+for line in lines:
+    try:
+        TREES[line.split("\t")[0]] = ast.parse(open(line.split("\t")[0], encoding="utf-8", errors="replace").read())
+        collect_path_helpers(TREES[line.split("\t")[0]])
+    except Exception:
+        pass
+for line in lines:
     path, rel = line.split("\t")
     try:
         found, methods = scan(path, rel)

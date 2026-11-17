@@ -1,0 +1,3398 @@
+openapi: 3.1.2
+info:
+  title: Resend
+  version: 1.5.1
+  description: Trimmed from resend/resend-openapi (paths, verbs, operation ids, parameters). Schemas are reduced to objects.
+servers:
+- url: https://api.resend.com
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+security:
+- bearerAuth: []
+paths:
+  /emails:
+    get:
+      operationId: emails/list
+      tags:
+      - Emails
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: emails/send
+      tags:
+      - Emails
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/{email_id}:
+    get:
+      operationId: emails/get
+      tags:
+      - Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: emails/update
+      tags:
+      - Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/{email_id}/cancel:
+    post:
+      operationId: emails/cancel
+      tags:
+      - Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/{email_id}/share:
+    post:
+      operationId: emails/share
+      tags:
+      - Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/batch:
+    post:
+      operationId: emails/send-batch
+      tags:
+      - Emails
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/{email_id}/attachments:
+    get:
+      operationId: emails/list-attachments
+      tags:
+      - Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/{email_id}/attachments/{attachment_id}:
+    get:
+      operationId: emails/get-attachment
+      tags:
+      - Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: attachment_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/receiving:
+    get:
+      operationId: emails/list-receiving
+      tags:
+      - Receiving Emails
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/receiving/{email_id}:
+    get:
+      operationId: emails/get-receiving
+      tags:
+      - Receiving Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/receiving/{email_id}/attachments:
+    get:
+      operationId: emails/list-receiving-attachments
+      tags:
+      - Receiving Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/receiving/{email_id}/attachments/{attachment_id}:
+    get:
+      operationId: emails/get-receiving-attachment
+      tags:
+      - Receiving Emails
+      parameters:
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: attachment_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /emails/metrics:
+    get:
+      operationId: emails/metrics
+      tags:
+      - Emails
+      parameters:
+      - name: start_date
+        in: query
+        schema:
+          type: string
+      - name: end_date
+        in: query
+        schema:
+          type: string
+      - name: timezone
+        in: query
+        schema:
+          type: string
+      - name: granularity
+        in: query
+        schema:
+          type: string
+      - name: metrics
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: dimensions
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: domain_id
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: email_id
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: broadcast_id
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /domains:
+    get:
+      operationId: domains/list
+      tags:
+      - Domains
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: domains/create
+      tags:
+      - Domains
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /domains/{domain_id}:
+    get:
+      operationId: domains/get
+      tags:
+      - Domains
+      parameters:
+      - name: domain_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: domains/update
+      tags:
+      - Domains
+      parameters:
+      - name: domain_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: domains/remove
+      tags:
+      - Domains
+      parameters:
+      - name: domain_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /domains/{domain_id}/verify:
+    post:
+      operationId: domains/verify
+      tags:
+      - Domains
+      parameters:
+      - name: domain_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /domains/claim:
+    post:
+      operationId: domains/create-claim
+      tags:
+      - Domains
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /domains/{domain_id}/claim:
+    get:
+      operationId: domains/get-claim
+      tags:
+      - Domains
+      parameters:
+      - name: domain_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /domains/{domain_id}/claim/verify:
+    post:
+      operationId: domains/verify-claim
+      tags:
+      - Domains
+      parameters:
+      - name: domain_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api-keys:
+    get:
+      operationId: api-keys/list
+      tags:
+      - API Keys
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: api-keys/create
+      tags:
+      - API Keys
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api-keys/{api_key_id}:
+    patch:
+      operationId: api-keys/update
+      tags:
+      - API Keys
+      parameters:
+      - name: api_key_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: api-keys/remove
+      tags:
+      - API Keys
+      parameters:
+      - name: api_key_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /oauth/grants:
+    get:
+      operationId: oauth/list-grants
+      tags:
+      - OAuth
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /oauth/grants/{oauth_grant_id}:
+    delete:
+      operationId: oauth/revoke-grant
+      tags:
+      - OAuth
+      parameters:
+      - name: oauth_grant_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /templates:
+    get:
+      operationId: templates/list
+      tags:
+      - Templates
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: templates/create
+      tags:
+      - Templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /templates/{id}:
+    get:
+      operationId: templates/get
+      tags:
+      - Templates
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: templates/update
+      tags:
+      - Templates
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: templates/remove
+      tags:
+      - Templates
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /templates/{id}/publish:
+    post:
+      operationId: templates/publish
+      tags:
+      - Templates
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /templates/{id}/duplicate:
+    post:
+      operationId: templates/duplicate
+      tags:
+      - Templates
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /audiences:
+    get:
+      operationId: audiences/list
+      tags:
+      - Audiences
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: audiences/create
+      tags:
+      - Audiences
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /audiences/{id}:
+    get:
+      operationId: audiences/get
+      tags:
+      - Audiences
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: audiences/remove
+      tags:
+      - Audiences
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contacts:
+    get:
+      operationId: contacts/list
+      tags:
+      - Contacts
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: contacts/create
+      tags:
+      - Contacts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contacts/imports:
+    get:
+      operationId: contacts/list-imports
+      tags:
+      - Contacts
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: contacts/create-import
+      tags:
+      - Contacts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contacts/imports/{id}:
+    get:
+      operationId: contacts/get-import
+      tags:
+      - Contacts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contacts/{id}:
+    get:
+      operationId: contacts/get
+      tags:
+      - Contacts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: contacts/update
+      tags:
+      - Contacts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: contacts/remove
+      tags:
+      - Contacts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /broadcasts:
+    get:
+      operationId: broadcasts/list
+      tags:
+      - Broadcasts
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: broadcasts/create
+      tags:
+      - Broadcasts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /broadcasts/{id}:
+    get:
+      operationId: broadcasts/get
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: broadcasts/update
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: broadcasts/remove
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /broadcasts/{id}/send:
+    post:
+      operationId: broadcasts/send
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /broadcasts/{id}/cancel:
+    post:
+      operationId: broadcasts/cancel
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /broadcasts/{id}/duplicate:
+    post:
+      operationId: broadcasts/duplicate
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /broadcasts/{id}/recipients:
+    get:
+      operationId: broadcasts/recipients
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: type
+        in: query
+        schema:
+          type: string
+        required: true
+      - name: email
+        in: query
+        schema:
+          type: string
+      - name: bounce_type
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /broadcasts/{id}/clicked-links:
+    get:
+      operationId: broadcasts/list-clicked-links
+      tags:
+      - Broadcasts
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks:
+    get:
+      operationId: webhooks/list
+      tags:
+      - Webhooks
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: webhooks/create
+      tags:
+      - Webhooks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks/{webhook_id}:
+    get:
+      operationId: webhooks/get
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: webhooks/update
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: webhooks/remove
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks/{webhook_id}/signing-secret/rotate:
+    post:
+      operationId: webhooks/rotate-signing-secret
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks/{webhook_id}/events:
+    get:
+      operationId: webhooks/list-events
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks/{webhook_id}/events/{event_id}:
+    get:
+      operationId: webhooks/get-event
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: event_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks/{webhook_id}/events/{event_id}/replay:
+    post:
+      operationId: webhooks/replay-event
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: event_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks/{webhook_id}/events/{event_id}/attempts:
+    get:
+      operationId: webhooks/list-event-attempts
+      tags:
+      - Webhooks
+      parameters:
+      - name: webhook_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: event_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /segments:
+    get:
+      operationId: segments/list
+      tags:
+      - Segments
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: segments/create
+      tags:
+      - Segments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /segments/{id}:
+    get:
+      operationId: segments/get
+      tags:
+      - Segments
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: segments/update
+      tags:
+      - Segments
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: segments/remove
+      tags:
+      - Segments
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /segments/{id}/contacts:
+    get:
+      operationId: segments/list-contacts
+      tags:
+      - Segments
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /topics:
+    get:
+      operationId: topics/list
+      tags:
+      - Topics
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: topics/create
+      tags:
+      - Topics
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /topics/{id}:
+    get:
+      operationId: topics/get
+      tags:
+      - Topics
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: topics/update
+      tags:
+      - Topics
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: topics/remove
+      tags:
+      - Topics
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contact-properties:
+    get:
+      operationId: contact-properties/list
+      tags:
+      - Contact Properties
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: contact-properties/create
+      tags:
+      - Contact Properties
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contact-properties/{id}:
+    get:
+      operationId: contact-properties/get
+      tags:
+      - Contact Properties
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: contact-properties/update
+      tags:
+      - Contact Properties
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: contact-properties/remove
+      tags:
+      - Contact Properties
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contacts/{contact_id}/segments:
+    get:
+      operationId: contacts/list-segments
+      tags:
+      - Contacts
+      parameters:
+      - name: contact_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contacts/{contact_id}/segments/{segment_id}:
+    post:
+      operationId: contacts/add-segment
+      tags:
+      - Contacts
+      parameters:
+      - name: contact_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: segment_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: contacts/remove-segment
+      tags:
+      - Contacts
+      parameters:
+      - name: contact_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: segment_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /contacts/{contact_id}/topics:
+    get:
+      operationId: contacts/list-topics
+      tags:
+      - Contacts
+      parameters:
+      - name: contact_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: contacts/update-topics
+      tags:
+      - Contacts
+      parameters:
+      - name: contact_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /logs:
+    get:
+      operationId: logs/list
+      tags:
+      - Logs
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /logs/{log_id}:
+    get:
+      operationId: logs/get
+      tags:
+      - Logs
+      parameters:
+      - name: log_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /automations:
+    get:
+      operationId: automations/list
+      tags:
+      - Automations
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: automations/create
+      tags:
+      - Automations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /automations/{automation_id}:
+    get:
+      operationId: automations/get
+      tags:
+      - Automations
+      parameters:
+      - name: automation_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: automations/update
+      tags:
+      - Automations
+      parameters:
+      - name: automation_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: automations/remove
+      tags:
+      - Automations
+      parameters:
+      - name: automation_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /automations/{automation_id}/duplicate:
+    post:
+      operationId: automations/duplicate
+      tags:
+      - Automations
+      parameters:
+      - name: automation_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /automations/{automation_id}/stop:
+    post:
+      operationId: automations/stop
+      tags:
+      - Automations
+      parameters:
+      - name: automation_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /automations/{automation_id}/runs:
+    get:
+      operationId: automations/list-runs
+      tags:
+      - Automations
+      parameters:
+      - name: automation_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: status
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /automations/{automation_id}/runs/{run_id}:
+    get:
+      operationId: automations/get-run
+      tags:
+      - Automations
+      parameters:
+      - name: automation_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: run_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /events:
+    get:
+      operationId: events/list
+      tags:
+      - Events
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: events/create
+      tags:
+      - Events
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /events/send:
+    post:
+      operationId: events/send
+      tags:
+      - Events
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /events/{identifier}:
+    get:
+      operationId: events/get
+      tags:
+      - Events
+      parameters:
+      - name: identifier
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: events/update
+      tags:
+      - Events
+      parameters:
+      - name: identifier
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: events/remove
+      tags:
+      - Events
+      parameters:
+      - name: identifier
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /suppressions:
+    get:
+      operationId: suppressions/list
+      tags:
+      - Suppressions
+      parameters:
+      - name: origin
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: suppressions/add
+      tags:
+      - Suppressions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /suppressions/batch/add:
+    post:
+      operationId: suppressions/batch-add
+      tags:
+      - Suppressions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /suppressions/batch/remove:
+    post:
+      operationId: suppressions/batch-remove
+      tags:
+      - Suppressions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /suppressions/{suppression}:
+    get:
+      operationId: suppressions/get
+      tags:
+      - Suppressions
+      parameters:
+      - name: suppression
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: suppressions/remove
+      tags:
+      - Suppressions
+      parameters:
+      - name: suppression
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /usage:
+    get:
+      operationId: usage/get
+      tags:
+      - Usage
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes:
+    get:
+      operationId: inboxes/list
+      tags:
+      - Inboxes
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: inboxes/create
+      tags:
+      - Inboxes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}:
+    get:
+      operationId: inboxes/get
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: inboxes/update
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: inboxes/remove
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/agent:
+    get:
+      operationId: inboxes/get-agent
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: inboxes/update-agent
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/labels:
+    get:
+      operationId: inboxes/list-labels
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: inboxes/create-label
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/labels/{label_id}:
+    patch:
+      operationId: inboxes/update-label
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: label_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: inboxes/remove-label
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: label_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads:
+    get:
+      operationId: inboxes/list-threads
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: folders
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: labels
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: read
+        in: query
+        schema:
+          type: boolean
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/search:
+    get:
+      operationId: inboxes/search-threads
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: query
+        in: query
+        schema:
+          type: string
+      - name: from
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: to
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: cc
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: bcc
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: has_attachment
+        in: query
+        schema:
+          type: boolean
+      - name: start_date
+        in: query
+        schema:
+          type: string
+      - name: end_date
+        in: query
+        schema:
+          type: string
+      - name: folders
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: labels
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: read
+        in: query
+        schema:
+          type: boolean
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/{thread_id}:
+    get:
+      operationId: inboxes/get-thread
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: inboxes/update-thread
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: inboxes/remove-thread
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/{thread_id}/labels:
+    post:
+      operationId: inboxes/add-thread-labels
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    put:
+      operationId: inboxes/set-thread-labels
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/{thread_id}/labels/{label_id}:
+    delete:
+      operationId: inboxes/remove-thread-label
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: label_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/{thread_id}/emails:
+    get:
+      operationId: inboxes/list-thread-emails
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}:
+    get:
+      operationId: inboxes/get-thread-email
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply:
+    post:
+      operationId: inboxes/reply-thread-email
+      tags:
+      - Inboxes
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward:
+    post:
+      operationId: inboxes/forward-thread-email
+      tags:
+      - Inboxes
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: thread_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: email_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/drafts:
+    get:
+      operationId: inboxes/list-drafts
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: limit
+        in: query
+        schema:
+          type: integer
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: before
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: inboxes/create-draft
+      tags:
+      - Inboxes
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/drafts/{draft_id}:
+    get:
+      operationId: inboxes/get-draft
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: draft_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: inboxes/update-draft
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: draft_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      operationId: inboxes/remove-draft
+      tags:
+      - Inboxes
+      parameters:
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: draft_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /inboxes/{inbox_id}/drafts/{draft_id}/send:
+    post:
+      operationId: inboxes/send-draft
+      tags:
+      - Inboxes
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: inbox_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: draft_id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true

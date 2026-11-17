@@ -93,7 +93,7 @@ Schema tag `lockstep.check/v2`. Exit code 0 when `ok` is true, 1 otherwise.
 
 `trust` is for the integrator who does not own the API. GET only. The default is eight probes; `--limit` can lower or raise it, and every artifact names the probeable GETs not run. No accounts. Token from `LOCKSTEP_TOKEN` only, never written.
 
-`audit` needs adapters. `lockstep adapt` can draft one from a throwaway npm or PyPI install. It does not install into the project. Review the draft, then point `clients[].path` at that file. The file does not have to be named `sdk.py`.
+`audit` needs adapters. `lockstep adapt` writes one from an npm or PyPI install (or `--from-dir`), maps every operation by the route the SDK sends and adds the `clients[]` entry. The install goes to the git-ignored `.lockstep/sdks/`; in CI, `lockstep adapt --restore` reinstalls the recorded versions before `audit`. Review the mapping table in `.lockstep/adapt/`. The adapter file does not have to be named `sdk.py`.
 
 A live API is not reset between the HTTP run and the client run, so `audit` applies named normalization rules (minted ids on POST, write timestamps, Content-Type on bodiless requests, rate-limit counters) and records every waived difference. Findings carry a buyer severity and a confidence. See [audit.md](audit.md).
 

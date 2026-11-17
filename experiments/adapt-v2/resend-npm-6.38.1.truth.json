@@ -1,0 +1,916 @@
+{
+ "source": "published-sdk-audit 2026-11-17, scripts/record-ts.mjs on resend npm 6.38.1: each method called against a localhost recorder",
+ "methods": {
+  "segments.create": [
+   [
+    "POST",
+    "/segments"
+   ]
+  ],
+  "segments.list": [
+   [
+    "GET",
+    "/segments?limit=pp"
+   ]
+  ],
+  "segments.get": [
+   [
+    "GET",
+    "/segments/p1"
+   ]
+  ],
+  "segments.update": [
+   [
+    "PATCH",
+    "/segments/p1"
+   ]
+  ],
+  "segments.remove": [
+   [
+    "DELETE",
+    "/segments/p1"
+   ]
+  ],
+  "apiKeys.create": [
+   [
+    "POST",
+    "/api-keys"
+   ]
+  ],
+  "apiKeys.list": [
+   [
+    "GET",
+    "/api-keys?limit=pp"
+   ]
+  ],
+  "apiKeys.update": [
+   [
+    "PATCH",
+    "/api-keys/p1"
+   ]
+  ],
+  "apiKeys.remove": [
+   [
+    "DELETE",
+    "/api-keys/p1"
+   ]
+  ],
+  "audiences.create": [
+   [
+    "POST",
+    "/segments"
+   ]
+  ],
+  "audiences.list": [
+   [
+    "GET",
+    "/segments?limit=pp"
+   ]
+  ],
+  "audiences.get": [
+   [
+    "GET",
+    "/segments/p1"
+   ]
+  ],
+  "audiences.update": [
+   [
+    "PATCH",
+    "/segments/p1"
+   ]
+  ],
+  "audiences.remove": [
+   [
+    "DELETE",
+    "/segments/p1"
+   ]
+  ],
+  "automations.runs.get": [
+   [
+    "GET",
+    "/automations/undefined/runs/undefined"
+   ]
+  ],
+  "automations.runs.list": [
+   [
+    "GET",
+    "/automations/pp/runs?limit=pp&status=pp"
+   ]
+  ],
+  "automations.list": [
+   [
+    "GET",
+    "/automations?limit=pp&status=pp"
+   ]
+  ],
+  "automations.get": [
+   [
+    "GET",
+    "/automations/p1"
+   ]
+  ],
+  "automations.remove": [
+   [
+    "DELETE",
+    "/automations/p1"
+   ]
+  ],
+  "automations.update": [
+   [
+    "PATCH",
+    "/automations/p1"
+   ]
+  ],
+  "automations.duplicate": [
+   [
+    "POST",
+    "/automations/p1/duplicate"
+   ]
+  ],
+  "automations.stop": [
+   [
+    "POST",
+    "/automations/p1/stop"
+   ]
+  ],
+  "batch.send": [
+   [
+    "POST",
+    "/emails/batch"
+   ]
+  ],
+  "batch.create": [
+   [
+    "POST",
+    "/emails/batch"
+   ]
+  ],
+  "broadcasts.create": [
+   [
+    "POST",
+    "/broadcasts"
+   ]
+  ],
+  "broadcasts.send": [
+   [
+    "POST",
+    "/broadcasts/p1/send"
+   ]
+  ],
+  "broadcasts.list": [
+   [
+    "GET",
+    "/broadcasts?limit=pp"
+   ]
+  ],
+  "broadcasts.get": [
+   [
+    "GET",
+    "/broadcasts/p1"
+   ]
+  ],
+  "broadcasts.recipients": [
+   [
+    "GET",
+    "/broadcasts/p1/recipients?type=undefined"
+   ]
+  ],
+  "broadcasts.clickedLinks": [
+   [
+    "GET",
+    "/broadcasts/p1/clicked-links?limit=pp"
+   ]
+  ],
+  "broadcasts.remove": [
+   [
+    "DELETE",
+    "/broadcasts/p1"
+   ]
+  ],
+  "broadcasts.cancel": [
+   [
+    "POST",
+    "/broadcasts/p1/cancel"
+   ]
+  ],
+  "broadcasts.duplicate": [
+   [
+    "POST",
+    "/broadcasts/p1/duplicate"
+   ]
+  ],
+  "broadcasts.update": [
+   [
+    "PATCH",
+    "/broadcasts/p1"
+   ]
+  ],
+  "contactProperties.create": [
+   [
+    "POST",
+    "/contact-properties"
+   ]
+  ],
+  "contactProperties.list": [
+   [
+    "GET",
+    "/contact-properties?limit=pp"
+   ]
+  ],
+  "contactProperties.get": [
+   [
+    "GET",
+    "/contact-properties/p1"
+   ]
+  ],
+  "contactProperties.update": [
+   [
+    "PATCH",
+    "/contact-properties/pp"
+   ]
+  ],
+  "contactProperties.remove": [
+   [
+    "DELETE",
+    "/contact-properties/p1"
+   ]
+  ],
+  "contacts.imports.create": [
+   [
+    "POST",
+    "/contacts/imports"
+   ]
+  ],
+  "contacts.imports.list": [
+   [
+    "GET",
+    "/contacts/imports?limit=pp&status=pp"
+   ]
+  ],
+  "contacts.imports.get": [
+   [
+    "GET",
+    "/contacts/imports/p1"
+   ]
+  ],
+  "contacts.topics.update": [
+   [
+    "PATCH",
+    "/contacts/pp/topics"
+   ]
+  ],
+  "contacts.topics.list": [
+   [
+    "GET",
+    "/contacts/pp/topics?limit=pp"
+   ]
+  ],
+  "contacts.segments.list": [
+   [
+    "GET",
+    "/contacts/pp/segments?limit=pp"
+   ]
+  ],
+  "contacts.segments.add": [
+   [
+    "POST",
+    "/contacts/pp/segments/pp"
+   ]
+  ],
+  "contacts.segments.remove": [
+   [
+    "DELETE",
+    "/contacts/pp/segments/pp"
+   ]
+  ],
+  "contacts.create": [
+   [
+    "POST",
+    "/contacts"
+   ]
+  ],
+  "contacts.list": [
+   [
+    "GET",
+    "/segments/pp/contacts?limit=pp"
+   ]
+  ],
+  "contacts.get": [
+   [
+    "GET",
+    "/contacts/p1"
+   ]
+  ],
+  "contacts.update": [
+   [
+    "PATCH",
+    "/audiences/pp/contacts/pp"
+   ]
+  ],
+  "contacts.remove": [
+   [
+    "DELETE",
+    "/contacts/p1"
+   ]
+  ],
+  "domains.claims.create": [
+   [
+    "POST",
+    "/domains/claim"
+   ]
+  ],
+  "domains.claims.get": [
+   [
+    "GET",
+    "/domains/p1/claim"
+   ]
+  ],
+  "domains.claims.verify": [
+   [
+    "POST",
+    "/domains/p1/claim/verify"
+   ]
+  ],
+  "domains.create": [
+   [
+    "POST",
+    "/domains"
+   ]
+  ],
+  "domains.list": [
+   [
+    "GET",
+    "/domains?limit=pp"
+   ]
+  ],
+  "domains.get": [
+   [
+    "GET",
+    "/domains/p1"
+   ]
+  ],
+  "domains.update": [
+   [
+    "PATCH",
+    "/domains/undefined"
+   ]
+  ],
+  "domains.remove": [
+   [
+    "DELETE",
+    "/domains/p1"
+   ]
+  ],
+  "domains.verify": [
+   [
+    "POST",
+    "/domains/p1/verify"
+   ]
+  ],
+  "emails.attachments.get": [
+   [
+    "GET",
+    "/emails/undefined/attachments/undefined"
+   ]
+  ],
+  "emails.attachments.list": [
+   [
+    "GET",
+    "/emails/pp/attachments?limit=pp"
+   ]
+  ],
+  "emails.receiving.attachments.get": [
+   [
+    "GET",
+    "/emails/receiving/undefined/attachments/undefined"
+   ]
+  ],
+  "emails.receiving.attachments.list": [
+   [
+    "GET",
+    "/emails/receiving/pp/attachments?limit=pp"
+   ]
+  ],
+  "emails.receiving.get": [
+   [
+    "GET",
+    "/emails/receiving/p1"
+   ]
+  ],
+  "emails.receiving.list": [
+   [
+    "GET",
+    "/emails/receiving?limit=pp"
+   ]
+  ],
+  "emails.receiving.forward": [
+   [
+    "GET",
+    "/emails/receiving/undefined"
+   ]
+  ],
+  "emails.send": [
+   [
+    "POST",
+    "/emails"
+   ]
+  ],
+  "emails.create": [
+   [
+    "POST",
+    "/emails"
+   ]
+  ],
+  "emails.get": [
+   [
+    "GET",
+    "/emails/p1"
+   ]
+  ],
+  "emails.list": [
+   [
+    "GET",
+    "/emails?limit=pp"
+   ]
+  ],
+  "emails.update": [
+   [
+    "PATCH",
+    "/emails/undefined"
+   ]
+  ],
+  "emails.cancel": [
+   [
+    "POST",
+    "/emails/p1/cancel"
+   ]
+  ],
+  "emails.share": [
+   [
+    "POST",
+    "/emails/p1/share"
+   ]
+  ],
+  "emails.metrics": [
+   [
+    "GET",
+    "/emails/metrics"
+   ]
+  ],
+  "events.send": [
+   [
+    "POST",
+    "/events/send"
+   ]
+  ],
+  "events.create": [
+   [
+    "POST",
+    "/events"
+   ]
+  ],
+  "events.get": [
+   [
+    "GET",
+    "/events/p1"
+   ]
+  ],
+  "events.list": [
+   [
+    "GET",
+    "/events?limit=pp"
+   ]
+  ],
+  "events.update": [
+   [
+    "PATCH",
+    "/events/p1"
+   ]
+  ],
+  "events.remove": [
+   [
+    "DELETE",
+    "/events/p1"
+   ]
+  ],
+  "inboxes.threads.emails.list": [
+   [
+    "GET",
+    "/inboxes/pp/threads/pp/emails"
+   ]
+  ],
+  "inboxes.threads.emails.get": [
+   [
+    "GET",
+    "/inboxes/pp/threads/pp/emails/pp"
+   ]
+  ],
+  "inboxes.threads.labels.add": [
+   [
+    "POST",
+    "/inboxes/pp/threads/pp/labels"
+   ]
+  ],
+  "inboxes.threads.labels.set": [
+   [
+    "PUT",
+    "/inboxes/pp/threads/pp/labels"
+   ]
+  ],
+  "inboxes.threads.labels.remove": [
+   [
+    "DELETE",
+    "/inboxes/pp/threads/pp/labels/pp"
+   ]
+  ],
+  "inboxes.threads.list": [
+   [
+    "GET",
+    "/inboxes/pp/threads?folders=pp&labels=pp&read=pp&limit=pp&after=pp&before=pp"
+   ]
+  ],
+  "inboxes.threads.search": [
+   [
+    "GET",
+    "/inboxes/pp/threads/search?folders=pp&labels=pp&read=pp&query=pp&from=pp&to=pp&cc=pp&bcc=pp&has_attachment=pp&start_date=pp&end_date=pp&limit=pp&after=pp&before=pp"
+   ]
+  ],
+  "inboxes.threads.get": [
+   [
+    "GET",
+    "/inboxes/pp/threads/pp"
+   ]
+  ],
+  "inboxes.threads.update": [
+   [
+    "PATCH",
+    "/inboxes/pp/threads/pp"
+   ]
+  ],
+  "inboxes.threads.remove": [
+   [
+    "DELETE",
+    "/inboxes/pp/threads/pp"
+   ]
+  ],
+  "inboxes.labels.list": [
+   [
+    "GET",
+    "/inboxes/pp/labels"
+   ]
+  ],
+  "inboxes.labels.create": [
+   [
+    "POST",
+    "/inboxes/pp/labels"
+   ]
+  ],
+  "inboxes.labels.update": [
+   [
+    "PATCH",
+    "/inboxes/pp/labels/pp"
+   ]
+  ],
+  "inboxes.labels.remove": [
+   [
+    "DELETE",
+    "/inboxes/pp/labels/pp"
+   ]
+  ],
+  "inboxes.drafts.list": [
+   [
+    "GET",
+    "/inboxes/pp/drafts?limit=pp&after=pp&before=pp"
+   ]
+  ],
+  "inboxes.drafts.get": [
+   [
+    "GET",
+    "/inboxes/pp/drafts/pp"
+   ]
+  ],
+  "inboxes.drafts.remove": [
+   [
+    "DELETE",
+    "/inboxes/pp/drafts/pp"
+   ]
+  ],
+  "inboxes.drafts.send": [
+   [
+    "POST",
+    "/inboxes/pp/drafts/pp/send"
+   ]
+  ],
+  "inboxes.agent.get": [
+   [
+    "GET",
+    "/inboxes/pp/agent"
+   ]
+  ],
+  "inboxes.agent.update": [
+   [
+    "PATCH",
+    "/inboxes/pp/agent"
+   ]
+  ],
+  "inboxes.create": [
+   [
+    "POST",
+    "/inboxes"
+   ]
+  ],
+  "inboxes.list": [
+   [
+    "GET",
+    "/inboxes?limit=pp"
+   ]
+  ],
+  "inboxes.get": [
+   [
+    "GET",
+    "/inboxes/p1"
+   ]
+  ],
+  "inboxes.update": [
+   [
+    "PATCH",
+    "/inboxes/p1"
+   ]
+  ],
+  "inboxes.remove": [
+   [
+    "DELETE",
+    "/inboxes/p1"
+   ]
+  ],
+  "logs.list": [
+   [
+    "GET",
+    "/logs?limit=pp"
+   ]
+  ],
+  "logs.get": [
+   [
+    "GET",
+    "/logs/p1"
+   ]
+  ],
+  "oauthGrants.list": [
+   [
+    "GET",
+    "/oauth/grants?limit=pp"
+   ]
+  ],
+  "oauthGrants.revoke": [
+   [
+    "DELETE",
+    "/oauth/grants/p1"
+   ]
+  ],
+  "suppressions.batch.add": [
+   [
+    "POST",
+    "/suppressions/batch/add"
+   ]
+  ],
+  "suppressions.batch.remove": [
+   [
+    "POST",
+    "/suppressions/batch/remove"
+   ]
+  ],
+  "suppressions.add": [
+   [
+    "POST",
+    "/suppressions"
+   ]
+  ],
+  "suppressions.list": [
+   [
+    "GET",
+    "/suppressions"
+   ]
+  ],
+  "suppressions.get": [
+   [
+    "GET",
+    "/suppressions/p1"
+   ]
+  ],
+  "suppressions.remove": [
+   [
+    "DELETE",
+    "/suppressions/p1"
+   ]
+  ],
+  "templates.create": [
+   [
+    "POST",
+    "/templates"
+   ]
+  ],
+  "templates.remove": [
+   [
+    "DELETE",
+    "/templates/p1"
+   ]
+  ],
+  "templates.get": [
+   [
+    "GET",
+    "/templates/p1"
+   ]
+  ],
+  "templates.list": [
+   [
+    "GET",
+    "/templates"
+   ]
+  ],
+  "templates.duplicate": [
+   [
+    "POST",
+    "/templates/p1/duplicate"
+   ]
+  ],
+  "templates.publish": [
+   [
+    "POST",
+    "/templates/p1/publish"
+   ]
+  ],
+  "topics.create": [
+   [
+    "POST",
+    "/topics"
+   ]
+  ],
+  "topics.list": [
+   [
+    "GET",
+    "/topics"
+   ]
+  ],
+  "topics.get": [
+   [
+    "GET",
+    "/topics/p1"
+   ]
+  ],
+  "topics.update": [
+   [
+    "PATCH",
+    "/topics/pp"
+   ]
+  ],
+  "topics.remove": [
+   [
+    "DELETE",
+    "/topics/p1"
+   ]
+  ],
+  "usage.get": [
+   [
+    "GET",
+    "/usage"
+   ]
+  ],
+  "webhooks.events.attempts.list": [
+   [
+    "GET",
+    "/webhooks/pp/events/pp/attempts?limit=pp"
+   ]
+  ],
+  "webhooks.events.list": [
+   [
+    "GET",
+    "/webhooks/pp/events?limit=pp"
+   ]
+  ],
+  "webhooks.events.get": [
+   [
+    "GET",
+    "/webhooks/undefined/events/undefined"
+   ]
+  ],
+  "webhooks.events.replay": [
+   [
+    "POST",
+    "/webhooks/undefined/events/undefined/replay"
+   ]
+  ],
+  "webhooks.create": [
+   [
+    "POST",
+    "/webhooks"
+   ]
+  ],
+  "webhooks.get": [
+   [
+    "GET",
+    "/webhooks/p1"
+   ]
+  ],
+  "webhooks.list": [
+   [
+    "GET",
+    "/webhooks?limit=pp"
+   ]
+  ],
+  "webhooks.update": [
+   [
+    "PATCH",
+    "/webhooks/p1"
+   ]
+  ],
+  "webhooks.remove": [
+   [
+    "DELETE",
+    "/webhooks/p1"
+   ]
+  ],
+  "webhooks.rotateSigningSecret": [
+   [
+    "POST",
+    "/webhooks/p1/signing-secret/rotate"
+   ]
+  ]
+ },
+ "unrecorded": [
+  "automations.create",
+  "inboxes.threads.emails.reply",
+  "inboxes.threads.emails.forward",
+  "inboxes.drafts.create",
+  "inboxes.drafts.update",
+  "templates.update",
+  "webhooks.verify",
+  "fetchRequest"
+ ],
+ "hand": [
+  {
+   "method": "contacts.list",
+   "request": [
+    "GET",
+    "/contacts"
+   ],
+   "evidence": "dist/index.mjs:663-665: no segmentId or audienceId gives buildPaginationUrl(\"/contacts\", options). The recorder passed a segmentId, so it only saw /segments/{id}/contacts."
+  },
+  {
+   "method": "contacts.update",
+   "request": [
+    "PATCH",
+    "/contacts/p1"
+   ],
+   "evidence": "dist/index.mjs:694: no audienceId gives PATCH /contacts/{id}. The recorder passed an audienceId."
+  },
+  {
+   "method": "automations.create",
+   "request": [
+    "POST",
+    "/automations"
+   ],
+   "evidence": "dist/index.mjs:198. The recorder's placeholder payload threw inside parseAutomationToApiOptions before the request."
+  },
+  {
+   "method": "inboxes.drafts.create",
+   "request": [
+    "POST",
+    "/inboxes/p1/drafts"
+   ],
+   "evidence": "dist/index.mjs:1109, path from buildInboxPath (1042). The recorder sent no inboxId, so the method returned missingInboxError."
+  },
+  {
+   "method": "inboxes.drafts.update",
+   "request": [
+    "PATCH",
+    "/inboxes/p1/drafts/p1"
+   ],
+   "evidence": "dist/index.mjs:1125, same helper as above."
+  },
+  {
+   "method": "inboxes.threads.emails.reply",
+   "request": [
+    "POST",
+    "/inboxes/p1/threads/p1/emails/p1/reply"
+   ],
+   "evidence": "dist/index.mjs:1200, same helper."
+  },
+  {
+   "method": "inboxes.threads.emails.forward",
+   "request": [
+    "POST",
+    "/inboxes/p1/threads/p1/emails/p1/forward"
+   ],
+   "evidence": "dist/index.mjs:1215, same helper."
+  },
+  {
+   "method": "templates.update",
+   "request": [
+    "PATCH",
+    "/templates/p1"
+   ],
+   "evidence": "dist/index.mjs:1534. The recorder's placeholder payload threw inside parseTemplateToApiOptions."
+  }
+ ],
+ "note": "methods: what the recorder saw (one call per method, a lower bound). hand: requests read from the SDK source by a person, with the line, for branches and calls the recorder could not reach. The grader counts verdicts that rest on hand rows separately."
+}

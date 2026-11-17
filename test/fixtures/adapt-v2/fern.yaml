@@ -1,0 +1,18 @@
+openapi: 3.0.3
+info: { title: Acme, version: 1.0.0 }
+servers: [{ url: https://api.acme.test }]
+paths:
+  /fees:
+    get:
+      operationId: listFees
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }
+  /users/{id}:
+    get:
+      operationId: getUser
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /users/{user_id}/fees:
+    get:
+      operationId: listUserFees
+      parameters: [{ name: user_id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }

@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info: { title: Acme, version: 1.0.0 }
+servers: [{ url: https://api.acme.test/v1 }]
+paths:
+  /completions:
+    post:
+      operationId: createCompletion
+      requestBody: { content: { application/json: { schema: { type: object, required: [prompt, model], properties: { prompt: { type: string }, model: { type: string } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /chat/completions:
+    post:
+      operationId: createChatCompletion
+      requestBody: { content: { application/json: { schema: { type: object, required: [messages, model], properties: { messages: { type: array, items: { type: object } }, model: { type: string } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /models/{model}:
+    get:
+      operationId: retrieveModel
+      parameters: [{ name: model, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }

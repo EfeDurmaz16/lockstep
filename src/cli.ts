@@ -88,6 +88,8 @@ import {
   refuseRemotePackage,
   upsertRegistry,
 } from "./adapt.js";
+import { runAdapt } from "./adapt/command.js";
+import { runRestore } from "./adapt/restore.js";
 
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
@@ -1311,23 +1313,59 @@ async function main(): Promise<void> {
     });
     return;
   }
+  if (command === "adapt" && argv.includes("--restore")) {
+    const project = projectOf(argv);
+    const result = runRestore({ configPath: project?.path ?? resolve(invocationCwd(), "lockstep.yaml") });
+    process.stdout.write(result.stdout);
+    process.stderr.write(result.stderr);
+    process.exit(result.exitCode);
+  }
   if (command === "adapt") {
     const pkg = positionals(argv)[0];
-    if (!pkg) usage();
-    refuseRemotePackage(pkg);
+    if (!pkg && !arg("--from-dir", argv)) usage();
+    if (pkg) refuseRemotePackage(pkg);
     const project = projectOf(argv);
     const specPath = arg("--spec", argv) ? specRef(arg("--spec", argv)!) : project?.spec;
     if (!specPath) missingSpec();
-    const language = guessLanguage(pkg, arg("--language", argv));
     const ir = loadOpenApi(specPath, {
       overlay: project?.overlay,
       graphqlName: arg("--spec", argv) ? undefined : project?.name,
     });
+    // v2 maps by the routes the SDK sends. --exports has no source to read, so it keeps the
+    // v1 name matcher, whose rows say so.
+    if (!arg("--exports", argv)) {
+      if (arg("--import", argv)) {
+        process.stderr.write("--import is a v1 flag that only works with --exports. adapt imports the package's own entry; pass --ctor <Class> to choose the client class.\n");
+        process.exit(2);
+      }
+      const fromDir = arg("--from-dir", argv);
+      const outFlag = arg("--out", argv);
+      const registryFlag = arg("--registry", argv);
+      const result = await runAdapt({
+        ir,
+        positionals: positionals(argv),
+        language: arg("--language", argv),
+        ...(fromDir ? { fromDir: userFile(fromDir) } : {}),
+        projectRoot: project ? dirname(project.path) : invocationCwd(),
+        ...(project ? { configPath: project.path } : {}),
+        ...(outFlag ? { out: userOut(outFlag) } : {}),
+        ...(registryFlag ? { registry: userOut(registryFlag) } : {}),
+        ...(arg("--sandbox", argv) ? { sandbox: userOut(arg("--sandbox", argv)!) } : {}),
+        ...(arg("--class", argv) ? { className: arg("--class", argv)! } : {}),
+        ...(arg("--ctor", argv) ? { exportName: arg("--ctor", argv)! } : {}),
+        ...(arg("--pkg-version", argv) ? { versionFlag: arg("--pkg-version", argv)! } : {}),
+        json: argv.includes("--json"),
+      });
+      process.stdout.write(result.stdout);
+      process.stderr.write(result.stderr);
+      process.exit(result.exitCode);
+    }
+    const language = guessLanguage(pkg!, arg("--language", argv));
     const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
     const surface = readAdaptSurface({
-      pkg,
+      pkg: pkg!,
       language,
       exportsFile: exportsPath ? userFile(exportsPath) : undefined,
       installDir: fromDir ? userFile(fromDir) : undefined,
@@ -1336,7 +1374,7 @@ async function main(): Promise<void> {
     });
     const result = adaptDraft({
       ir,
-      pkg,
+      pkg: pkg!,
       language,
       className,
       surface,
@@ -1348,7 +1386,7 @@ async function main(): Promise<void> {
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, result.source);
     const judgment = judgeAdapt({
-      pkg,
+      pkg: pkg!,
       language,
       languageExplicit: Boolean(arg("--language", argv)),
       mapped: result.mappings.filter((row) => mappedTarget(row)).length,
@@ -1357,10 +1395,10 @@ async function main(): Promise<void> {
     // Zero mapped is no evidence. Recording it would make trust and audit report a 0% client.
     const registryFlag = arg("--registry", argv);
     if (judgment.exit !== EXIT.cannotJudge) upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
-    process.stdout.write(formatAdapt(pkg, result.mappings, out));
+    process.stdout.write(formatAdapt(pkg!, result.mappings, out));
     if (!result.version) {
       process.stderr.write(
-        `${pkg}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
+        `${pkg!}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
       );
     }
     process.exitCode = reportJudgment(judgment);
@@ -1510,6 +1548,7 @@ async function main(): Promise<void> {
       limit,
       registry: arg("--registry", argv),
       waiveOmissions: project?.overlay?.waiveOmissions,
+      projectRoot: project ? dirname(project.path) : invocationCwd(),
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));

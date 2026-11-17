@@ -53,7 +53,8 @@ export interface ClientTarget {
   callStyle?: "lockstep" | "kwargs";
   pythonRuntime?: string;
   provenance?:
-    | { ecosystem: "local"; artifact: string }
+    /** installedFrom: an exact registry release lockstep adapt installed into this folder. */
+    | { ecosystem: "local"; artifact: string; installedFrom?: "pypi" | "npm" }
     | {
         ecosystem: "npm" | "pypi";
         lockfile: string;

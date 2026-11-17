@@ -18,7 +18,7 @@ Provider loop
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
   regenerate [old] [new]                    which generated files change
   audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
-  adapt <package> [--spec file]             draft a published-SDK adapter for review
+  adapt <package> [--spec file]             map a published SDK by route, write its adapter
   run <openapi-or-url>                      generate into lockstep-out
 
 No spec yet
@@ -237,8 +237,9 @@ Integrator report. GET only against the live base URL (or the spec server).
 Writes a folder with VERDICT.md, spec-vs-wire findings, auth-class drift, and
 published-client surface lag from the adapter registry. The default is 8 GETs;
 --limit can lower or raise it, and every report names unprobed coverage.
---registry selects that file.
-Without it, trust reads experiments/adapt/registry.json.
+--registry selects that file. Without it, trust reads the project's
+.lockstep/registry.json (written by lockstep adapt) and the package copy,
+the project's entry winning for the same package and version.
 No accounts. Token from LOCKSTEP_TOKEN only, never written to disk.
 Exit 1 on a blocking finding. Exit 2 when no GET returned 2xx (every probe
 a 404 or a 401), nothing was probeable, or the spec is the init placeholder.
@@ -263,18 +264,28 @@ audit --demo runs the Harbor reference before/after on a local HTTP server
 and writes harbor-before/, harbor-after/, and harbor-demo.html.
 Harbor is not a customer. The HTML numbers are that run's finding counts.
 `,
-  adapt: `lockstep adapt <npm-or-pypi-package> [--spec openapi] [--language ts|py] [--out file]
+  adapt: `lockstep adapt <package|npm:pkg|pypi:pkg> [--spec openapi] [--language ts|js|py] [--from-dir ./sdk] [--out file|dir] [--registry file] [--json]
 
-Install the package in a throwaway sandbox, map exports to IR operations
-by path and verb, and write a draft adapter for review. Remote URLs are
-refused. The project tree is not installed into. Mappings append to
-experiments/adapt/registry.json unless --registry is set, keyed by language,
-package, and version so two builds of one name never overwrite each other. The
-installed version is recorded with the mapping; audit reports a mapping whose
-version does not match the audited client as unavailable. --pkg-version records
-an exact version only when the install cannot be read, as with --exports; a
-readable install always wins over the flag.
-Uses api.spec in lockstep.yaml when --spec is omitted.
+Map a published SDK to spec operations by the HTTP route each method sends,
+then write an adapter that runs it with no hand edits. A bare name adapts npm
+and PyPI in one run; npm:pkg, pypi:pkg or --language picks one. --from-dir reads
+a local checkout (TypeScript, plain JavaScript or Python) instead of installing.
+The SDK is read as source and never imported while mapping; installs go to
+.lockstep/sdks/ (git-ignored) with lifecycle scripts off.
+Each operation gets a target, a confidence and the reasons: high only when the
+method sends the operation's verb and path and its resource words agree; a name
+match is a low fallback, used only for a method whose route could not be read.
+Coverage lists spec operations no method sends (with the method that drifted,
+when one fits by name) and routes the SDK sends that the spec does not declare.
+Writes adapters/<pkg>_<lang>.ts|py, .lockstep/registry.json (audit and trust
+read it), .lockstep/adapt/<id>.md|json, and the clients entry in lockstep.yaml.
+pkg@1.2.3 (pypi:pkg==1.2.3) pins a version. --restore reinstalls the recorded
+versions into the git-ignored .lockstep/sdks/ without remapping (run it in CI
+before audit). --sandbox dir installs there; a folder lockstep did not write is
+refused, never wiped. --ctor Class picks the client class.
+--exports keeps the v1 name matcher for a package with no readable source.
+Exit 0 when every SDK was mapped, 1 when one failed or could not be read well
+enough to call anything missing, 2 when none could be mapped. See docs/adapt.md.
 `,
   routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
 

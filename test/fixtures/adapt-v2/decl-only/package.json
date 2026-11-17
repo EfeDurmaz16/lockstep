@@ -1,0 +1,1 @@
+{ "name": "decl-only-sdk", "version": "0.3.0", "main": "index.js", "types": "index.d.ts" }
