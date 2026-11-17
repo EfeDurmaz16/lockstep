@@ -266,6 +266,25 @@ describe("spec URLs work wherever a spec does", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("adapt reads a URL api.spec when --spec is not passed", async () => {
+    const dir = project("adapt-url");
+    writeFileSync(join(dir, "lockstep.yaml"), `name: Resend\napi:\n  spec: ${filesUrl}/openapi.yaml\n`);
+    writeFileSync(join(dir, "exports.json"), JSON.stringify({ Resend: { emails: { send: "fn", get: "fn" } } }));
+    const adapt = await lockstep(dir, ["adapt", "resend", "--exports", "exports.json", "--language", "ts", "--pkg-version", "6.38.1", "--registry", join(dir, "registry.json")]);
+    expect(adapt.stderr).not.toContain("was not fetched");
+    expect(adapt.stdout).toContain("adapt resend:");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("audit names a URL api.spec it cannot read instead of a mangled path", async () => {
+    const dir = project("audit-url");
+    writeFileSync(join(dir, "lockstep.yaml"), `name: Resend\nmode: live\napi:\n  spec: ${filesUrl}/openapi.yaml\n`);
+    const audit = await lockstep(dir, ["audit", "--base-url", notFound.url]);
+    expect(audit.status).toBe(2);
+    expect(audit.stderr).toContain("audit reads api.spec from a file, and api.spec is a URL");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it("names a 404 spec URL instead of a parser error", async () => {
     const dir = project("url-404");
     const inspect = await lockstep(dir, ["inspect", `${filesUrl}/nope.yaml`]);

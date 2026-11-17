@@ -126,9 +126,16 @@ const SPEC_FLAGS: Record<string, string[]> = {
   adapt: ["--spec"],
 };
 
-/** True for commands whose spec can also come from api.spec in lockstep.yaml. */
-export function takesSpecArgument(command: string): boolean {
-  return (SPEC_POSITIONALS[command]?.length ?? 0) > 0 && command !== "diff" && command !== "regenerate";
+/**
+ * True when the command will read api.spec from lockstep.yaml because no spec was
+ * passed. diff and regenerate fall back to evolve.before/after, which stay paths.
+ */
+export function usesProjectSpec(command: string, positionals: string[], flagValue: (name: string) => string | undefined): boolean {
+  const flags = SPEC_FLAGS[command];
+  if (flags) return flags.every((flag) => flagValue(flag) === undefined);
+  if (command === "diff" || command === "regenerate") return false;
+  const index = SPEC_POSITIONALS[command]?.[0];
+  return index !== undefined && positionals[index] === undefined;
 }
 
 export function specUrlArgs(command: string, positionals: string[], flagValue: (name: string) => string | undefined): string[] {

@@ -58,7 +58,7 @@ import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import { assertReadableSpec } from "./spec-format.js";
-import { isSpecUrl, SpecSources, specUrlArgs, takesSpecArgument } from "./spec-source.js";
+import { isSpecUrl, SpecSources, specUrlArgs, usesProjectSpec } from "./spec-source.js";
 import { ALLOW_STUB_FLAG, assertNotStub, detectStub, stubWarning } from "./stub.js";
 import { CannotJudgeError, EXIT, formatCannotJudge, judgeAdapt, judgeAudit, judgeOracleCheck, judgeTrust, type Judgment } from "./exit-policy.js";
 import { harnessCouldNotDrive } from "./audit.js";
@@ -635,8 +635,9 @@ async function corpusStats(manifestPath: string): Promise<void> {
 
 /** Fetch every spec URL the command will read, so the synchronous loaders can. */
 async function prefetchSpecs(command: string, argv: string[]): Promise<void> {
-  const urls = specUrlArgs(command, positionals(argv), (name) => arg(name, argv));
-  if (takesSpecArgument(command) && !positionals(argv)[0]) {
+  const flagValue = (name: string) => arg(name, argv);
+  const urls = specUrlArgs(command, positionals(argv), flagValue);
+  if (usesProjectSpec(command, positionals(argv), flagValue)) {
     // No spec argument: the project file may name a URL. A broken project file is the
     // command's own error to report, not the prefetch's.
     try {
@@ -1214,6 +1215,13 @@ async function main(): Promise<void> {
       usage();
     }
     const config = loadAuditConfig(resolve(configPath));
+    if (isSpecUrl(config.spec)) {
+      throw new CannotJudgeError({
+        command: "audit",
+        reason: "audit reads api.spec from a file, and api.spec is a URL",
+        next: ["download the spec next to lockstep.yaml and set api.spec to that path, then: lockstep audit"],
+      });
+    }
     refuseStubSpec("audit", argv, config.spec, resolve(configPath));
     const result = await runAudit(config, {
       baseUrl: arg("--base-url", argv),
