@@ -426,6 +426,6 @@ describe("what the spec does not make the caller pass or read", () => {
   it("types a 204 as void", () => {
     const spec = keyed({ put: { operationId: "touchVoice", tags: ["voices"], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "204": { description: "done" } } } });
     const text = generateSurfaces(parseOpenApi("voice.json", spec)).files["sdk/resources/voices.ts"] ?? "";
-    expect(text).toMatch(/\(id: string, opts\?: RequestOptions\): APIPromise<void> \{\n[^\n]*\n[^\n]*method: "PUT"/);
+    expect(text).toMatch(/\(id: string, opts\?: RequestOptions\): APIPromise<void> \{\n[^\n]*method: "PUT"/);
   });
 });

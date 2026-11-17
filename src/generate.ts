@@ -63,7 +63,7 @@ const GENERATED_PY_RUNTIME_TYPES = [
 const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
 const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
-const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
+const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
   "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
 ]);
@@ -727,15 +727,6 @@ export function clientClassName(api: ApiIR): string {
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
   const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
   return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
-}
-
-function interpolatePath(path: string, names: Map<string, string>, sanitize: boolean): string {
-  return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    const key = names.get(name) ?? (sanitize ? jsIdent(name) : name);
-    // A path parameter fills one segment. Keep its slashes encoded so a value like
-    // "x/../../other" cannot escape the segment and address a different endpoint.
-    return `\${encodeURIComponent(String(params.${key}))}`;
-  });
 }
 
 function resourceAlias(
@@ -2721,17 +2712,18 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
   const helpersName = takeTypeName(reg, `${className}Helpers`);
   const memberAccess = (name: string): string => /^[A-Za-z_$][\w$]*$/.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`;
   const escapeRe = (raw: string): string => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pathParamsLine = (contract: ReturnType<typeof tsOpContract>): string =>
-    contract.pathNames.length ? `    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;\n` : "";
+  const defaultAuthJson = JSON.stringify(api.authRequirements ?? (Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []));
   const requestCall = (op: Operation, contract: ReturnType<typeof tsOpContract>, generic: string, owned: boolean): string => {
-    const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
+    // Each value fills one segment: the tag encodes it, so "x/../other" cannot leave the segment.
+    const pathExpr = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `\${${contract.pathNameMap.get(name) ?? (sanitize ? jsIdent(name) : name)}}`);
     const wire = tsWireArgs(op);
+    const auth = JSON.stringify(authRequirementsFor(op));
     const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
     const accept = op.stream ? (owned ? op.successMediaType ?? "text/event-stream" : "text/event-stream") : op.successMediaType;
     // Only what differs from the default is written, so a resource file reads as the request it sends.
     const fields = [
       `method: ${JSON.stringify(op.method.toUpperCase())}`,
-      `path: \`${pathExpr}\``,
+      contract.pathNames.length ? `path: urlPath\`${pathExpr}\`` : `path: ${JSON.stringify(op.path)}`,
       ...(op.body ? ["body"] : []),
       ...(wire.query === "undefined" ? [] : [wire.query === "query" ? "query" : `query: ${wire.query}`]),
       ...(wire.headers === "undefined" ? [] : [wire.headers === "headers" ? "headers" : `headers: ${wire.headers}`]),
@@ -2741,8 +2733,10 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
       ...(accept ? [`accept: ${JSON.stringify(accept)}`] : []),
       ...(disc && !owned ? [`logicalError: ${JSON.stringify(disc)}`] : []),
       ...(op.graphql ? [`graphql: { query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }`] : []),
-      `auth: ${JSON.stringify(authRequirementsFor(op))}`,
+      // Written only when the operation departs from the API's default requirement.
+      ...(auth === defaultAuthJson ? [] : [`auth: ${auth}`]),
       ...(owned ? ["raw: true"] : []),
+      ...(!owned && tsResponseKind(op) === "json" && qualifiesForValidation(op) ? [`check: ${JSON.stringify(op.id)}`] : []),
       "opts",
     ];
     return `this._client.execute<${generic}>({ ${fields.join(", ")} })`;
@@ -2806,17 +2800,16 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
       for await (const event of readSseStream(response, (id) => { this._client.lastEventId = id; })) events.push(event as ${tsSseItemType(op, typeAliases)});
       return events;
     })`
-        : kind === "json" && qualifiesForValidation(op)
-          ? `${call}.map((value) => {
-      this._client.checkResponse(${JSON.stringify(op.id)}, value);
-      return value;
-    })`
-          : call;
+        : call;
       const body = iterable
-        ? `    return pagedPromise(() => ${expr}, () => this${memberAccess(pager.primary)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}), () => this${memberAccess(pager.pages)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}));`
+        ? `    return pagedPromise(
+      () => ${expr},
+      () => this${memberAccess(pager.primary)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}),
+      () => this${memberAccess(pager.pages)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}),
+    );`
         : `    return ${expr};`;
       members.push(`${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api.schemas)}  ${tsProp(alias)}(${contract.params}): ${ret} {
-${pathParamsLine(contract)}${body}
+${body}
   }`);
       compat.push({ name: id, type: `${classId}[${JSON.stringify(alias)}]`, bind: `${handle}${memberAccess(alias)}.bind(${handle})` });
     }
@@ -2851,7 +2844,7 @@ ${pathParamsLine(contract)}${body}
       const item = tsSseItemType(op, typeAliases);
       members.push(`  /** Open the event stream. The caller owns it: iterate it, then close() or break. */
   async ${tsProp(streamName)}(${contract.params}): Promise<SSEStream<${item}>> {
-${pathParamsLine(contract)}    const response = await ${requestCall(op, contract, "Response", true)};
+    const response = await ${requestCall(op, contract, "Response", true)};
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().includes("text/event-stream")) {
       void response.body?.cancel().catch(() => {});
@@ -3433,11 +3426,18 @@ export interface RequestSpec {
   /** Field of a 200 envelope that reports failure when false. */
   logicalError?: string;
   graphql?: { query: string; field: string };
-  /** Security alternatives the operation accepts. Empty means no credential is needed. */
+  /** Security alternatives the operation accepts. Absent means the API's default; empty means no credential is needed. */
   auth?: AuthRequirementSpec[];
+  /** Operation id whose response schema the decoded value is checked against when validate is on. */
+  check?: string;
   /** Hand the Response to the caller untouched: binary bodies and event streams. */
   raw?: boolean;
   opts?: RequestOptions;
+}
+
+/** Build a request path. Each value fills exactly one segment: its slashes are encoded, so it cannot address another endpoint. */
+function urlPath(parts: TemplateStringsArray, ...values: Array<string | number | boolean>): string {
+  return parts.reduce((out, part, index) => out + part + (index < values.length ? encodeURIComponent(String(values[index])) : ""), "");
 }
 
 /** Methods keep working when pulled off the resource, as in const { list } = client.items. */
@@ -3804,7 +3804,13 @@ export class ${coreName} {
 
   /** Send one request described by name. The generated resources call this. */
   execute<T>(spec: RequestSpec): APIPromise<T> {
-    return this.request<T>(spec.method, spec.path, spec.body, spec.query, spec.idempotent ?? false, spec.headers, spec.cookies, spec.opts, spec.bodyEncoding ?? "", spec.accept, spec.logicalError, spec.graphql, spec.auth ?? [], spec.raw ?? false);
+    const sent = this.request<T>(spec.method, spec.path, spec.body, spec.query, spec.idempotent ?? false, spec.headers, spec.cookies, spec.opts, spec.bodyEncoding ?? "", spec.accept, spec.logicalError, spec.graphql, spec.auth ?? DEFAULT_AUTH_REQUIREMENTS, spec.raw ?? false);
+    const operationId = spec.check;
+    if (operationId === undefined) return sent;
+    return sent.map((value) => {
+      this.checkResponse(operationId, value);
+      return value;
+    });
   }
 
   /** The positional request primitive under execute(). Prefer a resource method, or call() for an undeclared path. */

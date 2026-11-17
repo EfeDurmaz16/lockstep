@@ -100,7 +100,9 @@ describe("generate", () => {
     // Path params keep their slashes encoded (no %2F un-escaping) so a value cannot
     // escape its segment and address a different endpoint.
     expect(files["sdk.ts"]).not.toContain('.replace(/%2F/gi, "/")');
-    expect(files["sdk.ts"]).toContain("encodeURIComponent(String(params.");
+    expect(files["sdk.ts"]).toContain("encodeURIComponent(String(values[index]))");
+    expect(files["sdk.ts"]).toMatch(/path: urlPath`\/[^`]*\$\{\w+\}/);
+    expect(files["sdk.ts"]).not.toMatch(/path: `/);
     expect(files["sdk.ts"]).toContain("endsWith(\"/\")");
     expect(files["sdk.ts"]).not.toContain("replace(//$");
     expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
