@@ -4642,6 +4642,13 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const opt = (inner: string) => pyOptional(inner, pep604);
   const className = clientClassName(api);
   const asyncClassName = `Async${className}`;
+  // An API titled "API ..." is APIClient, whose async class would be the runtime's own
+  // AsyncAPIClient base. The base classes then take private names, in the package and in sdk.py.
+  const baseClash = [className, asyncClassName].some((name) => name === "SyncAPIClient" || name === "AsyncAPIClient");
+  const runtimeBase = baseClash ? { sync: "_SyncRuntimeClient", async: "_AsyncRuntimeClient" } : { sync: "SyncAPIClient", async: "AsyncAPIClient" };
+  const renameRuntimeBase = (code: string): string => baseClash
+    ? code.replace(/\bSyncAPIClient\b/g, runtimeBase.sync).replace(/\bAsyncAPIClient\b/g, runtimeBase.async)
+    : code;
   const names = packageNames(api);
   const brand = pythonBrand({
     importName: brandInput?.importName ?? names.pythonImport,
@@ -5456,7 +5463,7 @@ ${aliases.join("\n")}`;
 
   const clientClass = (asyncMode: boolean): string => {
     const cls = asyncMode ? asyncClassName : className;
-    const base = asyncMode ? "AsyncAPIClient" : "SyncAPIClient";
+    const base = asyncMode ? runtimeBase.async : runtimeBase.sync;
     const authType = asyncMode ? "AsyncAuthConfig" : "AuthConfig";
     const httpType = asyncMode ? "httpx.AsyncClient" : "httpx.Client";
     const backoffType = asyncMode ? "AsyncBackoff" : "Backoff";
@@ -5604,7 +5611,7 @@ ${pyChildProperties(holder.py.resource, asyncMode).join("\n\n")}`),
     ...(validationSource ? [{ module: "_validation", code: validationSource }] : []),
     { module: "_streaming", code: streamingModule(ctx) },
     ...typeBlocks.map((code) => ({ module: "types/__init__", code })),
-    { module: "_base_client", code: baseClientModule(ctx) },
+    { module: "_base_client", code: renameRuntimeBase(baseClientModule(ctx)) },
     ...resourceBlocks,
     ...rawBlocks,
     ...clientBlocks,
