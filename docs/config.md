@@ -81,7 +81,7 @@ scenarios: ./scenarios/proposed.yaml
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
 | `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A positional input overrides it | required for those commands |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
-| `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
+| `api.tokenEnv` | Environment variable that holds the token. The generated Python SDK reads it too, unless it is a `LOCKSTEP_` name: then the SDK reads `<PREFIX>_API_KEY`, where `<PREFIX>` is the Python import name in upper case | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date`. Every configured name is redacted by key on write, so a benign pin never becomes a global redaction needle | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
 | `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |

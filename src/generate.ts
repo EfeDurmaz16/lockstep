@@ -4702,6 +4702,31 @@ ${aliases.join("\n")}`;
 ${resourceAttributes(asyncMode).join("\n")}
         self.with_raw_response: ${asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse"} = ${asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse"}(self)
 
+    def with_options(self, *, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: Union[float, httpx.Timeout, None] = None, headers: ${opt("dict[str, str]")} = None) -> ${cls}:
+        """A new client with the given settings changed and the rest kept.
+
+        The copy shares this client's connection pool and does not close it.
+
+        Example:
+            >>> quick = client.with_options(timeout=5.0, max_retries=0)
+        """
+        return type(self)(
+            base_url=self.base_url if base_url is None else base_url,
+            token=(self._token or "") if token is None else token,
+            max_retries=self.max_retries if max_retries is None else max_retries,
+            timeout=self.timeout if timeout is None else timeout,
+            validate=self._validate,
+            strict_response_validation=self._strict_response_validation,
+            headers={**self._default_headers, **(headers or {})},
+            auth=self._auth,
+            http_client=self._http,
+            backoff=self._backoff,
+            sleep=self._sleep,
+            max_elapsed_time=None if math.isinf(self._max_elapsed_time) else self._max_elapsed_time,
+        )
+
+    copy = with_options
+
     if not TYPE_CHECKING:
         def __getattr__(self, name: str) -> Any:
             # Operation-level methods moved to client.raw. Old direct calls keep working

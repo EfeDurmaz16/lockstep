@@ -61,6 +61,7 @@ export function constantsModule(ctx: PyRuntimeContext): string {
 _BASE_URL_ENV = ${JSON.stringify(brand.baseUrlEnv)}
 _DEFAULT_BASE_URL = ${JSON.stringify(brand.defaultBaseUrl)}
 _USER_AGENT = ${JSON.stringify(`${brand.userAgentName}/Python `)} + __version__
+_LOG_ENV = ${JSON.stringify(brand.logEnv)}
 _REQUEST_ID_HEADER = "x-request-id"
 _DEFAULT_TIMEOUT = 80.0
 # A Retry-After above this many seconds is not slept through: the error is raised with retry_after set.
@@ -187,6 +188,22 @@ export function utilsModule(ctx: PyRuntimeContext): string {
   return `_CAPTURED_RESPONSE: ContextVar[${opt("ApiResponse[Any]")}] = ContextVar(${JSON.stringify(`${ctx.brand.importName}_captured_response`)}, default=None)
 
 _MultipartValue = Union[Upload, bytes, bytearray, memoryview, str]
+
+# One logger per package. Set the env switch to "debug" or "info" to print it to stderr.
+# Records carry the redacted URL, the status and retry waits; never headers or bodies.
+_logger = logging.getLogger(${JSON.stringify(ctx.brand.importName)})
+
+
+def _configure_logging() -> None:
+    level = (os.environ.get(_LOG_ENV) or "").strip().lower()
+    if level in ("debug", "info") and not _logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("[%(asctime)s %(name)s %(levelname)s] %(message)s"))
+        _logger.addHandler(handler)
+        _logger.setLevel(logging.DEBUG if level == "debug" else logging.INFO)
+
+
+_configure_logging()
 
 
 def _path_seg(value: object) -> str:
@@ -1042,6 +1059,7 @@ ${asyncMode ? `            if inspect.isawaitable(delay):
             raise TypeError("retry delay must be a non-negative finite number")
         if time.monotonic() - started + delay > self._max_elapsed_time:
             return False
+        _logger.info("%s: retrying in %.2f s (attempt %d, %s)", _logger.name, delay, attempt + 1, f"status {response.status_code}" if response is not None else type(error).__name__)
 ${asyncMode ? `        try:
             waited = self._sleep(delay)
             if inspect.isawaitable(waited):
@@ -1164,6 +1182,8 @@ class _BaseClient:
 
     def _record_response(self, response: httpx.Response, request_id: ${opt("str")}) -> None:
         self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
+        if _logger.isEnabledFor(logging.DEBUG):
+            _logger.debug("%s: %s %s -> %d%s", _logger.name, response.request.method, _redact_url(str(response.request.url)), response.status_code, f" (request id {request_id})" if request_id else "")
 
     def _missing_credential_message(self) -> str:
         return "authentication required; pass token= or auth= to the client, or set the " + _TOKEN_ENV + " environment variable"

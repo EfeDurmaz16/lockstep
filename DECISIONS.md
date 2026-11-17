@@ -1161,3 +1161,30 @@ Measured before landing: 29 pagers across the example specs, both Catena
 specs, and Sardis. Two drop, both Sardis, both bare objects
 (`/ledger/entries`, `/agents/{agent_id}/activity`). Harbor, Whop, Jikan,
 the widget and customer fixtures, and Catena are unchanged.
+
+## The Python SDK is a package of modules, and sdk.py is its single-file build (2026-11-17). This narrows "Python import name is the distribution slug (2026-09-01)"
+
+The packaged module used to be a byte-equal copy of `sdk.py`. One file did not scale: a
+339-operation kit was a 117k-line module that took about 100 s to import, and a buyer could not
+read or own it. The emitter now writes tagged blocks, and one linker (`src/py-sdk/linker.ts`)
+turns the same blocks into two shapes:
+
+- `src/<import>/`: `_client`, `_base_client`, `_exceptions`, `_types`, `_utils`, `_constants`,
+  `_version`, `_streaming`, `_validation`, `types/`, `resources/<name>`, `_raw`, `py.typed`.
+  Each module gets the imports its own code uses. Modules are layered; a reference to a higher
+  layer (a resource naming its client type) is imported under `TYPE_CHECKING` only, so a runtime
+  upward reference is an import error the package tests catch.
+- `sdk.py`: every block in one file, for tools that load one module (adapters, the drift lab,
+  `generation-lab`). The wheel never contains it.
+
+`lockstep check` loads the package entry, sync and async, because the package is what ships. The
+publish gate checks that every class the package defines is in `sdk.py`, and the wheel gate
+hashes every package module instead of one file.
+
+The package carries the customer's identity: it reads `<PREFIX>_API_KEY` (or `api.tokenEnv`) and
+`<PREFIX>_BASE_URL`, sends `<Name>/Python <version>`, and never reads `LOCKSTEP_TOKEN`. Two kits in
+one process used to share that variable, so one vendor's key reached the other vendor's host.
+
+Responses stay plain dicts typed by TypedDict by default, with pydantic models only under
+`validate=True`. Model-first responses (`customer.email`) are a separate, breaking change: the
+TypeScript kit returns plain JSON too, and `check` compares the two.

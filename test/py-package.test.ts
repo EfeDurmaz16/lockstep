@@ -268,6 +268,75 @@ print(json.dumps(client.customers.list()))
     }
   }, 90_000);
 
+  it("derives a client with with_options without changing or closing the original", async () => {
+    const dir = kitDir();
+    const seen: Array<{ agent: string; extra: string }> = [];
+    const server = await listen((req, res) => {
+      seen.push({ agent: String(req.headers["user-agent"] ?? ""), extra: String(req.headers["x-extra"] ?? "") });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify([]));
+    });
+    try {
+      const result = await python(dir, `
+import harbor
+client = harbor.HarborClient(${JSON.stringify(server.url)}, "t", timeout=30.0)
+quick = client.with_options(timeout=5.0, headers={"x-extra": "1"})
+quick.customers.list()
+quick.close()
+client.customers.list()
+print(json.dumps({"original": client.timeout, "copy": quick.timeout, "alias": harbor.HarborClient.copy is harbor.HarborClient.with_options}))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual({ original: 30, copy: 5, alias: true });
+      expect(seen.map((row) => row.extra)).toEqual(["1", ""]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
+  it("logs requests under the package logger with the credential redacted", async () => {
+    const dir = kitDir();
+    const server = await listen((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify([]));
+    });
+    try {
+      const result = await python(dir, `
+import io, logging, harbor
+buffer = io.StringIO()
+handler = logging.StreamHandler(buffer)
+logging.getLogger().addHandler(handler)
+logging.getLogger().setLevel(logging.DEBUG)
+harbor.HarborClient(${JSON.stringify(server.url)}, "sk_live_should_not_log").customers.list()
+lines = [line for line in buffer.getvalue().splitlines() if line.startswith("harbor:")]
+print(json.dumps({"lines": lines, "leak": "sk_live_should_not_log" in buffer.getvalue()}))
+`);
+      const body = JSON.parse(result.stdout) as { lines: string[]; leak: boolean };
+      expect(body.leak).toBe(false);
+      expect(body.lines).toEqual([expect.stringMatching(/^harbor: GET http:\/\/127\.0\.0\.1:\d+\/v1\/customers -> 200$/)]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
+  it("decodes an event-stream body on a kit with no stream operations instead of raising NameError", async () => {
+    const dir = kitDir();
+    const server = await listen((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end('data: {"id": "c1"}\n\n');
+    });
+    try {
+      const result = await python(dir, `
+import harbor
+print(json.dumps(harbor.HarborClient(${JSON.stringify(server.url)}, "t").raw.listCustomers()))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual([{ id: "c1" }]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
   it("returns bytes for a binary response instead of failing to decode it", async () => {
     const spec = `openapi: 3.1.0
 info: { title: Files, version: 1.0.0 }

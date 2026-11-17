@@ -22,6 +22,8 @@ export interface PyBrand {
   defaultBaseUrl: string;
   /** First token of the user agent, `Harbor` in `Harbor/Python 0.1.0`. */
   userAgentName: string;
+  /** Environment switch that prints the package logger, `HARBOR_LOG=debug`. */
+  logEnv: string;
 }
 
 export interface PyBrandInput {
@@ -55,6 +57,7 @@ export function pythonBrand(input: PyBrandInput): PyBrand {
     version: input.version,
     tokenEnv: validEnvName(input.tokenEnv) ? input.tokenEnv : `${prefix}_API_KEY`,
     baseUrlEnv: `${prefix}_BASE_URL`,
+    logEnv: `${prefix}_LOG`,
     defaultBaseUrl: input.defaultBaseUrl,
     userAgentName: /^[A-Za-z][A-Za-z0-9_.-]*$/.test(name) ? name : "Api",
   };
