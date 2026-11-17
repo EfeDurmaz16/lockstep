@@ -240,6 +240,31 @@ function renderBody(plan: Omit<SyncPlan, "body" | "patch" | "applied" | "action"
   return fitBody(`${lines.join("\n")}\n`);
 }
 
+function sameBranchReason(target: GeneratedTarget, base: string): string {
+  return `branch ${target.branch} is the base branch of ${repoName(target.repo)}. Sync only writes to a branch of its own and opens a pull request for review, so it will not commit there. Remove "branch" from this SDK in the fleet file, or set it to a branch that is not ${base}.`;
+}
+
+function sameBranchPlan(target: GeneratedTarget, state: RepoState, after: ApiIR): SyncPlan {
+  const version: BumpDecision = { level: "none", from: "", to: "", because: [] };
+  return {
+    target,
+    action: "blocked",
+    reason: sameBranchReason(target, state.base),
+    baseline: state.baseline,
+    base: state.base,
+    branch: target.branch,
+    version,
+    changes: [],
+    title: conventionalTitle(after, version),
+    body: "",
+    commitMessage: "",
+    digest: "",
+    patch: "",
+    skipped: [],
+    applied: false,
+  };
+}
+
 /**
  * Build the plan for one SDK repository. Reads only. With a token the
  * repository itself is the baseline; without one the base spec's kit is.
@@ -247,6 +272,11 @@ function renderBody(plan: Omit<SyncPlan, "body" | "patch" | "applied" | "action"
 export async function planSync(target: GeneratedTarget, context: SyncContext): Promise<SyncPlan> {
   const { client, project, after } = context;
   const state = client.canRead ? await githubState(client, target) : offlineState(target, context);
+  if (target.branch === state.base) {
+    // The fleet file can only refuse this when it names the base. When the base
+    // is the repository's default branch, it is known only now.
+    return sameBranchPlan(target, state, after);
+  }
   const kitFile = (name: string): Promise<string | undefined> => state.read(repoFile(target, name));
 
   // What the repository was generated from, read from the repository itself.
@@ -404,6 +434,8 @@ export async function applySync(plan: SyncPlan, context: SyncContext): Promise<S
   if (plan.action !== "open" && plan.action !== "update") return plan;
   const root = repoPath(target.repo);
   const name = repoName(target.repo);
+  // Second guard, so no caller can build a plan that force-moves the base branch.
+  if (plan.branch === plan.base) throw new Error(sameBranchReason(target, plan.base));
   if (!client.canRead) {
     await client.mutate("POST", `${root}/git/trees`, undefined, `push ${plan.changes.length} regenerated files to ${name}@${plan.branch}`);
     await client.mutate("POST", `${root}/pulls`, { title: plan.title, head: plan.branch, base: plan.base, body: plan.body, draft: target.draft }, `open or update the sync pull request on ${name}`);

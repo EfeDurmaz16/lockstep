@@ -3,9 +3,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FakeGitHub } from "../src/github/fake.js";
+import { parseFleet } from "../src/github/fleet.js";
 import { generateKit } from "../src/github/kit.js";
 import { releaseVersion } from "../src/github/sdk-impact.js";
-import { harbor, harborV1Kit, run, startFake, tempDir, TOKEN, writeFleet } from "./helpers/github-fixture.js";
+import { applySync, planSync } from "../src/github/sync.js";
+import { clientFor, harbor, harborV1Kit, run, startFake, tempDir, TOKEN, writeFleet } from "./helpers/github-fixture.js";
 
 const SDK = "acme/harbor-sdk";
 const PY = "acme/harbor-python";
@@ -171,6 +173,48 @@ describe("lockstep sync", () => {
     expect("legacy_client.py" in onBranch).toBe(false);
     expect(onBranch["NOTES.md"]).toBe("hand-written notes\n");
     expect(result.stdout).toContain("- legacy_client.py");
+  });
+
+  it("never commits to the base branch when the fleet file names it as the sync branch", async () => {
+    // `branch: main` with no `base`: the base is only known once the repository says its default branch is main.
+    const { fake, dir } = await fleet();
+    const mainBefore = fake.branchSha(SDK, "main");
+    const fleetPath = writeFleet(dir, "sdks:\n  - id: kit\n    repo: acme/harbor-sdk\n    kind: generated\n    branch: main\n");
+    const result = await run("sync", [harbor(2).path, "--fleet", fleetPath, "--out", join(dir, "out"), "--write"], { cwd: dir, fake });
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("BLOCKED");
+    expect(result.stdout).toContain("is the base branch");
+    expect(fake.writes()).toEqual([]);
+    expect(fake.branchSha(SDK, "main")).toBe(mainBefore);
+    expect(fake.filesOn(SDK, "main")["sdk.ts"]).not.toContain("listShipments");
+    expect(fake.pulls(SDK)).toEqual([]);
+
+    // Offline, the base is assumed to be main, and the same refusal holds.
+    const offline = await run("sync", [harbor(2).path, "--fleet", fleetPath, "--base-spec", harbor(1).path, "--out", join(dir, "out")], { cwd: dir, fake, token: null });
+    expect(offline.code).toBe(1);
+    expect(offline.stdout).toContain("BLOCKED");
+  });
+
+  it("applySync refuses a plan whose branch is its base, before any write", async () => {
+    const { fake } = await fleet();
+    const v2 = harbor(2);
+    const client = clientFor(fake, true);
+    const target = parseFleet("sdks:\n  - { id: kit, repo: acme/harbor-sdk }\n", "/tmp/fleet.yml").targets[0];
+    if (target?.kind !== "generated") throw new Error("fixture");
+    const context = { client, specPath: v2.path, specText: v2.text, after: v2.ir };
+    const plan = await planSync(target, context);
+    expect(plan.action).toBe("open");
+    await expect(applySync({ ...plan, branch: plan.base }, context)).rejects.toThrow(/is the base branch/);
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it("the fake answers 422 to a pull request with nothing to merge, as GitHub does", async () => {
+    const { fake } = await fleet();
+    const client = clientFor(fake, true);
+    await expect(client.mutate("POST", `/repos/${SDK}/pulls`, { title: "t", head: "main", base: "main" }, "same branch")).rejects.toMatchObject({ status: 422 });
+    await client.mutate("POST", `/repos/${SDK}/git/refs`, { ref: "refs/heads/empty", sha: fake.branchSha(SDK, "main") }, "branch at main");
+    await expect(client.mutate("POST", `/repos/${SDK}/pulls`, { title: "t", head: "empty", base: "main" }, "no commits ahead")).rejects.toThrow(/No commits between main and empty/);
+    expect(fake.pulls(SDK)).toEqual([]);
   });
 
   it("refuses a repository too large to list, rather than leave stale files behind", async () => {

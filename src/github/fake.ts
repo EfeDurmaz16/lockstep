@@ -174,6 +174,20 @@ export class FakeGitHub {
     this.server = undefined;
   }
 
+  /** True when `ancestor` is `descendant` or is reachable from it through parents. */
+  private isAncestor(state: RepoState, ancestor: string, descendant: string): boolean {
+    const queue = [descendant];
+    const seen = new Set<string>();
+    while (queue.length) {
+      const at = queue.pop() ?? "";
+      if (at === ancestor) return true;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      queue.push(...(state.commits.get(at)?.parents ?? []));
+    }
+    return false;
+  }
+
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "http://fake");
     const chunks: Buffer[] = [];
@@ -323,6 +337,10 @@ export class FakeGitHub {
       const base = typeof record.base === "string" ? record.base : "";
       if (typeof record.title !== "string" || !head || !base) return fail(422, "Validation Failed");
       if (!state.refs.has(head) || !state.refs.has(base)) return fail(422, "Validation Failed: head or base does not exist");
+      // GitHub answers 422 when the head has nothing the base lacks, which includes head == base.
+      if (head === base || this.isAncestor(state, state.refs.get(head) ?? "", state.refs.get(base) ?? "")) {
+        return send(422, { message: "Validation Failed", errors: [{ resource: "PullRequest", code: "custom", message: `No commits between ${base} and ${head}` }] });
+      }
       if (state.pulls.some((pull) => pull.state === "open" && pull.head === head && pull.base === base)) {
         return send(422, { message: "Validation Failed", errors: [{ message: `A pull request already exists for ${match[1]}:${head}.` }] });
       }
@@ -362,19 +380,7 @@ export class FakeGitHub {
       if (!current) return fail(422, "Reference does not exist");
       const next = state.commits.get(sha);
       if (!next) return fail(422, "Object does not exist");
-      const fastForward = ((): boolean => {
-        const queue = [sha];
-        const seen = new Set<string>();
-        while (queue.length) {
-          const at = queue.pop() ?? "";
-          if (at === current) return true;
-          if (seen.has(at)) continue;
-          seen.add(at);
-          queue.push(...(state.commits.get(at)?.parents ?? []));
-        }
-        return false;
-      })();
-      if (!fastForward && record.force !== true) return fail(422, "Update is not a fast forward");
+      if (!this.isAncestor(state, current, sha) && record.force !== true) return fail(422, "Update is not a fast forward");
       state.refs.set(branch, sha);
       return send(200, { ref: `refs/heads/${branch}`, object: { type: "commit", sha } });
     }
