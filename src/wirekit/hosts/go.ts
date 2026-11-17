@@ -759,7 +759,7 @@ func call(m *message) (map[string]any, string, string) {
 			}
 		}
 		sort.Slice(headers, func(i, j int) bool { return headers[i][0] < headers[j][0] })
-		return map[string]any{"kind": "value", "value": map[string]any{"status": response.StatusCode, "headers": headers, "value": encode(value)}}, "", ""
+		return map[string]any{"kind": "value", "value": map[string]any{"status": response.StatusCode, "headers": headers, "data": encode(value)}}, "", ""
 	}
 	if value.IsValid() && value.Type().Implements(readerType) && !(value.Kind() == reflect.Pointer && value.IsNil()) {
 		return map[string]any{"kind": "value", "value": readAll(value)}, "", ""

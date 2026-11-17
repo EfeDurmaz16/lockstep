@@ -25,7 +25,7 @@ export {
   type ProtocolErrorCode,
   type TypedError,
 } from "./protocol.js";
-export { safeHostEnv, startWorker, type CallResult, type LoadSpec, type WorkerClient, type WorkerOptions, type WorkerTarget } from "./worker.js";
+export { safeHostEnv, startWorker, type CallExtra, type CallResult, type LoadSpec, type WorkerClient, type WorkerOptions, type WorkerTarget } from "./worker.js";
 export { hostFor, type HostOptions, type HostProgram } from "./hosts/index.js";
 export { goHostSource, type GoHostOptions } from "./hosts/go.js";
 export { PYTHON_HOST_SOURCE } from "./hosts/python.js";

@@ -9,6 +9,9 @@
  * - An SDK exception is outcome.kind "error" with isSdkError true. A host failure
  *   before the SDK was called is a result with isSdkError false, never a protocol error.
  * - The wire is not in the reply. The recording server holds it.
+ * - mode "raw" answers value { status, headers: [name, value][] (names lower case), body?: the
+ *   response text when the SDK hands the response over unread, data?: the decoded value when the
+ *   SDK gives one too }.
  */
 
 export const PROTOCOL_VERSION = 1;

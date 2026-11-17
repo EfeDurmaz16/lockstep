@@ -103,6 +103,23 @@ for (const target of ["python", "python-async"] as const) {
       expect(new URLSearchParams(result.wire[1]!.request.query).get("cursor")).toBe("c2");
     });
 
+    it("gives the raw response through with_raw_response", async () => {
+      const result = await worker.call(GET_CUSTOMER, { path: { id: "cus_1" } }, "raw", { script: getCustomerScript });
+      expect(result.outcome.kind).toBe("value");
+      if (result.outcome.kind !== "value") return;
+      const raw = result.outcome.value as { status: number; headers: Array<[string, string]>; body: string; data: unknown };
+      expect(raw.status).toBe(200);
+      expect(raw.headers).toContainEqual(["content-type", "application/json"]);
+      expect(JSON.parse(raw.body)).toEqual(customer);
+      expect(raw.data).toEqual(customer);
+    });
+
+    it("serves the other variant from the same process when a call asks for it", async () => {
+      const other = target === "python" ? "async" : "sync";
+      const result = await worker.call(GET_CUSTOMER, { path: { id: "cus_1" } }, "call", { script: getCustomerScript, variant: other });
+      expect(result.outcome).toEqual({ kind: "value", value: customer });
+    });
+
     it("re-reads the credential from a changed env on load", async () => {
       const fromEnv = (value: string | null): LoadSpec => ({ ...spec, credentials: {}, env: { HARBOR_API_KEY: value } });
       await worker.load(fromEnv("env-one"));

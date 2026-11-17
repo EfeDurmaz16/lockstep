@@ -54,11 +54,19 @@ export interface CallResult {
   ms: number;
 }
 
+export interface CallExtra {
+  limit?: number;
+  options?: CallOptions;
+  script?: Script;
+  variant?: "sync" | "async";
+}
+
 export interface WorkerClient {
   readonly target: WorkerTarget;
   readonly ready: Extract<HostReply, { type: "ready" }>;
   load(spec: LoadSpec): Promise<{ operations: number; missing: string[] }>;
-  call(opKey: string, args: Partial<CallArgs>, mode?: CallMode, extra?: { limit?: number; options?: CallOptions; script?: Script }): Promise<CallResult>;
+  /** extra.variant (Python targets only) picks the sync or async client in the same host process; default from the target. */
+  call(opKey: string, args: Partial<CallArgs>, mode?: CallMode, extra?: CallExtra): Promise<CallResult>;
   stderr(): string;
   close(): Promise<void>;
 }
@@ -264,9 +272,12 @@ class Worker implements WorkerClient {
     });
   }
 
-  call(opKey: string, args: Partial<CallArgs>, mode: CallMode = "call", extra: { limit?: number; options?: CallOptions; script?: Script } = {}): Promise<CallResult> {
+  call(opKey: string, args: Partial<CallArgs>, mode: CallMode = "call", extra: CallExtra = {}): Promise<CallResult> {
     return this.serialize(async () => {
       if (this.closed) throw new Error("worker is closed");
+      const python = this.target === "python" || this.target === "python-async";
+      if (extra.variant !== undefined && !python) throw new Error(`variant applies to Python targets, not ${this.target}`);
+      const variant = python ? extra.variant ?? (this.target === "python-async" ? "async" : "sync") : undefined;
       if (this.dead) await this.boot();
       const callId = `c-${String(++this.callSeq).padStart(4, "0")}`;
       if (extra.script) this.server.load(extra.script);
@@ -278,7 +289,7 @@ class Worker implements WorkerClient {
         opKey,
         args: { path: args.path ?? {}, query: args.query ?? {}, headers: args.headers ?? {}, cookies: args.cookies ?? {}, ...(args.body !== undefined ? { body: args.body } : {}) },
         mode,
-        ...(this.target === "python-async" ? { variant: "async" as const } : this.target === "python" ? { variant: "sync" as const } : {}),
+        ...(variant !== undefined ? { variant } : {}),
         ...(extra.limit !== undefined ? { limit: extra.limit } : {}),
         ...(extra.options !== undefined ? { options: extra.options } : {}),
       };

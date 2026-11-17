@@ -390,11 +390,16 @@ def raw_value(result):
     status = safe_attr(response, "status_code")
     headers = safe_attr(response, "headers")
     text = safe_attr(response, "text")
-    return {
+    out = {
         "status": status if isinstance(status, int) else None,
-        "headers": [[str(k), str(v)] for k, v in (headers.items() if headers is not None else [])],
-        "body": text if isinstance(text, str) else None,
+        "headers": [[str(k).lower(), str(v)] for k, v in (headers.items() if headers is not None else [])],
     }
+    if isinstance(text, str):
+        out["body"] = text
+    data = safe_attr(result, "data")
+    if data is not None and data is not result:
+        out["data"] = jsonable(data)
+    return out
 
 
 def call(message):
