@@ -5,7 +5,8 @@
 // the way Postman resolves them.
 // Format: https://schema.postman.com/json/collection/v2.1.0/collection.json
 import type { Exchange, ExchangeBody, ObservedAuth } from "./types.js";
-import { redactBody, redactHeaders, redactUrl, type RedactOptions } from "./redact.js";
+import { REDACTED, redactBody, redactHeaders, redactUrl, type RedactOptions } from "./redact.js";
+import { isSecretField } from "./secrets.js";
 
 export class PostmanError extends Error {}
 
@@ -47,6 +48,16 @@ function resolve(value: string, variables: Variables, depth = 0): string {
 }
 
 const LITERAL_VARIABLE = /version|base|host|url|domain|server|env/i;
+
+/** A variable whose name says it holds a credential: botToken, apiKey, clientSecret, password. */
+function secretVariable(name: string): boolean {
+  return isSecretField(name) || /token|secret|password|passwd|credential|api_?key|auth/i.test(name);
+}
+
+/** Values of every secret-named variable in scope, so they are scrubbed wherever the request used them. */
+function secretValues(variables: Variables): string[] {
+  return [...variables.entries()].filter(([name, value]) => value && secretVariable(name)).map(([, value]) => value);
+}
 
 interface BuiltUrl {
   url: string;
@@ -110,7 +121,14 @@ function buildUrl(rawUrl: unknown, variables: Variables): BuiltUrl | undefined {
   for (const segment of segments) {
     const colon = /^:([A-Za-z_][A-Za-z0-9_.-]*)$/.exec(segment);
     const whole = /^\{\{\s*([^{}]+?)\s*\}\}$/.exec(segment);
-    if (colon) {
+    // A secret variable anywhere in a segment (bot{{botToken}}) makes the whole segment a hole,
+    // and its value never enters the URL.
+    const secret = [...segment.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((match) => match[1]!).find(secretVariable);
+    if (secret) {
+      concrete.push(variables.get(secret) ? REDACTED : `{${secret}}`);
+      template.push(`{${secret}}`);
+      templated = true;
+    } else if (colon) {
       const name = colon[1]!;
       concrete.push(pathValues.get(name) ? encodeURIComponent(pathValues.get(name)!) : `{${name}}`);
       template.push(`{${name}}`);
@@ -304,6 +322,7 @@ export function readPostman(raw: unknown, sourceId: string, redact: RedactOption
       const description = text(request.description) ?? text(item.description);
       const method = typeof request.method === "string" ? request.method.toUpperCase() : "GET";
       const responses = Array.isArray(item.response) ? item.response.filter(isRecord) : [];
+      const requestRedact: RedactOptions = { ...redact, secrets: [...(redact.secrets ?? []), ...secretValues(variables)] };
       const build = (rawRequest: Json, response?: Json): void => {
         const built = buildUrl(rawRequest.url ?? request.url, variables);
         if (!built) {
@@ -328,13 +347,13 @@ export function readPostman(raw: unknown, sourceId: string, redact: RedactOption
         exchanges.push({
           source: sourceId,
           method: typeof rawRequest.method === "string" ? rawRequest.method.toUpperCase() : method,
-          url: redactUrl(built.url, redact),
+          url: redactUrl(built.url, requestRedact),
           ...(built.template ? { pathTemplate: built.template } : {}),
-          requestHeaders: redactHeaders(headers, redact),
-          ...(body ? { requestBody: redactBody(body, redact) } : {}),
+          requestHeaders: redactHeaders(headers, requestRedact),
+          ...(body ? { requestBody: redactBody(body, requestRedact) } : {}),
           ...(status !== undefined ? { status } : {}),
-          responseHeaders: redactHeaders(responseHeaders, redact),
-          ...(responseBody ? { responseBody: redactBody(responseBody, redact) } : {}),
+          responseHeaders: redactHeaders(responseHeaders, requestRedact),
+          ...(responseBody ? { responseBody: redactBody(responseBody, requestRedact) } : {}),
           where: response && typeof response.name === "string" ? `${where} (example: ${response.name})` : where,
           ...(itemName ? { name: itemName } : {}),
           ...(description ? { description } : {}),

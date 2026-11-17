@@ -109,7 +109,9 @@ export type ReviewKind =
   /** The base URL was not observed and had to be assumed. */
   | "base-url"
   /** A response was seen but its body could not be typed (not JSON, not stored). */
-  | "untyped-response";
+  | "untyped-response"
+  /** A credential sat where a name belongs (a URL path segment, a JSON key) and was redacted. */
+  | "redacted";
 
 export interface ReviewItem {
   /** R1, R2, ... in report order. */

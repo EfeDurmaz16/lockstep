@@ -14,7 +14,7 @@ import { buildFleet, surfaceFromDocs, surfaceFromExtraction, type SurfaceInput }
 import type { DocsExtraction } from "../routes/docs.js";
 import type { HttpVerb, RouteExtraction } from "../routes/types.js";
 import { confidenceFor, emptyShape, mergeShapes, observe, observeWireValue, provenanceOf, schemaFor, signature, type Kind, type Shape } from "./infer.js";
-import { AUTH_QUERY, authFromRequest, isFormMedia, isJsonMedia } from "./redact.js";
+import { AUTH_QUERY, authFromRequest, isFormMedia, isJsonMedia, parseJsonText, REDACTED } from "./redact.js";
 import { collectIds, splitPath, TemplateSet } from "./template.js";
 import { UNKNOWN_ORIGIN } from "./postman.js";
 import type { Confidence, EvidenceSource, Exchange, ExchangeBody, ObservedAuth, Provenance, RecoverReport, ReviewItem, StaticRoute } from "./types.js";
@@ -67,6 +67,10 @@ interface OpDraft {
   bodyMedia: Map<string, number>;
   bodyFiles: Map<string, number>;
   bodySources: Set<string>;
+  /** Requests whose body was JSON under another label (curl -d sends form), by declared type. */
+  mislabeled: Map<string, number>;
+  /** Exchanges whose URL path carried a credential that redaction replaced. */
+  pathSecrets: Exchange[];
   responses: Map<number, ResponseDraft>;
   auth: Map<string, { auth: ObservedAuth; count: number }>;
   publicOk: number;
@@ -296,8 +300,7 @@ export function recover(input: RecoverInput): RecoverReport {
   const ids = new Set<string>();
   for (const exchange of exchanges) {
     for (const body of [exchange.responseBody, exchange.requestBody]) {
-      if (!body || !isJsonMedia(body.mediaType)) continue;
-      const parsed = readJson(body.text);
+      const parsed = body ? parseJsonText(body.text) : { ok: false as const };
       if (parsed.ok) collectIds(parsed.value, ids);
     }
   }
@@ -310,7 +313,7 @@ export function recover(input: RecoverInput): RecoverReport {
     let op = ops.get(shape);
     if (!op) {
       op = {
-        verb, path: canonical, shape, statics: [], requests: [], rejected: [], query: new Map(), pathValues: new Map(), bodyCount: 0, bodyMedia: new Map(), bodyFiles: new Map(), bodySources: new Set(),
+        verb, path: canonical, shape, statics: [], requests: [], rejected: [], query: new Map(), pathValues: new Map(), bodyCount: 0, bodyMedia: new Map(), bodyFiles: new Map(), bodySources: new Set(), mislabeled: new Map(), pathSecrets: [],
         responses: new Map(), auth: new Map(), publicOk: 0, names: [], summaries: [], descriptions: [],
       };
       ops.set(shape, op);
@@ -346,6 +349,7 @@ export function recover(input: RecoverInput): RecoverReport {
     const templated = templates.template(url.pathname, ids, exchange.pathTemplate);
     const op = draftFor(verb, templated.path);
     op.requests.push(exchange);
+    if (url.pathname.includes(REDACTED) || url.pathname.includes("%5BREDACTED%5D")) op.pathSecrets.push(exchange);
     if (exchange.name) {
       const name = nameFromTitle(exchange.name);
       if (name) op.names.push({ name, source: exchange.source, rank: RANK.postman! });
@@ -377,11 +381,15 @@ export function recover(input: RecoverInput): RecoverReport {
     if (body && accepted && verb !== "GET" && verb !== "HEAD") {
       op.bodyCount += 1;
       op.bodySources.add(exchange.source);
-      op.bodyMedia.set(body.mediaType, (op.bodyMedia.get(body.mediaType) ?? 0) + 1);
-      if (isJsonMedia(body.mediaType)) {
-        const parsed = readJson(body.text);
-        if (parsed.ok) op.body = observe(op.body, parsed.value, exchange.source);
-      } else if (isFormMedia(body.mediaType) || body.mediaType === "multipart/form-data") {
+      // Read the body by what it holds: curl -d sends JSON labeled as a form, and a form
+      // parser would turn the whole JSON text into one field name.
+      const json = parseJsonText(body.text);
+      const mediaType = json.ok && !isJsonMedia(body.mediaType) ? "application/json" : body.mediaType;
+      if (mediaType !== body.mediaType) op.mislabeled.set(body.mediaType, (op.mislabeled.get(body.mediaType) ?? 0) + 1);
+      op.bodyMedia.set(mediaType, (op.bodyMedia.get(mediaType) ?? 0) + 1);
+      if (isJsonMedia(mediaType)) {
+        if (json.ok) op.body = observe(op.body, json.value, exchange.source);
+      } else if (isFormMedia(mediaType) || mediaType === "multipart/form-data") {
         const fields: NonNullable<ExchangeBody["fields"]> = body.fields ?? [...new URLSearchParams(body.text ?? "")].map(([name, value]) => ({ name, value }));
         const object: Record<string, unknown> = {};
         for (const field of fields) {
@@ -423,6 +431,31 @@ export function recover(input: RecoverInput): RecoverReport {
     }
   }
   if (unknownVerbs) notes.push(`${unknownVerbs} exchange(s) used a method the draft cannot model (OPTIONS, TRACE, custom) and were skipped.`);
+  for (const op of ops.values()) {
+    if (op.pathSecrets.length) {
+      review.push({
+        kind: "redacted",
+        severity: "high",
+        title: `${op.verb} ${op.path}: a path segment carried a credential`,
+        detail: `${op.pathSecrets.length} recorded request(s) had a value shaped like a credential in the URL path (a bot token, a JWT, a vendor key, or a value sent as a credential elsewhere). Redaction replaced it, and the segment became a path parameter instead of a route name. If the API takes its key in the path, generated SDKs will ask for it as an argument.`,
+        operations: [op.shape],
+        evidence: cap(op.pathSecrets.map((exchange) => ({ source: exchange.source, where: exchange.where })), 3),
+        resolution: "Kept as a path parameter. No credential value is in the draft. Declare the auth by hand if the key belongs to every route.",
+      });
+    }
+    if (op.mislabeled.size) {
+      const labels = [...op.mislabeled.entries()].map(([type, count]) => `${count} as ${type || "(no type)"}`).join(", ");
+      review.push({
+        kind: "encoding-mismatch",
+        severity: "low",
+        title: `${op.verb} ${op.path}: JSON bodies were sent under another content type`,
+        detail: `Request bodies that parse as JSON were labeled ${labels}. That is what curl -d does without -H 'content-type: application/json'. The API accepted them, so the server may ignore the header.`,
+        operations: [op.shape],
+        evidence: [],
+        resolution: "The draft reads and declares them as application/json.",
+      });
+    }
+  }
 
   // 4. Conflicts traffic can settle: a static-only route one edit away from an observed one.
   const observedOk = (op: OpDraft): boolean => [...op.responses.keys()].some(success);
@@ -805,6 +838,35 @@ export function recover(input: RecoverInput): RecoverReport {
   }
   for (const entry of untyped) {
     review.push({ kind: "untyped-response", severity: "low", title: `${entry.op.verb} ${entry.op.path} ${entry.status}: response body is ${entry.media.join(", ")}`, detail: "The body was not JSON or was not stored in the recording, so it has no schema.", operations: [entry.op.shape], evidence: [], resolution: "Response declared without content." });
+  }
+
+  // A property named after a redacted value means a credential was used as a JSON key, or a
+  // body was misread. Shipping it would give every SDK a field called [REDACTED]; say so loudly.
+  const redactedNames: string[] = [];
+  const findRedacted = (node: unknown, at: string): void => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => findRedacted(item, `${at}[${index}]`));
+      return;
+    }
+    for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
+      if (key === "x-lockstep-source") continue;
+      if (key.includes(REDACTED)) redactedNames.push(`${at}.${key}`);
+      findRedacted(child, `${at}.${key}`);
+    }
+  };
+  findRedacted(components, "components.schemas");
+  findRedacted(paths, "paths");
+  if (redactedNames.length) {
+    review.push({
+      kind: "redacted",
+      severity: "high",
+      title: `${redactedNames.length} name(s) in the draft are [REDACTED]`,
+      detail: `${cap(redactedNames, 5).join(", ")}${redactedNames.length > 5 ? ", ..." : ""}. A redacted value became a property or path name: a credential was used as a JSON key, or a body was read with the wrong parser.`,
+      operations: [],
+      evidence: [],
+      resolution: "Kept so the shape stays visible. Rename the field by hand or record again before generating SDKs from this draft.",
+    });
   }
 
   // 11. Server.

@@ -9,6 +9,7 @@
 // A segment that is none of these stays static, so /v1/customers and
 // /v1/orders are never folded into /v1/{param}.
 import { pathShape } from "../routes/normalize.js";
+import { REDACTED } from "../redact.js";
 
 const ID_SHAPES: RegExp[] = [
   /^\d+$/,
@@ -154,7 +155,8 @@ export class TemplateSet {
       return { path: canonical.path, values, basis: "matched" };
     }
     if (matched) return { path: matched.path, values: {}, basis: "matched" };
-    const holes = segments.map((segment) => /^\{[^{}]+\}$/.test(segment) || ids.has(segment) || looksLikeId(segment));
+    // A segment redaction replaced held a credential: it is a parameter, never a static name.
+    const holes = segments.map((segment) => /^\{[^{}]+\}$/.test(segment) || segment.includes(REDACTED) || ids.has(segment) || looksLikeId(segment));
     const count = holes.filter(Boolean).length;
     const out: string[] = [];
     const values: Record<string, string> = {};
@@ -164,7 +166,7 @@ export class TemplateSet {
         out.push(segment);
         return;
       }
-      const placeholder = /^\{([^{}]+)\}$/.exec(segment)?.[1];
+      const placeholder = /^\{([^{}]+)\}$/.exec(segment)?.[1] ?? (segment.includes(REDACTED) ? "token" : undefined);
       const previous = segments[index - 1];
       let name = placeholder ?? this.holeNameAt(out, index) ?? (count === 1 ? "id" : `${camel(singular(previous && !holes[index - 1] ? previous : "item"))}Id`);
       for (let suffix = 2; used.has(name); suffix += 1) name = `${name.replace(/\d+$/, "")}${suffix}`;
