@@ -171,10 +171,10 @@ export function pyValidationSource(tables: KitValidationTables): string {
         self.path: str = path
 
 
-_KIT_VALIDATION = json.loads(r"""${payload.replace(/"""/g, '\\"\\"\\"')}""")
+_KIT_VALIDATION: dict[str, Any] = json.loads(r"""${payload.replace(/"""/g, '\\"\\"\\"')}""")
 
 
-def _check_value(schema, value, path):
+def _check_value(schema: dict[str, Any], value: object, path: str) -> None:
     if schema.get("nullable") and value is None:
         return
     kind = schema.get("kind")
@@ -230,7 +230,7 @@ def _check_value(schema, value, path):
         raise ValidationError(path, f"{path}: no union variant matched")
 
 
-def _validate_response(schema, value):
+def _validate_response(schema: dict[str, Any], value: object) -> None:
     try:
         _check_value(schema, value, "$")
     except RecursionError:

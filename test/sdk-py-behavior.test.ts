@@ -306,7 +306,7 @@ print(json.dumps(client.last_response))
     }
   });
 
-  it("reads LOCKSTEP_TOKEN when the constructor omits token (PY-08)", async () => {
+  it("reads HARBOR_API_KEY when the constructor omits token (PY-08)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
     try {
@@ -317,10 +317,35 @@ client = Client(${JSON.stringify(server.url)})
 row = client.customers.get("customer_1")
 print(json.dumps({"id": row.get("id")}))
 `,
-        { LOCKSTEP_TOKEN: server.token },
+        { HARBOR_API_KEY: server.token },
       );
       expect(result.stderr, result.stderr).toBe("");
       expect(JSON.parse(result.stdout).id).toBe("customer_1");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("never reads the generator's LOCKSTEP_TOKEN, so another vendor's key stays home", async () => {
+    const dir = writeHarborPy();
+    const server = await startReferenceServer(ir);
+    try {
+      const result = await runPy(
+        dir,
+        `
+client = Client(${JSON.stringify(server.url)})
+try:
+    client.customers.get("customer_1")
+    raise SystemExit("expected missing auth")
+except sdk.AuthProviderError as error:
+    print(json.dumps({"message": str(error), "sent": client.last_request is not None and "authorization" in client.last_request["headers"]}))
+`,
+        { LOCKSTEP_TOKEN: server.token, HARBOR_API_KEY: "" },
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      const body = JSON.parse(result.stdout) as { message: string; sent: boolean };
+      expect(body.message).toContain("HARBOR_API_KEY");
+      expect(body.sent).toBe(false);
     } finally {
       await server.close();
     }
@@ -557,7 +582,7 @@ asyncio.run(_main())
     }
   });
 
-  it("reads LOCKSTEP_TOKEN on the async constructor (PY-08)", async () => {
+  it("reads HARBOR_API_KEY on the async constructor (PY-08)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
     try {
@@ -572,7 +597,7 @@ async def _main():
     print(json.dumps({"id": row.get("id")}))
 asyncio.run(_main())
 `,
-        { LOCKSTEP_TOKEN: server.token },
+        { HARBOR_API_KEY: server.token },
       );
       expect(result.stderr, result.stderr).toBe("");
       expect(JSON.parse(result.stdout).id).toBe("customer_1");

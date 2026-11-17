@@ -82,7 +82,8 @@ describe("generated Python transport", () => {
     });
     const { dir, className } = writeKit("inventory.json", source);
     const generated = readFileSync(join(dir, "sdk.py"), "utf8");
-    expect(generated).toMatch(/def list\([^)]*\) -> [^:]*list\[[A-Za-z]+ResponseModel\][^:]*:/);
+    // Inside a class with a method named list, the annotation spells typing.List.
+    expect(generated).toMatch(/def list\([^)]*\) -> [^:]*List\[[A-Za-z]+ResponseModel\][^:]*:/);
     expect(generated).toMatch(/def listWidgets\([^)]*\) -> ApiResponse\[list\[/);
     const server = await listen((_request, response) => {
       response.writeHead(200, { "content-type": "application/json" });

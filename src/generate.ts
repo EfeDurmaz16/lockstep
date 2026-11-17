@@ -11,6 +11,9 @@ import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId,
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
+import { pythonBrand } from "./py-sdk/brand.js";
+import { linkPythonSdk, relativeFrom, type PyBlock } from "./py-sdk/linker.js";
+import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "./py-sdk/runtime.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -32,7 +35,6 @@ const COMPACT_DOCS_OPS = 80;
 
 /** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
 const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
-const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
 /**
@@ -192,6 +194,8 @@ export interface GenerateOptions {
   lockfile?: Lockfile;
   /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
+  /** `api.tokenEnv` from lockstep.yaml: the variable the generated Python SDK reads its credential from. */
+  tokenEnv?: string;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -2116,7 +2120,7 @@ function pyListAllFn(
   const pyShortPageStop = limitKey
     ? `
             try:
-                _size = int(limit)  # type: ignore[arg-type]
+                _size = int(cast(Any, limit))
             except (TypeError, ValueError):
                 _size = 0
             if _size > 0 and len(rows) < _size:
@@ -2210,33 +2214,33 @@ function pyListAllFn(
                 break
             page_no += 1`;
       return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
-        template = dict(body or {})
+        template: dict[str, Any] = dict(body or {})
 ${bodyOptionalCleanup}        try:
-            page_no = int(template.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
+            page_no = int(template.get(${JSON.stringify(cursorKey)}, 1))
         except (TypeError, ValueError):
             page_no = 1
         if page_no < 1:
             page_no = 1
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${bodyLimitRead}        while True:
             request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
 ${pyTerminal}${advance}${wrap}`;
     }
     if (style === "offset") {
       return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
-        template = dict(body or {})
+        template: dict[str, Any] = dict(body or {})
 ${bodyOptionalCleanup}        try:
-            offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
+            offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)
         except (TypeError, ValueError):
             offset = 0
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${bodyLimitRead}        while True:
             request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
@@ -2245,16 +2249,16 @@ ${progressCheck}${yieldRows(12)}
             offset += len(rows)${wrap}`;
     }
     return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
-        template = dict(body or {})
+        template: dict[str, Any] = dict(body or {})
 ${bodyOptionalCleanup}        cursor = template.get(${JSON.stringify(cursorKey)})
         if cursor is not None:
             cursor = ${pyCoerce("cursor", cursorKind)}
-        seen_cursors = set() if cursor is None else {str(cursor)}
-        last_page_key = None
+        seen_cursors: set[str] = set() if cursor is None else {str(cursor)}
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${bodyLimitRead}        while True:
             request_body = {**template, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
             if nxt is None or nxt == "" or not rows:
@@ -2297,14 +2301,14 @@ ${progressCheck}${yieldRows(12)}
     if (!op.queryParams.length) {
       return `    ${def} ${id}(self, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        page = ${awaitList}self.${list}(max_retries=max_retries, timeout=timeout)
-        rows = ${rows}
+        page: Any = ${awaitList}self.${list}(max_retries=max_retries, timeout=timeout)
+        rows: list[Any] = ${rows}
 ${yieldRows(8)}${wrap}`;
     }
     return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        page = ${awaitList}self.${list}(query, max_retries=max_retries, timeout=timeout)
-        rows = ${rows}
+        page: Any = ${awaitList}self.${list}(query, max_retries=max_retries, timeout=timeout)
+        rows: list[Any] = ${rows}
 ${yieldRows(8)}${wrap}`;
   }
   if (style === "page") {
@@ -2323,18 +2327,18 @@ ${yieldRows(8)}${wrap}`;
       : `            page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        q = dict(query or {})
+        q: dict[str, Any] = dict(query or {})
         try:
-            page_no = int(q.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
+            page_no = int(q.get(${JSON.stringify(cursorKey)}, 1))
         except (TypeError, ValueError):
             page_no = 1
         if page_no < 1:
             page_no = 1
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_q)${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             # An empty page ends the walk even when the body still carries a continuation.
             # Following a next link past the end is an unbounded GET flood of a live API.
@@ -2361,16 +2365,16 @@ ${pyTerminal}${advance}${wrap}`;
     // the request carried a limit.
     return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        q = dict(query or {})
+        q: dict[str, Any] = dict(query or {})
         try:
-            offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
+            offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)
         except (TypeError, ValueError):
             offset = 0
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_q)${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             # An empty page ends the walk even when the body still carries a continuation.
             # Following a next link past the end is an unbounded GET flood of a live API.
@@ -2395,16 +2399,16 @@ ${pyLinkedLimit}
   }
   return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        q = dict(query or {})
+        q: dict[str, Any] = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         if cursor is not None:
             cursor = ${pyCoerce("cursor", cursorKind)}
-        seen_cursors = set() if cursor is None else {str(cursor)}
-        last_page_key = None
+        seen_cursors: set[str] = set() if cursor is None else {str(cursor)}
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${pyLimitRead}        while True:
             request_q = {**q, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_q)${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
             linked_next = page.get("next") if isinstance(page, dict) else None
@@ -3805,7 +3809,95 @@ ${streamIterators.join("\n\n")}
 `;
 }
 
-function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+
+/** Names the Python runtime defines. Generated schema and hoisted types must not take them. */
+const PY_RUNTIME_NAMES = [
+  "List", "Dict", "Set", "Tuple", "Mapping", "Iterable", "Iterator", "AsyncIterator", "AsyncGenerator", "Callable",
+  "Awaitable", "Generic", "TypeVar", "NamedTuple", "TYPE_CHECKING", "cast", "SplitResult", "ContextVar",
+  "SyncAPIClient", "AsyncAPIClient", "ApiTimeoutError", "Upload", "ApiResponse", "RetryContext",
+];
+
+/** A minimal value a docstring example can pass for a required input. */
+function pyExampleValue(schema: Schema, schemas: Record<string, Schema>, depth = 0): unknown {
+  const resolved = resolveSchema(schema, schemas);
+  switch (resolved.kind) {
+    case "string":
+      if (resolved.enum?.length) return resolved.enum[0];
+      if (resolved.format === "email") return "user@example.com";
+      if (resolved.format === "date-time") return "2026-01-01T00:00:00Z";
+      if (resolved.format === "date") return "2026-01-01";
+      if (resolved.format === "uuid") return "00000000-0000-0000-0000-000000000000";
+      if (resolved.format === "uri" || resolved.format === "url") return "https://example.com";
+      return "example";
+    case "integer":
+    case "number":
+      return 1;
+    case "boolean":
+      return true;
+    case "array":
+      return [];
+    case "object":
+      if (depth > 2) return {};
+      return Object.fromEntries(resolved.required.flatMap((name) => {
+        const field = resolved.properties[name];
+        return field ? [[name, pyExampleValue(field, schemas, depth + 1)]] : [];
+      }));
+    case "union":
+      return resolved.variants[0] ? pyExampleValue(resolved.variants[0], schemas, depth + 1) : "example";
+    default:
+      return "example";
+  }
+}
+
+/** Package modules, lowest layer first. A module imports at runtime only from earlier ones. */
+const PY_MODULE_LAYERS = ["_version", "_constants", "_types", "_utils", "_exceptions", "_validation", "_streaming", "types/__init__", "_base_client", "resources/*", "_raw", "_client"];
+
+const PY_MODULE_DOCS: Record<string, string> = {
+  _version: "Package version.",
+  _constants: "API constants: environment variable names, auth schemes, defaults.",
+  _types: "Sentinels, credentials, and the response wrapper shared by every module.",
+  _utils: "Internal helpers: redaction, encoding, pagination cursors, credentials.",
+  _exceptions: "The error hierarchy. Every failed request raises a subclass of ApiError.",
+  _validation: "Opt-in response validation against the schema the kit was generated from.",
+  _streaming: "Server-Sent Events decoding.",
+  "types/__init__": "Request and response types generated from the API schema.",
+  _base_client: "The shared request core and the sync and async transports.",
+  _raw: "The operation-level surface: one method per operation, wire-shaped arguments.",
+  _client: "The synchronous and asynchronous clients.",
+};
+
+/** Builtins a generated method can shadow inside its class body, and the typing alias that cannot be shadowed. */
+const PY_SHADOWABLE_GENERICS: Record<string, string> = { list: "List", dict: "Dict" };
+
+/** Inside a class that defines a method named `list`, the annotation `list[...]` names that method. */
+function pyShadowSafeClass(classText: string): string {
+  let out = classText;
+  for (const [builtin, alias] of Object.entries(PY_SHADOWABLE_GENERICS)) {
+    if (new RegExp(`^    (?:async )?def ${builtin}\\(`, "m").test(out)) {
+      out = out.replace(new RegExp(`(?<![A-Za-z0-9_.])${builtin}\\[`, "g"), `${alias}[`);
+    }
+  }
+  return out;
+}
+
+const PY_BINARY_MEDIA = /^(application\/(octet-stream|pdf|zip|gzip|x-tar|x-protobuf|protobuf|msgpack|x-msgpack)|audio\/|video\/|image\/|font\/)/i;
+
+/** A success media type the client hands back as `bytes`. JSON, text, XML, forms and event streams decode. */
+function pyBinarySuccess(op: Operation): boolean {
+  const media = op.successMediaType?.toLowerCase();
+  if (!media || op.stream) return false;
+  if (media.includes("json") || media.startsWith("text/") || media.includes("xml") || media.includes("x-www-form-urlencoded")) return false;
+  return PY_BINARY_MEDIA.test(media) || media === "*/*";
+}
+
+export interface PySdkOutput {
+  /** Every module in one file, for tools that load a single file. */
+  singleFile: string;
+  /** Package files relative to the package root. */
+  modules: Record<string, string>;
+}
+
+function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile, brandInput?: { distribution: string; importName: string; version: string; tokenEnv?: string }): PySdkOutput {
   const declaredAuthSchemes = api.authSchemes ?? {};
   const compatibilityScheme = authOf(api);
   const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
@@ -3828,112 +3920,31 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     return found;
   };
   const pyGqlOps = operationsOf(api).filter((op) => op.graphql);
-  const pyGqlDocs = pyGqlOps.length
-    ? `_GRAPHQL_DOCUMENTS = ${JSON.stringify(Object.fromEntries(pyGqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)}\n\n\n`
-    : "";
   const resolved = resolveStyle(style);
   const floor = parsePythonFloor(pythonFloor);
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
-  // One transport policy behind two classes, so _prepare is emitted once.
-  const pyPrepare = `    def _prepare(self, method: str, path: str, body: object = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None):
-        """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
-        if body is NOT_GIVEN:
-            body = None
-        url = self.base_url + path
-        if query:
-            def wire_query(value):
-                if isinstance(value, bool):
-                    return "true" if value else "false"
-                if isinstance(value, (list, tuple)):
-                    return [wire_query(item) for item in value]
-                return value
-            encoded = urlencode({key: wire_query(value) for key, value in query.items() if value is not None}, doseq=True)
-            if encoded:
-                url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
-        for key, value in self._default_headers.items():
-            headers[key.lower()] = str(value)
-        data = None
-        wire_body = body
-        if graphql_query is not None:
-            headers["content-type"] = "application/json"
-            variables = None if body is JSON_NULL else (body if body is not None else {})
-            wire_body = {"query": graphql_query, "variables": variables}
-            data = json.dumps(wire_body).encode()
-        elif body is JSON_NULL or (method not in ("GET", "HEAD") and body is not None):
-            if body is JSON_NULL:
-                headers["content-type"] = "application/json"
-                wire_body = None
-                data = b"null"
-            elif multipart:
-                pairs = _multipart_pairs(body)
-                boundary = _multipart_boundary(pairs)
-                segments = []
-                for key, value in pairs:
-                    safe_key = _safe_multipart_metadata(key, "field name")
-                    if isinstance(value, Upload):
-                        safe_name = _safe_multipart_metadata(value.filename, "filename")
-                        safe_type = _safe_multipart_metadata(value.content_type, "content type")
-                        head = f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"; filename="{safe_name}"\\r\\nContent-Type: {safe_type}\\r\\n\\r\\n'
-                        segments.extend((head.encode(), value.data, b"\\r\\n"))
-                    elif isinstance(value, (bytes, bytearray, memoryview)):
-                        head = f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"; filename="blob"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n'
-                        segments.extend((head.encode(), bytes(value), b"\\r\\n"))
-                    else:
-                        segments.append(f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"\\r\\n\\r\\n{value}\\r\\n'.encode())
-                segments.append(f"--{boundary}--\\r\\n".encode())
-                headers["content-type"] = f"multipart/form-data; boundary={boundary}"
-                data = b"".join(segments)
-            elif form:
-                headers["content-type"] = "application/x-www-form-urlencoded"
-                data = urlencode(_form_pairs(body)).encode()
-            else:
-                headers["content-type"] = "application/json"
-                data = json.dumps(body).encode()
-        if extra_headers:
-            for key, value in extra_headers.items():
-                if value is not None:
-                    headers[str(key)] = str(value)
-        if multipart and data is not None:
-            for key in list(headers):
-                if key.lower() == "content-type":
-                    del headers[key]
-            headers["content-type"] = f"multipart/form-data; boundary={boundary}"
-        if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
-            headers["Last-Event-ID"] = str(last_event_id)
-        if extra_cookies:
-            cookie = "; ".join(f"{_path_seg(key)}={_path_seg(value)}" for key, value in extra_cookies.items() if value is not None)
-            if cookie:
-                headers["cookie"] = "; ".join(part for part in (headers.get("cookie"), cookie) if part)
-        if ${PY_UNSAFE_EXPR}:
-            existing = next((key for key in headers if key.lower() == ${IDEMPOTENCY_HEADER_JSON}), None)
-            supplied = idempotency_key if idempotency_key is not None else (headers[existing] if existing is not None else None)
-            if existing is not None:
-                del headers[existing]
-            if supplied is not None:
-                headers[${IDEMPOTENCY_HEADER_JSON}] = str(supplied)
-        self.last_request = {"method": method, "url": _redact_url(url, path), "headers": _redact_headers(headers), "body": _redact_body(wire_body)}
-        return url, headers, data`;
-  // Retries are decided after _prepare: whether a replay is safe depends on the key.
-  const pySetup = (acceptExpr: string) => `        unsafe = ${PY_UNSAFE_EXPR}
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${acceptExpr}, last_event_id, form, multipart, graphql_query)
-        requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
-        if not isinstance(requested, int) or isinstance(requested, bool) or requested < 0:
-            raise TypeError("max_retries must be a non-negative integer")
-        # The key is a ceiling on the budget, not a default the caller can raise past.
-        retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
   const className = clientClassName(api);
+  const asyncClassName = `Async${className}`;
+  const names = packageNames(api);
+  const brand = pythonBrand({
+    importName: brandInput?.importName ?? names.pythonImport,
+    distribution: brandInput?.distribution ?? names.pythonDistribution,
+    version: brandInput?.version ?? kitVersion(api),
+    defaultBaseUrl: api.baseUrl,
+    clientClassName: className,
+    tokenEnv: brandInput?.tokenEnv,
+  });
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
   const pyValidationTables = kitValidationTables(api);
-  const pyValidationHelper = pyValidationTables ? pyValidationSource(pyValidationTables) : "";
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
   const reg = newTypeRegistry(new Set([
     ...typeAliases.values(),
     ...surfacePlan.operations.flatMap((row) => [row.semantic.py.resourceClass, row.semantic.py.asyncResourceClass]),
     ...PY_TYPE_RESERVED,
-    "ApiError", className, `Async${className}`, "RawAPI", "AsyncRawAPI", "JsonNull",
+    ...PY_RUNTIME_NAMES,
+    "ApiError", className, asyncClassName, "RawAPI", "AsyncRawAPI", "JsonNull",
   ]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
@@ -3994,6 +4005,12 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     reg.types.set(ident, `${ident} = ${pyUnion([...new Set(rendered)], pep604)}`);
     return ident;
   };
+  // The decoded value a raw method returns: bytes for a binary media type, a list of events for SSE.
+  const pyReturnType = (op: Operation, alias: string): string => op.stream
+    ? "list[object]"
+    : pyBinarySuccess(op)
+      ? "bytes"
+      : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
   const stream = hasStreamOps(api);
   const streamUsed = new Set(ids.values());
   const pyStreamIds = new Map<Operation, { stream: string; iterate: string }>();
@@ -4007,171 +4024,150 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
       });
     }
   }
-  const emitOps = (asyncMode: boolean) =>
-    api.resources.flatMap((resource) =>
-      orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
-        const id = methodId(op, "py", sanitize, ids, resource.name);
-        const opAlias = aliasName(aliasesMap, resource, op);
-        const queryType = op.queryParams.length ? pyWireQueryType(op, opAlias) : undefined;
-        const pathNames = sanitize
-          ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-          : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-        const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
-        const args = [
-          "self",
-          ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyBodyType(op, opAlias)}${pyBodyDefault(op)}`] : []),
-          ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-          ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-          ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-        ];
-        const path = op.path
-          .replace(/</g, "%3C")
-          .replace(/>/g, "%3E")
-          .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
-        const lie = buggyEmail && op.kind === "get"
-          ? `
+
+  // One module per semantic namespace. Raw operations live with the namespace
+  // their semantic method belongs to, so a resource's code sits in one file.
+  const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
+  const moduleOfOp = new Map<string, string>();
+  const moduleNames = new Map<string, string>();
+  {
+    const taken = new Set(["__init__", "_raw", "_client", "types"]);
+    for (const [ns, rows] of pyGroups) {
+      const file = uniqueIdent(camelToSnake(pyIdent(ns)).replace(/^_+/, "") || "resource", taken);
+      moduleNames.set(ns, file);
+      for (const { resource, op } of rows) moduleOfOp.set(opKey(resource, op), `resources/${file}`);
+    }
+  }
+  const pathNamesFor = (op: Operation): string[] => sanitize
+    ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
+    : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
+  const wirePath = (op: Operation, pathNames: string[]): string => {
+    const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
+    return op.path
+      .replace(/</g, "%3C")
+      .replace(/>/g, "%3E")
+      .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
+  };
+  const rawArgs = (op: Operation, alias: string, pathNames: string[]): string[] => {
+    const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
+    return [
+      "self",
+      ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
+      ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
+      ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
+      ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
+      ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
+      `max_retries: ${opt("int")} = None`,
+      `timeout: ${opt("float")} = None`,
+      `idempotency_key: ${opt("str")} = None`,
+      ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
+    ];
+  };
+  const rawNames = (op: Operation, pathNames: string[]): string[] => [
+    ...pathNames,
+    ...(op.body ? ["body"] : []),
+    ...(op.queryParams.length ? ["query"] : []),
+    ...(op.headerParams.length ? ["headers"] : []),
+    ...(op.cookieParams.length ? ["cookies"] : []),
+    "max_retries", "timeout", "idempotency_key",
+    ...(op.stream ? ["last_event_id"] : []),
+  ];
+
+  const emitOp = (resource: Resource, op: Operation, asyncMode: boolean): string => {
+    const id = methodId(op, "py", sanitize, ids, resource.name);
+    const opAlias = aliasName(aliasesMap, resource, op);
+    const pathNames = pathNamesFor(op);
+    const args = rawArgs(op, opAlias, pathNames);
+    const path = wirePath(op, pathNames);
+    const lie = buggyEmail && op.kind === "get"
+      ? `
         if isinstance(data, dict) and "email" in data:
-            data = dict(data)
+            data = cast(Any, dict(data))
             data["email"] = None
 `
-          : "";
-        const bodyArg = op.body ? "body" : "None";
-        const pyWire = pyWireArgs(op);
-        const queryArg = pyWire.query;
-        args.push(
-          `max_retries: ${opt("int")} = None`,
-          `timeout: ${opt("float")} = None`,
-          `idempotency_key: ${opt("str")} = None`,
-          ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
-        );
-        const extraArgs = `, ${pyWire.headers}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
-        const def = asyncMode ? "async def" : "def";
-        const call = asyncMode ? "await self._arequest" : "self._request";
-        const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
-        const bodyGuard = op.bodyRequired
-          ? `        if body is NOT_GIVEN or body is None:\n            raise TypeError("body is required")\n`
-          : op.body
-            ? `        if body is None:\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
-            : "";
-        pyErrorType(op, opAlias);
-        return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
-${qualifiesForValidation(op) ? `        if self._validate:
+      : "";
+    const bodyArg = op.body ? "body" : "None";
+    const pyWire = pyWireArgs(op);
+    const extraArgs = `, ${pyWire.headers}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
+    const def = asyncMode ? "async def" : "def";
+    const call = asyncMode ? "await self._client._arequest" : "self._client._request";
+    const pyRet = pyReturnType(op, opAlias);
+    const bodyGuard = op.bodyRequired
+      ? `        if isinstance(body, _NotGiven) or body is None:\n            raise TypeError("body is required")\n`
+      : op.body
+        ? `        if body is None:\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
+        : "";
+    pyErrorType(op, opAlias);
+    const media = op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : "";
+    const encoding = op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : "";
+    const graphql = op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : "";
+    return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        data: ${pyRet} = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${pyWire.query}, ${op.idempotent ? "True" : "False"}${extraArgs}${encoding}${graphql}${media}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
+${qualifiesForValidation(op) ? `        if self._client._validate:
             _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
 ` : ""}${lie}        return data`;
-      }),
-    );
-  const methods = emitOps(false);
-  const asyncMethods = emitOps(true);
-  const pyListAll = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => isPageable(op, api.schemas))
-      .map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        return pyListAllFn(
-          op,
-          api,
-          typeAliases,
-          sanitize,
-          ids,
-          resource.name,
-          pep604,
-          op.body ? pyWireBodyType(op, alias) : undefined,
-          op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
-          false,
-          pyHoist(op, alias, "Response"),
-        );
-      }),
-  );
-  const asyncListAll = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => isPageable(op, api.schemas))
-      .map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        return pyListAllFn(
-          op,
-          api,
-          typeAliases,
-          sanitize,
-          ids,
-          resource.name,
-          pep604,
-          op.body ? pyWireBodyType(op, alias) : undefined,
-          op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
-          true,
-          pyHoist(op, alias, "Response"),
-        );
-      }),
-  );
-  const pyStreamHelpers = (asyncMode: boolean) =>
-    api.resources.flatMap((resource) =>
-      resource.operations.filter((op) => op.stream).map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
-        const pathNames = sanitize
-          ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-          : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-        const args = [
-          "self",
-          ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-          ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-          ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-          ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-          `max_retries: ${opt("int")} = None`,
-          `timeout: ${opt("float")} = None`,
-          `idempotency_key: ${opt("str")} = None`,
-          `last_event_id: ${opt("str")} = None`,
-        ];
-        const names = [
-          ...pathNames,
-          ...(op.body ? ["body"] : []),
-          ...(op.queryParams.length ? ["query"] : []),
-          ...(op.headerParams.length ? ["headers"] : []),
-          ...(op.cookieParams.length ? ["cookies"] : []),
-          "max_retries",
-          "timeout",
-          "idempotency_key",
-          "last_event_id",
-        ];
-        const helper = pyStreamIds.get(op)!;
-        const streamPathMap = new Map(op.pathParams.map((param, index) => [param.name, pathNames[index] ?? param.name]));
-        const streamPath = op.path
-          .replace(/</g, "%3C")
-          .replace(/>/g, "%3E")
-          .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${streamPathMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
-        const streamMethod = JSON.stringify(op.method.toUpperCase());
-        const streamQuery = op.queryParams.length ? "query" : "None";
-        const streamHeaders = op.headerParams.length ? "headers" : "None";
-        const streamBody = op.body ? "body" : "None";
-        const streamCookies = op.cookieParams.length ? "cookies" : "None";
-        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(authRequirementsFor(op))})`;
-        if (asyncMode) {
-          return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
-        """Open the Server-Sent Events stream for this operation."""
-        return _AsyncSseStream(${open}, self._set_last_event_id)
+  };
 
-    async def ${helper.iterate}(${args.join(", ")}) -> AsyncIterator[object]:
+  const emitPager = (resource: Resource, op: Operation, asyncMode: boolean): string => {
+    const alias = aliasName(aliasesMap, resource, op);
+    const text = pyListAllFn(
+      op,
+      api,
+      typeAliases,
+      sanitize,
+      ids,
+      resource.name,
+      pep604,
+      op.body ? pyWireBodyType(op, alias) : undefined,
+      op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
+      asyncMode,
+      pyHoist(op, alias, "Response"),
+    ).replaceAll("self.base_url", "self._client.base_url");
+    // The raw pagers are plumbing for the resource pagers, not planned surface: private on client.raw.
+    const primary = pagerMethodId(op, "py", sanitize, ids, resource.name, "primary");
+    const deprecated = pagerMethodId(op, "py", sanitize, ids, resource.name, "deprecated");
+    let out = text;
+    for (const name of [primary, deprecated]) {
+      out = out.replace(new RegExp(`(def |self\\.)${name}\\(`, "g"), `$1_${name}(`);
+    }
+    return out;
+  };
+
+  const emitStreamHelpers = (resource: Resource, op: Operation, asyncMode: boolean): string => {
+    const alias = aliasName(aliasesMap, resource, op);
+    const pathNames = pathNamesFor(op);
+    const args = rawArgs(op, alias, pathNames);
+    const callNames = rawNames(op, pathNames);
+    const helper = pyStreamIds.get(op)!;
+    const streamPath = wirePath(op, pathNames);
+    const streamMethod = JSON.stringify(op.method.toUpperCase());
+    const streamQuery = op.queryParams.length ? "query" : "None";
+    const streamHeaders = op.headerParams.length ? "headers" : "None";
+    const streamBody = op.body ? "body" : "None";
+    const streamCookies = op.cookieParams.length ? "cookies" : "None";
+    const open = `lambda: self._client._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(authRequirementsFor(op))})`;
+    // Plumbing for the resource stream helpers: private on client.raw, like the raw pagers.
+    if (asyncMode) {
+      return `    def _${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
+        """Open the Server-Sent Events stream for this operation."""
+        return _AsyncSseStream(${open}, self._client._set_last_event_id)
+
+    async def _${helper.iterate}(${args.join(", ")}) -> AsyncIterator[object]:
         """Iterate decoded events and close the stream on exit."""
-        async with self.${helper.stream}(${names.join(", ")}) as stream:
+        async with self._${helper.stream}(${callNames.join(", ")}) as stream:
             async for event in stream:
                 yield event`;
-        }
-        return `    def ${helper.stream}(${args.join(", ")}) -> _SseStream:
+    }
+    return `    def _${helper.stream}(${args.join(", ")}) -> _SseStream:
         """Open the Server-Sent Events stream for this operation."""
-        return _SseStream(${open}, self._set_last_event_id)
+        return _SseStream(${open}, self._client._set_last_event_id)
 
-    def ${helper.iterate}(${args.join(", ")}) -> Iterator[object]:
+    def _${helper.iterate}(${args.join(", ")}) -> Iterator[object]:
         """Iterate decoded events and close the stream on exit."""
-        with self.${helper.stream}(${names.join(", ")}) as stream:
+        with self._${helper.stream}(${callNames.join(", ")}) as stream:
             yield from stream`;
-      }),
-    );
-  const syncStreamHelpers = pyStreamHelpers(false);
-  const asyncStreamHelpers = pyStreamHelpers(true);
+  };
 
-  const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
   const responseModels = new Map<string, { name: string; nullable: boolean; array: boolean; itemNullable: boolean }>();
   const modelNames = reg.used;
   const pyModelDefs = api.resources.flatMap((resource) => resource.operations.flatMap((op) => {
@@ -4230,18 +4226,21 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       ? `
     @_field_validator(${rejectExplicitNull.map((field) => JSON.stringify(field)).join(", ")}, mode="before")
     @classmethod
-    def ${uniqueIdent("_reject_explicit_null", usedFields)}(cls, value: object) -> object:
+    def ${uniqueIdent("_reject_explicit_null", usedFields)}(cls, value: _builtins.object) -> _builtins.object:
         if value is None:
             raise ValueError("field may be omitted but may not be null")
         return value`
       : "";
-    return [`class ${model}(_BaseModel):
+    // defer_build: a schema is compiled on first validation, not at import. A
+    // several-hundred-operation kit otherwise spends minutes importing.
+    return [pyShadowSafeClass(`class ${model}(_BaseModel):
     """Validated semantic response. Unknown server fields are preserved."""
-    model_config: _ConfigDict = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)
+
+    model_config: ClassVar[_ConfigDict] = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True, defer_build=True)
 ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
 
-    def __getitem__(self, key: str) -> object:
-        return self.model_dump(by_alias=True)[key]`];
+    def __getitem__(self, key: _builtins.str) -> _builtins.object:
+        return self.model_dump(by_alias=True)[key]`)];
   }));
 
   const pySemanticContract = (resource: Resource, op: Operation, alias: string) => {
@@ -4254,12 +4253,15 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     const used = new Set([...pathNames, "self", "max_retries", "timeout", "idempotency_key", "last_event_id"]);
     const setup: string[] = [];
     const callArgs = [...pathNames];
+    const optionalInputs: string[] = [];
+    let requiredInputs = 0;
     const bag = (
       label: string,
       params: Array<{ name: string; schema: Schema; required: boolean }>,
       planned: readonly PythonSemanticFieldPlan[],
       fieldType: (param: { name: string; schema: Schema; required: boolean }) => string,
       initial = "{}",
+      bagType = "dict[str, Any]",
     ): string | undefined => {
       if (!params.length) return undefined;
       const entries = params.map((param, index) => {
@@ -4268,12 +4270,21 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
         args.push(param.required
           ? `${name}: ${rendered}`
           : `${name}: ${pyUnion([rendered, "_NotGiven"], pep604)} = NOT_GIVEN`);
-        return { wire: param.name, name };
+        return { wire: param.name, name, required: param.required };
       });
       const local = `_${label}`;
-      setup.push(`        ${local} = ${initial}`);
+      setup.push(`        ${local}: ${bagType} = ${initial}`);
       for (const entry of entries) {
-        setup.push(`        if ${entry.name} is not NOT_GIVEN: ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`);
+        // A required input cannot be omitted, so it is always sent.
+        setup.push(entry.required
+          ? `        ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`
+          : `        if not isinstance(${entry.name}, _NotGiven): ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`);
+      }
+      if (label === "body") {
+        for (const entry of entries) {
+          if (entry.required) requiredInputs += 1;
+          else optionalInputs.push(entry.name);
+        }
       }
       return local;
     };
@@ -4303,25 +4314,24 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
           undefined,
           pyHoist(op, alias, `Body${pascalTypeName(param.name)}`),
           op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined,
-        ), extraBody ? `({} if ${extraBody} is NOT_GIVEN else dict(${extraBody}))` : "{}") ?? "{}";
-        if (extraBody) args.push(`${extraBody}: ${pyUnion(["dict[str, object]", "_NotGiven"], pep604)} = NOT_GIVEN`);
-        const bodyFieldInputs = plannedBody?.fields.map((field) => field.name) ?? [];
-        const objectBranchInputs = [
-          ...bodyFieldInputs.map((name) => `${name} is not NOT_GIVEN`),
-          ...(extraBody ? [`${extraBody} is not NOT_GIVEN`] : []),
-        ];
+        ), extraBody ? `({} if isinstance(${extraBody}, _NotGiven) else dict(${extraBody}))` : "{}", bodySchema.nullable && bodySelector ? "Any" : "dict[str, Any]") ?? "{}";
+        if (extraBody) {
+          args.push(`${extraBody}: ${pyUnion(["dict[str, object]", "_NotGiven"], pep604)} = NOT_GIVEN`);
+          optionalInputs.push(extraBody);
+        }
+        const objectBranchInputs = optionalInputs.map((name) => `not isinstance(${name}, _NotGiven)`);
         const objectBranchSelected = objectBranchInputs.length ? objectBranchInputs.join(" or ") : "False";
         if (bodySelector) {
           if (!op.stream) {
             args.push(`${bodySelector}: ${pyUnion(["dict[str, object]", ...(bodySchema.nullable ? ["JsonNull"] : []), "_NotGiven"], pep604)} = NOT_GIVEN`);
           }
           if (bodySchema.nullable) {
-            setup.push(`        if ${bodySelector} is JSON_NULL:`);
+            setup.push(`        if isinstance(${bodySelector}, JsonNull):`);
             setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
             setup.push(`            ${bodyBag} = JSON_NULL`);
-            setup.push(`        elif ${bodySelector} is not NOT_GIVEN:`);
+            setup.push(`        elif not isinstance(${bodySelector}, _NotGiven):`);
           } else {
-            setup.push(`        if ${bodySelector} is not NOT_GIVEN:`);
+            setup.push(`        if not isinstance(${bodySelector}, _NotGiven):`);
           }
           setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
           setup.push(`            if not isinstance(${bodySelector}, dict): raise TypeError("body must be a dict${bodySchema.nullable ? ", JSON_NULL" : ""}, or NOT_GIVEN")`);
@@ -4329,20 +4339,21 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
         }
         const bodyPresent = "_body_present";
         const bodyPresenceInputs = [
+          ...(requiredInputs ? ["True"] : []),
           ...objectBranchInputs,
-          ...(bodySelector ? [`${bodySelector} is not NOT_GIVEN`] : []),
+          ...(bodySelector ? [`not isinstance(${bodySelector}, _NotGiven)`] : []),
         ];
         setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
         // Presence is the only client-side body gate, mirroring the TypeScript signature that
         // makes a required body a compile error. A partial body (a PATCH with one nullable
         // field) is sent as given, because HTTP and the TypeScript surface accept it.
         const requiredObjectFields = plannedBody?.fields.filter((field) => field.required) ?? [];
-        if (!optionalBody && requiredObjectFields.length) {
+        if (!optionalBody && requiredObjectFields.length && !requiredInputs) {
           setup.push(`        if not ${bodyPresent}: raise TypeError("body is required")`);
         }
         callArgs.push(optionalBody
-          ? `${bodyBag} if ${bodyPresent} else NOT_GIVEN`
-          : bodyBag);
+          ? `cast(Any, ${bodyBag}) if ${bodyPresent} else NOT_GIVEN`
+          : `cast(Any, ${bodyBag})`);
       } else {
         args.push(`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`);
         callArgs.push("body");
@@ -4350,7 +4361,7 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     }
     if (!args.includes("*")) args.push("*");
     const query = bag("query", op.queryParams, inputs.query, (param) => pyType(param.schema, typeAliases, false, pep604));
-    if (query) callArgs.push(query);
+    if (query) callArgs.push(`cast(Any, ${query})`);
     const semanticHeaders = op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER);
     const headers = bag("headers", semanticHeaders, inputs.headers, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (headers) callArgs.push(headers);
@@ -4370,59 +4381,87 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     return { args, callArgs, setup };
   };
 
-  const pyRawApiDefs = [false, true].map((asyncMode) => {
-    const apiClass = asyncMode ? "AsyncRawAPI" : "RawAPI";
-    const clientType = asyncMode ? `Async${className}` : className;
-    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const raw = planFor(resource, op).raw.py;
-      const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
-      const pathNames = sanitize
-        ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-        : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-      const args = [
-        "self",
-        ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-        ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-        `max_retries: ${opt("int")} = None`,
-        `timeout: ${opt("float")} = None`,
-        `idempotency_key: ${opt("str")} = None`,
-        ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
-      ];
-      const names = [
-        ...pathNames,
-        ...(op.body ? ["body"] : []),
-        ...(op.queryParams.length ? ["query"] : []),
-        ...(op.headerParams.length ? ["headers"] : []),
-        ...(op.cookieParams.length ? ["cookies"] : []),
-        "max_retries", "timeout", "idempotency_key",
-        ...(op.stream ? ["last_event_id"] : []),
-      ];
-      const ret = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
-      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ${ret}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        return ${asyncMode ? "await " : ""}self._client.${raw}(${names.join(", ")})`;
-    }));
-    return `class ${apiClass}:
-    """Exact operation-level compatibility surface."""
-    def __init__(self, client: ${clientType}) -> None:
-        self._client = client
+  // A runnable example for a semantic method's docstring: required inputs filled from the spec.
+  const pyExampleCall = (resource: Resource, op: Operation, ns: string, method: string, asyncMode: boolean): string | undefined => {
+    const inputs = planFor(resource, op).semantic.py.inputs;
+    const values: string[] = [];
+    for (const [index, param] of op.pathParams.entries()) {
+      values.push(pyLiteral(seedArg(api, resource, param)));
+      void index;
+    }
+    const body = op.body ? resolveSchema(op.body, api.schemas) : undefined;
+    if (inputs.body?.kind === "fields" && body?.kind === "object") {
+      for (const field of inputs.body.fields) {
+        if (!field.required) continue;
+        const schema = body.properties[field.wire];
+        if (!schema) return undefined;
+        values.push(`${field.name}=${pyLiteral(pyExampleValue(schema, api.schemas))}`);
+      }
+    } else if (inputs.body?.kind === "value" && op.bodyRequired) {
+      return undefined;
+    }
+    for (const [index, param] of op.queryParams.entries()) {
+      if (!param.required) continue;
+      const name = inputs.query[index]?.name ?? param.name;
+      values.push(`${name}=${pyLiteral(pyExampleValue(param.schema, api.schemas))}`);
+    }
+    if (op.headerParams.some((param) => param.required) || op.cookieParams.some((param) => param.required)) return undefined;
+    const receiver = asyncMode ? "await client" : "client";
+    return `${receiver}.${ns}.${method}(${values.join(", ")})`;
+  };
+  const withExample = (doc: string, example: string | undefined, asyncMode: boolean): string => {
+    if (!example) return doc;
+    const constructor = asyncMode ? asyncClassName : className;
+    const lines = [
+      "",
+      "        Example:",
+      `            >>> from ${brand.importName} import ${constructor}`,
+      `            >>> client = ${constructor}()`,
+      `            >>> ${example}`,
+    ];
+    const closing = doc.lastIndexOf('"""');
+    const single = /^\s*"""[^\n]*"""\n$/.test(doc);
+    if (single) {
+      const text = doc.trim().slice(3, -3);
+      return `        """${text}\n${lines.join("\n")}\n        """\n`;
+    }
+    return `${doc.slice(0, closing).replace(/\s+$/, "")}\n${lines.join("\n")}\n        """\n`;
+  };
 
-${members.join("\n\n")}`;
-  });
+  // Per-module blocks: raw operation mixins, semantic resources, raw-response wrappers.
+  const rawMixinNames = new Map<string, { sync: string; async: string }>();
+  {
+    const used = new Set<string>(reg.used);
+    for (const [ns, rows] of pyGroups) {
+      const first = planFor(rows[0]!.resource, rows[0]!.op).semantic.py.resourceClass.replace(/Resource$/, "");
+      const sync = uniqueIdent(`_${first}Operations`, used);
+      const asyncName = uniqueIdent(`_Async${first}Operations`, used);
+      rawMixinNames.set(ns, { sync, async: asyncName });
+    }
+  }
 
-  const pyResourceDefs = pyGroups.flatMap(([_ns, rows]) => [false, true].map((asyncMode) => {
+  const rawMixin = (ns: string, rows: Array<{ resource: Resource; op: Operation }>, asyncMode: boolean): string => {
+    const names = rawMixinNames.get(ns)!;
+    const members: string[] = [];
+    for (const { resource, op } of rows) members.push(emitOp(resource, op, asyncMode));
+    for (const { resource, op } of rows) if (isPageable(op, api.schemas)) members.push(emitPager(resource, op, asyncMode));
+    for (const { resource, op } of rows) if (op.stream) members.push(emitStreamHelpers(resource, op, asyncMode));
+    return pyShadowSafeClass(`class ${asyncMode ? names.async : names.sync}(${asyncMode ? "_AsyncRawBase" : "_SyncRawBase"}):
+    """Operation-level methods for this resource. Reached through \`client.raw\`."""
+
+${members.join("\n\n")}`);
+  };
+
+  const resourceClass = (ns: string, rows: Array<{ resource: Resource; op: Operation }>, asyncMode: boolean): string => {
     const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
-    const resourceClass = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
-    const clientType = asyncMode ? `Async${className}` : className;
+    const cls = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
+    const clientType = asyncMode ? asyncClassName : className;
     const members = rows.map(({ resource, op }) => {
       const planned = planFor(resource, op);
       const alias = aliasName(aliasesMap, resource, op);
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
-      const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      const rawReturn = pyReturnType(op, alias);
       const modelType = model
         ? model.array
           ? `list[${model.itemNullable ? opt(model.name) : model.name}]`
@@ -4447,8 +4486,13 @@ ${members.join("\n\n")}`;
       const body = model
         ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return data\n${modelReturn}`
         : `${setup}        return ${call}`;
+      const doc = withExample(
+        pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs)),
+        op.stream ? undefined : pyExampleCall(resource, op, pyIdent(ns), planned.semantic.py.method, asyncMode),
+        asyncMode,
+      );
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}${body}`;
+${doc}${body}`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
@@ -4470,18 +4514,29 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDo
       const args = list.op.pagination?.location === "body"
         ? (queryArg ? `${bodyArg}, ${queryArg}, *, ${controls}` : `${bodyArg}, *, ${controls}`)
         : `${queryArg ?? `query: ${opt("dict[str, object]")} = None`}, *, ${controls}`;
-      const names = list.op.pagination?.location === "body"
+      const callNames = list.op.pagination?.location === "body"
         ? `body${list.op.queryParams.length ? ", query=query" : ""}, max_retries=max_retries, timeout=timeout`
-        : "query, max_retries=max_retries, timeout=timeout";
+        : `${list.op.pagination || list.op.queryParams.length ? "query, " : ""}max_retries=max_retries, timeout=timeout`;
       const item = pyListItemType(list.op, api, typeAliases, pep604, pyHoist(list.op, alias, "Response"));
+      const iterLine = asyncMode ? `async for item in client.${pyIdent(ns)}.${primary}():` : `for item in client.${pyIdent(ns)}.${primary}():`;
+      const pagerDoc = !queryRequired && !bodyRequired
+        ? `        """Iterate through every item returned by this resource, fetching pages as needed.
+
+        Example:
+            >>> from ${brand.importName} import ${asyncMode ? asyncClassName : className}
+            >>> client = ${asyncMode ? asyncClassName : className}()
+            >>> ${iterLine}
+            ...     print(item)
+        """`
+        : `        """Iterate through every item returned by this resource, fetching pages as needed."""`;
       members.push(`    def ${primary}(self, ${args}) -> ${asyncMode ? `AsyncIterator[${item}]` : `Iterator[${item}]`}:
-        """Iterate through every item returned by this resource."""
-        return self._client.${rawPrimary}(${names})`);
+${pagerDoc}
+        return self._client.raw._${rawPrimary}(${callNames})`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
         members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, ${args}) -> list[${item}]:
         """Collect every item from the generated paginator."""
-        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(${names})`);
+        return ${asyncMode ? "await " : ""}self._client.raw._${rawDeprecated}(${callNames})`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
@@ -4493,85 +4548,36 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDo
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       members.push(`    def stream(${contract.args.join(", ")}) -> ${asyncMode ? "_AsyncSseStream" : "_SseStream"}:
         """Open the Server-Sent Events stream for this resource."""
-${setup}        return self._client.${helper.stream}(${contract.callArgs.join(", ")})`);
+${setup}        return self._client.raw._${helper.stream}(${contract.callArgs.join(", ")})`);
       members.push(`    def iterate(${contract.args.join(", ")}) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
         """Iterate decoded events for this resource."""
-${setup}        return self._client.${helper.iterate}(${contract.callArgs.join(", ")})`);
+${setup}        return self._client.raw._${helper.iterate}(${contract.callArgs.join(", ")})`);
     }
-    return `class ${resourceClass}:
-    """Typed operations for this API resource."""
+    return pyShadowSafeClass(`class ${cls}:
+    """Typed operations for this API resource. Reached as \`client.${pyIdent(ns)}\`."""
 
     def __init__(self, client: ${clientType}) -> None:
         self._client = client
 
-${members.join("\n\n")}`;
-  }));
+${members.join("\n\n")}`);
+  };
 
-  const pyWithRawApiDefs = [false, true].map((asyncMode) => {
-    const apiClass = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
-    const wrappedType = asyncMode ? "AsyncRawAPI" : "RawAPI";
-    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const raw = planFor(resource, op).raw.py;
-      const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
-      const pathNames = sanitize
-        ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-        : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-      const args = [
-        "self",
-        ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-        ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-        `max_retries: ${opt("int")} = None`,
-        `timeout: ${opt("float")} = None`,
-        `idempotency_key: ${opt("str")} = None`,
-        ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
-      ];
-      const names = [
-        ...pathNames,
-        ...(op.body ? ["body"] : []),
-        ...(op.queryParams.length ? ["query"] : []),
-        ...(op.headerParams.length ? ["headers"] : []),
-        ...(op.cookieParams.length ? ["cookies"] : []),
-        "max_retries", "timeout", "idempotency_key",
-        ...(op.stream ? ["last_event_id"] : []),
-      ];
-      const resultType = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
-      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        token = _CAPTURED_RESPONSE.set(None)
-        try:
-            data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${names.join(", ")})
-            return _captured_with_data(data)
-        finally:
-            _CAPTURED_RESPONSE.reset(token)`;
-    }));
-    return `class ${apiClass}:
-    """Operation-level results paired with their underlying HTTP response."""
-
-    def __init__(self, wrapped: ${wrappedType}) -> None:
-        self._wrapped = wrapped
-
-${members.join("\n\n")}`;
-  });
-
-  const pyWithRawResourceDefs = pyGroups.flatMap(([_ns, rows]) => [false, true].map((asyncMode) => {
+  const withRawResourceClass = (_ns: string, rows: Array<{ resource: Resource; op: Operation }>, asyncMode: boolean): string => {
     const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
-    const resourceClass = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
-    const wrapperClass = `_WithRaw${resourceClass}`;
+    const cls = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
+    const wrapperClass = `_WithRaw${cls}`;
     const members = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const planned = planFor(resource, op);
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
-      const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      const rawReturn = pyReturnType(op, alias);
       const modelType = model
         ? model.array
           ? `list[${model.itemNullable ? opt(model.name) : model.name}]`
           : model.name
         : undefined;
-      const resultType = model && modelType ? (model.nullable ? opt(modelType) : modelType) : rawReturn;
+      const resultType = model && modelType ? pyUnion([rawReturn, model.nullable ? opt(modelType) : modelType], pep604) : rawReturn;
       const publicNames = contract.args.slice(1).filter((arg) => arg !== "*").map((arg) => (arg.split(":", 1)[0] ?? "").trim());
       const positional = publicNames.slice(0, op.pathParams.length);
       const keyword = publicNames.slice(op.pathParams.length).map((name) => `${name}=${name}`);
@@ -4583,48 +4589,199 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDo
         finally:
             _CAPTURED_RESPONSE.reset(token)`;
     });
-    return `class ${wrapperClass}:
+    // Mixed resource naming that already emitted a model union also needs a shadow-safe List.
+    return pyShadowSafeClass(`class ${wrapperClass}:
     """Operation results paired with their underlying HTTP response."""
 
-    def __init__(self, wrapped: ${resourceClass}) -> None:
+    def __init__(self, wrapped: ${cls}) -> None:
         self._wrapped = wrapped
 
-${members.join("\n\n")}`;
-  }));
+${members.join("\n\n")}`);
+  };
 
-  const pyWithRawContainer = (asyncMode: boolean) => {
+  const withRawRawApi = (asyncMode: boolean): string => {
+    const apiClass = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
+    const wrappedType = asyncMode ? "AsyncRawAPI" : "RawAPI";
+    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
+      const alias = aliasName(aliasesMap, resource, op);
+      const raw = planFor(resource, op).raw.py;
+      const pathNames = pathNamesFor(op);
+      const args = rawArgs(op, alias, pathNames);
+      const callNames = rawNames(op, pathNames);
+      const resultType = pyReturnType(op, alias);
+      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        token = _CAPTURED_RESPONSE.set(None)
+        try:
+            data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${callNames.join(", ")})
+            return _captured_with_data(data)
+        finally:
+            _CAPTURED_RESPONSE.reset(token)`;
+    }));
+    return pyShadowSafeClass(`class ${apiClass}:
+    """Operation-level results paired with their underlying HTTP response."""
+
+    def __init__(self, wrapped: ${wrappedType}) -> None:
+        self._wrapped = wrapped
+${members.length ? `\n${members.join("\n\n")}` : ""}`);
+  };
+
+  const rawApi = (asyncMode: boolean): string => {
+    const mixins = pyGroups.map(([ns]) => (asyncMode ? rawMixinNames.get(ns)!.async : rawMixinNames.get(ns)!.sync));
+    const base = mixins.length ? mixins.join(", ") : asyncMode ? "_AsyncRawBase" : "_SyncRawBase";
+    return `class ${asyncMode ? "AsyncRawAPI" : "RawAPI"}(${base}):
+    """Exact operation-level compatibility surface: one method per operation, wire-shaped arguments.
+
+    Prefer the resource methods (\`client.<resource>.<verb>\`). This surface exists for
+    callers that need the spec's own operation names.
+    """`;
+  };
+
+  const withRawContainer = (asyncMode: boolean): string => {
     const cls = asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse";
-    const clientType = asyncMode ? `Async${className}` : className;
+    const clientType = asyncMode ? asyncClassName : className;
     const rawWrapper = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
     const aliases = pyGroups.map(([ns, rows]) => {
       const planned = planFor(rows[0]!.resource, rows[0]!.op);
-      const resourceClass = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
-      return `        self.${pyIdent(ns)}: _WithRaw${resourceClass} = _WithRaw${resourceClass}(client.${pyIdent(ns)})`;
+      const resourceCls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
+      return `        self.${pyIdent(ns)}: _WithRaw${resourceCls} = _WithRaw${resourceCls}(client.${pyIdent(ns)})`;
     });
     return `class ${cls}:
-    """Raw-response accessors for one generated client."""
+    """Raw-response accessors: every method returns ApiResponse(data, response, request_id)."""
 
     def __init__(self, client: ${clientType}) -> None:
         self.raw: ${rawWrapper} = ${rawWrapper}(client.raw)
 ${aliases.join("\n")}`;
   };
 
-  const pyAliases = (asyncMode: boolean) => pyGroups.map(([ns, rows]) => {
+  const resourceAttributes = (asyncMode: boolean) => pyGroups.map(([ns, rows]) => {
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
     const cls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
-    const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasName(aliasesMap, resource, op)}=self.${planFor(resource, op).raw.py}`);
+    const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasName(aliasesMap, resource, op)}=self.raw.${planFor(resource, op).raw.py}`);
     return `        self.${pyIdent(ns)}: ${cls} = ${cls}(self)\n${compatibility.join("\n")}`;
   });
 
+  const clientExample = (() => {
+    for (const [ns, rows] of pyGroups) {
+      for (const { resource, op } of rows) {
+        if (op.method !== "get" || op.stream) continue;
+        const call = pyExampleCall(resource, op, pyIdent(ns), planFor(resource, op).semantic.py.method, false);
+        if (call) return call;
+      }
+    }
+    return undefined;
+  })();
+
+  const clientClass = (asyncMode: boolean): string => {
+    const cls = asyncMode ? asyncClassName : className;
+    const base = asyncMode ? "AsyncAPIClient" : "SyncAPIClient";
+    const authType = asyncMode ? "AsyncAuthConfig" : "AuthConfig";
+    const httpType = asyncMode ? "httpx.AsyncClient" : "httpx.Client";
+    const backoffType = asyncMode ? "AsyncBackoff" : "Backoff";
+    const sleepType = asyncMode ? "AsyncSleep" : "Sleep";
+    const example = clientExample
+      ? `
+
+    Example:
+        >>> from ${brand.importName} import ${cls}
+        >>> ${asyncMode ? "async with" : "with"} ${cls}() as client:
+        ...     ${asyncMode ? clientExample.replace(/^client/, "await client") : clientExample}`
+      : "";
+    return `class ${cls}(${base}):
+    """${asyncMode ? "Asynchronous" : "Synchronous"} client for ${escapePyDoc(api.name)}.
+
+    Credentials come from \`token\` (or \`api_key\`), else the ${brand.tokenEnv} environment
+    variable. The base URL comes from \`base_url\`, else ${brand.baseUrlEnv}, else
+    ${escapePyDoc(api.baseUrl || "the URL in the spec")}. Retries, timeouts and redirects apply to every call.${example}
+    """
+
+    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: Union[float, httpx.Timeout, None] = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt(authType)} = None, http_client: ${opt(httpType)} = None, backoff: ${opt(backoffType)} = None, sleep: ${opt(sleepType)} = None, max_elapsed_time: ${opt("float")} = None, *, api_key: ${opt("str")} = None) -> None:
+        if api_key is not None and token is not None and api_key != token:
+            raise TypeError("pass token or api_key, not both")
+        super().__init__(base_url=base_url, token=token if token is not None else api_key, max_retries=max_retries, timeout=timeout, validate=validate, strict_response_validation=strict_response_validation, headers=headers, max_elapsed_time=max_elapsed_time, auth=auth, http_client=http_client, backoff=backoff, sleep=sleep)
+        self.raw: ${asyncMode ? "AsyncRawAPI" : "RawAPI"} = ${asyncMode ? "AsyncRawAPI" : "RawAPI"}(self)
+${resourceAttributes(asyncMode).join("\n")}
+        self.with_raw_response: ${asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse"} = ${asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse"}(self)
+
+    if not TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any:
+            # Operation-level methods moved to client.raw. Old direct calls keep working
+            # at runtime; type checkers see only the documented surface.
+            raw = self.__dict__.get("raw")
+            if raw is not None and not name.startswith("_"):
+                for candidate in (name, "_" + name):
+                    try:
+                        return getattr(raw, candidate)
+                    except AttributeError:
+                        pass
+            raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")`;
+  };
+
+  const ctx: PyRuntimeContext = {
+    opt,
+    stream,
+    authSchemes: compiledAuthSchemes as Record<string, unknown>,
+    legacyAuthScheme,
+    sensitiveHeaders: credentialNames(api).headers,
+    sensitiveQuery: credentialNames(api).query,
+    cursorKeys: CURSOR_KEYS,
+    nestedCursorKeys: NESTED_CURSOR_KEYS,
+    cursorEnvelopes: CURSOR_ENVELOPES,
+    looseRowKeys: LOOSE_ROW_KEYS,
+    envelopeSkip: [...ENVELOPE_SKIP],
+    idempotencyHeader: IDEMPOTENCY_HEADER,
+    safeMethods: SAFE_METHODS,
+    ...(pyGqlOps.length ? { graphqlDocuments: Object.fromEntries(pyGqlOps.map((op) => [op.id, op.graphql?.document ?? ""])) } : {}),
+    brand,
+  };
+
+  // Resource blocks are emitted before the types block is read: emission registers hoisted shapes.
+  const resourceBlocks: PyBlock[] = pyGroups.flatMap(([ns, rows]) => {
+    const module = `resources/${moduleNames.get(ns)}`;
+    return [
+      { module, code: rawMixin(ns, rows, false) },
+      { module, code: rawMixin(ns, rows, true) },
+      { module, code: resourceClass(ns, rows, false) },
+      { module, code: resourceClass(ns, rows, true) },
+      { module, code: withRawResourceClass(ns, rows, false) },
+      { module, code: withRawResourceClass(ns, rows, true) },
+    ];
+  });
+  const rawBlocks: PyBlock[] = [
+    { module: "_raw", code: rawApi(false) },
+    { module: "_raw", code: rawApi(true) },
+    { module: "_raw", code: withRawRawApi(false) },
+    { module: "_raw", code: withRawRawApi(true) },
+  ];
+  const clientBlocks: PyBlock[] = [
+    { module: "_client", code: withRawContainer(false) },
+    { module: "_client", code: withRawContainer(true) },
+    { module: "_client", code: clientClass(false) },
+    { module: "_client", code: clientClass(true) },
+  ];
   // Hoisted shapes come after the component types. Nothing here is order sensitive: a
   // class body annotation is a string, and the functional form quotes what it names.
   const hoisted = [...reg.types.values()];
-  const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}${pyModelDefs.length ? `${pyModelDefs.join("\n\n")}\n\n` : ""}`;
+  const typeBlocks = [schemaTypes.trim(), ...hoisted, ...pyModelDefs].filter(Boolean);
+  const validationSource = pyValidationTables ? pyValidationSource(pyValidationTables).trim() : "";
+  const blocks: PyBlock[] = [
+    { module: "_version", code: versionModule(brand) },
+    { module: "_constants", code: constantsModule(ctx) },
+    { module: "_types", code: typesModule(ctx) },
+    { module: "_utils", code: utilsModule(ctx) },
+    { module: "_exceptions", code: exceptionsModule(ctx) },
+    ...(validationSource ? [{ module: "_validation", code: validationSource }] : []),
+    { module: "_streaming", code: streamingModule(ctx) },
+    ...typeBlocks.map((code) => ({ module: "types/__init__", code })),
+    { module: "_base_client", code: baseClientModule(ctx) },
+    ...resourceBlocks,
+    ...rawBlocks,
+    ...clientBlocks,
+  ];
+
   const resourceTypes = pyGroups.flatMap(([_ns, rows]) => {
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
     return [planned.semantic.py.resourceClass, planned.semantic.py.asyncResourceClass];
   });
-  const asyncClassName = `Async${className}`;
   const publicNames = [...new Set([
     "NOT_GIVEN", "JsonNull", "JSON_NULL", "BearerAuth", "ApiKeyAuth", "BasicAuth", "ApiResponse",
     "AuthCredential", "AuthProvider", "AsyncAuthProvider", "AuthConfig", "AsyncAuthConfig", "RetryContext",
@@ -4632,1406 +4789,77 @@ ${aliases.join("\n")}`;
     ...typeAliases.values(), ...reg.types.keys(), ...[...responseModels.values()].map((model) => model.name),
     ...(pyValidationTables ? ["ValidationError"] : []),
     "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError", "BadRequestError",
-    "UnprocessableEntityError", "TimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
+    "UnprocessableEntityError", "ApiTimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
     "ResponseDecodeError", "InternalServerError", "NotFoundError", "ConflictError", "GraphqlError",
     "RawAPI", "AsyncRawAPI", className, asyncClassName, ...resourceTypes,
   ])].sort();
-  const extras = ["Any", "AsyncIterator", "Awaitable", "Callable", "Generic", "Iterator", "Mapping", "TypeVar", "Union"];
-  if (!pep604) extras.push("Optional");
-  if (types.includes("Literal[")) extras.push("Literal");
-  const typing = types.includes("TypedDict")
-    ? `from typing import ${extras.join(", ")}
-
-from typing_extensions import NotRequired, TypedDict`
-    : `from typing import ${extras.join(", ")}
-
-from typing_extensions import TypedDict`;
-  return `from __future__ import annotations
-
-# This package ships a sync client and an async client. Sync is the default import.
-import asyncio
-import base64
-import inspect
-import json
-import math
-import os
-import random
-import secrets
-import socket
-import time
-from contextvars import ContextVar
-from email.utils import parsedate_to_datetime
-from typing import NamedTuple
-from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
-import httpx
-${typing}
-from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field, ValidationError as _PydanticValidationError, field_validator as _field_validator
-
-__doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
-__all__ = ${JSON.stringify(publicNames, null, 4)}
-
-class _NotGiven:
-    """Sentinel type for an omitted optional request value."""
-
-    __slots__ = ()
-
-
-NOT_GIVEN = _NotGiven()
-
-class JsonNull:
-    """Explicit JSON null request body. Distinct from an omitted body."""
-    __slots__ = ()
-
-
-JSON_NULL = JsonNull()
-
-
-class BearerAuth(NamedTuple):
-    """Bearer credential supplied to a declared authentication scheme."""
-
-    token: str
-    kind: str = "bearer"
-
-
-class ApiKeyAuth(NamedTuple):
-    """API key credential supplied to a declared authentication scheme."""
-
-    value: str
-    kind: str = "apiKey"
-
-
-class BasicAuth(NamedTuple):
-    """Basic authentication credential."""
-
-    username: str
-    password: str = ""
-    kind: str = "basic"
-
-
-_ResponseT = TypeVar("_ResponseT")
-
-
-class ApiResponse(tuple[_ResponseT, httpx.Response, ${opt("str")}], Generic[_ResponseT]):
-    """Call-scoped result. The default SDK methods continue to return data directly."""
-    __slots__ = ()
-
-    def __new__(cls, data: _ResponseT, response: httpx.Response, request_id: ${opt("str")} = None) -> ApiResponse[_ResponseT]:
-        return tuple.__new__(cls, (data, response, request_id))
-
-    @property
-    def data(self) -> _ResponseT:
-        return self[0]
-
-    @property
-    def response(self) -> httpx.Response:
-        return self[1]
-
-    @property
-    def request_id(self) -> ${opt("str")}:
-        return self[2]
-
-
-AuthCredential = Union[BearerAuth, ApiKeyAuth, BasicAuth]
-AuthProvider = Union[AuthCredential, Callable[[], AuthCredential]]
-AsyncAuthProvider = Union[AuthCredential, Callable[[], Union[AuthCredential, Awaitable[AuthCredential]]]]
-AuthConfig = Union[AuthProvider, Mapping[str, AuthProvider]]
-AsyncAuthConfig = Union[AsyncAuthProvider, Mapping[str, AsyncAuthProvider]]
-
-
-class RetryContext(TypedDict, total=False):
-    """Inputs supplied to a caller-provided retry backoff function."""
-
-    attempt: int
-    response: httpx.Response
-    error: object
-    retry_after: float
-
-
-Backoff = Callable[[RetryContext], float]
-AsyncBackoff = Callable[[RetryContext], Union[float, Awaitable[float]]]
-Sleep = Callable[[float], None]
-AsyncSleep = Callable[[float], Union[None, Awaitable[None]]]
-
-
-_CAPTURED_RESPONSE: ContextVar[${opt("ApiResponse[Any]")}] = ContextVar("lockstep_captured_response", default=None)
-_AUTH_SCHEMES = ${JSON.stringify(compiledAuthSchemes, null, 2)}
-_LEGACY_AUTH_SCHEME = ${JSON.stringify(legacyAuthScheme)}
-
-def _path_seg(value: object) -> str:
-    return _urlquote(str(value), safe="-_.!~*'()")
-
-
-_SENSITIVE_HEADER_NAMES = set(${JSON.stringify(credentialNames(api).headers)})
-_SENSITIVE_QUERY_NAMES = set(${JSON.stringify(credentialNames(api).query)})
-
-
-def _credential_like(name: object) -> bool:
-    compact = str(name).lower().replace("-", "").replace("_", "")
-    return compact == "password" or compact == "privatekey" or compact.endswith("secret") or compact.endswith("key") or "token" in compact or "credential" in compact or compact.endswith("signature")
-
-
-def _body_credential_like(name: object) -> bool:
-    compact = str(name).lower().replace("-", "").replace("_", "")
-    return _credential_like(name) or compact == "password" or compact.endswith("secret") or compact == "privatekey"
-
-
-def _redact_headers(headers: object) -> dict[str, str]:
-    items = headers.items() if hasattr(headers, "items") else []
-    return {
-        str(key): "[REDACTED]" if str(key).lower() in _SENSITIVE_HEADER_NAMES or _credential_like(key) else str(value)
-        for key, value in items
-    }
-
-
-def _redact_url(url: str, path_template: str = "") -> str:
-    parsed = urlsplit(url)
-    path = parsed.path
-    if path_template:
-        actual = path.split("/")
-        template = path_template.split("/")
-        start = len(actual) - len(template)
-        for index, segment in enumerate(template):
-            if segment.startswith("{") and segment.endswith("}") and _credential_like(segment[1:-1]):
-                actual_index = start + index
-                if actual_index >= 0:
-                    actual[actual_index] = "%5BREDACTED%5D"
-        path = "/".join(actual)
-    query = [
-        (key, "[REDACTED]" if key.lower() in _SENSITIVE_QUERY_NAMES or _credential_like(key) else value)
-        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-    ]
-    return urlunsplit((parsed.scheme, parsed.netloc, path, urlencode(query, doseq=True), parsed.fragment))
-
-
-${types}class Upload:
-    """A binary multipart part with explicit wire metadata."""
-    def __init__(self, data: bytes, filename: str, content_type: str = "application/octet-stream") -> None:
-        self.data: bytes = bytes(data)
-        self.filename: str = filename
-        self.content_type: str = content_type
-
-
-def _redact_body(value: object, seen=None) -> object:
-    if isinstance(value, (Upload, bytes, bytearray, memoryview)):
-        if isinstance(value, Upload):
-            return {"data": "[BINARY]", "filename": value.filename, "content_type": value.content_type}
-        return "[BINARY]"
-    if not isinstance(value, (dict, list, tuple)):
-        return value
-    seen = set() if seen is None else seen
-    marker = id(value)
-    if marker in seen:
-        return "[CIRCULAR]"
-    seen.add(marker)
-    if isinstance(value, dict):
-        return {
-            key: "[REDACTED]" if _body_credential_like(key) else _redact_body(item, seen)
-            for key, item in value.items()
-        }
-    return [_redact_body(item, seen) for item in value]
-
-
-def _form_pairs(body):
-    """Flatten a form/multipart body to wire pairs (style=form, explode=true), mirroring the TS client."""
-    out = []
-
-    def walk(prefix, value):
-        if value is None:
-            return
-        if isinstance(value, (list, tuple)):
-            for item in value:
-                walk(prefix, item)
-        elif isinstance(value, dict):
-            for key, inner in value.items():
-                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
-        else:
-            out.append((prefix, str(value)))
-
-    if isinstance(body, dict):
-        for key, value in body.items():
-            walk(str(key), value)
-    return out
-
-
-def _multipart_pairs(body):
-    """Flatten multipart values while preserving Upload and raw byte values."""
-    out = []
-
-    def walk(prefix, value):
-        if value is None:
-            return
-        if isinstance(value, (Upload, bytes, bytearray, memoryview)):
-            out.append((prefix, value))
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                walk(prefix, item)
-        elif isinstance(value, dict):
-            for key, inner in value.items():
-                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
-        else:
-            out.append((prefix, str(value)))
-
-    if isinstance(body, dict):
-        for key, value in body.items():
-            walk(str(key), value)
-    return out
-
-
-def _multipart_boundary(pairs):
-    """Choose a runtime boundary that cannot occur in any part payload."""
-    payloads = []
-    for _, value in pairs:
-        if isinstance(value, Upload):
-            payloads.append(value.data)
-        elif isinstance(value, (bytes, bytearray, memoryview)):
-            payloads.append(bytes(value))
-        else:
-            payloads.append(str(value).encode())
-    while True:
-        boundary = "----lockstep-" + secrets.token_hex(16)
-        marker = boundary.encode()
-        if all(marker not in payload for payload in payloads):
-            return boundary
-
-
-def _safe_multipart_metadata(value, label):
-    text = str(value)
-    if "\\r" in text or "\\n" in text:
-        raise ValueError(f"multipart {label} must not contain CR or LF")
-    return text.replace('"', "%22")
-
-
-${stream
-    ? `def _sse_value(payload: str) -> object:
-    try:
-        return json.loads(payload)
-    except Exception:
-        return payload
-
-
-def _sse_frames(lines, on_id):
-    data = []
-    event_id = None
-    for raw in lines:
-        line = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
-        line = line.rstrip("\\r\\n")
-        if line == "":
-            payload = "\\n".join(data)
-            data = []
-            if payload and payload != "[DONE]":
-                # Committed at dispatch, as EventSource does, so a resume asks for what comes after.
-                if event_id is not None:
-                    on_id(event_id)
-                yield _sse_value(payload)
-            event_id = None
-        elif line.startswith("data:"):
-            value = line[5:]
-            data.append(value[1:] if value.startswith(" ") else value)
-        elif line.startswith("id:"):
-            event_id = line[3:].strip()
-    payload = "\\n".join(data)
-    if payload and payload != "[DONE]":
-        if event_id is not None:
-            on_id(event_id)
-        yield _sse_value(payload)
-
-
-async def _asse_frames(lines, on_id):
-    data = []
-    event_id = None
-    async for raw in lines:
-        line = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
-        line = line.rstrip("\\r\\n")
-        if line == "":
-            payload = "\\n".join(data)
-            data = []
-            if payload and payload != "[DONE]":
-                if event_id is not None:
-                    on_id(event_id)
-                yield _sse_value(payload)
-            event_id = None
-        elif line.startswith("data:"):
-            value = line[5:]
-            data.append(value[1:] if value.startswith(" ") else value)
-        elif line.startswith("id:"):
-            event_id = line[3:].strip()
-    payload = "\\n".join(data)
-    if payload and payload != "[DONE]":
-        if event_id is not None:
-            on_id(event_id)
-        yield _sse_value(payload)
-
-
-def _parse_sse(text: str) -> list[object]:
-    return list(_sse_frames(text.splitlines(), lambda _event_id: None))
-
-
-
-class _SseStream:
-    def __init__(self, open_response, on_id) -> None:
-        self._open_response = open_response
-        self._on_id = on_id
-        self._response = None
-        self._events = None
-        self.last_event_id = None
-
-    def _record_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-        self._on_id(event_id)
-
-    def __enter__(self):
-        self._response = self._open_response()
-        self._events = _sse_frames(self._response.iter_lines(), self._record_id)
-        return self
-
-    def __iter__(self):
-        if self._events is None:
-            raise RuntimeError("use stream inside with")
-        return self
-
-    def __next__(self):
-        if self._events is None:
-            raise RuntimeError("use stream inside with")
-        try:
-            return next(self._events)
-        except httpx.TimeoutException as cause:
-            self.close()
-            raise TimeoutError(cause) from cause
-        except httpx.TransportError as cause:
-            self.close()
-            raise ApiConnectionError(cause) from cause
-
-    def close(self) -> None:
-        response, self._response = self._response, None
-        self._events = None
-        if response is not None:
-            response.close()
-
-    def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
-
-
-class _AsyncSseStream:
-    def __init__(self, open_response, on_id) -> None:
-        self._open_response = open_response
-        self._on_id = on_id
-        self._response = None
-        self._events = None
-        self.last_event_id = None
-
-    def _record_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-        self._on_id(event_id)
-
-    async def __aenter__(self):
-        response = await self._open_response()
-        self._response = response
-        self._events = _asse_frames(response.aiter_lines(), self._record_id)
-        return self
-
-    def __aiter__(self):
-        return self
-
-    async def __anext__(self):
-        if self._events is None:
-            raise RuntimeError("use stream inside async with")
-        try:
-            return await self._events.__anext__()
-        except asyncio.CancelledError:
-            await self.aclose()
-            raise
-        except httpx.TimeoutException as cause:
-            await self.aclose()
-            raise TimeoutError(cause) from cause
-        except httpx.TransportError as cause:
-            await self.aclose()
-            raise ApiConnectionError(cause) from cause
-
-    async def aclose(self) -> None:
-        events, self._events = self._events, None
-        response, self._response = self._response, None
-        if events is not None:
-            await events.aclose()
-        if response is not None:
-            await response.aclose()
-
-    async def __aexit__(self, exc_type, exc, traceback) -> None:
-        await self.aclose()
-
-
-`
-    : ""}_BuiltinTimeoutError = TimeoutError
-
-
-${pyGqlDocs}def _error_code(body: object) -> ${opt("str")}:
-    if not isinstance(body, dict):
-        return None
-    nested = body.get("error") if isinstance(body.get("error"), dict) else body
-    value = nested.get("code") if isinstance(nested, dict) else None
-    return value if isinstance(value, str) else None
-
-
-def _error_param(body: object) -> ${opt("str")}:
-    if not isinstance(body, dict):
-        return None
-    nested = body.get("error") if isinstance(body.get("error"), dict) else body
-    value = nested.get("param") if isinstance(nested, dict) else None
-    return value if isinstance(value, str) else None
-
-
-def _retry_after_ms(headers: object) -> ${opt("float")}:
-    get = getattr(headers, "get", None)
-    if not callable(get):
-        return None
-    raw_ms = get("Retry-After-Ms")
-    if raw_ms is None:
-        raw_ms = get("retry-after-ms")
-    if raw_ms is not None:
-        try:
-            value = float(raw_ms)
-            if math.isfinite(value) and value >= 0:
-                return value
-        except (TypeError, ValueError):
-            pass
-    raw = get("Retry-After")
-    if raw is None:
-        raw = get("retry-after")
-    if raw is None:
-        return None
-    try:
-        seconds = float(raw)
-        return seconds * 1000.0 if math.isfinite(seconds) and seconds >= 0 else None
-    except (TypeError, ValueError):
-        try:
-            return max(0.0, (parsedate_to_datetime(str(raw)).timestamp() - time.time()) * 1000.0)
-        except (TypeError, ValueError, OverflowError):
-            return None
-
-
-${pyValidationHelper}class ApiError(RuntimeError):
-    """Base error raised for an API or transport failure."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None, cause: object = None) -> None:
-        self.status: int = status
-        self.body: object = _redact_body(body)
-        self.request_id: ${opt("str")} = request_id
-        self.headers: dict[str, str] = _redact_headers(headers or {})
-        self.code: ${opt("str")} = code if code is not None else _error_code(body)
-        self.type: ${opt("str")} = type
-        self.__cause__: ${opt("BaseException")}
-        if cause is not None:
-            self.__cause__ = cause if isinstance(cause, BaseException) else RuntimeError(str(cause))
-        super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
-
-
-class AuthenticationError(ApiError):
-    """The server rejected the supplied authentication."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "authentication_error")
-
-
-class ForbiddenError(ApiError):
-    """The authenticated caller lacks permission."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "permission_error")
-
-
-class RateLimitError(ApiError):
-    """The server rate limited the request."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, retry_after: ${opt("float")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "rate_limit_error")
-        self.retry_after: ${opt("float")} = retry_after if retry_after is not None else _retry_after_ms(headers or {})
-
-
-class BadRequestError(ApiError):
-    """The server rejected the request as invalid."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "invalid_request")
-        self.param: ${opt("str")} = _error_param(body)
-
-
-class UnprocessableEntityError(BadRequestError):
-    """The request was well formed but could not be processed."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers)
-        self.type: ${opt("str")} = "unprocessable_entity"
-
-
-class TimeoutError(ApiError):
-    """The request exceeded its configured timeout."""
-
-    def __init__(self, cause: object = None) -> None:
-        super().__init__(0, {"error": "timeout"}, None, None, None, "timeout", cause)
-        self.aborted: bool = False
-
-
-class RequestAbortedError(ApiError):
-    """The caller cancelled or aborted the request."""
-
-    def __init__(self, cause: object = None) -> None:
-        super().__init__(0, {"error": "request aborted"}, None, None, None, "request_aborted", cause)
-        self.aborted: bool = True
-
-
-class ApiConnectionError(ApiError):
-    """The transport could not complete the request."""
-
-    def __init__(self, cause: object = None) -> None:
-        super().__init__(0, {"error": "connection failed"}, None, None, None, "connection_error", cause)
-
-
-class AuthProviderError(ApiError):
-    """A caller-provided authentication provider failed."""
-
-    def __init__(self, message: str, cause: object = None) -> None:
-        super().__init__(0, {"error": message}, None, None, None, "auth_provider_error", cause)
-
-
-class ResponseDecodeError(ApiError):
-    """A successful response could not be decoded as declared."""
-
-    def __init__(self, status: int, headers: object, request_id: ${opt("str")} = None, cause: object = None) -> None:
-        super().__init__(status, {"error": "invalid response body"}, request_id, dict(headers.items()) if hasattr(headers, "items") else {}, None, "response_decode_error", cause)
-
-
-class InternalServerError(ApiError):
-    """The server returned an internal failure."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "server_error")
-
-
-class NotFoundError(ApiError):
-    """The requested resource was not found."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "not_found")
-
-
-class ConflictError(ApiError):
-    """The request conflicted with current server state."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "conflict")
-
-
-class GraphqlError(ApiError):
-    """A GraphQL response carried errors or omitted the selected field."""
-
-    def __init__(self, status: int, errors: object = None, partial_data: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, {"errors": errors}, request_id, headers, None, "graphql_error")
-        self.errors: object = _redact_body(errors)
-        self.partial_data: object = _redact_body(partial_data)
-
-
-def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
-    """A GraphQL error or missing selected field fails and preserves partial data."""
-    data = payload.get("data") if isinstance(payload, dict) else None
-    errors = payload.get("errors") if isinstance(payload, dict) else None
-    status = int(last_response.get("status", 200)) if isinstance(last_response, dict) else 200
-    request_id = last_response.get("request_id") if isinstance(last_response, dict) else None
-    headers = last_response.get("headers", {}) if isinstance(last_response, dict) else {}
-    if errors:
-        if isinstance(last_response, dict):
-            last_response["graphql_errors"] = _redact_body(errors)
-        raise GraphqlError(status, errors, data, request_id, headers)
-    if not isinstance(data, dict) or field not in data:
-        raise GraphqlError(status, [{"message": f'GraphQL response carried neither data for "{field}" nor an error'}], data, request_id, headers)
-    return data[field]
-
-
-def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
-    hdrs = dict(headers.items()) if headers is not None and hasattr(headers, "items") else {}
-    if status == 401:
-        return AuthenticationError(status, body, request_id, hdrs)
-    if status == 403:
-        return ForbiddenError(status, body, request_id, hdrs)
-    if status == 429:
-        return RateLimitError(status, body, request_id, hdrs)
-    if status == 400:
-        return BadRequestError(status, body, request_id, hdrs)
-    if status == 422:
-        return UnprocessableEntityError(status, body, request_id, hdrs)
-    if status == 404:
-        return NotFoundError(status, body, request_id, hdrs)
-    if status == 409:
-        return ConflictError(status, body, request_id, hdrs)
-    if status >= 500:
-        return InternalServerError(status, body, request_id, hdrs)
-    return ApiError(status, body, request_id, hdrs)
-
-
-def _cursor_value(holder: dict, keys: list) -> object:
-    for key in keys:
-        value = holder.get(key)
-        if isinstance(value, str) and value:
-            return value
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return value
-    return None
-
-
-def _loose_cursor(page: dict) -> object:
-    """Read the next cursor from the one shared list of names and envelopes."""
-    top = _cursor_value(page, ${JSON.stringify(CURSOR_KEYS)})
-    if top is not None:
-        return top
-    # A nested next is a cursor. A top-level next is usually a link.
-    for envelope in ${JSON.stringify(CURSOR_ENVELOPES)}:
-        holder = page if not envelope else page.get(envelope)
-        if not isinstance(holder, dict):
-            continue
-        block = holder.get("pagination")
-        if not isinstance(block, dict):
-            continue
-        nested = _cursor_value(block, ${JSON.stringify(NESTED_CURSOR_KEYS)})
-        if nested is not None:
-            return nested
-    return None
-
-
-def _wire_origin(parts) -> tuple:
-    """URL.origin, which the TypeScript pager compares: host casing and a default port carry no meaning."""
-    default = {"http": 80, "https": 443}.get(parts.scheme.lower())
-    return (parts.scheme.lower(), (parts.hostname or "").lower(), parts.port or default)
-
-
-def _continuation_query(next_value: object, base_url: str, path: str, current_query: dict) -> object:
-    if not isinstance(next_value, str) or not next_value:
-        return None
-    lower = next_value.lower()
-    if not (lower.startswith("http://") or lower.startswith("https://") or next_value.startswith(("/", "?", "./", "../")) or "?" in next_value or "/" in next_value):
-        return None
-    root = base_url[:-1] if base_url.endswith("/") else base_url
-    expected_url = root + (path if path.startswith("/") else "/" + path)
-    current_url = expected_url + (("?" + urlencode(current_query, doseq=True)) if current_query else "")
-    expected = urlsplit(expected_url)
-    linked = urlsplit(urljoin(current_url, next_value))
-    if (_wire_origin(linked), linked.path) != (_wire_origin(expected), expected.path):
-        return None
-    out = {}
-    for key, value in parse_qsl(linked.query, keep_blank_values=True):
-        if key not in out:
-            out[key] = value
-        elif isinstance(out[key], list):
-            out[key].append(value)
-        else:
-            out[key] = [out[key], value]
-    return out
-
-
-def _loose_rows(page: object, strict: bool = False) -> list:
-    """Rows for an undeclared itemsPath: the same keys the harness reads."""
-    if isinstance(page, list):
-        return page
-    if not isinstance(page, dict):
-        return []
-    for key in ${JSON.stringify(LOOSE_ROW_KEYS)}:
-        rows = page.get(key)
-        if isinstance(rows, list):
-            return rows
-    # One array-valued field outside the error/meta envelope keys is unambiguously the rows.
-    skip = ${JSON.stringify([...ENVELOPE_SKIP])}
-    arrays = [value for key, value in page.items() if key not in skip and isinstance(value, list)]
-    if len(arrays) == 1:
-        return arrays[0]
-    # A paginated page whose rows cannot be located must not read as an empty API.
-    if strict:
-        raise RuntimeError("cannot locate rows in page; keys were [" + ", ".join(page.keys()) + "]")
-    return []
-
-
-def _pagination_page_key(rows: list) -> str:
-    """Canonical row content used to reject a replayed page before yielding it twice."""
-    return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def _retry_delay(attempt: int, headers: object) -> float:
-    retry_after_ms = _retry_after_ms(headers)
-    if retry_after_ms is not None:
-        return min(60.0, retry_after_ms / 1000.0)
-    base = min(1.0 * (2 ** attempt), 8.0)
-    jitter = random.random() * 0.2 * base
-    return max(0.0, base - jitter)
-
-
-def _is_credential(value: object) -> bool:
-    if isinstance(value, (BearerAuth, ApiKeyAuth, BasicAuth)):
-        return True
-    return isinstance(value, dict) and value.get("kind") in ("bearer", "apiKey", "basic")
-
-
-def _origin(url: str) -> tuple:
-    """Effective HTTP origin: scheme and host case-insensitive, default ports explicit.
-    http://API.example.com:80 and http://api.example.com are the same origin."""
-    parts = urlsplit(url)
-    scheme = (parts.scheme or "").lower()
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
-    if port is None:
-        port = {"http": 80, "https": 443}.get(scheme)
-    return (scheme, (parts.hostname or "").lower(), port)
-
-
-def _credential_kind(value: object) -> object:
-    return value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
-
-
-def _credential_value(value: object, name: str, default: object = None) -> object:
-    return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
-
-
-def _legacy_credential(token: ${opt("str")}, scheme: dict) -> object:
-    if not token:
-        return None
-    kind = scheme.get("kind")
-    if kind == "basic":
-        username, separator, password = token.partition(":")
-        return BasicAuth(username, password if separator else "")
-    if kind == "apiKey":
-        return ApiKeyAuth(token)
-    return BearerAuth(token)
-
-
-def _provider_for(configured: object, scheme_name: str, alternative_size: int) -> object:
-    if isinstance(configured, dict) and not _is_credential(configured):
-        return configured.get(scheme_name)
-    return configured if alternative_size == 1 else None
-
-
-def _has_explicit_auth(url: str, headers: dict, scheme: dict) -> bool:
-    lowered = {str(key).lower(): str(value) for key, value in headers.items()}
-    kind = scheme.get("kind")
-    if kind in ("bearer", "basic"):
-        return "authorization" in lowered
-    if kind != "apiKey" or not scheme.get("name"):
-        return False
-    wire_name = str(scheme.get("name"))
-    if scheme.get("in") == "query":
-        return any(key == wire_name for key, _value in parse_qsl(urlsplit(url).query, keep_blank_values=True))
-    if scheme.get("in") == "cookie":
-        return any(part.strip().startswith(wire_name + "=") for part in lowered.get("cookie", "").split(";") if part.strip())
-    return wire_name.lower() in lowered
-
-
-def _apply_credentials(url: str, headers: dict, resolved: list) -> tuple:
-    parsed = urlsplit(url)
-    query = list(parse_qsl(parsed.query, keep_blank_values=True))
-    query_names = {key for key, _ in query}
-    for scheme, credential in resolved:
-        kind = scheme.get("kind")
-        if kind == "bearer" and "authorization" not in {key.lower() for key in headers}:
-            raw = str(_credential_value(credential, "token", ""))
-            headers["authorization"] = raw if " " in raw else "Bearer " + raw
-        elif kind == "basic" and "authorization" not in {key.lower() for key in headers}:
-            raw = str(_credential_value(credential, "username", "")) + ":" + str(_credential_value(credential, "password", ""))
-            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()
-        elif kind == "apiKey":
-            wire_name = scheme.get("name")
-            value = str(_credential_value(credential, "value", ""))
-            if scheme.get("in") == "query" and wire_name and wire_name not in query_names:
-                query.append((wire_name, value))
-                query_names.add(wire_name)
-            elif scheme.get("in") == "cookie" and wire_name:
-                current = headers.get("cookie", "")
-                present = any(part.strip().startswith(str(wire_name) + "=") for part in current.split(";") if part.strip())
-                if not present:
-                    headers["cookie"] = "; ".join(part for part in (current, str(wire_name) + "=" + value) if part)
-            elif wire_name and str(wire_name).lower() not in {key.lower() for key in headers}:
-                headers[str(wire_name).lower()] = value
-    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query, doseq=True), parsed.fragment)), headers
-
-
-def _response_result(response: httpx.Response, data: _ResponseT) -> ApiResponse[_ResponseT]:
-    result = ApiResponse(data=data, response=response, request_id=response.headers.get("x-request-id"))
-    _CAPTURED_RESPONSE.set(result)
-    return result
-
-
-def _captured_with_data(data: _ResponseT) -> ApiResponse[_ResponseT]:
-    captured = _CAPTURED_RESPONSE.get()
-    if captured is None:
-        raise RuntimeError("no response was captured for this call")
-    return ApiResponse(data=data, response=captured.response, request_id=captured.request_id)
-
-
-${pyRawApiDefs.join("\n\n")}
-
-
-${pyResourceDefs.join("\n\n")}
-
-
-${pyWithRawApiDefs.join("\n\n")}
-
-
-${pyWithRawResourceDefs.join("\n\n")}
-
-
-${pyWithRawContainer(false)}
-
-
-${pyWithRawContainer(true)}
-
-
-class ${className}:
-    """Synchronous generated client for ${escapePyDoc(api.name)}."""
-
-    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AuthConfig")} = None, http_client: ${opt("httpx.Client")} = None, backoff: ${opt("Backoff")} = None, sleep: ${opt("Sleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
-        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
-            raise TypeError("max_retries must be a non-negative integer")
-        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
-            raise TypeError("timeout must be a positive number")
-        if max_elapsed_time is not None and (not math.isfinite(max_elapsed_time) or max_elapsed_time <= 0):
-            raise TypeError("max_elapsed_time must be a positive number")
-        self._validate = validate
-        self._strict_response_validation = strict_response_validation
-        self._default_headers = headers or {}
-        self.base_url: str = (base_url if base_url is not None else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}).rstrip("/")
-        self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
-        self._auth = auth
-        self._http = http_client if http_client is not None else httpx.Client(follow_redirects=False)
-        self._owns_http = http_client is None
-        self._closed = False
-        self._backoff = backoff
-        self._sleep = sleep or time.sleep
-        self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
-        self.max_retries: ${opt("int")} = max_retries
-        self.timeout: float = 80.0 if timeout is None else timeout
-        self.last_request: ${opt("dict[str, object]")} = None
-        self.last_response: ${opt("dict[str, object]")} = None
-${stream ? `        self.last_event_id: ${opt("str")} = None\n` : ""}
-        self.raw: RawAPI = RawAPI(self)
-${pyAliases(false).join("\n")}
-        self.with_raw_response: _WithRawResponse = _WithRawResponse(self)
-
-    def close(self) -> None:
-        """Close the owned synchronous HTTP transport."""
-        if self._closed:
-            return
-        self._closed = True
-        if self._owns_http:
-            self._http.close()
-
-    def __enter__(self) -> ${className}:
-        if self._closed:
-            raise RuntimeError("client is closed")
-        return self
-
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
-        self.close()
-
-    def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements:
-            return url, headers
-        # An anonymous alternative permits the call without credentials, but must not
-        # discard auth the caller explicitly configured: authenticated alternatives run first.
-        anonymous_allowed = False
-        for alternative in requirements:
-            required_schemes = alternative.get("schemes", [])
-            if not required_schemes:
-                anonymous_allowed = True
-                continue
-            resolved = []
-            complete = True
-            for required in required_schemes:
-                scheme_name = required.get("name")
-                scheme = _AUTH_SCHEMES.get(scheme_name)
-                if not isinstance(scheme, dict) or scheme.get("kind") == "none":
-                    complete = False
-                    break
-                if _has_explicit_auth(url, headers, scheme):
-                    continue
-                provider = _provider_for(self._auth, scheme_name, len(required_schemes))
-                credential = None
-                if provider is not None:
-                    try:
-                        credential = provider() if callable(provider) else provider
-                    except BaseException as cause:
-                        raise AuthProviderError("authentication provider failed", cause) from cause
-                    if inspect.isawaitable(credential):
-                        close = getattr(credential, "close", None)
-                        if callable(close):
-                            close()
-                        raise AuthProviderError("async authentication provider requires the async client")
-                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
-                    credential = _legacy_credential(self._token, scheme)
-                if credential is None or _credential_kind(credential) != scheme.get("kind"):
-                    complete = False
-                    break
-                resolved.append((scheme, credential))
-            if complete:
-                return _apply_credentials(url, headers, resolved)
-        if anonymous_allowed:
-            return url, headers
-        raise AuthProviderError("authentication required; provide auth for one declared security alternative")
-
-    def _send(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
-        current_url = url
-        current_method = method
-        current_data = data
-        auth_query_names = {str(scheme.get("name")) for scheme in _AUTH_SCHEMES.values() if scheme.get("kind") == "apiKey" and scheme.get("in") == "query" and scheme.get("name")}
-        for redirects in range(6):
-            request = self._http.build_request(current_method, current_url, content=current_data, headers=headers, timeout=timeout)
-            response = self._http.send(request, stream=stream, follow_redirects=False)
-            if response.status_code not in (301, 302, 303, 307, 308) or not response.headers.get("location"):
-                return response
-            if redirects == 5:
-                response.close()
-                raise ApiConnectionError(ValueError("too many redirects"))
-            next_url = urljoin(current_url, response.headers["location"])
-            if _origin(next_url) != _origin(current_url):
-                response.close()
-                raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
-            previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
-            next_parts = urlsplit(next_url)
-            next_query = list(parse_qsl(next_parts.query, keep_blank_values=True))
-            next_names = {key for key, _value in next_query}
-            for name in auth_query_names:
-                if name in previous_query and name not in next_names:
-                    next_query.append((name, previous_query[name]))
-            next_url = urlunsplit((next_parts.scheme, next_parts.netloc, next_parts.path, urlencode(next_query, doseq=True), next_parts.fragment))
-            response.close()
-            if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
-                current_method = "GET"
-                current_data = None
-            current_url = next_url
-        raise ApiConnectionError(ValueError("too many redirects"))
-
-    def _wait_before_retry(self, attempt: int, response: object = None, error: object = None, started: float = 0.0) -> bool:
-        retry_after = _retry_after_ms(response.headers) / 1000.0 if response is not None and _retry_after_ms(response.headers) is not None else None
-        if self._backoff is not None:
-            delay = self._backoff({"attempt": attempt, "response": response, "error": error, "retry_after": retry_after})
-        else:
-            delay = retry_after if retry_after is not None else _retry_delay(attempt, {})
-        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:
-            raise TypeError("retry delay must be a non-negative finite number")
-        if time.monotonic() - started + delay > self._max_elapsed_time:
-            return False
-        self._sleep(delay)
-        return True
-
-${stream
-    ? `    def _set_last_event_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, auth_requirements: list = None):
-        """Open a Server-Sent Events response and hand back the live stream, unread."""
-${pySetup('"text/event-stream"')}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        timeout_s = self.timeout if timeout is None else timeout
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
-            try:
-                response = self._send(method, attempt_url, data, attempt_headers, timeout_s, stream=True)
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": response.headers.get("x-request-id")}
-            if response.status_code >= 400:
-                raw_error = response.read()
-                response.close()
-                try:
-                    parsed = json.loads(raw_error.decode()) if raw_error else None
-                except Exception:
-                    parsed = raw_error.decode(errors="replace") if raw_error else None
-                last = _error_from_status(response.status_code, parsed, response.headers.get("x-request-id"), response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if "text/event-stream" not in (response.headers.get("content-type") or "").lower():
-                status = response.status_code
-                response.close()
-                raise ResponseDecodeError(status, response.headers, response.headers.get("x-request-id"), ValueError("expected text/event-stream"))
-            return response
-        raise last if last else ApiError(0)
-
-`
-    : ""}${pyPrepare}
-
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json", auth_requirements: list = None) -> Any:
-${pySetup("accept")}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        timeout_s = self.timeout if timeout is None else timeout
-        if not math.isfinite(timeout_s) or timeout_s <= 0:
-            raise TypeError("timeout must be a positive number")
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
-            self.last_request = {"method": method, "url": _redact_url(attempt_url, path), "headers": _redact_headers(attempt_headers), "body": self.last_request.get("body") if isinstance(self.last_request, dict) else None}
-            try:
-                response = self._send(method, attempt_url, data, attempt_headers, timeout_s)
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            request_id = response.headers.get("x-request-id")
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
-            raw = response.content
-            ctype = (response.headers.get("content-type") or "").lower()
-            if response.status_code < 400 and accept == "text/event-stream" and "text/event-stream" not in ctype:
-                raise ResponseDecodeError(response.status_code, response.headers, request_id, ValueError("expected text/event-stream"))
-            parsed: object = None
-            if raw:
-                try:
-                    if ctype and "json" not in ctype and "text/event-stream" not in ctype:
-                        parsed = raw.decode()
-                    elif "text/event-stream" in ctype:
-                        parsed = _parse_sse(raw.decode())
-                    else:
-                        parsed = json.loads(raw.decode())
-                except Exception as cause:
-                    if response.status_code >= 400:
-                        parsed = raw.decode(errors="replace")
-                    else:
-                        raise ResponseDecodeError(response.status_code, response.headers, request_id, cause) from cause
-            else:
-                parsed = {}
-            if graphql_field is not None and isinstance(parsed, dict) and parsed.get("errors"):
-                _graphql_unwrap(parsed, graphql_field, self.last_response)
-            if response.status_code >= 400:
-                last = _error_from_status(response.status_code, parsed, request_id, response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if graphql_field is not None:
-                parsed = _graphql_unwrap(parsed, graphql_field, self.last_response)
-            return _response_result(response, parsed).data
-        raise last if last else ApiError(0)
-
-${methods.join("\n\n")}
-
-${pyListAll.join("\n\n")}
-
-${syncStreamHelpers.join("\n\n")}
-
-
-class ${asyncClassName}:
-    """Asynchronous generated client for ${escapePyDoc(api.name)}."""
-
-    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AsyncAuthConfig")} = None, http_client: ${opt("httpx.AsyncClient")} = None, backoff: ${opt("AsyncBackoff")} = None, sleep: ${opt("AsyncSleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
-        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
-            raise TypeError("max_retries must be a non-negative integer")
-        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
-            raise TypeError("timeout must be a positive number")
-        if max_elapsed_time is not None and (not math.isfinite(max_elapsed_time) or max_elapsed_time <= 0):
-            raise TypeError("max_elapsed_time must be a positive number")
-        self._validate = validate
-        self._strict_response_validation = strict_response_validation
-        self._default_headers = headers or {}
-        self.base_url: str = (base_url if base_url is not None else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}).rstrip("/")
-        self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
-        self._auth = auth
-        self._http = http_client if http_client is not None else httpx.AsyncClient(follow_redirects=False)
-        self._owns_http = http_client is None
-        self._http_loop = None
-        self._closed = False
-        self._backoff = backoff
-        self._sleep = sleep or asyncio.sleep
-        self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
-        self.max_retries: ${opt("int")} = max_retries
-        self.timeout: float = 80.0 if timeout is None else timeout
-        self.last_request: ${opt("dict[str, object]")} = None
-        self.last_response: ${opt("dict[str, object]")} = None
-${stream ? `        self.last_event_id: ${opt("str")} = None\n` : ""}
-        self.raw: AsyncRawAPI = AsyncRawAPI(self)
-${pyAliases(true).join("\n")}
-        self.with_raw_response: _AsyncWithRawResponse = _AsyncWithRawResponse(self)
-
-    async def aclose(self) -> None:
-        """Close the owned asynchronous HTTP transport."""
-        if self._closed:
-            return
-        self._closed = True
-        if self._owns_http:
-            if self._http_loop is None or not self._http_loop.is_closed():
-                await self._http.aclose()
-
-    async def __aenter__(self) -> ${asyncClassName}:
-        if self._closed:
-            raise RuntimeError("client is closed")
-        return self
-
-    async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> None:
-        await self.aclose()
-
-    async def _ensure_http_client(self) -> None:
-        """Keep one owned pool per event loop; injected clients remain exactly caller-owned."""
-        if not self._owns_http:
-            return
-        loop = asyncio.get_running_loop()
-        if self._http_loop is None:
-            self._http_loop = loop
-            return
-        if self._http_loop is loop:
-            return
-        if not self._http_loop.is_closed():
-            raise RuntimeError("async client cannot be shared across active event loops")
-        try:
-            await self._http.aclose()
-        except RuntimeError as cause:
-            # httpx marks the pool closed before an asyncio transport tries to
-            # schedule its final callback on the already-closed owner loop.
-            if "event loop is closed" not in str(cause).lower():
-                raise
-        self._http = httpx.AsyncClient(follow_redirects=False)
-        self._http_loop = loop
-
-    async def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements:
-            return url, headers
-        # An anonymous alternative permits the call without credentials, but must not
-        # discard auth the caller explicitly configured: authenticated alternatives run first.
-        anonymous_allowed = False
-        for alternative in requirements:
-            required_schemes = alternative.get("schemes", [])
-            if not required_schemes:
-                anonymous_allowed = True
-                continue
-            resolved = []
-            complete = True
-            for required in required_schemes:
-                scheme_name = required.get("name")
-                scheme = _AUTH_SCHEMES.get(scheme_name)
-                if not isinstance(scheme, dict) or scheme.get("kind") == "none":
-                    complete = False
-                    break
-                if _has_explicit_auth(url, headers, scheme):
-                    continue
-                provider = _provider_for(self._auth, scheme_name, len(required_schemes))
-                credential = None
-                if provider is not None:
-                    try:
-                        credential = provider() if callable(provider) else provider
-                        if inspect.isawaitable(credential):
-                            credential = await credential
-                    except asyncio.CancelledError:
-                        raise
-                    except BaseException as cause:
-                        raise AuthProviderError("authentication provider failed", cause) from cause
-                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
-                    credential = _legacy_credential(self._token, scheme)
-                if credential is None or _credential_kind(credential) != scheme.get("kind"):
-                    complete = False
-                    break
-                resolved.append((scheme, credential))
-            if complete:
-                return _apply_credentials(url, headers, resolved)
-        if anonymous_allowed:
-            return url, headers
-        raise AuthProviderError("authentication required; provide auth for one declared security alternative")
-
-    async def _asend(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
-        current_url = url
-        current_method = method
-        current_data = data
-        auth_query_names = {str(scheme.get("name")) for scheme in _AUTH_SCHEMES.values() if scheme.get("kind") == "apiKey" and scheme.get("in") == "query" and scheme.get("name")}
-        for redirects in range(6):
-            request = self._http.build_request(current_method, current_url, content=current_data, headers=headers, timeout=timeout)
-            response = await self._http.send(request, stream=stream, follow_redirects=False)
-            if response.status_code not in (301, 302, 303, 307, 308) or not response.headers.get("location"):
-                return response
-            if redirects == 5:
-                await response.aclose()
-                raise ApiConnectionError(ValueError("too many redirects"))
-            next_url = urljoin(current_url, response.headers["location"])
-            if _origin(next_url) != _origin(current_url):
-                await response.aclose()
-                raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
-            previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
-            next_parts = urlsplit(next_url)
-            next_query = list(parse_qsl(next_parts.query, keep_blank_values=True))
-            next_names = {key for key, _value in next_query}
-            for name in auth_query_names:
-                if name in previous_query and name not in next_names:
-                    next_query.append((name, previous_query[name]))
-            next_url = urlunsplit((next_parts.scheme, next_parts.netloc, next_parts.path, urlencode(next_query, doseq=True), next_parts.fragment))
-            await response.aclose()
-            if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
-                current_method = "GET"
-                current_data = None
-            current_url = next_url
-        raise ApiConnectionError(ValueError("too many redirects"))
-
-    async def _wait_before_retry(self, attempt: int, response: object = None, error: object = None, started: float = 0.0) -> bool:
-        retry_after = _retry_after_ms(response.headers) / 1000.0 if response is not None and _retry_after_ms(response.headers) is not None else None
-        if self._backoff is not None:
-            delay = self._backoff({"attempt": attempt, "response": response, "error": error, "retry_after": retry_after})
-            if inspect.isawaitable(delay):
-                delay = await delay
-        else:
-            delay = retry_after if retry_after is not None else _retry_delay(attempt, {})
-        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:
-            raise TypeError("retry delay must be a non-negative finite number")
-        if time.monotonic() - started + delay > self._max_elapsed_time:
-            return False
-        try:
-            waited = self._sleep(delay)
-            if inspect.isawaitable(waited):
-                await waited
-        except asyncio.CancelledError as cause:
-            raise RequestAbortedError(cause) from cause
-        return True
-
-${stream
-    ? `    def _set_last_event_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, auth_requirements: list = None):
-        """Open a Server-Sent Events response from the pooled client, unread."""
-${pySetup('"text/event-stream"')}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        await self._ensure_http_client()
-        timeout_s = self.timeout if timeout is None else timeout
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = await self._apply_auth(url, dict(headers), auth_requirements or [])
-            try:
-                response = await self._asend(method, attempt_url, data, attempt_headers, timeout_s, stream=True)
-            except asyncio.CancelledError as cause:
-                raise RequestAbortedError(cause) from cause
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            if response.status_code >= 400:
-                raw_error = await response.aread()
-                await response.aclose()
-                try:
-                    parsed = json.loads(raw_error.decode()) if raw_error else None
-                except Exception:
-                    parsed = raw_error.decode(errors="replace") if raw_error else None
-                last = _error_from_status(response.status_code, parsed, response.headers.get("X-Request-Id"), response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not await self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": response.headers.get("X-Request-Id")}
-            if "text/event-stream" not in (response.headers.get("content-type") or "").lower():
-                status = response.status_code
-                await response.aclose()
-                raise ResponseDecodeError(status, response.headers, response.headers.get("x-request-id"), ValueError("expected text/event-stream"))
-            return response
-        raise last if last else ApiError(0)
-
-`
-    : ""}${pyPrepare}
-
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json", auth_requirements: list = None) -> Any:
-${pySetup("accept")}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        await self._ensure_http_client()
-        timeout_s = self.timeout if timeout is None else timeout
-        if not math.isfinite(timeout_s) or timeout_s <= 0:
-            raise TypeError("timeout must be a positive number")
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = await self._apply_auth(url, dict(headers), auth_requirements or [])
-            self.last_request = {"method": method, "url": _redact_url(attempt_url, path), "headers": _redact_headers(attempt_headers), "body": self.last_request.get("body") if isinstance(self.last_request, dict) else None}
-            try:
-                response = await self._asend(method, attempt_url, data, attempt_headers, timeout_s)
-            except asyncio.CancelledError as cause:
-                raise RequestAbortedError(cause) from cause
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            request_id = response.headers.get("x-request-id")
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
-            raw = response.content
-            ctype = (response.headers.get("content-type") or "").lower()
-            if response.status_code < 400 and accept == "text/event-stream" and "text/event-stream" not in ctype:
-                raise ResponseDecodeError(response.status_code, response.headers, request_id, ValueError("expected text/event-stream"))
-            parsed: object = None
-            if raw:
-                try:
-                    if ctype and "json" not in ctype and "text/event-stream" not in ctype:
-                        parsed = raw.decode()
-                    elif "text/event-stream" in ctype:
-                        parsed = _parse_sse(raw.decode())
-                    else:
-                        parsed = json.loads(raw.decode())
-                except Exception as cause:
-                    if response.status_code >= 400:
-                        parsed = raw.decode(errors="replace")
-                    else:
-                        raise ResponseDecodeError(response.status_code, response.headers, request_id, cause) from cause
-            else:
-                parsed = {}
-            if graphql_field is not None and isinstance(parsed, dict) and parsed.get("errors"):
-                _graphql_unwrap(parsed, graphql_field, self.last_response)
-            if response.status_code >= 400:
-                last = _error_from_status(response.status_code, parsed, request_id, response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not await self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if graphql_field is not None:
-                parsed = _graphql_unwrap(parsed, graphql_field, self.last_response)
-            return _response_result(response, parsed).data
-        raise last if last else ApiError(0)
-
-${asyncMethods.join("\n\n")}
-
-${asyncListAll.join("\n\n")}
-
-${asyncStreamHelpers.join("\n\n")}
+  const resourceExports = pyGroups.map(([ns, rows]) => {
+    const planned = planFor(rows[0]!.resource, rows[0]!.op);
+    return { file: moduleNames.get(ns)!, names: [planned.semantic.py.asyncResourceClass, planned.semantic.py.resourceClass].sort() };
+  });
+
+  const probe = linkPythonSdk(blocks, { layers: PY_MODULE_LAYERS, docs: PY_MODULE_DOCS });
+  const byModule = new Map<string, string[]>();
+  for (const name of [...publicNames, "TimeoutError", "__title__", "__version__"]) {
+    const home = probe.definedIn.get(name);
+    if (!home) continue;
+    const list = byModule.get(home) ?? [];
+    list.push(name);
+    byModule.set(home, list);
+  }
+  const order = (module: string) => PY_MODULE_LAYERS.findIndex((layer) => layer === module || (layer.endsWith("/*") && module.startsWith(layer.slice(0, -1))));
+  const initImports = [...byModule.entries()]
+    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
+    .map(([module, list]) => {
+      const sorted = [...list].sort();
+      const target = relativeFrom("__init__", module);
+      const rendered = sorted.map((name) => `${name} as ${name}`);
+      return rendered.join(", ").length > 70
+        ? `from ${target} import (\n${rendered.map((name) => `    ${name},`).join("\n")}\n)`
+        : `from ${target} import ${rendered.join(", ")}`;
+    });
+  const quickstart = clientExample
+    ? `
+
+Example:
+    >>> from ${brand.importName} import ${className}
+    >>> client = ${className}()  # reads ${brand.tokenEnv}
+    >>> ${clientExample}`
+    : "";
+  const initDoc = `"""Python SDK for ${escapePyDoc(api.name)}.
+
+${className} is the synchronous client and ${asyncClassName} the asynchronous one. Both
+share these types and errors. Credentials come from the ${brand.tokenEnv} environment
+variable unless the constructor is given \`token\` or \`api_key\`.${quickstart}
+"""`;
+  const initModule = `${initDoc}
+
+from __future__ import annotations
+
+${initImports.join("\n")}
+
+__all__ = ${JSON.stringify([...publicNames, "__version__"].sort(), null, 4).replace(/\n]$/, ",\n]")}
 `;
+  const resourcesInit = `"""Resource classes, one module per API resource."""
+
+from __future__ import annotations
+
+${resourceExports.map(({ file, names }) => `from .${file} import ${names.map((name) => `${name} as ${name}`).join(", ")}`).join("\n")}
+
+__all__ = ${JSON.stringify(resourceExports.flatMap(({ names }) => names).sort(), null, 4).replace(/\n]$/, ",\n]")}
+`;
+  const linked = linkPythonSdk(blocks, {
+    layers: PY_MODULE_LAYERS,
+    docs: PY_MODULE_DOCS,
+    singleFileDoc: `Single-file build of the ${brand.importName} package for tools that load one module. The package under src/ is what ships.`,
+    verbatim: { __init__: initModule, ...(resourceExports.length ? { "resources/__init__": resourcesInit } : {}) },
+  });
+  const allLine = `__all__ = ${JSON.stringify(publicNames, null, 4)}`;
+  const singleDoc = `__doc__ = "Generated HTTP client for ${escapePyDoc(api.name).replace(/"/g, '\\"')}. Sync is the default import. ${asyncClassName} is the async client. Both share these types."`;
+  const single = linked.singleFile.replace("\n\n\n", `\n\n${singleDoc}\n${allLine}\n\n\n`);
+  return { singleFile: single, modules: linked.modules };
 }
+
 
 function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
   return [
@@ -8093,9 +6921,9 @@ def json_value(value):
 
 CHECK_AUTH = ${checkAuthPy}
 server, thread = start_check_server()
-base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+base_url = f"http://127.0.0.1:{server.server_port}" if server else None
 try:
-    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else None' : ""}) as client:
         ${runnablePy}
         actual = json_value(row)
         if CHECKING and actual != EXPECTED:
@@ -8132,9 +6960,9 @@ def json_value(value):
 async def main():
     CHECK_AUTH = ${checkAuthPy}
     server, thread = start_check_server()
-    base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+    base_url = f"http://127.0.0.1:{server.server_port}" if server else None
     try:
-        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else None' : ""}) as client:
             ${runnableAsyncPy}
             actual = json_value(row)
             if CHECKING and actual != EXPECTED:
@@ -8600,10 +7428,20 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   }
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   let sdkTs = generateTsSdk(api, sanitize, naming, options?.style, lock);
-  let sdkPy = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock);
+  const pyNames = packageNames(api, options?.publish);
+  const pyOut = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock, {
+    distribution: pyNames.pythonDistribution,
+    importName: pyNames.pythonImport,
+    version: kitVersion(api, options?.publish?.version),
+    tokenEnv: options?.tokenEnv,
+  });
+  let sdkPy = pyOut.singleFile;
+  let pyModules = pyOut.modules;
   if (naming.errors) {
-    sdkTs = applyErrorNames(sdkTs, naming.errors);
-    sdkPy = applyErrorNames(sdkPy, naming.errors);
+    const errors = naming.errors;
+    sdkTs = applyErrorNames(sdkTs, errors);
+    sdkPy = applyErrorNames(sdkPy, errors);
+    pyModules = Object.fromEntries(Object.entries(pyModules).map(([file, text]) => [file, applyErrorNames(text, errors)]));
   }
   const cliTs = generateCli(api, sanitize, naming);
   const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
@@ -8611,7 +7449,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
   const artifacts = packageArtifactFiles(
     api,
-    { sdkTs, sdkPy, cliTs, mcpTs, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
+    { sdkTs, sdkPy, pyModules, cliTs, mcpTs, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
     {
       publish: options?.publish,
       version: kitVersion(api, options?.publish?.version),

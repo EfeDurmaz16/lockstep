@@ -2,7 +2,7 @@ import { isolatedPythonEnv, spawnPython } from "./python-floor.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import {
@@ -84,7 +84,9 @@ function pathInside(root: string, candidate: string): boolean {
 }
 
 function pythonImportRoots(sdkPath: string, options: RunOptions): string[] {
-  if (!options.pythonIsolated) return [dirname(sdkPath)];
+  // A package entry (`src/<pkg>/__init__.py`) imports from the directory above it:
+  // putting the package directory itself on sys.path would let its modules shadow others.
+  if (!options.pythonIsolated) return [basename(sdkPath) === "__init__.py" ? dirname(dirname(sdkPath)) : dirname(sdkPath)];
   if (!options.pythonPath) return [];
   const roots = [options.pythonPath];
   const adapterDir = dirname(sdkPath);
@@ -744,7 +746,7 @@ export async function runPython(
 import asyncio, importlib.util, inspect, json, os, sys
 ${[...importRoots].reverse().map((root) => `sys.path.insert(0, ${JSON.stringify(root)})`).join("\n")}
 ${PYTHON_WIRE_PRELUDE}
-_spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)})
+_spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)}${basename(sdkPath) === "__init__.py" ? `, submodule_search_locations=[${JSON.stringify(dirname(sdkPath))}]` : ""})
 if _spec is None or _spec.loader is None:
     raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})
 _mod = importlib.util.module_from_spec(_spec)

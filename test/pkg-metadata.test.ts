@@ -93,7 +93,10 @@ describe("artifact delivery metadata", () => {
     const pythonImport = pythonImportOf(files);
     expect(files["py.typed"]).toBeUndefined();
     expect(files["sdk/__init__.py"]).toBeUndefined();
-    expect(files[`src/${pythonImport}/__init__.py`]).toBe(files["sdk.py"]);
+    // The package is split into modules; sdk.py is the single-file build of the same code.
+    expect(files[`src/${pythonImport}/__init__.py`]).toContain("from ._client import");
+    expect(files[`src/${pythonImport}/_client.py`]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
+    expect(files["sdk.py"]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
     expect(files[`src/${pythonImport}/py.typed`]).toBe("");
     expect(files["pyproject.toml"]).toContain(`packages = ["src/${pythonImport}"]`);
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);

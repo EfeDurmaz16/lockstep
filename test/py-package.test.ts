@@ -1,0 +1,319 @@
+import { spawn, spawnSync } from "node:child_process";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { asyncClientClassName, clientClassName, generateSurfaces, surfacePlanFromFiles } from "../src/generate.js";
+import { operationRef } from "../src/ir.js";
+import { runPython } from "../src/harness.js";
+import { parseOpenApi } from "../src/parse.js";
+import { pythonPackageDrift } from "../src/publish.js";
+import { linkPythonSdk, stripPythonLiterals } from "../src/py-sdk/linker.js";
+import { pythonBrand, pythonEnvPrefix } from "../src/py-sdk/brand.js";
+import { pythonEntryOf, pythonEntryPath } from "../src/py-sdk/entry.js";
+import { startReferenceServer } from "../src/serve.js";
+import { writeGenerated } from "../src/write.js";
+
+const harborSpec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
+const harbor = parseOpenApi("harbor", harborSpec);
+const harborFiles = generateSurfaces(harbor).files;
+const pkg = "src/harbor";
+
+function kitDir(files: Record<string, string> = harborFiles): string {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-pypkg-"));
+  writeGenerated(dir, files);
+  return dir;
+}
+
+/** Run Python with the SDK's runtime dependencies, importing the package from `src/`. */
+function python(dir: string, code: string, options: { floor?: string; env?: NodeJS.ProcessEnv; extra?: string[] } = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  const script = join(dir, "_probe_pkg.py");
+  writeFileSync(script, `import json, sys\nsys.path.insert(0, ${JSON.stringify(join(dir, "src"))})\n${code}\n`);
+  const args = ["run", "--python", options.floor ?? "3.9", "--with", "typing-extensions", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", ...(options.extra ?? []), "python", script];
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn("uv", args, { cwd: dir, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...options.env } });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("python timed out"));
+    }, 60_000);
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      resolvePromise({ status, stdout, stderr });
+    });
+  });
+}
+
+async function listen(handler: (req: IncomingMessage, res: ServerResponse) => void): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = createServer(handler);
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no address");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise<void>((done) => server.close(() => done())),
+  };
+}
+
+describe("python package linker", () => {
+  it("imports a lower-layer name at runtime and an upper-layer name only for type checking", () => {
+    const linked = linkPythonSdk([
+      { module: "_types", code: "class Base:\n    pass" },
+      { module: "resources/things", code: "class Things(Base):\n    def __init__(self, client: Client) -> None:\n        self._client = client" },
+      { module: "_client", code: "class Client:\n    things: Things" },
+    ], { layers: ["_types", "resources/*", "_client"] });
+    const things = linked.modules["resources/things.py"] ?? "";
+    expect(things).toContain("from .._types import Base");
+    expect(things).toMatch(/if TYPE_CHECKING:\n {4}from \.\._client import Client/);
+    expect(linked.modules["_client.py"]).toContain("from .resources.things import Things");
+    expect(linked.singleFile).toContain("class Things(Base):");
+  });
+
+  it("does not import a name that appears only inside a docstring or comment", () => {
+    const linked = linkPythonSdk([
+      { module: "_types", code: "class Upload:\n    pass" },
+      { module: "_client", code: "def f() -> None:\n    \"\"\"Takes an Upload.\"\"\"\n    # Upload again\n    return None" },
+    ], { layers: ["_types", "_client"] });
+    expect(linked.modules["_client.py"]).not.toContain("import Upload");
+    expect(stripPythonLiterals('x = f"{Upload(a)}" + "Upload"')).toContain("Upload(a)");
+  });
+
+  it("refuses two modules defining the same name, which the single file would silently merge", () => {
+    expect(() => linkPythonSdk([
+      { module: "_types", code: "X = 1" },
+      { module: "_client", code: "X = 2" },
+    ], { layers: ["_types", "_client"] })).toThrow(/X is defined in both/);
+  });
+});
+
+describe("generated python package", () => {
+  it("ships a module layout, not one file", () => {
+    for (const file of ["__init__.py", "_client.py", "_base_client.py", "_exceptions.py", "_types.py", "_version.py", "py.typed", "types/__init__.py", "resources/__init__.py", "resources/customers.py", "resources/orders.py"]) {
+      expect(harborFiles[`${pkg}/${file}`], file).toBeDefined();
+    }
+    expect(harborFiles[`${pkg}/_client.py`]).toContain(`class ${clientClassName(harbor)}(SyncAPIClient):`);
+    expect(harborFiles[`${pkg}/_client.py`]).toContain(`class ${asyncClientClassName(harbor)}(AsyncAPIClient):`);
+    expect(harborFiles[`${pkg}/resources/customers.py`]).toContain("class CustomersResource:");
+    // The single-file build carries the same classes for tools that load one module.
+    expect(pythonPackageDrift(kitDir(), pkg)).toEqual([]);
+  });
+
+  it("reports a package that drifted from its single-file build", () => {
+    const files = { ...harborFiles };
+    files[`${pkg}/resources/customers.py`] = `${files[`${pkg}/resources/customers.py`]}\n\nclass HandEdited:\n    pass\n`;
+    expect(pythonPackageDrift(kitDir(files), pkg)).toEqual([expect.stringMatching(/resources\/customers\.py:HandEdited/)]);
+  });
+
+  it("carries the customer's brand and never the generator's", () => {
+    for (const [file, text] of Object.entries(harborFiles)) {
+      if (!file.startsWith(`${pkg}/`)) continue;
+      expect(text, file).not.toMatch(/lockstep/i);
+    }
+    expect(harborFiles[`${pkg}/_constants.py`]).toContain('_TOKEN_ENV = "HARBOR_API_KEY"');
+    expect(harborFiles[`${pkg}/_constants.py`]).toContain('_BASE_URL_ENV = "HARBOR_BASE_URL"');
+    expect(harborFiles[`${pkg}/_constants.py`]).toContain('_USER_AGENT = "Harbor/Python " + __version__');
+  });
+
+  it("reads the credential variable lockstep.yaml names, and refuses the harness variable", () => {
+    const named = generateSurfaces(harbor, { tokenEnv: "HARBOR_SECRET" }).files[`${pkg}/_constants.py`];
+    expect(named).toContain('_TOKEN_ENV = "HARBOR_SECRET"');
+    const harness = generateSurfaces(harbor, { tokenEnv: "LOCKSTEP_TOKEN" }).files[`${pkg}/_constants.py`];
+    expect(harness).toContain('_TOKEN_ENV = "HARBOR_API_KEY"');
+    expect(pythonEnvPrefix("acme_payments")).toBe("ACME_PAYMENTS");
+    expect(pythonEnvPrefix("3d")).toBe("API_3D");
+    expect(pythonBrand({ importName: "x", distribution: "x", version: "1.0.0", defaultBaseUrl: "", clientClassName: "AcmeClient" }).userAgentName).toBe("Acme");
+  });
+
+  it("points check at the package entry", () => {
+    expect(pythonEntryOf(harborFiles)).toBe(`${pkg}/__init__.py`);
+    expect(pythonEntryOf({ "sdk.py": "" })).toBe("sdk.py");
+  });
+
+  it("matches HTTP through the package with sdk.py deleted, sync and async", async () => {
+    const dir = kitDir();
+    rmSync(join(dir, "sdk.py"));
+    const server = await startReferenceServer(harbor);
+    try {
+      const list = harbor.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listCustomers");
+      if (!list) throw new Error("harbor has no listCustomers");
+      const steps = [{ name: "list", operationId: operationRef(harbor, list), args: {} }];
+      const surfacePlan = surfacePlanFromFiles(harbor, harborFiles);
+      for (const className of [clientClassName(harbor), asyncClientClassName(harbor)]) {
+        for (const target of ["generated-semantic", "adapter"] as const) {
+          const observed = await runPython(pythonEntryPath(dir, harborFiles), className, harbor, steps, { baseUrl: server.url, token: server.token, target, surfacePlan });
+          expect(observed.map((row) => [row.ok, row.status, row.error]), `${className} ${target}`).toEqual([[true, 200, undefined]]);
+        }
+      }
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  for (const floor of ["3.9", "3.13"]) {
+    it(`imports cleanly on Python ${floor}, keeping old direct raw calls working`, async () => {
+      const dir = kitDir();
+      const result = await python(dir, `
+import harbor
+client = harbor.HarborClient("http://127.0.0.1:1", "t")
+public = [name for name in dir(client) if not name.startswith("_")]
+print(json.dumps({
+    "version": harbor.__version__,
+    "camel": [name for name in public if any(c.isupper() for c in name)],
+    "legacy": callable(client.listCustomers),
+    "star_shadows_builtin": "TimeoutError" in harbor.__all__,
+    "timeout_is_connection": issubclass(harbor.ApiTimeoutError, harbor.ApiConnectionError),
+}))
+`, { floor });
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual({ version: "0.1.0", camel: [], legacy: true, star_shadows_builtin: false, timeout_is_connection: true });
+    }, 90_000);
+  }
+
+  it("passes mypy --strict on the generated package", async () => {
+    const dir = kitDir();
+    const result = spawnSync("uv", ["run", "--python", "3.9", "--with", "mypy==1.18.2", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", "--with", "typing-extensions", "mypy", "--strict", "--python-version", "3.9", "-p", "harbor"], { cwd: join(dir, "src"), encoding: "utf8" });
+    expect(result.stdout + result.stderr).toContain("Success: no issues found");
+  }, 180_000);
+});
+
+describe("generated python runtime", () => {
+  it("says what went wrong in str(error): status, server message, request id", async () => {
+    const dir = kitDir();
+    const server = await listen((_req, res) => {
+      res.writeHead(404, { "content-type": "application/json", "x-request-id": "req_123" });
+      res.end(JSON.stringify({ error: { message: "No such customer: missing", code: "resource_missing" } }));
+    });
+    try {
+      const result = await python(dir, `
+import harbor
+client = harbor.HarborClient(${JSON.stringify(server.url)}, "t")
+try:
+    client.customers.get("missing")
+except harbor.NotFoundError as error:
+    print(json.dumps({"str": str(error), "message": error.message, "status_code": error.status_code, "has_response": error.response is not None}))
+try:
+    harbor.HarborClient("http://127.0.0.1:1", "", max_retries=0).customers.get("x")
+except harbor.AuthProviderError as error:
+    print(json.dumps({"str": str(error)}))
+`);
+      const [notFound, missing] = result.stdout.trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>);
+      expect(notFound).toEqual({ str: "Error code: 404 - No such customer: missing (request id req_123)", message: "Error code: 404 - No such customer: missing (request id req_123)", status_code: 404, has_response: true });
+      expect(String(missing?.str)).toContain("HARBOR_API_KEY");
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
+  it("does not sleep through a Retry-After above the cap, and obeys x-should-retry", async () => {
+    const dir = kitDir();
+    const hits: string[] = [];
+    const server = await listen((req, res) => {
+      hits.push(req.url ?? "");
+      if ((req.url ?? "").includes("slow")) {
+        res.writeHead(429, { "content-type": "application/json", "retry-after": "3600" });
+        res.end(JSON.stringify({ error: { message: "slow down" } }));
+        return;
+      }
+      res.writeHead(500, { "content-type": "application/json", "x-should-retry": "false" });
+      res.end(JSON.stringify({ error: { message: "do not retry" } }));
+    });
+    try {
+      const result = await python(dir, `
+import harbor
+slept = []
+client = harbor.HarborClient(${JSON.stringify(server.url)}, "t", max_retries=2, sleep=slept.append)
+out = {}
+try:
+    client.customers.get("slow")
+except harbor.RateLimitError as error:
+    out["retry_after"] = error.retry_after
+try:
+    client.customers.get("hint")
+except harbor.InternalServerError as error:
+    out["hint_status"] = error.status
+out["slept"] = slept
+print(json.dumps(out))
+`);
+      expect(JSON.parse(result.stdout)).toEqual({ retry_after: 3_600_000, hint_status: 500, slept: [] });
+      expect(hits.filter((url) => url.includes("slow"))).toHaveLength(1);
+      expect(hits.filter((url) => url.includes("hint"))).toHaveLength(1);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
+  it("sends its own user agent and accepts an httpx.Timeout", async () => {
+    const dir = kitDir();
+    const agents: string[] = [];
+    const server = await listen((req, res) => {
+      agents.push(String(req.headers["user-agent"] ?? ""));
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify([]));
+    });
+    try {
+      const result = await python(dir, `
+import httpx, harbor
+client = harbor.HarborClient(${JSON.stringify(server.url)}, "t", timeout=httpx.Timeout(5.0, connect=1.0))
+print(json.dumps(client.customers.list()))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual([]);
+      expect(agents).toEqual(["Harbor/Python 0.1.0"]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
+  it("returns bytes for a binary response instead of failing to decode it", async () => {
+    const spec = `openapi: 3.1.0
+info: { title: Files, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /files/{id}/content:
+    get:
+      operationId: downloadFile
+      tags: [files]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: file bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+`;
+    const ir = parseOpenApi("files", spec);
+    const files = generateSurfaces(ir).files;
+    const resource = Object.entries(files).find(([name]) => /^src\/files\/resources\/.+\.py$/.test(name) && !name.endsWith("__init__.py"))?.[1] ?? "";
+    expect(resource).toMatch(/def downloadFile\([^)]*\) -> bytes:/);
+    const dir = kitDir(files);
+    const payload = Buffer.from([0, 255, 1, 128, 10]);
+    const server = await listen((_req, res) => {
+      res.writeHead(200, { "content-type": "application/octet-stream" });
+      res.end(payload);
+    });
+    try {
+      const result = await python(dir, `
+import files
+client = files.FilesClient(${JSON.stringify(server.url)})
+data = client.raw.downloadFile("f1")
+print(json.dumps({"type": type(data).__name__, "bytes": list(data)}))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual({ type: "bytes", bytes: [...payload] });
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
+  it("documents resource methods with a runnable example", () => {
+    const customers = harborFiles[`${pkg}/resources/customers.py`] ?? "";
+    expect(customers).toContain(">>> from harbor import HarborClient");
+    expect(customers).toMatch(/>>> client\.customers\.get\("[^"]+"\)/);
+    expect(customers).toMatch(/>>> await client\.customers\.get\("[^"]+"\)/);
+    expect(harborFiles[`${pkg}/types/__init__.py`]).toContain("defer_build=True");
+  });
+});

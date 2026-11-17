@@ -17,6 +17,15 @@ const harborPath = resolve("examples/harbor/openapi.yaml");
 const whopPath = resolve("examples/whop/openapi.yaml");
 const supermemoryContainerTagsPath = resolve("test/fixtures/supermemory-container-tags.yaml");
 
+/** The package module whose source contains `needle`: the Python SDK is split across modules. */
+function pythonModuleWith(files: Record<string, string>, needle: string | RegExp): string {
+  const found = Object.keys(files)
+    .filter((path) => /^src\/.+\.py$/.test(path))
+    .find((path) => typeof needle === "string" ? files[path]!.includes(needle) : needle.test(files[path]!));
+  if (!found) throw new Error(`no package module contains ${String(needle)}`);
+  return found;
+}
+
 function harbor() {
   const api = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
   return { api, files: generateSurfaces(api).files };
@@ -383,7 +392,7 @@ describe("public SDK quality surface", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.asyncResourceClass}:`);
     const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
@@ -523,7 +532,7 @@ describe("public SDK quality surface", () => {
       code: "primary.documentation.parameters",
     }));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/__init__.py"))!;
+    const artifact = pythonModuleWith(files, "            class_: Membership class.");
     const tampered = {
       ...files,
       [artifact]: files[artifact]!.replaceAll("            class_: Membership class.", "            class: Membership class."),
@@ -657,7 +666,7 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.resourceClass}:`);
     const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
@@ -692,10 +701,10 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ language: "typescript", operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
-    const source = files[artifact]!;
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.resourceClass}:`);
+    const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
     const block = source.slice(classStart, classEnd);
@@ -724,17 +733,19 @@ describe("public SDK quality surface", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
-    const source = files[artifact]!;
+    const clientModule = pythonModuleWith(files, `self.${target.semantic.py.resource}: ${target.semantic.py.resourceClass} = `);
+    const clientSource = files[clientModule]!;
     const assignment = [
       `        self.${target.semantic.py.resource}: ${target.semantic.py.resourceClass} = ${target.semantic.py.resourceClass}(self)\n`,
       `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`,
-    ].find((candidate) => source.includes(candidate));
+    ].find((candidate) => clientSource.includes(candidate));
     expect(assignment).toBeTruthy();
-    const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment!, "") }, plan);
+    const unwired = inspectPythonPublicSurface(api, { ...files, [clientModule]: clientSource.replace(assignment!, "") }, plan);
     const unwiredGet = unwired.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(unwiredGet.primary.completion).toMatchObject({ client: false, resource: true, operation: true });
 
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.asyncResourceClass}:`);
+    const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
     const block = source.slice(classStart, classEnd);
@@ -773,7 +784,7 @@ describe("public SDK quality surface", () => {
 
   it("requires Python sync and async pagination helpers to match their full contracts", () => {
     const { api, files } = harbor();
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const artifact = pythonModuleWith(files, /^    (?:async )?def paginate\(self, /m);
     const source = files[artifact]!;
     const signatures = [...source.matchAll(/^    (?:async )?def paginate\(self, [^\n]+\) -> (?:Async)?Iterator\[[^\]]+\]:$/gm)]
       .map((match) => match[0]);
@@ -816,7 +827,7 @@ describe("public SDK quality surface", () => {
       code: "stream",
     }));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/__init__.py"))!;
+    const artifact = pythonModuleWith(files, /def iterate\(/);
     const source = files[artifact]!;
     const typedPython = source
       .replace(/(def iterate\([^\n]+\) -> Iterator)\[object\]/g, "$1[str]")
