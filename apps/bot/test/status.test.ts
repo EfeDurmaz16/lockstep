@@ -30,8 +30,13 @@ describe("combined status", () => {
     expect(combine([run("acme/a", "completed", "success"), { repo: "acme/b", workflow: "x.yml", state: "error", message: "404" }])).toMatchObject({ conclusion: "failure" });
   });
 
-  it("will not vouch for a run it could not observe", () => {
-    expect(combine([run("acme/a", "completed", "success"), { repo: "acme/b", workflow: "x.yml", state: "untracked", htmlUrl: null }])).toMatchObject({ conclusion: "neutral" });
+  // GitHub branch protection passes success, skipped, and neutral, so a run
+  // the App could not observe must end on a conclusion that blocks a
+  // required check, and must outrank a cancelled run.
+  it("will not let a run it could not observe pass a required check", () => {
+    const untracked = { repo: "acme/b", workflow: "x.yml", state: "untracked" as const, htmlUrl: null };
+    expect(combine([run("acme/a", "completed", "success"), untracked])).toMatchObject({ status: "completed", conclusion: "action_required" });
+    expect(combine([run("acme/a", "completed", "cancelled"), untracked])).toMatchObject({ conclusion: "action_required" });
   });
 
   it("ranks failure over timed out over cancelled", () => {
