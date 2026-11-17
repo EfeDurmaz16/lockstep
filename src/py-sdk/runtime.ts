@@ -528,6 +528,16 @@ def _pagination_page_key(rows: list[Any]) -> str:
     return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def _last_row_id(rows: list[Any]) -> object:
+    """The next cursor of a \`has_more\` page that names none: its last row's id (Stripe and Resend style)."""
+    last: object = rows[-1] if rows else None
+    if _is_dict(last):
+        value = last.get("id")
+        if (isinstance(value, str) and value) or (isinstance(value, int) and not isinstance(value, bool)):
+            return value
+    return None
+
+
 def _retry_delay(attempt: int, headers: Mapping[str, str]) -> float:
     retry_after_ms = _retry_after_ms(headers)
     if retry_after_ms is not None:
@@ -758,6 +768,13 @@ class ResponseDecodeError(ApiError):
         reason = type(cause).__name__ if isinstance(cause, BaseException) else "invalid body"
         message = f"Error code: {status} - response body could not be decoded ({reason})" + (f" (request id {request_id})" if request_id else "")
         super().__init__(status, {"error": "invalid response body"}, request_id, dict(headers.items()), None, "response_decode_error", cause, message)
+
+
+class PaginationError(ApiError):
+    """A pager could not continue safely: the server repeated a page, or said there is more without a way to reach it."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(0, {"error": message}, None, None, None, "pagination_error", None, message)
 
 
 ${status("InternalServerError", "The server returned an internal failure (5xx).", "server_error")}

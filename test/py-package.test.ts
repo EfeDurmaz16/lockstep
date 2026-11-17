@@ -486,6 +486,86 @@ print(json.dumps({
     }
   }, 90_000);
 
+  it("walks a has_more list past page one through the last row's id, sync and async", async () => {
+    // Trimmed from Resend's GET /domains: has_more plus an id cursor, no cursor field in the page.
+    const spec = `openapi: 3.1.0
+info: { title: Mail, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /domains:
+    get:
+      operationId: listDomains
+      tags: [domains]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: after, in: query, schema: { type: string } }
+        - { name: before, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object, has_more, data]
+                properties:
+                  object: { type: string }
+                  has_more: { type: boolean }
+                  data: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } } } }
+`;
+    const ir = parseOpenApi("mail", spec);
+    const list = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listDomains");
+    expect(list?.pagination).toMatchObject({ style: "cursor", param: "after" });
+    expect(list?.pagination?.cursorPath).toBeUndefined();
+    const dir = kitDir(generateSurfaces(ir).files);
+    rmSync(join(dir, "sdk.py"));
+    const ids = ["d_1", "d_2", "d_3", "d_4", "d_5"];
+    const seen: string[] = [];
+    const server = await listen((req, res) => {
+      const url = new URL(req.url ?? "/", "http://x");
+      seen.push(url.search);
+      const limit = Number(url.searchParams.get("limit") ?? "2");
+      const after = url.searchParams.get("after");
+      const start = after ? ids.indexOf(after) + 1 : 0;
+      const noIds = url.searchParams.get("before") === "noid";
+      const data = ids.slice(start, start + limit).map((id) => (noIds ? { name: id } : { id, name: id }));
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ object: "list", has_more: start + limit < ids.length, data }));
+    });
+    try {
+      const result = await python(dir, `
+import asyncio, mail
+client = mail.MailClient(${JSON.stringify(server.url)}, "k")
+aclient = mail.AsyncMailClient(${JSON.stringify(server.url)}, "k")
+async def walk():
+    return [row["id"] async for row in aclient.domains.paginate({"limit": 2})]
+out = {
+    "list_all": [row["id"] for row in client.domains.list_all({"limit": 2})],
+    "paginate": [row["id"] for row in client.domains.paginate({"limit": 2})],
+    "async": asyncio.run(walk()),
+}
+try:
+    client.domains.list_all({"limit": 2, "before": "noid"})
+    out["no_id"] = "no error"
+except mail.PaginationError as error:
+    out["no_id"] = str(error)
+print(json.dumps(out))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual({
+        list_all: ids,
+        paginate: ids,
+        async: ids,
+        no_id: "the page says has_more but names no cursor, and its last row has no id",
+      });
+      // Three pages per walk, and the last page's has_more: false ends it without a fourth call.
+      expect(seen.slice(0, 3)).toEqual(["?limit=2", "?limit=2&after=d_2", "?limit=2&after=d_4"]);
+      expect(seen).toHaveLength(10);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
   it("documents resource methods with a runnable example", () => {
     const customers = harborFiles[`${pkg}/resources/customers.py`] ?? "";
     expect(customers).toContain(">>> from harbor import HarborClient");

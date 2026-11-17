@@ -2166,8 +2166,19 @@ function pyListAllFn(
     : `(${pyPathRead(items)} or []) if _is_page(page) else []`;
   const progressCheck = `            page_key = _pagination_page_key(rows)
             if page_key == last_page_key:
-                raise RuntimeError("pagination made no progress: repeated page")
+                raise PaginationError("pagination made no progress: repeated page")
             last_page_key = page_key
+`;
+  // No declared cursor: a \`has_more\` page (Stripe, Resend, OpenAI) continues after its last
+  // row's id, through the cursor parameter the operation declares. Ending the walk there would
+  // return page one as the whole list with no error, so a page that says there is more and
+  // offers no way to reach it raises instead. An explicit has_more of false ends the walk.
+  const pyHasMore = (indent: string, linked: boolean) => op.pagination?.cursorPath ? "" : `${indent}if _is_page(page) and page.get("has_more") is False:
+${indent}    break
+${indent}if (nxt is None or nxt == "")${linked ? " and linked_query is None" : ""} and rows and _is_page(page) and page.get("has_more") is True:
+${indent}    nxt = _last_row_id(rows)
+${indent}    if nxt is None:
+${indent}        raise PaginationError("the page says has_more but names no cursor, and its last row has no id")
 `;
   const queryRequired = op.queryParams.some((param) => param.required);
   const queryType = queryTypeName ?? "dict[str, object]";
@@ -2291,7 +2302,7 @@ ${bodyLimitRead}        while True:
             rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if _is_page(page) else None
-            if nxt is None or nxt == "" or not rows:
+${pyHasMore("            ", false)}            if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
             if cursor_key in seen_cursors:
@@ -2447,7 +2458,7 @@ ${progressCheck}${yieldRows(12)}
                 q = linked_query
                 nxt = linked_query.get(${JSON.stringify(cursorKey)})
 ${pyLinkedLimit}
-            if nxt is None or nxt == "" or not rows:
+${pyHasMore("            ", true)}            if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
             if cursor_key in seen_cursors:
@@ -3844,7 +3855,7 @@ ${streamIterators.join("\n\n")}
 const PY_RUNTIME_NAMES = [
   "List", "Dict", "Set", "Tuple", "Mapping", "Iterable", "Iterator", "AsyncIterator", "AsyncGenerator", "Callable",
   "Awaitable", "Generic", "TypeVar", "NamedTuple", "TYPE_CHECKING", "cast", "SplitResult", "ContextVar",
-  "SyncAPIClient", "AsyncAPIClient", "ApiTimeoutError", "Upload", "ApiResponse", "RetryContext",
+  "SyncAPIClient", "AsyncAPIClient", "ApiTimeoutError", "Upload", "ApiResponse", "RetryContext", "PaginationError",
 ];
 
 /** A minimal value a docstring example can pass for a required input. */
@@ -4853,7 +4864,7 @@ ${resourceAttributes(asyncMode).join("\n")}
     ...(pyValidationTables ? ["ValidationError"] : []),
     "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError", "BadRequestError",
     "UnprocessableEntityError", "ApiTimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
-    "ResponseDecodeError", "InternalServerError", "NotFoundError", "ConflictError", "GraphqlError",
+    "ResponseDecodeError", "InternalServerError", "NotFoundError", "ConflictError", "GraphqlError", "PaginationError",
     "RawAPI", "AsyncRawAPI", className, asyncClassName, ...resourceTypes,
   ])].sort();
   const resourceExports = pyGroups.map(([ns, rows]) => {
