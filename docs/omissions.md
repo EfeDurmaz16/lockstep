@@ -122,6 +122,19 @@ They describe the API and do not change what goes on the wire.
   `binary` and `byte` formats. `nullable` beside `$ref` is read. SSE
   `itemSchema` types the stream's items.
 - **Remote `$ref`.** Parsing is offline. `--fetch-refs` reads remote documents
-  first (https, or http on loopback, at most 32 documents of 16 MiB) and the
-  parser inlines them. Without the flag each remote `$ref` is a row. A prefix
-  mapped by `overlay.refs` is never fetched.
+  first and the parser inlines them. Without the flag each remote `$ref` is a
+  row. A prefix mapped by `overlay.refs` is never fetched. The policy holds on
+  every redirect hop, which is followed by hand (at most 5): https, or plain
+  http to a loopback name the spec itself wrote; no credentials in the URL; a
+  host that resolves to a private, loopback, link-local or CGNAT address is
+  refused. At most 32 documents, each read as a stream and abandoned past
+  16 MiB. A redirected document's relative refs resolve against the URL it was
+  served from. Not covered: a host that answers DNS with a public address at
+  the check and a private one at the request (rebinding).
+- **Multi-file specs.** A `$ref` to another file in a schema position is
+  hoisted once into `components.schemas` (`definitions` for Swagger 2) under
+  its pointer tail or file stem, and every use becomes a local ref, so shared
+  schemas stay shared and keep a name. Any other `$ref` (a path item, a
+  parameter, a response) is inlined. A ref outside the spec folder, to a
+  missing target, or past a budget of 5,000,000 copied nodes stays a
+  `ref.file` row.

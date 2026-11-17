@@ -81,6 +81,8 @@ export interface BundleOptions {
   refs?: Record<string, string>;
   /** Remote documents keyed by absolute URL without fragment (`fetchRemoteRefs`). */
   remoteDocs?: Record<string, unknown>;
+  /** Requested URL -> served URL (`fetchRemoteRefs().redirects`): a redirected document's own refs resolve against where it was served from. */
+  remoteRedirects?: Record<string, string>;
   /** Override of `BUNDLE_NODE_BUDGET`, for tests. */
   nodeBudget?: number;
 }
@@ -143,7 +145,7 @@ function childSlot(slot: Slot, key: string): Slot {
 
 /** Inline relative `$ref` files next to the entry spec, and remote ones the caller fetched. `#/` refs of the entry stay for later deref. */
 export function bundleExternalRefs(doc: Json, entryFile: string, options: BundleOptions = {}): Json {
-  const { refs, remoteDocs } = options;
+  const { refs, remoteDocs, remoteRedirects } = options;
   let budget = options.nodeBudget ?? BUNDLE_NODE_BUDGET;
   const entryAbs = resolve(entryFile);
   const rootDir = dirname(entryAbs);
@@ -185,7 +187,7 @@ export function bundleExternalRefs(doc: Json, entryFile: string, options: Bundle
       try {
         const url = new URL(filePart || from, isHttpUrl(from) ? from : undefined);
         url.hash = "";
-        return { abs: url.href, pointer, remote: true };
+        return { abs: remoteRedirects?.[url.href] ?? url.href, pointer, remote: true };
       } catch {
         return undefined;
       }

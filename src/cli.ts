@@ -245,11 +245,11 @@ function parseApiSource(
 ): ApiIR {
   return isGraphqlSource(path)
     ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
-    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature, fetchedRemoteDocs ? { remoteDocs: fetchedRemoteDocs } : undefined);
+    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature, fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined);
 }
 
 /** Remote `$ref` documents read once by `--fetch-refs`, before any command parses. Unset means parsing stays offline. */
-let fetchedRemoteDocs: Record<string, unknown> | undefined;
+let fetchedRemote: { docs: Record<string, unknown>; redirects: Record<string, string> } | undefined;
 
 async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
   const project = projectOf(argv);
@@ -257,7 +257,7 @@ async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
     .filter((value): value is string => typeof value === "string" && /\.(json|ya?ml|spec)$/i.test(value))
     .map((value) => resolve(value))
     .filter((file) => existsSync(file));
-  fetchedRemoteDocs = {};
+  fetchedRemote = { docs: {}, redirects: {} };
   for (const file of new Set(candidates)) {
     const text = readFileSync(file, "utf8");
     let doc: unknown;
@@ -267,7 +267,8 @@ async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
       continue;
     }
     const result = await fetchRemoteRefs(doc, { refs: project?.overlay?.refs });
-    Object.assign(fetchedRemoteDocs, result.docs);
+    Object.assign(fetchedRemote.docs, result.docs);
+    Object.assign(fetchedRemote.redirects, result.redirects);
     for (const failure of result.failures) process.stderr.write(`remote $ref ${failure.url}: ${failure.reason}\n`);
   }
 }

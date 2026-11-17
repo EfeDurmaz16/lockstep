@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { operationsOf } from "../src/ir.js";
@@ -23,6 +25,9 @@ A: { type: object, required: [id], properties: { id: { type: string }, b: { $ref
 B: { type: object, properties: { name: { type: string } } }
 `,
 };
+
+/** Every test host is public unless a test says otherwise. */
+const publicLookup = async (): Promise<string[]> => ["93.184.215.14"];
 
 function fakeFetch(seen: string[]): typeof fetch {
   return (async (input: Parameters<typeof fetch>[0]) => {
@@ -55,7 +60,7 @@ describe("remote $ref", () => {
 
   it("fetches each remote document once, follows relative refs from its URL, and parse inlines them", async () => {
     const seen: string[] = [];
-    const result = await fetchRemoteRefs(parseYaml(text), { fetchImpl: fakeFetch(seen) });
+    const result = await fetchRemoteRefs(parseYaml(text), { fetchImpl: fakeFetch(seen), lookupImpl: publicLookup });
     expect(result.failures).toEqual([]);
     expect(seen.sort()).toEqual(["https://specs.example.test/paths/a.yaml", "https://specs.example.test/schemas.yaml"]);
 
@@ -74,7 +79,7 @@ describe("remote $ref", () => {
 
   it("reports a URL it could not read and leaves the ref for parse to name", async () => {
     const doc = { openapi: "3.0.3", info: { title: "R", version: "1" }, paths: { "/gone": { $ref: "https://specs.example.test/gone.yaml" } } };
-    const result = await fetchRemoteRefs(doc, { fetchImpl: fakeFetch([]) });
+    const result = await fetchRemoteRefs(doc, { fetchImpl: fakeFetch([]), lookupImpl: publicLookup });
     expect(result.docs).toEqual({});
     expect(result.failures).toEqual([{ url: "https://specs.example.test/gone.yaml", reason: "HTTP 404" }]);
     const ir = parseOpenApi("gone.json", JSON.stringify(doc), undefined, undefined, { remoteDocs: result.docs });
@@ -90,7 +95,7 @@ describe("remote $ref", () => {
       One: schema("https://specs.example.test/schemas.yaml#/A"),
       Two: schema("https://specs.example.test/paths/a.yaml"),
     } } };
-    const result = await fetchRemoteRefs(doc, { fetchImpl: fakeFetch(seen), maxDocuments: 1 });
+    const result = await fetchRemoteRefs(doc, { fetchImpl: fakeFetch(seen), lookupImpl: publicLookup, maxDocuments: 1 });
     expect(seen).toEqual(["https://specs.example.test/schemas.yaml"]);
     expect(result.failures.map((row) => row.reason)).toEqual([
       "not fetched: plain http is only fetched from loopback",
@@ -102,8 +107,113 @@ describe("remote $ref", () => {
   it("does not fetch a prefix the overlay maps to a local folder", async () => {
     const seen: string[] = [];
     const doc = { components: { schemas: { A: { $ref: "https://specs.example.test/schemas.yaml#/A" } } } };
-    const result = await fetchRemoteRefs(doc, { fetchImpl: fakeFetch(seen), refs: { "https://specs.example.test/": "./vendored/" } });
+    const result = await fetchRemoteRefs(doc, { fetchImpl: fakeFetch(seen), lookupImpl: publicLookup, refs: { "https://specs.example.test/": "./vendored/" } });
     expect(seen).toEqual([]);
-    expect(result).toEqual({ docs: {}, failures: [] });
+    expect(result).toEqual({ docs: {}, redirects: {}, failures: [] });
+  });
+
+  it("checks the URL policy on every redirect hop, not only on the URL the spec wrote", async () => {
+    // Server B serves a document on all interfaces; server A, on loopback, redirects to it over plain http on 0.0.0.0.
+    const listen = (server: Server, host: string) =>
+      new Promise<number>((done) => server.listen(0, host, () => done((server.address() as AddressInfo).port)));
+    const b = createServer((_req, res) => res.end("Secret: { type: object, properties: { internal: { type: string } } }\n"));
+    const portB = await listen(b, "0.0.0.0");
+    const a = createServer((_req, res) => {
+      res.writeHead(302, { location: `http://0.0.0.0:${portB}/meta` });
+      res.end();
+    });
+    const portA = await listen(a, "127.0.0.1");
+    try {
+      const doc = { components: { schemas: { S: { $ref: `http://127.0.0.1:${portA}/x.yaml#/Secret` } } } };
+      const result = await fetchRemoteRefs(doc);
+      expect(result.docs).toEqual({});
+      expect(result.failures).toEqual([{
+        url: `http://127.0.0.1:${portA}/x.yaml`,
+        reason: `not fetched: redirected to http://0.0.0.0:${portB}/meta: plain http is only fetched from loopback`,
+      }]);
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
+  it("refuses a public host that redirects to loopback or to a host on a private address", async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (input: Parameters<typeof fetch>[0]) => {
+      const url = String(input);
+      seen.push(url);
+      if (url === "https://specs.example.test/a.yaml") return new Response(null, { status: 302, headers: { location: "http://127.0.0.1:8080/admin" } });
+      if (url === "https://specs.example.test/b.yaml") return new Response(null, { status: 301, headers: { location: "https://metadata.internal.test/latest" } });
+      return new Response("A: {type: string}", { status: 200 });
+    }) as typeof fetch;
+    const lookupImpl = async (host: string): Promise<string[]> => (host === "metadata.internal.test" ? ["169.254.169.254"] : ["93.184.215.14"]);
+    const doc = { components: { schemas: {
+      A: { $ref: "https://specs.example.test/a.yaml" },
+      B: { $ref: "https://specs.example.test/b.yaml" },
+      C: { $ref: "https://intranet.example.test/c.yaml" },
+    } } };
+    const result = await fetchRemoteRefs(doc, {
+      fetchImpl,
+      lookupImpl: async (host) => (host === "intranet.example.test" ? ["10.0.0.7"] : lookupImpl(host)),
+    });
+    expect(seen).toEqual(["https://specs.example.test/a.yaml", "https://specs.example.test/b.yaml"]);
+    expect(result.docs).toEqual({});
+    expect(result.failures.map((row) => row.reason)).toEqual([
+      "not fetched: redirected to http://127.0.0.1:8080/admin: redirect to a loopback host",
+      "not fetched: redirected to https://metadata.internal.test/latest: host metadata.internal.test resolves to a link-local address (169.254.169.254); pass allowPrivateHosts to read it",
+      "not fetched: host intranet.example.test resolves to a private address (10.0.0.7); pass allowPrivateHosts to read it",
+    ]);
+  });
+
+  it("stops reading a body at maxBytes instead of buffering all of it", async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        if (pulled > 1000) controller.close();
+        else controller.enqueue(new Uint8Array(1024).fill(0x20));
+      },
+    });
+    const fetchImpl = (async () => new Response(body, { status: 200 })) as unknown as typeof fetch;
+    const doc = { components: { schemas: { Big: { $ref: "https://specs.example.test/big.yaml" } } } };
+    const result = await fetchRemoteRefs(doc, { fetchImpl, lookupImpl: publicLookup, maxBytes: 4096 });
+    expect(result.failures).toEqual([{ url: "https://specs.example.test/big.yaml", reason: "larger than 4096 bytes" }]);
+    expect(pulled).toBeLessThan(20);
+  });
+
+  it("refuses on a declared content-length before reading the body", async () => {
+    const fetchImpl = (async () => new Response("x".repeat(10), { status: 200, headers: { "content-length": "999999999" } })) as unknown as typeof fetch;
+    const doc = { components: { schemas: { Big: { $ref: "https://specs.example.test/big.yaml" } } } };
+    const result = await fetchRemoteRefs(doc, { fetchImpl, lookupImpl: publicLookup, maxBytes: 4096 });
+    expect(result.failures).toEqual([{ url: "https://specs.example.test/big.yaml", reason: "larger than 4096 bytes" }]);
+  });
+
+  it("resolves relative refs in a redirected document against the URL it was served from", async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (input: Parameters<typeof fetch>[0]) => {
+      const url = String(input);
+      seen.push(url);
+      if (url === "https://specs.example.test/latest/a.yaml") {
+        return new Response(null, { status: 302, headers: { location: "https://cdn.example.test/v2/a.yaml" } });
+      }
+      if (url === "https://cdn.example.test/v2/a.yaml") return new Response("A: { $ref: './b.yaml#/B' }", { status: 200 });
+      if (url === "https://cdn.example.test/v2/b.yaml") return new Response("B: { type: object, required: [v2], properties: { v2: { type: string } } }", { status: 200 });
+      return new Response("missing", { status: 404 });
+    }) as typeof fetch;
+    const spec = {
+      openapi: "3.0.3",
+      info: { title: "R", version: "1" },
+      paths: { "/a": { get: { operationId: "getA", responses: { 200: { description: "ok", content: { "application/json": { schema: { $ref: "https://specs.example.test/latest/a.yaml#/A" } } } } } } } },
+    };
+    const result = await fetchRemoteRefs(spec, { fetchImpl, lookupImpl: publicLookup });
+    expect(result.failures).toEqual([]);
+    expect(seen).toEqual(["https://specs.example.test/latest/a.yaml", "https://cdn.example.test/v2/a.yaml", "https://cdn.example.test/v2/b.yaml"]);
+    expect(result.redirects).toEqual({ "https://specs.example.test/latest/a.yaml": "https://cdn.example.test/v2/a.yaml" });
+    const ir = parseOpenApi("redirected.json", JSON.stringify(spec), undefined, undefined, {
+      remoteDocs: result.docs,
+      remoteRedirects: result.redirects,
+    });
+    expect(ir.degraded).toBeUndefined();
+    expect(operationsOf(ir)[0]?.success).toMatchObject({ kind: "object", required: ["v2"] });
   });
 });

@@ -815,6 +815,8 @@ export interface ParseOptions {
    * network; a remote `$ref` whose document is not here is named as an omission.
    */
   remoteDocs?: Record<string, unknown>;
+  /** Requested URL -> the URL it was served from (`fetchRemoteRefs().redirects`). Relative refs in a redirected document resolve against the latter. */
+  remoteRedirects?: Record<string, string>;
 }
 
 export function parseOpenApi(
@@ -828,7 +830,11 @@ export function parseOpenApi(
   if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
   const entry = existsSync(source) ? resolve(source) : "";
   if (entry || options?.remoteDocs) {
-    doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry || resolve(source), { refs: overlay?.refs, remoteDocs: options?.remoteDocs });
+    doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry || resolve(source), {
+      refs: overlay?.refs,
+      remoteDocs: options?.remoteDocs,
+      remoteRedirects: options?.remoteRedirects,
+    });
   }
   if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
   // A YAML file that is not an OpenAPI document must refuse loudly; silently
