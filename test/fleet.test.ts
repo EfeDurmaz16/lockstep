@@ -1,0 +1,226 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { fleetReport, runFleet } from "../src/routes/command.js";
+import { extractDocsText } from "../src/routes/docs.js";
+import { buildFleet, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
+import { escapeGoModule, fetchRelease, registryUrl, type FetchLike } from "../src/routes/registry.js";
+import { renderHtml, renderMarkdown } from "../src/routes/render.js";
+
+const F = resolve("test/fixtures/fleet");
+const SDKS = ["node", "python", "go", "php", "ruby", "java"].map((name) => `${name}=${join(F, name)}`);
+const NOW = new Date("2026-11-17T00:00:00Z");
+
+function route(verb: SurfaceRoute["verb"], path: string, extra: Partial<SurfaceRoute> = {}): SurfaceRoute {
+  return { verb, path, query: [], body: [], paramsKnown: false, file: "src.x", line: 1, ...extra };
+}
+
+function sdk(id: string, routes: SurfaceRoute[], extra: Partial<SurfaceInput> = {}): SurfaceInput {
+  return { id: `sdk:${id}`, kind: "sdk", label: id, source: id, routes, ...extra };
+}
+
+function fakeFetch(bodies: Record<string, unknown>): FetchLike {
+  return async (url) => {
+    const body = bodies[url];
+    return { ok: body !== undefined, status: body === undefined ? 404 : 200, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) };
+  };
+}
+
+describe("fleet: injected drift across six SDKs and docs", async () => {
+  const { report } = await fleetReport({ sources: SDKS, json: false, docs: join(F, "docs"), registry: false, now: NOW });
+  const find = (kind: string): typeof report.findings => report.findings.filter((finding) => finding.kind === kind);
+
+  it("reports the verb disagreement with evidence on both sides", () => {
+    const [finding] = find("verb-drift");
+    expect(finding!.title).toBe("/user/history: python, go, php, ruby, java and docs send GET, node sends POST");
+    expect(finding!.severity).toBe("high");
+    expect(finding!.surfaces).toEqual(["sdk:node"]);
+    expect(finding!.evidence).toContainEqual({ surface: "sdk:node", file: "lib/user.ts", line: 20, where: "User.getHistory" });
+    expect(finding!.evidence).toContainEqual({ surface: "sdk:python", file: "formo.py", line: 29, where: "FormoClient.get_history" });
+  });
+
+  it("reports the stray /v1 prefix once, not also as a missing route", () => {
+    const [finding] = find("prefix-drift");
+    expect(finding!.title).toBe("node uses GET /v1/user/logout; python, go, php, ruby, java and docs use /user/logout");
+    expect(report.findings.filter((entry) => entry.operations.includes("GET /user/logout"))).toHaveLength(1);
+  });
+
+  it("groups documented routes no SDK implements and ranks them high", () => {
+    const missing = find("missing-in-sdk").filter((finding) => finding.severity === "high");
+    expect(missing.map((finding) => finding.title).sort()).toEqual(["/label: 3 operations in the docs, missing in every SDK", "GET /user/labels in the docs, missing in every SDK"]);
+    expect(missing.flatMap((finding) => finding.operations).sort()).toEqual(["DELETE /label/{}", "GET /user/labels", "POST /label", "PUT /label/{}"]);
+  });
+
+  it("names the one SDK that lacks a documented route", () => {
+    const finding = find("missing-in-sdk").find((entry) => entry.severity === "medium")!;
+    expect(finding.title).toBe("DELETE /form/{formId} in the docs, missing in php");
+    expect(finding.surfaces).toEqual(["sdk:php"]);
+  });
+
+  it("separates undocumented routes in several SDKs from a route only one SDK has", () => {
+    expect(find("undocumented").map((finding) => finding.title)).toEqual(["PUT /form/{formID}/title called by php and ruby, not in the docs"]);
+    expect(find("sdk-only").map((finding) => finding.title)).toEqual(["GET /status only in java", "GET /user/report/{reportID} only in go"]);
+  });
+
+  it("reports parameter name differences only between SDKs whose lists were fully read", () => {
+    const [finding] = find("param-drift");
+    expect(finding!.operations).toEqual(["GET /user/forms"]);
+    expect(finding!.detail).toContain("direction (not in python, go, php and java)");
+    expect(finding!.detail).toContain("orderby (not in go, php and java)");
+    expect(finding!.surfaces).not.toContain("sdk:ruby");
+  });
+
+  it("joins a docs example value with the SDK parameter in the same position", () => {
+    const row = report.matrix.find((entry) => entry.shape === "DELETE /form/{}")!;
+    expect(row.presentIn).toContain("docs");
+    expect(report.matrix.some((entry) => entry.shape.includes("231456789012"))).toBe(false);
+  });
+
+  it("orders findings high first and says the verdict", () => {
+    const order = report.findings.map((finding) => finding.severity);
+    expect(order).toEqual([...order].sort((a, b) => ["high", "medium", "low", "info"].indexOf(a) - ["high", "medium", "low", "info"].indexOf(b)));
+    expect(report.summary).toMatchObject({ verdict: "drift", operations: 17, inEverySurface: 5 });
+    expect(report.reference).toBe("docs");
+  });
+
+  it("renders Markdown and one self-contained HTML file", () => {
+    const html = renderHtml(report);
+    expect(html).not.toMatch(/<script|<link|<img|src=|url\(/i);
+    expect(html).toContain("missing in every SDK");
+    expect(html).toContain('<meta name="viewport"');
+    expect(html).not.toContain("\u2014");
+    const markdown = renderMarkdown(report);
+    expect(markdown).toContain("| `DELETE /form/{formId}` | yes | yes | yes | **missing** | yes | yes | yes |");
+  });
+});
+
+describe("fleet: verdicts and exit codes", () => {
+  it("exits 0 when two SDKs agree", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fleet-agree-"));
+    try {
+      writeFileSync(join(dir, "a.js"), "class A { list() { return this.http.get('/notes'); } get(id) { return this.http.get(`/notes/${id}`); } }");
+      writeFileSync(join(dir, "b.py"), "class B:\n    def list(self):\n        return self.session.get('/notes')\n    def get(self, note_id):\n        return self.session.get('/notes/' + note_id)\n");
+      const result = await runFleet({ sources: [`js=${join(dir, "a.js")}`, `py=${join(dir, "b.py")}`], json: false, registry: false, out: join(dir, "out") });
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain("no drift");
+      expect(JSON.parse(readFileSync(join(dir, "out/fleet.json"), "utf8")).schema).toBe("lockstep.fleet/v1");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exits 1 on drift and 2 when a source yields no routes", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fleet-exit-"));
+    try {
+      const drift = await runFleet({ sources: [`node=${join(F, "node")}`, `python=${join(F, "python")}`], json: false, registry: false, out: join(dir, "a") });
+      expect(drift.exitCode).toBe(1);
+      const blind = await runFleet({ sources: [`node=${join(F, "node")}`, `docs=${join(F, "docs")}`], json: false, registry: false, out: join(dir, "b") });
+      expect(blind.exitCode).toBe(2);
+      expect(blind.stdout).toContain("cannot judge");
+      const one = await runFleet({ sources: [join(F, "node")], json: false, registry: false, out: join(dir, "c") });
+      expect(one.exitCode).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("uses the majority as reference when there is no spec or docs", () => {
+    const shared = [route("GET", "/a"), route("GET", "/b")];
+    const report = buildFleet([sdk("one", shared), sdk("two", shared), sdk("three", [route("GET", "/a")])], { now: NOW });
+    expect(report.reference).toBe("majority");
+    expect(report.findings.map((finding) => `${finding.kind}: ${finding.title}`)).toEqual(["missing-in-sdk: GET /b in other SDKs, missing in three"]);
+  });
+
+  it("treats a /v1 prefix shared by a whole surface as its base path", () => {
+    const report = buildFleet([sdk("one", [route("GET", "/v1/a"), route("GET", "/v1/b"), route("GET", "/v1/c")]), sdk("two", [route("GET", "/a"), route("GET", "/b"), route("GET", "/c")])], { now: NOW });
+    expect(report.summary.verdict).toBe("no-drift");
+    expect(report.surfaces[0]!.basePath).toBe("/v1");
+  });
+
+  it("does not call an extra verb on one side verb drift", () => {
+    const report = buildFleet([sdk("one", [route("GET", "/a"), route("POST", "/a")]), sdk("two", [route("GET", "/a")])], { now: NOW });
+    expect(report.findings.map((finding) => finding.kind)).toEqual(["missing-in-sdk"]);
+  });
+});
+
+describe("fleet: releases", () => {
+  const release = (name: string, releasedAt: string) => ({ registry: "npm" as const, name, status: "ok" as const, latestVersion: "1.0.0", releasedAt, url: `https://registry.npmjs.org/${name}` });
+
+  it("computes release lag against the newest release and flags unreleased commits", () => {
+    const routes = [route("GET", "/a")];
+    const report = buildFleet(
+      [
+        sdk("fresh", routes, { release: release("fresh", "2026-10-01T00:00:00Z") }),
+        sdk("old", routes, { release: release("old", "2023-10-02T00:00:00Z"), lastCommit: "2025-10-01T00:00:00Z" }),
+      ],
+      { now: NOW },
+    );
+    const old = report.surfaces[1]!;
+    expect(old).toMatchObject({ releaseLagDays: 1095, releaseAgeDays: 1142, unreleasedDays: 730 });
+    expect(report.findings.map((finding) => `${finding.kind} ${finding.severity}`)).toEqual(["unreleased-changes medium", "stale-release medium"]);
+    expect(report.summary.verdict).toBe("drift");
+  });
+
+  it("reads version and date from each registry's response shape", async () => {
+    const fetch = fakeFetch({
+      "https://registry.npmjs.org/@acme%2fsdk": { "dist-tags": { latest: "2.0.0" }, time: { "2.0.0": "2026-01-02T00:00:00.000Z" } },
+      "https://pypi.org/pypi/acme/json": { info: { version: "1.2" }, urls: [{ upload_time_iso_8601: "2022-08-05T12:55:32.704353Z" }] },
+      "https://repo.packagist.org/p2/acme/sdk.json": { packages: { "acme/sdk": [{ version: "8.5.0", time: "2026-11-13T03:12:32+00:00" }] } },
+      "https://rubygems.org/api/v1/gems/acme.json": { version: "21.0.0", version_created_at: "2026-11-11T19:57:06.584Z" },
+      "https://search.maven.org/solrsearch/select?q=g:com.acme+AND+a:acme-java&rows=1&wt=json": { response: { docs: [{ latestVersion: "29.3.0", timestamp: 1700000000000 }] } },
+      "https://proxy.golang.org/github.com/!acme/sdk-go/@latest": { Version: "v2.0.0", Time: "2022-02-16T08:47:19Z" },
+    });
+    const read = async (registry: Parameters<typeof fetchRelease>[0]["registry"], name: string): Promise<string> => {
+      const info = await fetchRelease({ registry, name }, fetch);
+      return `${info.status} ${info.latestVersion} ${info.releasedAt}`;
+    };
+    expect(await read("npm", "@acme/sdk")).toBe("ok 2.0.0 2026-01-02T00:00:00.000Z");
+    expect(await read("pypi", "acme")).toBe("ok 1.2 2022-08-05T12:55:32.704Z");
+    expect(await read("packagist", "acme/sdk")).toBe("ok 8.5.0 2026-11-13T03:12:32.000Z");
+    expect(await read("rubygems", "acme")).toBe("ok 21.0.0 2026-11-11T19:57:06.584Z");
+    expect(await read("maven", "com.acme:acme-java")).toBe("ok 29.3.0 2023-11-14T22:13:20.000Z");
+    expect(await read("go", "github.com/Acme/sdk-go")).toBe("ok v2.0.0 2022-02-16T08:47:19.000Z");
+  });
+
+  it("reports a missing package and a network failure as statuses, never a throw", async () => {
+    expect((await fetchRelease({ registry: "rubygems", name: "nope" }, fakeFetch({}))).status).toBe("not-found");
+    const failing: FetchLike = async () => {
+      throw new Error("offline");
+    };
+    expect(await fetchRelease({ registry: "npm", name: "x" }, failing)).toMatchObject({ status: "error", detail: "offline" });
+    expect(escapeGoModule("github.com/Azure/SDK")).toBe("github.com/!azure/!s!d!k");
+    expect(registryUrl({ registry: "packagist", name: "Acme/SDK" })).toBe("https://repo.packagist.org/p2/acme/sdk.json");
+  });
+});
+
+describe("fleet: docs reader", () => {
+  it("reads verb and path from prose, tables and headings in Markdown", () => {
+    const endpoints = extractDocsText(readFileSync(join(F, "docs/api.md"), "utf8"), "api.md");
+    expect(endpoints.filter((endpoint) => endpoint.notation === "verb-path").map((endpoint) => `${endpoint.shape} @${endpoint.line}`)).toEqual([
+      "GET /user @7",
+      "GET /user/forms @11",
+      "GET /user/history @12",
+      "GET /user/logout @13",
+      "GET /form/{} @17",
+      "GET /form/{}/questions @19",
+    ]);
+  });
+
+  it("reads curl samples: explicit verb, data implies POST, multi-line, example ids become holes", () => {
+    const endpoints = extractDocsText(readFileSync(join(F, "docs/api.md"), "utf8"), "api.md").filter((endpoint) => endpoint.notation === "curl");
+    expect(endpoints.map((endpoint) => endpoint.shape)).toEqual(["POST /form/{}/webhooks", "DELETE /form/{}", "GET /user/labels", "POST /label"]);
+    expect(endpoints[0]).toMatchObject({ body: ["webhookURL"], query: [], host: "api.formo.test" });
+    expect(endpoints[3]!.body).toEqual(["name"]);
+  });
+
+  it("reads a curl sample inside a script template and decodes entities in HTML", () => {
+    const endpoints = extractDocsText(readFileSync(join(F, "docs/labels.html"), "utf8"), "labels.html");
+    expect(endpoints.map((endpoint) => `${endpoint.shape} ${endpoint.notation}`)).toEqual(["DELETE /label/{} curl", "PUT /label/{} verb-path"]);
+  });
+
+  it("does not take the URL inside a data flag as the request target", () => {
+    const [endpoint] = extractDocsText('curl -X POST -d "webhookURL=http://my.domain.tld/connect-to-DB.ext" "https://api.x.test/form/{id}/webhooks"', "a.md");
+    expect(endpoint!.shape).toBe("POST /form/{}/webhooks");
+  });
+});
