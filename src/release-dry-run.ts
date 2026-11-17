@@ -206,7 +206,7 @@ export function runReleaseDryRun(options: ReleaseDryRunOptions): ReleaseDryRunRe
       status: "ok",
       detail: `${result.filename}, ${Math.round((result.size ?? 0) / 1000)} kB packed, ${Math.round((result.unpackedSize ?? 0) / 1000)} kB unpacked, into a temp dir`,
     });
-    checks.push(checkPackedFiles(result.files));
+    checks.push(checkPackedFiles(result.files, Array.isArray(pkg.files) ? pkg.files.filter((entry): entry is string => typeof entry === "string") : []));
     if (failed()) return report();
 
     if (options.smoke !== false) {

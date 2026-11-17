@@ -104,12 +104,32 @@ describe("release package", () => {
   });
 
   it("requires the first-run files in the tarball and refuses tests, sources and research", () => {
-    expect(checkPackedFiles([...REQUIRED_PACKED_FILES]).status).toBe("ok");
-    const missing = checkPackedFiles(REQUIRED_PACKED_FILES.filter((path) => path !== "examples/github/lockstep.yml"));
+    const listed = readManifest(ROOT).files as string[];
+    expect(checkPackedFiles([...REQUIRED_PACKED_FILES], listed).status).toBe("ok");
+    const missing = checkPackedFiles(REQUIRED_PACKED_FILES.filter((path) => path !== "examples/github/lockstep.yml"), listed);
     expect(missing.detail).toBe("missing examples/github/lockstep.yml");
-    const leaked = checkPackedFiles([...REQUIRED_PACKED_FILES, "test/install.test.ts", "src/cli.ts", ".env.local", "experiments/patrol/x.json", "lockstep-0.1.0.tgz"]);
+    const leaked = checkPackedFiles([...REQUIRED_PACKED_FILES, "test/install.test.ts", "src/cli.ts", ".env.local", "experiments/patrol/x.json", "lockstep-0.1.0.tgz"], listed);
     expect(leaked.status).toBe("failed");
     expect(leaked.detail.split("; ")).toHaveLength(5);
+  });
+
+  it("refuses key, dotfile and source map paths inside shipped folders, and paths outside package.json files", () => {
+    const listed = readManifest(ROOT).files as string[];
+    const leaked = [
+      "examples/customer/.npmrc",
+      "examples/harbor/id_rsa",
+      "examples/harbor/deploy.key",
+      "examples/jikan/secret.pem",
+      "dist/src/cli.js.map",
+      "dist/test/x.js",
+      "examples/x/readme.md",
+      "CAMPAIGN.md",
+    ];
+    const result = checkPackedFiles([...REQUIRED_PACKED_FILES, ...leaked], listed);
+    expect(result.status).toBe("failed");
+    const problems = result.detail.split("; ");
+    expect(problems).toHaveLength(leaked.length);
+    leaked.forEach((path, index) => expect(problems[index]).toContain(path));
   });
 
   it("spells the one-line start for a package whose command name differs", () => {

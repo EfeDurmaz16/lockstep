@@ -54,12 +54,17 @@ export const REQUIRED_PACKED_FILES: readonly string[] = [
   "package.json",
 ];
 
-/** Paths that must never ship: tests, TypeScript sources the bin does not need,
- * local secrets, nested tarballs, research and campaign state. */
+/** Paths that must never ship, even inside a folder package.json `files`
+ * lists: tests, TypeScript sources the bin does not need, any dotfile or dot
+ * folder (.env, .npmrc, .ssh), key material, source maps, nested tarballs,
+ * research and campaign state. */
 export const FORBIDDEN_PACKED: readonly RegExp[] = [
   /^test\//,
   /^src\//,
-  /(^|\/)\.env(\.|$)/,
+  /(^|\/)\./,
+  /\.(pem|key|p12|pfx|jks|keystore)$/i,
+  /(^|\/)id_(rsa|dsa|ecdsa|ed25519)/,
+  /\.map$/,
   /\.tgz$/,
   /(^|\/)node_modules\//,
   /^corpus\//,
@@ -247,12 +252,29 @@ export function checkLicenses(root: string, pkg: ReleaseManifestFields = readMan
   return check("licenses", problems, `${rows.length} production packages: ${summary}`);
 }
 
-/** The tarball's file list, against what a first run needs and what must never ship. */
-export function checkPackedFiles(files: readonly string[]): ReleaseCheck {
+/** npm packs these at the package root whatever `files` says. */
+const ALWAYS_PACKED = /^(?:package\.json|(?:README|LICEN[CS]E)(?:\.[^/]*)?)$/i;
+
+/** Is the path one package.json `files` asked for? Entries are plain paths
+ * (a file, or a folder and everything under it); a glob entry matches nothing
+ * here, so a glob added to `files` fails closed until this learns it. */
+function listedInFiles(path: string, listed: readonly string[]): boolean {
+  if (ALWAYS_PACKED.test(path)) return true;
+  return listed.some((entry) => {
+    const prefix = entry.replace(/^\.\//, "").replace(/\/+$/, "");
+    return path === prefix || path.startsWith(`${prefix}/`);
+  });
+}
+
+/** The tarball's file list, against what a first run needs, what package.json
+ * `files` lists (an allowlist), and what must never ship (a denylist that
+ * applies inside listed folders too). One problem per path. */
+export function checkPackedFiles(files: readonly string[], listed: readonly string[]): ReleaseCheck {
   const present = new Set(files);
-  const problems = [
-    ...REQUIRED_PACKED_FILES.filter((path) => !present.has(path)).map((path) => `missing ${path}`),
-    ...files.filter((path) => FORBIDDEN_PACKED.some((pattern) => pattern.test(path))).map((path) => `must not ship ${path}`),
-  ];
-  return check("tarball.contents", problems, `${files.length} files; ${REQUIRED_PACKED_FILES.length} required present; nothing forbidden`);
+  const problems = [...REQUIRED_PACKED_FILES.filter((path) => !present.has(path)).map((path) => `missing ${path}`)];
+  for (const path of files) {
+    if (FORBIDDEN_PACKED.some((pattern) => pattern.test(path))) problems.push(`must not ship ${path}`);
+    else if (!listedInFiles(path, listed)) problems.push(`${path} is outside package.json files`);
+  }
+  return check("tarball.contents", problems, `${files.length} files, all under package.json files; ${REQUIRED_PACKED_FILES.length} required present; nothing forbidden`);
 }
