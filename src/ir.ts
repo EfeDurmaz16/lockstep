@@ -163,6 +163,13 @@ export interface Operation {
    * alternative are AND. An empty array means this operation requires no auth.
    */
   authRequirements?: AuthRequirement[];
+  /**
+   * True when none of the operation's own security alternatives can be sent and
+   * `authRequirements` is a fallback (the API default, or the first declared
+   * scheme). The credential may be the wrong one; do not count this operation
+   * as proof that the kit authenticates the way the spec says.
+   */
+  authDegraded?: true;
   /** Present when this operation is a named variant of another (a beta twin of a GA route). */
   variant?: OperationVariant;
 }

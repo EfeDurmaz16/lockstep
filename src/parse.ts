@@ -798,13 +798,38 @@ function isEmptyClosedObject(body: Schema): boolean {
   return body.kind === "object" && Object.keys(body.properties).length === 0 && !body.additional;
 }
 
-/** The constants a path string carries after `?`. A key with no value is sent as the bare key's empty value. */
-function pathLiteralQuery(path: string): Record<string, string> {
+/** What a path key says after `?`: `/v1/messages?beta=true`, `/search?q={query}`. */
+interface PathQuery {
+  /** Wire constants, sent by every surface and never by the caller. A key with no value is sent with an empty value. */
+  constants: Record<string, string>;
+  /** `q={query}`: the query key `q` carries the parameter the spec declared as `query`. */
+  templated: Array<{ key: string; param: string }>;
+  /** One sentence for each thing the path string says that is not sent as written. */
+  problems: string[];
+}
+
+function pathLiteralQuery(path: string): PathQuery {
+  const out: PathQuery = { constants: {}, templated: [], problems: [] };
   const query = (path.split("#")[0] ?? "").split("?").slice(1).join("?");
-  if (!query) return {};
-  const out: Record<string, string> = {};
-  for (const [key, value] of new URLSearchParams(query)) {
-    if (key) out[key] = value;
+  if (!query) return out;
+  const pairs = [...new URLSearchParams(query)].filter(([key]) => key);
+  const counts = new Map<string, number>();
+  for (const [key] of pairs) counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const [key, value] of pairs) {
+    const param = /^\{([^{}]+)\}$/.exec(value)?.[1];
+    if (param) {
+      out.templated.push({ key, param });
+      continue;
+    }
+    out.constants[key] = value;
+  }
+  for (const [key, count] of counts) {
+    if (count > 1 && key in out.constants) {
+      out.problems.push(`query key ${key} is repeated in the path string; only the last value (${out.constants[key]}) is sent`);
+    }
+  }
+  for (const [key, value] of Object.entries(out.constants)) {
+    if (value.includes("{")) out.problems.push(`query value ${value} for ${key} is partly templated; it is sent as written`);
   }
   return out;
 }
@@ -951,6 +976,7 @@ export function parseOpenApi(
     errorBodies?: Record<string, Schema>;
     stream: boolean;
     authRequirements: AuthRequirement[];
+    authDegraded: boolean;
     literalQuery: Record<string, string>;
   }> = [];
 
@@ -1020,13 +1046,17 @@ export function parseOpenApi(
       // closest credential the client holds.
       const authRequirements = opAuth.requirements
         ?? (declaredGlobalAuth === undefined && operationSecurityDeclared && !opAuth.unusable.length ? [] : globalAuthRequirements);
+      // Nothing the operation itself declared can be sent; what it sends is a guess.
+      const authDegraded = !opAuth.requirements && opAuth.unusable.length > 0;
+      // With no root security, the fallback is not something the spec called a default.
+      const fallbackSource = declaredGlobalAuth === undefined ? "the first declared scheme" : "the API default";
       const securityPointer = pointerOf("paths", path, method, "security");
       for (const problem of opAuth.unusable) {
         warn(
           "auth.unusable",
           opAuth.requirements
             ? `${problem}; that alternative is not offered, the operation authenticates with ${describeAuth(opAuth.requirements)}`
-            : `${problem}; the operation falls back to the API default (${describeAuth(authRequirements)}) and may be refused by the server`,
+            : `${problem}; the operation falls back to ${fallbackSource} (${describeAuth(authRequirements)}) and may be refused by the server`,
           path,
           method,
           securityPointer,
@@ -1081,6 +1111,16 @@ export function parseOpenApi(
           bodyRequired = param.required === true;
         }
       }
+      // `/search?q={query}`: the template is in the query, so the parameter the
+      // spec declared `in: path` is sent as the required query key. Leaving it a
+      // constant sent the literal text `{query}`.
+      const pathQuery = pathLiteralQuery(path);
+      for (const { key, param } of pathQuery.templated) {
+        const at = pathParams.findIndex((candidate) => candidate.name === param);
+        const declared = at >= 0 ? pathParams.splice(at, 1)[0] : undefined;
+        queryParams.push({ ...(declared ?? { schema: { kind: "string" as const, nullable: false } }), name: key, required: true });
+      }
+      for (const problem of pathQuery.problems) warn("path.literalQuery", problem, path, method, pointerOf("paths", path));
       for (const match of wirePath.matchAll(/\{([^}]+)\}/g)) {
         const name = match[1];
         if (!name || pathParams.some((param) => param.name === name)) continue;
@@ -1186,7 +1226,8 @@ export function parseOpenApi(
         errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
         authRequirements,
-        literalQuery: pathLiteralQuery(path),
+        authDegraded,
+        literalQuery: pathQuery.constants,
       });
     }
   }
@@ -1251,6 +1292,7 @@ export function parseOpenApi(
       errorBodies: item.errorBodies,
       stream: item.stream || undefined,
       authRequirements: item.authRequirements,
+      ...(item.authDegraded ? { authDegraded: true as const } : {}),
     };
     resource.operations.push(operation);
     rawPointers.set(operation, pointerOf("paths", item.namingPath, item.method));

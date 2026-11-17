@@ -343,3 +343,62 @@ describe("the count that must always add up", () => {
     }
   });
 });
+
+// Review findings on the path query string and the auth fallback.
+const oas31 = (extra: Record<string, unknown>): string => JSON.stringify({ openapi: "3.1.0", info: { title: "Loss", version: "1" }, ...extra });
+
+describe("a query string written into the path key", () => {
+  const spec = (path: string, parameters: unknown[]): string => oas31({
+    paths: { [path]: { get: { operationId: "search", parameters, responses: { "200": { description: "ok" } } } } },
+  });
+
+  it("reads a templated value as a required query parameter, not as the literal {query}", () => {
+    const ir = parseOpenApi("t.json", spec("/search?q={query}&limit={limit}", [
+      { name: "query", in: "path", required: true, schema: { type: "string" } },
+      { name: "limit", in: "path", required: true, schema: { type: "integer" } },
+    ]));
+    const [op] = operationsOf(ir);
+    expect(op?.path).toBe("/search");
+    expect(op?.dispatch).toBeUndefined();
+    expect(op?.pathParams).toEqual([]);
+    expect(op?.queryParams.map((param) => [param.name, param.required, param.schema.kind])).toEqual([["q", true, "string"], ["limit", true, "integer"]]);
+    expect(op?.variant).toBeUndefined();
+  });
+
+  it("names a repeated key and a value that only partly templates", () => {
+    const ir = parseOpenApi("t.json", spec("/x?a=1&a=2&b=pre-{v}", []));
+    const [op] = operationsOf(ir);
+    expect(op?.dispatch?.query).toEqual({ a: "2", b: "pre-{v}" });
+    const rows = degradedOf(ir, "path.literalQuery");
+    expect(rows.map((row) => row.reason)).toEqual([
+      "query key a is repeated in the path string; only the last value (2) is sent",
+      "query value pre-{v} for b is partly templated; it is sent as written",
+    ]);
+    expect(rows[0]).toMatchObject({ path: "/x?a=1&a=2&b=pre-{v}", method: "get", pointer: "#/paths/~1x?a=1&a=2&b=pre-{v}", severity: "degraded" });
+  });
+});
+
+describe("an operation whose own security cannot be sent", () => {
+  const spec = (root: unknown): string => oas31({
+    ...(root ? { security: root } : {}),
+    components: { securitySchemes: { key: { type: "apiKey", in: "header", name: "X-Key" } } },
+    paths: {
+      "/admin": { delete: { operationId: "wipe", security: [{ mtls: [] }], responses: { "204": { description: "gone" } } } },
+      "/ok": { get: { operationId: "ok", responses: { "200": { description: "ok" } } } },
+    },
+  });
+
+  it("is marked, so a surface or check can leave it out of auth claims", () => {
+    const ir = parseOpenApi("a.json", spec([{ key: [] }]));
+    const ops = Object.fromEntries(operationsOf(ir).map((op) => [op.id, op] as const));
+    expect(ops.wipe?.authDegraded).toBe(true);
+    expect(ops.ok?.authDegraded).toBeUndefined();
+    expect(degradedOf(ir, "auth.unusable")[0]?.reason).toContain("falls back to the API default (key)");
+  });
+
+  it("says first declared scheme, not API default, when the spec has no root security", () => {
+    const ir = parseOpenApi("a.json", spec(undefined));
+    expect(degradedOf(ir, "auth.unusable")[0]?.reason).toContain("falls back to the first declared scheme (key)");
+    expect(operationsOf(ir).find((op) => op.id === "wipe")?.authDegraded).toBe(true);
+  });
+});
