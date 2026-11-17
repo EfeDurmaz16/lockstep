@@ -93,7 +93,7 @@ describe("generated docs examples", () => {
     const positions = order.map((needle) => readme.indexOf(needle));
     expect(positions.every((position) => position >= 0), JSON.stringify(positions)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(readme).toContain("npm install harbor");
+    expect(readme).toContain("npm install /path/to/harbor-kit");
     expect(readme).toContain('export HARBOR_API_KEY="your-api-key"');
     expect(readme).not.toMatch(/lockstep (generate|check|publish)/);
   });

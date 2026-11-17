@@ -101,8 +101,9 @@ describe("artifact delivery metadata", () => {
     expect(files["README.md"]).not.toContain("from sdk import");
     expect(files["MAINTAINING.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`${pythonImport}\`.`);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(pkg.name)}`);
-    expect(files["README.md"]).toContain(`npm install ${pkg.name}`);
-    expect(files["README.md"]).toContain(`pip install ${pkg.name}`);
+    // No publish target is declared, so the README installs from this folder, never by a guessed registry name.
+    expect(files["README.md"]).toContain(`npm install /path/to/${pkg.name}-kit`);
+    expect(files["README.md"]).toContain(`pip install /path/to/${pkg.name}-kit`);
     expect(files["MAINTAINING.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
     expect(files["MAINTAINING.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
     expect(files["README.md"]).not.toMatch(/\btsx\b/i);

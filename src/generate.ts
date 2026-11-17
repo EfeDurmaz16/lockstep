@@ -8222,6 +8222,8 @@ function kitDocFiles(
     api,
     plan: ctx.surfacePlan,
     names: ctx.names,
+    // Only an explicit registry name counts; a title-derived name may be someone else's package.
+    registries: { npm: Boolean(ctx.options?.publish?.npm?.name), pypi: Boolean(ctx.options?.publish?.pypi?.distribution) },
     className: clientClassName(api),
     asyncClassName: asyncClientClassName(api),
     version: ctx.version,

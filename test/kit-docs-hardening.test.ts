@@ -30,3 +30,35 @@ describe("doc comments carry spec values as text, never as code", () => {
     expect(files["sdk.ts"]).toContain('client.widgets.list({ filter: "*\\/ ;(globalThis as any).pwned2 = 1; /*" })');
   }, 60_000);
 });
+
+describe("install lines name a registry only when the project owns the name", () => {
+  const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
+  const harbor = parseOpenApi("harbor", harborText);
+
+  it("installs from the folder when lockstep.yaml declares no publish target", () => {
+    // `harbor` is derived from the spec title and already belongs to someone else on npm and PyPI.
+    const files = generateSurfaces(harbor).files;
+    for (const path of ["README.md", "llms.txt", "llms-full.txt", "AGENTS.md"]) {
+      expect(files[path], path).not.toMatch(/(npm|pip) install harbor\b/);
+    }
+    expect(files["README.md"]).toContain("npm install /path/to/harbor-kit");
+    expect(files["README.md"]).toContain("pip install /path/to/harbor-kit");
+    expect(files["README.md"]).toContain("This package is not published to npm or PyPI yet.");
+    expect(files["llms.txt"]).toContain("`npm install /path/to/harbor-kit`");
+  });
+
+  it("installs from the registry by the declared name", () => {
+    const files = generateSurfaces(harbor, { publish: { npm: { name: "@acme/harbor" }, pypi: { distribution: "acme-harbor" } } }).files;
+    expect(files["README.md"]).toContain("npm install @acme/harbor");
+    expect(files["README.md"]).toContain("pip install acme-harbor");
+    expect(files["README.md"]).not.toContain("not published");
+    expect(files["llms.txt"]).toContain("`npm install @acme/harbor` or `pip install acme-harbor`.");
+  });
+
+  it("names only the registry that is declared", () => {
+    const files = generateSurfaces(harbor, { publish: { npm: { name: "@acme/harbor" } } }).files;
+    expect(files["README.md"]).toContain("npm install @acme/harbor");
+    expect(files["README.md"]).toContain("pip install /path/to/harbor-kit");
+    expect(files["README.md"]).toContain("This package is not published to PyPI yet.");
+  });
+});

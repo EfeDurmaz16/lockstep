@@ -31,10 +31,23 @@ export interface KitDocsNames {
   readonly pythonImport: string;
 }
 
+/**
+ * Which registries the project declared it publishes to (`publish.npm.name`,
+ * `publish.pypi.distribution` in lockstep.yaml). A name derived from the spec
+ * title is not a registry name: it may already belong to someone else, so the
+ * docs only say `npm install <name>` when the project owns that name.
+ */
+export interface KitRegistries {
+  readonly npm: boolean;
+  readonly pypi: boolean;
+}
+
 export interface KitDocsInput {
   readonly api: ApiIR;
   readonly plan: SurfacePlan;
   readonly names: KitDocsNames;
+  /** Absent means nothing is declared: every install line points at this folder. */
+  readonly registries?: KitRegistries;
   readonly className: string;
   readonly asyncClassName: string;
   readonly version: string;
@@ -326,16 +339,36 @@ function title(op: Operation, fallback: string): string {
   return raw || fallback;
 }
 
+/** The folder a reader installs from before a registry release. */
+export function kitFolder(input: KitDocsInput): string {
+  return `/path/to/${input.names.npm.split("/").at(-1) ?? input.names.npm}-kit`;
+}
+
+/** The install command for one language: the registry only when the project declared it. */
+export function installCommand(input: KitDocsInput, lang: "ts" | "py"): string {
+  if (lang === "ts") return input.registries?.npm ? `npm install ${input.names.npm}` : `npm install ${kitFolder(input)}`;
+  return input.registries?.pypi ? `pip install ${input.names.pythonDistribution}` : `pip install ${kitFolder(input)}`;
+}
+
+/** Registries the project has not declared, so installs come from the folder. */
+function unpublished(input: KitDocsInput): string[] {
+  return [...(input.registries?.npm ? [] : ["npm"]), ...(input.registries?.pypi ? [] : ["PyPI"])];
+}
+
 function installSection(input: KitDocsInput): string[] {
+  const pending = unpublished(input);
   return [
     "## Installation",
     "",
+    ...(pending.length
+      ? [`This package is not published to ${pending.join(" or ")} yet. Install it from this folder; \`${kitFolder(input)}\` below is where the folder sits on your machine.`, ""]
+      : []),
     "TypeScript or JavaScript:",
     "",
-    ...fence("bash", `npm install ${input.names.npm}`),
+    ...fence("bash", installCommand(input, "ts")),
     "Python:",
     "",
-    ...fence("bash", `pip install ${input.names.pythonDistribution}`),
+    ...fence("bash", installCommand(input, "py")),
     "### Requirements",
     "",
     `Node.js ${input.nodeFloor} or later, or Python ${input.pythonFloor} or later. The Python package installs a sync client, \`${input.className}\`, and an async one, \`${input.asyncClassName}\`.`,
@@ -1007,7 +1040,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
   const lines = [
     "# Agent notes",
     "",
-    `This folder is the ${brand.product} SDK kit: a TypeScript SDK (\`sdk.ts\`, npm \`${input.names.npm}\`), a Python SDK (\`src/${input.names.pythonImport.split(".").join("/")}/\`, pip \`${input.names.pythonDistribution}\`), the \`${input.names.npmBin}\` CLI (\`cli.ts\`), and the \`mcp.ts\` dispatch module. It covers ${input.api.source.operationCount} operations on ${input.api.resources.length} resources. The customer owns this folder. Nothing here calls a generator service.`,
+    `This folder is the ${brand.product} SDK kit: a TypeScript SDK (\`sdk.ts\`, ${input.registries?.npm ? "npm" : "package name, not on npm yet,"} \`${input.names.npm}\`), a Python SDK (\`src/${input.names.pythonImport.split(".").join("/")}/\`, ${input.registries?.pypi ? "pip" : "distribution name, not on PyPI yet,"} \`${input.names.pythonDistribution}\`), the \`${input.names.npmBin}\` CLI (\`cli.ts\`), and the \`mcp.ts\` dispatch module. It covers ${input.api.source.operationCount} operations on ${input.api.resources.length} resources. The customer owns this folder. Nothing here calls a generator service.`,
     "",
     `## Calling the ${brand.product} API`,
     "",
@@ -1172,7 +1205,7 @@ export function renderKitDocs(input: KitDocsInput, skillPerResourceMax: number):
   const brand = kitBrand(input.api);
   const summary = `Typed TypeScript and Python SDKs, a ${input.names.npmBin} CLI and MCP tools for the ${brand.product} API: ${input.api.source.operationCount} operations across ${input.api.resources.length} resources.`;
   const details = [
-    `Install with \`npm install ${input.names.npm}\` or \`pip install ${input.names.pythonDistribution}\`.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`token\`.` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
+    `Install with \`${installCommand(input, "ts")}\` or \`${installCommand(input, "py")}\`${unpublished(input).length ? ` (not on ${unpublished(input).join(" or ")} yet; the path is this folder)` : ""}.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`token\`.` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
   ];
   const docsLinks: LlmsLink[] = [
     { title: "README", url: "README.md", notes: "install, authentication, the first call, pagination, errors, retries, CLI" },
