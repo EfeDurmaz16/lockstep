@@ -204,6 +204,17 @@ export function lookupUnit(lock: Lockfile | undefined, key: string, sourceHash: 
   return shouldReuse(unit, sourceHash) ? unit : undefined;
 }
 
+/**
+ * The unit that pins an operation's shipped name, whatever its source hash.
+ * The hash gates prose (docs, polish), which goes stale when the spec text
+ * moves. A name does not: a new parameter description must not rename a
+ * method callers already wrote. The key is method, path and operationId, so a
+ * unit found here is the same operation. Only `lockstep upgrade` moves it.
+ */
+export function namingUnit(lock: Lockfile | undefined, op: Pick<Operation, "method" | "path" | "id">): LockUnit | undefined {
+  return lock?.units[operationUnitKey(op.method, op.path, op.id)];
+}
+
 export function operationSourceHash(op: Operation): string {
   return hashSource({
     method: op.method,
@@ -233,12 +244,13 @@ export function namingFromLock(api: ApiIR, lock?: Lockfile, policy?: NamingOverl
   const resources = { ...policy?.resources };
   // A name a kit already shipped is frozen: the engine reads it back verbatim
   // and plans every other operation around it. Only `lockstep upgrade`, which
-  // builds without the old lock, lets a frozen name move.
+  // builds without the old lock, lets a frozen name move. A changed source
+  // hash does not: see namingUnit.
   const frozen = new Map<string, FrozenName>();
   if (lock) {
     for (const resource of api.resources) {
       for (const op of resource.operations) {
-        const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
+        const unit = namingUnit(lock, op);
         if (!unit?.method || !unit.resource) continue;
         frozen.set(operationKey(op), {
           resource: unit.resource,
@@ -256,7 +268,7 @@ export function namingFromLock(api: ApiIR, lock?: Lockfile, policy?: NamingOverl
   if (lock) {
     for (const resource of api.resources) {
       for (const op of resource.operations) {
-        const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
+        const unit = namingUnit(lock, op);
         if (!unit) continue;
         if (unit.method) {
           methods[`${op.method.toUpperCase()} ${op.path}`] = unit.method;

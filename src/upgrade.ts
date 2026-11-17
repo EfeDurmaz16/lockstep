@@ -43,20 +43,17 @@ export function applyUpgrade(
       next.units[key] = unit;
       continue;
     }
-    if (old.sourceHash !== unit.sourceHash) {
-      next.units[key] = unit;
-      continue;
-    }
+    // A changed source hash refreshes the prose (the fresh unit's docs and
+    // hash) but not the name: the name is frozen like any other until accepted.
+    const base = old.sourceHash === unit.sourceHash ? old : unit;
     const change = policyChange(old, unit);
     if (!change) {
-      next.units[key] = old;
+      next.units[key] = base === old ? old : withName(unit, old);
       continue;
     }
     if (takeAll || matchesAccept(change, old, tokens)) {
       next.units[key] = {
-        ...old,
-        method: unit.method,
-        resource: unit.resource,
+        ...withName(base, unit),
         // The accepted name must reach the surface: the old pinned alias would
         // otherwise reserve the rejected spelling ahead of the ladder.
         alias: undefined,
@@ -64,11 +61,19 @@ export function applyUpgrade(
       accepted.push(change);
       continue;
     }
-    next.units[key] = old;
+    next.units[key] = base === old ? old : withName(unit, old);
     pending.push(change);
   }
 
   return { pending, accepted, lock: next };
+}
+
+/** `target` carrying `name`'s resource, chain, method and alias. */
+function withName(target: LockUnit, name: LockUnit): LockUnit {
+  const out: LockUnit = { ...target, resource: name.resource, method: name.method, alias: name.alias };
+  if (name.resourcePath) out.resourcePath = name.resourcePath;
+  else delete out.resourcePath;
+  return out;
 }
 
 function policyChange(old: LockUnit, next: LockUnit): UpgradeChange | undefined {

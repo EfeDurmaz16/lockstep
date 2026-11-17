@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces } from "../src/generate.js";
-import { formatLockfile, parseLockfile } from "../src/lockfile.js";
+import { formatLockfile, operationSourceHash, operationUnitKey, parseLockfile } from "../src/lockfile.js";
+import { applyUpgrade } from "../src/upgrade.js";
 import { parseNamesConfig } from "../src/naming/config.js";
 import { planNames, type NamesConfig } from "../src/naming/engine.js";
 import { buildNamesReport, formatNamesReport } from "../src/naming/report.js";
@@ -277,6 +278,45 @@ describe("naming engine: lockfile stability", () => {
     const report = buildNamesReport(api, { lockfile: old });
     expect(report.rows.find((row) => row.httpMethod === "POST")?.rule.method).toBe("lockfile");
     expect(report.rows.find((row) => row.httpMethod === "POST")?.alternatives.map((alt) => alt.name)).toContain("widgets.createItem");
+  });
+
+  it("keeps a frozen name when an edit elsewhere in the operation changes its source hash", () => {
+    const api = parseOpenApi("naming.json", spec(before));
+    const old = parseLockfile(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
+    const deleteKey = "op:DELETE /widgets/{id} deleteWidget";
+    const postKey = "op:POST /widgets/{id}/items createWidgetItem";
+    // The same old-ladder pins as above: delete_ on TypeScript and a mashed resource.
+    old.units[deleteKey]!.alias = { js: "delete_", py: "delete" };
+    Object.assign(old.units[postKey]!, { resource: "widgetsItems", method: "create", alias: { js: "create", py: "create" } });
+    delete old.units[postKey]!.resourcePath;
+    // Resend's repro: one path parameter description changes, nothing about the name does.
+    const doc = JSON.parse(spec(before)) as { paths: Record<string, Record<string, { parameters?: Array<{ description?: string }>; description?: string }>> };
+    doc.paths["/widgets/{id}"]!.delete!.parameters![0]!.description = "The widget identifier.";
+    doc.paths["/widgets/{id}/items"]!.post!.description = "Adds one item to a widget.";
+    const edited = parseOpenApi("naming.json", JSON.stringify(doc));
+    const opOf = (key: string) => edited.resources.flatMap((resource) => resource.operations).find((op) => operationUnitKey(op.method, op.path, op.id) === key)!;
+    expect(operationSourceHash(opOf(deleteKey))).not.toBe(old.units[deleteKey]!.sourceHash);
+    expect(operationSourceHash(opOf(postKey))).not.toBe(old.units[postKey]!.sourceHash);
+
+    const files = generateSurfaces(edited, { lockfile: old }).files;
+    expect(files["sdk.ts"]).toContain("readonly delete_ = (");
+    expect(files["sdk.ts"]).toContain("this.widgetsItems = new");
+    expect(files["sdk.ts"]).not.toContain("createItem");
+    // The lock that comes back carries the new hash and the old names, so the next run keeps them too.
+    const next = parseLockfile(JSON.parse(files["lockstep.lock"]!));
+    expect(next.units[deleteKey]).toMatchObject({ sourceHash: operationSourceHash(opOf(deleteKey)), method: "delete", alias: { js: "delete_" } });
+    expect(next.units[postKey]).toMatchObject({ sourceHash: operationSourceHash(opOf(postKey)), resource: "widgetsItems", method: "create" });
+    expect(generateSurfaces(edited, { lockfile: next }).files["sdk.ts"]).toBe(files["sdk.ts"]);
+
+    // lockstep upgrade still lists the rename, holds it until accepted, and moves it when accepted.
+    const held = applyUpgrade(edited, old, undefined, []);
+    expect(held.accepted).toEqual([]);
+    expect(held.pending.find((row) => row.key === postKey)).toMatchObject({ before: { resource: "widgetsItems", method: "create" }, after: { resource: "widgets", method: "createItem" } });
+    expect(held.lock.units[postKey]).toMatchObject({ resource: "widgetsItems", method: "create", alias: { js: "create" }, sourceHash: operationSourceHash(opOf(postKey)) });
+    expect(held.lock.units[deleteKey]?.alias?.js).toBe("delete_");
+    const taken = applyUpgrade(edited, old, undefined, ["POST /widgets/{id}/items"]);
+    expect(taken.lock.units[postKey]).toMatchObject({ resource: "widgets", method: "createItem" });
+    expect(generateSurfaces(edited, { lockfile: taken.lock }).files["sdk.ts"]).toContain("createItem");
   });
 
   it("plans a new operation around the frozen names instead of renaming them", () => {

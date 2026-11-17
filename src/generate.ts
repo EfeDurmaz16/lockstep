@@ -21,6 +21,7 @@ import {
   LOCKFILE_NAME,
   lookupUnit,
   namingFromLock,
+  namingUnit,
   operationSourceHash,
   operationUnitKey,
   type LockDocs,
@@ -1138,10 +1139,8 @@ export function setLockForAliases(api: ApiIR, lock?: Lockfile): void {
 }
 
 function pinnedAlias(api: ApiIR, op: Operation, lang: "js" | "py"): string | undefined {
-  const lock = lockForAliases.get(api);
-  if (!lock) return undefined;
-  const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
-  return unit?.alias?.[lang];
+  // Hash-independent, like the frozen name: a doc edit must not move a shipped alias.
+  return namingUnit(lockForAliases.get(api), op)?.alias?.[lang];
 }
 
 function resourceAliasMaps(
