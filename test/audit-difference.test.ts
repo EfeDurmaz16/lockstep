@@ -62,6 +62,16 @@ describe("lead difference", () => {
   });
 });
 
+describe("renamed fields", () => {
+  it("calls a field renamed only when its value moved unchanged", () => {
+    const moved = compare([http({ status: "draft" })], [client({ state: "draft" })], {}, [], undefined, createAuditNormalizer());
+    expect(moved.mismatches.map((row) => row.cause)).toEqual(["$.status renamed to $.state, value \"draft\" on both sides"]);
+    const unrelated = compare([http({ email: "a@b.co" })], [client({ raw: 1 })], {}, [], undefined, createAuditNormalizer());
+    expect(unrelated.mismatches.map((row) => [row.severity, row.cause])).toEqual([["high", "$.email: HTTP <string, 6 chars>, client missing"]]);
+    expect(unrelated.mismatches[0]?.differences?.map((row) => `${row.kind} ${row.path}`)).toEqual(["value.missing $.email", "value.extra $.raw"]);
+  });
+});
+
 describe("write timestamp window", () => {
   const write = (created_at: string, surface: "http" | "ts"): Observation => {
     const base = surface === "http" ? http({ id: "t_1", created_at }) : client({ id: "t_1", created_at });

@@ -659,7 +659,8 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
       const right = Object.keys(b).sort();
       const missing = left.filter((key) => !(key in b) && !ignore.has(key));
       const extra = right.filter((key) => !(key in a) && !ignore.has(key));
-      if (missing.length === 1 && extra.length === 1) {
+      // A rename is one key gone and one key new holding the same value. Anything else is a drop and an add.
+      if (missing.length === 1 && extra.length === 1 && sameJson(a[missing[0]!], b[extra[0]!])) {
         const from = missing[0]!;
         const to = extra[0]!;
         out.push({ kind: "value.renamed", path: childPath(path, from), detail: childPath(path, to), http: show(a[from], from), client: show(b[to], to) });
