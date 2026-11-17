@@ -1379,6 +1379,8 @@ function readSecretFromTty(prompt: string): Promise<string> {
       for (const ch of String(chunk)) {
         if (ch === "\r" || ch === "\n") return finish();
         if (ch === "\u0003") return finish(new CliFailure(EXIT.interrupted, "interrupted", "interrupted"));
+        // Raw mode turns Ctrl-D into a character; it means "no more input", never part of a key.
+        if (ch === "\u0004") return finish(new CliFailure(EXIT.usage, "cancelled", "cancelled; no key was stored"));
         if (ch === "\u007f" || ch === "\b") value = value.slice(0, -1);
         else value += ch;
       }
@@ -1459,20 +1461,29 @@ async function runAuth(state: RunState, sub: string | undefined, parsed: ParsedA
 // Confirmation for destructive commands
 // ---------------------------------------------------------------------------
 
-function askYesNo(question: string): Promise<boolean> {
+/** "yes", "no", or "interrupted". Ctrl-D (end of input) is a no; Ctrl-C is interrupted, never a crash by signal. */
+function askYesNo(question: string): Promise<"yes" | "no" | "interrupted"> {
   return new Promise((resolve) => {
     err(question);
     let answer = "";
+    const finish = (result: "yes" | "no" | "interrupted") => {
+      process.stdin.removeListener("data", onData);
+      process.stdin.removeListener("end", onEnd);
+      process.removeListener("SIGINT", onInterrupt);
+      process.stdin.pause();
+      if (result !== "yes" && !answer.includes("\n")) err("\n");
+      resolve(result);
+    };
     const onData = (chunk: Buffer | string) => {
       answer += String(chunk);
-      if (answer.includes("\n")) {
-        process.stdin.removeListener("data", onData);
-        process.stdin.pause();
-        resolve(/^y(es)?$/i.test(answer.trim()));
-      }
+      if (answer.includes("\n")) finish(/^y(es)?$/i.test(answer.trim()) ? "yes" : "no");
     };
+    const onEnd = () => finish("no");
+    const onInterrupt = () => finish("interrupted");
     process.stdin.setEncoding("utf8");
     process.stdin.on("data", onData);
+    process.stdin.once("end", onEnd);
+    process.once("SIGINT", onInterrupt);
     process.stdin.resume();
   });
 }
@@ -1600,8 +1611,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       if (nonInteractive) {
         throw new CliFailure(EXIT.usage, "confirmation_required", command.key + target + " is destructive; pass --yes to confirm", { next: [SPEC.bin + " " + command.key + target + " --yes"] });
       }
-      const yes = await askYesNo(command.summary + ": " + command.key + target + ". This cannot be undone. Continue? [y/N] ");
-      if (!yes) {
+      const answer = await askYesNo(command.summary + ": " + command.key + target + ". This cannot be undone. Continue? [y/N] ");
+      if (answer === "interrupted") {
+        err("Interrupted. Nothing was sent.\n");
+        return EXIT.interrupted;
+      }
+      if (answer === "no") {
         err("Cancelled. Nothing was sent.\n");
         return EXIT.usage;
       }

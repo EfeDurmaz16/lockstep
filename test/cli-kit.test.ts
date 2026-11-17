@@ -106,6 +106,60 @@ function runTty(bin: string, args: string[], env: Record<string, string>): Promi
   });
 }
 
+/**
+ * Run with stdin, stdout, and stderr on one pseudo-terminal, as an interactive shell does: wait for
+ * `waitFor` in the output, then type `send` (control characters included). The exit code is the
+ * process's own, or 128 + signal when a signal killed it.
+ */
+function runPty(bin: string, args: string[], env: Record<string, string>, waitFor: string, send: string): Promise<{ status: number; output: string }> {
+  const helper = [
+    "import os, pty, select, sys, time",
+    "wait = os.environ.pop('PTY_WAIT').encode()",
+    "send = bytes.fromhex(os.environ.pop('PTY_SEND'))",
+    "pid, fd = pty.fork()",
+    "if pid == 0:",
+    "    os.execv(sys.argv[1], sys.argv[1:])",
+    "out, sent, deadline = b'', False, time.time() + 10",
+    "while time.time() < deadline:",
+    "    ready, _, _ = select.select([fd], [], [], 0.1)",
+    "    if ready:",
+    "        try:",
+    "            chunk = os.read(fd, 65536)",
+    "        except OSError:",
+    "            break",
+    "        if not chunk:",
+    "            break",
+    "        out += chunk",
+    "    if not sent and wait in out:",
+    "        time.sleep(0.2)",
+    "        os.write(fd, send)",
+    "        sent = True",
+    "_, status = os.waitpid(pid, 0)",
+    "code = os.waitstatus_to_exitcode(status)",
+    "sys.stdout.buffer.write(out)",
+    "sys.stderr.write(str(code if code >= 0 else 128 - code))",
+  ].join("\n");
+  return new Promise((done, fail) => {
+    const child = spawn("python3", ["-c", helper, process.execPath, bin, ...args], {
+      env: cleanEnv({ ...env, PTY_WAIT: waitFor, PTY_SEND: Buffer.from(send).toString("hex") }),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error(`pty cli timed out: ${args.join(" ")}`));
+    }, 15_000);
+    child.stdout.on("data", (chunk) => (stdout += chunk));
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child.on("error", fail);
+    child.on("close", () => {
+      clearTimeout(timer);
+      done({ status: Number(stderr.trim().split("\n").pop()), output: stdout.replace(/\r\n/g, "\n") });
+    });
+  });
+}
+
 /** A server that records every request it gets. Tests that promise "nothing was sent" read the count. */
 async function countingServer(): Promise<{ url: string; count: () => number; close: () => Promise<void> }> {
   let requests = 0;
@@ -507,6 +561,33 @@ describe("destructive commands", () => {
       await listener.close();
       await reference.close();
     }
+  });
+});
+
+describe("prompts on a terminal", () => {
+  it("treats Ctrl-D at the confirmation as no and Ctrl-C as interrupted, and sends nothing", async () => {
+    const order = fixtureKit("test/fixtures/cli-path-order.yaml");
+    const listener = await countingServer();
+    try {
+      const vars = { [order.names.baseUrl]: listener.url };
+      const eof = await runPty(order.bin, ["orgs", "delete-request", "acme", "7"], vars, "[y/N]", "\u0004");
+      expect(eof.status, eof.output).toBe(2);
+      expect(eof.output).toContain("Cancelled. Nothing was sent.");
+      const interrupt = await runPty(order.bin, ["orgs", "delete-request", "acme", "7"], vars, "[y/N]", "\u0003");
+      expect(interrupt.status, interrupt.output).toBe(130);
+      expect(interrupt.output).toContain("Interrupted. Nothing was sent.");
+      expect(listener.count()).toBe(0);
+    } finally {
+      await listener.close();
+    }
+  });
+
+  it("cancels the hidden key prompt on Ctrl-D instead of storing it as part of the key", async () => {
+    const config = mkdtempSync(join(tmpdir(), "cli-auth-"));
+    const result = await runPty(harbor, ["auth", "login"], { HARBOR_CONFIG_DIR: config }, "(input hidden)", "abc\u0004");
+    expect(result.status, result.output).toBe(2);
+    expect(result.output).toContain("cancelled; no key was stored");
+    expect(() => statSync(join(config, "config.json"))).toThrow();
   });
 });
 
