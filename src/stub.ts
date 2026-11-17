@@ -29,8 +29,32 @@ export interface StubState {
   evidence: StubEvidence[];
 }
 
+/** Cheap test first: most specs never mention the marker, so they are never parsed twice. */
+const MARKER_TEXT = new RegExp(`["']?${STUB_MARKER}["']?\\s*:\\s*true\\b`);
+const MARKER_LINE = new RegExp(`^\\s*["']?${STUB_MARKER}["']?\\s*:\\s*true\\b`, "m");
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The marker set on `info` or the document root. Read from the parsed document, so a
+ * stub saved as one-line JSON is found and a description that quotes the marker is
+ * not. Text that does not parse falls back to the marker at the start of a line.
+ */
+function markerIsSet(text: string): boolean {
+  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  try {
+    const doc: unknown = body.trimStart().startsWith("{") ? JSON.parse(body) : parseYaml(body);
+    if (!isRecord(doc)) return false;
+    return doc[STUB_MARKER] === true || (isRecord(doc.info) && doc.info[STUB_MARKER] === true);
+  } catch {
+    return MARKER_LINE.test(text);
+  }
+}
+
 export function specTextIsStub(text: string): StubEvidence | undefined {
-  if (new RegExp(`^\\s*["']?${STUB_MARKER}["']?\\s*:\\s*true\\b`, "m").test(text)) return "marker";
+  if (MARKER_TEXT.test(text) && markerIsSet(text)) return "marker";
   if (text.includes(LEGACY_STUB_SENTENCE)) return "legacy-template";
   return undefined;
 }
