@@ -252,6 +252,9 @@ async function walkGeneratedListAll(
 /** A 2xx whose wire trace carried no bytes. */
 function wireBodyEmpty(wire: WireTrace | undefined): boolean {
   if (!wire || wire.status === undefined || wire.status < 200 || wire.status > 299) return false;
+  // 204 and 205 are null-body statuses. The recorder marks such a reply "unbuffered" when
+  // it carries no content-length, but there is no body to buffer.
+  if (wire.status === 204 || wire.status === 205) return true;
   const body = wire.responseBody;
   return body === undefined || (typeof body === "object" && body !== null && (body as { bytes?: unknown }).bytes === 0);
 }
