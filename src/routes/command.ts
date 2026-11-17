@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { join } from "node:path";
 import { parseOpenApi } from "../parse.js";
 import { extractDocs } from "./docs.js";
-import { buildFleet, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
+import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
 import { fetchRelease, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
 import { asVerb } from "./normalize.js";
@@ -240,7 +240,7 @@ export function formatFleetText(report: FleetReport): string {
     const labels = new Map(report.surfaces.map((surface) => [surface.id, surface.label]));
     for (const finding of report.findings.slice(0, 25)) {
       lines.push(`  ${finding.id} [${finding.severity}] ${finding.title}`);
-      for (const evidence of finding.evidence.slice(0, 3)) lines.push(`      ${labels.get(evidence.surface) ?? evidence.surface}: ${evidence.file}${evidence.line > 0 ? `:${evidence.line}` : ""}`);
+      for (const evidence of finding.evidence.slice(0, 3)) lines.push(`      ${labels.get(evidence.surface) ?? evidence.surface}: ${evidenceLocation(evidence)}`);
     }
     if (report.findings.length > 25) lines.push(`  and ${report.findings.length - 25} more in the report files`);
   }
