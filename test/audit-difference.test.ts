@@ -44,6 +44,30 @@ describe("cause line display policy", () => {
     expect(displayValue("hello there", "subject")).toBe("<string, 11 chars>");
   });
 
+  it("prints personal data as its shape: card, phone and SSN digits, personal field names, URLs, IPs", () => {
+    expect(displayValue("4242424242424242", "ref")).toBe("<string, 16 chars>");
+    expect(displayValue(4242424242424242, "pan_ref")).toBe("<number, 16 digits>");
+    expect(displayValue("123-45-6789", "ref")).toBe("<string, 11 chars>");
+    expect(displayValue("+1 (415) 555-1234", "contact")).toBe("<string, 17 chars>");
+    expect(displayValue("Alice", "first_name")).toBe("<string, 5 chars>");
+    expect(displayValue("493021", "code")).toBe("<string, 6 chars>");
+    expect(displayValue(4930, "postalCode")).toBe("<number, 4 digits>");
+    expect(displayValue("1 Main St", "address")).toBe("<string, 9 chars>");
+    expect(displayValue("https://hooks.x.test/T0/B0/secretpath", "target")).toBe("<string, 37 chars>");
+    expect(displayValue("10.0.0.1", "origin")).toBe("<string, 8 chars>");
+    expect(displayValue(true, "phone_verified")).toBe("true");
+  });
+
+  it("still prints ids, enum words, small numbers and timestamps", () => {
+    expect(displayValue("cus_2", "customer_id")).toBe("\"cus_2\"");
+    expect(displayValue("card_declined", "decline")).toBe("\"card_declined\"");
+    expect(displayValue(12345678, "count")).toBe("12345678");
+    expect(displayValue(1700000000, "created_at")).toBe("1700000000");
+    expect(displayValue(1700000000, "total")).toBe("<number, 10 digits>");
+    expect(displayValue("2026-11-17T10:00:00Z", "created_at")).toBe("\"2026-11-17T10:00:00Z\"");
+    expect(displayValue("2026-11-17", "due_date")).toBe("\"2026-11-17\"");
+  });
+
   it("keeps a credential-named response field out of the cause line end to end", () => {
     const report = compare([http({ session_token: "abc123" })], [client({ session_token: "def456" })], {}, [], undefined,
       createAuditNormalizer());

@@ -3,6 +3,7 @@ import {
   displayValue,
   hiddenField,
   kindOf,
+  TIME_FIELD,
   worstFirst,
   type Difference,
   type DisplayPolicy,
@@ -248,8 +249,6 @@ const RESPONSE_FRAMING_HEADERS = new Set(["connection", "keep-alive", "content-l
 /** The resource's own id at the top of a POST response. Foreign keys (author_id) are not it. */
 const OWN_ID_FIELD = /^(id|_id|uuid|guid)$/;
 const REQUEST_ID_FIELD = /^(request|trace|correlation|span)[_-]?id$|^(requestId|traceId|correlationId|spanId)$/i;
-// Same shapes as VOLATILE_KEY's time arms, plus "date" style suffixes.
-const TIME_FIELD = /^(created|updated|modified|deleted|timestamp|time|date)$|(_at|_on|_time|_date|At|On|Time|Timestamp)$/;
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
 const RATE_COUNTER = /rate-?limit.*(remaining|reset|used)|^retry-after$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

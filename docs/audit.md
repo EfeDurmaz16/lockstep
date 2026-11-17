@@ -55,10 +55,22 @@ request path: HTTP /audiences/audience_1, client /segments/audience_1; client go
 request query cursor: HTTP "2", client missing
 ```
 
-Short tokens (ids, enum members, timestamps), numbers, booleans and null print as they
-are. Long or free-text strings, emails, and opaque tokens print as their shape. A field
-whose name marks a credential, a field named in `redactExtraKeys`, a configured header,
-and any value containing this run's token never print.
+Cause lines go to stdout, `FINDINGS.md`, `EXPLAIN.md`, `normalization.md` and
+`report.json`, and from there into CI logs. So only values that cannot be personal data
+print as they are: booleans, null, numbers under 9 digits, epoch times under a time field
+name, and short tokens (ids, enum members, timestamps, UUIDs). Everything else prints as
+its shape (`<string, 16 chars>`, `<number, 11 digits>`):
+
+- long or free-text strings, emails, URLs and IPv4 addresses,
+- 9 or more digits, in a row or with spaces, dashes, dots or parentheses between them
+  (card, phone, SSN and account numbers),
+- any value under a field name with a personal word in it: name, email, phone, address,
+  city, zip, postal, ssn, dob, birthday, passport, iban, card, number, code, ip, url and
+  a few more (`first_name`, `postalCode`, `card_number`).
+
+A field whose name marks a credential, a field named in `redactExtraKeys`, a configured
+header, and any value containing this run's token print `[REDACTED]`. There is no switch
+to print more; add field names to `redactExtraKeys` to print less.
 
 ## Severity
 

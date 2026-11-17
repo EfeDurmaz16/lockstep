@@ -103,6 +103,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // no "@" (emails are personal data), no quotes.
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,47}$/;
 const CREDENTIAL_TAG = /^<credential(?::[0-9a-f]{64})?>$/i;
+/** A field name that holds a time: created_at, updatedAt, expires_at, timestamp. */
+export const TIME_FIELD = /^(created|updated|modified|deleted|timestamp|time|date)$|(_at|_on|_time|_date|At|On|Time|Timestamp)$/;
+// Words in a field name that mark personal data. Values under them print as a shape.
+const PERSONAL_WORDS = new Set([
+  "name", "username", "email", "phone", "mobile", "fax", "address", "street", "city", "zip", "postal", "postcode",
+  "ssn", "tin", "dob", "birthday", "birthdate", "passport", "license", "iban", "card", "pan", "cvc", "cvv",
+  "number", "code", "ip", "url", "uri", "link",
+]);
+// Card numbers, phone numbers, SSNs and account numbers: 9 or more digits in a row, or
+// written with spaces, dashes, dots or parentheses between them.
+const LONG_DIGITS = /\d{9,}/;
+const DIGITS_WITH_SEPARATORS = /^[\d\s().+-]+$/;
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/** True when a word in the field name (first_name, postalCode, card) marks personal data. */
+export function personalField(field: string | undefined): boolean {
+  if (!field) return false;
+  const words = field.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().split(/[^a-z0-9]+/);
+  return words.some((word) => PERSONAL_WORDS.has(word));
+}
 
 /** True when a field name marks its value as something a report must not print. */
 export function hiddenField(field: string | undefined, policy: DisplayPolicy): boolean {
@@ -112,28 +132,41 @@ export function hiddenField(field: string | undefined, policy: DisplayPolicy): b
 }
 
 /**
- * Print a value for a cause line. Numbers, booleans and null print as they are.
- * A string prints quoted when it is a short token (an id, an enum member, a
- * timestamp) or a UUID. Anything longer, anything with spaces or "@", and
- * anything that looks like a credential prints as its shape. A field whose name
- * marks a secret, or that the audit config names in redactExtraKeys, never
- * prints its value.
+ * Print a value for a cause line. Cause lines land in CI logs, so only values
+ * that cannot be personal data print as they are: booleans, null, numbers under
+ * 9 digits, epoch times under a time field name, and short tokens (an id, an enum
+ * member, a timestamp, a UUID). Everything else prints as its shape: long or
+ * free text, emails, URLs, IP addresses, runs of 9 or more digits (cards, phones,
+ * SSNs), and any value under a personal field name (first_name, phone, address,
+ * card, code). A field whose name marks a secret, or that the audit config names
+ * in redactExtraKeys, prints [REDACTED].
  */
 export function displayValue(value: unknown, field: string | undefined, policy: DisplayPolicy = EMPTY_DISPLAY_POLICY): string {
   if (value === undefined) return "missing";
   if (hiddenField(field, policy)) return REDACTED;
-  if (value === null) return "null";
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (typeof value === "string") return displayString(value, policy);
+  if (value === null || typeof value === "boolean") return String(value);
+  if (typeof value === "number") return displayNumber(value, field);
+  if (typeof value === "string") return personalField(field) ? `<string, ${value.length} chars>` : displayString(value, policy);
   if (Array.isArray(value)) return `array(${value.length})`;
   if (typeof value === "object") return `object(${Object.keys(value as object).length} fields)`;
   return typeof value;
+}
+
+function displayNumber(value: number, field: string | undefined): string {
+  const digits = String(Math.trunc(Math.abs(value))).length;
+  if (personalField(field)) return `<number, ${digits} digits>`;
+  const epoch = Number.isInteger(value) && (digits === 10 || digits === 13) && field !== undefined && TIME_FIELD.test(field);
+  return digits >= 9 && !epoch ? `<number, ${digits} digits>` : String(value);
 }
 
 function displayString(text: string, policy: DisplayPolicy): string {
   if (text === "") return '""';
   if (CREDENTIAL_TAG.test(text)) return "<credential>";
   if (text === REDACTED || redactString(text, [...policy.secrets]) !== text) return REDACTED;
+  const personal = LONG_DIGITS.test(text) ||
+    (DIGITS_WITH_SEPARATORS.test(text) && (text.match(/\d/g)?.length ?? 0) >= 9) ||
+    IPV4.test(text) || text.includes("://");
+  if (personal) return `<string, ${text.length} chars>`;
   if (UUID.test(text)) return JSON.stringify(text);
   // A long run with no separator is how API keys, session ids and signatures look.
   const opaque = text.length >= 24 && !/[._:/-]/.test(text);
