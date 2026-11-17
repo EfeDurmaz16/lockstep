@@ -140,7 +140,10 @@ function predictableQuery(api: ApiIR, resource: Resource, op: Operation): Record
     }
     const declared = declaredArg(param);
     if (declared === undefined && typeof (param.schema as { format?: unknown }).format === "string") return undefined;
-    out[param.name] = declared ?? synthesizeParam(param, synth);
+    const value = declared ?? synthesizeParam(param, synth);
+    // A list filter has no single predicted page on the reference server.
+    if (Array.isArray(value)) return undefined;
+    out[param.name] = value as Scalar;
   }
   return out;
 }
@@ -257,7 +260,9 @@ export function primaryRead(input: KitDocsInput, prefer?: Resource): DocExample 
 
 function varName(resource: Resource, op: Operation, lang: "js" | "py"): string {
   const base = op.kind === "list" ? (resource.name || "rows") : (resource.singular || "result");
-  const ident = lang === "js" ? jsIdent(base) : pyIdent(base.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase());
+  const ident = lang === "js"
+    ? jsIdent(base.replace(/[-_\s]+([a-zA-Z0-9])/g, (_, char: string) => char.toUpperCase()))
+    : pyIdent(base.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[-\s]+/g, "_").toLowerCase());
   return ["client", "json", "os", "asyncio", "err", "ids", "patient"].includes(ident) || !ident ? "result" : ident;
 }
 
@@ -431,16 +436,16 @@ function paginationSection(input: KitDocsInput): string[] {
   const candidate = allOps(input.api).find(({ resource, op }) => {
     const plan = planFor(input, resource, op);
     return input.isPageable(op) && op.pagination?.location !== "body" && !op.graphql && plan && namespaceCounts.get(plan.semantic.ts.resource) === 1
-      && !op.queryParams.some((param) => param.required) && !op.headerParams.some((param) => param.required);
+      && !op.pathParams.length && !op.queryParams.some((param) => param.required) && !op.headerParams.some((param) => param.required);
   });
   if (!candidate) return lines;
   const plan = planFor(input, candidate.resource, candidate.op)!;
-  const limitParam = candidate.op.pagination?.limitParam ?? (candidate.op.queryParams.some((param) => param.name === "limit") ? "limit" : undefined);
-  const hasLimit = Boolean(limitParam && candidate.op.queryParams.some((param) => param.name === limitParam));
-  const query = hasLimit ? { [limitParam!]: 2 } : undefined;
+  // No page size: the seeded rows fit one default page, so the documented output
+  // does not depend on how this API spells its continuation (next_cursor,
+  // has_more plus last_id, a page number). Claim 1 owns multi-page walks.
   const pathArgs = candidate.op.pathParams.map((param) => seededPathValue(input.api, candidate.resource, param));
-  const tsArgs = [...pathArgs.map((value) => JSON.stringify(value)), ...(query ? [`{ ${JSON.stringify(limitParam).replace(/^"([A-Za-z_$][\w$]*)"$/, "$1")}: 2 }`] : [])].join(", ");
-  const pyArgs = [...pathArgs.map((value) => JSON.stringify(value)), ...(query ? [`{${JSON.stringify(limitParam)}: 2}`] : [])].join(", ");
+  const tsArgs = pathArgs.map((value) => JSON.stringify(value)).join(", ");
+  const pyArgs = pathArgs.map((value) => JSON.stringify(value)).join(", ");
   const tsMember = `client.${jsIdent(plan.semantic.ts.resource)}.${input.pagerName.js}(${tsArgs})`;
   const pyMember = `client.${plan.semantic.py.resource}.${input.pagerName.py}(${pyArgs})`;
   const singular = jsIdent(candidate.resource.singular || "row");
@@ -463,7 +468,7 @@ function paginationSection(input: KitDocsInput): string[] {
   if (!predictable) return [...lines, ...unrunnable("ts", ts), ...unrunnable("python", py)];
   return [
     ...lines,
-    `This walks \`${candidate.op.method.toUpperCase()} ${candidate.op.path}\`${hasLimit ? " two rows per page" : ""}:`,
+    `This walks \`${candidate.op.method.toUpperCase()} ${candidate.op.path}\`:`,
     "",
     ...fence("ts", ts),
     ...fence("python", py),
@@ -1035,7 +1040,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
     "Inside this folder:",
     "",
     "- Smoke test the TypeScript package: `npm test`",
-    "- Typecheck the Python package: `python -m pip install . && python tests/smoke.py`",
+    "- Smoke test the Python package: `python -m pip install . && python tests/smoke.py`",
     "",
     "Maintenance, with the Lockstep CLI installed:",
     "",

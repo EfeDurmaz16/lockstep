@@ -225,7 +225,10 @@ describe("executable docs", () => {
 
   it("fails when the documented JSON is a lie", async () => {
     const files = generateSurfaces(harbor).files;
-    const broken = (files["README.md"] ?? "").replace(/customers\.list\(\)/g, 'customers.get("customer_missing")');
+    const honest = files["README.md"] ?? "";
+    // The first Output block claims a total the reference server never returns.
+    const broken = honest.replace('"total": 1', '"total": 2');
+    expect(broken).not.toBe(honest);
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
@@ -238,7 +241,10 @@ describe("executable docs", () => {
         reset: server.reset,
       });
       expect(report.ok).toBe(false);
-      expect(report.failed).toBeGreaterThan(0);
+      expect(report.examples.slice(0, 2).map((row) => row.detail)).toEqual([
+        expect.stringMatching(/did not match documented JSON at \$\.total/),
+        expect.stringMatching(/did not match documented JSON at \$\.total/),
+      ]);
     } finally {
       await server.close();
     }

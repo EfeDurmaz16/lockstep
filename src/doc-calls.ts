@@ -19,6 +19,7 @@ import {
   wireJson,
   type ExampleArgs,
   type ExampleHints,
+  type QueryValue,
   type Scalar,
   type SynthOptions,
 } from "./example-synth.js";
@@ -61,7 +62,7 @@ export interface DocCallOptions {
   /** Path values. Defaults to the reference store's first seeded id. */
   readonly pathValue?: (param: Param) => Scalar;
   /** Required-query overrides, for a filter whose value must come from the store. */
-  readonly query?: Readonly<Record<string, Scalar>>;
+  readonly query?: Readonly<Record<string, QueryValue>>;
   /** Value for a required `Idempotency-Key`, shown as an expression. */
   readonly idempotencyKey?: string;
   /** A per-call options literal appended after every positional slot, TypeScript only. */
@@ -113,7 +114,8 @@ function bagLiteral(values: Readonly<Record<string, unknown>>): string | undefin
 function curlFor(api: ApiIR, op: Operation, args: ExampleArgs, apiKeyEnv: string): string {
   let path = op.path;
   for (const { name, value } of args.path) path = path.replace(`{${name}}`, encodeURIComponent(String(value)));
-  const query = new URLSearchParams(Object.entries(args.query).map(([key, value]): [string, string] => [key, String(value)]));
+  const query = new URLSearchParams(Object.entries(args.query).flatMap(([key, value]): Array<[string, string]> =>
+    (Array.isArray(value) ? value : [value]).map((item) => [key, String(item)])));
   const scheme = api.authScheme ?? { kind: api.auth };
   const lines: string[] = [];
   if (scheme.kind === "apiKey" && scheme.in === "query" && scheme.name) query.set(scheme.name, `$${apiKeyEnv}`);
@@ -179,7 +181,7 @@ function cliArgsFor(args: ExampleArgs, names: NonNullable<DocCallNames["cli"]>):
   if (containsFile(args.body)) return undefined;
   const out = [names.resource, names.command];
   for (const { name, value } of args.path) out.push(`--${name}`, String(value));
-  for (const [name, value] of Object.entries(args.query)) out.push(`--${name}`, String(value));
+  for (const [name, value] of Object.entries(args.query)) out.push(`--${name}`, Array.isArray(value) ? value.join(",") : String(value));
   for (const [name, value] of Object.entries(args.headers)) out.push(`--${name}`, String(value));
   for (const [name, value] of Object.entries(args.cookies)) out.push(`--${name}`, String(value));
   if (args.body !== undefined) out.push("--body", wireJson(args.body));

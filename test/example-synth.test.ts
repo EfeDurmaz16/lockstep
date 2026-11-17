@@ -114,6 +114,9 @@ describe("docs conventions", () => {
     expect(findPlaceholders('headers: { "X-Key": "..." }').map((row) => row.id)).toEqual(["ellipsis-string"]);
     expect(findPlaceholders('{ "name": "string" }').map((row) => row.id)).toEqual(["type-name-string"]);
     expect(findPlaceholders('client.orders.create({ customer_id: "customer_1" })')).toEqual([]);
+    // ElevenLabs createEnvironmentVariable: "string" is a member of the type enum.
+    expect(findPlaceholders('createEnvironmentVariable({ type: "string", label: "example" })')).toEqual([]);
+    expect(findPlaceholders('{"data_type": "string", "label": "string"}').map((row) => row.id)).toEqual(["type-name-string"]);
   });
 
   it("names the brand from the spec title, never the generator", () => {

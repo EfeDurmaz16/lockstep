@@ -46,16 +46,21 @@ export interface SynthOptions {
 
 export type Scalar = string | number | boolean;
 
+/** A query value: one scalar, or a list for an array parameter. */
+export type QueryValue = Scalar | readonly Scalar[];
+
 /** The documented arguments of one call: required inputs only, plus a body. */
 export interface ExampleArgs {
   readonly path: ReadonlyArray<{ readonly name: string; readonly value: Scalar }>;
   readonly body?: unknown;
-  readonly query: Readonly<Record<string, Scalar>>;
+  readonly query: Readonly<Record<string, QueryValue>>;
   readonly headers: Readonly<Record<string, Scalar>>;
   readonly cookies: Readonly<Record<string, Scalar>>;
 }
 
 const MAX_DEPTH = 6;
+/** Required fields keep the walk going past MAX_DEPTH, up to this. */
+const HARD_DEPTH = 16;
 const PERSON_NOUNS = new Set(["customer", "user", "person", "contact", "member", "author", "owner", "employee", "candidate", "lead", "recipient", "sender", "student", "patient", "account", "profile", "subscriber", "speaker", "agent", "admin", "guest", "buyer", "seller", "driver", "client"]);
 const SALIENT_FIELDS = ["name", "title", "email", "description", "text", "content", "message", "summary", "label", "status", "amount", "quantity"];
 
@@ -315,18 +320,39 @@ export function synthesize(
         if (isRecord(inner)) return { ...inner, [disc.property]: tag };
       }
     }
-    // The authored value names its variant when exactly one accepts it.
+    // The authored value names its variant when one accepts it. Otherwise objects
+    // first, then anything typed. Each candidate must validate against its own
+    // variant: a walk that hit the depth guard or followed an authored value
+    // from a sibling variant is discarded, not shipped.
     const accepting = authored !== undefined
       ? variants.filter((item) => validateExample(item, authored, opts.schemas).length === 0)
       : [];
-    const pick = accepting[0]
-      ?? variants.find((item) => resolveSchema(item, opts.schemas).kind === "object")
-      ?? variants.find((item) => resolveSchema(item, opts.schemas).kind !== "any")
-      ?? variants[0];
-    return pick ? synthesize(pick, field, opts, depth + 1, new Set(seen).add(resolved), authored) : {};
+    const ranked = [
+      ...accepting,
+      ...variants.filter((item) => resolveSchema(item, opts.schemas).kind === "object"),
+      ...variants.filter((item) => resolveSchema(item, opts.schemas).kind !== "any"),
+      ...variants,
+    ].filter((item, index, all) => all.indexOf(item) === index);
+    const next = new Set(seen).add(resolved);
+    let first: unknown;
+    for (const variant of ranked) {
+      const value = synthesize(variant, field, opts, depth + 1, next, accepting.includes(variant) ? authored : undefined);
+      first ??= value;
+      if (validateExample(variant, value, opts.schemas).length === 0) return value;
+    }
+    return first ?? {};
   }
-  // object
-  if (depth >= MAX_DEPTH || seen.has(resolved)) return {};
+  // object. Past the depth guard, or on a cycle, only required scalars are
+  // filled: enough to validate, never an endless walk.
+  if (depth >= MAX_DEPTH || seen.has(resolved)) {
+    if (depth >= HARD_DEPTH) return {};
+    const stub: Record<string, unknown> = {};
+    for (const key of resolved.required) {
+      const property = resolved.properties[key];
+      stub[key] = property ? synthesize(property, key, opts, depth + 1, seen) : stringFor(fieldName(key), opts);
+    }
+    return stub;
+  }
   const next = new Set(seen).add(resolved);
   const record: Record<string, unknown> = {};
   const source = isRecord(authored) ? authored : undefined;
@@ -381,13 +407,24 @@ export function synthesizeBody(op: Operation, opts: SynthOptions): unknown | und
   return validateExample(op.body, value, opts.schemas).length === 0 ? value : synthesize(op.body, "body", { ...opts, hints: undefined });
 }
 
+function isScalar(value: unknown): value is Scalar {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
 /** A required parameter's documented value. A declared example, default or enum wins. */
-export function synthesizeParam(param: Param, opts: SynthOptions): Scalar {
+export function synthesizeParam(param: Param, opts: SynthOptions): QueryValue {
   const declared = declaredArg(param);
   if (declared !== undefined) return declared;
   const value = synthesize(param.schema, param.name, opts);
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
-  return String(value);
+  if (isScalar(value)) return value;
+  if (Array.isArray(value) && value.every(isScalar)) return value;
+  return JSON.stringify(value);
+}
+
+/** A header or cookie carries one string on the wire, so a list is joined. */
+function scalarParam(param: Param, opts: SynthOptions): Scalar {
+  const value = synthesizeParam(param, opts);
+  return Array.isArray(value) ? value.join(",") : (value as Scalar);
 }
 
 /**
@@ -398,17 +435,17 @@ export function synthesizeParam(param: Param, opts: SynthOptions): Scalar {
 export function synthesizeArgs(
   op: Operation,
   opts: SynthOptions,
-  pathValue: (param: Param) => Scalar = (param) => synthesizeParam(param, opts),
+  pathValue: (param: Param) => Scalar = (param) => scalarParam(param, opts),
 ): ExampleArgs {
-  const pick = (params: readonly Param[]): Record<string, Scalar> =>
-    Object.fromEntries(params.filter((param) => param.required).map((param) => [param.name, synthesizeParam(param, opts)]));
+  const pick = <T>(params: readonly Param[], value: (param: Param) => T): Record<string, T> =>
+    Object.fromEntries(params.filter((param) => param.required).map((param) => [param.name, value(param)]));
   const body = op.body && op.method !== "get" ? synthesizeBody(op, opts) : undefined;
   return {
     path: op.pathParams.map((param) => ({ name: param.name, value: pathValue(param) })),
     ...(body !== undefined ? { body } : {}),
-    query: pick(op.queryParams),
-    headers: pick(op.headerParams),
-    cookies: pick(op.cookieParams),
+    query: pick(op.queryParams, (param) => synthesizeParam(param, opts)),
+    headers: pick(op.headerParams, (param) => scalarParam(param, opts)),
+    cookies: pick(op.cookieParams, (param) => scalarParam(param, opts)),
   };
 }
 
@@ -504,7 +541,9 @@ export function validateExample(schema: Schema, value: unknown, schemas: Record<
 export const PLACEHOLDER_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
   { id: "ellipsis-object", pattern: /\{\s*\.\.\.\s*\}/ },
   { id: "ellipsis-string", pattern: /["']\.\.\.["']/ },
-  { id: "type-name-string", pattern: /:\s*"(string|integer|number|boolean)"/ },
+  // A field filled with its own type name. A key that itself names a type
+  // (`type`, `data_type`, `kind`, `format`) may legally hold "string" as an enum value.
+  { id: "type-name-string", pattern: /(?<!(?:type|kind|format)["']?\s*):\s*"string"/i },
   { id: "ellipsis-argument", pattern: /\(\s*\.\.\.\s*\)/ },
 ];
 
