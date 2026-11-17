@@ -197,6 +197,6 @@ describe("exit policy and annotations", () => {
     expect(docsCheckExitCode(bad)).toBe(1);
     const good = await runDocsCheck({ source: "docs", spec, pages: [{ file: "g.md", format: "markdown", text: "```bash\ncurl https://api.test/v1/users/u_1\n```" }] });
     expect(docsCheckExitCode(good)).toBe(0);
-    expect(formatDocsCheckGithub(bad).split("\n")[0]).toMatch(/^::error file=b\.md,line=2,title=docs-check unknown-endpoint::GET \/v1\/userz is not in the spec/);
+    expect(formatDocsCheckGithub(bad).split("\n")[0]).toMatch(/^::error file=docs\/b\.md,line=2,title=docs-check unknown-endpoint::GET \/v1\/userz is not in the spec/);
   });
 });
