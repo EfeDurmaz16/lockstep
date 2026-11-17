@@ -7,6 +7,8 @@ import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { reportGoGate } from "./go/gate.js";
+import type { McpServerConfig } from "./mcp-server.js";
+import { formatMcpEval, mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "./mcp-eval.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { buildNamesReport, formatNamesReport } from "./naming/report.js";
 import { strictTypeErrors } from "./typecheck.js";
@@ -133,11 +135,14 @@ function strictFlagValue(name: string, argv: string[]): string | undefined {
 
 const VALUE_FLAGS = new Set([
   "--out",
+  "--mcp",
+  "--mode",
   "--config",
   "--base-url",
   "--ir",
   "--gen",
   "--limit",
+  "--tasks",
   "--only",
   "--port",
   "--scenarios",
@@ -385,6 +390,12 @@ function mcpModeOf(argv: string[], project?: ProjectConfig): McpMode {
   return flag ? parseMcpMode(flag) : (project?.mcpMode ?? "code");
 }
 
+/** The project's `mcp:` block, with `api.tokenEnv` as the credential name unless the block sets one. */
+function mcpServerOf(project?: ProjectConfig): McpServerConfig | undefined {
+  if (!project) return undefined;
+  return { ...project.mcp, tokenEnv: project.mcp?.tokenEnv ?? project.tokenEnv };
+}
+
 function generateOutOf(argv: string[], project?: ProjectConfig): string {
   const outFlag = arg("--out", argv);
   return outFlag ? userOut(outFlag) : (project?.generateOut ?? userOut("generated"));
@@ -429,10 +440,12 @@ async function generate(argv: string[]): Promise<void> {
     lockfile,
     mcpMode: mcpModeOf(argv, project),
     tokenEnv: project?.tokenEnv,
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
   for (const line of fidelityLines(ir)) process.stdout.write(`${line}\n`);
+  for (const notice of files.notices ?? []) process.stderr.write(`${notice}\n`);
   reportKitCompile(out);
   warnIfStub(argv);
   if (!argv.includes("--skip-go-gate")) reportGoGate(out);
@@ -453,7 +466,7 @@ export type KitCompile =
 /** Classify a written kit's strict-compile result. Pure of side effects so it is testable. */
 export function checkKitCompiles(out: string): KitCompile {
   // The module tree is the same SDK in another layout, and it must compile on its own.
-  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts", ...(existsSync(join(out, "sdk/index.ts")) ? ["sdk/index.ts"] : [])]);
+  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts", ...(existsSync(join(out, "sdk/index.ts")) ? ["sdk/index.ts"] : [])]);
   if (errors === undefined) return { status: "skipped" };
   if (errors.length === 0) return { status: "clean" };
   const byCode = new Map<string, number>();
@@ -530,6 +543,7 @@ async function polish(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile: result.lock,
     mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(formatPolishReview(result, argv.includes("--review") ? lockfile : undefined));
@@ -564,6 +578,7 @@ async function upgrade(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile: result.lock,
     mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -868,7 +883,7 @@ async function main(): Promise<void> {
     const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
     const files = refused
       ? undefined
-      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
+      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), mcpServer: mcpServerOf(project), pythonFloor: project?.pythonFloor }).files;
     const conflict = localFlagConflict(argv);
     if (conflict) {
       process.stderr.write(`${conflict}\n`);
@@ -1136,6 +1151,26 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatCompareMech(report));
     process.stdout.write(`${out}\n`);
+    return;
+  }
+  if (command === "mcp-eval") {
+    const ir = loadProjectApi(argv);
+    const project = projectOf(argv);
+    const wanted = arg("--mode", argv) ?? "both";
+    if (wanted !== "tools" && wanted !== "search" && wanted !== "both") {
+      process.stderr.write(`--mode must be tools, search or both, got ${wanted}\n`);
+      process.exit(2);
+    }
+    const limitRaw = arg("--limit", argv);
+    const tasksFile = arg("--tasks", argv);
+    const tasks = tasksFile ? parseEvalTasks(JSON.parse(readFileSync(userFile(tasksFile), "utf8")), mcpEvalOperationIds(ir, mcpServerOf(project))) : undefined;
+    const reports = [];
+    for (const mode of wanted === "both" ? (["tools", "search"] as const) : ([wanted] as const)) {
+      reports.push(await runMcpEval(ir, { mode, config: mcpServerOf(project), limit: limitRaw ? Number(limitRaw) : undefined, ...(tasks ? { tasks } : {}) }));
+    }
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(reports, null, 2)}\n` : formatMcpEval(reports));
+    // Set the status and return: process.exit() can drop the tail of a piped report.
+    process.exitCode = reports.every((report) => report.passed === report.tasks.length) ? 0 : 1;
     return;
   }
   if (command === "mcp-bakeoff") {

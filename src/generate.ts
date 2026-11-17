@@ -20,6 +20,7 @@ import { pyModuleName } from "./py-sdk/names.js";
 import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "./py-sdk/runtime.js";
 import { emitCli } from "./cli-kit/emit.js";
 import { cliEnvNames, cliNames, pathParamsInPathOrder, type CliOperationInput } from "./cli-kit/model.js";
+import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "./mcp-server.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { tsSdkModuleFiles } from "./ts-sdk-modules.js";
@@ -185,6 +186,8 @@ export interface GenerateOptions {
   mcpMode?: McpMode;
   /** `api.tokenEnv` from lockstep.yaml: the variable the generated Python SDK reads its credential from. */
   tokenEnv?: string;
+  /** Settings for the runnable MCP server (`mcp-server.ts`), from the project's `mcp:` block. */
+  mcpServer?: McpServerConfig;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -6185,6 +6188,55 @@ function classicRows(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): { t
   );
 }
 
+/** What the MCP server emitter needs from the naming and call machinery in this file:
+ *  one row per modeled operation, with the namespace and verb every other surface
+ *  uses and the exact SDK call expression. `a` is the tool arguments object and `o`
+ *  the SDK request options; `arg` and `pick` are defined by the server runtime. */
+export interface McpOperationSeed {
+  resource: Resource;
+  op: Operation;
+  ns: string;
+  verb: string;
+  call: string;
+  /** The SDK method the call invokes, `client.orders.list`, for a caller that builds its own argument list. */
+  target: string;
+  binaryUpload: boolean;
+  pageable: boolean;
+}
+
+/** The security schemes operations require, by authored name, for the MCP server's env contract. */
+export function mcpServerAuthSchemes(api: ApiIR): Array<{ name: string; kind: string }> {
+  return mcpRequiredAuth(api).entries.map(({ name, scheme }) => ({ name, kind: scheme.kind }));
+}
+
+export function mcpOperationSeeds(api: ApiIR, sanitize = true, naming?: NamingOverlay): McpOperationSeed[] {
+  const ids = methodIds(api, "js", sanitize, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
+      const args = [
+        ...op.pathParams.map((param) => `arg(a, ${JSON.stringify(param.name)})`),
+        ...(op.body ? [`arg(a, "body")`] : []),
+        ...(op.queryParams.length ? [`pick(a, ${names(op.queryParams)})`] : []),
+        ...(op.headerParams.length ? [`pick(a, ${names(op.headerParams)})`] : []),
+        ...(op.cookieParams.length ? [`pick(a, ${names(op.cookieParams)})`] : []),
+        "o",
+      ].join(", ");
+      return {
+        resource,
+        op,
+        ns: surfaceNs(op, "js", naming, gqlResourceOf(api, op)),
+        verb: aliasName(aliasesMap, resource, op),
+        call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
+        target: `client.${methodId(op, "js", sanitize, ids, resource.name)}`,
+        binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
+        pageable: isPageable(op, api.schemas),
+      };
+    }),
+  );
+}
+
 function generateClassicMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
   const className = clientClassName(api);
   const rows = classicRows(api, sanitize, naming);
@@ -7405,6 +7457,8 @@ Do not invent identifiers. If a required one is missing, find it with the list c
 
 export interface GenerateResult {
   files: Record<string, string>;
+  /** Things the operator should know about the generated kit, printed by `generate`. */
+  notices?: string[];
 }
 
 function applyErrorNames(source: string, errors: Record<string, string>): string {
@@ -7819,11 +7873,18 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const cli = generateCli(api, sanitize, naming, packageNames(api, options?.publish).npmBin, kitVersion(api, options?.publish?.version));
   const cliTs = cli.cliTs;
   const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
+  const mcpPlan = buildMcpServerPlan(api, mcpOperationSeeds(api, sanitize, naming), {
+    config: options?.mcpServer,
+    version: kitVersion(api, options?.publish?.version),
+    authSchemes: mcpServerAuthSchemes(api),
+    bin: mcpServerBinName(packageNames(api, options?.publish).npmBin),
+  });
+  const mcpServerTs = generateMcpServer(mcpPlan, clientClassName(api));
   const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;
   const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
   const artifacts = packageArtifactFiles(
     api,
-    { sdkTs, sdkPy, pyModules, cliTs, mcpTs, sdkModules, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
+    { sdkTs, sdkPy, pyModules, cliTs, mcpTs, mcpServerTs, sdkModules, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
     {
       publish: options?.publish,
       version: kitVersion(api, options?.publish?.version),
@@ -7848,6 +7909,9 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "cli.ts": cliTs,
     "CLI.md": cli.reference,
     "mcp.ts": mcpTs,
+    "mcp-server.ts": mcpServerTs,
+    [`bin/${mcpServerBinName(resolvedNames.npmBin)}.mjs`]: generateMcpServerBin(),
+    "MCP.md": generateMcpDoc(mcpPlan, { npm: resolvedNames.npm, bin: mcpServerBinName(resolvedNames.npmBin) }),
     ...(api.webhooks?.events.length
       ? { "webhooks.ts": webhooksTs ?? "", "webhooks.py": webhooksPy ?? "" }
       : {}),
@@ -7895,7 +7959,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   files["release-manifest.json"] = "";
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
   files["artifact-manifest.json"] = renderArtifactManifest(api, files);
-  return { files };
+  return { files, ...(mcpPlan.notices.length ? { notices: mcpPlan.notices } : {}) };
 }
 
 export function operationByKind(resource: Resource, kind: Operation["kind"]): Operation | undefined {

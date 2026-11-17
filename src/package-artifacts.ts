@@ -17,6 +17,8 @@ export interface PackageArtifactSources {
   sdkTs: string;
   cliTs: string;
   mcpTs: string;
+  /** The runnable MCP server. Optional so callers that package older kits still compile. */
+  mcpServerTs?: string;
   sdkPy: string;
   /** The Python package, file paths relative to the package root. Without it the single file becomes `__init__.py`. */
   pyModules?: Record<string, string>;
@@ -97,10 +99,10 @@ const compiledCache = new Map<string, Readonly<Record<string, string>>>();
  * is checked by the strict gate before packaging, while this pass only lowers
  * syntax and emits declarations.
  */
-export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "webhooksTs">): Record<string, string> {
+export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): Record<string, string> {
   const cacheKey = createHash("sha256")
     .update(sources.sdkTs).update("\0").update(sources.cliTs).update("\0").update(sources.mcpTs).update("\0")
-    .update(sources.webhooksTs ?? "")
+    .update(sources.webhooksTs ?? "").update("\0").update(sources.mcpServerTs ?? "")
     .digest("hex");
   const cached = compiledCache.get(cacheKey);
   if (cached) return { ...cached };
@@ -109,6 +111,7 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
     ["sdk", rewriteLocalTsImports(sources.sdkTs)],
     ["cli", rewriteLocalTsImports(sources.cliTs)],
     ["mcp", rewriteLocalTsImports(sources.mcpTs)],
+    ...(sources.mcpServerTs ? [["mcp-server", rewriteLocalTsImports(sources.mcpServerTs)] as const] : []),
     ...(sources.webhooksTs ? [["webhooks", rewriteLocalTsImports(sources.webhooksTs)] as const] : []),
   ]);
   const emitted: Record<string, string> = {};
@@ -138,7 +141,7 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
   return { ...emitted };
 }
 
-function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false): string {
+function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false, mcpServer = false): string {
   const publish = options.publish;
   const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
   const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
@@ -156,6 +159,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
     "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
   };
+  if (mcpServer) exports["./mcp-server"] = { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" };
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
   if (modules) {
     // One file per module, so importing a single resource does not pull in the others.
@@ -178,13 +182,17 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     main: "./dist/sdk.cjs",
     module: esmRoot.default,
     types: esmRoot.types,
-    bin: { [names.npmBin]: `./bin/${names.npmBin}.mjs` },
+    bin: {
+      [names.npmBin]: `./bin/${names.npmBin}.mjs`,
+      ...(mcpServer ? { [`${names.npmBin}-mcp`]: `./bin/${names.npmBin}-mcp.mjs` } : {}),
+    },
     files: [
       "dist",
       "bin",
       "tests/smoke.mjs",
       "README.md",
       "CLI.md",
+      ...(mcpServer ? ["MCP.md"] : []),
       "CHANGELOG.md",
       "quickstart.mjs",
       "artifact-manifest.json",
@@ -303,7 +311,7 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   return {
     ...compiled,
     ...(sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
-    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules)),
+    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)),
     "pyproject.toml": pyproject(names, options),
     // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
     [`bin/${names.npmBin}.mjs`]: bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),

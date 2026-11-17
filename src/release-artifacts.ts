@@ -67,6 +67,7 @@ function npmFiles(files: Record<string, string>): string[] {
       path === "package.json"
       || path === "README.md"
       || path === "CLI.md"
+      || path === "MCP.md"
       || path === "CHANGELOG.md"
       || path === "quickstart.mjs"
       || path === "tests/smoke.mjs"

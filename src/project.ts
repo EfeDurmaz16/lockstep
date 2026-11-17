@@ -9,6 +9,7 @@ import { parseNamesConfig } from "./naming/config.js";
 import type { NamesConfig } from "./naming/engine.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./generate.js";
+import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -32,6 +33,8 @@ export interface ProjectConfig {
   /** OpenAPI cannot describe how a delivery is signed, so the project file does. */
   webhookSignature?: WebhookSignature;
   mcpMode: McpMode;
+  /** The `mcp:` block: settings for the runnable MCP server. */
+  mcp?: McpServerConfig;
   publish?: PublishConfig;
 }
 
@@ -74,6 +77,7 @@ type RawProject = {
   names?: unknown;
   webhooks?: { signature?: unknown };
   publish?: unknown;
+  mcp?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -166,6 +170,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     overlay: overlayFromUnknown(raw.overlay),
     webhookSignature: webhookSignatureFrom(raw.webhooks?.signature),
     mcpMode: parseMcpMode(raw.generate?.mcp),
+    mcp: parseMcpServerConfig(raw.mcp),
     naming: namingFrom(raw.naming, parseNamesConfig(raw.names)),
     publish: parsePublishConfig(raw.publish),
     style: {
