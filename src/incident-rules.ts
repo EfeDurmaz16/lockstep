@@ -196,7 +196,8 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       return { id: rule.id, ok: true, detail: "dumps keep null and []" };
     case "IR-06":
       if (has(src, /ApiAttributeError|from_dict\(|uuid\.UUID|(?<!random)UUID\(/)) return { id: rule.id, ok: false, detail: "strict deser throw" };
-      if (!has(kit.ts, /response\.json\(\)/) || !has(kit.py, /json\.loads/)) return { id: rule.id, ok: false, detail: "no JSON parse" };
+      // The TypeScript client reads the body as text and parses it, so an empty 2xx resolves to nothing.
+      if (!has(kit.ts, /response\.json\(\)|JSON\.parse\(/) || !has(kit.py, /json\.loads/)) return { id: rule.id, ok: false, detail: "no JSON parse" };
       return { id: rule.id, ok: true, detail: "raw JSON parse" };
     case "IR-07":
       if (has(src, /\[object Object\]|aiohttp.*data=|JSON\.stringify\(\s*new Set|toISOString\(\)/)) {
