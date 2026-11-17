@@ -496,10 +496,13 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
     const leftAccept = acceptFamily(h.accept);
     const rightAccept = acceptFamily(c.accept);
     if (h.accept !== c.accept) {
-      if (leftAccept && rightAccept && leftAccept !== rightAccept) {
+      // A streaming SDK asks for text/event-stream where the HTTP baseline asks for JSON.
+      const streaming = rightAccept?.split(",").includes("text/event-stream") ?? false;
+      if (leftAccept && rightAccept && leftAccept !== rightAccept && !streaming) {
         return { kind: "request.header", path: "request.header.accept", http: headerValue("accept", h.accept), client: headerValue("accept", c.accept) };
       }
-      waive(ctx, "header.transport-noise", "request.header.accept", headerValue("accept", h.accept), headerValue("accept", c.accept), "absent or JSON-equivalent Accept");
+      waive(ctx, "header.transport-noise", "request.header.accept", headerValue("accept", h.accept), headerValue("accept", c.accept),
+        streaming ? "the client asks for an event stream; the stream compare checks the events" : "absent or JSON-equivalent Accept");
     }
     if (h.authorization !== c.authorization) {
       const present = (value: string | undefined): string => value === undefined ? "absent" : "<credential>";
@@ -528,7 +531,8 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
         return { kind: "request.header", path: "request.header.content-type", http: shown[0], client: shown[1] };
       }
     }
-    const skip = new Set([...REQUEST_TRANSPORT_HEADERS, "accept", "authorization", "content-type", "cookie"]);
+    // Cookie stays compared: a cookie-borne API key or cookie parameter is part of the request.
+    const skip = new Set([...REQUEST_TRANSPORT_HEADERS, "accept", "authorization", "content-type"]);
     for (const name of Object.keys(h).sort()) {
       if (skip.has(name) || ctx.deferredHeaders?.has(name)) continue;
       if (!(name in c)) {

@@ -317,6 +317,84 @@
       }
     },
     {
+      "id": "sse-accept",
+      "rule": "header.transport-noise",
+      "role": "removes",
+      "strictFires": false,
+      "source": "a streaming SDK asks for text/event-stream where the HTTP baseline asks for JSON",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/v1/events",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": []
+          },
+          "client": {
+            "headers": {
+              "accept": "text/event-stream",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": []
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "header.transport-noise"
+        ]
+      }
+    },
+    {
+      "id": "cookie-dropped",
+      "rule": "header.transport-noise",
+      "role": "keeps",
+      "source": "a cookie-borne API key the client never sends: the server refuses every call",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "cookie": "session=<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>"
+            },
+            "value": {
+              "data": []
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "request.header",
+            "path": "request.header.cookie",
+            "severity": "high",
+            "cause": "request header cookie: HTTP [REDACTED], client missing"
+          }
+        ]
+      }
+    },
+    {
       "id": "resend-send-minted-id",
       "rule": "volatile.minted-id",
       "role": "removes",
