@@ -667,9 +667,9 @@ describe("a success with no body, on the wire", () => {
 
   it("resolves an empty 200 to undefined instead of throwing after the server did the work", async () => {
     handler = (_request, response) => { response.writeHead(200).end(); };
-    await expect(voices.delete_("v1")).resolves.toBeUndefined();
+    await expect(voices.delete("v1")).resolves.toBeUndefined();
     handler = (_request, response) => { response.writeHead(200, { "content-type": "application/json" }).end(); };
-    await expect(voices.delete_("v1")).resolves.toBeUndefined();
+    await expect(voices.delete("v1")).resolves.toBeUndefined();
     expect(seen.map((request) => request.method)).toEqual(["DELETE", "DELETE"]);
   });
 
