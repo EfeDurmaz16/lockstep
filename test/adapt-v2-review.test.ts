@@ -81,3 +81,30 @@ describe("adapt exit codes", () => {
     expect(result.exitCode).toBe(0);
   });
 });
+
+// jikanpy 4.3.2 (examples/jikan): anime() builds its URL in utils and sends through
+// _get -> _request -> session.get(url). Nothing in that chain is a readable route, so v2
+// called getAnime missing, picked AioJikan and wrote an adapter with no methods.
+describe("an SDK the reader cannot see into is never reported as missing", () => {
+  const ir = loadOpenApi(resolve("examples/jikan/openapi.yaml"));
+
+  it("records a method that reaches a send through underscore helpers as unread, and maps it by name, low", async () => {
+    const project = tempDir("lockstep-adapt-jikan-");
+    const result = await runAdapt({ ir, positionals: ["jikanpy"], fromDir: join(FIX, "jikanpy", "jikanpy"), projectRoot: project });
+    const run = result.runs[0]!;
+    expect(run.surface.entry).toMatchObject({ kind: "class", exportName: "Jikan", keywords: { baseUrl: "selected_base" } });
+    const row = run.mappings.find((mapping) => mapping.operationId === "getAnime")!;
+    expect(row).toMatchObject({ target: "anime", evidence: "name", confidence: "low" });
+    expect(row.reasons[0]).toMatch(/through Jikan\.anime -> Jikan\._get -> Jikan\._request/);
+    expect(readFileSync(join(project, "adapters", "jikanpy_py.py"), "utf8")).toMatch(/def getAnime\(self, p_id[^\n]*\n[^\n]*\n\s+return self\._call\("anime", id=p_id\)/);
+  });
+
+  it("says it could not read the SDK and exits 1 instead of listing operations as missing", async () => {
+    const result = await runAdapt({ ir, positionals: ["jikanpy"], fromDir: join(FIX, "jikanpy", "jikanpy"), projectRoot: tempDir("lockstep-adapt-jikan-") });
+    expect(result.runs[0]!.coverage.readable).toMatchObject({ routed: 0, verdict: "unreadable" });
+    expect(result.stdout).not.toMatch(/missing from the SDK/);
+    expect(result.stdout).toMatch(/0 of 1 operations mapped by route/);
+    expect(result.stderr).toMatch(/could not read this SDK/);
+    expect(result.exitCode).toBe(1);
+  });
+});

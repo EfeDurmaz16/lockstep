@@ -10,3 +10,4 @@
 | `helpers/` | trimmed from resend npm and PyPI | the path shapes the route reader missed |
 
 Wire truth for resend npm is in `experiments/adapt-v2/resend-npm-6.38.1.truth.json`.
+- `jikanpy/`: jikanpy 4.3.2 from PyPI (MIT, LICENSE kept), trimmed to five endpoints with docstrings removed. Every public method builds its URL in `utils` and sends through `_get` and `_request`, so no route is readable.

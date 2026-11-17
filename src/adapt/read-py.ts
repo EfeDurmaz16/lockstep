@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { extractRoutes, sourceFiles } from "../routes/extract.js";
 import { pathShape } from "../routes/normalize.js";
 import type { RouteExtraction } from "../routes/types.js";
-import type { BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute } from "./types.js";
+import type { BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
 import { holesFromPieces } from "./read-js.js";
 
 const READER = String.raw`
@@ -277,6 +277,31 @@ def bind(fn, fn_params, call, verb, expected_shape):
         out["body"] = body_of(positional[path_index + 1], fn, fn_params, call.lineno)
     return out
 
+SEND_ATTRS = ("get", "post", "put", "patch", "delete", "head", "options", "request", "send", "stream", "fetch", "urlopen")
+SEND_RECEIVER = ("session", "client", "http", "requests", "httpx", "aiohttp", "transport", "conn", "urllib", "api", "pool")
+
+def receiver_text(node):
+    parts = []
+    while isinstance(node, (ast.Attribute, ast.Call, ast.Subscript)):
+        if isinstance(node, ast.Attribute):
+            parts.append(node.attr)
+            node = node.value
+        else:
+            node = node.func if isinstance(node, ast.Call) else node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+    return ".".join(reversed(parts)).lower()
+
+def sends_of(fn):
+    """Calls that put a request on the wire: self.session.get(url), requests.post(...), self._client.request(...)."""
+    out = []
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in SEND_ATTRS:
+            receiver = receiver_text(node.func.value)
+            if any(word in receiver for word in SEND_RECEIVER):
+                out.append({"line": node.lineno, "text": (receiver + "." + node.func.attr)[:80]})
+    return out
+
 def self_calls(fn, names):
     out = []
     for node in ast.walk(fn):
@@ -332,10 +357,13 @@ for entry in req["files"]:
                         aliases[target.id] = item.value.id
         bases = [b.id if isinstance(b, ast.Name) else b.attr for b in node.bases if isinstance(b, (ast.Name, ast.Attribute))]
         init_params = None
+        private = []
         for item in node.body:
             if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             kind = decorator_kind(item)
+            if item.name.startswith("_") and not item.name.startswith("__"):
+                private.append({"name": item.name, "line": item.lineno, "delegates": self_calls(item, names), "sends": sends_of(item)})
             if item.name == "__init__":
                 init_params = params_of(item, None)
                 for sub in ast.walk(item):
@@ -356,8 +384,9 @@ for entry in req["files"]:
                 "static": kind is not None,
                 "async": isinstance(item, ast.AsyncFunctionDef),
                 "delegates": self_calls(item, names),
+                "sends": sends_of(item),
             })
-        result["classes"].append({"name": node.name, "qual": qual, "nested": nested, "file": rel, "methods": methods, "children": children, "aliases": aliases, "bases": bases, "init": init_params})
+        result["classes"].append({"name": node.name, "qual": qual, "nested": nested, "file": rel, "methods": methods, "private": private, "children": children, "aliases": aliases, "bases": bases, "init": init_params})
     wanted = [s for s in req["sites"] if s["file"] == rel]
     if not wanted:
         continue
@@ -394,13 +423,21 @@ for entry in req["files"]:
 print(json.dumps(result))
 `;
 
+/** A call that sends a request: self.session.get(url) at line 83. */
+interface PySend {
+  line: number;
+  text: string;
+}
+
 interface PyClass {
   name: string;
   /** Dotted name inside its file: InboxThreads.Emails. */
   qual: string;
   nested: boolean;
   file: string;
-  methods: { name: string; line: number; params: MethodParam[]; static: boolean; async: boolean; delegates: string[] }[];
+  methods: { name: string; line: number; params: MethodParam[]; static: boolean; async: boolean; delegates: string[]; sends: PySend[] }[];
+  /** Underscore methods: not callable targets, but public methods reach the wire through them (jikanpy: anime -> _get -> _request). */
+  private: { name: string; line: number; delegates: string[]; sends: PySend[] }[];
   /** Attribute to class: a short class name from __init__, or "#Qual" for a nested class of this one. */
   children: Record<string, string>;
   /** Class-level aliases: `Attachments = Attachments` exposes another class under this name. */
@@ -445,7 +482,8 @@ function moduleOf(root: string, classFile: string | undefined): { module: string
 function ctorArgs(params: MethodParam[]): { args: CtorArg[]; keywords: { token?: string; baseUrl?: string } } {
   const keywords: { token?: string; baseUrl?: string } = {};
   const args = params.map((param): CtorArg => {
-    if (/^(base_?url|api_?url|host|endpoint|url|server(_url)?)$/i.test(param.name)) {
+    // base_url, api_base, selected_base (jikanpy), base_uri, host, endpoint.
+    if (/^(base|base_?ur[li]|api_?(url|base|root)|root_?url|host|endpoint|url|server(_url)?)$|_base(_?url)?$/i.test(param.name)) {
       keywords.baseUrl = param.name;
       return { kind: "baseUrl" };
     }
@@ -511,10 +549,13 @@ export function readPySurface(root: string): PySurfaceRead {
     return read.classes.find((cls) => files.includes(cls.file) && cls.qual === exported.name) ?? findClass(exported.name);
   };
 
+  /** A method by name, public or underscore: delegation reaches the wire through both. */
+  const fnOf = (cls: PyClass, method: string): { delegates: string[]; sends: PySend[] } | undefined =>
+    cls.methods.find((entry) => entry.name === method) ?? (cls.private ?? []).find((entry) => entry.name === method);
   const routesOf = (cls: PyClass, method: string, seen = new Set<string>()): SdkRoute[] => {
     if (seen.has(method)) return [];
     seen.add(method);
-    const info = cls.methods.find((entry) => entry.name === method);
+    const info = fnOf(cls, method);
     const own = (sitesByImpl.get(`${cls.file}#${cls.name}.${method}`) ?? []).map((id): SdkRoute => {
       const site = extraction.callSites[id]!;
       return { verb: site.verb, path: site.path, shape: site.shape, file: site.file, line: site.line, binding: bindings.get(id) ?? { holes: site.pathParams.map(() => undefined) }, via: [] };
@@ -522,10 +563,39 @@ export function readPySurface(root: string): PySurfaceRead {
     const delegated = (info?.delegates ?? []).flatMap((name) => routesOf(cls, name, seen).map((route) => ({ ...route, via: [name, ...route.via] })));
     return [...own, ...delegated];
   };
-  const unreadOf = (cls: PyClass, method: string) =>
+  const ownUnread = (cls: PyClass, method: string): UnreadSite[] =>
     extraction.unparsed
       .filter((site) => site.file === cls.file && site.method === `${cls.name}.${method}`)
       .map((site) => ({ file: site.file, line: site.line, reason: site.reason, snippet: site.snippet }));
+  /**
+   * Call sites whose route could not be read. A method that reads no route of its own and
+   * reaches a send through methods it calls (anime -> _get -> _request -> session.get(url))
+   * is unread too, not silent: "no route" is then a limit of the reader, never evidence that
+   * the SDK lacks the operation.
+   */
+  const unreadOf = (cls: PyClass, method: string, routes: SdkRoute[]): UnreadSite[] => {
+    const own = ownUnread(cls, method);
+    if (own.length || routes.length) return own;
+    const seen = new Set<string>([method]);
+    const queue: { name: string; trail: string[] }[] = (fnOf(cls, method)?.delegates ?? []).map((name) => ({ name, trail: [name] }));
+    const direct = fnOf(cls, method)?.sends ?? [];
+    if (direct.length) {
+      const send = direct[0]!;
+      return [{ file: cls.file, line: send.line, reason: "unresolved-url", snippet: send.text }];
+    }
+    while (queue.length) {
+      const { name, trail } = queue.shift()!;
+      if (seen.has(name) || trail.length > 6) continue;
+      seen.add(name);
+      const via = `through ${[method, ...trail].map((part) => `${cls.name}.${part}`).join(" -> ")}`;
+      const inner = ownUnread(cls, name);
+      if (inner.length) return inner.map((site) => ({ ...site, reason: `${site.reason} ${via}` }));
+      const sends = fnOf(cls, name)?.sends ?? [];
+      if (sends.length) return [{ file: cls.file, line: sends[0]!.line, reason: `unresolved-url ${via}`, snippet: sends[0]!.text }];
+      for (const next of fnOf(cls, name)?.delegates ?? []) queue.push({ name: next, trail: [...trail, next] });
+    }
+    return [];
+  };
 
   /** Own methods, then inherited ones the class does not override: class Emails(InboxThreadEmails): pass. */
   const ownAndInherited = (cls: PyClass, depth = 0): { owner: PyClass; method: PyClass["methods"][number] }[] => {
@@ -544,14 +614,15 @@ export function readPySurface(root: string): PySurfaceRead {
     if (trail.has(keyOf(cls)) || trail.size > 5) return [];
     const out: SdkMethod[] = [];
     for (const { owner, method } of ownAndInherited(cls)) {
+      const routes = routesOf(owner, method.name);
       out.push({
         path: prefix ? `${prefix}.${method.name}` : method.name,
         impl: `${owner.name}.${method.name}`,
         params: method.params,
         ...(method.static ? { isStatic: true } : {}),
         ...(method.async ? { isAsync: true } : {}),
-        routes: routesOf(owner, method.name),
-        unread: unreadOf(owner, method.name),
+        routes,
+        unread: unreadOf(owner, method.name, routes),
       });
     }
     const next = new Set([...trail, keyOf(cls)]);
@@ -567,11 +638,29 @@ export function readPySurface(root: string): PySurfaceRead {
   const exported = Object.entries(read.exports).map(([name, local]) => ({ name, cls: exportedClass(local) })).filter((row): row is { name: string; cls: PyClass } => row.cls !== undefined);
   const moduleMethods = exported.flatMap(({ name, cls }) => methodsOf(cls, name, new Set()).filter((method) => method.isStatic));
   const instantiated = new Set(read.classes.flatMap((cls) => Object.values(cls.children).map((ref) => childClass(ref, cls)).filter((child): child is PyClass => child !== undefined).map(keyOf)));
-  let bestClass: { cls: PyClass; methods: SdkMethod[] } | undefined;
+  // The client a user constructs: a class the package root exports wins over any other class
+  // with an __init__ (openai's _AmbiguousModuleClientUsageError), then more routes read, then
+  // more methods that send at all, then one that takes a base URL, then the synchronous one
+  // (jikanpy exports Jikan and AioJikan; both send the same routes).
+  const rootExports = new Set(Object.values(read.exports).map((exported) => exportedClass(exported)).filter((cls): cls is PyClass => cls !== undefined).map(keyOf));
+  const sending = (methods: SdkMethod[]): number => methods.filter((method) => method.routes.length > 0 || method.unread.length > 0).length;
+  const rank = (cls: PyClass, methods: SdkMethod[]): number[] => [
+    rootExports.has(keyOf(cls)) && sending(methods) > 0 ? 1 : 0,
+    routed(methods),
+    sending(methods),
+    ctorArgs(cls.init ?? []).keywords.baseUrl ? 1 : 0,
+    methods.some((method) => method.isAsync) || /^(Async|Aio)/.test(cls.name) ? 0 : 1,
+  ];
+  const better = (a: number[], b: number[]): boolean => {
+    for (let index = 0; index < a.length; index += 1) if (a[index] !== b[index]) return a[index]! > b[index]!;
+    return false;
+  };
+  let bestClass: { cls: PyClass; methods: SdkMethod[]; rank: number[] } | undefined;
   for (const cls of read.classes) {
     if (instantiated.has(keyOf(cls)) || cls.nested || !cls.init) continue;
     const methods = methodsOf(cls, "", new Set()).filter((method) => !method.isStatic);
-    if (!bestClass || routed(methods) > routed(bestClass.methods)) bestClass = { cls, methods };
+    const score = rank(cls, methods);
+    if (!bestClass || better(score, bestClass.rank)) bestClass = { cls, methods, rank: score };
   }
   const tokenAttr = read.moduleAttrs.find((name) => /^(api_key|token|access_token|key)$/.test(name));
   const baseUrlAttr = read.moduleAttrs.find((name) => /^(api_url|base_url|api_base|host|endpoint)$/.test(name));

@@ -350,6 +350,10 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
     const { run, wrote } = adaptSurface(args, located.surface, single);
     runs.push(run);
     out.push(formatCoverageText(run.coverage, run.mappings, wrote).trimEnd());
+    if (run.coverage.readable.verdict === "unreadable") {
+      failed = true;
+      errors.push(`adapt ${located.surface.package} (${target.ecosystem}): could not read this SDK. ${run.coverage.readable.routed} of ${run.coverage.readable.sending} public methods that send a request have a route the reader could read, so operations without a row are unknown, not missing. Rows mapped by name are unverified.`);
+    }
     if (!located.surface.version && located.surface.ecosystem !== "local") {
       errors.push(`${located.surface.package}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.`);
     }

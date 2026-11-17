@@ -183,6 +183,13 @@ export interface CoverageReport {
   low: number;
   /** Operations whose adapter call could not be planned. */
   unplanned: string[];
+  /**
+   * How much of the SDK the reader could see. `sending` counts public methods that put a
+   * request on the wire (a route read, or a call site whose route could not be read);
+   * `routed` the ones whose route was read. Below half, "missing" would be a guess about
+   * code the reader did not see, so the verdict is unreadable and adapt exits 1.
+   */
+  readable: { sending: number; routed: number; ratio: number; verdict: "read" | "unreadable" };
 }
 
 export interface AdaptRun {
