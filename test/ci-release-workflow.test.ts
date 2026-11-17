@@ -59,7 +59,9 @@ describe("generated release workflow", () => {
   });
 
   it("keeps multi-commit pushes and tags bound to earlier release authority", () => {
-    expect(workflow).toContain('previous_ref="${{ github.event.before }}:release-manifest.json"');
+    // The event SHA reaches the script through env, never by expression expansion inside run.
+    expect(workflow).toContain("PUSH_BEFORE: ${{ github.event.before }}");
+    expect(workflow).toContain('previous_ref="$PUSH_BEFORE:release-manifest.json"');
     expect(workflow).toContain("git rev-list --first-parent --skip=1 HEAD");
     expect(workflow).toContain('candidate_manifest="$(git rev-parse "$candidate")"');
     expect(workflow).not.toContain("HEAD^:release-manifest.json");
@@ -84,8 +86,7 @@ describe("generated release workflow", () => {
       git(dir, "commit", "-qm", "follow-up");
 
       const parsed = parse(workflow) as { jobs: { build: { steps: Array<{ name?: string; run?: string }> } } };
-      const command = parsed.jobs.build.steps.find((step) => step.name?.startsWith("Verify version"))?.run
-        ?.replace("${{ github.event.before }}", before);
+      const command = parsed.jobs.build.steps.find((step) => step.name?.startsWith("Verify version"))?.run;
       expect(command).toBeDefined();
 
       for (const refType of ["branch", "tag"]) {
@@ -97,6 +98,7 @@ describe("generated release workflow", () => {
             ...process.env,
             GITHUB_BASE_REF: "main",
             GITHUB_EVENT_NAME: "push",
+            PUSH_BEFORE: before,
             GITHUB_REF_NAME: refType === "tag" ? "v1.2.3" : "main",
             GITHUB_REF_TYPE: refType,
           },

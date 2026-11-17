@@ -1,0 +1,102 @@
+name: Lockstep
+description: Install a pinned Lockstep CLI, fail when a committed SDK kit is stale against its spec (lockstep verify), and run the sampled conformance checks (lockstep check).
+author: Lockstep
+branding:
+  icon: check-circle
+  color: gray-dark
+
+inputs:
+  working-directory:
+    description: Directory that holds lockstep.yaml. For a generated kit that is the kit folder.
+    required: false
+    default: "."
+  config:
+    description: Project file relative to working-directory. Empty means lockstep.yaml in that directory.
+    required: false
+    default: ""
+  verify:
+    description: Run lockstep verify, the drift gate. "true" or "false".
+    required: false
+    default: "true"
+  check:
+    description: Run lockstep check, the sampled checks against a local reference server. "true" or "false".
+    required: false
+    default: "true"
+  node-version:
+    description: Node version for Lockstep. 22 or later.
+    required: false
+    default: "22"
+  tarball:
+    description: Optional Lockstep npm tarball to install instead of this action's own revision. A path in the workspace, or an https URL.
+    required: false
+    default: ""
+  tarball-sha256:
+    description: SHA-256 of the tarball. Required when tarball is a URL.
+    required: false
+    default: ""
+  upload-report:
+    description: Upload verify.json, verify.md, and check.txt as a workflow artifact. "true" or "false".
+    required: false
+    default: "true"
+  report-name:
+    description: Artifact name for the report.
+    required: false
+    default: lockstep-report
+
+outputs:
+  version:
+    description: Installed Lockstep version.
+    value: ${{ steps.install.outputs.version }}
+  report-dir:
+    description: Directory that holds the verify and check reports.
+    value: ${{ runner.temp }}/lockstep-report
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        package-manager-cache: false
+    # lockstep check runs the generated Python SDK through uv.
+    - name: Set up uv for the Python checks
+      if: ${{ inputs.check == 'true' }}
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      with:
+        enable-cache: "false"
+    - id: install
+      name: Install Lockstep
+      shell: bash
+      env:
+        LOCKSTEP_ACTION_PATH: ${{ github.action_path }}
+        LOCKSTEP_TARBALL: ${{ inputs.tarball }}
+        LOCKSTEP_TARBALL_SHA256: ${{ inputs.tarball-sha256 }}
+      run: bash "$LOCKSTEP_ACTION_PATH/action/install.sh"
+    - id: verify
+      name: lockstep verify
+      if: ${{ inputs.verify == 'true' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        LOCKSTEP_ACTION_PATH: ${{ github.action_path }}
+        LOCKSTEP_CONFIG_INPUT: ${{ inputs.config }}
+        LOCKSTEP_REPORT_DIR: ${{ runner.temp }}/lockstep-report
+      run: bash "$LOCKSTEP_ACTION_PATH/action/run.sh" verify
+    - id: check
+      name: lockstep check
+      if: ${{ !cancelled() && inputs.check == 'true' && steps.install.outcome == 'success' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        LOCKSTEP_ACTION_PATH: ${{ github.action_path }}
+        LOCKSTEP_CONFIG_INPUT: ${{ inputs.config }}
+        LOCKSTEP_REPORT_DIR: ${{ runner.temp }}/lockstep-report
+      run: bash "$LOCKSTEP_ACTION_PATH/action/run.sh" check
+    - name: Upload the Lockstep report
+      if: ${{ !cancelled() && inputs.upload-report == 'true' && (inputs.verify == 'true' || inputs.check == 'true') }}
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: ${{ inputs.report-name }}
+        path: ${{ runner.temp }}/lockstep-report
+        if-no-files-found: ignore
+        retention-days: 14
