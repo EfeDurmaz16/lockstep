@@ -192,6 +192,15 @@ function nearMiss(left: string, right: string): boolean {
   return differs === 1;
 }
 
+/** True when the one differing segment of two near-miss shapes is a plural or a single-letter edit. */
+function oneEdit(left: string, right: string): boolean {
+  const a = left.split("/");
+  const b = right.split("/");
+  const index = a.findIndex((segment, at) => segment !== b[at]);
+  if (index === -1) return false;
+  return singular(a[index]!) === singular(b[index]!) || distance(a[index]!, b[index]!) === 1;
+}
+
 function success(status: number): boolean {
   return status >= 200 && status < 300;
 }
@@ -457,7 +466,12 @@ export function recover(input: RecoverInput): RecoverReport {
     }
   }
 
-  // 4. Conflicts traffic can settle: a static-only route one edit away from an observed one.
+  // 4. Conflicts traffic can settle: a route one edit away from an observed one.
+  //    Absence of traffic is not contradiction. A route is left out only when the API
+  //    refused it (requested, answered only 404 or 405), or when it was never requested,
+  //    the sources that name it do not name the answered twin, another source does, and
+  //    the two differ by a plural or one letter. Everything else stays in the draft at low
+  //    confidence and becomes a question for the reviewer.
   const observedOk = (op: OpDraft): boolean => [...op.responses.keys()].some(success);
   const excluded: Array<{ op: OpDraft; twin: OpDraft }> = [];
   const hasTraffic = exchanges.some((exchange) => exchange.status !== undefined && kindOf(exchange.source) === "traffic");
@@ -465,21 +479,42 @@ export function recover(input: RecoverInput): RecoverReport {
   const unanswered = (op: OpDraft): boolean => op.requests.length === 0 || (op.responses.size > 0 && [...op.responses.keys()].every((status) => status === 404 || status === 405));
   for (const op of [...ops.values()]) {
     if (!hasTraffic || !unanswered(op)) continue;
-    const twin = [...ops.values()].find((other) => other !== op && other.verb === op.verb && observedOk(other) && nearMiss(op.shape.split(" ")[1]!, other.shape.split(" ")[1]!));
+    const path = op.shape.split(" ")[1]!;
+    const twin = [...ops.values()].find((other) => other !== op && other.verb === op.verb && observedOk(other) && nearMiss(path, other.shape.split(" ")[1]!));
     if (!twin) continue;
-    excluded.push({ op, twin });
-    ops.delete(op.shape);
     const offenders = [...new Set(op.statics.map((route) => route.source))];
-    const agreeing = [...new Set(twin.statics.map((route) => route.source))].filter((id) => !offenders.includes(id));
+    const twinNamers = [...new Set(twin.statics.map((route) => route.source))];
+    const agreeing = twinNamers.filter((id) => !offenders.includes(id));
+    const refused = op.requests.length > 0;
+    const sameSource = offenders.some((id) => twinNamers.includes(id));
     const status = [...twin.responses.keys()].find(success);
+    const evidence = [...op.statics.map((route) => ({ source: route.source, where: route.where })), ...cap(op.requests.map((exchange) => exchange.where), 2).map((where) => ({ source: op.requests[0]!.source, where })), ...cap(twin.responses.get(status!)!.where, 2).map((where) => ({ source: [...twin.responses.get(status!)!.sources][0]!, where }))];
+    const callers = offenders.length ? listLabels(offenders.map(labelOf)) : "the client that sent it";
+    const verbWord = offenders.length > 1 ? "call" : "calls";
+    if (refused || (!sameSource && agreeing.length > 0 && oneEdit(path, twin.shape.split(" ")[1]!))) {
+      excluded.push({ op, twin });
+      ops.delete(op.shape);
+      review.push({
+        kind: "path-mismatch",
+        severity: "high",
+        title: `${callers} ${verbWord} ${op.verb} ${op.path}; the API answered ${twin.verb} ${twin.path}`,
+        detail: `Recorded traffic shows ${twin.verb} ${twin.path} returning ${status}${agreeing.length ? `, and ${listLabels(agreeing.map(labelOf))} ${agreeing.length > 1 ? "call" : "calls"} the same route` : ""}. ${op.verb} ${op.path} ${refused ? `was answered ${[...op.responses.keys()].join(", ")} on ${op.requests.length} request(s)` : "was never observed"}. It is one edit away, which reads as a bug in ${callers}.`,
+        operations: [op.shape, twin.shape],
+        evidence,
+        resolution: `Left out of the draft. ${twin.verb} ${twin.path} is in it.`,
+      });
+      continue;
+    }
     review.push({
       kind: "path-mismatch",
-      severity: "high",
-      title: `${listLabels(offenders.map(labelOf))} ${offenders.length > 1 ? "call" : "calls"} ${op.verb} ${op.path}; the API answered ${twin.verb} ${twin.path}`,
-      detail: `Recorded traffic shows ${twin.verb} ${twin.path} returning ${status}${agreeing.length ? `, and ${listLabels(agreeing.map(labelOf))} ${agreeing.length > 1 ? "call" : "calls"} the same route` : ""}. ${op.verb} ${op.path} ${op.requests.length ? `was answered ${[...op.responses.keys()].join(", ")} on ${op.requests.length} request(s)` : "was never observed"}. It is one edit away, which reads as a bug in ${offenders.length ? listLabels(offenders.map(labelOf)) : "the client that sent it"}.`,
+      severity: sameSource ? "low" : "medium",
+      title: `${callers} ${verbWord} ${op.verb} ${op.path}, never recorded; the API answered ${twin.verb} ${twin.path}`,
+      detail: sameSource
+        ? `${callers} also ${verbWord} ${twin.verb} ${twin.path}, so these are most likely two real routes and the tests only exercised one.`
+        : `The two paths differ in one segment. ${op.verb} ${op.path} may be a typo in ${callers}, or a real route the recorded tests never called.`,
       operations: [op.shape, twin.shape],
-      evidence: [...op.statics.map((route) => ({ source: route.source, where: route.where })), ...cap(op.requests.map((exchange) => exchange.where), 2).map((where) => ({ source: op.requests[0]!.source, where })), ...cap(twin.responses.get(status!)!.where, 2).map((where) => ({ source: [...twin.responses.get(status!)!.sources][0]!, where }))],
-      resolution: `Left out of the draft. ${twin.verb} ${twin.path} is in it.`,
+      evidence,
+      resolution: "Kept in the draft at low confidence. One recorded request settles it.",
     });
   }
 

@@ -119,7 +119,7 @@ function exchange(method: string, url: string, status: number, body?: unknown, e
 describe("recover: traffic settles what it can see", () => {
   const sources = [{ id: "har:t", kind: "traffic" as const, label: "t.har", location: "t.har", items: 3, notes: [] }];
 
-  it("leaves out a static route one edit away from a route the API answered, and says why", async () => {
+  it("keeps a route one edit away from an answered route when no other source names that route, and asks", async () => {
     const extraction = await routesFromSource(resolve("examples/harbor/clients/python"), { label: "python" });
     const report = recover({
       sources: [...sources, { id: "sdk:python", kind: "sdk", label: "python", location: "x", items: 12, notes: [] }],
@@ -127,12 +127,14 @@ describe("recover: traffic settles what it can see", () => {
       docs: [],
       exchanges: [exchange("POST", "http://h.test/v1/shipments", 201, { id: "shp_1" }, { requestBody: { mediaType: "application/json", text: "{\"order_id\":\"ord_1\"}" } })],
     });
+    // Traffic not calling /v1/shipment is no proof it does not exist; only a second source
+    // naming /v1/shipments, or a 404, would be. Excluding it is covered by recover-near-miss.
     const paths = Object.keys((report.document as unknown as Doc).paths);
     expect(paths).toContain("/v1/shipments");
-    expect(paths).not.toContain("/v1/shipment");
+    expect(paths).toContain("/v1/shipment");
     const item = report.review.find((entry) => entry.kind === "path-mismatch")!;
-    expect(item).toMatchObject({ severity: "high", title: "python calls POST /v1/shipment; the API answered POST /v1/shipments" });
-    expect(report.summary.excluded).toBe(1);
+    expect(item).toMatchObject({ severity: "medium", title: "python calls POST /v1/shipment, never recorded; the API answered POST /v1/shipments" });
+    expect(report.summary.excluded).toBe(0);
   });
 
   it("requires a query parameter only after the API refused a request without it", () => {
