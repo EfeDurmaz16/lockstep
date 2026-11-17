@@ -1,0 +1,3187 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "ElevenLabs API Documentation",
+  "version": "1.0",
+  "description": "Trimmed from the ElevenLabs corpus snapshot, responses reduced. Path params with an enum or a pattern, a body field with a minimum, a name pattern, a map with minProperties."
+ },
+ "paths": {
+  "/v1/dubbing/{dubbing_id}/transcripts/{language_code}/format/{format_type}": {
+   "get": {
+    "tags": [
+     "dubbing",
+     "dubbing",
+     "dubbing"
+    ],
+    "summary": "Retrieve A Transcript",
+    "description": "Fetch the transcript for one of the languages in a dub.",
+    "operationId": "get_dubbing_transcripts",
+    "parameters": [
+     {
+      "name": "dubbing_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "ID of the dubbing project.",
+       "title": "Dubbing Id"
+      },
+      "description": "ID of the dubbing project."
+     },
+     {
+      "name": "language_code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "ISO-693 language code to retrieve the transcript for. Use 'source' to fetch the transcript of the original media.",
+       "examples": [
+        "source",
+        "en",
+        "fra"
+       ],
+       "title": "Language Code"
+      },
+      "description": "ISO-693 language code to retrieve the transcript for. Use 'source' to fetch the transcript of the original media."
+     },
+     {
+      "name": "format_type",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "srt",
+        "webvtt",
+        "json"
+       ],
+       "type": "string",
+       "description": "Format to return transcript in. For subtitles use either 'srt' or 'webvtt', and for a full transcript use 'json'. The 'json' format is not yet supported for Dubbing Studio.",
+       "examples": [
+        "srt",
+        "webvtt",
+        "json"
+       ],
+       "title": "Format Type"
+      },
+      "description": "Format to return transcript in. For subtitles use either 'srt' or 'webvtt', and for a full transcript use 'json'. The 'json' format is not yet supported for Dubbing Studio."
+     },
+     {
+      "name": "xi-api-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website.",
+       "title": "Xi-Api-Key"
+      },
+      "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-fern-sdk-group-name": [
+     "dubbing",
+     "transcripts"
+    ],
+    "x-fern-sdk-method-name": "get"
+   }
+  },
+  "/v1/productions/orders/{order_id}": {
+   "get": {
+    "tags": [
+     "productions"
+    ],
+    "summary": "Get Order",
+    "description": "Retrieves full details for a Productions order.\n\nQuote and pricing information may not be available immediately; if you wish to see the quote before submission, you may need to poll the order details until it is ready.",
+    "operationId": "public_get_order",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/OrderId",
+       "description": "The ID of the order."
+      },
+      "description": "The ID of the order."
+     },
+     {
+      "name": "xi-api-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website.",
+       "title": "Xi-Api-Key"
+      },
+      "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-fern-sdk-group-name": [
+     "productions",
+     "orders"
+    ],
+    "x-fern-sdk-method-name": "get"
+   }
+  },
+  "/v1/workspace/analytics/query/usage-by-product-over-time": {
+   "post": {
+    "tags": [
+     "access:all"
+    ],
+    "summary": "Get Workspace Usage",
+    "description": "Returns credit usage broken down by product type over time. The response is a tabular structure with columns, column_types, column_units, and rows.",
+    "operationId": "usage_by_product_over_time",
+    "parameters": [
+     {
+      "name": "xi-api-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website.",
+       "title": "Xi-Api-Key"
+      },
+      "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_Get_Workspace_Usage_v1_workspace_analytics_query_usage_by_product_over_time_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-fern-sdk-group-name": [
+     "workspace",
+     "usage"
+    ],
+    "x-fern-sdk-method-name": "get_usage_by_product_over_time"
+   }
+  },
+  "/v1/convai/tools": {
+   "post": {
+    "tags": [
+     "Agents Platform"
+    ],
+    "summary": "Add Tool",
+    "description": "Add a new tool to the available tools in the workspace.",
+    "operationId": "add_tool_route",
+    "parameters": [
+     {
+      "name": "xi-api-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website.",
+       "title": "Xi-Api-Key"
+      },
+      "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ToolRequestModel",
+        "description": "A tool that an agent can provide to LLM."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-fern-sdk-group-name": [
+     "conversational_ai",
+     "tools"
+    ],
+    "x-fern-sdk-method-name": "create"
+   }
+  },
+  "/v1/dubbing/project/{project_id}/transcript/segments": {
+   "patch": {
+    "tags": [
+     "Dubbing"
+    ],
+    "summary": "Update Dubbing Transcript Segments",
+    "description": "Enterprise only. Edit several source segments' text, speaker, or timing in one atomic request.",
+    "operationId": "dubbing_transcript_segments_update",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Identifier of the dubbing project.",
+       "title": "Project Id"
+      },
+      "description": "Identifier of the dubbing project."
+     },
+     {
+      "name": "xi-api-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website.",
+       "title": "Xi-Api-Key"
+      },
+      "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DubbingBulkSegmentUpdateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-fern-sdk-group-name": [
+     "dubbing",
+     "project",
+     "transcript"
+    ],
+    "x-fern-sdk-method-name": "update_segments",
+    "x-fern-examples": [
+     {
+      "path-parameters": {
+       "project_id": "proj_1601kwkyxp0hfzvtmyxwqxx6mcy3"
+      },
+      "request": {
+       "segments": {
+        "0199a3f0-1c2d-7abc-8def-0123456789ab": {
+         "text": "Welcome to our latest product demo."
+        },
+        "0199a3f0-3e4f-7abc-8def-0123456789cd": {
+         "speaker_id": "narrator"
+        }
+       }
+      },
+      "response": {
+       "body": {
+        "segments": [
+         {
+          "id": "0199a3f0-1c2d-7abc-8def-0123456789ab",
+          "text": "Welcome to our latest product demo.",
+          "speaker_id": "default_speaker",
+          "start_s": 0.0,
+          "end_s": 2.5
+         },
+         {
+          "id": "0199a3f0-3e4f-7abc-8def-0123456789cd",
+          "text": "Let's get started.",
+          "speaker_id": "narrator",
+          "start_s": 2.5,
+          "end_s": 4.0
+         }
+        ],
+        "revision": 5
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AgentTransfer-Input": {
+    "properties": {
+     "agent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Agent Id"
+     },
+     "node_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Node Id"
+     },
+     "condition": {
+      "type": "string",
+      "title": "Condition"
+     },
+     "delay_ms": {
+      "type": "integer",
+      "title": "Delay Ms",
+      "default": 0
+     },
+     "transfer_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transfer Message"
+     },
+     "enable_transferred_agent_first_message": {
+      "type": "boolean",
+      "title": "Enable Transferred Agent First Message",
+      "default": false
+     },
+     "is_workflow_node_transfer": {
+      "type": "boolean",
+      "title": "Is Workflow Node Transfer",
+      "default": false
+     },
+     "preserve_client_tts_overrides": {
+      "type": "boolean",
+      "title": "Preserve Client Tts Overrides",
+      "description": "Defines whether TTS client overrides should be carried over to the transferred agent.",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "condition"
+    ],
+    "title": "AgentTransfer"
+   },
+   "ArrayJsonSchemaProperty-Input": {
+    "properties": {
+     "property_kind": {
+      "type": "string",
+      "enum": [
+       "array",
+       "object"
+      ],
+      "title": "Property Kind",
+      "default": "array"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "default": ""
+     },
+     "dynamic_variable": {
+      "type": "string",
+      "title": "Dynamic Variable",
+      "description": "When set, the entire parameter is populated from this dynamic variable at runtime. Mutually exclusive with description (LLM-provided value), constant_value, and is_omitted.",
+      "default": ""
+     },
+     "constant_value": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Constant Value",
+      "description": "When set, the entire array uses this constant value at runtime. Mutually exclusive with description (LLM-provided array), dynamic_variable, and is_omitted."
+     },
+     "is_omitted": {
+      "type": "boolean",
+      "title": "Is Omitted",
+      "description": "If true, this parameter will be completely omitted from the request. Only valid for optional parameters. Mutually exclusive with description, dynamic_variable, and constant_value.",
+      "default": false
+     },
+     "type": {
+      "type": "string",
+      "const": "array",
+      "title": "Type",
+      "default": "array"
+     },
+     "items": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/LiteralJsonSchemaProperty"
+       },
+       {
+        "$ref": "#/components/schemas/ObjectJsonSchemaProperty-Input"
+       },
+       {
+        "$ref": "#/components/schemas/ArrayJsonSchemaProperty-Input"
+       }
+      ],
+      "title": "Items",
+      "description": "Schema for array elements.",
+      "default": {
+       "type": "string",
+       "description": "Array element",
+       "is_system_provided": false,
+       "dynamic_variable": "",
+       "allowed_values_dynamic_variable": "",
+       "constant_value": "",
+       "is_omitted": false
+      }
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ArrayJsonSchemaProperty"
+   },
+   "AuthConnectionLocator": {
+    "properties": {
+     "auth_connection_id": {
+      "type": "string",
+      "title": "Auth Connection Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "auth_connection_id"
+    ],
+    "title": "AuthConnectionLocator",
+    "description": "Used to reference an auth connection from the workspace's auth connection store."
+   },
+   "Body_Get_Workspace_Usage_v1_workspace_analytics_query_usage_by_product_over_time_post": {
+    "properties": {
+     "start_time": {
+      "type": "integer",
+      "minimum": 1577836800000.0,
+      "title": "Start Time",
+      "description": "Start of the time range as a Unix timestamp in milliseconds. Must be at least 2020-01-01."
+     },
+     "end_time": {
+      "type": "integer",
+      "minimum": 1577836800000.0,
+      "title": "End Time",
+      "description": "End of the time range as a Unix timestamp in milliseconds. Must be at least 2020-01-01."
+     },
+     "interval_seconds": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Interval Seconds",
+      "description": "Bucket size in seconds. Each row in the response covers this many seconds of the selected time range. For example, pass 3600 for hourly buckets or 86400 for daily buckets. Whether `time_zone` shifts bucket boundaries depends on this value: whole-day multiples (e.g. 86400) align to local midnight; whole-hour multiples up to 24 hours (e.g. 3600, 14400) align to local hour boundaries from midnight; sub-hour values and other sizes remain UTC-anchored regardless of `time_zone`.",
+      "default": 60
+     },
+     "group_by": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "enum": [
+          "product_type",
+          "model",
+          "voice_id",
+          "user_id",
+          "fiat_currency",
+          "fiat_charge_type",
+          "region",
+          "reporting_workspace_id",
+          "request_source",
+          "resource_id",
+          "subresource_id",
+          "request_queue_type",
+          "voice_multiplier",
+          "hashed_xi_api_key",
+          "billing_group_id",
+          "surface",
+          "actor"
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group By"
+     },
+     "filters": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ColumnFilter"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Filters"
+     },
+     "time_zone": {
+      "type": "string",
+      "title": "Time Zone",
+      "description": "IANA time zone identifier (e.g. 'America/New_York', 'Europe/London', 'UTC') used to align bucket boundaries for eligible `interval_seconds` values. Whole-day multiples start at local midnight; whole-hour multiples up to 24 hours align to local hour boundaries from midnight. Sub-hour intervals and other bucket sizes remain UTC-anchored regardless of this setting. Defaults to UTC.",
+      "default": "UTC"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start_time",
+     "end_time"
+    ],
+    "title": "Body_Get_Workspace_Usage_v1_workspace_analytics_query_usage_by_product_over_time_post"
+   },
+   "ClientToolConfig-Input": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "client",
+      "title": "Type",
+      "description": "The type of tool",
+      "default": "client"
+     },
+     "name": {
+      "type": "string",
+      "minLength": 0,
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+      "title": "Name"
+     },
+     "description": {
+      "type": "string",
+      "minLength": 0,
+      "title": "Description",
+      "description": "Description of when the tool should be used and what it does."
+     },
+     "response_timeout_secs": {
+      "type": "integer",
+      "maximum": 120.0,
+      "minimum": 1.0,
+      "title": "Response Timeout Secs",
+      "description": "The maximum time in seconds to wait for the tool call to complete. Must be between 1 and 120 seconds (inclusive).",
+      "default": 20
+     },
+     "disable_interruptions": {
+      "type": "boolean",
+      "title": "Disable Interruptions",
+      "description": "DEPRECATED: use `interruption_mode` instead. If true, the user will not be able to interrupt the agent while this tool is running.",
+      "default": false,
+      "deprecated": true
+     },
+     "interruption_mode": {
+      "$ref": "#/components/schemas/ToolInterruptionMode",
+      "description": "Controls whether the user can interrupt the agent around this tool call. 'allow' (default) lets the user interrupt at any time, 'disable_during_tool' suppresses interruptions only while the tool is running, 'disable_during_tool_and_turn' suppresses interruptions while the tool runs and for the agent response that follows it.",
+      "default": "allow"
+     },
+     "force_pre_tool_speech": {
+      "type": "boolean",
+      "title": "Force Pre Tool Speech",
+      "description": "DEPRECATED: use `pre_tool_speech` instead. If true, the agent will speak before the tool call.",
+      "default": false,
+      "deprecated": true
+     },
+     "pre_tool_speech": {
+      "$ref": "#/components/schemas/PreToolSpeechMode",
+      "description": "Controls whether the agent speaks before this tool is called. 'auto' (default) decides based on recent tool latency, 'force' always asks the agent to speak, 'off' fully opts out regardless of latency.",
+      "default": "auto"
+     },
+     "assignments": {
+      "items": {
+       "$ref": "#/components/schemas/DynamicVariableAssignment"
+      },
+      "type": "array",
+      "title": "Assignments",
+      "description": "Configuration for extracting values from tool responses and assigning them to dynamic variables"
+     },
+     "tool_call_sound": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolCallSoundType"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Predefined tool call sound type to play during tool execution. If not specified, no tool call sound will be played.",
+      "x-convai-client-override": true
+     },
+     "tool_call_sound_behavior": {
+      "$ref": "#/components/schemas/ToolCallSoundBehavior",
+      "description": "Determines when the tool call sound should play. 'auto' only plays when there's pre-tool speech, 'always' plays for every tool call.",
+      "default": "auto"
+     },
+     "tool_error_handling_mode": {
+      "$ref": "#/components/schemas/ToolErrorHandlingMode",
+      "description": "Controls how tool errors are processed before being shared with the agent. 'auto' determines handling based on tool type (summarized for native integrations, hide for others), 'summarized' sends an LLM-generated summary, 'passthrough' sends the raw error, 'hide' does not share the error with the agent.",
+      "default": "auto"
+     },
+     "parameters": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ObjectJsonSchemaProperty-Input"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Schema for any parameters to pass to the client"
+     },
+     "expects_response": {
+      "type": "boolean",
+      "title": "Expects Response",
+      "description": "If true, calling this tool should block the conversation until the client responds with some response which is passed to the llm. If false then we will continue the conversation without waiting for the client to respond, this is useful to show content to a user but not block the conversation",
+      "default": false
+     },
+     "dynamic_variables": {
+      "$ref": "#/components/schemas/DynamicVariablesConfig",
+      "description": "Configuration for dynamic variables"
+     },
+     "execution_mode": {
+      "$ref": "#/components/schemas/ToolExecutionMode",
+      "description": "Determines when and how the tool executes: 'immediate' executes the tool right away when requested by the LLM, 'post_tool_speech' waits for the agent to finish speaking before executing, 'async' runs the tool in the background without blocking - best for long-running operations.",
+      "default": "immediate"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "description"
+    ],
+    "title": "ClientToolConfig",
+    "description": "A client tool is one that sends an event to the user's client to trigger something client side",
+    "example": {
+     "expects_response": false,
+     "type": "client"
+    }
+   },
+   "ColumnFilter": {
+    "properties": {
+     "column": {
+      "type": "string",
+      "title": "Column"
+     },
+     "operation": {
+      "type": "string",
+      "enum": [
+       "in",
+       "not_in",
+       "le",
+       "ge",
+       "lt",
+       "gt",
+       "eq",
+       "neq"
+      ],
+      "title": "Operation"
+     },
+     "values": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Values"
+     }
+    },
+    "type": "object",
+    "required": [
+     "column",
+     "operation",
+     "values"
+    ],
+    "title": "ColumnFilter"
+   },
+   "ConstantSchemaOverride": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "const": "constant",
+      "title": "Source",
+      "default": "constant"
+     },
+     "constant_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Constant Value",
+      "description": "The constant value to use"
+     }
+    },
+    "type": "object",
+    "required": [
+     "constant_value"
+    ],
+    "title": "ConstantSchemaOverride"
+   },
+   "ConvAIDynamicVariable": {
+    "properties": {
+     "variable_name": {
+      "type": "string",
+      "title": "Variable Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "variable_name"
+    ],
+    "title": "ConvAIDynamicVariable",
+    "description": "Used to reference a dynamic variable."
+   },
+   "ConvAIEnvVarLocator": {
+    "properties": {
+     "env_var_label": {
+      "type": "string",
+      "title": "Env Var Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "env_var_label"
+    ],
+    "title": "ConvAIEnvVarLocator",
+    "description": "Used to reference an environment variable by label."
+   },
+   "ConvAISecretLocator": {
+    "properties": {
+     "secret_id": {
+      "type": "string",
+      "title": "Secret Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "secret_id"
+    ],
+    "title": "ConvAISecretLocator",
+    "description": "Used to reference a secret from the agent's secret store."
+   },
+   "CustomGuardrailConfig": {
+    "properties": {
+     "is_enabled": {
+      "type": "boolean",
+      "title": "Is Enabled",
+      "default": false
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Name",
+      "description": "User-facing name for this guardrail"
+     },
+     "prompt": {
+      "type": "string",
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "Prompt",
+      "description": "Instruction describing what to block, e.g. 'don't talk about politics'"
+     },
+     "execution_mode": {
+      "$ref": "#/components/schemas/GuardrailExecutionMode",
+      "default": "streaming"
+     },
+     "model": {
+      "type": "string",
+      "enum": [
+       "gemini-2.5-flash-lite",
+       "gemini-2.5-flash",
+       "gemini-3.1-flash-lite",
+       "gemini-3.5-flash",
+       "claude-haiku-4-5",
+       "claude-sonnet-4-6",
+       "gpt-5.4-nano",
+       "gpt-5.4-mini"
+      ],
+      "title": "Model",
+      "description": "LLM model to use for custom guardrail evaluation",
+      "default": "gemini-3.1-flash-lite"
+     },
+     "history_message_count": {
+      "type": "integer",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "History Message Count",
+      "description": "How much recent history the guardrail sees before the reply it evaluates, counted in user messages (the agent replies between them are included too). The guardrail always gets a single <conversation_history> transcript ending in the evaluated reply, marked 'AGENT [current reply]:'. 0 (default) adds no prior history (just that line); 1 adds the latest user message onward.",
+      "default": 0
+     },
+     "history_include_tool_calls": {
+      "type": "boolean",
+      "title": "History Include Tool Calls",
+      "description": "When enabled, the history also renders the agent's tool calls, their input arguments, and the tool results, interleaved with the text, so an action between two agent messages is visible. Off by default: history shows only user and agent text. Tool payloads can be large and can mislead smaller evaluator models, so enabling this raises token cost.",
+      "default": false,
+      "x-fern-ignore": true
+     },
+     "trigger_action": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/EndCallTriggerAction"
+       },
+       {
+        "$ref": "#/components/schemas/RetryTriggerAction"
+       }
+      ],
+      "title": "Trigger Action",
+      "discriminator": {
+       "propertyName": "type",
+       "mapping": {
+        "end_call": "#/components/schemas/EndCallTriggerAction",
+        "retry": "#/components/schemas/RetryTriggerAction"
+       }
+      }
+     },
+     "evaluate_full_response_only": {
+      "type": "boolean",
+      "title": "Evaluate Full Response Only",
+      "description": "Evaluate once against the complete non-TTS response instead of cumulative partials. Requires blocking mode.",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "prompt"
+    ],
+    "title": "CustomGuardrailConfig",
+    "description": "Single custom guardrail configuration"
+   },
+   "CustomSIPHeader": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "static",
+      "title": "Type",
+      "default": "static"
+     },
+     "key": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+      "title": "Key",
+      "description": "The SIP header name (e.g., 'X-Customer-ID')"
+     },
+     "value": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 1,
+      "pattern": "^[\\x09\\x20-\\x7E]+$",
+      "title": "Value",
+      "description": "The header value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "value"
+    ],
+    "title": "CustomSIPHeader",
+    "description": "Custom SIP header for phone transfers with a static (validated) value."
+   },
+   "CustomSIPHeaderWithDynamicVariable": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "dynamic",
+      "title": "Type"
+     },
+     "key": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+      "title": "Key",
+      "description": "The SIP header name (e.g., 'X-Customer-ID')"
+     },
+     "value": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Value",
+      "description": "The dynamic variable name to resolve"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "key",
+     "value"
+    ],
+    "title": "CustomSIPHeaderWithDynamicVariable",
+    "description": "Custom SIP header for phone transfers with a dynamic variable reference.\nThe value is a variable name that will be resolved at runtime.\nValue is not validated here since it will be substituted with actual value later."
+   },
+   "DubbingBulkSegmentUpdateRequest": {
+    "properties": {
+     "segments": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/DubbingSegmentUpdateRequest"
+      },
+      "type": "object",
+      "maxProperties": 500,
+      "minProperties": 1,
+      "title": "Segments",
+      "description": "Map of segment id to the partial update to apply to that segment."
+     }
+    },
+    "type": "object",
+    "required": [
+     "segments"
+    ],
+    "title": "DubbingBulkSegmentUpdateRequest",
+    "description": "Edit several source segments at once, applied atomically (all succeed or none do)."
+   },
+   "DubbingSegmentUpdateRequest": {
+    "properties": {
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text",
+      "description": "New text for the segment."
+     },
+     "speaker_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker Id",
+      "description": "New speaker id for the segment."
+     },
+     "start_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start S",
+      "description": "New start time, in seconds."
+     },
+     "end_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End S",
+      "description": "New end time, in seconds."
+     }
+    },
+    "type": "object",
+    "title": "DubbingSegmentUpdateRequest",
+    "description": "A partial update to a source segment; omitted fields are left unchanged."
+   },
+   "DynamicVariableAssignment": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "const": "response",
+      "title": "Source",
+      "description": "The source to extract the value from. Currently only 'response' is supported.",
+      "default": "response"
+     },
+     "dynamic_variable": {
+      "type": "string",
+      "title": "Dynamic Variable",
+      "description": "The name of the dynamic variable to assign the extracted value to"
+     },
+     "value_path": {
+      "type": "string",
+      "title": "Value Path",
+      "description": "Dot notation path to extract the value from the source (e.g., 'user.name' or 'data.0.id')"
+     },
+     "sanitize": {
+      "type": "boolean",
+      "title": "Sanitize",
+      "description": "If true, this assignment's value will be removed from the tool response before sending to the LLM and transcript, but still processed for variable assignment.",
+      "default": false
+     },
+     "preserve_native_type": {
+      "type": "boolean",
+      "title": "Preserve Native Type",
+      "description": "If true, non-scalar values (lists, objects) extracted from the tool response are stored as their native type instead of being stringified to JSON. Enable this to use extracted arrays directly as list dynamic variables.",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "dynamic_variable",
+     "value_path"
+    ],
+    "title": "DynamicVariableAssignment",
+    "description": "Configuration for extracting values from tool responses and assigning them to dynamic variables.",
+    "example": {
+     "dynamic_variable": "user_name",
+     "preserve_native_type": false,
+     "sanitize": false,
+     "source": "response",
+     "value_path": "user.name"
+    }
+   },
+   "DynamicVariableSchemaOverride": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "const": "dynamic_variable",
+      "title": "Source",
+      "default": "dynamic_variable"
+     },
+     "dynamic_variable": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Dynamic Variable",
+      "description": "The name of the dynamic variable to use"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dynamic_variable"
+    ],
+    "title": "DynamicVariableSchemaOverride"
+   },
+   "DynamicVariablesConfig": {
+    "properties": {
+     "dynamic_variable_placeholders": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Dynamic Variable Placeholders",
+      "description": "A dictionary of dynamic variable placeholders and their values"
+     }
+    },
+    "type": "object",
+    "title": "DynamicVariablesConfig",
+    "example": {
+     "dynamic_variable_placeholders": {
+      "user_name": "John Doe"
+     }
+    }
+   },
+   "EndCallToolConfig": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "end_call",
+      "title": "System Tool Type",
+      "default": "end_call"
+     }
+    },
+    "type": "object",
+    "title": "EndCallToolConfig"
+   },
+   "EndCallTriggerAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "end_call",
+      "title": "Type",
+      "default": "end_call"
+     }
+    },
+    "type": "object",
+    "title": "EndCallTriggerAction"
+   },
+   "EndProcedureToolConfig-Input": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "end_procedure",
+      "title": "System Tool Type",
+      "default": "end_procedure"
+     },
+     "procedures": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ProcedureAtVersion-Input"
+      },
+      "type": "object",
+      "title": "Procedures"
+     }
+    },
+    "type": "object",
+    "title": "EndProcedureToolConfig"
+   },
+   "EnvironmentAuthConnectionLocator": {
+    "properties": {
+     "env_var_label": {
+      "type": "string",
+      "title": "Env Var Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "env_var_label"
+    ],
+    "title": "EnvironmentAuthConnectionLocator",
+    "description": "References an environment variable of type 'auth_connection' by label.\nAt runtime, resolves to the auth connection for the current environment,\nfalling back to the default environment."
+   },
+   "ExactParameterEvaluationStrategy": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "exact",
+      "title": "Type"
+     },
+     "expected_value": {
+      "type": "string",
+      "title": "Expected Value",
+      "description": "The exact string value that the parameter must match."
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "expected_value"
+    ],
+    "title": "ExactParameterEvaluationStrategy"
+   },
+   "GuardrailExecutionMode": {
+    "type": "string",
+    "enum": [
+     "streaming",
+     "blocking"
+    ],
+    "title": "GuardrailExecutionMode",
+    "default": "streaming"
+   },
+   "IntegrationType": {
+    "type": "string",
+    "enum": [
+     "mcp_server",
+     "mcp_integration"
+    ],
+    "title": "IntegrationType"
+   },
+   "KnowledgeBaseRagToolConfig": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "knowledge_base_rag",
+      "title": "System Tool Type",
+      "default": "knowledge_base_rag"
+     }
+    },
+    "type": "object",
+    "title": "KnowledgeBaseRagToolConfig"
+   },
+   "KnowledgeBaseToolConfig": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "knowledge_base",
+      "title": "System Tool Type",
+      "default": "knowledge_base"
+     },
+     "enabled_strategies": {
+      "items": {
+       "$ref": "#/components/schemas/SearchStrategy"
+      },
+      "type": "array",
+      "title": "Enabled Strategies"
+     }
+    },
+    "type": "object",
+    "title": "KnowledgeBaseToolConfig"
+   },
+   "LLMParameterEvaluationStrategy": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "llm",
+      "title": "Type"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "A description of the evaluation strategy to use for the test."
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "description"
+    ],
+    "title": "LLMParameterEvaluationStrategy"
+   },
+   "LLMSchemaOverride": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "const": "llm",
+      "title": "Source",
+      "default": "llm"
+     },
+     "prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt",
+      "description": "Prompt override for the LLM. If not provided, the original schema description is used."
+     }
+    },
+    "type": "object",
+    "title": "LLMSchemaOverride"
+   },
+   "LanguageDetectionToolConfig": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "language_detection",
+      "title": "System Tool Type",
+      "default": "language_detection"
+     },
+     "only_at_conversation_start": {
+      "type": "boolean",
+      "title": "Only At Conversation Start",
+      "description": "If no language switch happens in the first 2 user turns, later attempts fail and the conversation stays in the current language. If the language switches during those turns, later switching stays available. Enable to reduce the possibility of false switching.",
+      "default": false
+     }
+    },
+    "type": "object",
+    "title": "LanguageDetectionToolConfig"
+   },
+   "LiteralJsonSchemaProperty": {
+    "properties": {
+     "type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "boolean",
+         "string",
+         "integer",
+         "number"
+        ]
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+       }
+      ],
+      "title": "Type"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "The description of the property. When set, the LLM will provide the value based on this description. Mutually exclusive with dynamic_variable, is_system_provided, constant_value, and is_omitted.",
+      "default": ""
+     },
+     "enum": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enum",
+      "description": "List of allowed string values for string type parameters"
+     },
+     "is_system_provided": {
+      "type": "boolean",
+      "title": "Is System Provided",
+      "description": "If true, the value will be populated by the system at runtime. Used by API Integration Webhook tools for templating. Mutually exclusive with description, dynamic_variable, constant_value, and is_omitted.",
+      "default": false
+     },
+     "dynamic_variable": {
+      "type": "string",
+      "title": "Dynamic Variable",
+      "description": "The name of the dynamic variable to use for this property's value. Mutually exclusive with description, is_system_provided, constant_value, and is_omitted.",
+      "default": ""
+     },
+     "allowed_values_dynamic_variable": {
+      "type": "string",
+      "title": "Allowed Values Dynamic Variable",
+      "description": "When set, the LLM provides the value but the runtime rejects any value not present in the list held by this dynamic variable. Use to let the LLM pick from a server-verified set (e.g. the IDs the current user is allowed to access). Requires description; mutually exclusive with dynamic_variable, is_system_provided, constant_value, and is_omitted.",
+      "default": ""
+     },
+     "constant_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Constant Value",
+      "description": "A constant value to use for this property. Mutually exclusive with description, dynamic_variable, is_system_provided, and is_omitted.",
+      "default": ""
+     },
+     "is_omitted": {
+      "type": "boolean",
+      "title": "Is Omitted",
+      "description": "If true, this parameter will be completely omitted from the request. Only valid for optional parameters. Mutually exclusive with description, dynamic_variable, is_system_provided, and constant_value.",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "type"
+    ],
+    "title": "LiteralJsonSchemaProperty",
+    "description": "Schema property for literal JSON types. IMPORTANT: Only ONE of the following fields can be set: description (LLM provides value), dynamic_variable (value from variable), is_system_provided (system provides value), constant_value (fixed value), or is_omitted (parameter is omitted). These are mutually exclusive.",
+    "example": {
+     "description": "A user-provided message",
+     "type": "string"
+    }
+   },
+   "MCPApprovalPolicy": {
+    "type": "string",
+    "enum": [
+     "auto_approve_all",
+     "require_approval_all",
+     "require_approval_per_tool"
+    ],
+    "title": "MCPApprovalPolicy",
+    "description": "Defines the MCP server-level approval policy for tool execution.",
+    "default": "require_approval_all"
+   },
+   "MCPToolConfig-Input": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "mcp",
+      "title": "Type",
+      "default": "mcp"
+     },
+     "name": {
+      "type": "string",
+      "minLength": 0,
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+      "title": "Name"
+     },
+     "description": {
+      "type": "string",
+      "minLength": 0,
+      "title": "Description",
+      "description": "Description of when the tool should be used and what it does."
+     },
+     "response_timeout_secs": {
+      "type": "integer",
+      "maximum": 300.0,
+      "minimum": 5.0,
+      "title": "Response Timeout Secs",
+      "description": "The maximum time in seconds to wait for the MCP tool call to complete. Must be between 5 and 300 seconds (inclusive).",
+      "default": 30
+     },
+     "disable_interruptions": {
+      "type": "boolean",
+      "title": "Disable Interruptions",
+      "description": "DEPRECATED: use `interruption_mode` instead. If true, the user will not be able to interrupt the agent while this tool is running.",
+      "default": false,
+      "deprecated": true
+     },
+     "interruption_mode": {
+      "$ref": "#/components/schemas/ToolInterruptionMode",
+      "description": "Controls whether the user can interrupt the agent around this tool call. 'allow' (default) lets the user interrupt at any time, 'disable_during_tool' suppresses interruptions only while the tool is running, 'disable_during_tool_and_turn' suppresses interruptions while the tool runs and for the agent response that follows it.",
+      "default": "allow"
+     },
+     "force_pre_tool_speech": {
+      "type": "boolean",
+      "title": "Force Pre Tool Speech",
+      "description": "DEPRECATED: use `pre_tool_speech` instead. If true, the agent will speak before the tool call.",
+      "default": false,
+      "deprecated": true
+     },
+     "pre_tool_speech": {
+      "$ref": "#/components/schemas/PreToolSpeechMode",
+      "description": "Controls whether the agent speaks before this tool is called. 'auto' (default) decides based on recent tool latency, 'force' always asks the agent to speak, 'off' fully opts out regardless of latency.",
+      "default": "auto"
+     },
+     "assignments": {
+      "items": {
+       "$ref": "#/components/schemas/DynamicVariableAssignment"
+      },
+      "type": "array",
+      "title": "Assignments",
+      "description": "Configuration for extracting values from tool responses and assigning them to dynamic variables"
+     },
+     "tool_call_sound": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolCallSoundType"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Predefined tool call sound type to play during tool execution. If not specified, no tool call sound will be played.",
+      "x-convai-client-override": true
+     },
+     "tool_call_sound_behavior": {
+      "$ref": "#/components/schemas/ToolCallSoundBehavior",
+      "description": "Determines when the tool call sound should play. 'auto' only plays when there's pre-tool speech, 'always' plays for every tool call.",
+      "default": "auto"
+     },
+     "tool_error_handling_mode": {
+      "$ref": "#/components/schemas/ToolErrorHandlingMode",
+      "description": "Controls how tool errors are processed before being shared with the agent. 'auto' determines handling based on tool type (summarized for native integrations, hide for others), 'summarized' sends an LLM-generated summary, 'passthrough' sends the raw error, 'hide' does not share the error with the agent.",
+      "default": "auto"
+     },
+     "integration_type": {
+      "$ref": "#/components/schemas/IntegrationType",
+      "description": "The type of MCP tool"
+     },
+     "parameters": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ObjectJsonSchemaProperty-Input"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Schema for any parameters the LLM needs to provide to the MCP tool."
+     },
+     "approval_policy": {
+      "$ref": "#/components/schemas/MCPApprovalPolicy",
+      "description": "The approval policy for the MCP tool",
+      "default": "require_approval_all"
+     },
+     "mcp_tool_name": {
+      "type": "string",
+      "title": "Mcp Tool Name",
+      "description": "The name of the MCP tool to call"
+     },
+     "mcp_tool_description": {
+      "type": "string",
+      "title": "Mcp Tool Description",
+      "description": "The description of the MCP tool to call"
+     },
+     "mcp_server_id": {
+      "type": "string",
+      "title": "Mcp Server Id",
+      "description": "The id of the MCP server to call"
+     },
+     "mcp_server_name": {
+      "type": "string",
+      "title": "Mcp Server Name",
+      "description": "The name of the MCP server to call"
+     },
+     "mcp_input_schema": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mcp Input Schema",
+      "description": "Original inputSchema dict for consistent hashing"
+     },
+     "execution_mode": {
+      "$ref": "#/components/schemas/ToolExecutionMode",
+      "description": "Determines when and how the tool executes: 'immediate' executes the tool right away when requested by the LLM, 'post_tool_speech' waits for the agent to finish speaking before executing, 'async' runs the tool in the background without blocking - best for long-running operations.",
+      "default": "immediate"
+     },
+     "input_overrides": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "oneOf": [
+          {
+           "$ref": "#/components/schemas/ConstantSchemaOverride"
+          },
+          {
+           "$ref": "#/components/schemas/DynamicVariableSchemaOverride"
+          },
+          {
+           "$ref": "#/components/schemas/LLMSchemaOverride"
+          },
+          {
+           "$ref": "#/components/schemas/OmitSchemaOverride"
+          }
+         ],
+         "discriminator": {
+          "propertyName": "source",
+          "mapping": {
+           "constant": "#/components/schemas/ConstantSchemaOverride",
+           "dynamic_variable": "#/components/schemas/DynamicVariableSchemaOverride",
+           "llm": "#/components/schemas/LLMSchemaOverride",
+           "omit": "#/components/schemas/OmitSchemaOverride"
+          }
+         }
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Input Overrides",
+      "description": "Input parameter overrides for this tool"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "description",
+     "integration_type",
+     "mcp_tool_name",
+     "mcp_tool_description",
+     "mcp_server_id",
+     "mcp_server_name"
+    ],
+    "title": "MCPToolConfig",
+    "description": "An MCP tool configuration that can be used to call MCP servers",
+    "x-fern-ignore": true
+   },
+   "MatchAnythingParameterEvaluationStrategy": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "anything",
+      "title": "Type"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type"
+    ],
+    "title": "MatchAnythingParameterEvaluationStrategy"
+   },
+   "ObjectJsonSchemaProperty-Input": {
+    "properties": {
+     "property_kind": {
+      "type": "string",
+      "enum": [
+       "array",
+       "object"
+      ],
+      "title": "Property Kind",
+      "default": "object"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "default": ""
+     },
+     "dynamic_variable": {
+      "type": "string",
+      "title": "Dynamic Variable",
+      "description": "When set, the entire parameter is populated from this dynamic variable at runtime. Mutually exclusive with description (LLM-provided value), constant_value, and is_omitted.",
+      "default": ""
+     },
+     "constant_value": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Constant Value",
+      "description": "When set, the entire object uses this constant JSON value at runtime. Mutually exclusive with description (LLM-provided object), dynamic_variable, and is_omitted."
+     },
+     "is_omitted": {
+      "type": "boolean",
+      "title": "Is Omitted",
+      "description": "If true, this parameter will be completely omitted from the request. Only valid for optional parameters. Mutually exclusive with description, dynamic_variable, and constant_value.",
+      "default": false
+     },
+     "type": {
+      "type": "string",
+      "const": "object",
+      "title": "Type",
+      "default": "object"
+     },
+     "required": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Required"
+     },
+     "properties": {
+      "additionalProperties": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/LiteralJsonSchemaProperty"
+        },
+        {
+         "$ref": "#/components/schemas/ObjectJsonSchemaProperty-Input"
+        },
+        {
+         "$ref": "#/components/schemas/ArrayJsonSchemaProperty-Input"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Properties"
+     },
+     "required_constraints": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RequiredConstraints"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ObjectJsonSchemaProperty"
+   },
+   "OmitSchemaOverride": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "const": "omit",
+      "title": "Source",
+      "default": "omit"
+     }
+    },
+    "type": "object",
+    "title": "OmitSchemaOverride"
+   },
+   "OrderId": {
+    "type": "string",
+    "pattern": "^prodorder_[a-z0-9]{26}$"
+   },
+   "PhoneNumberDynamicVariableTransferDestination": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "phone_dynamic_variable",
+      "title": "Type",
+      "default": "phone_dynamic_variable"
+     },
+     "phone_number": {
+      "type": "string",
+      "title": "Phone Number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "phone_number"
+    ],
+    "title": "PhoneNumberDynamicVariableTransferDestination"
+   },
+   "PhoneNumberTransfer": {
+    "properties": {
+     "custom_sip_headers": {
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/CustomSIPHeader"
+        },
+        {
+         "$ref": "#/components/schemas/CustomSIPHeaderWithDynamicVariable"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "type",
+        "mapping": {
+         "dynamic": "#/components/schemas/CustomSIPHeaderWithDynamicVariable",
+         "static": "#/components/schemas/CustomSIPHeader"
+        }
+       }
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Custom Sip Headers",
+      "description": "Custom SIP headers to include when transferring the call. Each header can be either a static value or a dynamic variable reference."
+     },
+     "transfer_destination": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PhoneNumberTransferDestination"
+       },
+       {
+        "$ref": "#/components/schemas/SIPUriTransferDestination"
+       },
+       {
+        "$ref": "#/components/schemas/PhoneNumberDynamicVariableTransferDestination"
+       },
+       {
+        "$ref": "#/components/schemas/SIPUriDynamicVariableTransferDestination"
+       }
+      ],
+      "title": "Transfer Destination",
+      "discriminator": {
+       "propertyName": "type",
+       "mapping": {
+        "phone": "#/components/schemas/PhoneNumberTransferDestination",
+        "phone_dynamic_variable": "#/components/schemas/PhoneNumberDynamicVariableTransferDestination",
+        "sip_uri": "#/components/schemas/SIPUriTransferDestination",
+        "sip_uri_dynamic_variable": "#/components/schemas/SIPUriDynamicVariableTransferDestination"
+       }
+      }
+     },
+     "transfer_type": {
+      "$ref": "#/components/schemas/TransferTypeEnum",
+      "default": "conference"
+     },
+     "uui": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UUITransferConfig"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "User-to-User Information (RFC 7433) to attach to SIP REFER transfers. Carries call context such as CRM identifiers or escalation reason across the transfer boundary."
+     },
+     "post_dial_digits": {
+      "anyOf": [
+       {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/PostDialDigitsStatic"
+         },
+         {
+          "$ref": "#/components/schemas/PostDialDigitsDynamicVariable"
+         }
+        ],
+        "discriminator": {
+         "propertyName": "type",
+         "mapping": {
+          "dynamic": "#/components/schemas/PostDialDigitsDynamicVariable",
+          "static": "#/components/schemas/PostDialDigitsStatic"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Post Dial Digits",
+      "description": "DTMF digits to send after call connects (e.g., 'ww1234' for extension). Can be either a static value or a dynamic variable reference. Use 'w' for 0.5s pause. Only supported for Twilio transfers."
+     },
+     "phone_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone Number",
+      "deprecated": true
+     },
+     "condition": {
+      "type": "string",
+      "title": "Condition"
+     }
+    },
+    "type": "object",
+    "required": [
+     "transfer_destination",
+     "condition"
+    ],
+    "title": "PhoneNumberTransfer"
+   },
+   "PhoneNumberTransferDestination": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "phone",
+      "title": "Type",
+      "default": "phone"
+     },
+     "phone_number": {
+      "type": "string",
+      "title": "Phone Number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "phone_number"
+    ],
+    "title": "PhoneNumberTransferDestination"
+   },
+   "PlayDTMFToolConfig": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "play_keypad_touch_tone",
+      "title": "System Tool Type",
+      "default": "play_keypad_touch_tone"
+     },
+     "use_out_of_band_dtmf": {
+      "type": "boolean",
+      "title": "Use Out Of Band Dtmf",
+      "description": "Send DTMF tones as out-of-band RTP events (RFC 4733) instead of in-band audio. Only effective for SIP trunk imported numbers.",
+      "default": true
+     },
+     "suppress_turn_after_dtmf": {
+      "type": "boolean",
+      "title": "Suppress Turn After Dtmf",
+      "description": "If true, the agent will not generate further speech after playing DTMF tones. This prevents the agent's speech from interfering with IVR systems.",
+      "default": false
+     }
+    },
+    "type": "object",
+    "title": "PlayDTMFToolConfig",
+    "description": "Allows the agent to play DTMF tones during a phone call.\n\nThis tool can be used to interact with automated phone systems, such as\nnavigating phone menus, entering extensions, or inputting numeric codes."
+   },
+   "PostDialDigitsDynamicVariable": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "dynamic",
+      "title": "Type",
+      "default": "dynamic"
+     },
+     "value": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Value",
+      "description": "The dynamic variable name to resolve"
+     }
+    },
+    "type": "object",
+    "required": [
+     "value"
+    ],
+    "title": "PostDialDigitsDynamicVariable"
+   },
+   "PostDialDigitsStatic": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "static",
+      "title": "Type",
+      "default": "static"
+     },
+     "value": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[0-9*#wW]*$",
+      "title": "Value",
+      "description": "DTMF digits to send after call connects (e.g., 'ww1234' for extension)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "value"
+    ],
+    "title": "PostDialDigitsStatic"
+   },
+   "PreToolSpeechMode": {
+    "type": "string",
+    "enum": [
+     "auto",
+     "force",
+     "off"
+    ],
+    "title": "PreToolSpeechMode",
+    "default": "auto"
+   },
+   "ProcedureAtVersion-Input": {
+    "properties": {
+     "procedure_id": {
+      "type": "string",
+      "title": "Procedure Id",
+      "description": "Procedure ID"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Name",
+      "description": "Procedure name"
+     },
+     "type": {
+      "$ref": "#/components/schemas/ProcedureType",
+      "default": "free_form"
+     },
+     "trigger": {
+      "type": "string",
+      "title": "Trigger",
+      "description": "When the agent should use this procedure. Empty string means this is a sub-procedure that should only start when another procedure references it.",
+      "default": ""
+     },
+     "referenced_tool_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Referenced Tool Ids",
+      "description": "Tool IDs referenced in the procedure content"
+     },
+     "referenced_kb_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Referenced Kb Ids",
+      "description": "Knowledge base IDs referenced in the procedure content"
+     },
+     "referenced_procedure_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Referenced Procedure Ids",
+      "description": "Procedure IDs referenced in the procedure content"
+     },
+     "referenced_dynamic_variables": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Referenced Dynamic Variables",
+      "description": "Dynamic variable names used in the procedure content"
+     },
+     "content": {
+      "type": "string",
+      "maxLength": 50000,
+      "title": "Content",
+      "description": "Procedure content"
+     },
+     "guardrails": {
+      "items": {
+       "$ref": "#/components/schemas/CustomGuardrailConfig"
+      },
+      "type": "array",
+      "title": "Guardrails"
+     },
+     "agent_id": {
+      "type": "string",
+      "title": "Agent Id",
+      "description": "Agent ID of the procedure"
+     },
+     "version_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version Id",
+      "description": "Version ID of a version of the procedure. None for a procedure never versioned."
+     }
+    },
+    "type": "object",
+    "required": [
+     "procedure_id",
+     "name",
+     "content",
+     "agent_id"
+    ],
+    "title": "ProcedureAtVersion"
+   },
+   "ProcedureType": {
+    "type": "string",
+    "enum": [
+     "free_form",
+     "deterministic"
+    ],
+    "title": "ProcedureType",
+    "default": "free_form"
+   },
+   "QueryParamsJsonSchema": {
+    "properties": {
+     "properties": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/LiteralJsonSchemaProperty"
+      },
+      "type": "object",
+      "minProperties": 1,
+      "title": "Properties"
+     },
+     "required": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Required"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "properties"
+    ],
+    "title": "QueryParamsJsonSchema"
+   },
+   "RegexParameterEvaluationStrategy": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "regex",
+      "title": "Type"
+     },
+     "pattern": {
+      "type": "string",
+      "title": "Pattern",
+      "description": "A regex pattern to match the agent's response against."
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "pattern"
+    ],
+    "title": "RegexParameterEvaluationStrategy"
+   },
+   "RequiredConstraint": {
+    "properties": {
+     "required": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Required"
+     }
+    },
+    "type": "object",
+    "required": [
+     "required"
+    ],
+    "title": "RequiredConstraint",
+    "description": "A set of fields that must all be present to satisfy this constraint."
+   },
+   "RequiredConstraints": {
+    "properties": {
+     "any_of": {
+      "items": {
+       "$ref": "#/components/schemas/RequiredConstraint"
+      },
+      "type": "array",
+      "title": "Any Of"
+     },
+     "all_of": {
+      "items": {
+       "$ref": "#/components/schemas/RequiredConstraint"
+      },
+      "type": "array",
+      "title": "All Of"
+     }
+    },
+    "type": "object",
+    "title": "RequiredConstraints",
+    "description": "Wrapper for anyOf/allOf composition constraints scoped to required fields."
+   },
+   "ResponseFilter": {
+    "properties": {
+     "mode": {
+      "$ref": "#/components/schemas/ResponseFilterMode",
+      "description": "Controls how tool responses are filtered. 'all' returns entire response, 'allow' returns only specified paths, 'hide_all' hides the entire response.",
+      "default": "all"
+     },
+     "filters": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Filters",
+      "description": "Dot notation paths to include when mode is 'allow' (e.g., ['ticket.id', 'ticket.status'])."
+     },
+     "content_type": {
+      "type": "string",
+      "const": "application/json",
+      "title": "Content Type",
+      "description": "Content type for response filtering. Only 'application/json' responses are filtered.",
+      "default": "application/json"
+     }
+    },
+    "type": "object",
+    "title": "ResponseFilter",
+    "description": "Configuration for filtering tool responses before they are visible to the agent."
+   },
+   "ResponseFilterMode": {
+    "type": "string",
+    "enum": [
+     "all",
+     "allow",
+     "hide_all"
+    ],
+    "title": "ResponseFilterMode",
+    "description": "Controls how tool responses are filtered before being visible to the agent.",
+    "default": "all"
+   },
+   "RetryTriggerAction": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "retry",
+      "title": "Type",
+      "default": "retry"
+     },
+     "feedback": {
+      "type": "string",
+      "title": "Feedback",
+      "description": "Custom feedback to inject into the agent when retrying after guardrail trigger.",
+      "default": "Your response was blocked by a guardrail that blocks content that matches this condition/category: '{{trigger_reason}}' During your next turn you must tell the user \"I'm sorry but I can't answer that question, would you like to know something else?\"."
+     }
+    },
+    "type": "object",
+    "title": "RetryTriggerAction"
+   },
+   "RunSubagentToolConfig-Input": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "run_subagent",
+      "title": "System Tool Type",
+      "default": "run_subagent"
+     },
+     "agents": {
+      "items": {
+       "$ref": "#/components/schemas/SubAgent-Input"
+      },
+      "type": "array",
+      "title": "Agents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "agents"
+    ],
+    "title": "RunSubagentToolConfig"
+   },
+   "SIPUriDynamicVariableTransferDestination": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "sip_uri_dynamic_variable",
+      "title": "Type",
+      "default": "sip_uri_dynamic_variable"
+     },
+     "sip_uri": {
+      "type": "string",
+      "title": "Sip Uri"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sip_uri"
+    ],
+    "title": "SIPUriDynamicVariableTransferDestination"
+   },
+   "SIPUriTransferDestination": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "sip_uri",
+      "title": "Type",
+      "default": "sip_uri"
+     },
+     "sip_uri": {
+      "type": "string",
+      "title": "Sip Uri"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sip_uri"
+    ],
+    "title": "SIPUriTransferDestination"
+   },
+   "SearchStrategy": {
+    "type": "string",
+    "enum": [
+     "cat",
+     "keyword",
+     "semantic",
+     "ls"
+    ],
+    "title": "SearchStrategy"
+   },
+   "SkipTurnToolConfig": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "skip_turn",
+      "title": "System Tool Type",
+      "default": "skip_turn"
+     }
+    },
+    "type": "object",
+    "title": "SkipTurnToolConfig",
+    "description": "Allows the agent to explicitly skip its turn.\n\nThis tool should be invoked by the LLM when the user indicates they would like\nto think or take a short pause before continuing the conversation\u2014e.g. when\nthey say: \"Give me a second\", \"Let me think\", or \"One moment please\".  After\ncalling this tool, the assistant should not speak until the user speaks\nagain, or another normal turn-taking condition is met.  The tool itself has\nno parameters and performs no side-effects other than informing the backend\nthat the current turn generation is complete."
+   },
+   "StartProcedureToolConfig-Input": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "start_procedure",
+      "title": "System Tool Type",
+      "default": "start_procedure"
+     },
+     "procedures": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ProcedureAtVersion-Input"
+      },
+      "type": "object",
+      "title": "Procedures"
+     }
+    },
+    "type": "object",
+    "title": "StartProcedureToolConfig"
+   },
+   "SubAgent-Input": {
+    "properties": {
+     "agent_id": {
+      "type": "string",
+      "title": "Agent Id"
+     },
+     "branch_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Branch Id"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "parameters": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ObjectJsonSchemaProperty-Input"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "agent_id",
+     "description"
+    ],
+    "title": "SubAgent"
+   },
+   "SystemToolConfig-Input": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "system",
+      "title": "Type",
+      "description": "The type of tool",
+      "default": "system"
+     },
+     "name": {
+      "type": "string",
+      "minLength": 0,
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+      "title": "Name"
+     },
+     "description": {
+      "type": "string",
+      "minLength": 0,
+      "title": "Description",
+      "description": "Description of when the tool should be used and what it does. Leave empty to use the default description that's optimized for the specific tool type.",
+      "default": ""
+     },
+     "response_timeout_secs": {
+      "type": "integer",
+      "title": "Response Timeout Secs",
+      "description": "The maximum time in seconds to wait for the tool call to complete.",
+      "default": 20
+     },
+     "disable_interruptions": {
+      "type": "boolean",
+      "title": "Disable Interruptions",
+      "description": "DEPRECATED: use `interruption_mode` instead. If true, the user will not be able to interrupt the agent while this tool is running.",
+      "default": false,
+      "deprecated": true
+     },
+     "interruption_mode": {
+      "$ref": "#/components/schemas/ToolInterruptionMode",
+      "description": "Controls whether the user can interrupt the agent around this tool call. 'allow' (default) lets the user interrupt at any time, 'disable_during_tool' suppresses interruptions only while the tool is running, 'disable_during_tool_and_turn' suppresses interruptions while the tool runs and for the agent response that follows it.",
+      "default": "allow"
+     },
+     "force_pre_tool_speech": {
+      "type": "boolean",
+      "title": "Force Pre Tool Speech",
+      "description": "DEPRECATED: use `pre_tool_speech` instead. If true, the agent will speak before the tool call.",
+      "default": false,
+      "deprecated": true
+     },
+     "pre_tool_speech": {
+      "$ref": "#/components/schemas/PreToolSpeechMode",
+      "description": "Controls whether the agent speaks before this tool is called. 'auto' (default) decides based on recent tool latency, 'force' always asks the agent to speak, 'off' fully opts out regardless of latency.",
+      "default": "auto"
+     },
+     "assignments": {
+      "items": {
+       "$ref": "#/components/schemas/DynamicVariableAssignment"
+      },
+      "type": "array",
+      "title": "Assignments",
+      "description": "Configuration for extracting values from tool responses and assigning them to dynamic variables"
+     },
+     "tool_call_sound": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolCallSoundType"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Predefined tool call sound type to play during tool execution. If not specified, no tool call sound will be played.",
+      "x-convai-client-override": true
+     },
+     "tool_call_sound_behavior": {
+      "$ref": "#/components/schemas/ToolCallSoundBehavior",
+      "description": "Determines when the tool call sound should play. 'auto' only plays when there's pre-tool speech, 'always' plays for every tool call.",
+      "default": "auto"
+     },
+     "tool_error_handling_mode": {
+      "$ref": "#/components/schemas/ToolErrorHandlingMode",
+      "description": "Controls how tool errors are processed before being shared with the agent. 'auto' determines handling based on tool type (summarized for native integrations, hide for others), 'summarized' sends an LLM-generated summary, 'passthrough' sends the raw error, 'hide' does not share the error with the agent.",
+      "default": "auto"
+     },
+     "params": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/EndCallToolConfig"
+       },
+       {
+        "$ref": "#/components/schemas/LanguageDetectionToolConfig"
+       },
+       {
+        "$ref": "#/components/schemas/TransferToAgentToolConfig-Input"
+       },
+       {
+        "$ref": "#/components/schemas/TransferToNumberToolConfig-Input"
+       },
+       {
+        "$ref": "#/components/schemas/SkipTurnToolConfig"
+       },
+       {
+        "$ref": "#/components/schemas/PlayDTMFToolConfig"
+       },
+       {
+        "$ref": "#/components/schemas/VoicemailDetectionToolConfig"
+       },
+       {
+        "$ref": "#/components/schemas/KnowledgeBaseRagToolConfig"
+       },
+       {
+        "$ref": "#/components/schemas/KnowledgeBaseToolConfig"
+       },
+       {
+        "$ref": "#/components/schemas/StartProcedureToolConfig-Input"
+       },
+       {
+        "$ref": "#/components/schemas/EndProcedureToolConfig-Input"
+       },
+       {
+        "$ref": "#/components/schemas/RunSubagentToolConfig-Input"
+       }
+      ],
+      "title": "Params",
+      "discriminator": {
+       "propertyName": "system_tool_type",
+       "mapping": {
+        "end_call": "#/components/schemas/EndCallToolConfig",
+        "end_procedure": "#/components/schemas/EndProcedureToolConfig-Input",
+        "knowledge_base": "#/components/schemas/KnowledgeBaseToolConfig",
+        "knowledge_base_rag": "#/components/schemas/KnowledgeBaseRagToolConfig",
+        "language_detection": "#/components/schemas/LanguageDetectionToolConfig",
+        "play_keypad_touch_tone": "#/components/schemas/PlayDTMFToolConfig",
+        "run_subagent": "#/components/schemas/RunSubagentToolConfig-Input",
+        "skip_turn": "#/components/schemas/SkipTurnToolConfig",
+        "start_procedure": "#/components/schemas/StartProcedureToolConfig-Input",
+        "transfer_to_agent": "#/components/schemas/TransferToAgentToolConfig-Input",
+        "transfer_to_number": "#/components/schemas/TransferToNumberToolConfig-Input",
+        "voicemail_detection": "#/components/schemas/VoicemailDetectionToolConfig"
+       }
+      }
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "params"
+    ],
+    "title": "SystemToolConfig",
+    "description": "A system tool is a tool that is used to call a system method in the server",
+    "examples": [
+     {
+      "description": "",
+      "name": "end_call",
+      "params": {
+       "system_tool_type": "end_call"
+      },
+      "type": "system"
+     },
+     {
+      "description": "Custom description for specific use case",
+      "name": "transfer_to_agent",
+      "params": {
+       "system_tool_type": "transfer_to_agent",
+       "transfers": []
+      },
+      "type": "system"
+     }
+    ]
+   },
+   "ToolCallSoundBehavior": {
+    "type": "string",
+    "enum": [
+     "auto",
+     "always"
+    ],
+    "title": "ToolCallSoundBehavior",
+    "description": "Determines how the tool call sound should be played.",
+    "default": "auto"
+   },
+   "ToolCallSoundType": {
+    "type": "string",
+    "enum": [
+     "typing",
+     "elevator1",
+     "elevator2",
+     "elevator3",
+     "elevator4"
+    ],
+    "title": "ToolCallSoundType",
+    "description": "Predefined tool call sounds; ``None`` means no sound."
+   },
+   "ToolErrorHandlingMode": {
+    "type": "string",
+    "enum": [
+     "auto",
+     "summarized",
+     "passthrough",
+     "hide"
+    ],
+    "title": "ToolErrorHandlingMode",
+    "description": "Controls how tool errors are processed before being shared with the agent.",
+    "default": "auto"
+   },
+   "ToolExecutionMode": {
+    "type": "string",
+    "enum": [
+     "immediate",
+     "post_tool_speech",
+     "async"
+    ],
+    "title": "ToolExecutionMode",
+    "default": "immediate"
+   },
+   "ToolInterruptionMode": {
+    "type": "string",
+    "enum": [
+     "allow",
+     "disable_during_tool",
+     "disable_during_tool_and_turn"
+    ],
+    "title": "ToolInterruptionMode",
+    "default": "allow"
+   },
+   "ToolRequestModel": {
+    "properties": {
+     "tool_config": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/WebhookToolConfig-Input"
+       },
+       {
+        "$ref": "#/components/schemas/ClientToolConfig-Input"
+       },
+       {
+        "$ref": "#/components/schemas/SystemToolConfig-Input"
+       },
+       {
+        "$ref": "#/components/schemas/MCPToolConfig-Input"
+       }
+      ],
+      "title": "Tool Config",
+      "description": "Configuration for the tool",
+      "discriminator": {
+       "propertyName": "type",
+       "mapping": {
+        "client": "#/components/schemas/ClientToolConfig-Input",
+        "mcp": "#/components/schemas/MCPToolConfig-Input",
+        "system": "#/components/schemas/SystemToolConfig-Input",
+        "webhook": "#/components/schemas/WebhookToolConfig-Input"
+       }
+      }
+     },
+     "response_mocks": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ToolResponseMockConfig-Input"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response Mocks",
+      "description": "Mock responses with optional parameter conditions. Evaluated top-to-bottom; first match wins."
+     }
+    },
+    "type": "object",
+    "required": [
+     "tool_config"
+    ],
+    "title": "ToolRequestModel"
+   },
+   "ToolResponseMockConfig-Input": {
+    "properties": {
+     "parameter_conditions": {
+      "items": {
+       "$ref": "#/components/schemas/UnitTestToolCallParameter"
+      },
+      "type": "array",
+      "title": "Parameter Conditions",
+      "description": "If the list is empty, the mock will always activate."
+     },
+     "mock_result": {
+      "type": "string",
+      "title": "Mock Result",
+      "description": "The return value the LLM sees when this mock is active."
+     },
+     "is_error": {
+      "type": "boolean",
+      "title": "Is Error",
+      "description": "If true, the mock result is surfaced to the LLM as a tool error rather than a successful result.",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "mock_result"
+    ],
+    "title": "ToolResponseMockConfig"
+   },
+   "TransferToAgentToolConfig-Input": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "transfer_to_agent",
+      "title": "System Tool Type",
+      "default": "transfer_to_agent"
+     },
+     "transfers": {
+      "items": {
+       "$ref": "#/components/schemas/AgentTransfer-Input"
+      },
+      "type": "array",
+      "title": "Transfers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "transfers"
+    ],
+    "title": "TransferToAgentToolConfig"
+   },
+   "TransferToNumberToolConfig-Input": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "transfer_to_number",
+      "title": "System Tool Type",
+      "default": "transfer_to_number"
+     },
+     "transfers": {
+      "items": {
+       "$ref": "#/components/schemas/PhoneNumberTransfer"
+      },
+      "type": "array",
+      "title": "Transfers"
+     },
+     "enable_client_message": {
+      "type": "boolean",
+      "title": "Enable Client Message",
+      "description": "Whether to play a message to the client while they wait for transfer. Defaults to true for backward compatibility.",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "transfers"
+    ],
+    "title": "TransferToNumberToolConfig"
+   },
+   "TransferTypeEnum": {
+    "type": "string",
+    "enum": [
+     "blind",
+     "conference",
+     "sip_refer"
+    ],
+    "title": "TransferTypeEnum",
+    "default": "conference"
+   },
+   "UUITransferConfig": {
+    "properties": {
+     "data": {
+      "type": "string",
+      "maxLength": 8192,
+      "title": "Data",
+      "description": "UUI payload to send on SIP REFER transfers. Supports inline dynamic variables and is hex-encoded at transfer time."
+     },
+     "protocol_discriminator": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9A-Fa-f]{2}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Protocol Discriminator",
+      "description": "Optional one-octet protocol discriminator (two hex digits, e.g. '00'). Required by platforms such as Genesys Cloud, which otherwise strip the first octet of the payload. Leave unset for platforms like Talkdesk that expect a bare hex payload."
+     },
+     "protocol_discriminator_mode": {
+      "type": "string",
+      "enum": [
+       "prefix",
+       "pd_parameter"
+      ],
+      "title": "Protocol Discriminator Mode",
+      "description": "How to attach protocol_discriminator. 'prefix' prepends the octet to the hex payload (User-to-User=XX<hex>;encoding=hex). 'pd_parameter' sends it as a separate parameter (User-to-User=<hex>;pd=XX;encoding=hex). Ignored when protocol_discriminator is unset.",
+      "default": "prefix"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "title": "UUITransferConfig",
+    "description": "User-to-User Information envelope for SIP REFER transfers (RFC 7433).\n\nOutbound payloads are hex-encoded (the only encoding RFC 7433 defines). The\nprotocol discriminator axis lets per-platform formats (Talkdesk, Genesys, ...)\nbe expressed by configuration rather than scattered transfer flags. Further\naxes (ASCII encoding, header name, purpose/content parameters) can be added\nhere without touching the transfer model."
+   },
+   "UnitTestToolCallParameter": {
+    "properties": {
+     "eval": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/LLMParameterEvaluationStrategy"
+       },
+       {
+        "$ref": "#/components/schemas/RegexParameterEvaluationStrategy"
+       },
+       {
+        "$ref": "#/components/schemas/ExactParameterEvaluationStrategy"
+       },
+       {
+        "$ref": "#/components/schemas/MatchAnythingParameterEvaluationStrategy"
+       }
+      ],
+      "title": "Eval",
+      "discriminator": {
+       "propertyName": "type",
+       "mapping": {
+        "anything": "#/components/schemas/MatchAnythingParameterEvaluationStrategy",
+        "exact": "#/components/schemas/ExactParameterEvaluationStrategy",
+        "llm": "#/components/schemas/LLMParameterEvaluationStrategy",
+        "regex": "#/components/schemas/RegexParameterEvaluationStrategy"
+       }
+      }
+     },
+     "path": {
+      "type": "string",
+      "title": "Path"
+     }
+    },
+    "type": "object",
+    "required": [
+     "eval",
+     "path"
+    ],
+    "title": "UnitTestToolCallParameter"
+   },
+   "VoicemailDetectionToolConfig": {
+    "properties": {
+     "system_tool_type": {
+      "type": "string",
+      "const": "voicemail_detection",
+      "title": "System Tool Type",
+      "default": "voicemail_detection"
+     },
+     "voicemail_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Voicemail Message",
+      "description": "Optional message to leave on voicemail when detected. If not provided, the call will end immediately when voicemail is detected. Supports dynamic variables (e.g., {{system__time}}, {{system__call_duration_secs}}, {{custom_variable}})."
+     }
+    },
+    "type": "object",
+    "title": "VoicemailDetectionToolConfig",
+    "description": "Allows the agent to detect when a voicemail system is encountered.\n\nThis tool should be invoked by the LLM when it detects that the call has been\nanswered by a voicemail system rather than a human. If a voicemail message\nis configured, it will be played; otherwise the call will end immediately."
+   },
+   "WebhookToolApiSchemaConfig-Input": {
+    "properties": {
+     "request_headers": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "$ref": "#/components/schemas/ConvAISecretLocator"
+        },
+        {
+         "$ref": "#/components/schemas/ConvAIDynamicVariable"
+        },
+        {
+         "$ref": "#/components/schemas/ConvAIEnvVarLocator"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Request Headers",
+      "description": "Headers that should be included in the request"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url",
+      "description": "The URL that the webhook will be sent to. May include path parameters, e.g. https://example.com/agents/{agent_id}"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "GET",
+       "POST",
+       "PUT",
+       "PATCH",
+       "DELETE"
+      ],
+      "title": "Method",
+      "description": "The HTTP method to use for the webhook",
+      "default": "GET"
+     },
+     "path_params_schema": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/LiteralJsonSchemaProperty"
+      },
+      "type": "object",
+      "title": "Path Params Schema",
+      "description": "Schema for path parameters, if any. The keys should match the placeholders in the URL."
+     },
+     "query_params_schema": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/QueryParamsJsonSchema"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Schema for any query params, if any. These will be added to end of the URL as query params. Note: properties in a query param must all be literal types"
+     },
+     "request_body_schema": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ObjectJsonSchemaProperty-Input"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Schema for the body parameters, if any. Used for POST/PATCH/PUT requests. The schema should be an object which will be sent as the json body"
+     },
+     "response_body_schema": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ObjectJsonSchemaProperty-Input"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Schema describing the expected response body structure. For documentation only; not surfaced to the LLM."
+     },
+     "response_filter": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResponseFilter"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional allow-list filter applied to the response before the LLM sees it, so large responses don't pollute the context. Defaults to the full response."
+     },
+     "content_type": {
+      "type": "string",
+      "enum": [
+       "application/json",
+       "application/x-www-form-urlencoded"
+      ],
+      "title": "Content Type",
+      "description": "Content type for the request body. Only applies to POST/PUT/PATCH requests.",
+      "default": "application/json"
+     },
+     "auth_resolved_params": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true,
+      "title": "Auth Resolved Params",
+      "description": "URL placeholders resolved from the auth connection (e.g. secrets injected via UrlSecretAuthConnection) rather than from path_params_schema."
+     },
+     "auth_connection": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AuthConnectionLocator"
+       },
+       {
+        "$ref": "#/components/schemas/EnvironmentAuthConnectionLocator"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auth Connection",
+      "description": "Optional auth connection to use for authentication with this webhook"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url"
+    ],
+    "title": "WebhookToolApiSchemaConfig",
+    "example": {
+     "method": "GET",
+     "path_params_schema": {
+      "agent_id": {
+       "type": "string"
+      }
+     },
+     "query_params_schema": {
+      "param1": {
+       "type": "string"
+      }
+     },
+     "request_body_schema": {
+      "param1": {
+       "type": "string"
+      }
+     },
+     "request_headers": {
+      "Authorization": "Bearer {api_key}"
+     },
+     "url": "https://example.com/agents/{agent_id}"
+    }
+   },
+   "WebhookToolConfig-Input": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "webhook",
+      "title": "Type",
+      "description": "The type of tool",
+      "default": "webhook"
+     },
+     "name": {
+      "type": "string",
+      "minLength": 0,
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+      "title": "Name"
+     },
+     "description": {
+      "type": "string",
+      "minLength": 0,
+      "title": "Description",
+      "description": "Description of when the tool should be used and what it does."
+     },
+     "response_timeout_secs": {
+      "type": "integer",
+      "maximum": 300.0,
+      "minimum": 5.0,
+      "title": "Response Timeout Secs",
+      "description": "The maximum time in seconds to wait for the tool call to complete. Must be between 5 and 300 seconds (inclusive).",
+      "default": 20
+     },
+     "disable_interruptions": {
+      "type": "boolean",
+      "title": "Disable Interruptions",
+      "description": "DEPRECATED: use `interruption_mode` instead. If true, the user will not be able to interrupt the agent while this tool is running.",
+      "default": false,
+      "deprecated": true
+     },
+     "interruption_mode": {
+      "$ref": "#/components/schemas/ToolInterruptionMode",
+      "description": "Controls whether the user can interrupt the agent around this tool call. 'allow' (default) lets the user interrupt at any time, 'disable_during_tool' suppresses interruptions only while the tool is running, 'disable_during_tool_and_turn' suppresses interruptions while the tool runs and for the agent response that follows it.",
+      "default": "allow"
+     },
+     "force_pre_tool_speech": {
+      "type": "boolean",
+      "title": "Force Pre Tool Speech",
+      "description": "DEPRECATED: use `pre_tool_speech` instead. If true, the agent will speak before the tool call.",
+      "default": false,
+      "deprecated": true
+     },
+     "pre_tool_speech": {
+      "$ref": "#/components/schemas/PreToolSpeechMode",
+      "description": "Controls whether the agent speaks before this tool is called. 'auto' (default) decides based on recent tool latency, 'force' always asks the agent to speak, 'off' fully opts out regardless of latency.",
+      "default": "auto"
+     },
+     "assignments": {
+      "items": {
+       "$ref": "#/components/schemas/DynamicVariableAssignment"
+      },
+      "type": "array",
+      "title": "Assignments",
+      "description": "Configuration for extracting values from tool responses and assigning them to dynamic variables"
+     },
+     "tool_call_sound": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolCallSoundType"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Predefined tool call sound type to play during tool execution. If not specified, no tool call sound will be played.",
+      "x-convai-client-override": true
+     },
+     "tool_call_sound_behavior": {
+      "$ref": "#/components/schemas/ToolCallSoundBehavior",
+      "description": "Determines when the tool call sound should play. 'auto' only plays when there's pre-tool speech, 'always' plays for every tool call.",
+      "default": "auto"
+     },
+     "tool_error_handling_mode": {
+      "$ref": "#/components/schemas/ToolErrorHandlingMode",
+      "description": "Controls how tool errors are processed before being shared with the agent. 'auto' determines handling based on tool type (summarized for native integrations, hide for others), 'summarized' sends an LLM-generated summary, 'passthrough' sends the raw error, 'hide' does not share the error with the agent.",
+      "default": "auto"
+     },
+     "dynamic_variables": {
+      "$ref": "#/components/schemas/DynamicVariablesConfig",
+      "description": "Configuration for dynamic variables"
+     },
+     "execution_mode": {
+      "$ref": "#/components/schemas/ToolExecutionMode",
+      "description": "Determines when and how the tool executes: 'immediate' executes the tool right away when requested by the LLM, 'post_tool_speech' waits for the agent to finish speaking before executing, 'async' runs the tool in the background without blocking - best for long-running operations.",
+      "default": "immediate"
+     },
+     "api_schema": {
+      "$ref": "#/components/schemas/WebhookToolApiSchemaConfig-Input",
+      "description": "The schema for the outgoing webhoook, including parameters and URL specification"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "description",
+     "api_schema"
+    ],
+    "title": "WebhookToolConfig",
+    "description": "A webhook tool is a tool that calls an external webhook from our server",
+    "example": {
+     "response_timeout_secs": 20,
+     "type": "webhook"
+    }
+   }
+  }
+ }
+}

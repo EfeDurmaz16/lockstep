@@ -10,6 +10,7 @@
  */
 import type { Operation, Param, Schema } from "./ir.js";
 import { declaredArg, resolveSchema } from "./schema.js";
+import type { SpecConstraints } from "./spec-constraints.js";
 
 /** A file upload in an example. Renderers turn it into each language's upload type. */
 export class ExampleFile {
@@ -33,6 +34,8 @@ export interface ExampleHints {
   readonly properties: ReadonlyMap<string, ReadonlyMap<string, PropertyHint>>;
   /** Object-level `example` on a named schema, used when it is the request body. */
   readonly objects?: ReadonlyMap<string, unknown>;
+  /** Pattern, bounds and lengths by route, which the IR drops. Documented requests are conformed to them. */
+  readonly constraints?: SpecConstraints;
 }
 
 export interface SynthOptions {
@@ -254,6 +257,16 @@ function numberFor(name: FieldName, integer: boolean, opts: SynthOptions): numbe
   return 1;
 }
 
+/** A named scalar for a field the IR does not model, for spec-constraints.ts. */
+export function exampleScalar(field: string, kind: "string" | "integer" | "number" | "boolean", format?: string): unknown {
+  const name = fieldName(field);
+  const opts: SynthOptions = { schemas: {} };
+  if (kind === "boolean") return booleanFor(name);
+  if (kind === "integer" || kind === "number") return numberFor(name, kind === "integer", opts);
+  const byFormat = format ? formatted(format, name) : undefined;
+  return byFormat instanceof ExampleFile ? stringFor(name, opts) : byFormat ?? stringFor(name, opts);
+}
+
 function booleanFor(name: FieldName): boolean {
   return !has(name, "dry", "test", "sandbox", "archived", "deleted", "disabled", "private", "hidden", "skip", "force", "draft", "muted", "blocked", "locked", "debug");
 }
@@ -311,6 +324,9 @@ export function synthesize(
   }
   if (resolved.kind === "union") {
     const variants = resolved.variants;
+    // Vercel's `anyOf` of required-only parts parses to a union of `any`: still an
+    // object body, never a bare string.
+    if (variants.every((item) => allAny(item, opts.schemas))) return depth === 0 ? {} : stringFor(name, opts);
     const disc = resolved.discriminator;
     if (disc) {
       for (const { tag, variant } of discriminatorChoices(resolved, opts.schemas)) {
@@ -336,7 +352,8 @@ export function synthesize(
     const next = new Set(seen).add(resolved);
     let first: unknown;
     for (const variant of ranked) {
-      const value = synthesize(variant, field, opts, depth + 1, next, accepting.includes(variant) ? authored : undefined);
+      // A variant that models nothing stands in at this depth, so a body stays an object.
+      const value = synthesize(variant, field, opts, allAny(variant, opts.schemas) ? depth : depth + 1, next, accepting.includes(variant) ? authored : undefined);
       first ??= value;
       if (validateExample(variant, value, opts.schemas).length === 0) return value;
     }
@@ -425,6 +442,13 @@ function discriminatorChoices(union: UnionSchema, schemas: Record<string, Schema
     out.push({ tag: own ?? tag, variant });
   }
   return out;
+}
+
+/** `any`, or a union of nothing but `any`: the IR models no shape here. */
+function allAny(schema: Schema, schemas: Record<string, Schema>, depth = 0): boolean {
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "any") return true;
+  return depth < 8 && resolved.kind === "union" && resolved.variants.every((item) => allAny(item, schemas, depth + 1));
 }
 
 function salience(key: string): number {

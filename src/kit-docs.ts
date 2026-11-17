@@ -210,9 +210,18 @@ export function docExample(
     : op.kind === "create"
       ? referenceExample(input.api, resource, op, filter, bodyRecord ?? {})
       : referenceExample(input.api, resource, op, filter);
+  // The reference server answers the seeded row and the predicted filter. A path or
+  // query value moved to fit the spec (an enum, a pattern) asks for something else.
+  const seededPath = call.args.path.every(({ name, value }) => {
+    const param = op.pathParams.find((item) => item.name === name);
+    return !param || options.pathValue !== undefined || value === seededPathValue(input.api, resource, param);
+  });
+  const predictedQuery = !query || Object.entries(query).every(([name, value]) => call.args.query[name] === value);
   const runnable =
     expected !== undefined &&
     query !== undefined &&
+    seededPath &&
+    predictedQuery &&
     headersPredictable(op, Boolean(options.idempotencyKey)) &&
     !containsFile(body) &&
     (!bodyRecord || bodySurvivesEncoding(op, bodyRecord));

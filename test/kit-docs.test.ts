@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { buildSurfacePlan, generateSurfaces } from "../src/generate.js";
 import type { ApiIR } from "../src/ir.js";
-import { buildDocCall } from "../src/doc-calls.js";
+import { buildDocCall, docCallViolations } from "../src/doc-calls.js";
 import {
   findPlaceholders,
   validateExample,
@@ -56,6 +56,13 @@ describe("generated docs examples", () => {
           if (op.body && op.method !== "get") {
             expect(validateExample(op.body, call.args.body, api.schemas), where).toEqual([]);
           }
+          // Path params too: an enum or format path param must not get the seeded id.
+          for (const param of op.pathParams) {
+            const value = call.args.path.find((row) => row.name === param.name)?.value;
+            expect(validateExample(param.schema, value, api.schemas), `${where} path ${param.name}`).toEqual([]);
+          }
+          // And the spec's own constraints the IR drops: pattern, bounds, lengths, inline enums.
+          expect(docCallViolations(op, call.args, hints), where).toEqual([]);
           for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) {
             if (!param.required || param.name.toLowerCase() === "idempotency-key") continue;
             const bag = op.queryParams.includes(param) ? call.args.query : op.headerParams.includes(param) ? call.args.headers : call.args.cookies;

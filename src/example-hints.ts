@@ -8,6 +8,7 @@
 import { parse as parseYaml } from "yaml";
 import { HTTP_METHODS } from "./ir.js";
 import type { ExampleHints, PropertyHint } from "./example-synth.js";
+import { specConstraintsFromDoc } from "./spec-constraints.js";
 
 type Json = Record<string, unknown>;
 
@@ -112,7 +113,8 @@ export function exampleHintsFromDoc(doc: unknown): ExampleHints {
       if (example !== undefined) bodies.set(route, example);
     }
   }
-  return { bodies, properties, objects };
+  const constraints = specConstraintsFromDoc(doc);
+  return { bodies, properties, objects, ...(constraints ? { constraints } : {}) };
 }
 
 /** Hints from spec text. A document that does not parse yields no hints, never an error: hints are optional. */

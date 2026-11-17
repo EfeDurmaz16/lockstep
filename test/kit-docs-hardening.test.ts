@@ -10,6 +10,7 @@ import { buildSurfacePlan } from "../src/generate.js";
 import { buildDocCall, type DocCall } from "../src/doc-calls.js";
 import { exampleHintsFromText } from "../src/example-hints.js";
 import { validateExample } from "../src/example-synth.js";
+import { constraintViolations, fromPattern } from "../src/spec-constraints.js";
 import type { ApiIR, Operation } from "../src/ir.js";
 
 const fixture = (name: string) => readFileSync(resolve("test/fixtures/docs-review", name), "utf8");
@@ -99,5 +100,57 @@ describe("a discriminator tag is the value the API accepts, not the schema name"
     const bad = [{ role: "ChatCompletionRequestDeveloperMessage", content: "Hi" }];
     expect(validateExample(messages, bad, api.schemas).join("\n")).toMatch(/schema name/);
     expect(validateExample(messages, [{ role: "developer", content: "Hi" }], api.schemas)).toEqual([]);
+  });
+});
+
+/** Every violation of the spec's own schemas (IR types plus raw pattern, bounds, lengths, enums) by a documented call. */
+function specViolations(api: ApiIR, text: string): string[] {
+  const hints = exampleHintsFromText(text)!;
+  const spec = hints.constraints!;
+  const out: string[] = [];
+  for (const { op, call } of docCalls(api, text)) {
+    const where = `${op.method.toUpperCase()} ${op.path}`;
+    const route = spec.routes.get(where)!;
+    if (op.body && call.args.body !== undefined) {
+      out.push(...validateExample(op.body, call.args.body, api.schemas).map((row) => `${where} ${row}`));
+      out.push(...constraintViolations(spec, route.body, call.args.body, "body").map((row) => `${where} ${row}`));
+    }
+    for (const param of op.pathParams) {
+      const value = call.args.path.find((row) => row.name === param.name)?.value;
+      out.push(...validateExample(param.schema, value, api.schemas).map((row) => `${where} path ${param.name} ${row}`));
+      out.push(...constraintViolations(spec, route.params.get(`path:${param.name}`), value, `path.${param.name}`).map((row) => `${where} ${row}`));
+    }
+    for (const [bag, values] of [["query", call.args.query], ["header", call.args.headers]] as const) {
+      for (const [name, value] of Object.entries(values)) {
+        out.push(...constraintViolations(spec, route.params.get(`${bag}:${name}`), value, `${bag}.${name}`).map((row) => `${where} ${row}`));
+      }
+    }
+  }
+  return out;
+}
+
+describe("documented requests pass the spec's own constraints, not only the IR's", () => {
+  it("ElevenLabs: enum and pattern path params, a minimum, a name pattern, a map with minProperties", () => {
+    const text = fixture("elevenlabs-constraints.json");
+    const api = parseOpenApi("elevenlabs-constraints", text);
+    expect(specViolations(api, text)).toEqual([]);
+    const format = docCalls(api, text).find(({ op }) => op.path.endsWith("{format_type}"))!;
+    expect(format.call.args.path.at(-1)?.value).toBe("srt");
+  });
+
+  it("Vercel: a price pattern, a sandbox name pattern, an id prefix, enum path params, required-only anyOf bodies", () => {
+    const text = fixture("vercel-constraints.json");
+    const api = parseOpenApi("vercel-constraints", text);
+    expect(specViolations(api, text)).toEqual([]);
+    // A body the IR models only as `any` is an object with the spec's required fields, never a bare string.
+    const env = docCalls(api, text).find(({ op }) => op.path === "/v1/env")!;
+    expect(env.call.args.body).toMatchObject({ evs: [{ key: "API_URL", value: "https://api.vercel.com" }] });
+  });
+
+  it("builds a string from a simple pattern and refuses one it cannot read", () => {
+    expect(fromPattern("^[a-zA-Z0-9_-]{1,64}$")).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+    expect(fromPattern("^prodorder_[a-z0-9]{26}$")).toMatch(/^prodorder_[a-z0-9]{26}$/);
+    expect(fromPattern("^[0-9]+(\\.[0-9]+)?$")).toBe("1");
+    expect(fromPattern("^(?=.*[A-Z]).+$")).toBeUndefined();
   });
 });

@@ -9,14 +9,18 @@ import { IDEMPOTENCY_HEADER } from "./ir.js";
 import { jsIdent } from "./ident.js";
 import { docsAuthScheme } from "./kit-brand.js";
 import { seedId } from "./serve.js";
-import { scalarKind } from "./schema.js";
+import { declaredArg, scalarKind } from "./schema.js";
+import { conformValue, constraintViolations, type RouteConstraints, type SpecConstraints } from "./spec-constraints.js";
 import {
   containsFile,
   ExampleFile,
   pyLiteral,
   shellQuote,
   synthesizeArgs,
+  exampleScalar,
+  synthesizeParam,
   tsLiteral,
+  validateExample,
   wireJson,
   type ExampleArgs,
   type ExampleHints,
@@ -108,6 +112,78 @@ export function seededPathValue(api: ApiIR, resource: Resource, param: Param): S
   return String(base);
 }
 
+/** The spec's raw request schemas for an operation, when the spec text was read. */
+export function routeConstraints(hints: ExampleHints | undefined, op: Operation): RouteConstraints | undefined {
+  return hints?.constraints?.routes.get(`${op.method.toUpperCase()} ${op.path}`);
+}
+
+function paramValid(api: ApiIR, spec: SpecConstraints | undefined, raw: unknown, param: Param, value: unknown): boolean {
+  return validateExample(param.schema, value, api.schemas).length === 0 && (!spec || constraintViolations(spec, raw, value).length === 0);
+}
+
+/**
+ * The path value a documented call shows. The reference store's first id when the
+ * spec accepts it, so the call runs as written. An enum, a format or a pattern the
+ * seeded id breaks (`format_type` is `srt`, `webvtt` or `json`, not `dubbing_1`)
+ * takes the spec's own example or enum member, else a value conformed to it.
+ */
+export function documentedPathValue(api: ApiIR, resource: Resource, op: Operation, param: Param, hints?: ExampleHints): Scalar {
+  const seeded = seededPathValue(api, resource, param);
+  const spec = hints?.constraints;
+  const raw = routeConstraints(hints, op)?.params.get(`path:${param.name}`);
+  if (paramValid(api, spec, raw, param, seeded)) return seeded;
+  const declared = declaredArg(param);
+  if (declared !== undefined && paramValid(api, spec, raw, param, declared)) return declared;
+  const synthesized = synthesizeParam(param, synthOptionsFor(api, resource, hints));
+  const candidates = [synthesized, ...(spec ? [conformValue(spec, raw, synthesized, exampleScalar), conformValue(spec, raw, seeded, exampleScalar)] : [])];
+  for (const candidate of candidates) {
+    if ((typeof candidate === "string" || typeof candidate === "number" || typeof candidate === "boolean") && paramValid(api, spec, raw, param, candidate)) return candidate;
+  }
+  return seeded;
+}
+
+/**
+ * Args moved inside the constraints the IR does not carry. A repair is kept only
+ * when the IR still accepts the value, so this never trades one violation for another.
+ */
+function conformArgs(api: ApiIR, op: Operation, args: ExampleArgs, hints: ExampleHints | undefined): ExampleArgs {
+  const spec = hints?.constraints;
+  const route = routeConstraints(hints, op);
+  if (!spec || !route) return args;
+  const bag = <T>(where: string, params: readonly Param[], values: Readonly<Record<string, T>>): Record<string, T> =>
+    Object.fromEntries(Object.entries(values).map(([name, value]) => {
+      const param = params.find((item) => item.name === name);
+      const repaired = conformValue(spec, route.params.get(`${where}:${name}`), value, exampleScalar) as T;
+      return [name, param && validateExample(param.schema, repaired, api.schemas).length === 0 ? repaired : value];
+    }));
+  let body = args.body;
+  if (body !== undefined && op.body && route.body !== undefined) {
+    const repaired = conformValue(spec, route.body, body, exampleScalar);
+    if (validateExample(op.body, repaired, api.schemas).length === 0) body = repaired;
+  }
+  return {
+    path: args.path,
+    ...(body !== undefined ? { body } : {}),
+    query: bag("query", op.queryParams, args.query),
+    headers: bag("header", op.headerParams, args.headers),
+    cookies: bag("cookie", op.cookieParams, args.cookies),
+  };
+}
+
+/** Violations of the spec's raw constraints by a documented call. Empty when the API would accept it. */
+export function docCallViolations(op: Operation, args: ExampleArgs, hints: ExampleHints | undefined): string[] {
+  const spec = hints?.constraints;
+  const route = routeConstraints(hints, op);
+  if (!spec || !route) return [];
+  const out: string[] = [];
+  if (args.body !== undefined && route.body !== undefined) out.push(...constraintViolations(spec, route.body, args.body, "body"));
+  for (const { name, value } of args.path) out.push(...constraintViolations(spec, route.params.get(`path:${name}`), value, `path.${name}`));
+  for (const [where, values] of [["query", args.query], ["header", args.headers], ["cookie", args.cookies]] as const) {
+    for (const [name, value] of Object.entries(values)) out.push(...constraintViolations(spec, route.params.get(`${where}:${name}`), value, `${where}.${name}`));
+  }
+  return out;
+}
+
 function bagLiteral(values: Readonly<Record<string, unknown>>): string | undefined {
   return Object.keys(values).length ? tsLiteral(values) : undefined;
 }
@@ -192,12 +268,12 @@ function cliArgsFor(args: ExampleArgs, names: NonNullable<DocCallNames["cli"]>):
 /** The documented call for one operation on every surface. */
 export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, names: DocCallNames, options: DocCallOptions = {}): DocCall {
   const synth = synthOptionsFor(api, resource, options.hints);
-  const pathValue = options.pathValue ?? ((param: Param) => seededPathValue(api, resource, param));
+  const pathValue = options.pathValue ?? ((param: Param) => documentedPathValue(api, resource, op, param, options.hints));
   const base = synthesizeArgs(op, synth, pathValue);
   const headers: Record<string, Scalar> = { ...base.headers };
   const idempotent = Object.keys(headers).find((name) => name.toLowerCase() === IDEMPOTENCY_HEADER);
   if (idempotent) delete headers[idempotent];
-  const args: ExampleArgs = { ...base, query: { ...base.query, ...(options.query ?? {}) }, headers };
+  const args: ExampleArgs = conformArgs(api, op, { ...base, query: { ...base.query, ...(options.query ?? {}) }, headers }, options.hints);
   const tsSlots: Array<string | undefined> = [];
   if (op.body) tsSlots.push(args.body !== undefined ? tsLiteral(args.body) : undefined);
   if (op.queryParams.length) tsSlots.push(bagLiteral(args.query));
