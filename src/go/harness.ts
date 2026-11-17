@@ -471,6 +471,16 @@ function spawnText(command: string, args: string[], options: { cwd?: string; env
   });
 }
 
+/**
+ * The version a consumer go.mod requires for a module replaced by a local
+ * directory. Go checks it against the path: a path ending in /vN needs a vN
+ * version, so `example.com/harbor/v2 v0.0.0` does not parse.
+ */
+export function goRequireVersion(module: string): string {
+  const major = /\/v(\d+)$/.exec(module)?.[1];
+  return major && Number(major) >= 2 ? `v${major}.0.0` : "v0.0.0";
+}
+
 /** Build the harness for one written module, once per module directory. */
 export function buildGoHarness(moduleDir: string, plan: GoKitPlan): Promise<Build> {
   const key = resolve(moduleDir);
@@ -479,7 +489,7 @@ export function buildGoHarness(moduleDir: string, plan: GoKitPlan): Promise<Buil
   const build = (async (): Promise<Build> => {
     if (!goToolchain()) return { error: "no go toolchain on PATH" };
     const dir = mkdtempSync(join(tmpdir(), "lockstep-go-harness-"));
-    writeFileSync(join(dir, "go.mod"), `module lockstepgoharness\n\ngo ${plan.floor}\n\nrequire ${plan.module} v0.0.0\n\nreplace ${plan.module} => ${key}\n`);
+    writeFileSync(join(dir, "go.mod"), `module lockstepgoharness\n\ngo ${plan.floor}\n\nrequire ${plan.module} ${goRequireVersion(plan.module)}\n\nreplace ${plan.module} => ${key}\n`);
     writeFileSync(join(dir, "main.go"), goHarnessSource(plan));
     const binary = join(dir, process.platform === "win32" ? "harness.exe" : "harness");
     const result = await spawnText("go", ["build", "-o", binary, "."], { cwd: dir, env: goEnv(), timeoutMs: 240_000 });

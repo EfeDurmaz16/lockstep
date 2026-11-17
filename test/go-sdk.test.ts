@@ -249,6 +249,14 @@ describe("check runs the Go SDK against HTTP", () => {
     expect(report.go).toEqual({ ran: true, detail: `${report.scenarios} scenarios replayed through the generated Go SDK` });
   }, 180_000);
 
+  it("passes on an API at 2.x, whose module path ends in /v2 (review blocker: go.mod required v0.0.0)", async () => {
+    const v2 = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8").replace(/^ {2}version: .*$/m, '  version: "2.0.0"'));
+    expect(v2.version).toBe("2.0.0");
+    const report = await runLocalCheck(v2, { claims: false });
+    expect(report.claims[0]?.ok, report.claims[0]?.detail).toBe(true);
+    expect(report.claims[0]?.detail).toContain("async Python, and Go matched HTTP");
+  }, 180_000);
+
   it("goes red when the Go SDK does not build (audit M01 passed green before)", async () => {
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     files["go/customers.go"] = "package harbor\n\nthis is not Go\n";
