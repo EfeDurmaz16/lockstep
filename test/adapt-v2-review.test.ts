@@ -503,3 +503,14 @@ describe("lockstep.yaml edits", () => {
     expect((parseYaml(text) as { clients: { id: string }[] }).clients.map((client) => client.id)).toEqual(["old-ts", "notes-sdk-js-ts"]);
   });
 });
+
+describe("resource words that split oddly", () => {
+  it("reads OAuthGrants on /oauth/grants as agreeing, not as a stranger word auth", () => {
+    const ir = loadOpenApi(join(FIX, "cross.yaml"));
+    const op = ir.resources.flatMap((resource) => resource.operations).find((entry) => entry.id === "listEmails")!;
+    const method = { path: "OAuthGrants.list", impl: "OAuthGrants.list", params: [], routes: [{ verb: "GET" as const, path: "/oauth/grants", shape: "GET /oauth/grants", file: "x.py", line: 1, binding: { holes: [] }, via: [] }], unread: [] };
+    const surface: SdkSurface = { language: "py", ecosystem: "local", package: "x", root: ".", importPath: "x", entry: { kind: "module" }, methods: [method], extraction: { callSites: 1, unparsed: 0, ratio: 1 }, notes: [] };
+    const spec = { ...ir, resources: [{ ...ir.resources[0]!, operations: [{ ...op, id: "listGrants", path: "/oauth/grants" }] }] };
+    expect(mapSurface(spec, surface)[0]).toMatchObject({ target: "OAuthGrants.list", confidence: "high" });
+  });
+});

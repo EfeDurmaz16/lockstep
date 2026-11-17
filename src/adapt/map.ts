@@ -139,7 +139,9 @@ function fitOf(op: Operation, method: SdkMethod, route: SdkRoute, matchedBy: Fit
   const corroborated = words.some((word) => path.has(word));
   // A joined word (inboxthreademail from InboxThreadEmails) is no stranger when each of its words is in the path.
   const joined = new Map(method.path.split(".").slice(0, -1).map((part) => identWords(part)).filter((split) => split.length > 1).map((split) => [stem(split.join("")), split.map(stem)] as const));
-  const strangers = words.filter((word) => !path.has(word) && !(joined.get(word)?.every((part) => path.has(part)) ?? false));
+  // OAuthGrants splits into o, auth, grants: "auth" is part of the path word oauth, not another resource.
+  const inPathWord = (word: string): boolean => word.length >= 4 && [...path].some((entry) => entry.length > word.length && (entry.startsWith(word) || entry.endsWith(word)));
+  const strangers = words.filter((word) => !path.has(word) && !inPathWord(word) && !(joined.get(word)?.every((part) => path.has(part) || inPathWord(part)) ?? false));
   let score = 0;
   if (route.via.length === 0) score += 4;
   if (!method.aliasOf) score += 2;
