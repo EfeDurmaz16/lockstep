@@ -746,7 +746,7 @@ if errors.As(err, &apiErr) {
 if ${pkg}.IsRateLimited(err) { /* back off */ }
 \`\`\`
 
-Network and context errors come back unwrapped, so \`errors.Is(err, context.Canceled)\` works.
+Network and context errors name the method and the route template, never the URL, so a query credential or a filled path cannot reach a log. They wrap the cause, so \`errors.Is(err, context.Canceled)\` and \`errors.Is(err, context.DeadlineExceeded)\` work.
 
 ## Retries and idempotency
 

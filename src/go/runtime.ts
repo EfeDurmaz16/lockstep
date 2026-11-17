@@ -484,6 +484,7 @@ func (c *Client) send(ctx context.Context, r *request, opts []Option) (*http.Res
 		}
 		req, err := http.NewRequestWithContext(attemptCtx, r.method, target, reader)
 		if err != nil {
+			err = transportError(r, attemptCtx, err)
 			cancel()
 			return nil, err
 		}
@@ -518,7 +519,7 @@ func (c *Client) send(ctx context.Context, r *request, opts []Option) (*http.Res
 			res, err = nil, context.DeadlineExceeded
 		}
 		if err != nil {
-			err = transportError(attemptCtx, err)
+			err = transportError(r, attemptCtx, err)
 			cancel()
 			if ctx.Err() != nil || attempt >= retries {
 				cfg.logAttempt(ctx, r, attempt, start, nil, err, 0)
@@ -565,13 +566,20 @@ func (c *Client) send(ctx context.Context, r *request, opts []Option) (*http.Res
 	}
 }
 
-// transportError is what a failed Do returns. A header timeout cancels the
-// attempt with a cause, and the cause is what errors.Is should see.
-func transportError(attemptCtx context.Context, err error) error {
-	if cause := context.Cause(attemptCtx); errors.Is(cause, context.DeadlineExceeded) && !errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("%w (%v)", cause, err)
+// transportError is what a failed Do returns. A *url.Error spells the whole
+// URL, the filled path and a query credential included, so only its cause is
+// kept, under the method and the route template, the way [*APIError] reads.
+// A header timeout cancels the attempt with a cause, and the cause is what
+// errors.Is should see.
+func transportError(r *request, attemptCtx context.Context, err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		err = urlErr.Err
 	}
-	return err
+	if cause := context.Cause(attemptCtx); errors.Is(cause, context.DeadlineExceeded) && !errors.Is(err, context.DeadlineExceeded) {
+		err = fmt.Errorf("%w (%v)", cause, err)
+	}
+	return fmt.Errorf("%s: %s %s: %w", errorPrefix, r.method, r.route, err)
 }
 
 // logAttempt writes one debug record per attempt when [WithLogger] is set.
@@ -616,6 +624,11 @@ func (c *Client) requestURL(cfg *config, r *request) (string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
+		// A *url.Error quotes the URL it could not parse; keep only the cause.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			err = urlErr.Err
+		}
 		return "", fmt.Errorf("%s: bad request URL for %s %s: %w", errorPrefix, r.method, r.route, err)
 	}
 	if r.rawURL == "" && (len(r.query) > 0 || len(cfg.query) > 0) {

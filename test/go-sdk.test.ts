@@ -465,5 +465,66 @@ func TestTheTimeoutStillBoundsTheWaitForHeaders(t *testing.T) {
 `);
     expect(failing).toEqual([]);
   }, 180_000);
+
+  it("keeps the query credential and the filled path out of a transport error (review: *url.Error spelled the URL)", () => {
+    const failing = probe(relay, "transport_error", ({ pkg, call }) => `package ${pkg}
+
+import (
+\t"context"
+\t"errors"
+\t"net/http"
+\t"net/http/httptest"
+\t"net/url"
+\t"strings"
+\t"testing"
+\t"time"
+)
+
+func leaks(t *testing.T, err error) {
+\tt.Helper()
+\tif err == nil {
+\t\tt.Fatal("no error")
+\t}
+\ttext := err.Error()
+\tfor _, secret := range []string{"sk_live_SECRET", "cus_private_123", "api_key="} {
+\t\tif strings.Contains(text, secret) {
+\t\t\tt.Fatalf("error text carries %q: %s", secret, text)
+\t\t}
+\t}
+\tif !strings.Contains(text, "GET /v1/clients/{id}") {
+\t\tt.Fatalf("error text does not name the route template: %s", text)
+\t}
+\tvar urlErr *url.Error
+\tif errors.As(err, &urlErr) {
+\t\tt.Fatalf("returned a *url.Error, which spells the URL: %s", text)
+\t}
+}
+
+func TestConnectionErrorKeepsTheURLOut(t *testing.T) {
+\tc := NewClient(WithBaseURL("http://127.0.0.1:1"), WithAPIKey("sk_live_SECRET"), WithMaxRetries(0))
+\t_, err := ${call(/\*[A-Z]\w*/)}(context.Background(), "cus_private_123")
+\tleaks(t, err)
+}
+
+func TestTimeoutKeepsTheURLOutAndItsIdentity(t *testing.T) {
+\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+\tdefer srv.Close()
+\tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("sk_live_SECRET"), WithMaxRetries(0), WithTimeout(50*time.Millisecond))
+\t_, err := ${call(/\*[A-Z]\w*/)}(context.Background(), "cus_private_123")
+\tleaks(t, err)
+\tif !errors.Is(err, context.DeadlineExceeded) {
+\t\tt.Fatalf("err = %v, want context.DeadlineExceeded", err)
+\t}
+\tctx, cancel := context.WithCancel(context.Background())
+\tcancel()
+\t_, err = ${call(/\*[A-Z]\w*/)}(ctx, "cus_private_123")
+\tleaks(t, err)
+\tif !errors.Is(err, context.Canceled) {
+\t\tt.Fatalf("err = %v, want context.Canceled", err)
+\t}
+}
+`);
+    expect(failing).toEqual([]);
+  }, 180_000);
 });
 
