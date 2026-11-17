@@ -12,7 +12,7 @@ import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { emitCli } from "./cli-kit/emit.js";
-import { cliNames, pathParamsInPathOrder, type CliOperationInput } from "./cli-kit/model.js";
+import { cliEnvNames, cliNames, pathParamsInPathOrder, type CliOperationInput } from "./cli-kit/model.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -6890,7 +6890,7 @@ The customer owns this folder. Nothing here calls a Lockstep server.
 - Published clients: \`lockstep audit\`
 
 On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
-${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
+${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN` for the SDKs and the MCP server. The CLI reads its own key variable, named in `CLI.md`. Never write either into this folder, reports, or traces.\n"}
 
 ## Surface
 
@@ -7392,7 +7392,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
       "## Use",
       "",
       auth
-        ? "From a consumer project, install this kit path for TypeScript or Python. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
+        ? `From a consumer project, install this kit path for TypeScript or Python. Token is \`LOCKSTEP_TOKEN\` for these SDK examples; the \`${names.npmBin}\` CLI reads \`${cliEnvNames(names.npmBin).apiKey}\` instead (see \`CLI.md\`). Do not put either in this file. A token that already carries a scheme (\`Basic xyz\`) is sent verbatim, and constructor \`headers\` override the default headers except the body \`Content-Type\`, which the encoder owns, for APIs whose keys go raw in \`Authorization\`.`
         : "From a consumer project, install this kit path for TypeScript or Python. This API does not declare authentication.",
       "",
       "TypeScript:",

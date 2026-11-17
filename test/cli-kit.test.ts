@@ -232,6 +232,12 @@ describe("customer branding", () => {
     }
   });
 
+  it("tells README and AGENTS.md readers that the CLI reads its own key variable", () => {
+    expect(harborFiles["README.md"]).toContain("the `harbor` CLI reads `HARBOR_API_KEY` instead (see `CLI.md`)");
+    expect(harborFiles["AGENTS.md"]).toContain("The CLI reads its own key variable, named in `CLI.md`.");
+    expect(harborFiles["CLI.md"]).toContain("HARBOR_API_KEY");
+  });
+
   it("gives two kits disjoint environment variables", () => {
     const a = Object.values(readCliSpec(harborFiles["cli.ts"] ?? "")?.env ?? {});
     const b = Object.values(readCliSpec(widgetFiles["cli.ts"] ?? "")?.env ?? {});
