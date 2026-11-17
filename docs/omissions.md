@@ -6,9 +6,31 @@ names what the model does not carry. The second pass does not depend on the
 parser reaching a construct, so a keyword the parser never looks at still gets
 a row.
 
-The rule: nothing is dropped in silence. Each row has a JSON pointer into the
+The goal: nothing is dropped in silence. Each row has a JSON pointer into the
 spec, a stable construct name, a severity, and one sentence that says what the
 kit does instead.
+
+How that is held, and how far:
+
+- **An allow list, not a deny list.** For each kind of object the scan walks
+  (schema, parameter, media type, request body, response, operation, path
+  item, and the Swagger 2 forms), `KNOWN_KEYS` lists the keys the parser reads
+  or a construct names. Any other key that is not an `x-` extension or an
+  annotation is a `keyword.unknown` info row. So a keyword nobody taught the
+  compiler is named, not ignored.
+- **An oracle that does not share the table.** `test/keyword-ablation.test.ts`
+  deletes every key in 13 fixtures (trimmed Stripe, Slack, OpenAI, Cloudflare,
+  Anthropic, Square, Sentry, Snyk, and the OpenAPI 3.1, 3.2 and Swagger 2
+  probes), then changes its value, and re-parses. A key that no edit changes
+  the IR for, and that no row points at, fails the test. The exceptions are a
+  reviewed list in that file, each with its reason (annotations, a path
+  parameter's `required`, `explode` on a scalar, an empty container, OAuth 2
+  flow details).
+- **What it does not cover.** A key the parser reads but reads wrong (a
+  misread, not a drop) changes the IR and passes the oracle. Those are caught
+  by named tests, not by this mechanism. Objects outside the walked kinds
+  (`info`, `tags`, security schemes beyond their type, name and location) are
+  not in the allow list.
 
 `lockstep inspect <spec>` prints the rows. `lockstep analyze <spec> --out ir.json`
 writes the full list.
@@ -66,6 +88,12 @@ spec has thousands of them (Stripe has 7,048 value constraints).
 | `auth.unusable` | a security alternative names a scheme that is not declared, or one the kit cannot send | drops that alternative. If none is left, the operation uses the API default and the row says which |
 | `auth.scopes` | scopes are not an array of strings | reads the strings that are there |
 | `parameter.in` | Swagger 2 `formData` fields beside a `body` parameter | sends the body only |
+| `path.literalQuery` | a query key repeats in the path string (`/x?a=1&a=2`), or a value only partly templates (`?q=pre-{v}`) | sends the last value, or the value as written |
+
+An operation whose own security alternatives are all set aside carries
+`authDegraded: true` in the IR, so a surface or `check` can leave it out of
+auth claims. Its `auth.unusable` row says "the API default" when the spec has
+root security and "the first declared scheme" when it has none.
 
 ## Degraded and info rows written by the scan
 
@@ -97,9 +125,25 @@ one row per construct.
 | `response.alternateSuccess`, `response.headers`, `response.links` | info | yes |
 | `media.itemSchema` (outside `text/event-stream`) | degraded | |
 | `media.encoding` | info | yes |
+| `schema.unionSiblings` (properties beside `oneOf`/`anyOf` with real arms) | degraded | |
+| `schema.constraintUnion` (arms that only add `required` and similar; the object is read) | degraded | |
+| `schema.mixedEnum` (members of another type are dropped) | degraded | |
+| `schema.constValue` (a non-string `const`, a boolean `enum`) | degraded | yes |
+| `schema.contentSchema` | info | yes |
+| `schema.discriminatorName` (Swagger 2 string discriminator) | degraded | |
+| `parameter.allowReserved` | degraded | |
+| `parameter.allowEmptyValue` | info | yes |
+| `parameter.transportHeader` (`Accept`, `Content-Type`, `Authorization` declared as a parameter) | degraded if required, else info | |
+| `requestBody.unsendableContent` (Swagger 2 body or form fields sent to an operation that consumes neither) | degraded | |
+| `response.unreadableContent` (Swagger 2 operation that produces no JSON type) | degraded | |
+| `response.streamSchema` (an event-stream schema beside a JSON response) | degraded | |
+| `response.file` (Swagger 2 `type: file` response) | degraded | |
+| `keyword.unknown` (any key outside the allow list) | info | yes |
 
-Not reported: `x-` extensions, examples, defaults, titles and external docs.
-They describe the API and do not change what goes on the wire.
+Not reported: `x-` extensions and annotations (`description`, `summary`,
+`title`, `example`, `examples`, `default`, `deprecated`, `externalDocs`,
+`$comment` and the JSON Schema identifiers). They describe the API and do not
+change what goes on the wire.
 
 ## What changed in how specs are read
 
@@ -107,6 +151,14 @@ They describe the API and do not change what goes on the wire.
   one. An empty optional body is ignored. An optional body with fields is
   dropped and named. Only a required body with fields omits the operation.
 - **Security.** Parsing never throws on a `security` block. See `auth.unusable`.
+- **Server variables.** `https://{region}.sentry.io` with a declared default
+  of `us` is `https://us.sentry.io`. A variable with no default stays in the
+  URL as written. Either way the row names it.
+- **Union arms that only constrain.** `{ type: object, properties: {a, b},
+  anyOf: [{ required: [a] }, { required: [b] }] }` is read as the object; it
+  was `union[any, any]`. `null` in an `enum` makes the field nullable.
+- **A template in the path's query.** `/search?q={query}` sends the declared
+  parameter `query` as the required query key `q`, not the literal `{query}`.
 - **Constants in the path string.** `/v1/messages?beta=true` is the route
   `/v1/messages` plus the wire constant `beta=true`, sent by every surface and
   never passed by the caller. When another operation has the same method and

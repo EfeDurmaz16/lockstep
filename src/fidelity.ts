@@ -5,9 +5,9 @@ import { omissionSeverity } from "./omissions.js";
  * The part of `ir.degraded` that `generate`, `check` and the kit README must
  * say out loud. `inspect` lists every row; these surfaces print a count and,
  * in full, the rows that mean the kit may not reach or authenticate to the
- * API at all, because a green `check` over a kit that sends the wrong
- * credential to `https://{region}.sentry.io` is the quiet failure a buyer
- * cannot see.
+ * API the way the spec says, because a green `check` over a kit that sends a
+ * fallback credential, or only ever calls the default region, is the quiet
+ * failure a buyer cannot see.
  */
 
 /** Constructs whose rows change who the kit authenticates as, or where it sends requests. */
