@@ -868,18 +868,20 @@ export function recover(input: RecoverInput): RecoverReport {
   for (const entry of enums.values()) {
     review.push({ kind: "enum-closed", severity: "low", title: `${entry.pointer} closed to ${Object.keys(entry.values).length} observed values`, detail: `Values seen: ${Object.entries(entry.values).map(([value, count]) => `${value} (${count})`).join(", ")}. A value the recording never saw will read as drift.`, operations: [], evidence: [], resolution: "enum in the draft, marked with observedValues in x-lockstep-source." });
   }
-  if (notObserved.length && hasTraffic) {
+  // Postman saved examples are observations too: the wording counts what was actually seen.
+  const recorded = exchanges.some((exchange) => exchange.status !== undefined);
+  if (notObserved.length && recorded) {
     review.push({
       kind: "not-observed",
       severity: "low",
-      title: `${notObserved.length} operation(s) were never answered with a 2xx in the recorded traffic`,
+      title: `${notObserved.length} of ${sortedOps.length} operation(s) have no recorded 2xx response`,
       detail: notObserved.map((op) => `${op.verb} ${op.path}`).join(", "),
       operations: notObserved.map((op) => op.shape),
       evidence: [],
-      resolution: "Kept with low confidence and an unknown response shape. Record a test that calls them to type their responses.",
+      resolution: "Kept with low confidence and an unknown response shape. Record a test that calls them, or save an example response, to type their responses.",
     });
   } else if (notObserved.length) {
-    review.push({ kind: "not-observed", severity: "low", title: `No traffic was recorded, so all ${notObserved.length} response shapes are unknown`, detail: "Routes, parameter names and body field names come from source code and docs. Types need recorded responses.", operations: [], evidence: [], resolution: "Run lockstep record around the SDK's or the customer's own tests, then recover again with --har." });
+    review.push({ kind: "not-observed", severity: "low", title: `No response was recorded or saved, so ${notObserved.length === sortedOps.length ? "all " : ""}${notObserved.length} response shape(s) are unknown`, detail: "Routes, parameter names and body field names come from source code, docs and saved requests. Types need recorded responses.", operations: notObserved.map((op) => op.shape), evidence: [], resolution: "Run lockstep record around the SDK's or the customer's own tests, then recover again with --har." });
   }
   for (const entry of untyped) {
     review.push({ kind: "untyped-response", severity: "low", title: `${entry.op.verb} ${entry.op.path} ${entry.status}: response body is ${entry.media.join(", ")}`, detail: "The body was not JSON or was not stored in the recording, so it has no schema.", operations: [entry.op.shape], evidence: [], resolution: "Response declared without content." });

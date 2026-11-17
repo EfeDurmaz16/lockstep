@@ -148,6 +148,22 @@ describe("recover: traffic settles what it can see", () => {
     expect(run(true)).toBe(true);
   });
 
+  it("counts a saved Postman example as an observation when it says what is unknown", () => {
+    const postman = [{ id: "postman:p", kind: "postman" as const, label: "p", location: "p.json", items: 2, notes: [] }];
+    const report = recover({
+      sources: postman,
+      sdks: [],
+      docs: [],
+      exchanges: [
+        exchange("GET", "http://h.test/v1/notes/n_1", 404, { error: "missing" }, { source: "postman:p" }),
+        exchange("GET", "http://h.test/v1/tags", 200, [{ name: "a" }], { source: "postman:p" }),
+      ],
+    });
+    expect(report.summary.observed).toBe(2);
+    const item = report.review.find((entry) => entry.kind === "not-observed")!;
+    expect(item.title).toBe("1 of 2 operation(s) have no recorded 2xx response");
+  });
+
   it("marks operations answered 2xx without credentials as public", () => {
     const doc = recover({ sources, sdks: [], docs: [], exchanges: [exchange("GET", "http://h.test/v1/health", 200, { ok: true }, { requestHeaders: {} }), exchange("GET", "http://h.test/v1/me", 200, { id: "u_1" })] }).document as unknown as Doc & { security: unknown };
     expect(doc.security).toEqual([{ bearerAuth: [] }]);
