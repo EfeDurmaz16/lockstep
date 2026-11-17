@@ -345,6 +345,17 @@ is built from the spec the SDK repository was last generated from.
 
 ## Rehearsing without GitHub
 
+`examples/harbor/fleet.yml` lists one generated SDK and the two hand-written
+Harbor clients under `examples/harbor/clients`. With no token set, every
+command plans offline and sends nothing:
+
+```sh
+pnpm build
+cd examples/harbor
+node ../../dist/src/cli.js pr-check openapi-v2.yaml --base-spec openapi.yaml --fleet fleet.yml
+node ../../dist/src/cli.js sync openapi-v2.yaml --base-spec openapi.yaml --fleet fleet.yml --out /tmp/harbor-sync
+```
+
 `src/github/fake.ts` is an in-memory GitHub API that records every request.
 The tests run against it, and you can too:
 
