@@ -20,6 +20,15 @@ function fail(message: string): never {
   process.exit(2);
 }
 
+/** An input that cannot be read is a usage problem (exit 2), not drift (exit 1). */
+function inputOrExit<T>(load: () => T): T {
+  try {
+    return load();
+  } catch (error) {
+    fail(`docs-check: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 export interface DocsCheckArgs {
   source: string;
   spec?: string;
@@ -134,9 +143,9 @@ export async function docsCheckCommand(argv: string[]): Promise<void> {
   let spec: DocsCheckOptions["spec"];
   if (specRef) {
     const loaded = await loadSpec(specRef, cwd, invoked);
-    spec = { path: loaded.path, ir: parseOpenApi(loaded.path, loaded.text, project?.overlay), mapSchemas: declaredMapSchemas(loaded.text) };
+    spec = { path: loaded.path, ir: inputOrExit(() => parseOpenApi(loaded.path, loaded.text, project?.overlay)), mapSchemas: declaredMapSchemas(loaded.text) };
   }
-  const sdks = loadSdks(args.sdks, cwd, invoked);
+  const sdks = inputOrExit(() => loadSdks(args.sdks, cwd, invoked));
   if (!spec && !sdks.ts.length && !sdks.py.length && !args.cliSource) fail("docs-check needs something to check against: --spec, --sdk, or --cli-source (or api.spec in lockstep.yaml).");
   if ((args.execute || args.baseUrl) && !spec) fail("--execute and --base-url need --spec");
   const source = /^https?:\/\//.test(args.source) ? args.source : resolveUserPath(args.source, cwd, invoked);
@@ -146,7 +155,7 @@ export async function docsCheckCommand(argv: string[]): Promise<void> {
     spec,
     tsSdks: sdks.ts,
     pySdks: sdks.py,
-    cli: args.cli ? { name: args.cli, index: args.cliSource ? indexCommanderCli(resolveUserPath(args.cliSource, cwd, invoked), args.cli) : undefined } : undefined,
+    cli: args.cli ? { name: args.cli, index: args.cliSource ? inputOrExit(() => indexCommanderCli(resolveUserPath(args.cliSource!, cwd, invoked), args.cli!)) : undefined } : undefined,
     execute: args.execute,
     baseUrl: args.baseUrl,
     token: args.baseUrl ? process.env.LOCKSTEP_TOKEN : undefined,
