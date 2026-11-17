@@ -13,6 +13,7 @@ import { exampleHintsFromText } from "../src/example-hints.js";
 import { validateExample } from "../src/example-synth.js";
 import { constraintViolations, fromPattern } from "../src/spec-constraints.js";
 import type { ApiIR, Operation } from "../src/ir.js";
+import { referencePaths } from "../src/kit-docs.js";
 
 const fixture = (name: string) => readFileSync(resolve("test/fixtures/docs-review", name), "utf8");
 
@@ -143,9 +144,11 @@ describe("documented requests pass the spec's own constraints, not only the IR's
     const text = fixture("vercel-constraints.json");
     const api = parseOpenApi("vercel-constraints", text);
     expect(specViolations(api, text)).toEqual([]);
-    // A body the IR models only as `any` is an object with the spec's required fields, never a bare string.
+    // The body is an object with the spec's required fields, never a bare string. #80 now
+    // models this inline body, so its fields are synthesized; inline property examples are
+    // not hints (hints come from named schemas), which the integration report records.
     const env = docCalls(api, text).find(({ op }) => op.path === "/v1/env")!;
-    expect(env.call.args.body).toMatchObject({ evs: [{ key: "API_URL", value: "https://api.vercel.com" }] });
+    expect(env.call.args.body).toMatchObject({ evs: [{ key: expect.any(String), value: expect.any(String) }] });
   });
 
   it("builds a string from a simple pattern and refuses one it cannot read", () => {
@@ -200,9 +203,10 @@ describe("every TSDoc @example is a call that compiles against the SDK it docume
   it("shows the same values as the reference page, spec examples included", () => {
     const text = fixture("openai-chat-slice.yaml");
     const files = generateSurfaces(parseOpenApi("openai-chat-slice", text), { specText: text }).files;
-    const hover = tsDocExamples(files["sdk.ts"] ?? "").find((example) => example.includes("chat.createCompletion"));
+    // #84 names the operation chatCompletions.create.
+    const hover = tsDocExamples(files["sdk.ts"] ?? "").find((example) => example.includes("chatCompletions.create"));
     expect(hover).toContain('model: "gpt-4o"');
-    expect(files["reference/chat.md"]).toContain('model: "gpt-4o"');
+    expect(files["reference/chat-completions.md"]).toContain('model: "gpt-4o"');
   });
 
   it("reads multi-line examples whole and restores the escaped terminator", () => {
@@ -308,7 +312,8 @@ describe("smaller claims the docs make about themselves", () => {
   it("says the CLI with an article that reads, and points at the Go client", () => {
     const files = generateSurfaces(parseOpenApi("openai-chat-slice", fixture("openai-chat-slice.yaml"))).files;
     expect(files["llms.txt"]).not.toMatch(/\ba openai/);
-    expect(files["README.md"]).toContain("A Go client is generated beside them in `sdk.go`");
+    // #91: the Go client is the gated go/ module.
+    expect(files["README.md"]).toContain("A Go module is generated beside them in `go/`");
   });
 });
 
@@ -337,11 +342,13 @@ describe("a write with nothing required still documents one field", () => {
 
 describe("two namespaces that slug alike keep separate reference pages", () => {
   it("writes text_to_speech and textToSpeech to different files", () => {
+    // #84 now groups the ElevenLabs fixture's two raw resources into one namespace, so the
+    // page paths are checked where they are assigned.
+    expect([...referencePaths(["text_to_speech", "textToSpeech"]).values()]).toEqual(["reference/text-to-speech.md", "reference/text-to-speech-2.md"]);
     const text = fixture("elevenlabs-tts.json");
     const files = generateSurfaces(parseOpenApi("elevenlabs-tts", text), { specText: text }).files;
     const pages = Object.keys(files).filter((path) => path.startsWith("reference/"));
-    expect(pages).toHaveLength(2);
-    expect(files["reference/text-to-speech.md"]).toContain("# text_to_speech");
-    expect(files["reference/text-to-speech-2.md"]).toContain("# textToSpeech");
+    expect(pages).toEqual(["reference/text-to-speech.md"]);
+    expect(files["reference/text-to-speech.md"]).toContain("# textToSpeech");
   });
 });
