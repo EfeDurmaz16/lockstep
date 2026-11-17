@@ -877,11 +877,17 @@ async function main(): Promise<void> {
       return;
     }
     // The oracle reads the document itself, never the IR: see src/raw-oracle.ts.
+    const rawSpecPath = specFrom(argv, project);
     const report = await runLocalCheck(ir, {
       limit,
       files: files ?? generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files,
       waiveOmissions,
-      rawSpec: loadRawSpec(specFrom(argv, project), project?.overlay, fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined),
+      rawSpec: loadRawSpec(
+        rawSpecPath,
+        project?.overlay,
+        fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined,
+        isSpecUrl(rawSpecPath) && sources.has(rawSpecPath) ? sources.read(rawSpecPath) : undefined,
+      ),
       maxOmitted: arg("--max-omitted", argv),
       sweep: !argv.includes("--no-sweep"),
       requireOracle: argv.includes("--require-oracle"),

@@ -791,9 +791,12 @@ export function loadRawSpec(
   path: string,
   overlay?: SpecOverlay,
   remote?: { remoteDocs: Record<string, unknown>; remoteRedirects: Record<string, string> },
+  /** Body of a spec read from a URL; a local path is read here. */
+  fetchedText?: string,
 ): unknown | undefined {
-  if (!existsSync(path)) return undefined;
-  const text = readFileSync(path, "utf8");
+  const local = existsSync(path);
+  if (!local && fetchedText === undefined) return undefined;
+  const text = fetchedText ?? readFileSync(path, "utf8");
   let doc: unknown;
   try {
     doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
@@ -804,7 +807,8 @@ export function loadRawSpec(
   if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths)) return undefined;
   try {
     let next = overlay ? applyOverlay(doc, overlay) : doc;
-    next = bundleExternalRefs(next, resolvePath(path), {
+    // A URL has no sibling files: bundle only what --fetch-refs read, as the parser does.
+    if (local || remote) next = bundleExternalRefs(next, resolvePath(path), {
       refs: overlay?.refs,
       remoteDocs: remote?.remoteDocs,
       remoteRedirects: remote?.remoteRedirects,
