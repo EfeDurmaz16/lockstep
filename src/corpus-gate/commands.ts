@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compareTables, DEFAULT_MAX_UNAVAILABLE, latestGreen, readTable } from "./compare.js";
+import { compareTables, isGreenTable, latestGreen, readTable, type CompareOptions } from "./compare.js";
 import { loadManifest, parseCandidates, parseManifest, parseShard, select } from "./manifest.js";
 import { materialize } from "./fetch.js";
 import { pinCandidates } from "./pin.js";
@@ -17,9 +17,10 @@ const USAGE = `corpus gate: acceptance over frozen public OpenAPI specs
   run      [--smoke | --only a,b | --shard i/n] [--cli dist/src/cli.js] [--jobs N]
            [--budget-minutes M] [--check-limit N] [--timeout-scale X] [--heap-mb N]
            [--cache DIR] [--work DIR] [--keep] [--out PATH] [--baseline PATH|none]
-           [--subject-commit SHA] [--manifest PATH] [--python "cmd args"] [--max-unavailable N]
-  compare  TABLE.json [--baseline PATH] [--write] [--max-unavailable N]
-  merge    SHARD.json... --out PATH [--baseline PATH|none] [--manifest PATH]
+           [--subject-commit SHA] [--manifest PATH] [--python "cmd args"]
+           [--require-baseline] [--max-uncompared N] [--accept id,id]
+  compare  TABLE.json [--baseline PATH] [--write] [--require-baseline] [--max-uncompared N] [--accept id,id]
+  merge    SHARD.json... --out PATH [--baseline PATH|none] [--manifest PATH] [--require-baseline] [--accept id,id]
   fetch    [--smoke | --only a,b] [--cache DIR]
   pin      [--candidates PATH] [--manifest PATH] [--version V] [--limit N] [--cache DIR]
 
@@ -60,12 +61,12 @@ function numberFlagOrZero(argv: string[], name: string, fallback: number): numbe
 /** The flags each command reads. Anything else is refused before any work starts. */
 const OPTIONS = {
   run: {
-    valued: ["--only", "--shard", "--cli", "--jobs", "--budget-minutes", "--check-limit", "--timeout-scale", "--heap-mb", "--cache", "--work", "--out", "--baseline", "--subject-commit", "--manifest", "--python", "--max-unavailable"],
-    switches: ["--smoke", "--keep"],
+    valued: ["--only", "--shard", "--cli", "--jobs", "--budget-minutes", "--check-limit", "--timeout-scale", "--heap-mb", "--cache", "--work", "--out", "--baseline", "--subject-commit", "--manifest", "--python", "--max-uncompared", "--accept"],
+    switches: ["--smoke", "--keep", "--require-baseline"],
     positional: 0,
   },
-  compare: { valued: ["--baseline", "--max-unavailable"], switches: ["--write"], positional: 1 },
-  merge: { valued: ["--out", "--baseline", "--manifest", "--max-unavailable"], switches: [], positional: Infinity },
+  compare: { valued: ["--baseline", "--max-uncompared", "--accept"], switches: ["--write", "--require-baseline"], positional: 1 },
+  merge: { valued: ["--out", "--baseline", "--manifest", "--max-uncompared", "--accept"], switches: ["--require-baseline"], positional: Infinity },
   fetch: { valued: ["--only", "--cache", "--manifest"], switches: ["--smoke"], positional: 0 },
   pin: { valued: ["--candidates", "--manifest", "--version", "--limit", "--cache"], switches: [], positional: 0 },
 } as const;
@@ -122,7 +123,7 @@ function subjectOf(cli: string, override?: string): GateTable["subject"] {
   let packageRoot = dirname(cli);
   while (!existsSync(join(packageRoot, "package.json")) && dirname(packageRoot) !== packageRoot) packageRoot = dirname(packageRoot);
   const rel = relative(packageRoot, cli) || cli;
-  if (override) return { cli: rel, gitCommit: override };
+  if (override) return { cli: rel, gitCommit: override, asserted: true };
   let dir = dirname(cli);
   for (let depth = 0; depth < 6; depth += 1) {
     if (existsSync(join(dir, ".git"))) {
@@ -136,8 +137,25 @@ function subjectOf(cli: string, override?: string): GateTable["subject"] {
   return { cli: rel };
 }
 
+/**
+ * Write the table and its Markdown twin. A red table never replaces a table that is a
+ * bar (green or baseline): a red rerun on the same day and commit as a committed green
+ * table goes to `<stem>-red` instead, and says so.
+ */
 function writeOutputs(base: string, table: GateTable, manifest: GateManifest): void {
-  const stem = base.endsWith(".json") ? base.slice(0, -5) : base;
+  let stem = base.endsWith(".json") ? base.slice(0, -5) : base;
+  if (table.gate?.verdict === "red" && existsSync(`${stem}.json`)) {
+    let existing: GateTable | undefined;
+    try {
+      existing = readTable(`${stem}.json`);
+    } catch {
+      existing = undefined;
+    }
+    if (existing && isGreenTable(existing)) {
+      process.stderr.write(`${stem}.json holds a ${existing.gate?.verdict} table; not overwriting it with a red one\n`);
+      stem = `${stem}-red`;
+    }
+  }
   mkdirSync(dirname(resolve(stem)), { recursive: true });
   writeFileSync(`${stem}.json`, `${JSON.stringify(table, null, 2)}\n`);
   writeFileSync(`${stem}.md`, renderMarkdown(table, manifest));
@@ -150,16 +168,37 @@ function displayPath(path: string): string {
   return rel && !rel.startsWith("..") ? rel : path;
 }
 
+/**
+ * The table to compare with. `--require-baseline` (CI passes it) makes "no baseline" an
+ * environment error, so a deleted or renamed results directory can never pass as a
+ * first-bar run.
+ */
 function resolveBaseline(argv: string[]): { path: string; table: GateTable } | undefined {
   const raw = flag(argv, "--baseline");
-  if (raw === "none") return undefined;
+  const required = argv.includes("--require-baseline");
+  if (raw === "none") {
+    if (required) throw new UsageError("--baseline none contradicts --require-baseline");
+    return undefined;
+  }
   if (raw) return { path: displayPath(resolve(raw)), table: readTable(resolve(raw)) };
-  return latestGreen(resolve(RESULTS_DIR), root);
+  const found = latestGreen(resolve(RESULTS_DIR), root);
+  if (!found && required) throw new UsageError(`no committed green full table under ${RESULTS_DIR} to compare with (--require-baseline)`);
+  return found;
+}
+
+function compareOptions(argv: string[], againstPath: string | undefined): CompareOptions {
+  const max = flag(argv, "--max-uncompared");
+  const accept = flag(argv, "--accept");
+  return {
+    ...(againstPath ? { againstPath } : {}),
+    ...(max !== undefined ? { maxUncompared: numberFlagOrZero(argv, "--max-uncompared", 0) } : {}),
+    ...(accept ? { accept: accept.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
+  };
 }
 
 function finishTable(table: GateTable, argv: string[], manifest: GateManifest, outBase: string): number {
   const baseline = resolveBaseline(argv);
-  table.gate = compareTables(table, baseline?.table, baseline?.path, numberFlagOrZero(argv, "--max-unavailable", DEFAULT_MAX_UNAVAILABLE));
+  table.gate = compareTables(table, baseline?.table, compareOptions(argv, baseline?.path));
   writeOutputs(outBase, table, manifest);
   process.stdout.write(renderVerdict(table));
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
@@ -175,7 +214,13 @@ function buildTable(
     format: 1,
     kind: "lockstep.corpus-gate.table",
     date: context.runner.startedAt.slice(0, 10),
-    corpus: { version: context.manifest.version, manifestSha256: context.manifestSha256, size: context.manifest.specs.length },
+    corpus: {
+      version: context.manifest.version,
+      manifestSha256: context.manifestSha256,
+      size: context.manifest.specs.length,
+      ids: context.manifest.specs.map((spec) => spec.id),
+      smoke: context.manifest.specs.filter((spec) => spec.smoke).map((spec) => spec.id),
+    },
     selection: context.selection,
     subject: context.subject,
     runner: context.runner,
@@ -191,8 +236,8 @@ async function commandRun(argv: string[]): Promise<number> {
   const shardRaw = flag(argv, "--shard");
   const { specs, selection } = select(manifest, {
     smoke: argv.includes("--smoke"),
-    ...(onlyRaw ? { only: onlyRaw.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
-    ...(shardRaw ? { shard: parseShard(shardRaw) } : {}),
+    ...(onlyRaw !== undefined ? { only: onlyRaw.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
+    ...(shardRaw !== undefined ? { shard: parseShard(shardRaw) } : {}),
   });
   const tools = toolchain(argv);
   const jobs = Math.floor(numberFlag(argv, "--jobs", 4));
@@ -245,7 +290,7 @@ function commandCompare(argv: string[]): number {
   if (!path) throw new UsageError("compare needs a table path");
   const table = readTable(resolve(path));
   const baseline = resolveBaseline(argv);
-  table.gate = compareTables(table, baseline?.table, baseline?.path, numberFlagOrZero(argv, "--max-unavailable", DEFAULT_MAX_UNAVAILABLE));
+  table.gate = compareTables(table, baseline?.table, compareOptions(argv, baseline?.path));
   if (argv.includes("--write")) {
     const manifest = loadManifest(resolve(DEFAULT_MANIFEST)).manifest;
     writeOutputs(resolve(path), table, manifest);
@@ -296,7 +341,7 @@ async function commandFetch(argv: string[]): Promise<number> {
   const onlyRaw = flag(argv, "--only");
   const { specs } = select(manifest, {
     smoke: argv.includes("--smoke"),
-    ...(onlyRaw ? { only: onlyRaw.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
+    ...(onlyRaw !== undefined ? { only: onlyRaw.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
   });
   const cacheDir = resolve(flag(argv, "--cache") ?? defaultCache());
   let cached = 0;

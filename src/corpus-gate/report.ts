@@ -1,4 +1,4 @@
-import { STAGES, type GateChange, type GateManifest, type GateSummary, type GateTable, type SpecResult, type StageName, type StageResult } from "./types.js";
+import { STAGES, type GateChange, type GateManifest, type GateSummary, type GateTable, type GateVerdict, type SpecResult, type StageName, type StageResult } from "./types.js";
 
 export function summarize(results: SpecResult[]): GateSummary {
   const passed = Object.fromEntries(STAGES.map((stage) => [stage, 0])) as Record<StageName, number>;
@@ -51,15 +51,17 @@ export function renderMarkdown(table: GateTable, manifest?: GateManifest): strin
   const gate = table.gate;
   if (gate) {
     const against = gate.against ? ` against \`${gate.against}\`${gate.againstCommit ? ` (${gate.againstCommit.slice(0, 12)})` : ""}` : "";
+    const over = overAllowance(gate);
     const verdict =
       gate.verdict === "baseline"
         ? "BASELINE: no earlier green table, so this table is the first bar."
         : gate.verdict === "green"
           ? `GREEN${against}: no spec got worse.`
-          : gate.maxUnavailable !== undefined
-            ? `RED${against}: ${gate.inputUnavailable?.length ?? 0} inputs unavailable, more than the ${gate.maxUnavailable} allowed; ${plural(gate.regressions.length, "regression")}.`
+          : over
+            ? `RED${against}: ${over}; ${plural(gate.regressions.length, "regression")}.`
             : `RED${against}: ${plural(gate.regressions.length, "regression")}.`;
     lines.push(`Verdict: ${verdict}`, "");
+    if (gate.verdict === "baseline" && over) lines.push(`Not a usable bar: ${over}.`, "");
   }
   lines.push(
     `Corpus ${table.corpus.version}, ${table.selection.mode} selection of ${summary.specs} specs (manifest sha256 ${table.corpus.manifestSha256.slice(0, 12)}).`,
@@ -76,8 +78,14 @@ export function renderMarkdown(table: GateTable, manifest?: GateManifest): strin
   if (gate && gate.regressions.length) {
     lines.push("## Regressions", "", "| Spec | Kind | Change | Detail |", "| --- | --- | --- | --- |", ...gate.regressions.map(change), "");
   }
+  if (gate?.accepted?.length) {
+    lines.push("## Accepted on purpose (--accept)", "", "| Spec | Kind | Change | Detail |", "| --- | --- | --- | --- |", ...gate.accepted.map(change), "");
+  }
   if (gate && gate.improvements.length) {
     lines.push("## Improvements", "", "| Spec | Kind | Change | Detail |", "| --- | --- | --- | --- |", ...gate.improvements.map(change), "");
+  }
+  if (gate?.changed?.length) {
+    lines.push("## Failing differently (not counted)", "", "| Spec | Kind | Change | Detail |", "| --- | --- | --- | --- |", ...gate.changed.map(change), "");
   }
   if (gate && gate.notCompared.length) {
     lines.push("## Not compared", "", ...gate.notCompared.map((row) => `- ${row.id}: ${row.reason}`), "");
@@ -117,18 +125,28 @@ export function renderMarkdown(table: GateTable, manifest?: GateManifest): strin
   return `${lines.join("\n")}\n`;
 }
 
+/** Text naming an uncompared count over its allowance, or undefined when within it. */
+function overAllowance(gate: GateVerdict): string | undefined {
+  const uncompared = gate.uncompared;
+  if (!uncompared || uncompared.ids.length <= uncompared.allowed) return undefined;
+  return `${uncompared.ids.length} specs not compared (re-pinned or input unavailable), more than the ${uncompared.allowed} allowed`;
+}
+
 /** Short text for the terminal and the CI job summary. */
 export function renderVerdict(table: GateTable): string {
   const gate = table.gate;
   if (!gate) return "no comparison ran\n";
-  const unavailable = gate.inputUnavailable?.length
-    ? `; ${gate.inputUnavailable.length} inputs unavailable${gate.maxUnavailable !== undefined ? `, more than the ${gate.maxUnavailable} allowed` : ""} (${gate.inputUnavailable.join(", ")})`
-    : "";
+  const over = overAllowance(gate);
+  const unavailable = gate.inputUnavailable?.length ? `; ${gate.inputUnavailable.length} inputs unavailable (${gate.inputUnavailable.join(", ")})` : "";
+  const tail = `${unavailable}${over ? `; ${over}` : ""}`;
   const head =
-    gate.verdict === "baseline"
-      ? `corpus gate: BASELINE (no earlier green table)${unavailable}`
-      : `corpus gate: ${gate.verdict.toUpperCase()}${gate.against ? ` against ${gate.against}` : ""}: ${plural(gate.regressions.length, "regression")}, ${plural(gate.improvements.length, "improvement")}, ${gate.notCompared.length} not compared${unavailable}`;
-  const rows = gate.regressions.map((row) => `  worse  ${row.id}: ${row.stage ? `${row.stage} ` : ""}${row.before} -> ${row.after}. ${row.detail}`);
+    gate.verdict === "baseline" || (gate.verdict === "red" && gate.against === undefined && gate.againstCommit === undefined && !gate.regressions.length)
+      ? `corpus gate: ${gate.verdict === "baseline" ? "BASELINE" : "RED"} (no earlier green table)${tail}`
+      : `corpus gate: ${gate.verdict.toUpperCase()}${gate.against ? ` against ${gate.against}` : ""}: ${plural(gate.regressions.length, "regression")}, ${plural(gate.improvements.length, "improvement")}, ${gate.notCompared.length} not compared${gate.changed?.length ? `, ${gate.changed.length} failing differently` : ""}${gate.accepted?.length ? `, ${gate.accepted.length} accepted` : ""}${tail}`;
+  const line = (label: string) => (row: GateChange) => `  ${label} ${row.id}: ${row.stage ? `${row.stage} ` : ""}${row.before} -> ${row.after}. ${row.detail}`;
+  const rows = gate.regressions.map(line("worse "));
+  const accepted = (gate.accepted ?? []).map(line("accept"));
   const better = gate.improvements.map((row) => `  better ${row.id}: ${row.stage ? `${row.stage} ` : ""}${row.before} -> ${row.after}`);
-  return `${[head, ...rows, ...better].join("\n")}\n`;
+  const changed = (gate.changed ?? []).map(line("differ"));
+  return `${[head, ...rows, ...accepted, ...better, ...changed].join("\n")}\n`;
 }

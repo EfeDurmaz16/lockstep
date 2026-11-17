@@ -134,9 +134,9 @@ describe("corpus gate: comparison", () => {
     const vanished = (id: string) => spec(id, { input: drifted, parse: blocked, generate: blocked, typecheck: blocked, python: blocked, check: blocked });
     const one = compareTables(table([vanished("vercel"), spec("a")]), table([spec("vercel"), spec("a")]));
     expect(one.verdict).toBe("green");
-    expect(one.notCompared).toEqual([{ id: "vercel", reason: "input unavailable (input-hash): upstream bytes changed" }]);
-    const many = compareTables(table([vanished("a"), vanished("b")]), table([spec("a"), spec("b")]), undefined, 1);
-    expect(many).toMatchObject({ verdict: "red", inputUnavailable: ["a", "b"], maxUnavailable: 1, regressions: [] });
+    expect(one.notCompared).toEqual([{ id: "vercel", kind: "input-unavailable", reason: "input unavailable (input-hash): upstream bytes changed" }]);
+    const many = compareTables(table([vanished("a"), vanished("b")]), table([spec("a"), spec("b")]), { maxUncompared: 1 });
+    expect(many).toMatchObject({ verdict: "red", inputUnavailable: ["a", "b"], uncompared: { ids: ["a", "b"], allowed: 1 }, regressions: [] });
   });
 
   it("counts a spec the run never reached as worse, so a short budget cannot hide a regression", () => {
@@ -157,7 +157,8 @@ describe("corpus gate: comparison", () => {
   it("uses the newest committed full table whose own verdict was green, never a red or smoke table", () => {
     const dir = mkdtempSync(join(tmpdir(), "corpus-gate-tables-"));
     const write = (name: string, startedAt: string, verdict: "green" | "red" | "baseline", mode: "full" | "smoke") => {
-      const t = table([spec("a")], { gate: { verdict, regressions: [], improvements: [], notCompared: [] } });
+      const against = verdict === "green" ? { against: "1.json" } : {};
+      const t = table([spec("a")], { gate: { verdict, ...against, regressions: [], improvements: [], notCompared: [] } });
       t.runner.startedAt = startedAt;
       t.selection.mode = mode;
       writeFileSync(join(dir, name), JSON.stringify(t));
@@ -290,7 +291,7 @@ describe("corpus gate: command line", () => {
     const shard = table([spec("a")]);
     shard.corpus.manifestSha256 = loadManifest(manifestPath).sha256;
     writeFileSync(join(dir, "shard-1.json"), JSON.stringify(shard));
-    const result = await runMain(["merge", join(dir, "shard-1.json"), "--max-unavailable", "3", "--manifest", manifestPath, "--baseline", "none", "--out", join(dir, "merged")]);
+    const result = await runMain(["merge", join(dir, "shard-1.json"), "--max-uncompared", "3", "--manifest", manifestPath, "--baseline", "none", "--out", join(dir, "merged")]);
     expect(result).toEqual({ code: 0, stderr: expect.stringContaining("merged.json") });
   });
 });

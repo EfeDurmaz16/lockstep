@@ -140,6 +140,7 @@ export function select(
     return { specs, selection: { mode: "smoke", ids: specs.map((spec) => spec.id) } };
   }
   if (options.only) {
+    if (options.only.length === 0) throw new Error("--only names no corpus ids");
     const known = new Map(manifest.specs.map((spec) => [spec.id, spec]));
     const unknown = options.only.filter((id) => !known.has(id));
     if (unknown.length) throw new Error(`unknown corpus ids: ${unknown.join(", ")}`);

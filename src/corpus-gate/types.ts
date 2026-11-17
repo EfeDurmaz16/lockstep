@@ -77,6 +77,8 @@ export interface SpecMetrics {
   /** Operations the compiler declared omitted, read from `inspect`. */
   omitted?: number;
   omittedByClass?: Record<string, number>;
+  /** Findings under the first failed `check` claim, when a claim failed. */
+  checkFindings?: number;
   /** Strict TypeScript errors in the generated kit. */
   typeErrors?: number;
   typeErrorCodes?: Record<string, number>;
@@ -115,7 +117,12 @@ export interface GateSummary {
   unmeasured: number;
 }
 
-export type ChangeKind = "stage" | "operations" | "omitted" | "type-errors" | "unmeasured";
+/**
+ * "stage": a stage that passed no longer does. "class": a stage that already failed now
+ * crashes or times out. "findings": the same check claim fails with more findings.
+ * "removed": a spec the baseline measured is no longer in this selection.
+ */
+export type ChangeKind = "stage" | "class" | "findings" | "operations" | "omitted" | "type-errors" | "unmeasured" | "removed";
 
 export interface GateChange {
   id: string;
@@ -133,21 +140,40 @@ export interface GateVerdict {
   againstCommit?: string;
   regressions: GateChange[];
   improvements: GateChange[];
-  notCompared: { id: string; reason: string }[];
+  /** A failed stage that failed differently at the same severity. Listed for a reviewer, never counted. */
+  changed?: GateChange[];
+  /** Regressions named with --accept: recorded with the table, not counted. */
+  accepted?: GateChange[];
+  notCompared: { id: string; kind?: NotComparedKind; reason: string }[];
   /** Specs whose pinned bytes could not be materialized in this run. */
   inputUnavailable?: string[];
-  /** Present when too many inputs were unavailable; that alone makes the verdict red. */
-  maxUnavailable?: number;
+  /**
+   * Baseline specs this selection holds but could not compare (re-pinned or input
+   * unavailable), and how many are allowed. Over the allowance is red on its own.
+   */
+  uncompared?: { ids: string[]; allowed: number };
 }
+
+/** Why a spec in this table was not compared with the baseline. Only re-pinned and input-unavailable cost coverage. */
+export type NotComparedKind = "new" | "re-pinned" | "baseline-unmeasured" | "input-unavailable";
 
 export interface GateTable {
   format: 1;
   kind: "lockstep.corpus-gate.table";
   /** UTC date the run started, YYYY-MM-DD. */
   date: string;
-  corpus: { version: string; manifestSha256: string; size: number };
+  corpus: {
+    version: string;
+    manifestSha256: string;
+    size: number;
+    /** Every id in the manifest the run used, so a later comparison can tell a removed spec from an unselected one. */
+    ids?: string[];
+    /** The manifest's smoke subset, so a smoke run can tell when that subset shrank. */
+    smoke?: string[];
+  };
   selection: Selection;
-  subject: { cli: string; gitCommit?: string; dirty?: boolean };
+  /** `asserted` means gitCommit came from --subject-commit, so no dirty check was possible. */
+  subject: { cli: string; gitCommit?: string; dirty?: boolean; asserted?: true };
   runner: {
     node: string;
     platform: string;

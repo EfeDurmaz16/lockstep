@@ -128,6 +128,12 @@ export function checkFailureDetail(stdout: string): string | undefined {
   return block ? block.split("\n").map((line) => line.trim()).filter(Boolean).join("; ") : undefined;
 }
 
+/** The findings count printed under the first failed claim ("21 findings"). */
+export function checkFindings(stdout: string): number | undefined {
+  const count = /^✗ (?:Check|Claim) \d[^\n]*\n[ \t]+(\d+) findings?\b/m.exec(stdout)?.[1];
+  return count === undefined ? undefined : Number(count);
+}
+
 /** The first line worth showing a reviewer: an error message, not a stack frame. */
 export function firstLine(text: string, limit = 220): string {
   const lines = text
