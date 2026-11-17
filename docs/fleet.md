@@ -116,9 +116,9 @@ the low ones.
 
 | Source | Call sites | Unparsed | Read ratio | Methods reached | Level |
 | --- | --- | --- | --- | --- | --- |
-| `npm:resend@6.9.2` | 72 | 0 | 100% | 68 of 75 | high |
-| `npm:openai` (Stainless) | 389 | 12 | 97% | 399 of 653 | high |
-| `npm:@anthropic-ai/sdk` (Stainless) | 326 | 15 | 96% | 340 of 513 | high |
+| `npm:resend@6.9.2` | 72 | 2 | 97% | 68 of 75 | high |
+| `npm:openai` (Stainless) | 389 | 15 | 96% | 399 of 653 | high |
+| `npm:@anthropic-ai/sdk` (Stainless) | 326 | 16 | 95% | 340 of 513 | high |
 | `github:resend/resend-go` | 111 | 8 | 93% | 260 of 292 | medium |
 | `github:resend/resend-java` | 178 | 7 | 96% | 139 of 417 | low |
 | `github:resend/resend-ruby` | 82 | 54 | 60% | 132 of 156 | low |
