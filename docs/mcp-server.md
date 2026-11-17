@@ -102,7 +102,7 @@ What is not generated: the verifier. Bearer mode refuses to start without one. T
 ## Eval
 
 ```bash
-lockstep mcp-eval examples/harbor/openapi.yaml
+pnpm bench lab mcp-eval examples/harbor/openapi.yaml
 ```
 
 Generates the kit, starts the reference server, spawns the kit's own server binary over stdio and runs tasks through the protocol:
