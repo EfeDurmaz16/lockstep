@@ -1,5 +1,5 @@
 {
-  "date": "2026-08-28",
+  "date": "2026-11-17",
   "spec": "harbor",
   "tools": [
     "search",
@@ -93,7 +93,7 @@
       "id": "t11",
       "ask": "Add a line item",
       "search": "async () => spec.filter((op) => op.operationId === \"addOrderItem\")",
-      "execute": "async () => {\n      const page = await client.orders.list({ limit: 1 });\n      return client.ordersItems.create(page.data[0].id, { sku: \"SKU-1\", quantity: 2 });\n    }",
+      "execute": "async () => {\n      const page = await client.orders.list({ limit: 1 });\n      return client.orders.addItem(page.data[0].id, { sku: \"SKU-1\", quantity: 2 });\n    }",
       "ok": true,
       "detail": "ok"
     },
@@ -101,7 +101,7 @@
       "id": "t12",
       "ask": "List line items",
       "search": "async () => spec.filter((op) => op.operationId === \"listOrderItems\")",
-      "execute": "async () => {\n      const page = await client.orders.list({ limit: 1 });\n      return client.ordersItems.list(page.data[0].id);\n    }",
+      "execute": "async () => {\n      const page = await client.orders.list({ limit: 1 });\n      return client.orders.listItems(page.data[0].id);\n    }",
       "ok": true,
       "detail": "ok"
     },
@@ -125,7 +125,7 @@
       "id": "t15",
       "ask": "Call list without a token",
       "search": "async () => spec.filter((op) => op.operationId === \"listCustomers\")",
-      "execute": "async () => {\n      const guest = new Client({ baseUrl: options.baseUrl });\n      try {\n        return await guest.customers.list();\n      } catch (error) {\n        return { status: error && typeof error === \"object\" && \"status\" in error ? error.status : 0 };\n      }\n    }",
+      "execute": "async () => {\n      const guest = new Client({ baseUrl: options.baseUrl });\n      try {\n        return await guest.customers.list();\n      } catch (error) {\n        return {\n          name: error && typeof error === \"object\" && \"name\" in error ? error.name : \"\",\n          status: error && typeof error === \"object\" && \"status\" in error ? error.status : -1,\n        };\n      }\n    }",
       "ok": true,
       "detail": "ok"
     },

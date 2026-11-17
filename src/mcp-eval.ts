@@ -267,7 +267,12 @@ export function buildEvalTasks(api: ApiIR, plan: McpServerPlan, limit = 40): Eva
   const valuesFor = ({ row, op, resource }: Sampled): Record<string, unknown> => {
     const values: Record<string, unknown> = {};
     const param = op.pathParams[0];
-    if (param) values[param.name] = seedId(resource, 1, api.schemas);
+    if (param) {
+      // The reference server's seed id, in the type the parameter declares.
+      const id = seedId(resource, 1, api.schemas);
+      const declared = param.schema.kind === "ref" ? api.schemas[param.schema.name] : param.schema;
+      values[param.name] = declared?.kind === "string" ? String(id) : id;
+    }
     if (op.body && row.required.includes("body")) values.body = exampleBody(op, api.schemas);
     return values;
   };
@@ -325,9 +330,9 @@ export function buildEvalTasks(api: ApiIR, plan: McpServerPlan, limit = 40): Eva
 type SdkClient = Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>;
 
 /** Call the SDK directly for the same operation and values: the ground truth an MCP result is compared with. */
-async function sdkCall(client: SdkClient, row: McpOperationRow, op: Operation, values: Record<string, unknown>): Promise<unknown> {
-  const method = client[row.resource]?.[row.verb];
-  if (typeof method !== "function") throw new Error(`SDK has no ${row.resource}.${row.verb}`);
+async function sdkCall(client: SdkClient, row: McpOperationRow, sdkVerb: string, op: Operation, values: Record<string, unknown>): Promise<unknown> {
+  const method = client[row.resource]?.[sdkVerb];
+  if (typeof method !== "function") throw new Error(`SDK has no ${row.resource}.${sdkVerb}`);
   const query = Object.fromEntries(op.queryParams.filter((param) => values[param.name] !== undefined).map((param) => [param.name, values[param.name]]));
   const args: unknown[] = [
     ...op.pathParams.map((param) => values[param.name]),
@@ -371,7 +376,7 @@ export async function runMcpEval(api: ApiIR, options: McpEvalOptions): Promise<M
     if (!Client) throw new Error("generated SDK has no client class");
     const sdk = new Client({ baseUrl: reference.url, token: reference.token }) as SdkClient;
     const seeds = mcpOperationSeeds(api);
-    const opOf = new Map(plan.operations.map((row, index) => [row.id, { row, op: seeds[index]?.op }]));
+    const opOf = new Map(plan.operations.map((row, index) => [row.id, { row, op: seeds[index]?.op, sdkVerb: seeds[index]?.verb ?? row.verb }]));
     const results: EvalTaskResult[] = [];
 
     for (const task of buildEvalTasks(api, plan, options.limit)) {
@@ -401,25 +406,25 @@ export async function runMcpEval(api: ApiIR, options: McpEvalOptions): Promise<M
       const ok = Boolean(outcome.result && !outcome.result.isError && selected && !crashed);
       let passed = ok;
       let sdkEqual: boolean | undefined;
-      let detail = crashed ?? (outcome.result ? (outcome.result.isError ? `error: ${(outcome.result.content[0]?.text ?? "").slice(0, 160)}` : "ok") : "driver made no call");
+      let detail = crashed ?? (outcome.result ? (outcome.result.isError ? `error: ${(outcome.result.content[0]?.text ?? "").slice(0, 420)}` : "ok") : "driver made no call");
       if (!selected && !crashed) detail = `chose ${outcome.chosen ?? "nothing"}, expected ${task.operation}`;
 
       if (ok && expected?.op) {
         if (task.kind === "call" && expected.row.access === "read") {
           reference.reset();
-          const truth = await sdkCall(sdk, expected.row, expected.op, task.values);
+          const truth = await sdkCall(sdk, expected.row, expected.sdkVerb, expected.op, task.values);
           sdkEqual = JSON.stringify(payload.result) === JSON.stringify(truth ?? null);
           passed = sdkEqual;
           if (!sdkEqual) detail = "MCP result differs from the SDK result";
         } else if (task.kind === "call") {
           reference.reset();
-          const truth = await sdkCall(sdk, expected.row, expected.op, task.values);
+          const truth = await sdkCall(sdk, expected.row, expected.sdkVerb, expected.op, task.values);
           const same = JSON.stringify(Object.keys(isRecord(payload.result) ? payload.result : {}).sort()) === JSON.stringify(Object.keys(isRecord(truth) ? truth : {}).sort());
           passed = same;
           if (!same) detail = "MCP write result has different keys than the SDK result";
         } else if (task.kind === "paginate") {
           reference.reset();
-          const truth = rowsOf(await sdkCall(sdk, expected.row, expected.op, { [expected.row.pagination?.limitParam ?? "limit"]: 1000 }));
+          const truth = rowsOf(await sdkCall(sdk, expected.row, expected.sdkVerb, expected.op, { [expected.row.pagination?.limitParam ?? "limit"]: 1000 }));
           const got = (outcome.rows ?? []).map((row) => (isRecord(row) ? row.id : row));
           const want = truth.map((row) => (isRecord(row) ? row.id : row));
           passed = calls > 1 && JSON.stringify(got) === JSON.stringify(want);

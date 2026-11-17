@@ -23,6 +23,7 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
 | `mcp.ts` | Dispatch module with no JSON-RPC transport or server entrypoint. Code mode exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. Classic mode exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations |
+| `mcp-server.ts`, `bin/<name>-mcp.mjs`, `MCP.md` | Runnable MCP server over stdio and Streamable HTTP, built on `sdk.ts`. One tool per operation on a small API, a fixed search, describe, read, write set on a large one. See [mcp-server.md](mcp-server.md) |
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
 | `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |

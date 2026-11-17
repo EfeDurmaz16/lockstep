@@ -85,6 +85,7 @@ scenarios: ./scenarios/proposed.yaml
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date`. Every configured name is redacted by key on write, so a benign pin never becomes a global redaction needle | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
 | `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
+| `mcp` | Settings for the generated MCP server: `mode`, `searchThreshold`, `serverName`, `title`, `envPrefix`, `tokenEnv`, `allowDestructive`, `destructive`, `groups`, `authorization`, `maxResultTokens`, `websiteUrl`, `instructions`. An unknown key is an error. See [mcp-server.md](mcp-server.md) | `mode: auto`, destructive operations denied |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |

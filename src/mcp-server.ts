@@ -415,11 +415,13 @@ export function buildMcpServerPlan(
 
   for (const seed of seeds) {
     const { op, resource } = seed;
-    const id = unique(`${seed.ns}.${seed.verb}`, takenIds, 200);
-    const tool = unique(`${identity.slug}_${snakeName(seed.ns)}_${snakeName(seed.verb)}`, takenTools, TOOL_NAME_MAX);
+    // The SDK escapes reserved words (`delete_`); an agent-facing name does not need the escape.
+    const verb = seed.verb.replace(/_+$/, "") || seed.verb;
+    const id = unique(`${seed.ns}.${verb}`, takenIds, 200);
+    const tool = unique(`${identity.slug}_${snakeName(seed.ns)}_${snakeName(verb)}`, takenTools, TOOL_NAME_MAX);
     const resourceWords = humanize(seed.ns);
     const singular = humanize(resource.singular || seed.ns);
-    const fallbackTitle = `${humanize(seed.verb).replace(/^./, (char) => char.toUpperCase())} ${resourceWords}`;
+    const fallbackTitle = `${humanize(verb).replace(/^./, (char) => char.toUpperCase())} ${resourceWords}`;
     const summary = oneLine((op.summary ?? "").replace(/[.\s]+$/, "") || firstSentence(op.description).replace(/[.\s]+$/, "") || fallbackTitle, 140);
     let title = summary.length <= 80 ? summary : fallbackTitle;
     if (takenTitles.has(title)) title = `${title} (${id})`;
@@ -456,7 +458,7 @@ export function buildMcpServerPlan(
     if (op.body && op.bodyRequired) example.body = exampleBody(op, api.schemas);
 
     const preliminary = { id, tool, operationId: op.id, method: op.method.toUpperCase(), path: op.path, resource: seed.ns };
-    let access = accessOf(op, seed.verb);
+    let access = accessOf(op, verb);
     if (access === "write" && (config?.destructive ?? []).some((selector) => selectorMatches(preliminary, selector))) access = "destructive";
 
     const cursorPaging = Boolean(op.pagination?.style === "cursor" && plainPath(op.pagination.cursorPath) && (op.pagination.location ?? "query") === "query");
@@ -489,7 +491,7 @@ export function buildMcpServerPlan(
       method: op.method.toUpperCase(),
       path: op.path,
       resource: seed.ns,
-      verb: seed.verb,
+      verb,
       kind: op.kind,
       tool,
       title,
@@ -529,7 +531,7 @@ export function buildMcpServerPlan(
           ...(plainPath(op.pagination.itemsPath) ? { itemsPath: plainPath(op.pagination.itemsPath) } : {}),
         },
       } : {}),
-      ...(listSibling ? { listOperation: `${listSibling.ns}.${listSibling.verb}` } : {}),
+      ...(listSibling ? { listOperation: `${listSibling.ns}.${listSibling.verb.replace(/_+$/, "") || listSibling.verb}` } : {}),
       ...(idempotencyArg ? { idempotencyArg } : {}),
       fieldsControl,
       ...(seed.binaryUpload ? { unsupported: `${id} uploads binary data, which JSON tool arguments cannot carry. Use the TypeScript or Python SDK for this call.` } : {}),
@@ -639,13 +641,7 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
     "Claude Code:",
     "",
     "```bash",
-    `claude mcp add ${identity.name} --env ${env} -- npx -y -p ${names.npm} ${names.bin}`,
-    "```",
-    "",
-    "Codex:",
-    "",
-    "```bash",
-    `codex mcp add ${identity.name} --env ${env} -- npx -y -p ${names.npm} ${names.bin}`,
+    `claude mcp add ${identity.name} -e ${env} -- npx -y -p ${names.npm} ${names.bin}`,
     "```",
     "",
     "Cursor, VS Code, Claude Desktop and any client that reads an `mcpServers` block:",
@@ -659,6 +655,7 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
     "```bash",
     `${env} npx -y -p ${names.npm} ${names.bin} --transport http --port 3000`,
     `claude mcp add --transport http ${identity.name} http://127.0.0.1:3000/mcp`,
+    `codex mcp add ${identity.name} --url http://127.0.0.1:3000/mcp`,
     "```",
     "",
     "## What the agent sees",

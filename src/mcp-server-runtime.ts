@@ -725,20 +725,38 @@ function indexOf(row: OperationRow): { id: Set<string>; summary: Set<string>; re
   return entry;
 }
 
-/** Lexical search over the operation catalog. Deterministic: score, then id. */
+let DOCUMENT_FREQUENCY: Map<string, number> | undefined;
+
+/** How rare a word is across the whole catalog. A word in every operation (the API's own name, "id") says nothing. */
+function rarity(term: string): number {
+  if (!DOCUMENT_FREQUENCY) {
+    DOCUMENT_FREQUENCY = new Map();
+    for (const row of OPERATIONS) {
+      const index = indexOf(row);
+      for (const word of new Set([...index.id, ...index.summary, ...index.rest])) DOCUMENT_FREQUENCY.set(word, (DOCUMENT_FREQUENCY.get(word) ?? 0) + 1);
+    }
+  }
+  const seen = DOCUMENT_FREQUENCY.get(term) ?? 0;
+  return Math.log(1 + OPERATIONS.length / (1 + seen));
+}
+
+/**
+ * Lexical search over the operation catalog. A match in the id or summary counts
+ * more than one in the path or parameter names, and a rare word counts more than a
+ * common one. Deterministic: score, then id.
+ */
 export function searchOperations(rows: OperationRow[], query: string): Array<{ row: OperationRow; score: number }> {
-  const terms = words(query);
+  const terms = [...new Set(words(query))];
   if (!terms.length) return rows.map((row) => ({ row, score: 0 }));
   const scored: Array<{ row: OperationRow; score: number }> = [];
   for (const row of rows) {
     const index = indexOf(row);
     let score = 0;
     for (const term of terms) {
-      if (index.id.has(term)) score += 5;
-      if (index.summary.has(term)) score += 3;
-      if (index.rest.has(term)) score += 1;
+      const field = (index.id.has(term) ? 5 : 0) + (index.summary.has(term) ? 3 : 0) + (index.rest.has(term) ? 1 : 0);
+      if (field) score += field * rarity(term);
     }
-    if (score > 0) scored.push({ row, score });
+    if (score > 0) scored.push({ row, score: Math.round(score * 1000) / 1000 });
   }
   return scored.sort((left, right) => right.score - left.score || left.row.id.localeCompare(right.row.id));
 }
