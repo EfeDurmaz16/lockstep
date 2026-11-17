@@ -207,6 +207,38 @@ print(json.dumps({
   }, 180_000);
 });
 
+describe("generated python docstrings", () => {
+  it("name the exceptions a method raises, from its declared error statuses", () => {
+    const spec = JSON.stringify({
+      openapi: "3.0.3", info: { title: "Things", version: "1" }, servers: [{ url: "https://things.example" }],
+      paths: {
+        "/things/{id}": {
+          get: {
+            operationId: "getThing", summary: "Fetch a thing",
+            parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+            responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } }, "404": { description: "missing" }, "429": { description: "slow" }, "500": { description: "broke" }, "503": { description: "down" } },
+          },
+        },
+      },
+    });
+    const files = generateSurfaces(parseOpenApi("things", spec)).files;
+    const module = files["src/things/resources/things.py"] ?? "";
+    const doc = /def get\(self, id: str[^\n]*\n {8}"""([\s\S]*?)"""/.exec(module)?.[1] ?? "";
+    expect(doc).toContain([
+      "        Raises:",
+      "            NotFoundError: the server answered 404.",
+      "            RateLimitError: the server answered 429.",
+      "            InternalServerError: the server answered 500 or 503.",
+      "            ApiError: any other error status. .status_code, .message and .request_id say which.",
+      "            ApiConnectionError: no response arrived. ApiTimeoutError when the timeout passed.",
+    ].join("\n"));
+    // Raises comes before Example, and every class it names is importable from the package.
+    expect(doc.indexOf("Raises:")).toBeLessThan(doc.indexOf("Example:"));
+    const exported = files["src/things/__init__.py"] ?? "";
+    for (const name of doc.match(/\b\w+Error\b/g) ?? []) expect(exported, name).toContain(`${name} as ${name}`);
+  });
+});
+
 describe("generated python runtime", () => {
   it("says what went wrong in str(error): status, server message, request id", async () => {
     const dir = kitDir();

@@ -1405,6 +1405,34 @@ function pyDoc(
   return `        """${parts.map((part, index) => (index === 0 || !part ? part : `        ${part}`)).join("\n")}\n        """\n`;
 }
 
+/** The exception class `_error_from_status` raises for a status, or undefined for the base class. */
+function pyStatusErrorClass(status: number): string | undefined {
+  if (status >= 500) return "InternalServerError";
+  return ({ 400: "BadRequestError", 401: "AuthenticationError", 403: "ForbiddenError", 404: "NotFoundError", 409: "ConflictError", 422: "UnprocessableEntityError", 429: "RateLimitError" } as Record<number, string>)[status];
+}
+
+/**
+ * The `Raises:` lines of a resource method: one per exception class the declared
+ * error statuses map to, then the base classes every call can raise.
+ */
+function pyRaisesLines(op: Operation): string[] {
+  const byClass = new Map<string, number[]>();
+  for (const status of [...new Set(op.errorStatuses)].sort((left, right) => left - right)) {
+    const name = pyStatusErrorClass(status);
+    if (!name) continue;
+    byClass.set(name, [...(byClass.get(name) ?? []), status]);
+  }
+  const answered = (statuses: number[]) => statuses.length === 1 ? String(statuses[0]) : `${statuses.slice(0, -1).join(", ")} or ${statuses[statuses.length - 1]}`;
+  return [
+    ...[...byClass].map(([name, statuses]) => `${name}: the server answered ${answered(statuses)}.`),
+    ...(op.graphql ? ["GraphqlError: the response carried GraphQL errors or omitted the selected field."] : []),
+    byClass.size
+      ? "ApiError: any other error status. .status_code, .message and .request_id say which."
+      : "ApiError: an error status, raised as its subclass (NotFoundError for 404). .status_code, .message and .request_id say which.",
+    "ApiConnectionError: no response arrived. ApiTimeoutError when the timeout passed.",
+  ];
+}
+
 function groupedPythonDescription(params: readonly { name: string; description?: string }[]): string | undefined {
   const descriptions = params.flatMap((param) =>
     param.description?.trim() ? [`${param.name}: ${param.description.trim()}`] : [],
@@ -4426,6 +4454,13 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     }
     return `${doc.slice(0, closing).replace(/\s+$/, "")}\n${lines.join("\n")}\n        """\n`;
   };
+  const withRaises = (doc: string, op: Operation): string => {
+    const lines = ["", "        Raises:", ...pyRaisesLines(op).map((line) => `            ${line}`)];
+    if (/^\s*"""[^\n]*"""\n$/.test(doc)) {
+      return `        """${doc.trim().slice(3, -3)}\n${lines.join("\n")}\n        """\n`;
+    }
+    return `${doc.slice(0, doc.lastIndexOf('"""')).replace(/\s+$/, "")}\n${lines.join("\n")}\n        """\n`;
+  };
 
   // Per-module blocks: raw operation mixins, semantic resources, raw-response wrappers.
   const rawMixinNames = new Map<string, { sync: string; async: string }>();
@@ -4486,7 +4521,7 @@ ${members.join("\n\n")}`);
         ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return data\n${modelReturn}`
         : `${setup}        return ${call}`;
       const doc = withExample(
-        pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs)),
+        withRaises(pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs)), op),
         op.stream ? undefined : pyExampleCall(resource, op, pyIdent(ns), planned.semantic.py.method, asyncMode),
         asyncMode,
       );
