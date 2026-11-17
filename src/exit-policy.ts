@@ -140,7 +140,7 @@ function successSteps(runs: AuditJudgeInput["result"]["runs"]): LiveAnswer[] {
       obs.surface === "http" &&
       !obs.expectFailure &&
       (obs.expectStatus === undefined || (obs.expectStatus >= 200 && obs.expectStatus < 300)),
-    ).map((obs) => ({ status: obs.status, redirected: obs.redirected, ok: obs.ok })),
+    ).map((obs) => ({ status: obs.status ?? obs.unreadStatus, redirected: obs.redirected, ok: obs.ok })),
   );
 }
 

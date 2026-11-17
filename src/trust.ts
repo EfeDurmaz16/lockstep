@@ -448,7 +448,8 @@ export async function runTrust(
       operationId: steps[index]?.operationId ?? row.step,
       method: "GET",
       path: op?.path ?? row.request?.url ?? row.step,
-      status: row.status,
+      // A text 404 page is still a 404: keep the status the harness could not decode.
+      status: row.status ?? row.unreadStatus,
       ...(row.redirected ? { redirected: true } : {}),
       ok: row.ok,
     };

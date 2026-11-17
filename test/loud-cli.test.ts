@@ -244,6 +244,18 @@ describe("vacuous success becomes exit 2", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("trust names the 404 when the 404 page is not JSON", async () => {
+    // review of #89: a text/plain 404 dropped the status, so trust said no GET "received an
+    // HTTP response" and sent the user to check reachability.
+    const dir = project("trust-text-404");
+    copyFileSync(RESEND, join(dir, "resend.yaml"));
+    const trust = await lockstep(dir, ["trust", "resend.yaml", "--base-url", filesUrl, "--registry", join(dir, "none.json")]);
+    expect(trust.status).toBe(2);
+    expect(trust.stderr).toMatch(/no GET returned a 2xx response \(\d+ x 404\)/);
+    expect(trust.stderr).not.toContain("received an HTTP response");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it("trust exits 2 when every GET was redirected to a login page", async () => {
     // review of #89: "Required fields held on the GETs we ran", exit 0.
     const dir = project("trust-login");
