@@ -1676,9 +1676,19 @@ function tsSurfaceDoc(
   if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
   const ns = surfaceNs(op, "js", undefined, resource.name) || resource.name;
   const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op, api ? { api, resource } : undefined);
-  if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
+  if (example) lines.push(`${indent} * @example`, ...docCommentLines(example, indent));
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Example code inside a block comment. A spec value may contain the comment
+ * terminator, which would end the comment and turn the rest into live code, so it
+ * is written `*\/` (the same string once a reader copies it into a JS string).
+ * Every line of a multi-line example keeps the ` * ` gutter.
+ */
+export function docCommentLines(example: string, indent: string): string[] {
+  return example.replace(/\*\//g, "*\\/").split("\n").map((line) => `${indent} *${line ? ` ${line}` : ""}`);
 }
 
 function tsPagerDoc(

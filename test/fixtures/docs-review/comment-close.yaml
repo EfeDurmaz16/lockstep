@@ -1,0 +1,57 @@
+openapi: 3.0.3
+info:
+  title: Widgets
+  description: A spec whose enum member and parameter example contain the characters that close a block comment.
+  version: 1.0.0
+servers:
+  - url: https://api.widgets.test
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "*/ ;(globalThis as any).pwned2 = 1; /*"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Widget"
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode:
+                  type: string
+                  enum: ["*/ ;(globalThis as any).pwned = 1; /*", "b"]
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+components:
+  schemas:
+    Widget:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        mode:
+          type: string
