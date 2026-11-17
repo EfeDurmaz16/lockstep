@@ -166,6 +166,7 @@ const VALUE_FLAGS = new Set([
   "--target",
   "--env",
   "--redact",
+  "--max-body",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -648,6 +649,7 @@ async function main(): Promise<void> {
             out: outPath(arg("--out", own) ?? "traffic.har"),
             port: positiveNumberFlag("--port", arg("--port", own), true),
             env: arg("--env", own),
+            maxBody: positiveNumberFlag("--max-body", arg("--max-body", own), true),
             command: split === -1 ? [] : argv.slice(split + 1),
             redact,
           });

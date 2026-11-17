@@ -11,7 +11,7 @@ import { SourceError } from "../routes/source.js";
 import { recover, type RecoverInput } from "./build.js";
 import { HarError, readHar } from "./har.js";
 import { PostmanError, readPostman } from "./postman.js";
-import { startRecorder } from "./proxy.js";
+import { harFromJournal, MAX_STORED_BODY, startRecorder } from "./proxy.js";
 import type { RedactOptions } from "./redact.js";
 import { renderReview, formatRecoverText } from "./review.js";
 import type { EvidenceSource, Exchange, RecoverReport } from "./types.js";
@@ -36,6 +36,18 @@ function readJsonFile(file: string, what: string): unknown {
     return JSON.parse(text);
   } catch (error) {
     throw new RecoverError(`${what} ${file} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** A HAR file, or the journal a killed `lockstep record` left behind (one HAR entry per line). */
+function readHarFile(file: string): unknown {
+  if (!existsSync(file)) throw new RecoverError(`HAR ${file} does not exist`);
+  const text = readFileSync(file, "utf8");
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (file.endsWith(".ndjson") || /^\s*\{"startedDateTime"/.test(text)) return harFromJournal(text);
+    throw new RecoverError(`HAR ${file} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -87,7 +99,7 @@ export async function recoverFrom(args: RecoverArgs): Promise<RecoverReport> {
     const id = uniqueId(`har:${basename(file)}`, used);
     let read;
     try {
-      read = readHar(readJsonFile(file, "HAR"), id, args.redact);
+      read = readHar(readHarFile(file), id, args.redact);
     } catch (error) {
       if (error instanceof HarError) throw new RecoverError(`${file}: ${error.message}`);
       throw error;
@@ -216,6 +228,8 @@ export interface RecordArgs {
   port?: number;
   /** Environment variable the test command reads its API base URL from. */
   env?: string;
+  /** Largest body stored in the HAR, in bytes. */
+  maxBody?: number;
   /** Test command to run with the proxy in front of the API. Empty runs until Ctrl-C. */
   command: string[];
   redact?: RedactOptions;
@@ -229,7 +243,7 @@ export interface RecordArgs {
 export async function runRecord(args: RecordArgs): Promise<CommandResult> {
   let recorder;
   try {
-    recorder = await startRecorder({ target: args.target, out: args.out, ...(args.port !== undefined ? { port: args.port } : {}), ...(args.redact ? { redact: args.redact } : {}), ...(args.version ? { version: args.version } : {}) });
+    recorder = await startRecorder({ target: args.target, out: args.out, ...(args.port !== undefined ? { port: args.port } : {}), ...(args.maxBody !== undefined ? { maxBody: args.maxBody } : {}), ...(args.redact ? { redact: args.redact } : {}), ...(args.version ? { version: args.version } : {}) });
   } catch (error) {
     return { exitCode: 2, stdout: "", stderr: `lockstep record: ${error instanceof Error ? error.message : String(error)}\n` };
   }
@@ -242,14 +256,26 @@ export async function runRecord(args: RecordArgs): Promise<CommandResult> {
     process.stderr.write(stderr);
     stderr = "";
     const [program, ...rest] = args.command;
+    // Ctrl-C reaches the child through the terminal; the recorder stays up until the child
+    // exits so the HAR is still written. A signal sent to lockstep alone is passed on.
+    let forward: ((signal: NodeJS.Signals) => void) | undefined;
     const code = await new Promise<number>((resolve) => {
       const child = spawn(program!, rest, { stdio: "inherit", env: { ...process.env, [envName]: recorder.url, LOCKSTEP_RECORD_URL: recorder.url } });
+      forward = (signal) => {
+        if (child.exitCode === null) child.kill(signal);
+      };
+      process.on("SIGINT", forward);
+      process.on("SIGTERM", forward);
       child.on("error", (error) => {
         process.stderr.write(`lockstep record: could not run ${program}: ${error.message}\n`);
         resolve(127);
       });
       child.on("exit", (status, signal) => resolve(status ?? (signal ? 1 : 0)));
     });
+    if (forward) {
+      process.off("SIGINT", forward);
+      process.off("SIGTERM", forward);
+    }
     exitCode = code === 0 ? 0 : 1;
   } else {
     if (!args.until) {
@@ -264,6 +290,8 @@ export async function runRecord(args: RecordArgs): Promise<CommandResult> {
   const har = await recorder.close();
   const routes = new Set(recorder.exchanges.map((exchange) => `${exchange.method} ${new URL(exchange.url).pathname}`));
   stderr += `lockstep record: ${har.log.entries.length} exchange(s) on ${routes.size} distinct URL(s) written to ${args.out}${recorder.failures ? `; ${recorder.failures} request(s) could not reach the target` : ""}.\n`;
+  if (recorder.oversized) stderr += `lockstep record: ${recorder.oversized} body(ies) over ${args.maxBody ?? MAX_STORED_BODY} bytes were forwarded but not stored; their schema will be unknown. Pass --max-body to keep them.\n`;
+  if (recorder.directLinks) stderr += `lockstep record: ${recorder.directLinks} response(s) link to ${new URL(args.target).origin} directly; requests that follow those links were not recorded.\n`;
   stderr += `Next: lockstep recover --har ${args.out}\n`;
   if (har.log.entries.length === 0 && exitCode === 0) exitCode = 2;
   return { exitCode, stdout: "", stderr };

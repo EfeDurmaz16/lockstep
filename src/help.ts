@@ -272,14 +272,18 @@ is skipped and credentials are redacted on read. Prints the document when
 --out is omitted. For a review report, or to combine sources, use recover.
 See docs/recover.md.
 `,
-  record: `lockstep record --target <api-url> [--out traffic.har] [--port N] [--env NAME] [--redact name]... [-- <test command>]
+  record: `lockstep record --target <api-url> [--out traffic.har] [--port N] [--env NAME] [--redact name]... [--max-body bytes] [-- <test command>]
 
 A local reverse proxy that forwards to --target and writes every exchange to
 a HAR file while your own tests run. With a command after --, runs it with
 NAME (and LOCKSTEP_RECORD_URL) set to the proxy URL and stops when it exits;
 without one, records until Ctrl-C. Authorization keeps only its scheme word,
 cookies and API key headers keep only their names, and secret-named query,
-form and JSON fields are replaced with [REDACTED] before anything is stored.
+form, XML and JSON fields are replaced with [REDACTED] before anything is
+stored, whatever content type the body claims. Exchanges go to
+<out>.journal.ndjson as they happen; the HAR is written once on exit, and
+recover --har reads a journal a killed run left behind. Bodies over
+--max-body (default 65536 bytes) are forwarded but not stored.
 Exit: the test command's result, or 2 when nothing was recorded.
 Next: lockstep recover --har traffic.har. See docs/recover.md.
 `,
