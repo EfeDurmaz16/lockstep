@@ -196,6 +196,12 @@ export interface GenerateOptions {
   previous?: { api: ApiIR; specText?: string; version?: string };
   /** The kit's existing CHANGELOG.md, kept below the new entry. */
   changelogHistory?: string;
+  /**
+   * Registries the project declared. Absent, it is read from `publish.npm.name`
+   * and `publish.pypi.distribution`. A regeneration that fills `publish` from a
+   * release manifest passes the kit's own declaration here instead.
+   */
+  registries?: { npm: boolean; pypi: boolean };
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -7825,7 +7831,35 @@ ${rows.join("\n")}
 `;
 }
 
-function generateKitProject(api: ApiIR, floor: string, mode: McpMode): string {
+/** Which registries the project declared: explicit, else an explicit registry name in `publish`. */
+function declaredRegistries(options: GenerateOptions | undefined): { npm: boolean; pypi: boolean } {
+  return options?.registries ?? { npm: Boolean(options?.publish?.npm?.name), pypi: Boolean(options?.publish?.pypi?.distribution) };
+}
+
+/** The declared registry names only: a name the release manifest fills in for a regeneration is not a declaration. */
+function declaredPublish(options: GenerateOptions | undefined): PublishConfig | undefined {
+  const registries = declaredRegistries(options);
+  const publish = options?.publish;
+  return {
+    ...(registries.npm && publish?.npm?.name ? { npm: { name: publish.npm.name } } : {}),
+    ...(registries.pypi && publish?.pypi?.distribution ? { pypi: { distribution: publish.pypi.distribution } } : {}),
+  };
+}
+
+/** The registry names a project declared, so the kit's own lockstep.yaml keeps them and a regeneration reads them back. */
+function kitPublishBlock(publish: PublishConfig | undefined): string {
+  const npm = publish?.npm?.name;
+  const pypi = publish?.pypi?.distribution;
+  if (!npm && !pypi) return "";
+  return [
+    "publish:",
+    ...(npm ? ["  npm:", `    name: ${JSON.stringify(npm)}`] : []),
+    ...(pypi ? ["  pypi:", `    distribution: ${JSON.stringify(pypi)}`] : []),
+    "",
+  ].join("\n");
+}
+
+function generateKitProject(api: ApiIR, floor: string, mode: McpMode, publish?: PublishConfig): string {
   const auth = authOf(api).kind !== "none";
   const sourceName = kitSourceName(api);
   return `# ${api.name} kit. You own this folder.
@@ -7842,7 +7876,7 @@ generate:
 ${mode === "classic" ? "  mcp: classic\n" : ""}
 python:
   floor: ${JSON.stringify(floor)}
-${kitWebhooksBlock(api)}
+${kitPublishBlock(publish)}${kitWebhooksBlock(api)}
 # Names are yours. The generator reads only this file.
 # naming:
 #   resources:
@@ -8230,7 +8264,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   };
   if (options?.specText !== undefined) {
     files[kitSourceName(api)] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
-    files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
+    files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode, declaredPublish(options));
   }
   try {
     const irJson = JSON.stringify(api, null, 2);
@@ -8270,7 +8304,7 @@ function kitDocFiles(
     plan: ctx.surfacePlan,
     names: ctx.names,
     // Only an explicit registry name counts; a title-derived name may be someone else's package.
-    registries: { npm: Boolean(ctx.options?.publish?.npm?.name), pypi: Boolean(ctx.options?.publish?.pypi?.distribution) },
+    registries: declaredRegistries(ctx.options),
     className: clientClassName(api),
     asyncClassName: asyncClientClassName(api),
     version: ctx.version,

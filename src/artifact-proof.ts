@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { parse as parseYaml } from "yaml";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -294,7 +295,21 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: A
     specText: readRegularFile(join(dir, sourceName), `${sourceName} authority`).toString("utf8"),
     lockfile,
     mcpMode: /^\s*mcp:\s*classic\s*$/m.test(project) ? "classic" : "code",
+    // `publish` above always names a package (the manifest records one); whether the
+    // docs install from a registry follows what the kit's lockstep.yaml declares.
+    registries: declaredRegistries(project),
   };
+}
+
+function declaredRegistries(project: string): { npm: boolean; pypi: boolean } {
+  let doc: unknown;
+  try {
+    doc = parseYaml(project);
+  } catch {
+    return { npm: false, pypi: false };
+  }
+  const publish = (doc as { publish?: { npm?: { name?: unknown }; pypi?: { distribution?: unknown } } } | null)?.publish;
+  return { npm: typeof publish?.npm?.name === "string", pypi: typeof publish?.pypi?.distribution === "string" };
 }
 
 /** Verify the manifest against a second, deterministic generation from the
