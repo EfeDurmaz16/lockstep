@@ -19,9 +19,10 @@ describe("alias pinning through the lockfile", () => {
     // Simulate a kit locked under the old ladder: the alias was the bare method.
     patched!.alias = { js: "patch", py: "patch" };
     const again = generateSurfaces(ir, { sanitizeIds: true, lockfile: lock });
-    const block = again.files["sdk.ts"]?.match(/\bwidgets: \{[\s\S]*?\n  \};/)?.[0] ?? "";
-    expect(block).toContain("patch: (");
-    expect(block).not.toContain("update: (");
+    const block = again.files["sdk.ts"]?.match(/^export class WidgetsResource \{[\s\S]*?\n\}\n/m)?.[0] ?? "";
+    expect(block).toMatch(/^  patch\(/m);
+    expect(block).not.toMatch(/^  update\(/m);
+    expect(block).not.toMatch(/^  patchWidget\(/m);
     const rewritten = parseLockfile(JSON.parse(again.files["lockstep.lock"] ?? "{}"));
     expect(Object.values(rewritten.units).find((unit) => unit.key.includes("patchWidget"))?.alias?.js).toBe("patch");
   });

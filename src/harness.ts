@@ -247,6 +247,13 @@ async function walkGeneratedListAll(
   return { ids, pages, items: itemFingerprints(rows) };
 }
 
+/** A 2xx whose wire trace carried no bytes. */
+function wireBodyEmpty(wire: WireTrace | undefined): boolean {
+  if (!wire || wire.status === undefined || wire.status < 200 || wire.status > 299) return false;
+  const body = wire.responseBody;
+  return body === undefined || (typeof body === "object" && body !== null && (body as { bytes?: unknown }).bytes === 0);
+}
+
 function surfaceOperation(surfacePlan: SurfacePlan, op: Operation): SurfaceOperationPlan {
   const found = surfacePlan.operations.find((row) =>
     row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
@@ -658,7 +665,7 @@ export async function runTs(
       const route = routeFor(api, op);
       // validateValue runs inside the traced region: a throw there is about a call that
       // really went out, and outside it the wire trace would be lost with the error.
-      const { value, traces } = await withFetchTrace(async () => {
+      const { value: returnedValue, traces } = await withFetchTrace(async () => {
         const returned = options.target === "generated-semantic"
           ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step)
           : route
@@ -670,11 +677,16 @@ export async function runTs(
                 ...(op.queryParams.length ? [step.query ?? {}] : []),
               ],
             );
-        if (!op.stream) validateValue(op.success, returned, step.name);
+        // undefined is the TypeScript SDK's "no body". It is compared below, against the wire.
+        if (!op.stream && returned !== undefined) validateValue(op.success, returned, step.name);
         return returned;
       }, { secrets: requestSecrets(options), comparisonKey: WIRE_COMPARISON_KEY, pathTemplate: op.path });
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
+      // The HTTP oracle and the Python SDK read an empty body as {}. The TypeScript SDK
+      // resolves it to undefined. Only an empty wire body maps to {}: an undefined over a
+      // real body stays undefined and fails the comparison.
+      const value = returnedValue === undefined && wireBodyEmpty(traces[traces.length - 1]) ? {} : returnedValue;
       let walk: PageWalk | undefined;
       let walkError: string | undefined;
       if (shouldWalk(api, op, step)) {

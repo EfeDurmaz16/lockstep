@@ -54,6 +54,7 @@ describe("tracked SDK quality corpus", () => {
     expect(report.corpus).toMatchObject({ registry: 7, golden: 7, addedIds: [], removedIds: [] });
     expect(report.corpus.unchangedIds).toHaveLength(7);
     expect(report.kits.reduce((count, kit) => count + kit.operationCount, 0)).toBe(36);
-    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(286);
+    // Five kits of 73 files and the two Harbor kits of 88: the sdk/ and dist/sdk/ module trees.
+    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(541);
   }, 900_000);
 });

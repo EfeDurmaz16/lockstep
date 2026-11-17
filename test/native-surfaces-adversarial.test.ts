@@ -310,9 +310,17 @@ describe("adversarial native SDK surfaces", () => {
       bodySelector: { name: "body", accepts: ["object"] },
     });
     const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
-    expect(ts).toMatch(/sendNullableBody\(body: [^)]+\)/);
-    expect(ts).not.toMatch(/sendNullableBody\(body\?:/);
-    expect(ts).toMatch(/optionalNullableBody\(body\?:/);
+    // Operations live on their resource class under the semantic method name, so each
+    // signature is read inside its own class: method names repeat across resources.
+    const classBlock = (resourceClass: string): string => {
+      const start = ts.indexOf(`export class ${resourceClass} {`);
+      expect(start, resourceClass).toBeGreaterThanOrEqual(0);
+      return ts.slice(start, ts.indexOf("\n}\n", start));
+    };
+    const requiredBlock = classBlock(required.semantic.ts.resourceClass);
+    expect(requiredBlock).toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(body: [^)]+\\)`, "m"));
+    expect(requiredBlock).not.toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(body\\?:`, "m"));
+    expect(classBlock(optional.semantic.ts.resourceClass)).toMatch(new RegExp(`^  ${optional.semantic.ts.method}\\(body\\?:`, "m"));
     const file = join(mkdtempSync(join(tmpdir(), "lockstep-native-json-null-")), "sdk.py");
     writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
     const probe = [

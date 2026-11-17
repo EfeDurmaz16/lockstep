@@ -7,13 +7,14 @@ import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { fidelityReadme } from "./fidelity.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, isAfterParam, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
+import { tsSdkModuleFiles } from "./ts-sdk-modules.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import { fromIdent, kebab, tsMemberIdent } from "./naming/words.js";
 import {
@@ -52,7 +53,7 @@ const GENERATED_ERROR_TYPES = [
 const GENERATED_TS_RUNTIME_TYPES = [
   "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
   "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
-  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream",
+  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream", "PagePromise", "ListPage",
   "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
 ];
 const GENERATED_PY_RUNTIME_TYPES = [
@@ -62,10 +63,10 @@ const GENERATED_PY_RUNTIME_TYPES = [
 ];
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
-const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close"]);
+const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
 const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
-const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
+const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
   "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
 ]);
@@ -718,26 +719,23 @@ export function asyncClientClassName(api: ApiIR): string {
 
 const TITLE_NOISE = new Set(["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi", "platform", "service", "web"]);
 
-export function clientClassName(api: ApiIR): string {
-  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
-  // Drop the boilerplate words and version tokens; keep what identifies the API.
+/** The words of info.title that name the API: boilerplate words and version tokens dropped. */
+function apiNameParts(api: ApiIR): string[] {
   const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " "))
     .split(" ")
     .filter(Boolean)
     .filter((part) => !/^v?\d[\d.]*$/.test(part));
   while (parts.length > 1 && TITLE_NOISE.has(parts.at(-1)?.toLowerCase() ?? "")) parts.pop();
+  return parts;
+}
+
+export function clientClassName(api: ApiIR): string {
+  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
+  // Drop the boilerplate words and version tokens; keep what identifies the API.
+  const parts = apiNameParts(api);
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
   const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
   return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
-}
-
-function interpolatePath(path: string, names: Map<string, string>, sanitize: boolean): string {
-  return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    const key = names.get(name) ?? (sanitize ? jsIdent(name) : name);
-    // A path parameter fills one segment. Keep its slashes encoded so a value like
-    // "x/../../other" cannot escape the segment and address a different endpoint.
-    return `\${encodeURIComponent(String(params.${key}))}`;
-  });
 }
 
 function resourceAlias(
@@ -1628,16 +1626,65 @@ function tsOpContract(
     names,
     pathNames,
     pathNameMap,
-    ret: op.stream ? "unknown[]" : named?.response ?? tsType(op.success, typeAliases),
+    ret: tsContractReturn(op, typeAliases, named?.response),
   };
 }
 
+function tsContractReturn(op: Operation, typeAliases: Map<string, string>, named?: string): string {
+  const kind = tsResponseKind(op);
+  if (kind === "sse") return `Array<${tsSseItemType(op, typeAliases)}>`;
+  // Bytes are never decoded as text. The caller gets the Response and picks
+  // arrayBuffer(), blob() or the body stream.
+  if (kind === "binary") return "Response";
+  if (kind === "text") return "string";
+  // The spec promises no body (a 204, or a success entry with no content): the call resolves to nothing.
+  if (tsReturnsNothing(op)) return "void";
+  return named ?? tsType(op.success, typeAliases);
+}
+
+/**
+ * Split a row pager into a page walker and a row pager over it. The walker is the
+ * generator tsListAll wrote with one change: where it yielded each row it yields the
+ * page. The row pager then reads rows off the walker, so both see the same requests.
+ */
+function tsPagesWalker(text: string, primary: string, pages: string, pageType: string, item: string): string {
+  const head = new RegExp(`^  async \\*${primary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\((.*)\\): AsyncGenerator<.*> \\{$`, "m").exec(text);
+  if (!head) return text;
+  const bodyStart = head.index + head[0].length;
+  const bodyEnd = text.indexOf("\n  }\n", bodyStart);
+  const body = text.slice(bodyStart, bodyEnd);
+  const rowLoop = "for (const row of rows) yield row;";
+  if (bodyEnd < 0 || !body.includes(rowLoop)) return text;
+  const params = head[1] ?? "";
+  // Parameter names in declaration order: `query: T = {}, opts?: RequestOptions` gives `query, opts`.
+  const names = [...params.matchAll(/(?:^|, )([A-Za-z_$][\w$]*)\??:/g)].map((match) => match[1]).join(", ");
+  const walker = `  /** The same walk as ${primary}, one page at a time: the response body and the rows read from it. */
+  async *${pages}(${params}): AsyncGenerator<ListPage<${pageType}, ${item}>> {${body.replace(rowLoop, "yield { data: page, items: rows };")}
+  }`;
+  const rowPager = `  async *${primary}(${params}): AsyncGenerator<${item}> {
+    for await (const page of this${/^[A-Za-z_$][\w$]*$/.test(pages) ? `.${pages}` : `[${JSON.stringify(pages)}]`}(${names})) yield* page.items;
+  }`;
+  return `${text.slice(0, head.index)}${rowPager}${text.slice(bodyEnd + "\n  }".length)}\n\n${walker}\n`;
+}
+
+/**
+ * The call resolves to nothing: a 204 or 205, or a write whose success declares no
+ * content. A GET with no declared content is a read whose body the spec did not
+ * describe, so it stays `unknown` and the caller can still read what comes back.
+ */
+function tsReturnsNothing(op: Operation): boolean {
+  return op.successStatus === 204 || op.successStatus === 205 || (op.successEmpty === true && op.method !== "get");
+}
+
 /** The example a caller copies, so an operation with required headers is shown with them. */
-function tsSurfaceExample(resourceName: string, alias: string, op: Operation): string | undefined {
+function tsSurfaceExample(resourceName: string, alias: string, op: Operation, schemas?: Record<string, Schema>): string | undefined {
   const member = tsMember(resourceName, alias);
   if (alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js) {
     return `for await (const row of client.${member}()) {}`;
   }
+  // With the schemas in hand every method gets a call that compiles: real required
+  // fields with values of the right type, never a `{ ... }` placeholder.
+  if (schemas) return tsCompilingExample(member, op, schemas);
   if (op.pathParams.length) return undefined;
   const required = op.headerParams.filter((param) => param.required);
   if (!required.length) {
@@ -1649,6 +1696,58 @@ function tsSurfaceExample(resourceName: string, alias: string, op: Operation): s
   if (op.queryParams.length) args.push("undefined");
   args.push(`{ ${required.map((param) => `${JSON.stringify(param.name)}: ${exampleHeaderValue(param.name)}`).join(", ")} }`);
   return `await client.${member}(${args.join(", ")})`;
+}
+
+/** A literal of the schema's type built from its required fields. Named values read like the thing they stand for. */
+function tsExampleLiteral(schema: Schema, schemas: Record<string, Schema>, name = "", depth = 0): string {
+  const resolved = resolveSchema(schema, schemas);
+  const field = name.toLowerCase();
+  if (resolved.kind === "string") {
+    if (resolved.enum?.length) return JSON.stringify(resolved.enum[0]);
+    if (resolved.format === "date-time") return '"2026-01-01T00:00:00Z"';
+    if (resolved.format === "date") return '"2026-01-01"';
+    if (resolved.format === "uuid") return '"3fa85f64-5717-4562-b3fc-2c963f66afa6"';
+    if (resolved.format === "binary") return 'new Blob(["..."])';
+    if (resolved.format === "email" || field.includes("email")) return '"ada@example.com"';
+    if (resolved.format === "uri" || field.endsWith("url") || field.endsWith("uri")) return '"https://example.com"';
+    if (field === "id" || field.endsWith("_id") || field.endsWith("id")) return JSON.stringify(`${(name.replace(/_?id$/i, "") || "item").replace(/[^A-Za-z0-9]+/g, "_").toLowerCase()}_123`);
+    if (field.includes("name")) return '"Ada Lovelace"';
+    if (field.includes("currency")) return '"usd"';
+    return JSON.stringify(name ? name.replace(/[^A-Za-z0-9]+/g, " ").trim().toLowerCase() || "text" : "text");
+  }
+  if (resolved.kind === "integer" || resolved.kind === "number") return field.includes("limit") ? "20" : "1";
+  if (resolved.kind === "boolean") return "true";
+  if (resolved.kind === "array") return depth > 2 ? "[]" : `[${tsExampleLiteral(resolved.items, schemas, name.replace(/s$/, ""), depth + 1)}]`;
+  if (resolved.kind === "union") return resolved.variants[0] ? tsExampleLiteral(resolved.variants[0], schemas, name, depth + 1) : "{}";
+  if (resolved.kind === "object") {
+    if (depth > 3) return "{}";
+    const fields = resolved.required.flatMap((key) => {
+      const value = resolved.properties[key];
+      return value ? [`${tsPropertyKey(key)}: ${tsExampleLiteral(value, schemas, key, depth + 1)}`] : [];
+    });
+    return fields.length ? `{ ${fields.join(", ")} }` : "{}";
+  }
+  return "{}";
+}
+
+function tsCompilingExample(member: string, op: Operation, schemas: Record<string, Schema>): string {
+  const args: string[] = op.pathParams.map((param) => tsExampleLiteral(param.schema, schemas, param.example === undefined ? param.name : "", 0));
+  op.pathParams.forEach((param, index) => { if (param.example !== undefined) args[index] = JSON.stringify(param.example); });
+  const requiredQuery = op.queryParams.filter((param) => param.required);
+  const requiredHeaders = op.headerParams.filter((param) => param.required);
+  const tail: string[] = [];
+  if (op.body) tail.push(op.bodyRequired || requiredQuery.length || requiredHeaders.length ? tsExampleLiteral(op.body, schemas, "", 0) : "");
+  if (op.queryParams.length) {
+    tail.push(requiredQuery.length
+      ? `{ ${requiredQuery.map((param) => `${tsPropertyKey(param.name)}: ${param.example !== undefined ? JSON.stringify(param.example) : tsExampleLiteral(param.schema, schemas, param.name, 1)}`).join(", ")} }`
+      : requiredHeaders.length ? "undefined" : "");
+  }
+  if (requiredHeaders.length) tail.push(`{ ${requiredHeaders.map((param) => `${JSON.stringify(param.name)}: ${exampleHeaderValue(param.name)}`).join(", ")} }`);
+  while (tail.length && tail[tail.length - 1] === "") tail.pop();
+  const call = `client.${member}(${[...args, ...tail.map((arg) => arg || "undefined")].join(", ")})`;
+  const kind = tsResponseKind(op);
+  if (kind === "binary") return `const response = await ${call};\n * const bytes = new Uint8Array(await response.arrayBuffer());`;
+  return `const result = await ${call};`;
 }
 
 function tsExampleValue(schema: Schema): string {
@@ -1702,6 +1801,7 @@ function tsSurfaceDoc(
   style?: GenerateStyle,
   lockDocs?: LockDocs,
   errorType?: string,
+  schemas?: Record<string, Schema>,
 ): string {
   const summary = docText(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
@@ -1714,9 +1814,9 @@ function tsSurfaceDoc(
     const locked = lockDocs?.params?.[param.name];
     const desc = locked
       ? docText(locked)
-      : style?.fullDocs && param.description
+      : (style?.fullDocs || schemas) && param.description
         ? docText(param.description)
-        : "Path parameter.";
+        : schemas ? `The ${param.name.replace(/[_-]+/g, " ")} in the path.` : "Path parameter.";
     lines.push(`${indent} * @param ${jsIdent(param.name)} ${desc}`);
   }
   if (op.body && op.method !== "get") {
@@ -1742,8 +1842,9 @@ function tsSurfaceDoc(
   }
   if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
   const ns = surfaceNs(op, "js", undefined, resource.name) || resource.name;
-  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
-  if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
+  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op, schemas);
+  if (example) lines.push(`${indent} * @example`, ...example.split("\n * ").map((line) => `${indent} * ${line}`));
+  if (op.deprecated && schemas) lines.push(`${indent} * @deprecated The API marks this operation deprecated.`);
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
 }
@@ -2037,11 +2138,12 @@ ${pageWrap}`;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
     let lastPageKey: string | undefined;
 ${bodyLimitRead}    for (;;) {
-      const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${bodyLimitArg} };
+      const requestBody = { ...template, ...(cursor == null ? {} : { ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, false)} })${bodyLimitArg} };
       const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
 ${progressCheck}      for (const row of rows) yield row;
-      const next: unknown = ${next};
+      let next: unknown = ${next};
+      if ((next == null || String(next) === "") && rows.length > 0) next = hasMoreNext(page, rows, ${isAfterParam(cursorKey)});
       if (next == null || String(next) === "" || rows.length === 0) break;
       const key = String(next);
       if (seenCursors.has(key)) break;
@@ -2138,7 +2240,7 @@ ${pageWrap}`;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
     let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
-      const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} };
+      const requestQuery = { ...q, ...(cursor == null ? {} : { ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, false)} })${limitArg} };
       const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
 ${progressCheck}      for (const row of rows) yield row;
@@ -2150,6 +2252,7 @@ ${progressCheck}      for (const row of rows) yield row;
         next = linked[${JSON.stringify(cursorKey)}] as unknown as string | number | undefined;
 ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
       }
+      if ((next == null || String(next) === "") && rows.length > 0) next = hasMoreNext(page, rows, ${isAfterParam(cursorKey)});
       if (next == null || String(next) === "" || rows.length === 0) break;
       const cursorKey = String(next);
       if (seenCursors.has(cursorKey)) break;
@@ -2343,6 +2446,8 @@ ${bodyLimitRead}        while True:
             rows = ${rows}
 ${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+            if (nxt is None or nxt == "") and rows:
+                nxt = _has_more_next(page, rows, ${isAfterParam(cursorKey) ? "True" : "False"})
             if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
@@ -2499,6 +2604,8 @@ ${progressCheck}${yieldRows(12)}
                 q = linked_query
                 nxt = linked_query.get(${JSON.stringify(cursorKey)})
 ${pyLinkedLimit}
+            if (nxt is None or nxt == "") and rows:
+                nxt = _has_more_next(page, rows, ${isAfterParam(cursorKey) ? "True" : "False"})
             if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
@@ -2556,7 +2663,57 @@ function hasStreamOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.stream));
 }
 
-function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+/** Marks where one emitted module ends and the next begins. Stripped from the single-file form. */
+const TS_MODULE_MARK = "//@@module ";
+
+/** The names a kit carries so the SDK reads as the API owner's, never as the generator's. */
+export interface TsSdkBrand {
+  /** npm package name. Sent in the user agent and used to brand error identity. */
+  packageName: string;
+  version: string;
+  /** Upper snake prefix for `<PREFIX>_API_KEY` and `<PREFIX>_BASE_URL`. */
+  envPrefix: string;
+}
+
+/**
+ * Upper snake case of the title's words. A word is never split on its inner capitals:
+ * the owner writes OPENAI_API_KEY and ELEVENLABS_API_KEY, not OPEN_AI or ELEVEN_LABS.
+ */
+export function tsEnvPrefix(api: ApiIR): string {
+  const prefix = apiNameParts(api).join("_").replace(/^[^A-Za-z]+/, "").toUpperCase();
+  return prefix || "API";
+}
+
+export function tsSdkBrand(api: ApiIR, publish?: PublishConfig): TsSdkBrand {
+  return {
+    packageName: packageNames(api, publish).npm,
+    version: kitVersion(api, publish?.version),
+    envPrefix: publish?.envPrefix ?? tsEnvPrefix(api),
+  };
+}
+
+/** How the success body reaches the caller. Read by the signature and by the request call. */
+function tsResponseKind(op: Operation): "json" | "sse" | "binary" | "text" {
+  if (op.stream) return "sse";
+  const media = (op.successMediaType ?? "").split(";")[0]!.trim().toLowerCase();
+  if (!media || /json/.test(media)) return "json";
+  if (media.startsWith("text/") || media === "application/xml" || media.endsWith("+xml")) return "text";
+  return "binary";
+}
+
+/**
+ * One event of the stream. Read from the `text/event-stream` schema, never from
+ * `success`: on an operation that also answers JSON, `success` is the JSON body.
+ */
+function tsSseItemType(op: Operation, typeAliases: Map<string, string>): string {
+  return op.streamEvent ? tsType(op.streamEvent, typeAliases) : "unknown";
+}
+
+function stripTsModuleMarks(marked: string): string {
+  return marked.split("\n").filter((line) => !line.startsWith(TS_MODULE_MARK)).join("\n");
+}
+
+function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverlay | undefined, style: GenerateStyle | undefined, lock: Lockfile | undefined, brand: TsSdkBrand): string {
   const resolved = resolveStyle(style);
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   const className = clientClassName(api);
@@ -2661,82 +2818,44 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     if (!errorNames.has(key)) errorNames.set(key, namedError(op, alias));
     return errorNames.get(key);
   };
-  const methods = api.resources.flatMap((resource) =>
-    orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
-      const id = methodId(op, "js", sanitize, ids, resource.name);
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
-      const bodyArg = op.body ? "body" : "undefined";
-      const wire = tsWireArgs(op);
-      const queryArg = wire.query;
-      const headerArg = wire.headers;
-      const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
-      const paramFields = contract.pathNames.join(", ");
-      const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
-      // Trailing args carry per-op transport hints; trim any that holds its default.
-      const tail = [
-        op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
-        op.stream ? JSON.stringify("text/event-stream") : op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
-        disc ? JSON.stringify(disc) : "undefined",
-        op.graphql ? `{ query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }` : "undefined",
-        JSON.stringify(authRequirementsFor(op)),
-      ];
-      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${tail.length ? ", " + tail.join(", ") : ""})`;
-      const bodyLines = op.stream
-        ? `    return ${call}.map(async (response) => {
-      const events: unknown[] = [];
-      for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
-      return events;
-    });`
-        : qualifiesForValidation(op)
-          ? `    return ${call}.map((value) => {
-      if (this.options.validate) validateResponse(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value);
-      return value;
-    });`
-          : `    return ${call};`;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  ${id}(${contract.params}): APIPromise<${contract.ret}> {
-    const params = { ${paramFields} } as Record<string, string | number | boolean>;
-${bodyLines}
-  }`;
-    }),
-  );
-  const listAll = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => isPageable(op, api.schemas))
-      .map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), namedBody(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
-      }),
-  );
-  const streamIterators = api.resources.flatMap((resource) =>
-    resource.operations.filter((op) => op.stream).map((op) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
-      const bodyArg = op.body ? "body" : "undefined";
-      const wire = tsWireArgs(op);
-      const queryArg = wire.query;
-      const headerArg = wire.headers;
-      const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
-      return `  async ${streamManagerIds.get(op)!}(${contract.params}): Promise<SSEStream<unknown>> {
-    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
-    const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")}, ${JSON.stringify(op.successMediaType ?? "text/event-stream")}, undefined, undefined, ${JSON.stringify(authRequirementsFor(op))}, true);
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.toLowerCase().includes("text/event-stream")) {
-      await response.body?.cancel().catch(() => {});
-      throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, Object.fromEntries(response.headers.entries()), response.headers.get("x-request-id") ?? undefined);
-    }
-    return new SSEStream(response, (id) => { this.lastEventId = id; }, opts?.signal, opts?.timeout ?? this.options.timeout ?? 80_000);
-  }
-
-  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
-    const stream = await this.${streamManagerIds.get(op)!}(${contract.names.join(", ")});
-    try { yield* stream; } finally { await stream.close(); }
-  }`;
-    }),
-  );
-
+  const coreName = takeTypeName(reg, `${className.replace(/Client$/, "") || className}Core`);
+  const operationsName = takeTypeName(reg, `${className}Operations`);
+  const helpersName = takeTypeName(reg, `${className}Helpers`);
+  const memberAccess = (name: string): string => /^[A-Za-z_$][\w$]*$/.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`;
+  const escapeRe = (raw: string): string => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const defaultAuthJson = JSON.stringify(api.authRequirements ?? (Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []));
+  const requestCall = (op: Operation, contract: ReturnType<typeof tsOpContract>, generic: string, owned: boolean): string => {
+    // Each value fills one segment: the tag encodes it, so "x/../other" cannot leave the segment.
+    const pathExpr = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `\${${contract.pathNameMap.get(name) ?? (sanitize ? jsIdent(name) : name)}}`);
+    const wire = tsWireArgs(op);
+    const auth = JSON.stringify(authRequirementsFor(op));
+    const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
+    const accept = op.stream ? (owned ? op.successMediaType ?? "text/event-stream" : "text/event-stream") : op.successMediaType;
+    // Only what differs from the default is written, so a resource file reads as the request it sends.
+    const fields = [
+      `method: ${JSON.stringify(op.method.toUpperCase())}`,
+      contract.pathNames.length ? `path: urlPath\`${pathExpr}\`` : `path: ${JSON.stringify(op.path)}`,
+      ...(op.body ? ["body"] : []),
+      ...(wire.query === "undefined" ? [] : [wire.query === "query" ? "query" : `query: ${wire.query}`]),
+      ...(wire.headers === "undefined" ? [] : [wire.headers === "headers" ? "headers" : `headers: ${wire.headers}`]),
+      ...(op.cookieParams.length ? ["cookies"] : []),
+      ...(op.idempotent ? ["idempotent: true"] : []),
+      ...(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? [`bodyEncoding: ${JSON.stringify(op.bodyEncoding)}`] : []),
+      ...(accept ? [`accept: ${JSON.stringify(accept)}`] : []),
+      ...(disc && !owned ? [`logicalError: ${JSON.stringify(disc)}`] : []),
+      ...(op.graphql ? [`graphql: { query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }`] : []),
+      // Written only when the operation departs from the API's default requirement.
+      ...(auth === defaultAuthJson ? [] : [`auth: ${auth}`]),
+      ...(owned ? ["raw: true"] : []),
+      ...(!owned && tsResponseKind(op) === "json" && qualifiesForValidation(op) ? [`check: ${JSON.stringify(op.id)}`] : []),
+      "opts",
+    ];
+    return `this._client.execute<${generic}>({ ${fields.join(", ")} })`;
+  };
+  /** The flat operation-id names the client keeps for the CLI, the MCP module and older callers. */
+  const compat: Array<{ name: string; type: string; bind: string }> = [];
+  /** Pagers and stream helpers under their flat names. On the client only, never under raw. */
+  const helpers: Array<{ name: string; type: string; bind: string }> = [];
   const surfaceGroups = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder);
   const namespacePlans = surfacePlan.namespaces ?? [];
   const namespaceByResource = new Map(namespacePlans.map((row) => [row.ts.resource, row]));
@@ -2744,124 +2863,194 @@ ${bodyLines}
     (namespaceByResource.get(jsIdent(ns))?.children ?? []).flatMap((child) => namespaceByResource.get(child) ?? []);
   // Namespaces that hold children and no operation of their own.
   const holderNamespaces = namespacePlans.filter((row) => !row.hasOperations);
-  const tsChildGetters = (ns: string): string[] =>
-    childNamespaces(ns).map((child) =>
-      `  /** \`${child.path.join(".")}\` operations. */\n  get ${tsProp(child.ts.accessor)}(): ${className}[${JSON.stringify(child.ts.resource)}] {\n    return this.client.${child.ts.resource};\n  }`);
-  const resourceFields = surfaceGroups.map(([ns, rows]) => {
-    const memberGap = resolved.blankLineRhythm ? "\n\n" : "\n";
-    const fields = rows.map(({ resource, op }) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
-    });
-    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
-    const single = lists.length === 1;
-    const usedPagers = new Set<string>();
-    for (const list of lists) {
-      const alias = aliasName(aliasesMap, list.resource, list.op);
-      const queryType = namedQuery(list.resource, list.op, alias);
-      const bodyType = namedBody(list.resource, list.op, alias);
-      const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
-      const bodyQueryRequired = list.op.queryParams.some((param) => param.required);
-      const optional = list.op.pagination?.location === "body"
-        ? (bodyObject?.required.length || bodyQueryRequired ? "" : "?")
-        : (list.op.queryParams.some((param) => param.required) ? "" : "?");
-      const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, alias, "Response"));
-      const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagers);
-      const pagerArgs = list.op.pagination?.location === "body"
-        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${bodyQueryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
-        : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions";
-      fields.push(`    ${primary}: (${pagerArgs}) => AsyncGenerator<${item}>;`);
-      if (single) fields.push(`    ${PAGER_DEPRECATED.js}: (${pagerArgs}) => Promise<Array<${item}>>;`);
-    }
-    const streams = rows.filter(({ op }) => op.stream);
-    for (const streamRow of streams) {
-      const alias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
-      const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
-      const streamName = streams.length === 1 ? "stream" : `${alias}Stream`;
-      const iterateName = streams.length === 1 ? "iterate" : `${alias}Iterate`;
-      fields.push(`    ${tsProp(streamName)}: (${contract.params}) => Promise<SSEStream<unknown>>;`);
-      fields.push(`    ${tsProp(iterateName)}: (${contract.params}) => AsyncIterable<unknown>;`);
-    }
-    for (const child of childNamespaces(ns)) {
-      fields.push(`    /** \`${child.path.join(".")}\` operations. */\n    readonly ${tsProp(child.ts.accessor)}: ${className}[${JSON.stringify(child.ts.resource)}];`);
-    }
-    return `  ${jsIdent(ns)}: {\n${fields.join(memberGap)}\n  };`;
-  }).concat(holderNamespaces.map((holder) => {
-    const fields = childNamespaces(holder.ts.resource).map((child) =>
-      `    /** \`${child.path.join(".")}\` operations. */\n    readonly ${tsProp(child.ts.accessor)}: ${className}[${JSON.stringify(child.ts.resource)}];`);
-    return `  ${holder.ts.resource}: {\n${fields.join("\n")}\n  };`;
-  })).join("\n");
-  const rawFields = api.resources.flatMap((resource) => resource.operations.map((op) => {
-    const alias = aliasName(aliasesMap, resource, op);
-    const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-    return `    ${tsProp(planFor(resource, op).raw.ts)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
-  }));
-  const rawBindings = api.resources.flatMap((resource) => resource.operations.map((op) => {
-    const raw = planFor(resource, op).raw.ts;
-    return `      ${tsProp(raw)}: ${className}.prototype.${raw}.bind(this),`;
-  }));
-  const resourceClassDefs = surfaceGroups.map(([ns, rows]) => {
+  // A child namespace is its own resource module. The parent holds an instance over the
+  // same core, set in the constructor: a prototype getter would run under bindMethods, and
+  // a resource module that imported the client class would pull every resource into a bundle.
+  const tsChildFields = (ns: string): string[] =>
+    childNamespaces(ns).map((child) => `  /** \`${child.path.join(".")}\` operations. */\n  readonly ${tsProp(child.ts.accessor)}: ${child.ts.resourceClass};`);
+  const tsChildInits = (ns: string): string =>
+    childNamespaces(ns).map((child) => `this${memberAccess(child.ts.accessor)} = new ${child.ts.resourceClass}(client); `).join("");
+  const resourceFiles = new Set<string>();
+  const moduleFile = (nsId: string): string => {
+    let file = nsId.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "resource";
+    for (let n = 2; resourceFiles.has(file); n += 1) file = `${file.replace(/-\d+$/, "")}-${n}`;
+    resourceFiles.add(file);
+    return file;
+  };
+  const resourceModules: Array<{ ns: string; classId: string; file: string; source: string }> = surfaceGroups.map(([ns, rows]) => {
     const classId = planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass;
-    const members = rows.map(({ resource, op }) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      const raw = planFor(resource, op).raw.ts;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  readonly ${tsProp(alias)} = (${contract.params}): APIPromise<${contract.ret}> => {
-    return this.client.raw.${raw}(${contract.names.join(", ")});
-  };`;
-    });
+    const nsId = jsIdent(ns);
+    const handle = `this.${nsId}`;
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
     const usedPagerNames = new Set<string>();
+    const pagers = new Map<Operation, { primary: string; all: string; pages: string; args: string; names: string; item: string }>();
+    // The page walker is a new member, so it may not take a name an operation already has.
+    const memberNames = new Set(rows.map((row) => aliasName(aliasesMap, row.resource, row.op)));
     for (const list of lists) {
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const queryType = namedQuery(list.resource, list.op, alias);
       const bodyType = namedBody(list.resource, list.op, alias);
-      const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
-      const bodyQueryRequired = list.op.queryParams.some((param) => param.required);
-      const optional = list.op.pagination?.location === "body"
-        ? (bodyObject?.required.length || bodyQueryRequired ? "" : "?")
-        : (list.op.queryParams.some((param) => param.required) ? "" : "?");
+      const inBody = list.op.pagination?.location === "body";
+      const bodyObject = inBody ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
+      const queryRequired = list.op.queryParams.some((param) => param.required);
+      const optional = inBody ? (bodyObject?.required.length || queryRequired ? "" : "?") : (queryRequired ? "" : "?");
       const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagerNames);
-      const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
-      const pagerArgs = list.op.pagination?.location === "body"
-        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${bodyQueryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
-        : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions";
-      const pagerNames = list.op.pagination?.location === "body"
-        ? `body${queryType ? ", query" : ""}, opts`
-        : queryType ? "query, opts" : "opts";
-      members.push(`  readonly ${primary} = (${pagerArgs}) => this.client.${rawPrimary}(${pagerNames});`);
-      if (single) {
-        const rawDeprecated = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
-        members.push(`  readonly ${PAGER_DEPRECATED.js} = (${pagerArgs}) => this.client.${rawDeprecated}(${pagerNames});`);
-      }
+      const all = single ? PAGER_DEPRECATED.js : uniqueIdent(`${primary}All`, usedPagerNames);
+      let pagesName = single ? "pages" : `${primary}Pages`;
+      while (memberNames.has(pagesName) || usedPagerNames.has(pagesName)) pagesName = `${pagesName}_`;
+      usedPagerNames.add(pagesName);
+      pagers.set(list.op, {
+        primary,
+        all,
+        pages: pagesName,
+        args: inBody
+          ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${queryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
+          : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions",
+        names: inBody ? `body${queryType ? ", query" : ""}, opts` : queryType ? "query, opts" : "opts",
+        item: tsListItemType(list.op, api, typeAliases, hoistFor(list.op, alias, "Response")),
+      });
     }
     const streams = rows.filter(({ op }) => op.stream);
+    const members: string[] = [];
+    for (const { resource, op } of rows) {
+      const id = methodId(op, "js", sanitize, ids, resource.name);
+      const alias = aliasName(aliasesMap, resource, op);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+      const kind = tsResponseKind(op);
+      const pager = pagers.get(op);
+      // A list call that takes headers or cookies cannot be replayed by the pager, which
+      // carries query and body only, so it stays a plain promise.
+      const iterable = pager !== undefined && contract.names.join(", ") === pager.names;
+      const ret = iterable ? `PagePromise<${contract.ret}, ${pager.item}>` : `APIPromise<${contract.ret}>`;
+      const call = requestCall(op, contract, kind === "sse" || kind === "binary" ? "Response" : contract.ret, kind === "binary");
+      const expr = kind === "sse"
+        ? `${call}.map(async (response) => {
+      const events: ${contract.ret} = [];
+      for await (const event of readSseStream(response, (id) => { this._client.lastEventId = id; })) events.push(event as ${tsSseItemType(op, typeAliases)});
+      return events;
+    })`
+        : call;
+      const body = iterable
+        ? `    return pagedPromise(
+      () => ${expr},
+      () => this${memberAccess(pager.primary)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}),
+      () => this${memberAccess(pager.pages)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}),
+    );`
+        : `    return ${expr};`;
+      members.push(`${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api.schemas)}  ${tsProp(alias)}(${contract.params}): ${ret} {
+${body}
+  }`);
+      compat.push({ name: id, type: `${classId}[${JSON.stringify(alias)}]`, bind: `${handle}${memberAccess(alias)}.bind(${handle})` });
+    }
+    for (const list of lists) {
+      const pager = pagers.get(list.op)!;
+      const alias = aliasName(aliasesMap, list.resource, list.op);
+      const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
+      const rawAll = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
+      const listId = methodId(list.op, "js", sanitize, ids, list.resource.name);
+      let text = tsListAll(list.op, api, sanitize, typeAliases, ids, list.resource.name, namedQuery(list.resource, list.op, alias), namedBody(list.resource, list.op, alias), resolved, lock, hoistFor(list.op, alias, "Response"))
+        .replace(new RegExp(`\\b${escapeRe(rawAll)}\\(`, "g"), `${pager.all}(`)
+        .replace(new RegExp(`\\b${escapeRe(rawPrimary)}\\(`, "g"), `${pager.primary}(`)
+        .replace(new RegExp(`this\\.${escapeRe(listId)}\\(`, "g"), `this${memberAccess(alias)}(`)
+        .replaceAll("this.options.", "this._client.options.")
+        // The examples must name the namespace and the helper this class really carries.
+        .replace(/client\.[A-Za-z_$][\w$]*\.paginate\(/g, `client.${nsId}${memberAccess(pager.primary)}(`)
+        .replace(/client\.[A-Za-z_$][\w$]*\.listAll\(/g, `client.${nsId}${memberAccess(pager.all)}(`);
+      // The collect-all helper is emitted last. A namespace with several lists exposes
+      // only the iterators, as before, so the collector is cut rather than renamed.
+      const collector = single ? -1 : text.lastIndexOf("  /**", text.indexOf(`  async ${pager.all}(`));
+      if (collector >= 0) text = text.slice(0, collector);
+      members.push(tsPagesWalker(text, pager.primary, pager.pages, tsContractReturn(list.op, typeAliases, namedResponse(list.op, alias)), pager.item).replace(/\s+$/, ""));
+      helpers.push({ name: rawPrimary, type: `${classId}[${JSON.stringify(pager.primary)}]`, bind: `${handle}${memberAccess(pager.primary)}.bind(${handle})` });
+      if (single) helpers.push({ name: rawAll, type: `${classId}[${JSON.stringify(pager.all)}]`, bind: `${handle}${memberAccess(pager.all)}.bind(${handle})` });
+    }
     for (const streamRow of streams) {
-      const alias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
-      const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
+      const op = streamRow.op;
+      const alias = aliasName(aliasesMap, streamRow.resource, op);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(streamRow.resource, op, alias));
       const streamName = streams.length === 1 ? "stream" : `${alias}Stream`;
       const iterateName = streams.length === 1 ? "iterate" : `${alias}Iterate`;
-      members.push(`  readonly ${tsProp(streamName)} = (${contract.params}): Promise<SSEStream<unknown>> => this.client.${streamManagerIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
-      members.push(`  readonly ${tsProp(iterateName)} = (${contract.params}): AsyncIterable<unknown> => this.client.${streamIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
+      const item = tsSseItemType(op, typeAliases);
+      members.push(`  /** Open the event stream. The caller owns it: iterate it, then close() or break. */
+  async ${tsProp(streamName)}(${contract.params}): Promise<SSEStream<${item}>> {
+    const response = await ${requestCall(op, contract, "Response", true)};
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("text/event-stream")) {
+      void response.body?.cancel().catch(() => {});
+      throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, Object.fromEntries(response.headers.entries()), requestIdFrom(response.headers));
     }
-    members.push(...tsChildGetters(ns));
-    return `export class ${classId} {
-  private readonly client: ${className};
-  constructor(client: ${className}) { this.client = client; }
+    return new SSEStream<${item}>(response, (id) => { this._client.lastEventId = id; }, opts?.signal, opts?.timeout ?? this._client.options.timeout ?? 80_000);
+  }
+
+  /** Iterate the events of one call. The stream closes when the loop ends or breaks. */
+  async *${tsProp(iterateName)}(${contract.params}): AsyncIterable<${item}> {
+    const stream = await this${memberAccess(streamName)}(${contract.names.join(", ")});
+    try { yield* stream; } finally { await stream.close(); }
+  }`);
+      helpers.push({ name: streamManagerIds.get(op)!, type: `${classId}[${JSON.stringify(streamName)}]`, bind: `${handle}${memberAccess(streamName)}.bind(${handle})` });
+      helpers.push({ name: streamIds.get(op)!, type: `${classId}[${JSON.stringify(iterateName)}]`, bind: `${handle}${memberAccess(iterateName)}.bind(${handle})` });
+    }
+    const childFields = tsChildFields(ns);
+    return {
+      ns: nsId,
+      classId,
+      file: moduleFile(nsId),
+      source: `/** \`client.${nsId}\`: ${rows.length} operation${rows.length === 1 ? "" : "s"}. */
+export class ${classId} {
+  private readonly _client: ${coreName};
+${childFields.length ? `${childFields.join("\n")}\n` : ""}  constructor(client: ${coreName}) { this._client = client; ${tsChildInits(ns)}bindMethods(this); }
 
 ${members.join("\n\n")}
-}`;
-  }).concat(holderNamespaces.map((holder) => `export class ${holder.ts.resourceClass} {
-  private readonly client: ${className};
-  constructor(client: ${className}) { this.client = client; }
+}
 
-${tsChildGetters(holder.ts.resource).join("\n\n")}
-}`)).join("\n\n");
-  const aliases = surfaceGroups.map(([ns, rows]) =>
-    `    this.${jsIdent(ns)} = new ${planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass}(this);`,
-  ).concat(holderNamespaces.map((holder) => `    this.${holder.ts.resource} = new ${holder.ts.resourceClass}(this);`));
+`,
+    };
+  }).concat(holderNamespaces.map((holder) => ({
+    ns: holder.ts.resource,
+    classId: holder.ts.resourceClass,
+    file: moduleFile(holder.ts.resource),
+    // Holds child namespaces and no operation of its own, so it keeps no core either.
+    source: `/** \`client.${holder.ts.resource}\`: groups ${childNamespaces(holder.ts.resource).map((child) => child.path.join(".")).join(", ")}. */
+export class ${holder.ts.resourceClass} {
+${tsChildFields(holder.ts.resource).join("\n")}
+  constructor(client: ${coreName}) { ${tsChildInits(holder.ts.resource)}}
+}
+
+`,
+  })));
+  const resourceClassDefs = resourceModules.map((row) => `${TS_MODULE_MARK}resources/${row.file}.ts\n${row.source}`).join("");
+  const validationTables = kitValidationTables(api);
+  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
+  const clientClassDef = `/** Every operation under its operation id. \`client.raw\` and the client itself both carry these. */
+export interface ${operationsName} {
+${compat.map((row) => `  ${tsProp(row.name)}: ${row.type};`).join("\n")}
+}
+
+${helpers.length ? `/** Pagers and stream helpers under their operation-id names. */
+export interface ${helpersName} {
+${helpers.map((row) => `  ${tsProp(row.name)}: ${row.type};`).join("\n")}
+}
+
+` : ""}export interface ${className} extends ${operationsName}${helpers.length ? `, ${helpersName}` : ""} {}
+
+/** The ${api.name} client: one field per resource, over ${coreName}. */
+export class ${className} extends ${coreName} {
+${resourceModules.map((row) => `  readonly ${row.ns}: ${row.classId};`).join("\n")}
+  /** Operations by their exact operation id, for wire-level integrations. */
+  readonly raw: ${operationsName};
+  constructor(options: ClientOptions = {}) {
+    super(options);
+${validationHelper ? "    this.responseValidator = validateOperationResponse;\n" : ""}${resourceModules.map((row) => `    this.${row.ns} = new ${row.classId}(this);`).join("\n")}
+    this.raw = {
+${compat.map((row) => `      ${tsProp(row.name)}: ${row.bind},`).join("\n")}
+    };
+    Object.assign(this, this.raw${helpers.length ? `, {
+${helpers.map((row) => `      ${tsProp(row.name)}: ${row.bind},`).join("\n")}
+    }` : ""});
+  }
+}
+`;
 
   const sseHelper = stream
     ? `async function* readSseStream(response: Response, onId: (id: string) => void, onReader?: (reader: ReadableStreamDefaultReader<Uint8Array>) => void): AsyncGenerator<unknown> {
@@ -2913,8 +3102,10 @@ ${tsChildGetters(holder.ts.resource).join("\n\n")}
   }
 }
 
+export interface SSEStream<T = unknown> extends AsyncIterable<T> {}
+
 /** A live SSE response owned by one call. Breaks and aborts close the body. */
-export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
+export class SSEStream<T = unknown> {
   readonly response: Response;
   lastEventId?: string;
   private reader?: ReadableStreamDefaultReader<Uint8Array>;
@@ -2934,8 +3125,9 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
     };
     if (signal?.aborted) this.onAbort();
     else signal?.addEventListener("abort", this.onAbort, { once: true });
+    // Defined here, and typed by the interface above, so the emitted declaration names the iterator once.
+    Object.defineProperty(this, Symbol.asyncIterator, { value: () => this });
   }
-  [Symbol.asyncIterator](): AsyncIterableIterator<T> { return this; }
   async next(): Promise<IteratorResult<T>> {
     if (this.signal?.aborted) throw new RequestAbortedError(this.signal.reason);
     if (this.closed) return { done: true, value: undefined as T };
@@ -2957,7 +3149,7 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
       if (cause instanceof ApiError) throw cause;
       if (this.signal?.aborted) throw new RequestAbortedError(this.signal.reason ?? cause);
       if (cause instanceof SyntaxError) {
-        throw new ResponseDecodeError(this.response.status, { error: "invalid SSE event data" }, Object.fromEntries(this.response.headers.entries()), this.response.headers.get("x-request-id") ?? undefined, cause);
+        throw new ResponseDecodeError(this.response.status, { error: "invalid SSE event data" }, Object.fromEntries(this.response.headers.entries()), requestIdFrom(this.response.headers), cause);
       }
       throw new ApiConnectionError(cause);
     } finally {
@@ -2984,7 +3176,11 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
   // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
   // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
   // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
-  const logicalReturn = `        const okData = await response.json();
+  // The body is read as text first. An empty 2xx body is no body: it resolves to
+  // undefined, never to a decode error raised after the server has done the work.
+  const logicalReturn = `        const okText = await response.text();
+        if (!graphql && okText.trim() === "") return finish(undefined as T);
+        const okData = JSON.parse(okText) as unknown;
         if (graphql) {
           const envelope = okData && typeof okData === "object" && !Array.isArray(okData)
             ? okData as { data?: Record<string, unknown> | null; errors?: unknown[] }
@@ -3013,20 +3209,20 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
           throw new LogicalError(response.status, okData, Object.fromEntries(response.headers.entries()), requestId);
         }
         return finish(okData as T);`;
-  const okBody = stream
+  const okBody = stream || operationsOf(api).some((op) => tsResponseKind(op) === "binary")
     ? `        const ctype = response.headers.get("content-type") ?? "";
         if (ownedStream) return finish(response as T);
         if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204 || response.status === 205) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish(undefined as T);
         if (ctype.includes("text/event-stream")) return finish(response as T);
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`
     : `        if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204 || response.status === 205) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish(undefined as T);
         const ctype = response.headers.get("content-type") ?? "";
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
@@ -3096,6 +3292,30 @@ function paginationPageKey(value: unknown): string {
   return JSON.stringify(value) ?? "undefined";
 }
 
+/**
+ * The continuation of a page that says \`has_more: true\` and carries no cursor field
+ * (Resend, Stripe, OpenAI lists): the last row's id, or a \`last_id\` beside the rows.
+ * Only an after-style parameter takes an id, which the generator decides. Ending the
+ * walk here would drop every remaining row without a word, so this throws instead.
+ */
+function hasMoreNext(page: unknown, rows: readonly unknown[], byLastId: boolean): string | number | undefined {
+  if (!page || typeof page !== "object" || Array.isArray(page)) return undefined;
+  const rec = page as Record<string, unknown>;
+  if (rec.has_more !== true && rec.hasMore !== true) return undefined;
+  if (byLastId) {
+    const last = rows[rows.length - 1];
+    const id = last && typeof last === "object" && !Array.isArray(last) ? (last as Record<string, unknown>).id : undefined;
+    if ((typeof id === "string" && id) || (typeof id === "number" && Number.isFinite(id))) return id;
+    for (const key of ["last_id", "lastId"]) {
+      const value = rec[key];
+      if (typeof value === "string" && value) return value;
+    }
+  }
+  throw new Error(byLastId
+    ? "pagination: the page says has_more but carries no cursor and its last row has no id to continue after"
+    : "pagination: the page says has_more but carries no cursor to continue with");
+}
+
 `
     : "";
 
@@ -3134,9 +3354,14 @@ function paginationPageKey(value: unknown): string {
     ? `const GRAPHQL_DOCUMENTS: Record<string, string> = ${JSON.stringify(Object.fromEntries(gqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)};\n\n`
     : "";
 
-  const validationTables = kitValidationTables(api);
-  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${rowsHelper}${validationHelper}export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  const mark = (module: string, source: string): string => source ? `${TS_MODULE_MARK}${module}\n${source}` : "";
+  return `${mark("types.ts", `${schemaTypes}${emitParamTypes(paramTypes)}`)}${mark("core/sse.ts", sseHelper)}${mark("core/form.ts", formHelper)}${mark("core/graphql.ts", gqlDocs)}${mark("core/pagination.ts", `${cursorHelper}${rowsHelper}`)}${mark("core/validation.ts", validationHelper ? `${validationHelper}/** Check one operation's decoded response against its schema. The full client installs this. */
+function validateOperationResponse(operationId: string, value: unknown): void {
+  validateResponse(RESPONSE_SCHEMAS[operationId] ?? { kind: "any" }, value);
+}
+
+` : "")}${TS_MODULE_MARK}core/options.ts
+export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 export interface TransportContext {
   /** Zero-based attempt number. A transport may use this for tracing, never for replay policy. */
@@ -3158,14 +3383,25 @@ export type AuthRequirementSpec = { schemes: Array<{ name: string; scopes: strin
 
 const AUTH_SCHEMES: Record<string, AuthSchemeSpec> = ${JSON.stringify(compiledAuthSchemes)};
 const LEGACY_AUTH_SCHEME = ${JSON.stringify(api.authRequirements?.[0]?.schemes[0]?.name ?? Object.keys(compiledAuthSchemes).sort()[0] ?? "")};
-const AUTH_QUERY_NAMES = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
+const AUTH_QUERY_NAMES: Set<string> = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
     .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
     .map((scheme) => scheme.name as string))});
 const DEFAULT_BASE_URL = ${JSON.stringify(api.baseUrl)};
+const DEFAULT_AUTH_REQUIREMENTS: AuthRequirementSpec[] = ${JSON.stringify(api.authRequirements ?? (Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []))};
+
+/** The version of this package. */
+export const VERSION = ${JSON.stringify(brand.version)};
+const USER_AGENT = ${JSON.stringify(`${brand.packageName}/${brand.version}`)};
+const API_KEY_ENV = ${JSON.stringify(`${brand.envPrefix}_API_KEY`)};
+const BASE_URL_ENV = ${JSON.stringify(`${brand.envPrefix}_BASE_URL`)};
+
+function envValue(name: string): string | undefined {
+  const runtime = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  return runtime?.env?.[name] || undefined;
+}
 
 function defaultBaseUrl(): string {
-  const runtime = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
-  return runtime?.env?.LOCKSTEP_BASE_URL ?? DEFAULT_BASE_URL;
+  return envValue(BASE_URL_ENV) ?? DEFAULT_BASE_URL;
 }
 
 export interface RetryContext {
@@ -3185,21 +3421,27 @@ export interface RetryPolicy {
 }
 
 export interface ClientOptions {
-  /** Explicit override. Defaults to LOCKSTEP_BASE_URL, then the first OpenAPI server URL. */
+  /** Explicit override. Defaults to ${brand.envPrefix}_BASE_URL, then the first server URL the API declares. */
   baseUrl?: string;
-  /** Compatibility credential mapped to the operation's compiled default auth scheme. */
+  /** The API credential. Defaults to ${brand.envPrefix}_API_KEY. Sent the way the API's default auth scheme asks. */
+  apiKey?: string;
+  /** Same credential as apiKey, kept for callers that already pass token. */
   token?: string;
   /** One provider for a single-scheme API, or providers keyed by OpenAPI security scheme name. */
   auth?: AuthProvider | Record<string, AuthProvider>;
   maxRetries?: number;
   timeout?: number;
   validate?: boolean;
+  /** Headers sent on every request. A per-request header of the same name wins. */
   headers?: Record<string, string>;
+  /** Query parameters sent on every request. A per-request value of the same name wins. */
+  defaultQuery?: Record<string, string | number | boolean | undefined>;
   fetch?: Fetch;
   transport?: Transport;
   retryPolicy?: RetryPolicy;
 }
 
+${TS_MODULE_MARK}core/api-promise.ts
 export interface APIResponse<T> {
   readonly data: T;
   /** Untouched clone of the final response. */
@@ -3249,6 +3491,10 @@ export class APIPromise<T> extends Promise<T> {
   finally(onfinally?: (() => void) | null): Promise<T> {
     return this.then((value) => value).finally(onfinally ?? undefined);
   }
+  /** The pending transport result. Used by list calls to defer the first request. */
+  _handle(): Promise<APIResponseHandle<T>> {
+    return this.handlePromise;
+  }
   withResponse(): Promise<APIResponse<T>> {
     const result = this.result().then((value) => Object.freeze({ ...value, response: value.response.clone() }));
     // withResponse() is the observed branch. Mark the Promise subclass branch as
@@ -3275,7 +3521,123 @@ export class APIPromise<T> extends Promise<T> {
 
 Object.defineProperty(APIPromise, Symbol.species, { configurable: true, value: Promise });
 
-export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string; maxElapsedTime?: number };
+/** One page of a list call: the response body as the API sent it, and the rows read from it. */
+export interface ListPage<T, Item> {
+  /** The whole response body, so a cursor or a total the API sends is still in reach. */
+  readonly data: T;
+  /** The rows of this page. */
+  readonly items: Item[];
+}
+
+/**
+ * A list call. Await it for the first page, iterate it with for await for every row
+ * across pages, or walk it one page at a time with pages(). Nothing is sent until one of
+ * those happens, and iterating never fetches a page twice.
+ */
+export class PagePromise<T, Item> extends APIPromise<T> {
+  private readonly iteratePages: () => AsyncIterable<ListPage<T, Item>>;
+  constructor(handlePromise: Promise<APIResponseHandle<T>>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>) {
+    super(handlePromise);
+    this.iteratePages = pages;
+    // Defined here, and typed by the interface below, so the emitted declaration names the iterator once.
+    Object.defineProperty(this, Symbol.asyncIterator, { value: () => iterate()[Symbol.asyncIterator]() });
+  }
+
+  /** Every page, one request each, fetched as the loop asks for it. Break to stop paying for pages. */
+  pages(): AsyncIterable<ListPage<T, Item>> {
+    return this.iteratePages();
+  }
+}
+
+export interface PagePromise<T, Item> extends AsyncIterable<Item> {}
+
+function pagedPromise<T, Item>(start: () => APIPromise<T>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>): PagePromise<T, Item> {
+  let started: Promise<APIResponseHandle<T>> | undefined;
+  const run = (): Promise<APIResponseHandle<T>> => (started ??= start()._handle());
+  const lazy = {
+    then: (ok?: ((value: APIResponseHandle<T>) => unknown) | null, fail?: ((reason: unknown) => unknown) | null) => run().then(ok, fail),
+    catch: (fail?: ((reason: unknown) => unknown) | null) => run().catch(fail),
+    finally: (done?: (() => void) | null) => run().finally(done),
+    [Symbol.toStringTag]: "Promise",
+  };
+  return new PagePromise<T, Item>(lazy as unknown as Promise<APIResponseHandle<T>>, iterate, pages);
+}
+
+${TS_MODULE_MARK}core/options.ts
+export interface RequestOptions {
+  maxRetries?: number;
+  /** Milliseconds for one attempt, body read included. */
+  timeout?: number;
+  signal?: AbortSignal;
+  /** Sent as the idempotency key on an unsafe call, and reused on every retry of it. */
+  idempotencyKey?: string;
+  lastEventId?: string;
+  maxElapsedTime?: number;
+  /** Extra headers for this request. undefined removes a default header. */
+  headers?: Record<string, string | undefined>;
+  /** Extra query parameters for this request. */
+  query?: Record<string, string | number | boolean | undefined>;
+}
+
+/** One request, as a generated resource method describes it. */
+export interface RequestSpec {
+  method: string;
+  path: string;
+  body?: unknown;
+  query?: object;
+  headers?: Record<string, string | number | boolean | undefined>;
+  cookies?: Record<string, string | number | boolean | undefined>;
+  /** The API says a repeat is safe, so a failure may be retried without an idempotency key. */
+  idempotent?: boolean;
+  bodyEncoding?: "form" | "multipart";
+  accept?: string;
+  /** Field of a 200 envelope that reports failure when false. */
+  logicalError?: string;
+  graphql?: { query: string; field: string };
+  /** Security alternatives the operation accepts. Absent means the API's default; empty means no credential is needed. */
+  auth?: AuthRequirementSpec[];
+  /** Operation id whose response schema the decoded value is checked against when validate is on. */
+  check?: string;
+  /** Hand the Response to the caller untouched: binary bodies and event streams. */
+  raw?: boolean;
+  opts?: RequestOptions;
+}
+
+/** Build a request path. Each value fills exactly one segment: its slashes are encoded, so it cannot address another endpoint. */
+function urlPath(parts: TemplateStringsArray, ...values: Array<string | number | boolean>): string {
+  // An empty segment changes the route: get("") would read the collection, delete_("")
+  // would delete it. Refused before anything is sent, like a dot segment.
+  for (const value of values as unknown[]) {
+    if (value === undefined || value === null || value === "") throw new TypeError("path parameter cannot be empty, null or undefined");
+  }
+  return parts.reduce((out, part, index) => out + part + (index < values.length ? encodeURIComponent(String(values[index])) : ""), "");
+}
+
+/** Methods keep working when pulled off the resource, as in const { list } = client.items. */
+function bindMethods(target: object): void {
+  const proto = Object.getPrototypeOf(target) as Record<string, unknown>;
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    const member = proto[name];
+    if (name !== "constructor" && typeof member === "function") {
+      Object.defineProperty(target, name, { value: (member as (...args: unknown[]) => unknown).bind(target), writable: true, configurable: true });
+    }
+  }
+}
+
+${TS_MODULE_MARK}core/errors.ts
+/** Response headers that carry a request id, in the order they are tried. */
+const REQUEST_ID_HEADERS = ["x-request-id", "request-id", "x-amzn-requestid", "x-amz-request-id", "x-correlation-id", "cf-ray"];
+
+function requestIdFrom(headers: Headers): string | undefined {
+  for (const name of REQUEST_ID_HEADERS) {
+    const value = headers.get(name);
+    if (value) return value;
+  }
+  return undefined;
+}
+
+/** Shared by every copy of this package, so an error from the CJS build is still recognised by the ESM one. */
+const ERROR_BRAND = Symbol.for(${JSON.stringify(`${brand.packageName}.error`)});
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -3293,9 +3655,9 @@ function errorParam(body: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-const SENSITIVE_HEADER_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
-const SENSITIVE_QUERY_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).query)});
-const ALWAYS_SENSITIVE_HEADER_NAMES = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
+const SENSITIVE_HEADER_NAMES: Set<string> = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
+const SENSITIVE_QUERY_NAMES: Set<string> = new Set<string>(${JSON.stringify(credentialNames(api).query)});
+const ALWAYS_SENSITIVE_HEADER_NAMES: Set<string> = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
 
 function credentialLike(name: string): boolean {
   const compact = name.toLowerCase().replace(/[-_]/g, "");
@@ -3334,7 +3696,7 @@ function redactUrl(url: URL, pathTemplate?: string): string {
   return copy.toString();
 }
 
-function redactBody(value: unknown, seen = new WeakSet<object>()): unknown {
+function redactBody(value: unknown, seen: WeakSet<object> = new WeakSet<object>()): unknown {
   if (value === null || typeof value !== "object") return value;
   if (value instanceof Blob || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return "[BINARY]";
   if (seen.has(value)) return "[CIRCULAR]";
@@ -3380,6 +3742,32 @@ export class ApiError extends Error {
     super(apiErrorMessage(status, redactBody(body), requestId));
     Object.assign(this, { name: "ApiError", status, body: redactBody(body), headers: redactHeaders(headers), requestId, code: code ?? errorCode(body), type });
     if (cause !== undefined) (this as Error & { cause?: unknown }).cause = cause;
+    const lineage: string[] = [];
+    for (let proto = Object.getPrototypeOf(this) as { constructor: { name: string } } | null; proto && proto !== Error.prototype; proto = Object.getPrototypeOf(proto) as typeof proto) lineage.push(proto.constructor.name);
+    Object.defineProperty(this, ERROR_BRAND, { value: lineage });
+  }
+  /**
+   * True when sending the same call again could succeed: connection failure, timeout, 408,
+   * 409, 429 or 5xx. A server that answered \`x-should-retry\` decides, as it did for the retry.
+   */
+  get retryable(): boolean {
+    const advice = this.headers?.["x-should-retry"];
+    if (advice === "true") return true;
+    if (advice === "false") return false;
+    if (this.status === 0) return this.type === "timeout" || this.type === "connection_error";
+    return this.status === 408 || this.status === 409 || this.status === 429 || this.status >= 500;
+  }
+  /**
+   * Like instanceof, but also true for an error thrown by another copy of this package
+   * (the CJS build next to the ESM one, or two installed versions).
+   */
+  static isInstance<T>(this: { readonly prototype: T; readonly name: string }, value: unknown): value is T {
+    if (value instanceof (this as unknown as abstract new () => object)) return true;
+    const lineage = value && typeof value === "object" ? (value as Record<symbol, unknown>)[ERROR_BRAND] : undefined;
+    return Array.isArray(lineage) && lineage.includes(this.name);
+  }
+  toJSON(): { name: string; message: string; status: number; code?: string; type?: string; requestId?: string; retryable: boolean; body: unknown } {
+    return { name: this.name, message: this.message, status: this.status, code: this.code, type: this.type, requestId: this.requestId, retryable: this.retryable, body: this.body };
   }
 }
 
@@ -3530,31 +3918,87 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
   return new ApiError(status, body, headers, requestId);
 }
 
-${resourceClassDefs}
-
-export class ${className} {
+${TS_MODULE_MARK}core/client.ts
+/**
+ * The transport every resource sends through: auth, retries, timeouts and errors.
+ * It knows no operation, so a bundle that imports one resource carries only this and that resource.
+ */
+export class ${coreName} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string; graphqlErrors?: unknown[] };
-${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
-  raw: {
-${rawFields.join("\n")}
-  };
-  private options: ClientOptions & { baseUrl: string };
+  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */
+  lastEventId?: string;
+  readonly options: ClientOptions & { baseUrl: string };
+  /**
+   * Checks a decoded response against the API's schemas. The full client sets it. A core
+   * used on its own leaves it unset, so a bundle of one resource does not carry every schema.
+   */
+  responseValidator?: (operationId: string, value: unknown) => void;
   constructor(options: ClientOptions = {}) {
     if (options.maxRetries !== undefined && (!Number.isInteger(options.maxRetries) || options.maxRetries < 0)) throw new TypeError("maxRetries must be a non-negative integer");
     if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new TypeError("timeout must be a positive number");
     if (options.fetch && options.transport) throw new TypeError("provide fetch or transport, not both");
-    this.options = { ...options, baseUrl: options.baseUrl ?? defaultBaseUrl() };
-    this.raw = {
-${rawBindings.join("\n")}
-    };
-${aliases.join("\n")}
+    // An explicit credential always wins. The environment is read only when the caller passed none.
+    const token = options.token ?? options.apiKey ?? (options.auth === undefined ? envValue(API_KEY_ENV) : undefined);
+    this.options = { ...options, ...(token === undefined ? {} : { token }), baseUrl: options.baseUrl ?? defaultBaseUrl() };
   }
 
   /** Release client-owned resources. The fetch transport owns no persistent handle. */
   close(): void {}
 
-  private request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
+  /** Run response validation for one operation when the validate option is on. */
+  checkResponse(operationId: string, value: unknown): void {
+    if (!this.options.validate) return;
+    if (!this.responseValidator) throw new TypeError("validate is on but no response schemas are loaded: use the full client, or set responseValidator");
+    this.responseValidator(operationId, value);
+  }
+
+  /**
+   * A copy of this client with some options replaced. The original is not changed.
+   *
+   * @example
+   * const result = await client.withOptions({ timeout: 10_000 }).call("GET", "/");
+   */
+  withOptions(options: ClientOptions): this {
+    const Self = this.constructor as new (options: ClientOptions) => this;
+    const merged: ClientOptions = { ...this.options, ...options };
+    // The stored token is the resolved credential, so a new apiKey must replace it.
+    if (options.apiKey !== undefined && options.token === undefined) merged.token = options.apiKey;
+    // Headers add to the client's own; a header set to undefined is dropped.
+    if (options.headers) merged.headers = { ...this.options.headers, ...options.headers };
+    // fetch and transport are one choice: setting one replaces the other.
+    if (options.transport) delete merged.fetch;
+    if (options.fetch) delete merged.transport;
+    const next = new Self(merged);
+    next.responseValidator ??= this.responseValidator;
+    return next;
+  }
+
+  /**
+   * Call a path the SDK has no method for yet. Auth, retries, timeouts and typed errors all apply.
+   *
+   * @example
+   * const result = await client.call<{ id: string }>("POST", "/v1/new-thing", { body: { name: "a" } });
+   */
+  call<T = unknown>(method: string, path: string, params: RequestOptions & { body?: unknown } = {}): APIPromise<T> {
+    const { body, ...opts } = params;
+    const verb = method.toUpperCase();
+    return this.request<T>(verb, path, body, undefined, verb === "GET" || verb === "HEAD", undefined, undefined, opts, "", undefined, undefined, undefined, DEFAULT_AUTH_REQUIREMENTS);
+  }
+
+  /** Send one request described by name. The generated resources call this. */
+  execute<T>(spec: RequestSpec): APIPromise<T> {
+    const sent = this.request<T>(spec.method, spec.path, spec.body, spec.query, spec.idempotent ?? false, spec.headers, spec.cookies, spec.opts, spec.bodyEncoding ?? "", spec.accept, spec.logicalError, spec.graphql, spec.auth ?? DEFAULT_AUTH_REQUIREMENTS, spec.raw ?? false);
+    const operationId = spec.check;
+    if (operationId === undefined) return sent;
+    return sent.map((value) => {
+      this.checkResponse(operationId, value);
+      return value;
+    });
+  }
+
+  /** The positional request primitive under execute(). Prefer a resource method, or call() for an undeclared path. */
+  request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
     return new APIPromise(this.requestResult<T>(method, path, body, query, retry, extraHeaders, extraCookies, opts, bodyEncoding, accept, logicalError, graphql, authRequirements, ownedStream));
   }
 
@@ -3644,7 +4088,7 @@ ${aliases.join("\n")}
       return;
     }
     if (anonymousAllowed) return;
-    throw new AuthProviderError("authentication required; provide auth for one declared security alternative");
+    throw new AuthProviderError(\`authentication required; provide auth for one declared security alternative. Pass apiKey to the client or set \${API_KEY_ENV}.\`);
   }
 
   private async send(url: URL, init: RequestInit, attempt: number): Promise<Response> {
@@ -3652,9 +4096,9 @@ ${aliases.join("\n")}
     let currentInit = init;
     for (let redirects = 0; redirects <= 5; redirects += 1) {
       const request = new Request(current, { ...currentInit, redirect: "manual" });
-      const response = this.options.transport
-        ? await this.options.transport.send(request, { attempt })
-        : await (this.options.fetch ?? globalThis.fetch)(request);
+      const response = await this.settleOnAbort(this.options.transport
+        ? this.options.transport.send(request, { attempt })
+        : (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);
       if (![301, 302, 303, 307, 308].includes(response.status)) return response;
       const location = response.headers.get("location");
       if (!location) return response;
@@ -3677,6 +4121,31 @@ ${aliases.join("\n")}
     throw new ApiConnectionError(new Error("too many redirects"));
   }
 
+  /**
+   * Settles when the signal aborts, whatever the fetch or transport does. A Request follows
+   * the SDK's signal only through a weak reference, so after a garbage collection a custom
+   * fetch that waits on request.signal never hears the timeout, and a transport may ignore
+   * the signal outright. A response that arrives after the abort has its body cancelled.
+   */
+  private settleOnAbort(pending: Promise<Response>, signal: AbortSignal | null | undefined): Promise<Response> {
+    if (!signal) return pending;
+    return new Promise<Response>((resolve, reject) => {
+      const abort = () => {
+        reject(signal.reason ?? new Error("request aborted"));
+        void pending.then((late) => late.body?.cancel().catch(() => {}), () => {});
+      };
+      if (signal.aborted) {
+        abort();
+        return;
+      }
+      signal.addEventListener("abort", abort, { once: true });
+      pending.then(
+        (response) => { signal.removeEventListener("abort", abort); resolve(response); },
+        (error: unknown) => { signal.removeEventListener("abort", abort); reject(error); },
+      );
+    });
+  }
+
   private async sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
     if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new TypeError("retry delay must be a non-negative number");
     if (this.options.retryPolicy?.sleep) return this.options.retryPolicy.sleep(milliseconds, signal);
@@ -3690,10 +4159,16 @@ ${aliases.join("\n")}
   }
 
   private async requestResult<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): Promise<APIResponseHandle<T>> {
+    // A path parameter must never change the route: "." and ".." segments are refused before anything is sent.
+    for (const segment of path.split("?")[0]!.split("/")) {
+      const plain = segment.replace(/%2e/gi, ".");
+      if (plain === "." || plain === "..") throw new TypeError("path parameter cannot be a dot segment");
+    }
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const baseUrl = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
-    if (query) {
-      for (const [key, value] of Object.entries(query)) {
+    const mergedQuery = this.options.defaultQuery || opts?.query ? { ...this.options.defaultQuery, ...query, ...opts?.query } : query;
+    if (mergedQuery) {
+      for (const [key, value] of Object.entries(mergedQuery)) {
         // Omit undefined and null (never serialize the literal "null").
         if (value === undefined || value === null) continue;
         if (Array.isArray(value)) {
@@ -3706,7 +4181,7 @@ ${aliases.join("\n")}
         }
       }
     }
-    const baseHeaders: Record<string, string> = { accept: accept ?? "application/json", "user-agent": "lockstep-generated/0.1" };
+    const baseHeaders: Record<string, string> = { accept: accept ?? "application/json", "user-agent": USER_AGENT };
     const bodyValue = method === "GET" || method === "HEAD" ? undefined : body;
     // A GraphQL request is a document; the caller's body is the variables.
     const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
@@ -3728,6 +4203,16 @@ ${aliases.join("\n")}
     }
     if (opts?.lastEventId !== undefined && !Object.keys(baseHeaders).some((key) => key.toLowerCase() === "last-event-id")) {
       baseHeaders["Last-Event-ID"] = opts.lastEventId;
+    }
+    // A header the caller set to undefined is removed, including one auth would add.
+    const droppedHeaders = new Set<string>();
+    if (opts?.headers) {
+      for (const [key, value] of Object.entries(opts.headers)) {
+        if (value === undefined) {
+          delete baseHeaders[key.toLowerCase()];
+          droppedHeaders.add(key.toLowerCase());
+        } else baseHeaders[key.toLowerCase()] = value;
+      }
     }
     if (extraCookies) {
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${encodeURIComponent(key)}=\${encodeURIComponent(String(value))}\`);
@@ -3756,6 +4241,8 @@ ${aliases.join("\n")}
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       const url = new URL(baseUrl);
       const headers = { ...baseHeaders };
+      // Lets the API owner tell a retry from new traffic.
+      if (attempt > 0) headers["x-retry-count"] = String(attempt);
       const controller = new AbortController();
       let timedOut = false;
       const attemptDeadline = Date.now() + timeoutMs;
@@ -3770,6 +4257,7 @@ ${aliases.join("\n")}
       }
       try {
         await this.applyAuth(url, headers, authRequirements, { attempt, signal: controller.signal }, () => timedOut);
+        for (const key of Object.keys(headers)) if (droppedHeaders.has(key.toLowerCase())) delete headers[key];
       } catch (cause) {
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);
@@ -3799,11 +4287,12 @@ ${aliases.join("\n")}
         continue;
       }
       const responseHeaders = Object.fromEntries(response.headers.entries());
-      const requestId = response.headers.get("x-request-id") ?? undefined;
+      const requestId = requestIdFrom(response.headers);
       if (response.ok && accept === "text/event-stream" && !(response.headers.get("content-type") ?? "").toLowerCase().includes("text/event-stream")) {
         this.lastResponse = { status: response.status, headers: redactHeaders(responseHeaders), requestId };
         const bodyStream = response.body;
-        if (bodyStream) await bodyStream.cancel().catch(() => {});
+        // Not awaited: a cloned body never settles its cancel, and the call must still fail.
+        if (bodyStream) void bodyStream.cancel().catch(() => {});
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);
         throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, responseHeaders, requestId);
@@ -3892,7 +4381,9 @@ ${okBody}
       }
       last = errorFromStatus(response.status, parsed, requestId, responseHeaders);
       const replayable = retry || !unsafe || baseHeaders[${IDEMPOTENCY_HEADER_JSON}] !== undefined;
-      const retryableStatus = response.status === 408 || response.status === 409 || response.status === 429 || response.status >= 500;
+      // The server's own verdict wins over the status table.
+      const verdict = (responseHeaders["x-should-retry"] ?? "").toLowerCase();
+      const retryableStatus = verdict === "true" ? true : verdict === "false" ? false : response.status === 408 || response.status === 409 || response.status === 429 || response.status >= 500;
       if (!replayable || !retryableStatus || attempt >= maxRetries) break;
       const retryAfter = parseRetryAfter(responseHeaders);
       const baseDelay = Math.min(1000 * 2 ** attempt, 8000);
@@ -3904,13 +4395,10 @@ ${okBody}
     throw last ?? new ApiError(0, undefined);
   }
 
-${methods.join("\n\n")}
-
-${listAll.join("\n\n")}
-
-${streamIterators.join("\n\n")}
 }
-`;
+
+${resourceClassDefs}${TS_MODULE_MARK}client.ts
+${clientClassDef}`;
 }
 
 function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
@@ -5408,6 +5896,24 @@ def _cursor_value(holder: dict, keys: list) -> object:
     return None
 
 
+def _has_more_next(page: object, rows: list, by_last_id: bool) -> object:
+    """The continuation of a has_more page with no cursor field: the last row's id, or a
+    last_id beside the rows. Raises rather than ending the walk with rows left behind."""
+    if not isinstance(page, dict) or (page.get("has_more") is not True and page.get("hasMore") is not True):
+        return None
+    if by_last_id:
+        last = rows[-1] if rows else None
+        row_id = last.get("id") if isinstance(last, dict) else None
+        if (isinstance(row_id, str) and row_id) or (isinstance(row_id, (int, float)) and not isinstance(row_id, bool)):
+            return row_id
+        for key in ("last_id", "lastId"):
+            value = page.get(key)
+            if isinstance(value, str) and value:
+                return value
+        raise RuntimeError("pagination: the page says has_more but carries no cursor and its last row has no id to continue after")
+    raise RuntimeError("pagination: the page says has_more but carries no cursor to continue with")
+
+
 def _loose_cursor(page: dict) -> object:
     """Read the next cursor from the one shared list of names and envelopes."""
     top = _cursor_value(page, ${JSON.stringify(CURSOR_KEYS)})
@@ -6411,6 +6917,8 @@ ${cliCoercionHelpers}function print(value: unknown, jsonl: boolean, compact: boo
       return;
     }
   }
+  // A success with no body prints nothing, the way a shell command that succeeds quietly does.
+  if (value === undefined) return;
   process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + "\\n");
 }
 
@@ -7114,7 +7622,7 @@ export async function callTool(name: string, args: { code?: string }): Promise<T
   }
   try {
     const value = name === "search" ? await search(args.code) : await execute(args.code);
-    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+    return { content: [{ type: "text", text: JSON.stringify(value ?? null) }] };
   } catch (error) {
     const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
     const message = error instanceof Error ? error.message : String(error);
@@ -7275,7 +7783,7 @@ ${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}
   const call = plan(client, name, args ?? {});
   try {
     const value = await call();
-    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+    return { content: [{ type: "text", text: JSON.stringify(value ?? null) }] };
   } catch (error) {
     const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
     const message = error instanceof Error ? error.message : String(error);
@@ -7863,12 +8371,17 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
   ];
   if (example) {
     const fallback = `process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)}`;
+    const envPrefix = tsSdkBrand(api, publish).envPrefix;
     lines.push(
       "## Use",
       "",
       auth
         ? "From a consumer project, install this kit path for TypeScript or Python. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
         : "From a consumer project, install this kit path for TypeScript or Python. This API does not declare authentication.",
+      "",
+      auth
+        ? `The TypeScript SDK reads \`${envPrefix}_API_KEY\` and \`${envPrefix}_BASE_URL\` when the client is built without a key or a base URL. The examples below pass both from \`LOCKSTEP_TOKEN\` and \`LOCKSTEP_BASE_URL\`, the names the CLI, the MCP server and the Python SDK read.`
+        : `The TypeScript SDK reads \`${envPrefix}_BASE_URL\` when the client is built without a base URL. The examples below pass it from \`LOCKSTEP_BASE_URL\`, the name the CLI, the MCP server and the Python SDK read.`,
       "",
       "TypeScript:",
       "",
@@ -8532,7 +9045,7 @@ function generateTsConfig(): string {
         lib: ["ES2022", "DOM", "DOM.Iterable"],
         skipLibCheck: true,
       },
-      include: ["*.ts"],
+      include: ["*.ts", "sdk/**/*.ts"],
     },
     null,
     2,
@@ -8819,19 +9332,22 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
   }
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
-  let sdkTs = generateTsSdk(api, sanitize, naming, options?.style, lock);
+  let sdkMarked = generateTsSdkMarked(api, sanitize, naming, options?.style, lock, tsSdkBrand(api, options?.publish));
   let sdkPy = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock);
   if (naming.errors) {
-    sdkTs = applyErrorNames(sdkTs, naming.errors);
+    sdkMarked = applyErrorNames(sdkMarked, naming.errors);
     sdkPy = applyErrorNames(sdkPy, naming.errors);
   }
+  // One emitter, two layouts: sdk.ts is the modules joined, sdk/ is the modules apart.
+  const sdkTs = stripTsModuleMarks(sdkMarked);
+  const sdkModules = tsSdkModuleFiles(sdkMarked, TS_MODULE_MARK);
   const cliTs = generateCli(api, sanitize, naming);
   const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
   const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;
   const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
   const artifacts = packageArtifactFiles(
     api,
-    { sdkTs, sdkPy, cliTs, mcpTs, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
+    { sdkTs, sdkPy, cliTs, mcpTs, sdkModules, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
     {
       publish: options?.publish,
       version: kitVersion(api, options?.publish?.version),
@@ -8843,6 +9359,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const version = kitVersion(api, options?.publish?.version);
   const files: Record<string, string> = {
     "sdk.ts": sdkTs,
+    ...sdkModules,
     "sdk.py": sdkPy,
     "tsconfig.json": generateTsConfig(),
     "sdk.go": generateGoSdk(api),

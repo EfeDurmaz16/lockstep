@@ -336,7 +336,7 @@ describe("oracle conformance mode", () => {
       : { status: 404, body: { error: "not_found" } });
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     const sdk = files["sdk.ts"] ?? "";
-    const brokenSdk = sdk.replace("`/widgets`", "`/wrong-client-path`");
+    const brokenSdk = sdk.replace('path: "/widgets"', 'path: "/wrong-client-path"');
     expect(brokenSdk).not.toBe(sdk);
 
     const report = await runOracleCheck(ir, oracleUrl, { limit: 2, files: { ...files, "sdk.ts": brokenSdk } });

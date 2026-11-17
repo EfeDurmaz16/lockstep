@@ -64,6 +64,19 @@ describe("incident rules on generated output", () => {
     }
   });
 
+  it("allows last-id continuation only inside the has_more fallback", () => {
+    const rule = INCIDENT_RULES.find((row) => row.id === "IR-02")!;
+    expect(kit.ts).toContain("function hasMoreNext(");
+    expect(kit.py).toContain("def _has_more_next(");
+    expect(checkIncidentRule(rule, kit).ok).toBe(true);
+    const tsGate = "if (rec.has_more !== true && rec.hasMore !== true) return undefined;";
+    const pyGate = 'if not isinstance(page, dict) or (page.get("has_more") is not True and page.get("hasMore") is not True):\n        return None';
+    expect(kit.ts).toContain(tsGate);
+    expect(kit.py).toContain(pyGate);
+    expect(checkIncidentRule(rule, poison(kit, { ts: kit.ts.replace(tsGate, "") })).ok).toBe(false);
+    expect(checkIncidentRule(rule, poison(kit, { py: kit.py.replace(pyGate, "if not isinstance(page, dict):\n        return None") })).ok).toBe(false);
+  });
+
   it("scores Harbor and measures MI from the same verdicts", () => {
     const mi = measureMi(verdicts);
     expect(mi.expressible).toBe(INCIDENT_CLASSES.filter((row) => row.klass === "codegen").length);

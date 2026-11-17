@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { clientClassName, generateSurfaces, tsEnvPrefix } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { proposeScenarios, scenarioInputGaps } from "../src/propose.js";
 import { spawnPython } from "../src/python-floor.js";
@@ -382,7 +382,7 @@ describe("body pagination and client server defaults", () => {
     }
   }, 30_000);
 
-  it("uses explicit base URL, then LOCKSTEP_BASE_URL, then the first OpenAPI server", async () => {
+  it("uses explicit base URL, then the API-named base URL env var, then the first OpenAPI server", async () => {
     const origin = (name: string) => listen((_request, response) => {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ origin: name }));
@@ -390,7 +390,8 @@ describe("body pagination and client server defaults", () => {
     const specServer = await origin("spec");
     const envServer = await origin("env");
     const explicitServer = await origin("explicit");
-    const previous = process.env.LOCKSTEP_BASE_URL;
+    let envName = "";
+    let previous: string | undefined;
     try {
       const ir = parseOpenApi("defaults.json", spec(specServer.url));
       const dir = mkdtempSync(join(tmpdir(), "lockstep-server-default-"));
@@ -399,9 +400,12 @@ describe("body pagination and client server defaults", () => {
         raw: { getDefault(): Promise<{ origin: string }> };
       }>;
       const Client = mod[clientClassName(ir)]!;
-      delete process.env.LOCKSTEP_BASE_URL;
+      // The env var carries the API's name, never the generator's.
+      envName = `${tsEnvPrefix(ir)}_BASE_URL`;
+      previous = process.env[envName];
+      delete process.env[envName];
       expect((await new Client().raw.getDefault()).origin).toBe("spec");
-      process.env.LOCKSTEP_BASE_URL = envServer.url;
+      process.env[envName] = envServer.url;
       expect((await new Client().raw.getDefault()).origin).toBe("env");
       expect((await new Client({ baseUrl: explicitServer.url }).raw.getDefault()).origin).toBe("explicit");
 
@@ -409,8 +413,10 @@ describe("body pagination and client server defaults", () => {
       expect(py.status, py.stderr).toBe(0);
       expect(JSON.parse(py.stdout)).toEqual(["spec", "env", "explicit"]);
     } finally {
-      if (previous === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previous;
+      if (envName) {
+        if (previous === undefined) delete process.env[envName];
+        else process.env[envName] = previous;
+      }
       await Promise.all([specServer.close(), envServer.close(), explicitServer.close()]);
     }
   }, 30_000);

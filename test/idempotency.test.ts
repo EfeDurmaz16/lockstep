@@ -307,7 +307,9 @@ print(json.dumps(out))`,
     expect(files["sdk.ts"]).not.toMatch(/randomUUID/);
     expect(files["sdk.py"]).not.toMatch(/uuid/);
     // The JSDoc example is what a caller copies, so it carries the key.
-    expect(files["sdk.ts"]).toContain('await client.payments.create({ ... }, { "Idempotency-Key": "your-stable-request-id" })');
+    // It is a call that compiles: real required fields, never a `{ ... }` placeholder.
+    expect(files["sdk.ts"]).toMatch(/await client\.payments\.create\(\{ [^\n]+ \}, \{ "Idempotency-Key": "your-stable-request-id" \}\)/);
+    expect(files["sdk.ts"]).not.toContain("{ ... }");
     const readme = files["README.md"] ?? "";
     expect(readme).toContain("## Idempotency");
     expect(readme).toContain("`Idempotency-Key` is required on 1 of the 1 write operations");

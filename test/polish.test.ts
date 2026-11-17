@@ -53,7 +53,8 @@ describe("polish rejections", () => {
 
   it("rejects a generated surface whose non-prose bytes moved", () => {
     const before = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    const after = before.replace("  getCustomer(", "  retrieveCustomer(");
+    const after = before.replace("  getCustomer: ", "  retrieveCustomer: ");
+    expect(after).not.toBe(before);
     expect(stripTsProse(before)).not.toBe(stripTsProse(after));
     expect(proseOnlyDiff(before, after)).toBe("non-prose bytes changed");
   });

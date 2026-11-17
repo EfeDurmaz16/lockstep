@@ -569,6 +569,17 @@ function expectedPaginationCoordinates(
   ];
 }
 
+/** The TypeScript page walker next to each row pager: `pages`, or `<pager>Pages` when a resource has several lists. */
+function expectedPageWalkerCoordinates(
+  api: ApiIR,
+  rows: readonly { op: Operation; plan: SurfaceOperationPlan; ref: string }[],
+  row: { op: Operation; plan: SurfaceOperationPlan; ref: string },
+): string[] {
+  const [primary, collector] = expectedPaginationCoordinates(api, rows, row, "typescript");
+  if (!primary) return [];
+  return [collector ? `${primary.slice(0, primary.lastIndexOf("."))}.pages` : `${primary}Pages`];
+}
+
 function isExpectedPageable(
   api: ApiIR,
   op: Operation,
@@ -829,6 +840,7 @@ export function inspectTypeScriptPublicSurface(
     `client.${row.plan.semantic.ts.resource}.${row.plan.semantic.ts.method}`,
     `client.raw.${row.plan.raw.ts}`,
     ...expectedPaginationCoordinates(api, rows, row, "typescript"),
+    ...expectedPageWalkerCoordinates(api, rows, row),
     ...expectedStreamCoordinates(rows, row, "typescript"),
   ]));
   const inspection = typeScriptInspection(declaration, clientClassName(api), coordinates);
@@ -895,7 +907,7 @@ export function inspectTypeScriptPublicSurface(
     operation.raw.coordinate,
     ...operation.capabilities.pagination.coordinates,
     ...operation.capabilities.stream.coordinates,
-  ]));
+  ]).concat(rows.flatMap((row) => expectedPageWalkerCoordinates(api, rows, row))));
   const actualCoordinates = [
     ...[...inspection.completions("client.raw")].map((name) => `client.raw.${name}`),
     ...sortedUnique(rows.map((row) => row.plan.semantic.ts.resource)).flatMap((resource) =>
@@ -1408,6 +1420,21 @@ function operationAllowsLooseReturn(api: ApiIR, op: Operation): boolean {
   return !op.stream && (op.successStatus === 204 || schemaContainsFreeForm(api, op.success));
 }
 
+/**
+ * The TypeScript contract for a response the spec promises has no body: a 204 or
+ * 205, or a write whose success entry declares no content. The call resolves to
+ * nothing, so its return type carries no kind. Python still returns the empty
+ * object. Kept here, not imported from the emitter, so the gate stays independent.
+ */
+function typeScriptReturnsNothing(op: Operation): boolean {
+  return op.successStatus === 204 || op.successStatus === 205 || (op.successEmpty === true && op.method !== "get");
+}
+
+function expectedReturnTypeKinds(api: ApiIR, op: Operation, language: PublicSurfaceLanguage): Set<SurfaceTypeKind> {
+  if (language === "typescript" && !op.stream && typeScriptReturnsNothing(op)) return new Set();
+  return schemaTypeKinds(api, op.success);
+}
+
 type SurfaceTypeKind = "string" | "number" | "integer" | "boolean" | "array" | "structured" | "free-form";
 
 function schemaTypeKinds(api: ApiIR, schema: Schema | undefined, seen = new Set<Schema>()): Set<SurfaceTypeKind> {
@@ -1544,7 +1571,7 @@ function compareCallable(
   }
   if (!actual.returnType) mismatch(mismatches, language, `${label}.return-type`, "non-empty annotation", actual.returnType, ref);
   if (actual.returnType) {
-    const expectedKinds = schemaTypeKinds(api, op.success);
+    const expectedKinds = expectedReturnTypeKinds(api, op, language);
     const actualKinds = inspectedTypeKinds(actual.returnType, language);
     if (!kindsCompatible(expectedKinds, actualKinds)) {
       mismatch(mismatches, language, `${label}.return-type`, [...expectedKinds].sort(compareText), actual.returnType, ref);

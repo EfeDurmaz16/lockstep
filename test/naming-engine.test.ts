@@ -294,9 +294,10 @@ describe("naming engine: casing and reserved words per surface", () => {
   it("emits delete and import as TypeScript members and escapes only what Python refuses", () => {
     const api = parseOpenApi("naming.json", spec({ "DELETE /widgets/{id}": {}, "GET /widgets": {}, "POST /widgets/import": { id: "widgets/import" } }));
     const files = generateSurfaces(api).files;
-    expect(files["sdk.ts"]).toContain("readonly delete = (");
-    expect(files["sdk.ts"]).toContain("readonly import = (");
-    expect(files["sdk.ts"]).not.toContain("readonly delete_");
+    // #85 emits resource members as class methods, two spaces in.
+    expect(files["sdk.ts"]).toMatch(/^  delete\(/m);
+    expect(files["sdk.ts"]).toMatch(/^  import\(/m);
+    expect(files["sdk.ts"]).not.toMatch(/^  delete_\(/m);
     expect(files["sdk.py"]).toMatch(/def delete\(self/);
     expect(files["sdk.py"]).toMatch(/def import_\(self/);
   });
@@ -305,8 +306,10 @@ describe("naming engine: casing and reserved words per surface", () => {
 describe("naming engine: generated surfaces", () => {
   it("nested: TypeScript and Python reach a sub-resource through its parents", () => {
     const files = generateSurfaces(resend(), { naming: { names: { nesting: "nested" } } }).files;
-    expect(files["sdk.ts"]).toMatch(/get threads\(\): ResendClient\["inboxesThreads"\]/);
-    expect(files["sdk.ts"]).toMatch(/get emails\(\): ResendClient\["inboxesThreadsEmails"\]/);
+    // In the module tree a parent resource holds its children over the same core.
+    expect(files["sdk.ts"]).toContain("readonly threads: InboxesThreadsResource;");
+    expect(files["sdk.ts"]).toContain("readonly emails: InboxesThreadsEmailsResource;");
+    expect(files["sdk/resources/inboxes.ts"]).toContain("this.threads = new InboxesThreadsResource(client);");
     // /oauth holds no operation of its own; it still needs a class to hang grants on.
     expect(files["sdk.ts"]).toContain("this.oauth = new OauthResource(this);");
     expect(files["sdk.py"]).toMatch(/def threads\(self\) -> "InboxesThreadsResource":/);
@@ -343,7 +346,7 @@ describe("naming engine: lockfile stability", () => {
       }
     }
     const files = generateSurfaces(api, { lockfile: old }).files;
-    expect(files["sdk.ts"]).toContain("readonly delete_ = (");
+    expect(files["sdk.ts"]).toMatch(/^  delete_\(/m);
     expect(files["sdk.ts"]).toContain("this.widgetsItems = new");
     expect(files["sdk.ts"]).not.toContain("createItem");
     // The lock that comes back still carries the pins, so the next run keeps them too.
@@ -373,7 +376,7 @@ describe("naming engine: lockfile stability", () => {
     expect(operationSourceHash(opOf(postKey))).not.toBe(old.units[postKey]!.sourceHash);
 
     const files = generateSurfaces(edited, { lockfile: old }).files;
-    expect(files["sdk.ts"]).toContain("readonly delete_ = (");
+    expect(files["sdk.ts"]).toMatch(/^  delete_\(/m);
     expect(files["sdk.ts"]).toContain("this.widgetsItems = new");
     expect(files["sdk.ts"]).not.toContain("createItem");
     // The lock that comes back carries the new hash and the old names, so the next run keeps them too.

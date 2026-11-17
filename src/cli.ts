@@ -448,7 +448,8 @@ export type KitCompile =
 
 /** Classify a written kit's strict-compile result. Pure of side effects so it is testable. */
 export function checkKitCompiles(out: string): KitCompile {
-  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts"]);
+  // The module tree is the same SDK in another layout, and it must compile on its own.
+  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts", ...(existsSync(join(out, "sdk/index.ts")) ? ["sdk/index.ts"] : [])]);
   if (errors === undefined) return { status: "skipped" };
   if (errors.length === 0) return { status: "clean" };
   const byCode = new Map<string, number>();

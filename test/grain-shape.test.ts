@@ -111,12 +111,13 @@ describe("C4 shape pass", () => {
   it("emits client fields without mashed path junk", () => {
     expect(ts).toContain("this.productCatalog =");
     expect(ts).toContain("this.checkout =");
-    expect(ts).toMatch(/addToCart:\s*\(/);
-    expect(ts).toMatch(/\blist:\s*\(/);
+    // Resource class methods, two spaces in.
+    expect(ts).toMatch(/^  addToCart\(/m);
+    expect(ts).toMatch(/^  list\(/m);
     // The route and the operationId both say `read`; the surface keeps the author's verb.
-    expect(ts).toMatch(/\bread:\s*\(/);
-    expect(ts).toMatch(/\bsearch:\s*\(/);
-    expect(ts).toMatch(/\bstart:\s*\(/);
+    expect(ts).toMatch(/^  read\(/m);
+    expect(ts).toMatch(/^  search\(/m);
+    expect(ts).toMatch(/^  start\(/m);
     expect(ts).not.toContain("grainResources");
     expect(ts).not.toContain("client.list.listAll");
     expect(ts).not.toContain("this.list =");

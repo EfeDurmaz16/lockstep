@@ -358,6 +358,15 @@ export const CURSOR_KEYS = [
   "cursor",
 ];
 
+/**
+ * A cursor parameter that takes the id of the last row seen (`after`, `starting_after`,
+ * `after_id`). A `has_more` page without a cursor field is continued through it. Read by
+ * the generated pagers and the harness walk, so both continue the same pages.
+ */
+export function isAfterParam(name: string | undefined): boolean {
+  return Boolean(name && /after/i.test(name));
+}
+
 /** Objects a response hangs its `pagination` block under, outermost first. `""` is the
  * response body itself. One list, read by the parser and by both emitted fallbacks, so a
  * spec read and a wire read cannot disagree about where a cursor lives. A body that puts

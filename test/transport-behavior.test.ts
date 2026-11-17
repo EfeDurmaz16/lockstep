@@ -687,6 +687,21 @@ describe("generated TypeScript transport behavior", () => {
     }
   });
 
+  it("times out a transport that never settles and never reads the signal", async () => {
+    const runtime = await loadRuntime();
+    let sends = 0;
+    const client = new runtime.Client({
+      baseUrl: "http://127.0.0.1:1",
+      auth: { kind: "bearer", token: "x" },
+      timeout: 15,
+      maxRetries: 0,
+      transport: { send: () => { sends += 1; return new Promise<Response>(() => {}); } },
+    });
+    const error = await rejection(call(runtime, client, "getInherited"));
+    expect(error).toBeInstanceOf(runtime.errors.TimeoutError);
+    expect(sends).toBe(1);
+  });
+
   it.each([408, 409])("retries safe GET status %s through injected backoff and sleep", async (status) => {
     const runtime = await loadRuntime();
     let hits = 0;

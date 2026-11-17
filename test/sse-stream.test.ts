@@ -43,9 +43,9 @@ it("keeps a declared nested SSE route on its established namespace across every 
   expect(stream.cli).toEqual({ resource: "ticks-stream", command: "list" });
   expect(stream.mcp).toEqual({ resource: "ticksStream", verb: "list" });
   expect(stream.docs).toEqual({ resource: "ticksStream", method: "list" });
-  expect(files["sdk.ts"]).toContain("ticksStream: {");
-  expect(files["sdk.ts"]).toContain("readonly stream =");
-  expect(files["sdk.ts"]).toContain("readonly iterate =");
+  expect(files["sdk.ts"]).toContain("readonly ticksStream: ");
+  expect(files["sdk.ts"]).toContain("  async stream(");
+  expect(files["sdk.ts"]).toContain("  async *iterate(");
   expect(files["sdk.py"]).toContain("self.ticks_stream:");
   expect(files["cli.ts"]).toContain('"ticks-stream":["list"]');
   expect(files["cli.ts"]).toContain('const RESOURCE_ALIASES: Record<string, string> = {"ticks-stream":"ticksStream"};');

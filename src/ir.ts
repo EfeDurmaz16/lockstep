@@ -148,6 +148,11 @@ export interface Operation {
    * `application/json`. Emitted verbatim in the Accept header. Absent means bare JSON.
    */
   successMediaType?: string;
+  /**
+   * True when the success response declares no content under a status that could carry one
+   * (a 200 with no `content`). Typed clients return nothing for it. A 204 needs no flag.
+   */
+  successEmpty?: boolean;
   destructive: boolean;
   idempotent: boolean;
   summary?: string;
@@ -163,6 +168,13 @@ export interface Operation {
   errorBodies?: Record<string, Schema>;
   pagination?: Pagination;
   stream?: boolean;
+  /**
+   * The schema of one event when a success response declares `text/event-stream` with a
+   * schema. Kept apart from `success`: an operation that answers JSON or a stream (OpenAI
+   * chat) has one schema for the JSON body and another for each event. Absent when the
+   * stream declares no schema, so a typed client says `unknown` instead of guessing.
+   */
+  streamEvent?: Schema;
   graphql?: GraphqlTransport;
   /**
    * Effective security alternatives after applying OpenAPI operation override

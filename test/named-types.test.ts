@@ -78,7 +78,8 @@ describe("hoisted response types", () => {
     expect(sdk).toContain("export interface PaymentsListResponse {");
     expect(sdk).toContain("export interface PaymentsListResponseDataItem {");
     expect(sdk).toContain("export interface PaymentsListResponseDataItemAttributes {");
-    expect(sdk).toMatch(/listPayments\([^)]*\): APIPromise<PaymentsListResponse>/);
+    expect(sdk).toContain('listPayments: PaymentsResource["list"];');
+    expect(sdk).toMatch(/^  list\([^)]*\): (?:APIPromise<PaymentsListResponse>|PagePromise<PaymentsListResponse, PaymentsListResponseDataItem>) \{$/m);
   });
 
   it("keeps every property of a wide object rather than collapsing it to an open map", () => {

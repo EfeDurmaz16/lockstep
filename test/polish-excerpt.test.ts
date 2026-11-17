@@ -14,8 +14,9 @@ describe("polish excerpt recipe", () => {
     const excerpt = polishExcerptFromIr(sdk, ir);
     expect(firstResourceName(ir)).toBe("customers");
     expect(excerpt).toContain("constructor(options:");
-    expect(excerpt).toContain("this.options = { ...options, baseUrl:");
-    expect(excerpt).toContain("customers:");
+    expect(excerpt).toContain("this.options = { ...options, ");
+    expect(excerpt).toContain("baseUrl: options.baseUrl ?? defaultBaseUrl()");
+    expect(excerpt).toContain("export class CustomersResource");
     expect(excerpt).toContain("export class ApiError");
     expect(excerpt.split("\n").length).toBeLessThanOrEqual(80);
   });
