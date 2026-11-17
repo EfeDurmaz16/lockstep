@@ -119,9 +119,9 @@ export const AUDIT_RULES: readonly AuditRule[] = [
   {
     id: "ordering.query",
     family: "ordering",
-    action: "Compare query parameters as a map. Order does not matter.",
+    action: "Compare query parameters by name. The order of different names does not matter; repeated values of one name are compared in order.",
     removes: "A client that writes ?limit=2&status=paid where HTTP wrote ?status=paid&limit=2.",
-    keeps: "A missing, extra or changed parameter, and repeated keys against one comma-joined value.",
+    keeps: "A missing, extra or changed parameter, repeated keys against one comma-joined value, and repeated values of one name in another order (sort=name&sort=created_at), reported at medium.",
     evidence: "Every SDK that builds query strings from a dict.",
     counted: true,
   },
@@ -228,7 +228,8 @@ export interface AuditNormalizer {
   readonly policy: DisplayPolicy;
   readonly applications: NormalizationApplication[];
   context(input: StepInput, steps: readonly RequestSide[], index: number): StepContext;
-  request(context: StepContext, http: RequestSide | undefined, client: RequestSide | undefined): Difference | undefined;
+  /** `clientSource` "wire" means the client request was recorded on the wire, so a missing body is real. */
+  request(context: StepContext, http: RequestSide | undefined, client: RequestSide | undefined, clientSource?: "wire" | "record"): Difference | undefined;
   responseHeaders(context: StepContext, http?: Record<string, string>, client?: Record<string, string>): Difference | undefined;
   /** Every real response-value difference, after the volatile rules, in walk order. */
   values(context: StepContext, http: unknown, client: unknown): Difference[];
@@ -346,6 +347,13 @@ function echoedValues(request: RequestSide | undefined): Set<string> {
   return out;
 }
 
+/** The wire saw a body it could not decode: a length above 0, or chunked framing. */
+function wireSawBody(headers: Record<string, string> | undefined): boolean {
+  const h = lowerHeaders(headers);
+  const length = Number(h["content-length"] ?? "0");
+  return (Number.isFinite(length) && length > 0) || h["transfer-encoding"] !== undefined;
+}
+
 function lowerHeaders(headers: Record<string, string> | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers ?? {})) out[key.toLowerCase()] = value;
@@ -401,6 +409,7 @@ function decodePath(path: string): string {
   }
 }
 
+/** Query values by name, each list in the order the request sent it. */
 function queryMap(search: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const [key, value] of new URLSearchParams(search)) {
@@ -408,8 +417,19 @@ function queryMap(search: string): Map<string, string[]> {
     list.push(value);
     out.set(key, list);
   }
-  for (const values of out.values()) values.sort();
   return out;
+}
+
+function sameList(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((item, index) => item === right[index]);
+}
+
+function originOf(url: string): string | undefined {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A capture path ("data.id", "$.items.0.id") in the form walk() reports ("$.data.id", "$.items[0].id"). */
@@ -477,7 +497,7 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
     };
   }
 
-  function request(ctx: StepContext, http: RequestSide | undefined, client: RequestSide | undefined): Difference | undefined {
+  function request(ctx: StepContext, http: RequestSide | undefined, client: RequestSide | undefined, clientSource: "wire" | "record" = "record"): Difference | undefined {
     if (!http || !client) return undefined;
     if (http.method && client.method && http.method.toUpperCase() !== client.method.toUpperCase()) {
       return { kind: "request.method", path: "request.method", http: http.method.toUpperCase(), client: client.method.toUpperCase() };
@@ -488,6 +508,9 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
     if (headers) return headers;
     const left = bodyKind(http.body);
     const right = bodyKind(client.body);
+    if (left !== "empty" && right === "empty" && clientSource === "wire" && !wireSawBody(client.headers)) {
+      return { kind: "request.body", path: "request.body", http: show(http.body), client: "none" };
+    }
     if (http.body !== undefined && client.body !== undefined && left !== right &&
       ((left === "json" && right === "form") || (left === "form" && right === "json"))) {
       return { kind: "request.body-encoding", path: "request.body", http: left, client: right };
@@ -508,6 +531,11 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
     const left = rawPathAndSearch(httpUrl);
     const right = rawPathAndSearch(clientUrl);
     if (!left || !right) return undefined;
+    const leftOrigin = originOf(httpUrl);
+    const rightOrigin = originOf(clientUrl);
+    if (leftOrigin && rightOrigin && leftOrigin !== rightOrigin) {
+      return { kind: "request.origin", path: "request.origin", http: leftOrigin, client: rightOrigin };
+    }
     if (left.path !== right.path) {
       const leftDecoded = decodePath(left.path);
       const rightDecoded = decodePath(right.path);
@@ -528,10 +556,15 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
       if (a.length !== b.length) {
         return { kind: "request.query-encoding", path, http: `${a.length} values`, client: `${b.length} values` };
       }
-      if (JSON.stringify(a) !== JSON.stringify(b)) return { kind: "request.query", path, http: showList(a), client: showList(b) };
+      if (sameList(a, b)) continue;
+      // Same values, other order: an API that reads sort=name&sort=created_at as precedence answers in another order.
+      const kind = sameList([...a].sort(), [...b].sort()) ? "request.query-order" : "request.query";
+      return { kind, path, http: showList(a), client: showList(b) };
     }
-    if (left.search !== right.search && names.length > 1) {
-      waive(ctx, "ordering.query", "request.query", `?${names.join("&")}`, "same parameters, other order", "query parameters are a map");
+    const order = (search: string): string[] => [...new URLSearchParams(search).keys()];
+    if (!sameList(order(left.search), order(right.search))) {
+      waive(ctx, "ordering.query", "request.query", `?${order(left.search).join("&")}`, `?${order(right.search).join("&")}`,
+        "different parameter names in another order; each name's values match in order");
     }
     return undefined;
   }

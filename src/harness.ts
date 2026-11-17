@@ -1337,7 +1337,7 @@ function auditStepDifferences(
   const actual = wire?.url
     ? { method: wire.method, url: wire.url, headers: wire.requestHeaders, body: wire.requestBody }
     : observed.request;
-  const request = normalizer.request(context, expected.request, actual);
+  const request = normalizer.request(context, expected.request, actual, wire?.url ? "wire" : "record");
   if (request) {
     return [{
       difference: {

@@ -14,10 +14,12 @@ import type { Severity } from "./severity.js";
  */
 export type DifferenceKind =
   | "request.method"
+  | "request.origin"
   | "request.path"
   | "request.path-encoding"
   | "request.query"
   | "request.query-encoding"
+  | "request.query-order"
   | "request.header"
   | "request.body"
   | "request.body-encoding"
@@ -152,6 +154,8 @@ export function renderCause(difference: Difference): string {
   switch (kind) {
     case "request.method":
       return `request method: HTTP ${http}, client ${client}`;
+    case "request.origin":
+      return `request origin: HTTP ${http}, client ${client}`;
     case "request.path":
     case "request.path-encoding": {
       const label = kind === "request.path" ? "request path" : "request path encoding";
@@ -164,12 +168,16 @@ export function renderCause(difference: Difference): string {
       return `request query ${tail(path, "request.query.")}: HTTP ${http}, client ${client}`;
     case "request.query-encoding":
       return `request query encoding ${tail(path, "request.query.")}: HTTP ${http}, client ${client}`;
+    case "request.query-order":
+      return `request query order ${tail(path, "request.query.")}: HTTP ${http}, client ${client}`;
     case "request.header":
       return `request header ${tail(path, "request.header.")}: HTTP ${http}, client ${client}`;
     case "response.header":
       return `response header ${tail(path, "response.header.")}: HTTP ${http}, client ${client}`;
     case "request.body":
-      return `request body $${tail(path, "request.body")}: HTTP ${http}, client ${client}`;
+      return path === "request.body"
+        ? `request body: HTTP ${http}, client ${client}`
+        : `request body $${tail(path, "request.body")}: HTTP ${http}, client ${client}`;
     case "request.body-encoding":
       return `request body encoding: HTTP ${http}, client ${client}`;
     case "outcome.client-failed":
@@ -213,6 +221,8 @@ export function judge(difference: Difference): Judgement {
   switch (difference.kind) {
     case "request.method":
       return { severity: "critical", impact: "The client sends a different HTTP method. It can write where it should read, or the reverse.", reason: "different method: wrong operation" };
+    case "request.origin":
+      return { severity: "critical", impact: "The client calls another host than the one it was configured with. Calls reach another environment, or a host that is not this API.", reason: "different host: the configured base URL is not used" };
     case "request.path":
       return failed
         ? { severity: "critical", impact: "The client calls an endpoint the API does not serve for this operation. The call fails for every user.", reason: "different path and the client call failed" }
@@ -222,6 +232,8 @@ export function judge(difference: Difference): Judgement {
     case "request.query":
     case "request.query-encoding":
       return { severity: "high", impact: "The client drops or changes a query parameter. Filters and pagination return wrong or incomplete data.", reason: "query change returns wrong data" };
+    case "request.query-order":
+      return { severity: "medium", impact: "The client sends the repeated values of a query parameter in another order. An API that reads them as precedence (sort) answers in another order.", reason: "repeated query values reordered" };
     case "request.header":
       if (difference.path === "request.header.authorization") {
         return difference.http === "absent"

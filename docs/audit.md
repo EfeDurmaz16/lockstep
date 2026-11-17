@@ -37,7 +37,7 @@ application; `report.json` has them under `normalization.applications`.
 | `volatile.write-timestamp` | A date-time under a time field name (`created_at`, `updatedAt`, `expires_at`) when the scenario wrote at or before the step, both sides use one format, and the two are no further apart than the run took plus 5 seconds. | Timestamps on scenarios with no earlier write, timestamps the request carried, any format change (ISO to epoch, `Z` to an offset), date-only values, date-times under other field names, and two times further apart than the run (a timezone shift that keeps `Z`, another day). |
 | `volatile.request-id` | `request_id`, `trace_id`, `correlation_id` values in bodies. | A request id the client drops, nulls or retypes. |
 | `volatile.rate-limit` | Rate-limit remaining, reset and used counters, and Retry-After, when the format matches. | A rate-limit header the client response lacks, a format change, and every limit header. |
-| `ordering.query` | Query parameters in another order. | A missing, extra or changed parameter, and repeated keys against a comma-joined value. |
+| `ordering.query` | Different query parameter names in another order. | A missing, extra or changed parameter, repeated keys against a comma-joined value, and repeated values of one name in another order (`sort=name&sort=created_at`, medium). |
 | `ordering.object-keys` | JSON key order (always on, not counted: parsing loses it). | Every key and value. Array order is always compared. |
 | `scenario.ignore` | Fields the scenario lists under `ignore:`. | Every other field. Each skipped difference is still recorded. |
 
@@ -70,15 +70,17 @@ Severity follows what goes wrong for your users, not the kind of check.
 | Client calls another path and the call fails | critical | Users cannot do this at all |
 | Client fails with 401, 403 or 404 where HTTP succeeds | critical | Call blocked |
 | Different HTTP method | critical | Wrong operation |
+| Client calls another host than HTTP did | critical | The configured base URL is not used |
 | Client authenticates differently | critical | Calls are refused |
 | Field dropped, renamed, retyped, or a different value | high | Data loss or wrong value |
 | Different number of items, or pagination returns other rows | high | Rows lost or repeated |
 | Query parameter dropped or changed | high | Wrong or incomplete data |
-| Request body or its encoding differs | high | Wrong value written |
+| Request body or its encoding differs, or the client sends no body where HTTP sent one | high | Wrong value written |
 | Different request header (Content-Type with a body, Accept family, custom, dispatch) | high | Server parses or routes differently |
 | Client calls another path that still answers | high | Works only while the alias lives |
 | Client throws on another error, or hides an HTTP error | high | Users see the wrong outcome |
 | Different status, both successful | medium | Branches on status go wrong |
+| Repeated query values in another order | medium | Sort precedence can change |
 | Different response header | medium | Retry or paging logic misreads |
 | Credential sent to an endpoint that needs none | medium | Key reaches more places |
 | Client adds a field | low | Cosmetic |
@@ -138,6 +140,13 @@ written to `EXPLAIN.md` in the audit folder.
   reported at medium confidence: HTTP and the client each wrote, so a minted line-item
   id differs on every run. List such fields under `ignore:` in the scenario, or capture
   the id when a later step reads it.
+- Query values are compared after URL decoding: `%20` against `+`, or other percent
+  encoding of the same value, is not reported.
+- A missing request body is reported only when the client request was recorded on the
+  wire and the wire saw no body length. A body the recorder could not decode is not a
+  finding.
+- Only the first request a client sends for a step is compared. An SDK that first fetches
+  a token from another host is compared on that token request.
 - A list read after a write in the same scenario sees the client's extra row. That is
   reported, at medium confidence, not waived.
 - Normalization is audit only. `check` and the live oracle keep their strict compare.

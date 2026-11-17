@@ -1884,6 +1884,41 @@
           }
         ]
       }
+    },
+    {
+      "id": "query-repeated-order",
+      "rule": "ordering.query",
+      "role": "keeps",
+      "source": "review of PR 79: repeated values were sorted before compare, so sort=name&sort=-date equalled sort=-date&sort=name with no waiver row",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "https://api.x.test/v1/things?sort=name&sort=created_at",
+          "clientUrl": "https://api.x.test/v1/things?sort=created_at&sort=name",
+          "http": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": []
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": []
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "request.query-order",
+            "path": "request.query.sort",
+            "severity": "medium",
+            "cause": "request query order sort: HTTP \"name\",\"created_at\", client \"created_at\",\"name\""
+          }
+        ]
+      }
     }
   ]
 }

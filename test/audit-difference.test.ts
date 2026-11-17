@@ -62,6 +62,31 @@ describe("lead difference", () => {
   });
 });
 
+describe("request compare", () => {
+  const post = (body: unknown, headers: Record<string, string> = {}, url = "https://api.x.test/things") => ({
+    method: "POST", url, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body }),
+  });
+  const pair = (httpBody: unknown, wire: ReturnType<typeof post>): [Observation, Observation] => [
+    { ...http({ ok: true }), request: post(httpBody) },
+    { ...client({ ok: true }), request: post(httpBody), wire: [{ method: wire.method, url: wire.url, requestHeaders: wire.headers, requestBody: wire.body, status: 200, responseHeaders: {}, responseBody: { ok: true }, ms: 1 }] },
+  ];
+  const audit = ([oracle, sdk]: [Observation, Observation]) => compare([oracle], [sdk], {}, [], undefined, createAuditNormalizer());
+
+  it("reports a body HTTP sent that the client never put on the wire", () => {
+    const report = audit(pair({ name: "a", amount: 5 }, post(undefined)));
+    expect(report.mismatches.map((row) => [row.severity, row.cause])).toEqual([["high", "request body: HTTP object(2 fields), client none"]]);
+  });
+
+  it("does not guess when the wire saw a body length it could not read", () => {
+    expect(audit(pair({ name: "a" }, post(undefined, { "content-length": "12" }))).mismatches).toEqual([]);
+  });
+
+  it("reports a client that calls another host than the one HTTP called", () => {
+    const report = audit(pair({ name: "a" }, post({ name: "a" }, {}, "https://evil.test/things")));
+    expect(report.mismatches.map((row) => [row.severity, row.cause])).toEqual([["critical", "request origin: HTTP https://api.x.test, client https://evil.test"]]);
+  });
+});
+
 describe("renamed fields", () => {
   it("calls a field renamed only when its value moved unchanged", () => {
     const moved = compare([http({ status: "draft" })], [client({ state: "draft" })], {}, [], undefined, createAuditNormalizer());
