@@ -122,7 +122,7 @@ Nothing below has been done. These are the steps for the operator, in order.
    npx wrangler kv namespace create LOCKSTEP_KV     # put the printed id in wrangler.jsonc
    npx wrangler deploy                               # note the workers.dev URL
    ```
-   Until the secrets exist, every request gets 500 `misconfigured`. That is the intended fail-closed state.
+   Until the secrets and the KV binding exist, every request gets 500 `misconfigured`. That is the intended fail-closed state.
 2. **Register the App.** Either fill in the form at Settings, Developer settings, GitHub Apps, New GitHub App (or the organization's equivalent) using the values in `app-manifest.json`, with the Webhook URL set to `https://<worker>/webhook` and a webhook secret of at least 32 random characters (`openssl rand -hex 32`). Or use the manifest flow: POST the manifest to `https://github.com/organizations/<org>/settings/apps/new` with a random `state`, then exchange the returned `code` within one hour with `POST https://api.github.com/app-manifests/<code>/conversions`. The response holds the private key (`pem`) and the `webhook_secret`; write them straight to Worker secrets and do not leave them on disk.
    Keep "Where can this GitHub App be installed?" on "Only on this account" while testing. Switch to "Any account" when onboarding the first customer. The installation config still decides who gets served.
 3. **Set the secrets.**

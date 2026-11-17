@@ -10,7 +10,7 @@ import { FetchGitHubApi } from "./github.js";
 import { AppJwtSigner } from "./jwt.js";
 import { ConsoleLogger } from "./log.js";
 import { type BotEnv, parseSettings } from "./settings.js";
-import { BotStore, MemoryStore } from "./store.js";
+import { BotStore } from "./store.js";
 
 type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 type ScheduledController = { scheduledTime: number; cron: string };
@@ -31,15 +31,20 @@ function appFor(env: BotEnv): BotApp | null {
     return null;
   }
   const { settings } = parsed;
+  // Without a shared store, replay claims and dispatch records would live in
+  // one isolate's memory only. Refuse instead of running with weaker replay
+  // protection. The in-memory store is for tests and the dev server.
   if (env.LOCKSTEP_KV === undefined) {
-    logger.log("warn", "LOCKSTEP_KV is not bound; replay protection and check tracking only last for this isolate", {});
+    logger.log("error", "configuration error; every request is refused", { detail: "LOCKSTEP_KV: KV namespace binding required" });
+    cached = { env, app: null };
+    return null;
   }
   const signer = new AppJwtSigner(settings.issuer, settings.privateKeyPem, nowSeconds);
   const github = new FetchGitHubApi({ apiUrl: settings.apiUrl, fetch: (input, init) => fetch(input, init), appJwt: () => signer.token() });
   const app = createApp({
     settings,
     github,
-    store: new BotStore(env.LOCKSTEP_KV ?? new MemoryStore(nowSeconds)),
+    store: new BotStore(env.LOCKSTEP_KV),
     logger,
     nowSeconds,
   });
