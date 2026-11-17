@@ -171,20 +171,50 @@ function headersOf(list: unknown, variables: Variables): Record<string, string> 
   return out;
 }
 
-/** {{var}} inside raw JSON: a quoted placeholder becomes its value or name, a bare one its value or null. */
+/**
+ * {{var}} inside raw JSON. A scanner tracks whether each placeholder sits inside a
+ * string literal: inside, it becomes the variable's text (or its name); outside, the
+ * variable's JSON value, or null when it has none. A regex cannot tell the two apart.
+ */
 function jsonWithPlaceholders(raw: string, variables: Variables): unknown {
-  const quoted = raw.replace(/"([^"\\]*)\{\{\s*([^{}]+?)\s*\}\}([^"\\]*)"/g, (_whole, before: string, name: string, after: string) => JSON.stringify(`${before}${variables.get(name) ?? name}${after}`));
-  const bare = quoted.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_whole, name: string) => {
-    const value = variables.get(name);
-    if (value === undefined) return "null";
-    try {
-      JSON.parse(value);
-      return value;
-    } catch {
-      return JSON.stringify(value);
+  let out = "";
+  let inString = false;
+  for (let index = 0; index < raw.length; index += 1) {
+    const char = raw[index]!;
+    if (inString && char === "\\") {
+      out += char + (raw[index + 1] ?? "");
+      index += 1;
+      continue;
     }
-  });
-  return JSON.parse(bare);
+    if (char === '"') {
+      inString = !inString;
+      out += char;
+      continue;
+    }
+    if (char === "{" && raw[index + 1] === "{") {
+      const close = raw.indexOf("}}", index + 2);
+      if (close !== -1) {
+        const name = raw.slice(index + 2, close).trim();
+        const value = variables.get(name);
+        if (inString) {
+          out += JSON.stringify(value ?? name).slice(1, -1);
+        } else if (value === undefined) {
+          out += "null";
+        } else {
+          try {
+            JSON.parse(value);
+            out += value;
+          } catch {
+            out += JSON.stringify(value);
+          }
+        }
+        index = close + 1;
+        continue;
+      }
+    }
+    out += char;
+  }
+  return JSON.parse(out);
 }
 
 function bodyOf(raw: unknown, headers: Record<string, string>, variables: Variables, notes: Set<string>): ExchangeBody | undefined {
@@ -311,7 +341,9 @@ export function readPostman(raw: unknown, sourceId: string, redact: RedactOption
           ...(declaredAuth ? { declaredAuth } : {}),
         });
       };
-      if (responses.length === 0) build(request);
+      // The request as saved is evidence of its own (all its query parameters, its body),
+      // even when the saved examples were sent with fewer.
+      build(request);
       for (const response of responses) build(isRecord(response.originalRequest) ? response.originalRequest : request, response);
     }
   };
