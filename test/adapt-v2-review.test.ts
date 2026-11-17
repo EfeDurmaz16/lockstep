@@ -477,3 +477,29 @@ describe("adapt --restore and version pins", () => {
     expect(result.stderr).toMatch(/installed 1\.5\.0, lockstep\.yaml records 1\.4\.2/);
   });
 });
+
+describe("lockstep.yaml edits", () => {
+  it("keeps comments inside the clients block when adapt adds or replaces its entry", () => {
+    const project = tempDir("lockstep-adapt-yaml-");
+    const config = join(project, "lockstep.yaml");
+    writeFileSync(config, [
+      "name: Notes",
+      "clients:",
+      "  # pinned by security review, do not bump",
+      "  - id: old-ts",
+      "    language: ts",
+      "    path: ./adapters/old.ts # hand written",
+      "    className: Old",
+      "    kind: published",
+      "",
+    ].join("\n"));
+    const ir = loadOpenApi(join(FIX, "notes.yaml"));
+    const surface = jsSurface(join(FIX, "notes-js"), "notes-sdk-js");
+    adaptSurface({ ir, projectRoot: project, configPath: config }, surface, true);
+    adaptSurface({ ir, projectRoot: project, configPath: config }, surface, true);
+    const text = readFileSync(config, "utf8");
+    expect(text).toMatch(/# pinned by security review, do not bump/);
+    expect(text).toMatch(/path: \.\/adapters\/old\.ts # hand written/);
+    expect((parseYaml(text) as { clients: { id: string }[] }).clients.map((client) => client.id)).toEqual(["old-ts", "notes-sdk-js-ts"]);
+  });
+});

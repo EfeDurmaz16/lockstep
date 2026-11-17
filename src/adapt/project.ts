@@ -8,7 +8,7 @@
 //   lockstep.yaml clients[]            the audit entry for the adapter
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { parseDocument } from "yaml";
+import { isMap, isSeq, parseDocument } from "yaml";
 import { upsertRegistry, type AdaptPackageEntry } from "../adapt.js";
 import type { CoverageReport, OperationMapping, SdkSurface } from "./types.js";
 
@@ -96,15 +96,29 @@ export function clientEntry(configDir: string, surface: SdkSurface, adapterPath:
   };
 }
 
-/** Add or replace the clients[] entry with the same id. Comments elsewhere in the file survive. */
+/**
+ * Add or replace the clients[] entry with the same id, editing the YAML sequence in place: only
+ * that one item is rewritten, so comments on other clients (a pinned version a security review
+ * asked for, a hand-written adapter) and everywhere else in the file survive.
+ */
 export function upsertClientEntry(configPath: string, entry: ClientEntry): "added" | "updated" {
   const doc = parseDocument(readFileSync(configPath, "utf8"));
-  const current = (doc.toJS() as { clients?: { id?: string }[] } | null)?.clients ?? [];
-  const index = current.findIndex((client) => client.id === entry.id);
-  const next = [...current];
-  if (index >= 0) next[index] = entry;
-  else next.push(entry);
-  doc.set("clients", doc.createNode(next));
+  const clients = doc.get("clients", true);
+  const node = doc.createNode(entry);
+  if (!isSeq(clients)) {
+    doc.set("clients", doc.createNode([entry]));
+    writeFileSync(configPath, String(doc));
+    return "added";
+  }
+  const index = clients.items.findIndex((item) => isMap(item) && item.get("id") === entry.id);
+  if (index >= 0) {
+    // Keep a comment written above the old item on the new one.
+    const old = clients.items[index] as { commentBefore?: string | null };
+    if (old.commentBefore) (node as { commentBefore?: string | null }).commentBefore = old.commentBefore;
+    clients.items[index] = node;
+  } else {
+    clients.items.push(node);
+  }
   writeFileSync(configPath, String(doc));
   return index >= 0 ? "updated" : "added";
 }
