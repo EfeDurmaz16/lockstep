@@ -39,6 +39,8 @@ export interface HttpCheckResult {
   /** The request path in spec terms (server base path removed). */
   matchedPath?: string;
   skipped?: string;
+  /** Set when the route was checked but the body could not be read (`-d @file`, a heredoc), with why. */
+  partial?: string;
   issues: CallIssue[];
 }
 
@@ -388,7 +390,8 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
       issues.push({ kind: "unknown-response-field", severity: "error", message: `response field ${jq.path.join(".")} is not in the ${label} response schema${missing.suggestion ? `; did you mean ${missing.suggestion}?` : ""}`, found: jq.path.join("."), expected: missing.suggestion, offset: jq.start, line: lineOfOffset(code, jq.start), operation: opLabel(op) });
     }
   }
-  return { op, matchedPath: route.path, issues };
+  const partial = op.body && body?.kind === "unparsed" ? `${body.reason}; only the route was checked` : undefined;
+  return { op, matchedPath: route.path, issues, ...(partial ? { partial } : {}) };
 }
 
 /** The first segment of a dotted response path the schema does not declare. */

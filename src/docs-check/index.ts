@@ -140,6 +140,15 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
     return result;
   };
 
+  /** Per block: calls checked in full, and why others were only partly checked. A block with only partial checks is not ok. */
+  const coverage = new Map<string, { full: number; partial: string[] }>();
+  const cover = (block: CodeBlock, full: number, partial: string[] = []): void => {
+    const entry = coverage.get(block.id) ?? { full: 0, partial: [] };
+    entry.full += full;
+    entry.partial.push(...partial);
+    coverage.set(block.id, entry);
+  };
+
   const checkCalls = (block: CodeBlock, result: ExampleResult, calls: HttpCall[], context: PageContext): number => {
     if (!index) return 0;
     let checked = 0;
@@ -151,6 +160,8 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
         continue;
       }
       checked += 1;
+      if (outcome.partial) cover(block, 0, [outcome.partial]);
+      else cover(block, 1);
       if (!result.checkedAgainst.includes("spec")) result.checkedAgainst.push("spec");
       if (outcome.op) {
         const label = opLabel(outcome.op);
@@ -190,7 +201,8 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
         const script = readPythonScript(block.code);
         const calls = pythonHttpCalls(script, block.code);
         let checked = checkCalls(block, result, calls, context);
-        const sdk = checkPythonSdkCalls(script, pySdks);
+        const sdk = checkPythonSdkCalls(script, pySdks, block.code);
+        cover(block, sdk.followed, sdk.unfollowed);
         if (sdk.sdkCalls) {
           checked += sdk.sdkCalls;
           result.checkedAgainst.push(`sdk:${sdk.sdk} (python)`);
@@ -232,6 +244,7 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
       const outcome = outcomes.get(block.id)!;
       let checked = checkCalls(block, result, outcome.httpCalls, context);
       if (outcome.sdkCalls && !outcome.skipped) {
+        cover(block, outcome.sdkCalls);
         checked += outcome.sdkCalls;
         result.checkedAgainst.push(`sdk:${outcome.sdk} (${block.language})`);
       }
@@ -375,6 +388,12 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
   const examples = [...results.values()].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   for (const example of examples) {
     if (example.status === "skipped") continue;
+    const covered = coverage.get(example.id);
+    if (!example.findings.length && covered && !covered.full && covered.partial.length) {
+      // Nothing was wrong in what could be read, but the interesting part could not be read: not a pass.
+      Object.assign(example, { status: "skipped", reason: covered.partial[0] });
+      continue;
+    }
     if (example.findings.length) {
       example.status = "drift";
       const edits = example.findings.flatMap((finding) => finding.edits ?? []);

@@ -593,7 +593,8 @@ function checkDict(
   }
 }
 
-function checkArguments(index: PySdkIndex, call: PyCall, fn: PyFunction, owner: PyClass | undefined, bound: boolean, label: string, issues: CallIssue[]): void {
+/** Returns the spread argument (`*args`, `**params`) when one hides what is passed, so the caller can say the call was not fully checked. */
+function checkArguments(index: PySdkIndex, call: PyCall, fn: PyFunction, owner: PyClass | undefined, bound: boolean, label: string, issues: CallIssue[]): PyArg | undefined {
   const params = fn.params.filter((param, i) => !(i === 0 && (bound || fn.name === "__init__") && (param.name === "self" || param.name === "cls")));
   const positional = params.filter((param) => param.kind === "positional");
   const keywordable = params.filter((param) => param.kind === "positional" || param.kind === "keyword");
@@ -601,10 +602,10 @@ function checkArguments(index: PySdkIndex, call: PyCall, fn: PyFunction, owner: 
   const kwargs = params.find((param) => param.kind === "kwargs");
   const module = owner ? moduleOf(index, owner) : undefined;
   const given = new Set<string>();
-  let spread = false;
+  let spread: PyArg | undefined;
   call.args.forEach((arg: PyArg, i) => {
     if (arg.star) {
-      spread = true;
+      spread ??= arg;
       return;
     }
     if (!arg.name) {
@@ -652,7 +653,7 @@ function checkArguments(index: PySdkIndex, call: PyCall, fn: PyFunction, owner: 
     const cls = module ? annotationClass(index, owner, module, param.annotation) : undefined;
     if (cls && arg.value !== PY_UNKNOWN) checkDict(index, arg.value, cls, label, issues, arg.start);
   });
-  if (spread) return;
+  if (spread) return spread;
   for (const param of params) {
     if (param.hasDefault || param.kind === "varargs" || param.kind === "kwargs" || given.has(param.name)) continue;
     if (call.args.some((arg) => arg.name && !keywordable.some((candidate) => candidate.name === arg.name) && nearestName(arg.name, [param.name]) === param.name)) continue;
@@ -660,20 +661,25 @@ function checkArguments(index: PySdkIndex, call: PyCall, fn: PyFunction, owner: 
     const prefix = call.args.length ? ", " : "";
     issues.push({ kind: "missing-sdk-argument", severity: "error", message: `${label} requires ${param.name}`, expected: param.name, offset: call.start, line: 0, edits: [{ start: insertAt, end: insertAt, text: `${prefix}${param.name}="<${param.name}>"` }] });
   }
+  return undefined;
 }
 
 export interface PyExampleOutcome {
   sdk?: string;
   sdkCalls: number;
+  /** Method and function calls whose arguments were checked in full (constructors not counted). */
+  followed: number;
+  /** Calls on the SDK that were seen but not checked, each with the reason. */
+  unfollowed: string[];
   issues: CallIssue[];
   skipped?: string;
   imported: string[];
 }
 
-/** Check one Python example's SDK calls against the indexed SDK packages. */
-export function checkPythonSdkCalls(script: PyScript, sdks: PySdkIndex[]): PyExampleOutcome {
+/** Check one Python example's SDK calls against the indexed SDK packages. `code` is the example, to see calls chained on a constructor. */
+export function checkPythonSdkCalls(script: PyScript, sdks: PySdkIndex[], code?: string): PyExampleOutcome {
   const imported = script.imports.map((item) => item.module);
-  const outcome: PyExampleOutcome = { sdkCalls: 0, issues: [], imported };
+  const outcome: PyExampleOutcome = { sdkCalls: 0, followed: 0, unfollowed: [], issues: [], imported };
   const roots = new Map<string, { index: PySdkIndex; target: Target }>();
   for (const item of script.imports) {
     const top = item.module.split(".")[0]!;
@@ -729,10 +735,17 @@ export function checkPythonSdkCalls(script: PyScript, sdks: PySdkIndex[]): PyExa
       target = step.target;
     }
     outcome.sdkCalls += 1;
-    if (target.kind === "function") checkArguments(root.index, call, target.fn, target.owner, target.bound, `${root.index.packageName}: ${label}`, outcome.issues);
+    if (target.kind === "function") {
+      const spread = checkArguments(root.index, call, target.fn, target.owner, target.bound, `${root.index.packageName}: ${label}`, outcome.issues);
+      if (spread) outcome.unfollowed.push(`${label} takes ${spread.star}${code ? code.slice(spread.start, spread.end).replace(/^\*+/, "") : "..."}, whose keys were not checked`);
+      else outcome.followed += 1;
+    }
     if (target.kind === "class") {
       const init = basesOf(root.index, target.cls).map((cls) => cls.methods.get("__init__")).find(Boolean);
       if (init) checkArguments(root.index, call, init, target.cls, true, `${root.index.packageName}: ${label}`, outcome.issues);
+      // `Parcel(api_key=...).messages.send(...)`: the call on the new instance is not in script.calls with a followable chain.
+      const chained = code ? /^\s*((?:\.\s*[A-Za-z_]\w*)+)\s*\(/.exec(code.slice(call.closeParen + 1))?.[1] : undefined;
+      if (chained) outcome.unfollowed.push(`${label}(...)${chained.replace(/\s+/g, "")} is chained on a constructor call and was not followed`);
       return { index: root.index, target: { kind: "instance", cls: target.cls } };
     }
     return { index: root.index, target };

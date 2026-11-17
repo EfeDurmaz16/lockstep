@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkCliInvocation, indexCommanderCli, parseOptionFlags } from "../src/docs-check/cli-source.js";
-import { applyEdits } from "../src/docs-check/index.js";
+import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
+import { parseOpenApi } from "../src/parse.js";
 import { pythonHttpCalls, readPythonScript } from "../src/docs-check/py-parse.js";
 import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs-check/py-sdk.js";
 import { parseCliInvocations } from "../src/docs-check/shell.js";
@@ -193,5 +195,32 @@ describe("CLI examples, checked against a commander source", () => {
   it("accepts global flags, positional args, flags of the default subcommand, and npx", () => {
     expect(run("npx parcel --json messages get msg_1")).toEqual([]);
     expect(run("parcel messages --limit 5")).toEqual([]);
+  });
+});
+
+describe("calls a check could not follow are skipped, not passed", () => {
+  const specPath = join(root, "openapi.yaml");
+  async function single(lang: string, code: string) {
+    const ir = parseOpenApi(specPath, readFileSync(specPath, "utf8"));
+    const report = await runDocsCheck({ source: "docs", pages: [{ file: "a.md", format: "markdown", text: `\`\`\`${lang}\n${code}\n\`\`\`` }], spec: { path: specPath, ir }, pySdks: [pySdk] });
+    const [example] = report.examples;
+    return [example!.status, example!.reason];
+  }
+
+  it("a Python call chained on a constructor", async () => {
+    expect(await single("python", `from parcel import Parcel\nParcel(api_key="k").messages.send(to="a", sbject="b")`)).toEqual(["skipped", "Parcel(...).messages.send is chained on a constructor call and was not followed"]);
+  });
+
+  it("a Python call that passes **kwargs", async () => {
+    expect(await single("python", `from parcel import Parcel\nclient = Parcel()\nparams = {"to": "a", "sbject": "b"}\nclient.messages.send(**params)`)).toEqual(["skipped", "client.messages.send takes **params, whose keys were not checked"]);
+  });
+
+  it("a curl body read from a file or a heredoc", async () => {
+    expect(await single("bash", `curl -X POST https://api.parcel.test/v1/messages -d @message.json`)).toEqual(["skipped", "body read from a file; only the route was checked"]);
+    expect(await single("bash", `curl -X POST https://api.parcel.test/v1/messages -d @- <<EOF\n{"to": "a", "sbject": "b"}\nEOF`)).toEqual(["skipped", "body read from a file; only the route was checked"]);
+  });
+
+  it("still reports drift found before the unfollowed part", async () => {
+    expect(await single("bash", `curl -X POST https://api.parcel.test/v1/mesages -d @message.json`)).toEqual(["drift", undefined]);
   });
 });
