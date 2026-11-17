@@ -11,7 +11,21 @@ export interface MutatedFile {
   source: string;
 }
 
+/** A mutation that leaves the source as it was is a silent no-op: the lab would score a lie that was never planted. */
+function applied(source: string, out: string, kind: ClientMutation): string {
+  if (out === source) throw new Error(`mutation did not apply: ${kind}`);
+  return out;
+}
+
 export function mutateTs(source: string, kind: ClientMutation): string {
+  return applied(source, mutateTsText(source, kind), kind);
+}
+
+export function mutatePy(source: string, kind: ClientMutation): string {
+  return applied(source, mutatePyText(source, kind), kind);
+}
+
+function mutateTsText(source: string, kind: ClientMutation): string {
   switch (kind) {
     case "null_email":
       return source.replace(
@@ -39,7 +53,7 @@ export function mutateTs(source: string, kind: ClientMutation): string {
   }
 }
 
-export function mutatePy(source: string, kind: ClientMutation): string {
+function mutatePyText(source: string, kind: ClientMutation): string {
   switch (kind) {
     case "null_email":
       return source.replace(
