@@ -47,6 +47,8 @@ it("keeps a declared nested SSE route on its established namespace across every 
   expect(files["sdk.ts"]).toContain("  async *iterate(");
   expect(files["sdk.py"]).toContain("self.ticks_stream:");
   expect(readCliSpec(files["cli.ts"] ?? "")?.commands.find((command) => command.key === "ticks-stream list")?.output).toBe("stream");
+  // The CLI shows the namespace in kebab-case; the camelCase spelling still runs (#84).
+  expect(readCliSpec(files["cli.ts"] ?? "")?.resources.find((resource) => resource.name === "ticks-stream")?.aliases).toEqual(["ticksStream"]);
   expect(files["mcp.ts"]).toContain('"resource": "ticksStream"');
   // The README quickstart only shows a safe, runnable non-stream call, so the
   // stream namespace is pinned through its operation reference row instead.

@@ -130,6 +130,8 @@ describe("C4 shape pass", () => {
     // The CLI spells the client namespace in kebab-case and keeps the SDK name as a hidden alias.
     const spec = readCliSpec(cli);
     expect(spec?.resources.map((resource) => resource.name)).toContain("product-catalog");
+    // #84: the SDK's camelCase namespace still runs as a resource word.
+    expect(spec?.resources.find((resource) => resource.name === "product-catalog")?.aliases).toEqual(["productCatalog"]);
     const add = spec?.commands.find((command) => command.resource === "product-catalog" && command.name === "add-to-cart");
     expect(add?.aliases).toContain("addToCart");
     expect(cli).not.toContain("grainResources");

@@ -97,7 +97,8 @@ export interface CliModel {
   /** Header and query names that carry a credential, lowercase. Redacted on every output path. */
   secretNames: string[];
   env: CliEnvNames;
-  resources: Array<{ name: string; summary: string }>;
+  /** `aliases`: the SDK's camelCase namespace when it differs from the kebab name; both run. */
+  resources: Array<{ name: string; summary: string; aliases?: string[] }>;
   commands: CliCommand[];
 }
 
@@ -593,9 +594,13 @@ export function buildCliModel(input: CliModelInput): CliModel {
     command.examples = buildExamples(command, row, api.schemas);
     commands.push(command);
   }
+  const shownNames = new Set(resourceNames.values());
   const resources = [...resourceNames.entries()].map(([source, name]) => {
     const row = input.operations.find((candidate) => candidate.resource === source);
-    return { name, summary: row ? `${row.singular || name} records` : name };
+    // A script written against the SDK's namespace (`productCatalog`) keeps working. The
+    // spelling is never a built-in command or another resource's shown name.
+    const aliased = source !== name && !shownNames.has(source) && !(CLI_BUILTINS as readonly string[]).includes(source);
+    return { name, summary: row ? `${row.singular || name} records` : name, ...(aliased ? { aliases: [source] } : {}) };
   });
   return {
     bin,

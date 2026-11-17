@@ -65,7 +65,7 @@ interface CliSpec {
   auth: "none" | "bearer" | "basic" | "apiKey";
   secretNames: string[];
   env: { apiKey: string; baseUrl: string; profile: string; configDir: string; debug: string };
-  resources: Array<{ name: string; summary: string }>;
+  resources: Array<{ name: string; summary: string; aliases?: string[] }>;
   commands: CliCommand[];
 }
 
@@ -500,6 +500,12 @@ function flagText(parsed: ParsedArgs, flag: string): string | undefined {
 // ---------------------------------------------------------------------------
 // Command lookup and input building
 // ---------------------------------------------------------------------------
+
+/** The resource a typed word names: its kebab name, or the SDK's camelCase namespace. */
+function resourceFor(word: string | undefined): string | undefined {
+  if (word === undefined || SPEC.resources.some((resource) => resource.name === word)) return word;
+  return SPEC.resources.find((resource) => resource.aliases?.includes(word))?.name ?? word;
+}
 
 function resourceNames(): string[] {
   return SPEC.resources.map((resource) => resource.name);
@@ -1556,7 +1562,8 @@ function askYesNo(question: string): Promise<"yes" | "no" | "interrupted"> {
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
   const words = leadingWords(argv);
-  const [first, second] = words;
+  const [typedFirst, second] = words;
+  const first = resourceFor(typedFirst);
   const known = first !== undefined && SPEC.resources.some((resource) => resource.name === first);
   const lookup = known && second !== undefined ? findCommand(first, second) : {};
   const command = lookup.command;
@@ -1601,7 +1608,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         out(asJson ? JSON.stringify(schemaDump()) + "\n" : rootHelp());
         return EXIT.ok;
       }
-      const [topicResource, topicCommand] = topic;
+      const [typedTopic, topicCommand] = topic;
+      const topicResource = HELP_TOPICS.includes(typedTopic!) ? typedTopic : resourceFor(typedTopic);
       if (topic.length === 1 && HELP_TOPICS.includes(topicResource!)) {
         out(asJson && topicResource === "exit-codes" ? JSON.stringify(EXIT_CODES) + "\n" : topicHelp(topicResource!));
         return EXIT.ok;
