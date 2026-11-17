@@ -63,25 +63,26 @@ describe("P3 cluster A surface", () => {
   const py = files["sdk.py"] ?? "";
   const mcp = files["mcp.ts"] ?? "";
 
-  it("names parameter objects, drops operationId from docs, and omits dummy examples", () => {
+  it("names parameter objects, drops operationId from docs, and writes examples that are real calls", () => {
     expect(ts).not.toMatch(/^\s+\* operationId:/m);
     expect(py).not.toMatch(/operationId:/);
     expect(mcp).toContain("operationId");
-    expect(ts).toMatch(/list: \(query\?: KeysListParams/);
-    expect(ts).toMatch(/paginate: \(query\?: KeysListParams/);
-    expect(ts).toMatch(/listAll: \(query\?: KeysListParams/);
-    expect(ts).toMatch(/create: \(body: KeysCreateBody/);
+    expect(ts).toMatch(/^  list\(query\?: KeysListParams/m);
+    expect(ts).toMatch(/^  async \*paginate\(query\??: KeysListParams/m);
+    expect(ts).toMatch(/^  async listAll\(query\??: KeysListParams/m);
+    expect(ts).toMatch(/^  create\(body: KeysCreateBody/m);
     expect(ts).toMatch(/export (type|interface) KeysListParams/);
     expect(ts).toMatch(/export (type|interface) KeysCreateBody/);
     expect(ts).toContain("org?: string | Array<string>");
     expect(ts).not.toMatch(/org\?: string \| Array<string> \| unknown/);
     expect(ts).not.toMatch(/name_1|key_1|keys_1/);
-    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.list\(\)/);
-    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.create\(\{ \.\.\. \}\)/);
-    const getAt = ts.indexOf("\n    get: (");
+    // Every example is a call that compiles: real arguments, never a "{ ... }" placeholder.
+    expect(ts).toMatch(/@example\n\s+\* const result = await client\.keys\.list\(\);/);
+    expect(ts).toMatch(/@example\n\s+\* const result = await client\.keys\.create\(\{ name: "[^"]+" \}\);/);
+    expect(ts).not.toContain("{ ... }");
+    const getAt = ts.search(/^  get\(/m);
     const getDoc = ts.slice(ts.lastIndexOf("/**", getAt), getAt);
     expect(getDoc).toContain("Get a key");
-    expect(getDoc).not.toContain("@example");
     const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
     expect(again).toBe(ts);
   });
@@ -129,7 +130,7 @@ describe("P5 leftover names", () => {
   it("names a query-stuck path as a domain verb", () => {
     const ir = parseOpenApi("ack", ACK);
     const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
-    expect(ts).toMatch(/\back:\s*\(/);
+    expect(ts).toMatch(/^  ack\(/m);
     expect(ts).not.toContain("ackBetaTrue");
     const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
     expect(again).toBe(ts);

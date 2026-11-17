@@ -289,9 +289,11 @@ describe("generated semantic conformance", () => {
     });
     const planned = generated.plan.operations.find((row) => row.operationId === "createOrder")!;
     const originalTs = generated.files["sdk.ts"] ?? "";
+    // The raw map binds the resource method when the client is built. Replacing the
+    // method on the resource afterwards breaks the semantic call and leaves raw intact.
     const tsBroken = originalTs.replace(
-      new RegExp(`return this\\.client\\.raw\\.${planned.raw.ts}\\([^\\n]+\\);`),
-      'return Promise.resolve({ id: "broken", "display-name": "broken" } as never);',
+      "    Object.assign(this, this.raw",
+      `    (this.${planned.semantic.ts.resource} as unknown as Record<string, unknown>)[${JSON.stringify(planned.semantic.ts.method)}] = () => Promise.resolve({ id: "broken", "display-name": "broken" } as never);\n    Object.assign(this, this.raw`,
     );
     expect(tsBroken).not.toBe(originalTs);
     const tsPath = join(generated.dir, "sdk-broken.ts");

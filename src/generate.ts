@@ -2864,12 +2864,7 @@ ${helpers.map((row) => `  ${tsProp(row.name)}: ${row.type};`).join("\n")}
 
 ` : ""}export interface ${className} extends ${operationsName}${helpers.length ? `, ${helpersName}` : ""} {}
 
-/**
- * The ${api.name} client.
- *
- * @example
- * const client = new ${className}();
- */
+/** The ${api.name} client: one field per resource, over ${coreName}. */
 export class ${className} extends ${coreName} {
 ${resourceModules.map((row) => `  readonly ${row.ns}: ${row.classId};`).join("\n")}
   /** Operations by their exact operation id, for wire-level integrations. */
@@ -3535,8 +3530,8 @@ export class ApiError extends Error {
    * Like instanceof, but also true for an error thrown by another copy of this package
    * (the CJS build next to the ESM one, or two installed versions).
    */
-  static isInstance<T extends ApiError>(this: abstract new (...args: never[]) => T, value: unknown): value is T {
-    if (value instanceof this) return true;
+  static isInstance<T>(this: { readonly prototype: T; readonly name: string }, value: unknown): value is T {
+    if (value instanceof (this as unknown as abstract new () => object)) return true;
     const lineage = value && typeof value === "object" ? (value as Record<symbol, unknown>)[ERROR_BRAND] : undefined;
     return Array.isArray(lineage) && lineage.includes(this.name);
   }
@@ -3696,10 +3691,6 @@ ${TS_MODULE_MARK}core/client.ts
 /**
  * The transport every resource sends through: auth, retries, timeouts and errors.
  * It knows no operation, so a bundle that imports one resource carries only this and that resource.
- *
- * @example
- * const core = new ${coreName}({ apiKey: "..." });
- * const page = await core.call("GET", "/v1/anything", { query: { limit: 10 } });
  */
 export class ${coreName} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
@@ -3735,7 +3726,7 @@ export class ${coreName} {
    * A copy of this client with some options replaced. The original is not changed.
    *
    * @example
-   * const tenant = client.withOptions({ apiKey: tenantKey, timeout: 10_000 });
+   * const result = await client.withOptions({ timeout: 10_000 }).call("GET", "/");
    */
   withOptions(options: ClientOptions): this {
     const Self = this.constructor as new (options: ClientOptions) => this;

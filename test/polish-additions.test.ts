@@ -101,7 +101,8 @@ describe("W2 additions", () => {
     expect(kinds).toEqual(["create", "get", "delete", "list"]);
     const off = generateSurfaces(ir).files["sdk.ts"] ?? "";
     const on = generateSurfaces(ir, { style: { conventionalOrder: true } }).files["sdk.ts"] ?? "";
-    const names = (src: string) => [...src.matchAll(/^  (listPets|createPet|getPet|deletePet)\(/gm)].map((row) => row[1]);
+    // The operation-id map lists operations in emission order.
+    const names = (src: string) => [...src.matchAll(/^  (listPets|createPet|getPet|deletePet): /gm)].map((row) => row[1]);
     expect(names(off)[0]).toBe("listPets");
     expect(names(on)[0]).toBe("createPet");
   });
@@ -110,8 +111,9 @@ describe("W2 additions", () => {
     const ir = parseOpenApi("pets.yaml", spec);
     const off = generateSurfaces(ir).files["sdk.ts"] ?? "";
     const on = generateSurfaces(ir, { style: { blankLineRhythm: true } }).files["sdk.ts"] ?? "";
-    expect(on).toMatch(/;\n\n    \/\*\*/);
-    expect(off).not.toMatch(/;\n\n    \/\*\*/);
+    // Resource class methods are always one blank line apart, so the flag has nothing left to change.
+    expect(off).toMatch(/\n  \}\n\n  \/\*\*/);
+    expect(on).toBe(off);
   });
 
   it("records the kept set and the two reverts", () => {

@@ -13,16 +13,18 @@ describe("W3 lockfile MSTAB", () => {
     const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
     const first = generateSurfaces(ir);
     const lock = parseLockfile(JSON.parse(first.files["lockstep.lock"] ?? "{}"));
-    expect(first.files["sdk.ts"]).toContain("    get: (id: string");
-    expect(first.files["sdk.ts"]).not.toContain("    retrieve:");
+    // CustomersResource is the first resource class, so its methods are read off that block.
+    const customers = (sdk: string | undefined): string => sdk?.match(/^export class CustomersResource \{[\s\S]*?\n\}\n/m)?.[0] ?? "";
+    expect(customers(first.files["sdk.ts"])).toContain("  get(id: string");
+    expect(customers(first.files["sdk.ts"])).not.toContain("  retrieve(");
 
     const bumped = generateSurfaces(ir, { naming: bump });
-    expect(bumped.files["sdk.ts"]).toContain("    retrieve: (id: string");
-    expect(bumped.files["sdk.ts"]).not.toContain("    get: (id: string, opts?: RequestOptions) => Promise<Customer>");
+    expect(customers(bumped.files["sdk.ts"])).toContain("  retrieve(id: string");
+    expect(customers(bumped.files["sdk.ts"])).not.toContain("  get(id: string");
 
     const frozen = generateSurfaces(ir, { naming: bump, lockfile: lock });
-    expect(frozen.files["sdk.ts"]).toContain("    get: (id: string");
-    expect(frozen.files["sdk.ts"]).not.toContain("    retrieve:");
+    expect(customers(frozen.files["sdk.ts"])).toContain("  get(id: string");
+    expect(customers(frozen.files["sdk.ts"])).not.toContain("  retrieve(");
     expect(frozen.files["sdk.ts"]).toBe(first.files["sdk.ts"]);
 
     const after = buildLockfile(ir, { naming: bump, lockfile: lock });
