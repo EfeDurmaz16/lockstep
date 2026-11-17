@@ -111,7 +111,9 @@ export type ReviewKind =
   /** A response was seen but its body could not be typed (not JSON, not stored). */
   | "untyped-response"
   /** A credential sat where a name belongs (a URL path segment, a JSON key) and was redacted. */
-  | "redacted";
+  | "redacted"
+  /** Literal paths that differ in one segment were folded into one templated route, or may be. */
+  | "folded";
 
 export interface ReviewItem {
   /** R1, R2, ... in report order. */

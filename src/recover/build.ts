@@ -18,6 +18,7 @@ import { AUTH_QUERY, authFromRequest, isFormMedia, isJsonMedia, parseJsonText, R
 import { collectIds, splitPath, TemplateSet } from "./template.js";
 import { UNKNOWN_ORIGIN } from "./postman.js";
 import { chooseOrigin } from "./host.js";
+import { findFolds } from "./fold.js";
 import type { Confidence, EvidenceSource, Exchange, ExchangeBody, ObservedAuth, Provenance, RecoverReport, ReviewItem, StaticRoute } from "./types.js";
 
 export interface RecoverInput {
@@ -322,6 +323,36 @@ export function recover(input: RecoverInput): RecoverReport {
       const parsed = body ? parseJsonText(body.text) : { ok: false as const };
       if (parsed.ok) collectIds(parsed.value, ids);
     }
+  }
+
+  // 2b. Literal siblings (/v1/users/octocat, /torvalds, /grace) that are one route with a parameter.
+  const staticShapes = new Set([...staticBySource.values()].flatMap((routes) => routes.map((route) => `${route.verb} ${pathShape(route.path)}`)));
+  const { folds, pairs } = findFolds(exchanges, templates, ids, staticShapes);
+  /** Template path to the hole folding created, so its parameter says how it was guessed. */
+  const foldedHoles = new Map<string, { hole: string; values: string[] }>();
+  for (const fold of folds) {
+    templates.add(fold.template, 0);
+    foldedHoles.set(templates.canonical(fold.template), { hole: fold.hole, values: fold.values });
+    review.push({
+      kind: "folded",
+      severity: "low",
+      title: `${fold.values.length} literal paths folded into ${fold.verb} ${fold.template}`,
+      detail: `Values seen in place of {${fold.hole}}: ${cap(fold.values, 8).join(", ")}${fold.values.length > 8 ? ", ..." : ""}. They are not shaped like ids, but they share every other segment and every one answered the same response shape.`,
+      operations: [`${fold.verb} ${pathShape(fold.template)}`],
+      evidence: cap(fold.where, 3).map((where) => ({ source: exchanges.find((exchange) => exchange.where === where)?.source ?? "traffic", where })),
+      resolution: `One operation with a {${fold.hole}} path parameter at low confidence. Split it again if a value is a fixed route.`,
+    });
+  }
+  for (const pair of pairs) {
+    review.push({
+      kind: "folded",
+      severity: "low",
+      title: `${pair.verb} ${pair.paths.join(" and ")} may be one route with a parameter`,
+      detail: "The two paths differ in one segment and answered the same response shape. Two values are too few to fold them.",
+      operations: pair.paths.map((path) => `${pair.verb} ${pathShape(path)}`),
+      evidence: pair.where.map((where) => ({ source: exchanges.find((exchange) => exchange.where === where)?.source ?? "traffic", where })),
+      resolution: "Kept as two operations. Record a third value, or template the path by hand.",
+    });
   }
 
   // 3. Operation drafts.
@@ -724,7 +755,9 @@ export function recover(input: RecoverInput): RecoverReport {
         in: "path",
         required: true,
         schema: { type: "string" },
-        "x-lockstep-source": { sources: allSources, samples: (shape?.count ?? 0) + op.statics.length, confidence: shape || op.statics.length ? confidenceFor((shape?.count ?? 0) + op.statics.length) : "low", ...(shape ? {} : { note: "hole named by a source; no value was observed" }) } satisfies Provenance,
+        "x-lockstep-source": foldedHoles.get(op.path)?.hole === name
+          ? { sources: allSources, samples: shape?.count ?? 0, confidence: "low", note: `folded from literal paths: ${cap(foldedHoles.get(op.path)!.values, 8).join(", ")}` } satisfies Provenance
+          : { sources: allSources, samples: (shape?.count ?? 0) + op.statics.length, confidence: shape || op.statics.length ? confidenceFor((shape?.count ?? 0) + op.statics.length) : "low", ...(shape ? {} : { note: "hole named by a source; no value was observed" }) } satisfies Provenance,
       });
     }
     const queryNames = new Map<string, { draft?: QueryDraft; staticSources: Set<string> }>();
