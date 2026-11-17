@@ -3,9 +3,128 @@
   "kind": "lockstep.corpus-gate.table",
   "date": "2026-11-17",
   "corpus": {
-    "version": "2026-11-17",
-    "manifestSha256": "e92c5a76218359ad8f2f1d393186e871c4c868f61fd18c05697678cc64c40673",
-    "size": 100
+    "version": "2026-11-17.2",
+    "manifestSha256": "b29762073f73eac53c55e512f2a2fadeee707883a2e83838f6637c3203dc8223",
+    "size": 100,
+    "ids": [
+      "stripe",
+      "github",
+      "cloudflare",
+      "openai",
+      "square",
+      "plaid",
+      "adyen-checkout",
+      "paypal-orders",
+      "docker",
+      "twilio-api",
+      "slack-web",
+      "discord",
+      "deepgram",
+      "box",
+      "asana",
+      "pokeapi",
+      "open-meteo",
+      "resend",
+      "okta-management",
+      "sendgrid-mail",
+      "pagerduty",
+      "clerk-backend",
+      "workos",
+      "intercom",
+      "buttondown",
+      "klaviyo",
+      "kubernetes",
+      "harbor-registry",
+      "sentry",
+      "grafana",
+      "petstore-expanded",
+      "typesense",
+      "algolia-search",
+      "jsonplaceholder",
+      "gitlab",
+      "vercel",
+      "polar",
+      "elevenlabs",
+      "zendesk",
+      "jira-cloud",
+      "confluence-cloud",
+      "bitbucket-cloud",
+      "incident-io",
+      "notion",
+      "ramp",
+      "hetzner-cloud",
+      "assemblyai",
+      "auth0-management",
+      "replicate",
+      "posthog",
+      "beehiiv",
+      "attio",
+      "kit",
+      "customer-io-track",
+      "gitea",
+      "snyk",
+      "neon",
+      "noaa-weather",
+      "met-norway",
+      "digitalocean",
+      "petstore3",
+      "petstore-v2",
+      "httpbin",
+      "etsy",
+      "mailchimp",
+      "zoom",
+      "trello",
+      "vimeo",
+      "braze",
+      "postmark-server",
+      "launchdarkly",
+      "mastodon",
+      "apple-app-store-connect",
+      "youtube",
+      "google-drive",
+      "tvmaze",
+      "exchangerate-api",
+      "apis-guru",
+      "spotify",
+      "1password-connect",
+      "nasa-apod",
+      "xero-accounting",
+      "nytimes-article-search",
+      "giphy",
+      "amadeus",
+      "adobe-aem",
+      "brex",
+      "clever",
+      "wikimedia",
+      "instagram",
+      "vonage-sms",
+      "aws-dynamodb",
+      "azure-compute",
+      "gmail",
+      "google-calendar",
+      "ably",
+      "api-video",
+      "balldontlie",
+      "betfair",
+      "personio"
+    ],
+    "smoke": [
+      "square",
+      "paypal-orders",
+      "deepgram",
+      "box",
+      "resend",
+      "sendgrid-mail",
+      "pagerduty",
+      "harbor-registry",
+      "petstore-expanded",
+      "jsonplaceholder",
+      "braze",
+      "postmark-server",
+      "tvmaze",
+      "1password-connect",
+      "ably"
+    ]
   },
   "selection": {
     "mode": "full",
@@ -114,7 +233,8 @@
   },
   "subject": {
     "cli": "dist/src/cli.js",
-    "gitCommit": "fa44b9bca2c63e7f10526c87e8c125500e390f51"
+    "gitCommit": "fa44b9bca2c63e7f10526c87e8c125500e390f51",
+    "asserted": true
   },
   "runner": {
     "node": "v22.23.2",
@@ -125,8 +245,8 @@
     "checkLimit": 5,
     "timeoutScale": 2,
     "ci": false,
-    "startedAt": "2026-11-17T02:04:27.985Z",
-    "wallSeconds": 1275.1
+    "startedAt": "2026-11-17T02:51:45.690Z",
+    "wallSeconds": 697.5
   },
   "results": [
     {
@@ -139,11 +259,11 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 4.894
+          "seconds": 2.525
         },
         "generate": {
           "status": "fail",
-          "seconds": 22.986,
+          "seconds": 15.89,
           "class": "generate-crash-string-length",
           "detail": "Invalid string length"
         },
@@ -157,7 +277,7 @@
         },
         "check": {
           "status": "fail",
-          "seconds": 4.857,
+          "seconds": 2.412,
           "class": "check-refused-omissions",
           "detail": "not run; 273 declared operations were omitted: GET /v1/account - GET request body is not supported by generated transports; GET /v1/accounts - GET request body is not supported by generated transports; GET /v1/accounts/{"
         }
@@ -174,7 +294,7 @@
         "stage": "generate",
         "class": "generate-crash-string-length"
       },
-      "seconds": 32.743
+      "seconds": 21.146
     },
     {
       "id": "github",
@@ -186,23 +306,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.524
+          "seconds": 0.445
         },
         "generate": {
           "status": "pass",
-          "seconds": 14.41
+          "seconds": 8.579
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 5.245
+          "seconds": 2.348
         },
         "python": {
           "status": "pass",
-          "seconds": 5.642
+          "seconds": 3.802
         },
         "check": {
           "status": "fail",
-          "seconds": 0.682,
+          "seconds": 0.555,
           "class": "check-refused-omissions",
           "detail": "not run; 3 declared operations were omitted: POST /markdown/raw - request body content-type text/plain is not supported; GET /repos/{owner}/{repo}/contents/{path} - GET request body is not supported by generated transpor"
         }
@@ -222,7 +342,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 26.519
+      "seconds": 15.742
     },
     {
       "id": "cloudflare",
@@ -234,7 +354,7 @@
         },
         "parse": {
           "status": "fail",
-          "seconds": 0.751,
+          "seconds": 0.597,
           "class": "parse-auth",
           "detail": "POST /accounts/{account_id}/workers/assets/upload: security requirement references unknown scheme assets_jwt"
         },
@@ -260,7 +380,7 @@
         "stage": "parse",
         "class": "parse-auth"
       },
-      "seconds": 0.765
+      "seconds": 0.608
     },
     {
       "id": "openai",
@@ -272,23 +392,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 1.641
+          "seconds": 0.958
         },
         "generate": {
           "status": "pass",
-          "seconds": 6.638
+          "seconds": 4.706
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.683
+          "seconds": 0.998
         },
         "python": {
           "status": "pass",
-          "seconds": 1.633
+          "seconds": 0.996
         },
         "check": {
           "status": "fail",
-          "seconds": 1.456,
+          "seconds": 0.964,
           "class": "check-refused-omissions",
           "detail": "not run; 14 declared operations were omitted: POST /responses - operation is not addressable: it sends the same request as beta_createResponse, and no parameter distinguishes them; POST /responses - operation is not addr"
         }
@@ -306,7 +426,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 13.062
+      "seconds": 8.925
     },
     {
       "id": "square",
@@ -318,7 +438,7 @@
         },
         "parse": {
           "status": "fail",
-          "seconds": 0.323,
+          "seconds": 0.299,
           "class": "parse-auth",
           "detail": "POST /oauth2/revoke: security requirement oauth2 must list scopes as an array"
         },
@@ -344,7 +464,7 @@
         "stage": "parse",
         "class": "parse-auth"
       },
-      "seconds": 0.329
+      "seconds": 0.595
     },
     {
       "id": "plaid",
@@ -356,23 +476,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 1.411
+          "seconds": 0.662
         },
         "generate": {
           "status": "pass",
-          "seconds": 6.765
+          "seconds": 3.839
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.406
+          "seconds": 0.933
         },
         "python": {
           "status": "pass",
-          "seconds": 1.044
+          "seconds": 0.847
         },
         "check": {
           "status": "fail",
-          "seconds": 116.801,
+          "seconds": 78.502,
           "class": "check-claim-1",
           "detail": "180 findings; user-lifecycle / generated TypeScript / create user: generated TypeScript failed while HTTP succeeded: authentication required; provide auth for one declared security alternative"
         }
@@ -381,13 +501,14 @@
         "operations": 351,
         "resources": 160,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 180
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 127.435
+      "seconds": 85.105
     },
     {
       "id": "adyen-checkout",
@@ -399,23 +520,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.423
+          "seconds": 0.365
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.388
+          "seconds": 1.758
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.194
+          "seconds": 0.73
         },
         "python": {
           "status": "pass",
-          "seconds": 0.412
+          "seconds": 0.358
         },
         "check": {
           "status": "pass",
-          "seconds": 12.045
+          "seconds": 10.252
         }
       },
       "metrics": {
@@ -424,7 +545,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 16.472
+      "seconds": 13.749
     },
     {
       "id": "paypal-orders",
@@ -436,23 +557,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.374
+          "seconds": 0.323
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.943
+          "seconds": 1.708
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.858
+          "seconds": 0.879
         },
         "python": {
           "status": "pass",
-          "seconds": 0.235
+          "seconds": 0.215
         },
         "check": {
           "status": "pass",
-          "seconds": 6.133
+          "seconds": 6.076
         }
       },
       "metrics": {
@@ -461,7 +582,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 9.552
+      "seconds": 9.212
     },
     {
       "id": "docker",
@@ -473,25 +594,25 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.477
+          "seconds": 0.473
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.262
+          "seconds": 2.16
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.9
+          "seconds": 0.845
         },
         "python": {
           "status": "fail",
-          "seconds": 0.426,
+          "seconds": 0.261,
           "class": "python-PydanticUserError",
           "detail": "error PydanticUserError \"Config\" and \"model_config\" cannot be used together"
         },
         "check": {
           "status": "fail",
-          "seconds": 0.854,
+          "seconds": 0.452,
           "class": "check-refused-omissions",
           "detail": "not run; 2 declared operations were omitted: HEAD /containers/{id}/archive - method not supported; HEAD /_ping - method not supported"
         }
@@ -509,7 +630,7 @@
         "stage": "python",
         "class": "python-PydanticUserError"
       },
-      "seconds": 6.928
+      "seconds": 4.421
     },
     {
       "id": "twilio-api",
@@ -521,23 +642,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.395
+          "seconds": 0.264
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.359
+          "seconds": 2.114
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.846
+          "seconds": 0.783
         },
         "python": {
           "status": "pass",
-          "seconds": 1.307
+          "seconds": 0.455
         },
         "check": {
           "status": "fail",
-          "seconds": 20.709,
+          "seconds": 5.931,
           "class": "check-claim-1",
           "detail": "2 findings; action-api20100401address-UpdateAddress / generated Python / api20100401address.action: request body: variation at $: expected string, observed string"
         }
@@ -546,13 +667,14 @@
         "operations": 197,
         "resources": 76,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 2
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 27.637
+      "seconds": 9.814
     },
     {
       "id": "slack-web",
@@ -564,23 +686,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.427
+          "seconds": 0.277
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.765
+          "seconds": 2.013
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.199
+          "seconds": 0.95
         },
         "python": {
           "status": "pass",
-          "seconds": 0.469
+          "seconds": 0.337
         },
         "check": {
           "status": "pass",
-          "seconds": 16.164
+          "seconds": 11.185
         }
       },
       "metrics": {
@@ -589,7 +711,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 23.041
+      "seconds": 15.038
     },
     {
       "id": "discord",
@@ -601,23 +723,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.676
+          "seconds": 0.338
         },
         "generate": {
           "status": "pass",
-          "seconds": 5.02
+          "seconds": 2.675
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.035
+          "seconds": 0.961
         },
         "python": {
           "status": "pass",
-          "seconds": 1.791
+          "seconds": 0.896
         },
         "check": {
           "status": "pass",
-          "seconds": 24.226
+          "seconds": 20.623
         }
       },
       "metrics": {
@@ -626,7 +748,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 33.755
+      "seconds": 25.694
     },
     {
       "id": "deepgram",
@@ -638,23 +760,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.413
+          "seconds": 0.389
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.043
+          "seconds": 1.895
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.181
+          "seconds": 0.831
         },
         "python": {
           "status": "pass",
-          "seconds": 0.298
+          "seconds": 0.247
         },
         "check": {
           "status": "pass",
-          "seconds": 5.35
+          "seconds": 4.144
         }
       },
       "metrics": {
@@ -663,7 +785,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 9.293
+      "seconds": 7.513
     },
     {
       "id": "box",
@@ -675,23 +797,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.618
+          "seconds": 0.287
         },
         "generate": {
           "status": "pass",
-          "seconds": 6.831
+          "seconds": 2.587
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.096
+          "seconds": 0.858
         },
         "python": {
           "status": "pass",
-          "seconds": 2.257
+          "seconds": 0.686
         },
         "check": {
           "status": "fail",
-          "seconds": 0.746,
+          "seconds": 0.277,
           "class": "check-refused-omissions",
           "detail": "not run; 14 declared operations were omitted: OPTIONS /files/content - method not supported; PUT /files/upload_sessions/{upload_session_id} - request body content-type application/octet-stream is not supported; OPTIONS /"
         }
@@ -711,7 +833,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 12.559
+      "seconds": 4.967
     },
     {
       "id": "asana",
@@ -723,23 +845,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.892
+          "seconds": 0.496
         },
         "generate": {
           "status": "pass",
-          "seconds": 6.966
+          "seconds": 2.848
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.054
+          "seconds": 0.981
         },
         "python": {
           "status": "pass",
-          "seconds": 1.263
+          "seconds": 0.73
         },
         "check": {
           "status": "pass",
-          "seconds": 90.567
+          "seconds": 58.084
         }
       },
       "metrics": {
@@ -748,7 +870,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 101.754
+      "seconds": 63.603
     },
     {
       "id": "pokeapi",
@@ -760,23 +882,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.612
+          "seconds": 0.433
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.922
+          "seconds": 2.413
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.627
+          "seconds": 0.977
         },
         "python": {
           "status": "pass",
-          "seconds": 0.459
+          "seconds": 0.296
         },
         "check": {
           "status": "pass",
-          "seconds": 49.85
+          "seconds": 26.805
         }
       },
       "metrics": {
@@ -785,7 +907,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 56.483
+      "seconds": 31.158
     },
     {
       "id": "open-meteo",
@@ -797,23 +919,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.493
+          "seconds": 0.375
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.139
+          "seconds": 1.314
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.27
+          "seconds": 0.658
         },
         "python": {
           "status": "pass",
-          "seconds": 0.293
+          "seconds": 0.207
         },
         "check": {
           "status": "fail",
-          "seconds": 3.741,
+          "seconds": 2.566,
           "class": "check-claim-1",
           "detail": "0 runnable scenarios from 1 proposed; the SDK-vs-HTTP sample was not exercised"
         }
@@ -828,7 +950,7 @@
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 7.942
+      "seconds": 5.322
     },
     {
       "id": "resend",
@@ -840,23 +962,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.517
+          "seconds": 0.461
         },
         "generate": {
           "status": "pass",
-          "seconds": 5.077
+          "seconds": 2.538
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.78
+          "seconds": 0.965
         },
         "python": {
           "status": "pass",
-          "seconds": 0.535
+          "seconds": 0.418
         },
         "check": {
           "status": "pass",
-          "seconds": 62.201
+          "seconds": 33.198
         }
       },
       "metrics": {
@@ -865,7 +987,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 70.118
+      "seconds": 37.586
     },
     {
       "id": "okta-management",
@@ -877,23 +999,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.967
+          "seconds": 0.778
         },
         "generate": {
           "status": "pass",
-          "seconds": 7.102
+          "seconds": 5.102
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.032
+          "seconds": 1.138
         },
         "python": {
           "status": "pass",
-          "seconds": 2.215
+          "seconds": 1.294
         },
         "check": {
           "status": "fail",
-          "seconds": 1.45,
+          "seconds": 0.719,
           "class": "check-refused-omissions",
           "detail": "not run; 3 declared operations were omitted: POST /api/v1/apps/{appId}/credentials/csrs/{csrId}/lifecycle/publish - request body content-type application/x-x509-ca-cert is not supported; POST /api/v1/idps/{idpId}/credent"
         }
@@ -911,7 +1033,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 13.776
+      "seconds": 9.329
     },
     {
       "id": "sendgrid-mail",
@@ -923,23 +1045,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.386
+          "seconds": 0.327
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.466
+          "seconds": 1.152
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.792
+          "seconds": 0.637
         },
         "python": {
           "status": "pass",
-          "seconds": 0.2
+          "seconds": 0.167
         },
         "check": {
           "status": "pass",
-          "seconds": 8.043
+          "seconds": 3.556
         }
       },
       "metrics": {
@@ -948,7 +1070,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 10.896
+      "seconds": 5.846
     },
     {
       "id": "pagerduty",
@@ -960,23 +1082,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.379
+          "seconds": 0.312
         },
         "generate": {
           "status": "pass",
-          "seconds": 6.612
+          "seconds": 4.017
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.309
+          "seconds": 1.35
         },
         "python": {
           "status": "pass",
-          "seconds": 0.999
+          "seconds": 0.625
         },
         "check": {
           "status": "fail",
-          "seconds": 0.519,
+          "seconds": 0.282,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: GET /analytics/raw/incidents/{id}/responses - GET request body is not supported by generated transports"
         }
@@ -994,7 +1116,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 10.825
+      "seconds": 6.87
     },
     {
       "id": "clerk-backend",
@@ -1006,23 +1128,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.869
+          "seconds": 0.512
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.549
+          "seconds": 3.033
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.309
+          "seconds": 1.03
         },
         "python": {
           "status": "pass",
-          "seconds": 0.474
+          "seconds": 0.41
         },
         "check": {
           "status": "pass",
-          "seconds": 57.322
+          "seconds": 38.38
         }
       },
       "metrics": {
@@ -1031,7 +1153,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 63.531
+      "seconds": 43.624
     },
     {
       "id": "workos",
@@ -1043,23 +1165,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 1.32
+          "seconds": 0.486
         },
         "generate": {
           "status": "pass",
-          "seconds": 8.504
+          "seconds": 3.328
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.004
+          "seconds": 1.152
         },
         "python": {
           "status": "pass",
-          "seconds": 0.755
+          "seconds": 0.49
         },
         "check": {
           "status": "pass",
-          "seconds": 80.323
+          "seconds": 51.911
         }
       },
       "metrics": {
@@ -1068,7 +1190,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 92.915
+      "seconds": 57.661
     },
     {
       "id": "intercom",
@@ -1080,23 +1202,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.638
+          "seconds": 0.488
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.655
+          "seconds": 2.765
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.36
+          "seconds": 0.898
         },
         "python": {
           "status": "pass",
-          "seconds": 1.253
+          "seconds": 0.796
         },
         "check": {
           "status": "fail",
-          "seconds": 65.195,
+          "seconds": 32.123,
           "class": "check-claim-1",
           "detail": "6 findings; list-audiences-page-2 / generated TypeScript / list audiences page 1: pagination: expected 5 items [123,audience_2,audience_3,audience_4,audience_5], observed 2 [123,audience_2]"
         }
@@ -1105,13 +1227,14 @@
         "operations": 238,
         "resources": 42,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 6
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 72.109
+      "seconds": 37.346
     },
     {
       "id": "buttondown",
@@ -1123,23 +1246,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.436
+          "seconds": 0.33
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.876
+          "seconds": 2.766
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.138
+          "seconds": 1.125
         },
         "python": {
           "status": "pass",
-          "seconds": 0.628
+          "seconds": 0.569
         },
         "check": {
           "status": "pass",
-          "seconds": 77.041
+          "seconds": 56.504
         }
       },
       "metrics": {
@@ -1148,7 +1271,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 82.124
+      "seconds": 61.639
     },
     {
       "id": "klaviyo",
@@ -1160,23 +1283,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.598
+          "seconds": 0.412
         },
         "generate": {
           "status": "pass",
-          "seconds": 7.686
+          "seconds": 3.939
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.81
+          "seconds": 1.045
         },
         "python": {
           "status": "pass",
-          "seconds": 0.987
+          "seconds": 0.546
         },
         "check": {
           "status": "pass",
-          "seconds": 23.701
+          "seconds": 13.408
         }
       },
       "metrics": {
@@ -1185,7 +1308,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 35.794
+      "seconds": 19.567
     },
     {
       "id": "kubernetes",
@@ -1197,23 +1320,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.56
+          "seconds": 0.342
         },
         "generate": {
           "status": "pass",
-          "seconds": 14.207
+          "seconds": 8.229
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 3.07
+          "seconds": 1.812
         },
         "python": {
           "status": "pass",
-          "seconds": 6.803
+          "seconds": 4.656
         },
         "check": {
           "status": "fail",
-          "seconds": 0.525,
+          "seconds": 0.388,
           "class": "check-refused-omissions",
           "detail": "not run; 12 declared operations were omitted: HEAD /api/v1/namespaces/{namespace}/pods/{name}/proxy - method not supported; OPTIONS /api/v1/namespaces/{namespace}/pods/{name}/proxy - method not supported; HEAD /api/v1/na"
         }
@@ -1231,7 +1354,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 25.18
+      "seconds": 15.75
     },
     {
       "id": "harbor-registry",
@@ -1243,23 +1366,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.625
+          "seconds": 0.484
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.617
+          "seconds": 2.8
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.884
+          "seconds": 1.158
         },
         "python": {
           "status": "pass",
-          "seconds": 0.629
+          "seconds": 0.516
         },
         "check": {
           "status": "fail",
-          "seconds": 0.55,
+          "seconds": 0.472,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: HEAD /projects - method not supported"
         }
@@ -1277,7 +1400,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 8.312
+      "seconds": 5.434
     },
     {
       "id": "sentry",
@@ -1289,7 +1412,7 @@
         },
         "parse": {
           "status": "fail",
-          "seconds": 0.358,
+          "seconds": 0.299,
           "class": "parse-auth",
           "detail": "POST /projects/{organization_id_or_slug}/{project_id_or_slug}/user-feedback/: security scheme dsn is not supported (dsn)"
         },
@@ -1315,7 +1438,7 @@
         "stage": "parse",
         "class": "parse-auth"
       },
-      "seconds": 0.367
+      "seconds": 0.306
     },
     {
       "id": "grafana",
@@ -1327,23 +1450,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.519
+          "seconds": 0.387
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.451
+          "seconds": 3.044
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.545
+          "seconds": 1.075
         },
         "python": {
           "status": "pass",
-          "seconds": 0.565
+          "seconds": 0.47
         },
         "check": {
           "status": "pass",
-          "seconds": 24.524
+          "seconds": 17.568
         }
       },
       "metrics": {
@@ -1352,7 +1475,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 31.613
+      "seconds": 22.768
     },
     {
       "id": "petstore-expanded",
@@ -1364,23 +1487,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.41
+          "seconds": 0.307
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.991
+          "seconds": 1.205
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.043
+          "seconds": 0.633
         },
         "python": {
           "status": "pass",
-          "seconds": 0.231
+          "seconds": 0.162
         },
         "check": {
           "status": "fail",
-          "seconds": 0.388,
+          "seconds": 0.319,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: POST /pet/{petId}/uploadImage - request body content-type application/octet-stream is not supported"
         }
@@ -1398,7 +1521,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 4.072
+      "seconds": 2.631
     },
     {
       "id": "typesense",
@@ -1410,23 +1533,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.472
+          "seconds": 0.407
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.427
+          "seconds": 1.726
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.268
+          "seconds": 0.775
         },
         "python": {
           "status": "pass",
-          "seconds": 0.407
+          "seconds": 0.294
         },
         "check": {
           "status": "fail",
-          "seconds": 0.562,
+          "seconds": 0.407,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: POST /collections/{collectionName}/documents/import - request body content-type application/octet-stream is not supported"
         }
@@ -1444,7 +1567,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 5.153
+      "seconds": 3.922
     },
     {
       "id": "algolia-search",
@@ -1456,25 +1579,25 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.596
+          "seconds": 0.418
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.391
+          "seconds": 2.113
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.349
+          "seconds": 0.835
         },
         "python": {
           "status": "fail",
-          "seconds": 0.357,
+          "seconds": 0.242,
           "class": "python-RecursionError",
           "detail": "error RecursionError maximum recursion depth exceeded while calling a Python object"
         },
         "check": {
           "status": "fail",
-          "seconds": 10.424,
+          "seconds": 8.575,
           "class": "check-claim-1",
           "detail": "20 findings; list-indexes-page-2 / generated TypeScript / list indexes page 1: generated TypeScript failed while HTTP succeeded: authentication required; provide auth for one declared security alternative"
         }
@@ -1483,13 +1606,14 @@
         "operations": 78,
         "resources": 42,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 20
       },
       "failure": {
         "stage": "python",
         "class": "python-RecursionError"
       },
-      "seconds": 16.127
+      "seconds": 12.439
     },
     {
       "id": "jsonplaceholder",
@@ -1501,23 +1625,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.364
+          "seconds": 0.334
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.291
+          "seconds": 1.141
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.733
+          "seconds": 0.631
         },
         "python": {
           "status": "pass",
-          "seconds": 0.185
+          "seconds": 0.186
         },
         "check": {
           "status": "pass",
-          "seconds": 3.894
+          "seconds": 3.235
         }
       },
       "metrics": {
@@ -1526,7 +1650,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 6.476
+      "seconds": 5.532
     },
     {
       "id": "gitlab",
@@ -1538,25 +1662,25 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 1.861
+          "seconds": 0.93
         },
         "generate": {
           "status": "pass",
-          "seconds": 20.642
+          "seconds": 11.67
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 5.013
+          "seconds": 3.002
         },
         "python": {
           "status": "fail",
-          "seconds": 2.964,
+          "seconds": 1.644,
           "class": "python-NameError",
           "detail": "error NameError name 'Upload' is not defined"
         },
         "check": {
           "status": "fail",
-          "seconds": 1.468,
+          "seconds": 1.005,
           "class": "check-refused-omissions",
           "detail": "not run; 3 declared operations were omitted: HEAD /api/v4/projects/{id}/repository/files/{file_path}/blame - HEAD request body is not supported by generated transports; HEAD /api/v4/projects/{id}/repository/files/{file_p"
         }
@@ -1575,11 +1699,11 @@
         "stage": "python",
         "class": "python-NameError"
       },
-      "seconds": 31.964
+      "seconds": 18.807
     },
     {
       "id": "vercel",
-      "sha256": "d834d176d9c6826c1c82138ce46b64e5df3ef9b838dd772fb94e470bcb51b488",
+      "sha256": "1eac0c59d3ffcf5e56c0a8186cc107c162cdc19e357c01f85c35f484587de56c",
       "band": "huge",
       "stages": {
         "input": {
@@ -1587,34 +1711,34 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.416
+          "seconds": 0.34
         },
         "generate": {
           "status": "pass",
-          "seconds": 12.154
+          "seconds": 7.833
         },
         "typecheck": {
           "status": "fail",
-          "seconds": 8.315,
+          "seconds": 2.907,
           "class": "typecheck-errors",
-          "detail": "3 errors; first: sdk.ts(170148,33): error TS2339: Property 'pagination' does not exist on type '{ accountId: string; alias: { configuredBy?: \"http\" | \"A\" | \"CNAME\" | \"dns-01\" | null | undefined; configuredChangedAt?: num"
+          "detail": "3 errors; first: sdk.ts(163315,33): error TS2339: Property 'pagination' does not exist on type '{ accountId: string; alias: { configuredBy?: \"http\" | \"A\" | \"CNAME\" | \"dns-01\" | null | undefined; configuredChangedAt?: num"
         },
         "python": {
           "status": "fail",
-          "seconds": 2.354,
+          "seconds": 0.605,
           "class": "python-RecursionError",
           "detail": "error RecursionError maximum recursion depth exceeded in __instancecheck__"
         },
         "check": {
           "status": "fail",
-          "seconds": 0.965,
+          "seconds": 0.297,
           "class": "check-refused-omissions",
           "detail": "not run; 7 declared operations were omitted: HEAD /v8/artifacts/{hash} - method not supported; PUT /v8/artifacts/{hash} - request body content-type application/octet-stream is not supported; HEAD /v1/installations/{integ"
         }
       },
       "metrics": {
-        "operations": 480,
-        "resources": 49,
+        "operations": 458,
+        "resources": 47,
         "omitted": 7,
         "omittedByClass": {
           "method": 4,
@@ -1630,7 +1754,7 @@
         "stage": "typecheck",
         "class": "typecheck-errors"
       },
-      "seconds": 24.218
+      "seconds": 11.99
     },
     {
       "id": "polar",
@@ -1642,23 +1766,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.61
+          "seconds": 0.38
         },
         "generate": {
           "status": "pass",
-          "seconds": 6.773
+          "seconds": 3.084
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.756
+          "seconds": 1.039
         },
         "python": {
           "status": "pass",
-          "seconds": 1.322
+          "seconds": 0.848
         },
         "check": {
           "status": "fail",
-          "seconds": 0.617,
+          "seconds": 0.371,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: POST /v1/oauth2/token - form body is not a named-field object; nothing to bracket-encode against"
         }
@@ -1676,11 +1800,11 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 11.088
+      "seconds": 5.727
     },
     {
       "id": "elevenlabs",
-      "sha256": "462f469dc669388d2eac23f42cbcfc5ed0c1e8d6334f849b410646f3ae1df65b",
+      "sha256": "bcda2b74cf627d3fcbb5f4235bef17845fc823cb5e18a1aaa21362a7cc1702b7",
       "band": "large",
       "stages": {
         "input": {
@@ -1688,36 +1812,36 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.539
+          "seconds": 0.405
         },
         "generate": {
           "status": "pass",
-          "seconds": 6.721
+          "seconds": 4.093
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.105
+          "seconds": 1.273
         },
         "python": {
           "status": "pass",
-          "seconds": 1.817
+          "seconds": 1.148
         },
         "check": {
           "status": "pass",
-          "seconds": 121.08
+          "seconds": 58.707
         }
       },
       "metrics": {
-        "operations": 547,
-        "resources": 52,
+        "operations": 406,
+        "resources": 45,
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 132.27
+      "seconds": 65.63
     },
     {
       "id": "zendesk",
-      "sha256": "47fc20e54aac923a514036e0a15677377e37960dad8b1c35633fc83399596bd9",
+      "sha256": "3a477ea89b274f4d3731f1c7ff93dc93d4520de871ac759b06d3297798fd685d",
       "band": "large",
       "stages": {
         "input": {
@@ -1725,49 +1849,50 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 1.157
+          "seconds": 0.52
         },
         "generate": {
           "status": "pass",
-          "seconds": 8.544
+          "seconds": 4.217
         },
         "typecheck": {
           "status": "fail",
-          "seconds": 1.965,
+          "seconds": 1.172,
           "class": "typecheck-errors",
-          "detail": "47 errors; first: cli.ts(4459,44): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number | \"incoming\" | \"my\" | \"my_groups\"'."
+          "detail": "44 errors; first: cli.ts(4306,44): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number | \"incoming\" | \"my\" | \"my_groups\"'."
         },
         "python": {
           "status": "fail",
-          "seconds": 0.841,
+          "seconds": 0.48,
           "class": "python-NameError",
           "detail": "error NameError name 'Upload' is not defined"
         },
         "check": {
           "status": "fail",
-          "seconds": 99.998,
+          "seconds": 39.052,
           "class": "check-claim-1",
-          "detail": "86 findings; list-organizations-page-2 / generated TypeScript / list organizations page 1: pagination: duplicate ids 1, 2"
+          "detail": "77 findings; list-organizations-page-2 / generated TypeScript / list organizations page 1: pagination: duplicate ids 1, 2"
         }
       },
       "metrics": {
-        "operations": 675,
-        "resources": 92,
+        "operations": 652,
+        "resources": 90,
         "omitted": 0,
-        "typeErrors": 47,
+        "typeErrors": 44,
         "typeErrorCodes": {
-          "TS2345": 47
-        }
+          "TS2345": 44
+        },
+        "checkFindings": 77
       },
       "failure": {
         "stage": "typecheck",
         "class": "typecheck-errors"
       },
-      "seconds": 112.513
+      "seconds": 45.445
     },
     {
       "id": "jira-cloud",
-      "sha256": "cc48730aac00f7d8c6cef390592623d8acabd356ccfc56fb9bc70519757fe7f4",
+      "sha256": "ae048ce3f43809abb18e96523e22c8adb67b6f720bfc4bf4c59594822c3cb325",
       "band": "large",
       "stages": {
         "input": {
@@ -1775,23 +1900,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.451
+          "seconds": 0.304
         },
         "generate": {
           "status": "pass",
-          "seconds": 7.241
+          "seconds": 3.999
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.756
+          "seconds": 1.294
         },
         "python": {
           "status": "pass",
-          "seconds": 1.978
+          "seconds": 1.216
         },
         "check": {
           "status": "fail",
-          "seconds": 0.533,
+          "seconds": 0.32,
           "class": "check-refused-omissions",
           "detail": "not run; 4 declared operations were omitted: POST /rest/api/3/issue/{issueIdOrKey}/attachments - multipart body is not a named-field object; nothing to bracket-encode against; POST /rest/api/3/issuetype/{id}/avatar2 - re"
         }
@@ -1810,11 +1935,11 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 12.968
+      "seconds": 7.138
     },
     {
       "id": "confluence-cloud",
-      "sha256": "f80279e4beace901a20174044ff3dc1cf047ea9486c3dd6eff57e33e4161bf12",
+      "sha256": "ee209c2d2329905320f7706e649458f0db3e9e7fd81d18741fc1533ebfd54d3e",
       "band": "medium",
       "stages": {
         "input": {
@@ -1822,30 +1947,30 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.396
+          "seconds": 0.36
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.474
+          "seconds": 2.769
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.85
+          "seconds": 1.055
         },
         "python": {
           "status": "pass",
-          "seconds": 1.384
+          "seconds": 1.533
         },
         "check": {
           "status": "fail",
-          "seconds": 0.528,
+          "seconds": 0.36,
           "class": "check-refused-omissions",
-          "detail": "not run; 1 declared operation was omitted: POST /wiki/rest/atlassian-connect/1/app/module/dynamic - request body content-type */* is not supported"
+          "detail": "not run; 1 declared operation was omitted: POST /atlassian-connect/1/app/module/dynamic - request body content-type */* is not supported"
         }
       },
       "metrics": {
-        "operations": 129,
-        "resources": 28,
+        "operations": 174,
+        "resources": 32,
         "omitted": 1,
         "omittedByClass": {
           "other": 1
@@ -1856,11 +1981,11 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 8.642
+      "seconds": 6.082
     },
     {
       "id": "bitbucket-cloud",
-      "sha256": "909189da705c474bebf03a3ee6ad98668c51abcbd0d45b387c67c31d03068705",
+      "sha256": "91d417f0311c5bc90101d7c7b6eccae4ce69fbb913d046aff779ae8c529bb959",
       "band": "large",
       "stages": {
         "input": {
@@ -1868,36 +1993,36 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.369
+          "seconds": 0.33
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.495
+          "seconds": 3.088
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.181
+          "seconds": 1.025
         },
         "python": {
           "status": "pass",
-          "seconds": 1.034
+          "seconds": 0.755
         },
         "check": {
           "status": "pass",
-          "seconds": 13.066
+          "seconds": 12.64
         }
       },
       "metrics": {
-        "operations": 300,
-        "resources": 23,
+        "operations": 318,
+        "resources": 22,
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 19.151
+      "seconds": 17.842
     },
     {
       "id": "incident-io",
-      "sha256": "5232a969ffd0cde0d11067326225d7e2e46d46a107550c68da747062108a8c1e",
+      "sha256": "03139b5729d4a9ddbe99a92ec1968747a44b58bcf1c15893ffca6985ee90b4fd",
       "band": "huge",
       "stages": {
         "input": {
@@ -1905,36 +2030,36 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.741
+          "seconds": 0.325
         },
         "generate": {
           "status": "pass",
-          "seconds": 5.552
+          "seconds": 2.82
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.624
+          "seconds": 0.814
         },
         "python": {
           "status": "pass",
-          "seconds": 1.151
+          "seconds": 0.563
         },
         "check": {
           "status": "pass",
-          "seconds": 166.519
+          "seconds": 64.189
         }
       },
       "metrics": {
-        "operations": 341,
-        "resources": 68,
+        "operations": 304,
+        "resources": 59,
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 175.6
+      "seconds": 68.718
     },
     {
       "id": "notion",
-      "sha256": "8cb3b631e64c065909cf02482d1bb335f284840093af2cb7da36df50387a37eb",
+      "sha256": "c3aed1353a338a54af1a3472ed1ecb274be3227b6cfd92b999d1b9004c5384b9",
       "band": "large",
       "stages": {
         "input": {
@@ -1942,70 +2067,69 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.532
+          "seconds": 0.327
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.964
+          "seconds": 2.078
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.781
+          "seconds": 0.814
         },
         "python": {
           "status": "pass",
-          "seconds": 0.49
+          "seconds": 0.311
         },
         "check": {
           "status": "pass",
-          "seconds": 24.266
+          "seconds": 9.084
         }
       },
       "metrics": {
-        "operations": 66,
+        "operations": 64,
         "resources": 16,
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 31.054
+      "seconds": 12.621
     },
     {
       "id": "ramp",
-      "sha256": "29df151470daf1929e611d51b279c6becd567b90027d4cedbd7930db5582333a",
-      "band": "large",
+      "sha256": "9c07454e0e831cfbd94821dc11af7b7ea788161598f4c326ec1c81b55d64356b",
+      "band": "medium",
       "stages": {
         "input": {
           "status": "pass"
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.657
+          "seconds": 0.351
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.865
+          "seconds": 1.814
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.475
+          "seconds": 0.888
         },
         "python": {
           "status": "pass",
-          "seconds": 1.268
+          "seconds": 0.36
         },
         "check": {
           "status": "fail",
-          "seconds": 0.621,
+          "seconds": 0.36,
           "class": "check-refused-omissions",
-          "detail": "not run; 2 declared operations were omitted: POST /developer/v1/applications - success response range 2XX is not supported; exact success status required; GET /developer/v1/receipt-integrations/opt-out - GET request body"
+          "detail": "not run; 1 declared operation was omitted: GET /developer/v1/receipt-integrations/opt-out - GET request body is not supported by generated transports"
         }
       },
       "metrics": {
-        "operations": 276,
-        "resources": 45,
-        "omitted": 2,
+        "operations": 93,
+        "resources": 22,
+        "omitted": 1,
         "omittedByClass": {
-          "response": 1,
           "get-body": 1
         },
         "typeErrors": 0
@@ -2014,11 +2138,11 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 8.896
+      "seconds": 3.778
     },
     {
       "id": "hetzner-cloud",
-      "sha256": "3f90e2a03d37da90cde0b14744419bde101bb20829d0d870c0c3b95c5b3d1225",
+      "sha256": "772d662e1336ea01925ba30381f47d5c0e23265767dcf9399983aba3dada082a",
       "band": "large",
       "stages": {
         "input": {
@@ -2026,23 +2150,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.469
+          "seconds": 0.243
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.79
+          "seconds": 2.224
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.478
+          "seconds": 0.789
         },
         "python": {
           "status": "pass",
-          "seconds": 0.625
+          "seconds": 0.411
         },
         "check": {
           "status": "fail",
-          "seconds": 73.611,
+          "seconds": 43.734,
           "class": "check-claim-1",
           "detail": "81 findings; list-certificate-actions-page-2 / generated TypeScript / list certificate-actions page 1: pagination: expected 5 items [1,2,3,4,5], observed 2 [1,2]"
         }
@@ -2051,17 +2175,18 @@
         "operations": 190,
         "resources": 31,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 81
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 80.981
+      "seconds": 47.407
     },
     {
       "id": "assemblyai",
-      "sha256": "874d4c159d3adf6be986438d01502246300297a346fc7a7630753ff1e9ac38f3",
+      "sha256": "428dc25a26a16acb9148af3a6d84ccc1acdfadbbe216faa7fe3c354367a20284",
       "band": "medium",
       "stages": {
         "input": {
@@ -2069,23 +2194,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.446
+          "seconds": 0.271
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.777
+          "seconds": 1.196
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.743
+          "seconds": 0.643
         },
         "python": {
           "status": "pass",
-          "seconds": 0.271
+          "seconds": 0.21
         },
         "check": {
           "status": "fail",
-          "seconds": 0.375,
+          "seconds": 0.338,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: POST /v2/upload - request body content-type application/octet-stream is not supported"
         }
@@ -2103,11 +2228,11 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 3.623
+      "seconds": 2.663
     },
     {
       "id": "auth0-management",
-      "sha256": "4def3f17aa2f1af9da7f639ce0af8b34484139c5cf383a0d83da05776b86980e",
+      "sha256": "150543227862ae4c1a7682d92d667e410eb5e30c5f1cf3d9bf977ccdc5f1e936",
       "band": "huge",
       "stages": {
         "input": {
@@ -2115,23 +2240,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.573
+          "seconds": 0.381
         },
         "generate": {
           "status": "pass",
-          "seconds": 8.534
+          "seconds": 4.184
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.316
+          "seconds": 1.09
         },
         "python": {
           "status": "pass",
-          "seconds": 1.663
+          "seconds": 0.973
         },
         "check": {
           "status": "pass",
-          "seconds": 120.917
+          "seconds": 64.226
         }
       },
       "metrics": {
@@ -2140,7 +2265,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 134.013
+      "seconds": 70.86
     },
     {
       "id": "replicate",
@@ -2152,23 +2277,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.413
+          "seconds": 0.325
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.745
+          "seconds": 1.533
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.922
+          "seconds": 0.679
         },
         "python": {
           "status": "pass",
-          "seconds": 0.291
+          "seconds": 0.236
         },
         "check": {
           "status": "fail",
-          "seconds": 0.389,
+          "seconds": 0.345,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: QUERY /models - request body content-type text/plain is not supported"
         }
@@ -2186,53 +2311,44 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 3.772
+      "seconds": 3.125
     },
     {
       "id": "posthog",
-      "sha256": "9c9a583c5f5f3b9286910e39935c59694e52b72bf36517d26558669371873b69",
-      "band": "huge",
+      "sha256": "22645aa25629ad32e55ede158cd8f6f53c8083210dae1179f50686e7fa2ed494",
+      "band": "large",
       "stages": {
         "input": {
           "status": "pass"
         },
         "parse": {
           "status": "pass",
-          "seconds": 5.96
+          "seconds": 0.69
         },
         "generate": {
           "status": "pass",
-          "seconds": 60.29
+          "seconds": 6.163
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 18.658
+          "seconds": 1.371
         },
         "python": {
           "status": "pass",
-          "seconds": 10.789
+          "seconds": 1.5
         },
         "check": {
-          "status": "fail",
-          "seconds": 3.762,
-          "class": "check-refused-omissions",
-          "detail": "not run; 1 declared operation was omitted: POST /api/projects/{project_id}/tasks/{task_id}/runs/{id}/task_session_sync/ - request body content-type application/octet-stream is not supported"
+          "status": "pass",
+          "seconds": 34.868
         }
       },
       "metrics": {
-        "operations": 2745,
-        "resources": 205,
-        "omitted": 1,
-        "omittedByClass": {
-          "media-type": 1
-        },
+        "operations": 815,
+        "resources": 54,
+        "omitted": 0,
         "typeErrors": 0
       },
-      "failure": {
-        "stage": "check",
-        "class": "check-refused-omissions"
-      },
-      "seconds": 99.474
+      "seconds": 44.598
     },
     {
       "id": "beehiiv",
@@ -2244,23 +2360,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.767
+          "seconds": 0.515
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.027
+          "seconds": 3.455
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.278
+          "seconds": 1.153
         },
         "python": {
           "status": "pass",
-          "seconds": 0.546
+          "seconds": 0.496
         },
         "check": {
           "status": "fail",
-          "seconds": 24.584,
+          "seconds": 20.213,
           "class": "check-claim-1",
           "detail": "3 findings; list-publications-page-2 / generated TypeScript / list publications page 1: pagination: expected 5 items [publication_1,publication_2,publication_3,publication_4,publication_5], observed 2 [publication_1,publ"
         }
@@ -2269,17 +2385,18 @@
         "operations": 150,
         "resources": 39,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 3
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 31.211
+      "seconds": 25.84
     },
     {
       "id": "attio",
-      "sha256": "b886b37f492abfa5d9c070e7c8017d77e9c27292ff56cdeba8ef28c96958e756",
+      "sha256": "98e736fd71dc5b21073a247291802ffbe4dfb655255a5b163419fc917f037a27",
       "band": "large",
       "stages": {
         "input": {
@@ -2287,36 +2404,36 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.338
+          "seconds": 0.317
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.84
+          "seconds": 2.159
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.196
+          "seconds": 0.962
         },
         "python": {
           "status": "pass",
-          "seconds": 0.381
+          "seconds": 0.332
         },
         "check": {
           "status": "pass",
-          "seconds": 23.244
+          "seconds": 19.633
         }
       },
       "metrics": {
-        "operations": 108,
-        "resources": 23,
+        "operations": 97,
+        "resources": 21,
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 28.007
+      "seconds": 23.41
     },
     {
       "id": "kit",
-      "sha256": "1ed3e2127ad1d4b485feb18c0a49e0036c7879e152e3555fe2674f2ec8379474",
+      "sha256": "f5265e462a1f7ea246dfcf9d41e25693418dfecf8c32a9c47b128ad9d21f21bf",
       "band": "medium",
       "stages": {
         "input": {
@@ -2324,32 +2441,32 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.42
+          "seconds": 0.32
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.431
+          "seconds": 1.977
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.63
+          "seconds": 0.923
         },
         "python": {
           "status": "pass",
-          "seconds": 0.466
+          "seconds": 0.337
         },
         "check": {
           "status": "pass",
-          "seconds": 43.365
+          "seconds": 23.261
         }
       },
       "metrics": {
-        "operations": 87,
-        "resources": 16,
+        "operations": 73,
+        "resources": 14,
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 48.327
+      "seconds": 26.828
     },
     {
       "id": "customer-io-track",
@@ -2361,23 +2478,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.373
+          "seconds": 0.263
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.079
+          "seconds": 1.205
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.859
+          "seconds": 0.498
         },
         "python": {
           "status": "pass",
-          "seconds": 0.247
+          "seconds": 0.137
         },
         "check": {
           "status": "pass",
-          "seconds": 11.799
+          "seconds": 4.416
         }
       },
       "metrics": {
@@ -2386,11 +2503,11 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 15.369
+      "seconds": 6.523
     },
     {
       "id": "gitea",
-      "sha256": "18e17dd29621ce918bb8746366e02783298d3dfd84ceab3f8b24d78f3c8d6a9b",
+      "sha256": "9ee8da6ab1cddd9c2b33a391c0928100e01df020b8cb9887a019d39f971043a1",
       "band": "medium",
       "stages": {
         "input": {
@@ -2398,23 +2515,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.38
+          "seconds": 0.327
         },
         "generate": {
           "status": "pass",
-          "seconds": 5.142
+          "seconds": 4.811
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.682
+          "seconds": 1.539
         },
         "python": {
           "status": "pass",
-          "seconds": 0.68
+          "seconds": 0.637
         },
         "check": {
           "status": "pass",
-          "seconds": 23.455
+          "seconds": 20.475
         }
       },
       "metrics": {
@@ -2423,7 +2540,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 31.346
+      "seconds": 27.795
     },
     {
       "id": "snyk",
@@ -2435,7 +2552,7 @@
         },
         "parse": {
           "status": "fail",
-          "seconds": 0.451,
+          "seconds": 0.276,
           "class": "parse-auth",
           "detail": "POST /groups/{group_id}/export: security requirement references unknown scheme TokenAuth"
         },
@@ -2461,11 +2578,11 @@
         "stage": "parse",
         "class": "parse-auth"
       },
-      "seconds": 0.453
+      "seconds": 0.277
     },
     {
       "id": "neon",
-      "sha256": "64a2beee00eb38d9fddc61c5ce38552f08ec6655741393924574cebefc322827",
+      "sha256": "001349a4d8a78e6d0a57f654e06012d004f7d8361f48bd2c5fca13dd25fad928",
       "band": "medium",
       "stages": {
         "input": {
@@ -2473,32 +2590,32 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.418
+          "seconds": 0.347
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.957
+          "seconds": 1.821
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.683
+          "seconds": 0.837
         },
         "python": {
           "status": "pass",
-          "seconds": 0.598
+          "seconds": 0.293
         },
         "check": {
           "status": "pass",
-          "seconds": 15.365
+          "seconds": 6.52
         }
       },
       "metrics": {
-        "operations": 194,
-        "resources": 20,
+        "operations": 82,
+        "resources": 10,
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 22.031
+      "seconds": 9.824
     },
     {
       "id": "noaa-weather",
@@ -2510,25 +2627,25 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.53
+          "seconds": 0.369
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.765
+          "seconds": 1.686
         },
         "typecheck": {
           "status": "fail",
-          "seconds": 1.131,
+          "seconds": 0.816,
           "class": "typecheck-errors",
           "detail": "9 errors; first: cli.ts(156,54): error TS2345: Argument of type 'string' is not assignable to parameter of type '\"AL\" | \"AK\" | \"AS\" | \"AR\" | \"AZ\" | \"CA\" | \"CO\" | \"CT\" | \"DE\" | \"DC\" | \"FL\" | \"GA\" | \"GU\" | \"HI\" | \"ID\" | \"I"
         },
         "python": {
           "status": "pass",
-          "seconds": 0.269
+          "seconds": 0.231
         },
         "check": {
           "status": "fail",
-          "seconds": 25.987,
+          "seconds": 8.472,
           "class": "check-claim-2",
           "detail": "generated TypeScript does not typecheck: cli.ts:156 TS2345: Argument of type 'string' is not assignable to parameter of type '\"AL\" | \"AK\" | \"AS\" | \"AR\" | \"AZ\" | \"CA\" | \"CO\" | \"CT\" | \"DE\" | \"DC\" | \"FL\" | \"GA\" | \"GU\" | \"HI"
         }
@@ -2546,7 +2663,7 @@
         "stage": "typecheck",
         "class": "typecheck-errors"
       },
-      "seconds": 30.692
+      "seconds": 11.58
     },
     {
       "id": "met-norway",
@@ -2558,23 +2675,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.377
+          "seconds": 0.299
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.908
+          "seconds": 1.176
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.989
+          "seconds": 0.633
         },
         "python": {
           "status": "pass",
-          "seconds": 0.256
+          "seconds": 0.17
         },
         "check": {
           "status": "fail",
-          "seconds": 4.781,
+          "seconds": 3.136,
           "class": "check-claim-2",
           "detail": "compact getFormat threw 404 not_found"
         }
@@ -2589,11 +2706,11 @@
         "stage": "check",
         "class": "check-claim-2"
       },
-      "seconds": 8.317
+      "seconds": 5.419
     },
     {
       "id": "digitalocean",
-      "sha256": "8e4d02ca62ac84262b140ba7e296e0700021d687bbfbe1d7e2df9ec58ba106c9",
+      "sha256": "6083fa553b394e4a25382251f0ed6f36e113364b267894b8e28ab43a40186c87",
       "band": "large",
       "stages": {
         "input": {
@@ -2601,46 +2718,43 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 1.448
+          "seconds": 0.563
         },
         "generate": {
           "status": "pass",
-          "seconds": 11.637
+          "seconds": 3.576
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.323
+          "seconds": 0.941
         },
         "python": {
           "status": "pass",
-          "seconds": 1.636
+          "seconds": 0.625
         },
         "check": {
           "status": "fail",
-          "seconds": 1.07,
-          "class": "check-refused-omissions",
-          "detail": "not run; 5 declared operations were omitted: POST /v2/agents/sessions/policy/validate - request body content-type application/x-yaml is not supported; POST /v2/agents/sessions/{session_id}/workspace/upload - request body"
+          "seconds": 62.063,
+          "class": "check-claim-1",
+          "detail": "3 findings; list-gradientai-platform-page-2 / generated TypeScript / list gradientai-platform page 1: pagination: expected 5 items [name_1,name_2,name_3,name_4,name_5], observed 2 [name_1,name_2]"
         }
       },
       "metrics": {
-        "operations": 910,
-        "resources": 64,
-        "omitted": 5,
-        "omittedByClass": {
-          "other": 1,
-          "media-type": 4
-        },
-        "typeErrors": 0
+        "operations": 543,
+        "resources": 48,
+        "omitted": 0,
+        "typeErrors": 0,
+        "checkFindings": 3
       },
       "failure": {
         "stage": "check",
-        "class": "check-refused-omissions"
+        "class": "check-claim-1"
       },
-      "seconds": 18.126
+      "seconds": 67.771
     },
     {
       "id": "petstore3",
-      "sha256": "00441c05add60f28da55eb4563d3fb6bbda364ba8eb7b381e2e2c98613005c82",
+      "sha256": "74f0aabdcfb94cbbff16c78ca6da1a59d579a2e54f61b52876149dd87137fd6f",
       "band": "small",
       "stages": {
         "input": {
@@ -2648,23 +2762,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.485
+          "seconds": 0.305
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.696
+          "seconds": 1.197
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.755
+          "seconds": 0.613
         },
         "python": {
           "status": "pass",
-          "seconds": 0.224
+          "seconds": 0.182
         },
         "check": {
           "status": "fail",
-          "seconds": 0.409,
+          "seconds": 0.325,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: POST /pet/{petId}/uploadImage - request body content-type application/octet-stream is not supported"
         }
@@ -2682,7 +2796,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 3.577
+      "seconds": 2.628
     },
     {
       "id": "petstore-v2",
@@ -2694,23 +2808,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.462
+          "seconds": 0.309
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.628
+          "seconds": 1.241
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.93
+          "seconds": 0.622
         },
         "python": {
           "status": "pass",
-          "seconds": 0.227
+          "seconds": 0.177
         },
         "check": {
           "status": "fail",
-          "seconds": 4.023,
+          "seconds": 3.222,
           "class": "check-claim-4",
           "detail": "ts: example does not typecheck: example.ts:7 TS2322: Type 'string' is not assignable to type 'unknown[]'."
         }
@@ -2725,7 +2839,7 @@
         "stage": "check",
         "class": "check-claim-4"
       },
-      "seconds": 7.291
+      "seconds": 5.576
     },
     {
       "id": "httpbin",
@@ -2737,23 +2851,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.372
+          "seconds": 0.343
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.629
+          "seconds": 1.706
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.294
+          "seconds": 0.755
         },
         "python": {
           "status": "pass",
-          "seconds": 0.215
+          "seconds": 0.179
         },
         "check": {
           "status": "pass",
-          "seconds": 9.409
+          "seconds": 5.66
         }
       },
       "metrics": {
@@ -2762,11 +2876,11 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 13.931
+      "seconds": 8.65
     },
     {
       "id": "etsy",
-      "sha256": "d9560cf25d1169ee9900a551ffaa4a7ca7b24a621e53a3fc3e5a70064af6c5ae",
+      "sha256": "7938b51f52b611503d4b987cb54462f4c19ffc8fc1e4bb62905fce9f37ace262",
       "band": "medium",
       "stages": {
         "input": {
@@ -2774,42 +2888,43 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.362
+          "seconds": 0.337
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.487
+          "seconds": 2.519
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.06
+          "seconds": 1.006
         },
         "python": {
           "status": "pass",
-          "seconds": 0.594
+          "seconds": 0.575
         },
         "check": {
           "status": "fail",
-          "seconds": 12.872,
+          "seconds": 12.089,
           "class": "check-claim-1",
           "detail": "9 findings; missing-user / generated TypeScript / missing user: status: expected 404, observed 0"
         }
       },
       "metrics": {
-        "operations": 107,
+        "operations": 105,
         "resources": 28,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 9
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 17.384
+      "seconds": 16.535
     },
     {
       "id": "mailchimp",
-      "sha256": "cc58508835a75caf23109689cd6cb0a7b2058f7f78f27d799120bfa15632f2fe",
+      "sha256": "d17047dbecc84eafcb88f62a2709052cf2da8bee8ff331958b7e293a2e801631",
       "band": "small",
       "stages": {
         "input": {
@@ -2817,23 +2932,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.414
+          "seconds": 0.349
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.281
+          "seconds": 1.133
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.713
+          "seconds": 0.588
         },
         "python": {
           "status": "pass",
-          "seconds": 0.185
+          "seconds": 0.152
         },
         "check": {
           "status": "pass",
-          "seconds": 1.408
+          "seconds": 1.126
         }
       },
       "metrics": {
@@ -2842,7 +2957,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 4.006
+      "seconds": 3.353
     },
     {
       "id": "zoom",
@@ -2854,23 +2969,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 1.074
+          "seconds": 0.618
         },
         "generate": {
           "status": "pass",
-          "seconds": 7.829
+          "seconds": 3.341
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.84
+          "seconds": 1.04
         },
         "python": {
           "status": "pass",
-          "seconds": 1.42
+          "seconds": 0.621
         },
         "check": {
           "status": "pass",
-          "seconds": 18.66
+          "seconds": 9.342
         }
       },
       "metrics": {
@@ -2879,7 +2994,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 31.833
+      "seconds": 15.287
     },
     {
       "id": "trello",
@@ -2891,23 +3006,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.571
+          "seconds": 0.428
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.32
+          "seconds": 2.899
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.661
+          "seconds": 1.062
         },
         "python": {
           "status": "pass",
-          "seconds": 0.462
+          "seconds": 0.399
         },
         "check": {
           "status": "fail",
-          "seconds": 6.89,
+          "seconds": 5.211,
           "class": "check-claim-1",
           "detail": "0 runnable scenarios from 5 proposed; the SDK-vs-HTTP sample was not exercised"
         }
@@ -2922,7 +3037,7 @@
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 13.915
+      "seconds": 10.284
     },
     {
       "id": "vimeo",
@@ -2934,23 +3049,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.66
+          "seconds": 0.565
         },
         "generate": {
           "status": "pass",
-          "seconds": 5.697
+          "seconds": 3.739
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.405
+          "seconds": 1.178
         },
         "python": {
           "status": "pass",
-          "seconds": 0.769
+          "seconds": 0.65
         },
         "check": {
           "status": "fail",
-          "seconds": 70.258,
+          "seconds": 49.422,
           "class": "check-claim-1",
           "detail": "3 findings; list-projects-essentials-page-2 / generated TypeScript / list projects-essentials page 1: pagination: duplicate ids name_1, name_2"
         }
@@ -2959,13 +3074,14 @@
         "operations": 326,
         "resources": 61,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 3
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 78.795
+      "seconds": 55.764
     },
     {
       "id": "braze",
@@ -2977,23 +3093,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.385
+          "seconds": 0.324
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.762
+          "seconds": 1.417
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.867
+          "seconds": 0.719
         },
         "python": {
           "status": "pass",
-          "seconds": 0.24
+          "seconds": 0.187
         },
         "check": {
           "status": "pass",
-          "seconds": 40.653
+          "seconds": 12.473
         }
       },
       "metrics": {
@@ -3002,7 +3118,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 43.918
+      "seconds": 15.129
     },
     {
       "id": "postmark-server",
@@ -3014,23 +3130,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.437
+          "seconds": 0.369
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.935
+          "seconds": 1.674
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.923
+          "seconds": 0.786
         },
         "python": {
           "status": "pass",
-          "seconds": 0.307
+          "seconds": 0.251
         },
         "check": {
           "status": "fail",
-          "seconds": 2.813,
+          "seconds": 2.113,
           "class": "check-claim-1",
           "detail": "0 runnable scenarios from 7 proposed; the SDK-vs-HTTP sample was not exercised"
         }
@@ -3045,7 +3161,7 @@
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 6.426
+      "seconds": 5.199
     },
     {
       "id": "launchdarkly",
@@ -3057,23 +3173,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.586
+          "seconds": 0.412
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.442
+          "seconds": 1.938
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.571
+          "seconds": 0.824
         },
         "python": {
           "status": "pass",
-          "seconds": 0.485
+          "seconds": 0.347
         },
         "check": {
           "status": "pass",
-          "seconds": 20.637
+          "seconds": 8.838
         }
       },
       "metrics": {
@@ -3082,7 +3198,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 26.735
+      "seconds": 12.564
     },
     {
       "id": "mastodon",
@@ -3094,23 +3210,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.494
+          "seconds": 0.474
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.866
+          "seconds": 2.072
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.373
+          "seconds": 0.854
         },
         "python": {
           "status": "pass",
-          "seconds": 0.765
+          "seconds": 0.554
         },
         "check": {
           "status": "fail",
-          "seconds": 0.554,
+          "seconds": 0.393,
           "class": "check-refused-omissions",
           "detail": "not run; 13 declared operations were omitted: POST /api/v1/accounts - request body content-type application/form-data is not supported; PATCH /api/v1/accounts/update_credentials - request body content-type application/fo"
         }
@@ -3128,7 +3244,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 6.064
+      "seconds": 4.552
     },
     {
       "id": "apple-app-store-connect",
@@ -3140,23 +3256,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.671
+          "seconds": 0.704
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.713
+          "seconds": 3.777
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.855
+          "seconds": 1.331
         },
         "python": {
           "status": "pass",
-          "seconds": 2.397
+          "seconds": 2.209
         },
         "check": {
           "status": "pass",
-          "seconds": 47.906
+          "seconds": 35.313
         }
       },
       "metrics": {
@@ -3165,7 +3281,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 57.547
+      "seconds": 43.587
     },
     {
       "id": "youtube",
@@ -3177,23 +3293,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.499
+          "seconds": 0.452
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.65
+          "seconds": 2.171
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 2.058
+          "seconds": 0.952
         },
         "python": {
           "status": "pass",
-          "seconds": 0.609
+          "seconds": 0.452
         },
         "check": {
           "status": "fail",
-          "seconds": 0.661,
+          "seconds": 0.45,
           "class": "check-refused-omissions",
           "detail": "not run; 6 declared operations were omitted: POST /youtube/v3/captions - request body content-type application/octet-stream is not supported; PUT /youtube/v3/captions - request body content-type application/octet-stream "
         }
@@ -3211,7 +3327,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 7.487
+      "seconds": 4.755
     },
     {
       "id": "google-drive",
@@ -3223,25 +3339,25 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.526
+          "seconds": 0.413
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.105
+          "seconds": 1.675
         },
         "typecheck": {
           "status": "fail",
-          "seconds": 0.904,
+          "seconds": 0.854,
           "class": "typecheck-errors",
           "detail": "1 errors; first: sdk.ts(5047,50): error TS2345: Argument of type '{ pageSize?: number; pageToken: string | undefined; \"$.xgafv\"?: \"1\" | \"2\"; access_token?: string; alt?: \"json\" | \"media\" | \"proto\"; callback?: string; fie"
         },
         "python": {
           "status": "pass",
-          "seconds": 0.376
+          "seconds": 0.392
         },
         "check": {
           "status": "fail",
-          "seconds": 0.406,
+          "seconds": 0.483,
           "class": "check-refused-omissions",
           "detail": "not run; 2 declared operations were omitted: POST /files - request body content-type application/octet-stream is not supported; PATCH /files/{fileId} - request body content-type application/octet-stream is not supported"
         }
@@ -3262,7 +3378,7 @@
         "stage": "typecheck",
         "class": "typecheck-errors"
       },
-      "seconds": 4.325
+      "seconds": 4.02
     },
     {
       "id": "tvmaze",
@@ -3274,23 +3390,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.423
+          "seconds": 0.339
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.863
+          "seconds": 1.396
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.018
+          "seconds": 0.732
         },
         "python": {
           "status": "pass",
-          "seconds": 0.242
+          "seconds": 0.21
         },
         "check": {
           "status": "pass",
-          "seconds": 13.715
+          "seconds": 6.283
         }
       },
       "metrics": {
@@ -3299,7 +3415,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 17.269
+      "seconds": 8.969
     },
     {
       "id": "exchangerate-api",
@@ -3311,23 +3427,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.372
+          "seconds": 0.354
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.294
+          "seconds": 1.171
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.703
+          "seconds": 0.594
         },
         "python": {
           "status": "pass",
-          "seconds": 0.188
+          "seconds": 0.16
         },
         "check": {
           "status": "pass",
-          "seconds": 4.993
+          "seconds": 3.629
         }
       },
       "metrics": {
@@ -3336,7 +3452,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 7.556
+      "seconds": 6.14
     },
     {
       "id": "apis-guru",
@@ -3348,23 +3464,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.379
+          "seconds": 0.327
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.759
+          "seconds": 1.187
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.761
+          "seconds": 0.668
         },
         "python": {
           "status": "pass",
-          "seconds": 0.197
+          "seconds": 0.158
         },
         "check": {
           "status": "pass",
-          "seconds": 5.241
+          "seconds": 3.82
         }
       },
       "metrics": {
@@ -3373,7 +3489,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 8.345
+      "seconds": 6.374
     },
     {
       "id": "spotify",
@@ -3385,23 +3501,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.664
+          "seconds": 0.409
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.076
+          "seconds": 1.667
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.223
+          "seconds": 0.753
         },
         "python": {
           "status": "pass",
-          "seconds": 0.316
+          "seconds": 0.232
         },
         "check": {
           "status": "fail",
-          "seconds": 0.469,
+          "seconds": 0.419,
           "class": "check-refused-omissions",
           "detail": "not run; 1 declared operation was omitted: PUT /playlists/{playlist_id}/images - request body content-type image/jpeg is not supported"
         }
@@ -3419,7 +3535,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 5.76
+      "seconds": 3.706
     },
     {
       "id": "1password-connect",
@@ -3431,23 +3547,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.443
+          "seconds": 0.342
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.873
+          "seconds": 1.302
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.98
+          "seconds": 0.656
         },
         "python": {
           "status": "pass",
-          "seconds": 0.243
+          "seconds": 0.22
         },
         "check": {
           "status": "pass",
-          "seconds": 14.699
+          "seconds": 6.183
         }
       },
       "metrics": {
@@ -3456,7 +3572,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 18.246
+      "seconds": 8.718
     },
     {
       "id": "nasa-apod",
@@ -3468,23 +3584,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.356
+          "seconds": 0.329
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.224
+          "seconds": 1.123
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.644
+          "seconds": 0.583
         },
         "python": {
           "status": "pass",
-          "seconds": 0.173
+          "seconds": 0.153
         },
         "check": {
           "status": "pass",
-          "seconds": 3.736
+          "seconds": 3.299
         }
       },
       "metrics": {
@@ -3493,7 +3609,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 6.138
+      "seconds": 5.695
     },
     {
       "id": "xero-accounting",
@@ -3505,23 +3621,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.629
+          "seconds": 0.532
         },
         "generate": {
           "status": "pass",
-          "seconds": 4.392
+          "seconds": 3.587
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.754
+          "seconds": 1.199
         },
         "python": {
           "status": "pass",
-          "seconds": 1.181
+          "seconds": 0.989
         },
         "check": {
           "status": "fail",
-          "seconds": 0.592,
+          "seconds": 0.573,
           "class": "check-refused-omissions",
           "detail": "not run; 22 declared operations were omitted: POST /Accounts/{AccountID}/Attachments/{FileName} - request body content-type application/octet-stream is not supported; PUT /Accounts/{AccountID}/Attachments/{FileName} - re"
         }
@@ -3539,7 +3655,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 8.558
+      "seconds": 7.092
     },
     {
       "id": "nytimes-article-search",
@@ -3551,23 +3667,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.395
+          "seconds": 0.351
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.749
+          "seconds": 1.229
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.753
+          "seconds": 0.658
         },
         "python": {
           "status": "pass",
-          "seconds": 0.175
+          "seconds": 0.174
         },
         "check": {
           "status": "pass",
-          "seconds": 6.475
+          "seconds": 4.479
         }
       },
       "metrics": {
@@ -3576,7 +3692,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 9.554
+      "seconds": 7.115
     },
     {
       "id": "giphy",
@@ -3588,23 +3704,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.43
+          "seconds": 0.319
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.046
+          "seconds": 1.11
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.116
+          "seconds": 0.607
         },
         "python": {
           "status": "pass",
-          "seconds": 0.243
+          "seconds": 0.198
         },
         "check": {
           "status": "fail",
-          "seconds": 10.34,
+          "seconds": 5.195,
           "class": "check-claim-2",
           "detail": "gifs get threw 404 not_found"
         }
@@ -3619,7 +3735,7 @@
         "stage": "check",
         "class": "check-claim-2"
       },
-      "seconds": 14.187
+      "seconds": 7.62
     },
     {
       "id": "amadeus",
@@ -3631,23 +3747,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.473
+          "seconds": 0.34
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.749
+          "seconds": 1.211
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.714
+          "seconds": 0.665
         },
         "python": {
           "status": "pass",
-          "seconds": 0.189
+          "seconds": 0.159
         },
         "check": {
           "status": "pass",
-          "seconds": 9.105
+          "seconds": 3.644
         }
       },
       "metrics": {
@@ -3656,7 +3772,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 12.237
+      "seconds": 6.22
     },
     {
       "id": "adobe-aem",
@@ -3668,25 +3784,25 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.422
+          "seconds": 0.369
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.012
+          "seconds": 1.463
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.944
+          "seconds": 0.719
         },
         "python": {
           "status": "fail",
-          "seconds": 0.217,
+          "seconds": 0.182,
           "class": "python-NameError",
           "detail": "error NameError name 'Upload' is not defined"
         },
         "check": {
           "status": "fail",
-          "seconds": 12.09,
+          "seconds": 5.319,
           "class": "check-claim-1",
           "detail": "2 findings; list-cq / generated Python / list cq: generated Python failed while HTTP succeeded: NameError: name 'Upload' is not defined"
         }
@@ -3695,13 +3811,14 @@
         "operations": 48,
         "resources": 20,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 2
       },
       "failure": {
         "stage": "python",
         "class": "python-NameError"
       },
-      "seconds": 15.693
+      "seconds": 8.249
     },
     {
       "id": "brex",
@@ -3713,23 +3830,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.535
+          "seconds": 0.4
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.499
+          "seconds": 1.628
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.939
+          "seconds": 0.805
         },
         "python": {
           "status": "pass",
-          "seconds": 0.299
+          "seconds": 0.225
         },
         "check": {
           "status": "pass",
-          "seconds": 17.528
+          "seconds": 6.09
         }
       },
       "metrics": {
@@ -3738,7 +3855,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 21.812
+      "seconds": 9.389
     },
     {
       "id": "clever",
@@ -3750,23 +3867,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.541
+          "seconds": 0.375
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.193
+          "seconds": 1.648
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.981
+          "seconds": 0.776
         },
         "python": {
           "status": "pass",
-          "seconds": 0.296
+          "seconds": 0.263
         },
         "check": {
           "status": "pass",
-          "seconds": 29.169
+          "seconds": 13.33
         }
       },
       "metrics": {
@@ -3775,7 +3892,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 33.188
+      "seconds": 16.595
     },
     {
       "id": "wikimedia",
@@ -3787,23 +3904,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.414
+          "seconds": 0.391
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.918
+          "seconds": 1.556
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.87
+          "seconds": 0.748
         },
         "python": {
           "status": "pass",
-          "seconds": 0.253
+          "seconds": 0.221
         },
         "check": {
           "status": "pass",
-          "seconds": 20.865
+          "seconds": 7.27
         }
       },
       "metrics": {
@@ -3812,7 +3929,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 24.332
+      "seconds": 10.419
     },
     {
       "id": "instagram",
@@ -3824,23 +3941,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.408
+          "seconds": 0.353
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.809
+          "seconds": 1.359
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.083
+          "seconds": 0.684
         },
         "python": {
           "status": "pass",
-          "seconds": 0.305
+          "seconds": 0.229
         },
         "check": {
           "status": "pass",
-          "seconds": 14.365
+          "seconds": 6.608
         }
       },
       "metrics": {
@@ -3849,7 +3966,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 18.978
+      "seconds": 9.471
     },
     {
       "id": "vonage-sms",
@@ -3861,23 +3978,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.382
+          "seconds": 0.3
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.635
+          "seconds": 1.078
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.91
+          "seconds": 0.598
         },
         "python": {
           "status": "pass",
-          "seconds": 0.201
+          "seconds": 0.149
         },
         "check": {
           "status": "fail",
-          "seconds": 2.863,
+          "seconds": 1.745,
           "class": "check-claim-2",
           "detail": "no comparable call"
         }
@@ -3892,7 +4009,7 @@
         "stage": "check",
         "class": "check-claim-2"
       },
-      "seconds": 5.999
+      "seconds": 4.08
     },
     {
       "id": "aws-dynamodb",
@@ -3904,23 +4021,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.505
+          "seconds": 0.403
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.981
+          "seconds": 1.868
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.229
+          "seconds": 0.865
         },
         "python": {
           "status": "pass",
-          "seconds": 0.42
+          "seconds": 0.359
         },
         "check": {
           "status": "pass",
-          "seconds": 6.412
+          "seconds": 4.505
         }
       },
       "metrics": {
@@ -3929,7 +4046,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 11.555
+      "seconds": 8.258
     },
     {
       "id": "azure-compute",
@@ -3941,23 +4058,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.539
+          "seconds": 0.45
         },
         "generate": {
           "status": "pass",
-          "seconds": 3.826
+          "seconds": 2.411
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.225
+          "seconds": 0.883
         },
         "python": {
           "status": "pass",
-          "seconds": 0.39
+          "seconds": 0.321
         },
         "check": {
           "status": "fail",
-          "seconds": 5.253,
+          "seconds": 3.943,
           "class": "check-claim-1",
           "detail": "0 runnable scenarios from 5 proposed; the SDK-vs-HTTP sample was not exercised"
         }
@@ -3972,7 +4089,7 @@
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 11.239
+      "seconds": 8.213
     },
     {
       "id": "gmail",
@@ -3984,23 +4101,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.42
+          "seconds": 0.384
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.118
+          "seconds": 2.096
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.377
+          "seconds": 0.875
         },
         "python": {
           "status": "pass",
-          "seconds": 0.451
+          "seconds": 0.328
         },
         "check": {
           "status": "fail",
-          "seconds": 0.487,
+          "seconds": 0.459,
           "class": "check-refused-omissions",
           "detail": "not run; 6 declared operations were omitted: POST /gmail/v1/users/{userId}/drafts - request body content-type message/cpim is not supported; POST /gmail/v1/users/{userId}/drafts/send - request body content-type message/c"
         }
@@ -4018,7 +4135,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 4.861
+      "seconds": 4.357
     },
     {
       "id": "google-calendar",
@@ -4030,23 +4147,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.572
+          "seconds": 0.37
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.713
+          "seconds": 1.549
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.405
+          "seconds": 0.756
         },
         "python": {
           "status": "pass",
-          "seconds": 0.518
+          "seconds": 0.34
         },
         "check": {
           "status": "fail",
-          "seconds": 12.388,
+          "seconds": 6.747,
           "class": "check-claim-1",
           "detail": "9 findings; unauthorized-list / generated TypeScript / list without token: status: expected 401, observed 0"
         }
@@ -4055,13 +4172,14 @@
         "operations": 37,
         "resources": 8,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 9
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 17.608
+      "seconds": 9.968
     },
     {
       "id": "ably",
@@ -4073,23 +4191,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.449
+          "seconds": 0.366
         },
         "generate": {
           "status": "pass",
-          "seconds": 2.061
+          "seconds": 1.439
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.338
+          "seconds": 0.656
         },
         "python": {
           "status": "pass",
-          "seconds": 0.23
+          "seconds": 0.16
         },
         "check": {
           "status": "fail",
-          "seconds": 0.594,
+          "seconds": 0.343,
           "class": "check-refused-omissions",
           "detail": "not run; 20 declared operations were omitted: GET /channels - success response range 2XX is not supported; exact success status required; GET /channels/{channel_id}/messages - success response range 2XX is not supported;"
         }
@@ -4107,7 +4225,7 @@
         "stage": "check",
         "class": "check-refused-omissions"
       },
-      "seconds": 4.681
+      "seconds": 2.968
     },
     {
       "id": "api-video",
@@ -4119,23 +4237,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.403
+          "seconds": 0.415
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.956
+          "seconds": 1.648
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 1.016
+          "seconds": 0.783
         },
         "python": {
           "status": "pass",
-          "seconds": 0.306
+          "seconds": 0.253
         },
         "check": {
           "status": "pass",
-          "seconds": 8.929
+          "seconds": 6.431
         }
       },
       "metrics": {
@@ -4144,7 +4262,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 12.621
+      "seconds": 9.741
     },
     {
       "id": "balldontlie",
@@ -4156,23 +4274,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.391
+          "seconds": 0.364
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.347
+          "seconds": 1.233
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.69
+          "seconds": 0.609
         },
         "python": {
           "status": "pass",
-          "seconds": 0.183
+          "seconds": 0.157
         },
         "check": {
           "status": "pass",
-          "seconds": 6.798
+          "seconds": 4.779
         }
       },
       "metrics": {
@@ -4181,7 +4299,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 9.416
+      "seconds": 7.34
     },
     {
       "id": "betfair",
@@ -4193,23 +4311,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.39
+          "seconds": 0.347
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.588
+          "seconds": 1.168
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.762
+          "seconds": 0.626
         },
         "python": {
           "status": "pass",
-          "seconds": 0.236
+          "seconds": 0.159
         },
         "check": {
           "status": "pass",
-          "seconds": 4.384
+          "seconds": 2.92
         }
       },
       "metrics": {
@@ -4218,7 +4336,7 @@
         "omitted": 0,
         "typeErrors": 0
       },
-      "seconds": 7.366
+      "seconds": 5.427
     },
     {
       "id": "personio",
@@ -4230,23 +4348,23 @@
         },
         "parse": {
           "status": "pass",
-          "seconds": 0.419
+          "seconds": 0.352
         },
         "generate": {
           "status": "pass",
-          "seconds": 1.723
+          "seconds": 1.276
         },
         "typecheck": {
           "status": "pass",
-          "seconds": 0.806
+          "seconds": 0.66
         },
         "python": {
           "status": "pass",
-          "seconds": 0.238
+          "seconds": 0.182
         },
         "check": {
           "status": "fail",
-          "seconds": 14.005,
+          "seconds": 5.882,
           "class": "check-claim-1",
           "detail": "3 findings; list-time-offs-page-2 / generated TypeScript / list time-offs page 1: pagination: generated pager could not walk pages: cannot locate rows in page; keys were [data, success]"
         }
@@ -4255,13 +4373,14 @@
         "operations": 13,
         "resources": 5,
         "omitted": 0,
-        "typeErrors": 0
+        "typeErrors": 0,
+        "checkFindings": 3
       },
       "failure": {
         "stage": "check",
         "class": "check-claim-1"
       },
-      "seconds": 17.199
+      "seconds": 8.55
     }
   ],
   "summary": {
@@ -4272,12 +4391,12 @@
       "generate": 95,
       "typecheck": 91,
       "python": 89,
-      "check": 46
+      "check": 47
     },
-    "green": 46,
+    "green": 47,
     "failureClasses": {
-      "check: check-refused-omissions": 24,
-      "check: check-claim-1": 13,
+      "check: check-refused-omissions": 22,
+      "check: check-claim-1": 14,
       "parse: parse-auth": 4,
       "typecheck: typecheck-errors": 4,
       "check: check-claim-2": 3,
@@ -4287,14 +4406,19 @@
       "python: python-PydanticUserError": 1,
       "python: python-RecursionError": 1
     },
-    "operations": 22292,
-    "omitted": 422,
+    "operations": 19511,
+    "omitted": 415,
     "unmeasured": 0
   },
   "gate": {
     "verdict": "baseline",
     "regressions": [],
     "improvements": [],
-    "notCompared": []
+    "changed": [],
+    "notCompared": [],
+    "uncompared": {
+      "ids": [],
+      "allowed": 5
+    }
   }
 }
