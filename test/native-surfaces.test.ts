@@ -95,8 +95,8 @@ describe("one native surface plan", () => {
     expect(row.cli.command).toBe(row.mcp.verb);
     expect(row.docs).toEqual({ resource: row.semantic.ts.resource, method: row.semantic.ts.method });
     expect(first["sdk.ts"]).toContain(`export class ${row.semantic.ts.resource[0]!.toUpperCase()}${row.semantic.ts.resource.slice(1)}Resource`);
-    expect(first["sdk.ts"]).toContain(`raw: {`);
-    expect(first["sdk.ts"]).toContain(`${row.raw.ts}: (`);
+    expect(first["sdk.ts"]).toContain("readonly raw: ");
+    expect(first["sdk.ts"]).toMatch(new RegExp(`^  ${row.raw.ts}: \\w+Resource\\["${row.semantic.ts.method}"\\];$`, "m"));
     expect(first["sdk.py"]).toContain(`def ${row.semantic.py.method}(self, user_id: str, *`);
     expect(first["sdk.py"]).toContain("class RawAPI:");
     expect(first["sdk.py"]).toContain("class AsyncRawAPI:");

@@ -43,8 +43,9 @@ describe("sse stream", () => {
     expect(stream?.stream).toBe(true);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-sse-"));
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain("iterate: (opts?: RequestOptions) => AsyncIterable<unknown>");
-    expect(files["sdk.ts"]).toContain("async *streamEventsIterator(opts?: RequestOptions): AsyncIterable<unknown>");
+    // The iterator lives on the resource; the client keeps the operation-id name as an alias of it.
+    expect(files["sdk.ts"]).toMatch(/^  async \*iterate\(opts\?: RequestOptions\): AsyncIterable<[^\n]+> \{$/m);
+    expect(files["sdk.ts"]).toMatch(/^  streamEventsIterator: \w+Resource\["iterate"\];$/m);
     expect(files["sdk.py"]).toContain("class _SseStream:");
     expect(files["sdk.py"]).toContain("def __enter__(self):");
     expect(files["sdk.py"]).toMatch(/class EventsResource:[\s\S]*?def stream\([\s\S]*?self\._client\.streamEvents_stream[\s\S]*?def iterate\([\s\S]*?self\._client\.streamEvents_iter/);

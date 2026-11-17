@@ -1,0 +1,343 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { generateSurfaces, tsEnvPrefix } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import { linkTsSdkModules, splitMarkedTsSdk } from "../src/ts-sdk-modules.js";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { writeGenerated } from "../src/write.js";
+
+/**
+ * The TypeScript SDK as a module tree, driven over real HTTP against a scripted
+ * local server. Nothing here replaces fetch: the bytes on the socket are the oracle.
+ */
+
+const AUDIO = [0xff, 0xfb, 0x90, 0x00, 0x80, 0xc3];
+
+function probeSpec(): string {
+  const item = { type: "object", required: ["id"], properties: { id: { type: "string" }, name: { type: "string" } } };
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Acme Billing API", version: "2.1.0" },
+    servers: [{ url: "https://api.acme.test" }],
+    security: [{ bearer: [] }],
+    components: {
+      securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
+      schemas: {
+        Item: item,
+        ItemPage: {
+          type: "object",
+          required: ["data"],
+          properties: { data: { type: "array", items: { $ref: "#/components/schemas/Item" } }, next_cursor: { type: "string", nullable: true } },
+        },
+        NewCharge: { type: "object", required: ["amount", "currency"], properties: { amount: { type: "integer" }, currency: { type: "string" } } },
+        Charge: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+      },
+    },
+    paths: {
+      "/v1/items": {
+        get: {
+          operationId: "listItems",
+          tags: ["items"],
+          parameters: [
+            { name: "cursor", in: "query", schema: { type: "string" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/ItemPage" } } } } },
+        },
+      },
+      "/v1/items/{id}": {
+        get: {
+          operationId: "getItem",
+          tags: ["items"],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Item" } } } } },
+        },
+      },
+      "/v1/charges": {
+        post: {
+          operationId: "createCharge",
+          tags: ["charges"],
+          parameters: [{ name: "Idempotency-Key", in: "header", schema: { type: "string" } }],
+          requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/NewCharge" } } } },
+          responses: { "201": { description: "created", content: { "application/json": { schema: { $ref: "#/components/schemas/Charge" } } } } },
+        },
+      },
+      "/v1/audio/{id}": {
+        get: {
+          operationId: "getAudio",
+          tags: ["audio"],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "ok", content: { "audio/mpeg": { schema: { type: "string", format: "binary" } } } } },
+        },
+      },
+    },
+  });
+}
+
+interface Seen {
+  method: string;
+  url: string;
+  headers: IncomingMessage["headers"];
+}
+
+type Handler = (request: IncomingMessage, response: ServerResponse, count: number) => void;
+
+const api = parseOpenApi("acme.json", probeSpec());
+const files = generateSurfaces(api).files;
+const sdkFiles = Object.keys(files).filter((path) => path.startsWith("sdk/") && path.endsWith(".ts"));
+
+let dir = "";
+let server: Server;
+let baseUrl = "";
+let seen: Seen[] = [];
+let handler: Handler = (_request, response) => { response.writeHead(500).end(); };
+
+type Loaded = Record<string, unknown>;
+type Ctor = new (...args: unknown[]) => Record<string, any>;
+
+async function load(rel: string): Promise<Loaded> {
+  return await import(pathToFileURL(join(dir, rel)).href) as Loaded;
+}
+
+function classEnding(module: Loaded, suffix: string): Ctor {
+  const name = Object.keys(module).find((key) => key.endsWith(suffix) && typeof module[key] === "function");
+  if (!name) throw new Error(`no export ending in ${suffix}`);
+  return module[name] as Ctor;
+}
+
+const instant = { retryPolicy: { sleep: async () => {} } };
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "lockstep-ts-modules-"));
+  writeGenerated(dir, Object.fromEntries(Object.entries(files).filter(([path]) => path.startsWith("dist/") || path.startsWith("sdk") || path === "package.json")));
+  server = createServer((request, response) => {
+    seen.push({ method: request.method ?? "", url: request.url ?? "", headers: request.headers });
+    request.resume();
+    request.on("end", () => handler(request, response, seen.length));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  baseUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+});
+
+afterAll(async () => {
+  await new Promise<void>((done) => server.close(() => done()));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+beforeEach(() => {
+  seen = [];
+});
+
+function json(response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  response.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
+}
+
+describe("module layout", () => {
+  it("writes one module per resource, and no resource module imports another resource", () => {
+    expect(sdkFiles).toEqual(expect.arrayContaining([
+      "sdk/index.ts", "sdk/client.ts", "sdk/types.ts", "sdk/core/client.ts", "sdk/core/errors.ts",
+      "sdk/resources/items.ts", "sdk/resources/charges.ts", "sdk/resources/audio.ts",
+    ]));
+    for (const path of sdkFiles.filter((name) => name.startsWith("sdk/resources/"))) {
+      expect(files[path], path).not.toMatch(/from "\.\/[^"]+"/);
+      expect(files[path], path).not.toContain("../client.ts");
+    }
+  });
+
+  it("exports from the index exactly what the single file exports", () => {
+    const exported = (source: string): string[] => [...source.matchAll(/^export (?:declare )?(?:abstract )?(?:async )?(?:class|interface|type|const|function\*?|enum) ([A-Za-z_$][\w$]*)/gm)].map((hit) => hit[1]!);
+    const single = [...new Set(exported(files["sdk.ts"] ?? ""))].sort();
+    const index = [...(files["sdk/index.ts"] ?? "").matchAll(/(?:type )?([A-Za-z_$][\w$]*)(?=[,}]| })/g)].map((hit) => hit[1]!).filter((name) => name !== "from" && name !== "export");
+    expect([...new Set(index)].sort()).toEqual(single);
+  });
+
+  it("strict-compiles as a module tree", () => {
+    const errors = strictTypeErrors(dir, ["sdk/index.ts"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("refuses two modules that declare the same name", () => {
+    const sections = splitMarkedTsSdk("//@@module a.ts\nexport const shared = 1;\n//@@module b.ts\nconst shared = 2;\n", "//@@module ");
+    expect(() => linkTsSdkModules(sections)).toThrow(/both declare shared/);
+  });
+
+  it("imports a type with import type and never imports a name only a comment mentions", () => {
+    const linked = linkTsSdkModules(splitMarkedTsSdk(
+      "//@@module types.ts\nexport interface Row { id: string }\nexport const LIMIT = 1;\n//@@module use.ts\n// LIMIT is only named in this comment\nexport function first(rows: Row[]): Row | undefined { return rows[0]; }\n",
+      "//@@module ",
+    ));
+    const use = linked.find((module) => module.path === "use.ts")!.source;
+    expect(use).toContain('import { type Row } from "./types.ts";');
+    expect(use).not.toMatch(/import \{[^}]*LIMIT/);
+  });
+
+  it("keeps the generator's name out of the shipped SDK", () => {
+    for (const path of ["sdk.ts", ...sdkFiles, ...Object.keys(files).filter((name) => name.startsWith("dist/sdk"))]) {
+      expect(files[path], path).not.toContain("LOCKSTEP_");
+      expect(files[path], path).not.toContain("lockstep-generated");
+    }
+    expect(tsEnvPrefix(api)).toBe("ACME_BILLING");
+    expect(files["sdk/core/options.ts"]).toContain('const API_KEY_ENV = "ACME_BILLING_API_KEY";');
+    expect(files["sdk/core/options.ts"]).toContain('const BASE_URL_ENV = "ACME_BILLING_BASE_URL";');
+  });
+
+  it("never emits a placeholder example", () => {
+    expect(files["sdk.ts"]).not.toContain("{ ... }");
+    expect(files["sdk/resources/charges.ts"]).toContain("await client.charges.create({ amount: 1, currency: \"usd\" });");
+  });
+});
+
+describe("one resource over the core, on the wire", () => {
+  async function items(options: Record<string, unknown> = {}): Promise<Record<string, any>> {
+    const Core = classEnding(await load("dist/sdk/core/client.mjs"), "Core");
+    const Items = classEnding(await load("dist/sdk/resources/items.mjs"), "Resource");
+    return new Items(new Core({ baseUrl, apiKey: "test-key", ...instant, ...options }));
+  }
+
+  it("iterating a list call walks every page and fetches no page twice", async () => {
+    handler = (request, response) => {
+      const cursor = new URL(request.url ?? "", baseUrl).searchParams.get("cursor");
+      json(response, 200, cursor === "p2" ? { data: [{ id: "c" }], next_cursor: null } : { data: [{ id: "a" }, { id: "b" }], next_cursor: "p2" });
+    };
+    const resource = await items();
+    const ids: string[] = [];
+    for await (const row of resource.list({ limit: 2 })) ids.push(row.id);
+    expect(ids).toEqual(["a", "b", "c"]);
+    expect(seen.map((request) => request.url)).toEqual(["/v1/items?limit=2", "/v1/items?limit=2&cursor=p2"]);
+  });
+
+  it("awaiting a list call sends one request and returns the first page", async () => {
+    handler = (_request, response) => json(response, 200, { data: [{ id: "a" }], next_cursor: "p2" });
+    const page = await (await items()).list();
+    expect(page.next_cursor).toBe("p2");
+    expect(seen).toHaveLength(1);
+  });
+
+  it("sends the configured key and the package user agent, and reads the key from the branded env var", async () => {
+    handler = (_request, response) => json(response, 200, { id: "i1" });
+    await (await items()).get("i1");
+    expect(seen[0]?.headers.authorization).toBe("Bearer test-key");
+    const pkg = JSON.parse(files["package.json"] ?? "{}") as { name: string; version: string };
+    expect(seen[0]?.headers["user-agent"]).toBe(`${pkg.name}/${pkg.version}`);
+
+    process.env.ACME_BILLING_API_KEY = "from-env";
+    try {
+      await (await items({ apiKey: undefined })).get("i1");
+    } finally {
+      delete process.env.ACME_BILLING_API_KEY;
+    }
+    expect(seen[1]?.headers.authorization).toBe("Bearer from-env");
+  });
+
+  it("refuses a dot-segment path parameter before anything is sent", async () => {
+    const resource = await items();
+    await expect(resource.get("..")).rejects.toThrow(/dot segment/);
+    await expect(resource.get(".")).rejects.toThrow(/dot segment/);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("carries the request id from request-id, marks a 503 retryable, and obeys x-should-retry: false", async () => {
+    handler = (_request, response) => json(response, 503, { error: { message: "down" } }, { "request-id": "req_9", "x-should-retry": "false" });
+    const error = await (await items()).get("i1").then(() => undefined, (cause: unknown) => cause as Record<string, any>);
+    expect(error?.name).toBe("InternalServerError");
+    expect(error?.requestId).toBe("req_9");
+    expect(error?.retryable).toBe(true);
+    expect(JSON.parse(JSON.stringify(error))).toMatchObject({ status: 503, requestId: "req_9", retryable: true });
+    expect(seen).toHaveLength(1);
+  });
+
+  it("retries a GET on 503 and counts the retry on the wire", async () => {
+    handler = (_request, response, count) => (count === 1 ? json(response, 503, {}) : json(response, 200, { id: "i1" }));
+    await (await items()).get("i1");
+    expect(seen.map((request) => request.headers["x-retry-count"])).toEqual([undefined, "1"]);
+  });
+
+  it("sends per-request headers and query, and withOptions leaves the original client alone", async () => {
+    handler = (_request, response) => json(response, 200, { id: "i1" });
+    const Core = classEnding(await load("dist/sdk/core/client.mjs"), "Core");
+    const Items = classEnding(await load("dist/sdk/resources/items.mjs"), "Resource");
+    const core = new Core({ baseUrl, apiKey: "tenant-a" });
+    const other = (core as Record<string, any>).withOptions({ apiKey: "tenant-b" });
+    await new Items(core).get("i1", { headers: { "x-trace": "t1" }, query: { expand: "owner" } });
+    await new Items(other).get("i1");
+    expect(seen[0]?.headers["x-trace"]).toBe("t1");
+    expect(seen[0]?.url).toBe("/v1/items/i1?expand=owner");
+    expect(seen.map((request) => request.headers.authorization)).toEqual(["Bearer tenant-a", "Bearer tenant-b"]);
+  });
+
+  it("call() reaches an undeclared path with auth and typed errors", async () => {
+    handler = (_request, response) => json(response, 404, { error: { message: "nope" } });
+    const Core = classEnding(await load("dist/sdk/core/client.mjs"), "Core");
+    const core = new Core({ baseUrl, apiKey: "test-key" }) as Record<string, any>;
+    const error = await core.call("POST", "/v1/not-in-the-spec", { body: { a: 1 } }).then(() => undefined, (cause: unknown) => cause as Record<string, any>);
+    expect(error?.name).toBe("NotFoundError");
+    expect(seen[0]).toMatchObject({ method: "POST", url: "/v1/not-in-the-spec" });
+    expect(seen[0]?.headers.authorization).toBe("Bearer test-key");
+  });
+});
+
+describe("writes, bytes and error identity", () => {
+  it("reuses the caller's idempotency key on the retry and never invents one", async () => {
+    handler = (_request, response, count) => (count === 1 ? json(response, 503, {}) : json(response, 201, { id: "ch_1" }));
+    const Core = classEnding(await load("dist/sdk/core/client.mjs"), "Core");
+    const Charges = classEnding(await load("dist/sdk/resources/charges.mjs"), "Resource");
+    const charges = new Charges(new Core({ baseUrl, apiKey: "k", ...instant }));
+    const charge = await charges.create({ amount: 5, currency: "usd" }, undefined, { idempotencyKey: "order-42" });
+    expect(charge.id).toBe("ch_1");
+    expect(seen.map((request) => request.headers["idempotency-key"])).toEqual(["order-42", "order-42"]);
+
+    // DECISIONS.md, 2026-08-25: a key is the caller's. Without one the write goes out once, keyless.
+    seen = [];
+    handler = (_request, response) => json(response, 503, {});
+    await expect(charges.create({ amount: 5, currency: "usd" })).rejects.toMatchObject({ status: 503 });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.headers["idempotency-key"]).toBeUndefined();
+    expect(files["sdk.ts"]).not.toMatch(/randomUUID/);
+  });
+
+  it("returns binary bodies as bytes, never as decoded text", async () => {
+    handler = (_request, response) => { response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from(AUDIO)); };
+    const Core = classEnding(await load("dist/sdk/core/client.mjs"), "Core");
+    const Audio = classEnding(await load("dist/sdk/resources/audio.mjs"), "Resource");
+    const response = await new Audio(new Core({ baseUrl, apiKey: "k" })).get("a1");
+    expect(response).toBeInstanceOf(Response);
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual(AUDIO);
+    expect(seen[0]?.headers.accept).toBe("audio/mpeg");
+    expect(files["sdk/resources/audio.ts"]).toMatch(/get\(id: string, opts\?: RequestOptions\): APIPromise<Response> \{/);
+  });
+
+  it("recognises an error thrown by the CJS build from the ESM build", async () => {
+    handler = (_request, response) => json(response, 404, {});
+    const esm = await load("dist/sdk.mjs");
+    const cjs = createRequire(import.meta.url)(join(dir, "dist/sdk.cjs")) as Loaded;
+    const Client = classEnding(cjs, "Client");
+    const error = await new Client({ baseUrl, apiKey: "k" }).items.get("i1").then(() => undefined, (cause: unknown) => cause);
+    const EsmApiError = esm.ApiError as { isInstance(value: unknown): boolean } & (new () => unknown);
+    const EsmNotFound = esm.NotFoundError as { isInstance(value: unknown): boolean };
+    const EsmRateLimit = esm.RateLimitError as { isInstance(value: unknown): boolean };
+    expect(error instanceof EsmApiError).toBe(false);
+    expect(EsmApiError.isInstance(error)).toBe(true);
+    expect(EsmNotFound.isInstance(error)).toBe(true);
+    expect(EsmRateLimit.isInstance(error)).toBe(false);
+  });
+});
+
+describe("pager over a required cursor parameter", () => {
+  it("strict-compiles when the cursor is a required query parameter (Vercel aggregatePageviews)", () => {
+    const path = resolve("test/fixtures/ts-sdk/vercel-required-cursor.json");
+    const vercel = parseOpenApi(path, readFileSync(path, "utf8"));
+    const out = mkdtempSync(join(tmpdir(), "lockstep-ts-vercel-"));
+    try {
+      writeGenerated(out, generateSurfaces(vercel).files);
+      expect(strictTypeErrors(out, ["sdk.ts", "sdk/index.ts"])).toEqual([]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+});

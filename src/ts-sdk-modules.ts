@@ -74,7 +74,11 @@ function identifiersOf(source: string): Set<string> {
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .split("\n")
     .filter((line) => !/^\s*\/\//.test(line))
-    .join("\n");
+    .join("\n")
+    // A name inside a quoted string is data, such as a security scheme called ApiKeyAuth.
+    // Template literals are kept: their expressions are code.
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, '""')
+    .replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
   return new Set(code.match(/[A-Za-z_$][\w$]*/g) ?? []);
 }
 

@@ -60,7 +60,7 @@ const GENERATED_PY_RUNTIME_TYPES = [
 ];
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
-const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close"]);
+const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
 const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
 const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
@@ -2690,21 +2690,31 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
   const helpersName = takeTypeName(reg, `${className}Helpers`);
   const memberAccess = (name: string): string => /^[A-Za-z_$][\w$]*$/.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`;
   const escapeRe = (raw: string): string => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const idempotencyDeclared = (op: Operation): boolean =>
-    op.method !== "get" && op.method !== "query" && op.headerParams.some((param) => param.name.toLowerCase() === IDEMPOTENCY_HEADER);
+  const pathParamsLine = (contract: ReturnType<typeof tsOpContract>): string =>
+    contract.pathNames.length ? `    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;\n` : "";
   const requestCall = (op: Operation, contract: ReturnType<typeof tsOpContract>, generic: string, owned: boolean): string => {
     const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
     const wire = tsWireArgs(op);
     const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
-    const tail = [
-      op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
-      op.stream ? JSON.stringify(owned ? op.successMediaType ?? "text/event-stream" : "text/event-stream") : op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
-      disc && !owned ? JSON.stringify(disc) : "undefined",
-      op.graphql ? `{ query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }` : "undefined",
-      JSON.stringify(authRequirementsFor(op)),
-      ...(owned ? ["true"] : []),
+    const accept = op.stream ? (owned ? op.successMediaType ?? "text/event-stream" : "text/event-stream") : op.successMediaType;
+    // Only what differs from the default is written, so a resource file reads as the request it sends.
+    const fields = [
+      `method: ${JSON.stringify(op.method.toUpperCase())}`,
+      `path: \`${pathExpr}\``,
+      ...(op.body ? ["body"] : []),
+      ...(wire.query === "undefined" ? [] : [wire.query === "query" ? "query" : `query: ${wire.query}`]),
+      ...(wire.headers === "undefined" ? [] : [wire.headers === "headers" ? "headers" : `headers: ${wire.headers}`]),
+      ...(op.cookieParams.length ? ["cookies"] : []),
+      ...(op.idempotent ? ["idempotent: true"] : []),
+      ...(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? [`bodyEncoding: ${JSON.stringify(op.bodyEncoding)}`] : []),
+      ...(accept ? [`accept: ${JSON.stringify(accept)}`] : []),
+      ...(disc && !owned ? [`logicalError: ${JSON.stringify(disc)}`] : []),
+      ...(op.graphql ? [`graphql: { query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }`] : []),
+      `auth: ${JSON.stringify(authRequirementsFor(op))}`,
+      ...(owned ? ["raw: true"] : []),
+      "opts",
     ];
-    return `this._client.request<${generic}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${op.body ? "body" : "undefined"}, ${wire.query}, ${op.idempotent ? "true" : "false"}, ${wire.headers}, ${op.cookieParams.length ? "cookies" : "undefined"}, opts, ${tail.join(", ")})`;
+    return `this._client.execute<${generic}>({ ${fields.join(", ")} })`;
   };
   /** The flat operation-id names the client keeps for the CLI, the MCP module and older callers. */
   const compat: Array<{ name: string; type: string; bind: string }> = [];
@@ -2761,17 +2771,15 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
     })`
         : kind === "json" && qualifiesForValidation(op)
           ? `${call}.map((value) => {
-      if (this._client.options.validate) validateResponse(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value);
+      this._client.checkResponse(${JSON.stringify(op.id)}, value);
       return value;
     })`
           : call;
-      const keyLine = idempotencyDeclared(op) ? "    opts = withIdempotencyKey(opts, headers);\n" : "";
       const body = iterable
         ? `    return pagedPromise(() => ${expr}, () => this${memberAccess(pager.primary)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}));`
         : `    return ${expr};`;
       members.push(`${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api.schemas)}  ${tsProp(alias)}(${contract.params}): ${ret} {
-    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
-${keyLine}${body}
+${pathParamsLine(contract)}${body}
   }`);
       compat.push({ name: id, type: `${classId}[${JSON.stringify(alias)}]`, bind: `${handle}${memberAccess(alias)}.bind(${handle})` });
     }
@@ -2785,7 +2793,10 @@ ${keyLine}${body}
         .replace(new RegExp(`\\b${escapeRe(rawAll)}\\(`, "g"), `${pager.all}(`)
         .replace(new RegExp(`\\b${escapeRe(rawPrimary)}\\(`, "g"), `${pager.primary}(`)
         .replace(new RegExp(`this\\.${escapeRe(listId)}\\(`, "g"), `this${memberAccess(alias)}(`)
-        .replaceAll("this.options.", "this._client.options.");
+        .replaceAll("this.options.", "this._client.options.")
+        // The examples must name the namespace and the helper this class really carries.
+        .replace(/client\.[A-Za-z_$][\w$]*\.paginate\(/g, `client.${nsId}${memberAccess(pager.primary)}(`)
+        .replace(/client\.[A-Za-z_$][\w$]*\.listAll\(/g, `client.${nsId}${memberAccess(pager.all)}(`);
       // The collect-all helper is emitted last. A namespace with several lists exposes
       // only the iterators, as before, so the collector is cut rather than renamed.
       const collector = single ? -1 : text.lastIndexOf("  /**", text.indexOf(`  async ${pager.all}(`));
@@ -2803,8 +2814,7 @@ ${keyLine}${body}
       const item = tsSseItemType(op, typeAliases);
       members.push(`  /** Open the event stream. The caller owns it: iterate it, then close() or break. */
   async ${tsProp(streamName)}(${contract.params}): Promise<SSEStream<${item}>> {
-    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
-    const response = await ${requestCall(op, contract, "Response", true)};
+${pathParamsLine(contract)}    const response = await ${requestCall(op, contract, "Response", true)};
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().includes("text/event-stream")) {
       void response.body?.cancel().catch(() => {});
@@ -2840,6 +2850,8 @@ ${members.join("\n\n")}
     };
   });
   const resourceClassDefs = resourceModules.map((row) => `${TS_MODULE_MARK}resources/${row.file}.ts\n${row.source}`).join("");
+  const validationTables = kitValidationTables(api);
+  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
   const clientClassDef = `/** Every operation under its operation id. \`client.raw\` and the client itself both carry these. */
 export interface ${operationsName} {
 ${compat.map((row) => `  ${tsProp(row.name)}: ${row.type};`).join("\n")}
@@ -2864,7 +2876,7 @@ ${resourceModules.map((row) => `  readonly ${row.ns}: ${row.classId};`).join("\n
   readonly raw: ${operationsName};
   constructor(options: ClientOptions = {}) {
     super(options);
-${resourceModules.map((row) => `    this.${row.ns} = new ${row.classId}(this);`).join("\n")}
+${validationHelper ? "    this.responseValidator = validateOperationResponse;\n" : ""}${resourceModules.map((row) => `    this.${row.ns} = new ${row.classId}(this);`).join("\n")}
     this.raw = {
 ${compat.map((row) => `      ${tsProp(row.name)}: ${row.bind},`).join("\n")}
     };
@@ -3149,10 +3161,13 @@ function paginationPageKey(value: unknown): string {
     ? `const GRAPHQL_DOCUMENTS: Record<string, string> = ${JSON.stringify(Object.fromEntries(gqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)};\n\n`
     : "";
 
-  const validationTables = kitValidationTables(api);
-  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
   const mark = (module: string, source: string): string => source ? `${TS_MODULE_MARK}${module}\n${source}` : "";
-  return `${mark("types.ts", `${schemaTypes}${emitParamTypes(paramTypes)}`)}${mark("core/sse.ts", sseHelper)}${mark("core/form.ts", formHelper)}${mark("core/graphql.ts", gqlDocs)}${mark("core/pagination.ts", `${cursorHelper}${rowsHelper}`)}${mark("core/validation.ts", validationHelper)}${TS_MODULE_MARK}core/options.ts
+  return `${mark("types.ts", `${schemaTypes}${emitParamTypes(paramTypes)}`)}${mark("core/sse.ts", sseHelper)}${mark("core/form.ts", formHelper)}${mark("core/graphql.ts", gqlDocs)}${mark("core/pagination.ts", `${cursorHelper}${rowsHelper}`)}${mark("core/validation.ts", validationHelper ? `${validationHelper}/** Check one operation's decoded response against its schema. The full client installs this. */
+function validateOperationResponse(operationId: string, value: unknown): void {
+  validateResponse(RESPONSE_SCHEMAS[operationId] ?? { kind: "any" }, value);
+}
+
+` : "")}${TS_MODULE_MARK}core/options.ts
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 export interface TransportContext {
@@ -3314,11 +3329,9 @@ export class APIPromise<T> extends Promise<T> {
 Object.defineProperty(APIPromise, Symbol.species, { configurable: true, value: Promise });
 
 /**
- * A list call. Await it for the first page, or iterate it for every row across pages.
- * Nothing is sent until one of the two happens, and iterating never fetches a page twice.
- *
- * @example
- * for await (const row of client.items.list()) console.log(row);
+ * A list call. Await it for the first page, or iterate it with for await for every row
+ * across pages. Nothing is sent until one of the two happens, and iterating never fetches
+ * a page twice.
  */
 export class PagePromise<T, Item> extends APIPromise<T> {
   constructor(handlePromise: Promise<APIResponseHandle<T>>, iterate: () => AsyncIterable<Item>) {
@@ -3358,6 +3371,28 @@ export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined>;
 }
 
+/** One request, as a generated resource method describes it. */
+export interface RequestSpec {
+  method: string;
+  path: string;
+  body?: unknown;
+  query?: object;
+  headers?: Record<string, string | number | boolean | undefined>;
+  cookies?: Record<string, string | number | boolean | undefined>;
+  /** The API says a repeat is safe, so a failure may be retried without an idempotency key. */
+  idempotent?: boolean;
+  bodyEncoding?: "form" | "multipart";
+  accept?: string;
+  /** Field of a 200 envelope that reports failure when false. */
+  logicalError?: string;
+  graphql?: { query: string; field: string };
+  /** Security alternatives the operation accepts. Empty means no credential is needed. */
+  auth?: AuthRequirementSpec[];
+  /** Hand the Response to the caller untouched: binary bodies and event streams. */
+  raw?: boolean;
+  opts?: RequestOptions;
+}
+
 /** Methods keep working when pulled off the resource, as in const { list } = client.items. */
 function bindMethods(target: object): void {
   const proto = Object.getPrototypeOf(target) as Record<string, unknown>;
@@ -3367,15 +3402,6 @@ function bindMethods(target: object): void {
       Object.defineProperty(target, name, { value: (member as (...args: unknown[]) => unknown).bind(target), writable: true, configurable: true });
     }
   }
-}
-
-/** Give an unsafe call a key when the caller sent none, so a retry cannot run it twice. */
-function withIdempotencyKey(opts: RequestOptions | undefined, headers?: object): RequestOptions | undefined {
-  if (opts?.idempotencyKey !== undefined) return opts;
-  if (headers && Object.entries(headers).some(([name, value]) => name.toLowerCase() === ${IDEMPOTENCY_HEADER_JSON} && value !== undefined)) return opts;
-  const runtime = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  const key = runtime?.randomUUID ? runtime.randomUUID() : [Date.now(), Math.random(), Math.random()].map((part) => part.toString(16).replace("0.", "")).join("-");
-  return { ...opts, idempotencyKey: key };
 }
 
 ${TS_MODULE_MARK}core/errors.ts
@@ -3681,6 +3707,11 @@ export class ${coreName} {
   /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */
   lastEventId?: string;
   readonly options: ClientOptions & { baseUrl: string };
+  /**
+   * Checks a decoded response against the API's schemas. The full client sets it. A core
+   * used on its own leaves it unset, so a bundle of one resource does not carry every schema.
+   */
+  responseValidator?: (operationId: string, value: unknown) => void;
   constructor(options: ClientOptions = {}) {
     if (options.maxRetries !== undefined && (!Number.isInteger(options.maxRetries) || options.maxRetries < 0)) throw new TypeError("maxRetries must be a non-negative integer");
     if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new TypeError("timeout must be a positive number");
@@ -3693,6 +3724,13 @@ export class ${coreName} {
   /** Release client-owned resources. The fetch transport owns no persistent handle. */
   close(): void {}
 
+  /** Run response validation for one operation when the validate option is on. */
+  checkResponse(operationId: string, value: unknown): void {
+    if (!this.options.validate) return;
+    if (!this.responseValidator) throw new TypeError("validate is on but no response schemas are loaded: use the full client, or set responseValidator");
+    this.responseValidator(operationId, value);
+  }
+
   /**
    * A copy of this client with some options replaced. The original is not changed.
    *
@@ -3701,7 +3739,12 @@ export class ${coreName} {
    */
   withOptions(options: ClientOptions): this {
     const Self = this.constructor as new (options: ClientOptions) => this;
-    return new Self({ ...this.options, ...options });
+    const merged: ClientOptions = { ...this.options, ...options };
+    // The stored token is the resolved credential, so a new apiKey must replace it.
+    if (options.apiKey !== undefined && options.token === undefined) merged.token = options.apiKey;
+    const next = new Self(merged);
+    next.responseValidator ??= this.responseValidator;
+    return next;
   }
 
   /**
@@ -3716,7 +3759,12 @@ export class ${coreName} {
     return this.request<T>(verb, path, body, undefined, verb === "GET" || verb === "HEAD", undefined, undefined, opts, "", undefined, undefined, undefined, DEFAULT_AUTH_REQUIREMENTS);
   }
 
-  /** The request primitive the generated resources call. Prefer a resource method, or call() for an undeclared path. */
+  /** Send one request described by name. The generated resources call this. */
+  execute<T>(spec: RequestSpec): APIPromise<T> {
+    return this.request<T>(spec.method, spec.path, spec.body, spec.query, spec.idempotent ?? false, spec.headers, spec.cookies, spec.opts, spec.bodyEncoding ?? "", spec.accept, spec.logicalError, spec.graphql, spec.auth ?? [], spec.raw ?? false);
+  }
+
+  /** The positional request primitive under execute(). Prefer a resource method, or call() for an undeclared path. */
   request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
     return new APIPromise(this.requestResult<T>(method, path, body, query, retry, extraHeaders, extraCookies, opts, bodyEncoding, accept, logicalError, graphql, authRequirements, ownedStream));
   }
