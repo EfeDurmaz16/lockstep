@@ -25,7 +25,7 @@ B: { type: object, properties: { name: { type: string } } }
 };
 
 function fakeFetch(seen: string[]): typeof fetch {
-  return (async (input: RequestInfo | URL) => {
+  return (async (input: Parameters<typeof fetch>[0]) => {
     const url = String(input);
     seen.push(url);
     const body = REMOTE[url];

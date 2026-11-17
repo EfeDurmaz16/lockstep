@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { formatInspect } from "../src/adapter.js";
 import { operationsOf, type ApiIR, type Operation, type Schema } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { dispatchParams } from "../src/schema.js";
@@ -165,6 +166,7 @@ describe("beta twins", () => {
     expect(beta.headerParams.map((param) => param.name)).toContain("openai-beta");
     expect(op(ir, "beta_getResponse").variant).toEqual({ of: "getResponse", name: "beta" });
     expect(op(ir, "beta_deleteResponse").name).toBe("responses.deleteBeta");
+    expect(formatInspect(ir)).toContain("- beta_createResponse is the beta variant of createResponse (POST /responses?beta=true)");
   });
 
   it("keeps Anthropic messages.create with its own body, apart from the beta body", () => {
