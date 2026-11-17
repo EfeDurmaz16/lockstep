@@ -8,6 +8,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WirekitError } from "../protocol.js";
 import type { LoadSpec, WorkerTarget } from "../worker.js";
+import { goHost } from "./go.js";
 import { pythonHost } from "./python.js";
 
 export interface HostProgram {
@@ -43,7 +44,7 @@ function nodeHost(name: "ts" | "cli" | "mcp", scratch: string): HostProgram {
   return { command: process.execPath, args: [entry, "--scratch", scratch], cwd: scratch };
 }
 
-export async function hostFor(target: WorkerTarget, spec: LoadSpec, scratch: string, _options: HostOptions = {}): Promise<HostProgram> {
+export async function hostFor(target: WorkerTarget, spec: LoadSpec, scratch: string, options: HostOptions = {}): Promise<HostProgram> {
   if (spec.hostCommand) return { command: spec.hostCommand.command, args: spec.hostCommand.args, cwd: spec.hostCommand.cwd ?? scratch };
   switch (target) {
     case "ts":
@@ -51,6 +52,8 @@ export async function hostFor(target: WorkerTarget, spec: LoadSpec, scratch: str
     case "python":
     case "python-async":
       return pythonHost(spec, scratch);
+    case "go":
+      return goHost(spec, scratch, options.cacheDir);
     default:
       throw new WirekitError("start-failed", `no wirekit host for target ${target}`);
   }
