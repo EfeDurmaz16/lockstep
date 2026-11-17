@@ -6,7 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { inputUnavailable } from "../src/corpus-gate/compare.js";
 import { cachePath, materialize, sha256Hex } from "../src/corpus-gate/fetch.js";
-import { childEnv, DEFAULT_PYTHON, runChild, runCorpus, runSpec, Slots, type RunOptions } from "../src/corpus-gate/run.js";
+import * as run from "../src/corpus-gate/run.js";
+import { childEnv, DEFAULT_PYTHON, runChild, runCorpus, runSpec, Slots, type ChildResult, type RunOptions } from "../src/corpus-gate/run.js";
 import type { GateSpec, SpecResult } from "../src/corpus-gate/types.js";
 
 function gateSpec(id: string, body: string, extra: Partial<GateSpec> = {}): GateSpec {
@@ -82,6 +83,20 @@ describe("corpus gate: processes and scheduling", () => {
     expect(env.PATH).toBe("/bin");
   });
 
+  it("passes children an allowlist, so cloud keys and database URLs never reach code generated from a third-party spec", () => {
+    const env = childEnv(1024, {
+      PATH: "/bin",
+      HOME: "/home/x",
+      UV_CACHE_DIR: "/cache/uv",
+      LC_ALL: "C.UTF-8",
+      AWS_ACCESS_KEY_ID: "AKIAEXAMPLE",
+      GH_PAT: "github_pat_x",
+      DATABASE_URL: "postgres://user:pw@db/x",
+      STRIPE_KEY: "sk_test_x",
+    });
+    expect(Object.keys(env).sort()).toEqual(["HOME", "LC_ALL", "NODE_OPTIONS", "NO_COLOR", "PATH", "PYTHONDONTWRITEBYTECODE", "PYTHONNOUSERSITE", "PYTHONPATH", "UV_CACHE_DIR"]);
+  });
+
   it("serves a waiting heavy spec before lighter ones that arrived later", async () => {
     const slots = new Slots(2);
     const order: string[] = [];
@@ -109,6 +124,56 @@ describe("corpus gate: processes and scheduling", () => {
     expect(ran).toEqual(["a", "b"]);
     expect(results.map((result) => result.failure?.class ?? "ran")).toEqual(["ran", "ran", "budget"]);
   });
+});
+
+describe("corpus gate: a kit that is less than a kit", () => {
+  const child = (stdout: string, code = 0): ChildResult => ({ code, timedOut: false, stdout, stderr: "", seconds: 1 });
+
+  it("fails Python when sdk.py defines no class, even though nothing failed to resolve", () => {
+    expect(run.pythonStage(child("ok 0 0\n"))).toMatchObject({ status: "fail", class: "python-empty" });
+    expect(run.pythonStage(child("ok 0 2\n"))).toMatchObject({ status: "pass" });
+    expect(run.pythonStage(child("ok 14 20\n"))).toMatchObject({ status: "pass" });
+  });
+
+  it("fails typecheck when generate stops emitting cli.ts or mcp.ts", async () => {
+    // A stand-in CLI: inspect and check succeed, generate writes only sdk.ts.
+    const dir = mkdtempSync(join(tmpdir(), "corpus-gate-thin-kit-"));
+    const cli = join(dir, "cli.mjs");
+    writeFileSync(
+      cli,
+      [
+        "import { mkdirSync, writeFileSync } from 'node:fs';",
+        "const [command, , , out] = process.argv.slice(2);",
+        "if (command === 'inspect') console.log('1 operation · 1 resource');",
+        "if (command === 'generate') { mkdirSync(out, { recursive: true }); writeFileSync(out + '/sdk.ts', 'export const x: number = 1;\\n'); }",
+        "if (command === 'check') console.log('Result: PASS');",
+      ].join("\n"),
+    );
+    const body = "openapi: 3.0.3\n";
+    const entry = gateSpec("thin", body);
+    const cache = mkdtempSync(join(tmpdir(), "corpus-gate-thin-cache-"));
+    writeFileSync(cachePath(cache, entry.sha256, "yaml"), body);
+    const require = createRequire(import.meta.url);
+    const result = await runSpec(entry, {
+      toolchain: {
+        cli,
+        tsc: join(dirname(require.resolve("typescript/package.json")), "bin", "tsc"),
+        typeRoots: dirname(dirname(require.resolve("@types/node/package.json"))),
+        python: { command: process.execPath, args: ["-e", "process.exit(9)"] },
+        heapMb: 512,
+      },
+      cacheDir: cache,
+      workDir: mkdtempSync(join(tmpdir(), "corpus-gate-thin-work-")),
+      jobs: 1,
+      budgetSeconds: 60,
+      checkLimit: 5,
+      timeoutScale: 1,
+      keep: false,
+      log: () => {},
+    });
+    expect(result.stages.generate.status).toBe("pass");
+    expect(result.stages.typecheck).toMatchObject({ status: "fail", class: "typecheck-missing", detail: "kit has no cli.ts, mcp.ts" });
+  }, 60_000);
 });
 
 describe("corpus gate: a runner bug", () => {

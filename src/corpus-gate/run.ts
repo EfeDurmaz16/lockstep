@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   checkFailureClass,
   checkFailureDetail,
+  checkFindings,
   crashClass,
   firstLine,
   generateFailureClass,
@@ -141,13 +142,19 @@ export function runChild(
   });
 }
 
-/** Environment for every child: the caller's PATH and toolchain, never a Lockstep token. */
+/**
+ * Variables a child may inherit. Everything else is dropped: the children run code
+ * generated from third-party specs, so a developer's AWS_ACCESS_KEY_ID, GH_PAT or
+ * DATABASE_URL must never reach them. Locale, temp dirs and the uv and Python install
+ * locations are all the toolchain needs.
+ */
+const INHERITED = /^(PATH|HOME|TMPDIR|TMP|TEMP|LANG|LANGUAGE|LC_[A-Z]+|TZ|XDG_[A-Z_]+|UV_[A-Z0-9_]+|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|SYSTEMROOT|SystemRoot|COMSPEC|PATHEXT)$/;
+
+/** Environment for every child: an allowlist of the caller's toolchain variables plus the gate's own settings. */
 export function childEnv(heapMb: number, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(base)) {
-    if (value === undefined) continue;
-    if (/^LOCKSTEP_/.test(key) || /TOKEN|SECRET|PASSWORD|API_KEY/i.test(key)) continue;
-    if (key === "NODE_OPTIONS") continue;
+    if (value === undefined || !INHERITED.test(key)) continue;
     env[key] = value;
   }
   env.NODE_OPTIONS = `--max-old-space-size=${heapMb}`;
@@ -171,12 +178,15 @@ export const PYTHON_PROBE = [
   "try:",
   "    spec.loader.exec_module(mod)",
   "    resolved = 0",
+  "    classes = 0",
   "    for name in dir(mod):",
   "        obj = getattr(mod, name)",
-  "        if isinstance(obj, type) and getattr(obj, '__module__', None) == 'lockstep_gate_sdk' and getattr(obj, '__annotations__', None):",
-  "            typing.get_type_hints(obj)",
-  "            resolved += 1",
-  "    print('ok', resolved)",
+  "        if isinstance(obj, type) and getattr(obj, '__module__', None) == 'lockstep_gate_sdk':",
+  "            classes += 1",
+  "            if getattr(obj, '__annotations__', None):",
+  "                typing.get_type_hints(obj)",
+  "                resolved += 1",
+  "    print('ok', resolved, classes)",
   "except BaseException as error:",
   "    message = str(error).splitlines()[0] if str(error) else ''",
   "    print('error', type(error).__name__, message[:300], file=sys.stderr)",
@@ -298,44 +308,9 @@ export async function runSpec(spec: GateSpec, options: RunOptions): Promise<Spec
   } else stages.generate = { status: "pass", seconds: generate.seconds };
 
   if (stages.generate.status === "pass") {
-    const files = ["sdk.ts", "cli.ts", "mcp.ts"].filter((name) => existsSync(join(kit, name)));
-    const tsc = await runChild(
-      node,
-      [
-        toolchain.tsc,
-        "--noEmit",
-        "--strict",
-        "--skipLibCheck",
-        "--target",
-        "ES2022",
-        "--module",
-        "NodeNext",
-        "--moduleResolution",
-        "NodeNext",
-        "--allowImportingTsExtensions",
-        "--types",
-        "node",
-        "--typeRoots",
-        toolchain.typeRoots,
-        "--pretty",
-        "false",
-        ...files,
-      ],
-      { cwd: kit, env, timeoutMs: timeout("typecheck") },
-    );
-    const typed = readTsc(tsc.stdout);
-    if (tsc.timedOut) stages.typecheck = timedOut("typecheck", tsc);
-    else if (tsc.code === 0) {
-      stages.typecheck = { status: "pass", seconds: tsc.seconds };
-      metrics.typeErrors = 0;
-    } else if (typed.errors > 0) {
-      metrics.typeErrors = typed.errors;
-      metrics.typeErrorCodes = topCodes(typed.codes);
-      stages.typecheck = { status: "fail", seconds: tsc.seconds, class: "typecheck-errors", detail: `${typed.errors} errors; first: ${typed.first ?? ""}`.slice(0, 220) };
-    } else {
-      const text = `${tsc.stderr}\n${tsc.stdout}`;
-      stages.typecheck = { status: "fail", seconds: tsc.seconds, class: `typecheck-${crashClass(text) ?? "error"}`, detail: firstLine(text) || `exit ${tsc.code}` };
-    }
+    const missing = KIT_TS.filter((name) => !existsSync(join(kit, name)));
+    if (missing.length) stages.typecheck = { status: "fail", class: "typecheck-missing", detail: `kit has no ${missing.join(", ")}` };
+    else stages.typecheck = await typecheck(kit, toolchain, env, timeout("typecheck"), metrics);
 
     const sdkPy = join(kit, "sdk.py");
     if (!existsSync(sdkPy)) stages.python = { status: "fail", class: "python-missing", detail: "kit has no sdk.py" };
@@ -343,17 +318,7 @@ export async function runSpec(spec: GateSpec, options: RunOptions): Promise<Spec
       const probe = join(dir, "probe.py");
       writeFileSync(probe, `${PYTHON_PROBE}\n`);
       const py = await runChild(toolchain.python.command, [...toolchain.python.args, probe, sdkPy], { cwd: dir, env, timeoutMs: timeout("python") });
-      if (py.timedOut) stages.python = timedOut("python", py);
-      else if (py.code === 0 && /^ok \d+/m.test(py.stdout)) stages.python = { status: "pass", seconds: py.seconds };
-      else {
-        const error = /^error (\w+)/m.exec(py.stderr)?.[1];
-        stages.python = {
-          status: "fail",
-          seconds: py.seconds,
-          class: error ? `python-${error}` : "python-error",
-          detail: firstLine(py.stderr || py.stdout) || `exit ${py.code}`,
-        };
-      }
+      stages.python = pythonStage(py);
     }
   }
   // The kit can be hundreds of megabytes on a huge spec; check regenerates its own surfaces.
@@ -366,9 +331,77 @@ export async function runSpec(spec: GateSpec, options: RunOptions): Promise<Spec
     const text = `${check.stdout}\n${check.stderr}`;
     const cls = checkFailureClass(text);
     const reason = checkFailureDetail(check.stdout);
+    const findings = cls.startsWith("check-claim-") ? checkFindings(check.stdout) : undefined;
+    if (findings !== undefined) metrics.checkFindings = findings;
     stages.check = { status: "fail", seconds: check.seconds, class: cls, detail: (reason ? reason.trim() : firstLine(text) || `exit ${check.code}`).slice(0, 220) };
   }
   return finish();
+}
+
+/** The TypeScript files every kit must hold. A generator that stops emitting one fails typecheck. */
+export const KIT_TS = ["sdk.ts", "cli.ts", "mcp.ts"] as const;
+
+/** The gate's own strict tsc over the kit; it never trusts generate's report. */
+async function typecheck(kit: string, toolchain: Toolchain, env: NodeJS.ProcessEnv, timeoutMs: number, metrics: SpecMetrics): Promise<StageResult> {
+  const tsc = await runChild(
+    process.execPath,
+    [
+      toolchain.tsc,
+      "--noEmit",
+      "--strict",
+      "--skipLibCheck",
+      "--target",
+      "ES2022",
+      "--module",
+      "NodeNext",
+      "--moduleResolution",
+      "NodeNext",
+      "--allowImportingTsExtensions",
+      "--types",
+      "node",
+      "--typeRoots",
+      toolchain.typeRoots,
+      "--pretty",
+      "false",
+      ...KIT_TS,
+    ],
+    { cwd: kit, env, timeoutMs },
+  );
+  const typed = readTsc(tsc.stdout);
+  if (tsc.timedOut) return timedOut("typecheck", tsc);
+  if (tsc.code === 0) {
+    metrics.typeErrors = 0;
+    return { status: "pass", seconds: tsc.seconds };
+  }
+  if (typed.errors > 0) {
+    metrics.typeErrors = typed.errors;
+    metrics.typeErrorCodes = topCodes(typed.codes);
+    return { status: "fail", seconds: tsc.seconds, class: "typecheck-errors", detail: `${typed.errors} errors; first: ${typed.first ?? ""}`.slice(0, 220) };
+  }
+  const text = `${tsc.stderr}\n${tsc.stdout}`;
+  return { status: "fail", seconds: tsc.seconds, class: `typecheck-${crashClass(text) ?? "error"}`, detail: firstLine(text) || `exit ${tsc.code}` };
+}
+
+/**
+ * Judge the Python probe. It must exit 0 and report at least one class defined by
+ * `sdk.py`: an empty or class-less module is not an SDK, even though nothing in it fails
+ * to resolve. A kit whose classes carry no annotations still passes, since a spec with no
+ * schemas can legitimately produce a client class and nothing else.
+ */
+export function pythonStage(py: ChildResult): StageResult {
+  if (py.timedOut) return timedOut("python", py);
+  const ok = /^ok (\d+) (\d+)/m.exec(py.stdout);
+  if (py.code === 0 && ok) {
+    if (Number(ok[2]) > 0) return { status: "pass", seconds: py.seconds };
+    return { status: "fail", seconds: py.seconds, class: "python-empty", detail: "sdk.py defines no classes" };
+  }
+  const error = /^error (\w+)/m.exec(py.stderr)?.[1];
+  return {
+    status: "fail",
+    seconds: py.seconds,
+    class: error ? `python-${error}` : "python-error",
+    detail: firstLine(py.stderr || py.stdout) || `exit ${py.code}`,
+  };
 }
 
 /** A FIFO counting semaphore: a heavy spec waits for its slots instead of being overtaken forever. */
