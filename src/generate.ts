@@ -6546,14 +6546,26 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
 `;
 }
 
-function generateGoSdk(api: ApiIR): string {
-  const className = clientClassName(api);
+/** The method each operation gets on the Go client. Go still names by operationId. */
+export function goMethodNames(api: ApiIR): Map<Operation, string> {
   // Two operationIds can sanitize to one Go identifier (delete-webhook and
   // delete_webhook); Go rejects the duplicate method, so ids are deduped here.
   const usedGoIds = new Set(GO_CLIENT_MEMBERS);
+  const out = new Map<Operation, string>();
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      out.set(op, uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds));
+    }
+  }
+  return out;
+}
+
+function generateGoSdk(api: ApiIR): string {
+  const className = clientClassName(api);
+  const goNames = goMethodNames(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds);
+      const id = goNames.get(op) ?? goIdent(op.id);
       const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push("body any");

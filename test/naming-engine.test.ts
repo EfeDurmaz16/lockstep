@@ -1,0 +1,334 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { generateSurfaces } from "../src/generate.js";
+import { formatLockfile, parseLockfile } from "../src/lockfile.js";
+import { parseNamesConfig } from "../src/naming/config.js";
+import { planNames, type NamesConfig } from "../src/naming/engine.js";
+import { buildNamesReport, formatNamesReport } from "../src/naming/report.js";
+import { parseOpenApi } from "../src/parse.js";
+
+type Route = { id?: string; summary?: string; name?: string };
+
+/** A spec from a route table: `"POST /emails": { id: "emails/send" }`. */
+function spec(routes: Record<string, Route>): string {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const [key, route] of Object.entries(routes)) {
+    const [method, path] = key.split(" ") as [string, string];
+    const parameters = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => ({ name: match[1], in: "path", required: true, schema: { type: "string" } }));
+    (paths[path] ??= {})[method.toLowerCase()] = {
+      ...(route.id ? { operationId: route.id } : {}),
+      ...(route.summary ? { summary: route.summary } : {}),
+      ...(route.name ? { "x-lockstep-name": route.name } : {}),
+      ...(parameters.length ? { parameters } : {}),
+      responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } } },
+    };
+  }
+  return JSON.stringify({ openapi: "3.0.3", info: { title: "Naming", version: "1.0.0" }, paths });
+}
+
+function names(routes: Record<string, Route>, config?: NamesConfig): Record<string, string> {
+  const plan = planNames(parseOpenApi("naming.json", spec(routes)), { config });
+  return Object.fromEntries(plan.names.map((row) => [`${row.httpMethod} ${row.path}`, row.name]));
+}
+
+const resendPath = resolve("test/fixtures/naming-resend.yaml");
+const resend = () => parseOpenApi(resendPath, readFileSync(resendPath, "utf8"));
+
+describe("naming engine: verbs", () => {
+  it("keeps the verb the author wrote in the operationId instead of forcing create and delete", () => {
+    const got = names({
+      "POST /emails": { id: "emails/send" },
+      "GET /emails": { id: "emails/list" },
+      "DELETE /api-keys/{id}": { id: "api-keys/remove" },
+      "POST /suppressions": { id: "suppressions/add" },
+    });
+    expect(got["POST /emails"]).toBe("emails.send");
+    expect(got["DELETE /api-keys/{id}"]).toBe("apiKeys.remove");
+    expect(got["POST /suppressions"]).toBe("suppressions.add");
+  });
+
+  it("reads a verb off the summary when the operationId only restates the route", () => {
+    const got = names({
+      "POST /messages": { id: "PostMessages", summary: "Send a message" },
+      "POST /widgets": { id: "PostWidgets", summary: "Create a widget" },
+    });
+    expect(got["POST /messages"]).toBe("messages.send");
+    expect(got["POST /widgets"]).toBe("widgets.create");
+  });
+
+  it("infers CRUD from the method and the path shape when nothing is authored", () => {
+    const got = names({
+      "GET /widgets": {},
+      "POST /widgets": {},
+      "GET /widgets/{id}": {},
+      "PATCH /widgets/{id}": {},
+      "DELETE /widgets/{id}": {},
+      "POST /widgets/{id}/cancel": {},
+    });
+    expect(Object.values(got).sort()).toEqual(["widgets.cancel", "widgets.create", "widgets.delete", "widgets.get", "widgets.list", "widgets.update"]);
+  });
+
+  it("does not call a read verb on a collection get", () => {
+    const got = names({ "GET /sections/{id}/tasks": { id: "getTasksForSection" }, "GET /inboxes/{id}/agent": { id: "inboxes/get-agent" }, "GET /inboxes/{id}": { id: "getInbox" } });
+    expect(got["GET /sections/{id}/tasks"]).toBe("sections.listTasks");
+    expect(got["GET /inboxes/{id}/agent"]).toBe("inboxes.getAgent");
+  });
+
+  it("treats a noun leaf that also answers GET as a thing, and a verb leaf as an action", () => {
+    const got = names({
+      "GET /customers/{id}": {},
+      "GET /customers/{id}/cash_balance": {},
+      "POST /customers/{id}/cash_balance": {},
+      "POST /invoices/{id}/add_lines": {},
+      "GET /invoices/{id}": {},
+    });
+    expect(got["POST /customers/{id}/cash_balance"]).toBe("customers.updateCashBalance");
+    expect(got["POST /invoices/{id}/add_lines"]).toBe("invoices.addLines");
+  });
+
+  it("spells inferred CRUD verbs with the house vocabulary from names.verbs", () => {
+    const got = names({ "GET /widgets/{id}": {}, "DELETE /widgets/{id}": {} }, { verbs: { get: "retrieve", delete: "remove" } });
+    expect(got["GET /widgets/{id}"]).toBe("widgets.retrieve");
+    expect(got["DELETE /widgets/{id}"]).toBe("widgets.remove");
+  });
+});
+
+describe("naming engine: resources", () => {
+  it("flat: one resource per collection, sub-resources join the method", () => {
+    const plan = planNames(resend());
+    const got = Object.fromEntries(plan.names.map((row) => [row.operationId, row.name]));
+    expect(got["inboxes/reply-thread-email"]).toBe("inboxes.replyThreadEmail");
+    expect(got["inboxes/add-thread-labels"]).toBe("inboxes.addThreadLabels");
+    expect(got["inboxes/remove-thread-label"]).toBe("inboxes.removeThreadLabel");
+    expect(got["webhooks/rotate-signing-secret"]).toBe("webhooks.rotateSigningSecret");
+    // Nothing lives on /oauth, so the chain is one resource, as the resend SDK has it.
+    expect(got["oauth/list-grants"]).toBe("oauthGrants.list");
+  });
+
+  it("nested: the path nests, and one-off singular leaves fold into the parent", () => {
+    const plan = planNames(resend(), { config: { nesting: "nested" } });
+    const got = Object.fromEntries(plan.names.map((row) => [row.operationId, row.name]));
+    expect(got["inboxes/reply-thread-email"]).toBe("inboxes.threads.emails.reply");
+    expect(got["emails/list-receiving-attachments"]).toBe("emails.receiving.attachments.list");
+    expect(got["webhooks/replay-event"]).toBe("webhooks.events.replay");
+    expect(got["webhooks/rotate-signing-secret"]).toBe("webhooks.rotateSigningSecret");
+    expect(plan.nodes.get("inboxesThreads")?.children).toContain("inboxesThreadsEmails");
+  });
+
+  it("nested: joins the tail past names.maxDepth instead of nesting forever", () => {
+    const got = names({ "GET /a/{a}/b/{b}/c/{c}/ds": {}, "GET /a/{a}/b/{b}/c/{c}/ds/{d}": {}, "GET /a": {} }, { nesting: "nested", maxDepth: 2 });
+    expect(got["GET /a/{a}/b/{b}/c/{c}/ds"]).toBe("a.bCDs.list");
+  });
+
+  it("nested: never needs an accessor named client, which every resource class owns", () => {
+    const plan = planNames(
+      parseOpenApi("naming.json", spec({ "GET /checkouts": {}, "GET /checkouts/client/{secret}": {}, "PATCH /checkouts/client/{secret}": {} })),
+      { config: { nesting: "nested" } },
+    );
+    expect(plan.names.map((row) => row.name).sort()).toEqual(["checkouts.getClient", "checkouts.list", "checkouts.updateClient"]);
+  });
+
+  it("follows the author's operationId scope when it is not where the path starts", () => {
+    const got = names({
+      "GET /repos/{owner}/{repo}/pulls/{n}/comments": { id: "pulls/list-review-comments" },
+      "DELETE /orgs/{org}/actions/secrets/{name}": { id: "actions/delete-org-secret" },
+      "GET /repos/{owner}/{repo}/issues": { id: "issues/list-for-repo" },
+    });
+    expect(got["GET /repos/{owner}/{repo}/pulls/{n}/comments"]).toBe("pulls.listReviewComments");
+    expect(got["DELETE /orgs/{org}/actions/secrets/{name}"]).toBe("actions.deleteOrgSecret");
+  });
+
+  it("reads a dotted route as the method name, casing and version included", () => {
+    const got = names({ "POST /admin.users.setRegular": { id: "admin_users_setRegular" }, "GET /oauth.v2.access": {}, "GET /oauth.access": {} });
+    expect(got["POST /admin.users.setRegular"]).toBe("admin.users.setRegular");
+    expect(got["GET /oauth.v2.access"]).toBe("oauth.v2.access");
+    expect(got["GET /oauth.access"]).toBe("oauth.access");
+  });
+
+  it("recovers a compound's humps from the operationId when the route writes one lower-case run", () => {
+    const got = names({ "GET /productcatalog/{id}": { id: "getProductCatalog" } });
+    expect(got["GET /productcatalog/{id}"]).toBe("productCatalog.get");
+  });
+});
+
+describe("naming engine: collisions", () => {
+  it("gives twins in one namespace a second word, never an underscore, a raw id or a bare HTTP verb", () => {
+    const plan = planNames(resend());
+    const seen = new Set<string>();
+    for (const row of plan.names) {
+      expect(seen.has(row.name), `duplicate ${row.name}`).toBe(false);
+      seen.add(row.name);
+      expect(row.name).not.toMatch(/_/);
+      expect(["post", "put", "patch"]).not.toContain(row.method);
+    }
+    // On main these two were emails.emails_listReceivingAttachments and emails.listAttachments.
+    const got = Object.fromEntries(plan.names.map((row) => [row.operationId, row.name]));
+    expect(got["emails/list-attachments"]).toBe("emails.listAttachments");
+    expect(got["emails/list-receiving-attachments"]).toBe("emails.listReceivingAttachments");
+  });
+
+  it("names a PUT beside a PATCH replace", () => {
+    const got = names({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} });
+    expect(got["PATCH /widgets/{id}"]).toBe("widgets.update");
+    expect(got["PUT /widgets/{id}"]).toBe("widgets.replace");
+  });
+
+  it("tells version twins apart by their version", () => {
+    const got = names({ "GET /v1/widgets": {}, "GET /v2/widgets": {} });
+    expect(Object.values(got).sort()).toEqual(["widgets.list", "widgets.listV2"]);
+  });
+
+  it("records the rule and the losing alternative for every adjusted name", () => {
+    const plan = planNames(parseOpenApi("naming.json", spec({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} })));
+    const put = plan.names.find((row) => row.httpMethod === "PUT")!;
+    expect(put.rules.adjusted).toContain("collision");
+    expect(put.alternatives.map((alt) => alt.name)).toContain("widgets.update");
+    expect(put.why.join("\n")).toContain("collision");
+  });
+});
+
+describe("naming engine: overrides", () => {
+  it("x-lockstep-name sets the method, or the resource and the method", () => {
+    const got = names({ "POST /emails": { name: "dispatch" }, "POST /emails/batch": { name: "batch.send" } });
+    expect(got["POST /emails"]).toBe("emails.dispatch");
+    expect(got["POST /emails/batch"]).toBe("batch.send");
+  });
+
+  it("names.operations in lockstep.yaml wins over x-lockstep-name", () => {
+    const got = names({ "POST /emails": { id: "sendEmail", name: "dispatch" } }, { operations: { sendEmail: "mail.deliver" } });
+    expect(got["POST /emails"]).toBe("mail.deliver");
+  });
+
+  it("refuses a names section it cannot honor instead of ignoring it", () => {
+    expect(() => parseNamesConfig({ nestin: "nested" })).toThrow(/unknown key "nestin"/);
+    expect(() => parseNamesConfig({ nesting: "deep" })).toThrow(/flat or nested/);
+    expect(() => parseNamesConfig({ operations: { sendEmail: "emails send" } })).toThrow(/operations\.sendEmail/);
+    expect(() => parseNamesConfig({ verbs: { remove: "del" } })).toThrow(/verbs\.remove/);
+    expect(parseNamesConfig({ nesting: "nested", maxDepth: 3, verbs: { delete: "remove" } })).toEqual({ nesting: "nested", maxDepth: 3, verbs: { delete: "remove" } });
+  });
+});
+
+describe("naming engine: casing and reserved words per surface", () => {
+  it("spells one decision for each surface", () => {
+    const plan = planNames(parseOpenApi("naming.json", spec({ "POST /api-keys/{id}/rotate": {}, "GET /api-keys": {} })));
+    const rotate = plan.names.find((row) => row.method === "rotate")!;
+    expect(rotate.surfaces).toEqual({ ts: "apiKeys.rotate", python: "api_keys.rotate", go: "APIKeys.Rotate", cli: "api-keys rotate", mcp: "api_keys_rotate" });
+  });
+
+  it("emits delete and import as TypeScript members and escapes only what Python refuses", () => {
+    const api = parseOpenApi("naming.json", spec({ "DELETE /widgets/{id}": {}, "GET /widgets": {}, "POST /widgets/import": { id: "widgets/import" } }));
+    const files = generateSurfaces(api).files;
+    expect(files["sdk.ts"]).toContain("readonly delete = (");
+    expect(files["sdk.ts"]).toContain("readonly import = (");
+    expect(files["sdk.ts"]).not.toContain("readonly delete_");
+    expect(files["sdk.py"]).toMatch(/def delete\(self/);
+    expect(files["sdk.py"]).toMatch(/def import_\(self/);
+  });
+});
+
+describe("naming engine: generated surfaces", () => {
+  it("nested: TypeScript and Python reach a sub-resource through its parents", () => {
+    const files = generateSurfaces(resend(), { naming: { names: { nesting: "nested" } } }).files;
+    expect(files["sdk.ts"]).toMatch(/get threads\(\): ResendClient\["inboxesThreads"\]/);
+    expect(files["sdk.ts"]).toMatch(/get emails\(\): ResendClient\["inboxesThreadsEmails"\]/);
+    // /oauth holds no operation of its own; it still needs a class to hang grants on.
+    expect(files["sdk.ts"]).toContain("this.oauth = new OauthResource(this);");
+    expect(files["sdk.py"]).toMatch(/def threads\(self\) -> "InboxesThreadsResource":/);
+    expect(files["sdk.py"]).toContain("self.oauth: OauthResource = OauthResource(self)");
+    const manifest = JSON.parse(files["surface-manifest.json"]!) as { namespaces?: Array<{ path: string[] }> };
+    expect(manifest.namespaces?.some((row) => row.path.join(".") === "inboxes.threads.emails")).toBe(true);
+  });
+
+  it("is deterministic: the same spec plans and generates the same bytes twice", () => {
+    expect(JSON.stringify(planNames(resend()).names)).toBe(JSON.stringify(planNames(resend()).names));
+    const first = generateSurfaces(resend()).files;
+    const second = generateSurfaces(resend()).files;
+    expect(second["sdk.ts"]).toBe(first["sdk.ts"]);
+    expect(second["surface-manifest.json"]).toBe(first["surface-manifest.json"]);
+  });
+});
+
+describe("naming engine: lockfile stability", () => {
+  const before = { "GET /widgets": { id: "listWidgets" }, "DELETE /widgets/{id}": { id: "deleteWidget" }, "POST /widgets/{id}/items": { id: "createWidgetItem" } };
+
+  it("keeps a name an older kit shipped, even one the engine would no longer choose", () => {
+    const api = parseOpenApi("naming.json", spec(before));
+    const fresh = parseLockfile(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
+    // What a kit generated before this engine pinned: delete_ on TypeScript and a mashed resource.
+    const old = structuredClone(fresh);
+    for (const unit of Object.values(old.units)) {
+      if (unit.kind !== "operation") continue;
+      if (unit.httpMethod === "DELETE") unit.alias = { js: "delete_", py: "delete" };
+      if (unit.httpMethod === "POST") {
+        unit.resource = "widgetsItems";
+        unit.method = "create";
+        unit.alias = { js: "create", py: "create" };
+        delete unit.resourcePath;
+      }
+    }
+    const files = generateSurfaces(api, { lockfile: old }).files;
+    expect(files["sdk.ts"]).toContain("readonly delete_ = (");
+    expect(files["sdk.ts"]).toContain("this.widgetsItems = new");
+    expect(files["sdk.ts"]).not.toContain("createItem");
+    // The lock that comes back still carries the pins, so the next run keeps them too.
+    const again = generateSurfaces(api, { lockfile: parseLockfile(JSON.parse(files["lockstep.lock"]!)) }).files;
+    expect(again["sdk.ts"]).toBe(files["sdk.ts"]);
+    const report = buildNamesReport(api, { lockfile: old });
+    expect(report.rows.find((row) => row.httpMethod === "POST")?.rule.method).toBe("lockfile");
+    expect(report.rows.find((row) => row.httpMethod === "POST")?.alternatives.map((alt) => alt.name)).toContain("widgets.createItem");
+  });
+
+  it("plans a new operation around the frozen names instead of renaming them", () => {
+    const api = parseOpenApi("naming.json", spec(before));
+    const lock = parseLockfile(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
+    const grown = parseOpenApi("naming.json", spec({ ...before, "PUT /widgets/{id}": { id: "replaceWidget" }, "POST /widgets/{id}/archive": {} }));
+    const wide = generateSurfaces(grown, { lockfile: lock }).files;
+    const names = (JSON.parse(wide["surface-manifest.json"]!) as { operations: Array<{ operationId: string; semantic: { ts: { resource: string; method: string } } }> }).operations;
+    const of = (id: string) => names.find((row) => row.operationId === id)!.semantic.ts;
+    expect(of("listWidgets")).toMatchObject({ resource: "widgets", method: "list" });
+    expect(of("deleteWidget")).toMatchObject({ resource: "widgets", method: "delete" });
+    expect(of("createWidgetItem")).toMatchObject({ resource: "widgets", method: "createItem" });
+    expect(of("replaceWidget")).toMatchObject({ resource: "widgets", method: "replace" });
+  });
+
+  it("a nested kit regenerates byte for byte from its own lockfile", () => {
+    const options = { naming: { names: { nesting: "nested" as const } } };
+    const first = generateSurfaces(resend(), options).files;
+    const lock = parseLockfile(JSON.parse(first["lockstep.lock"]!));
+    expect(Object.values(lock.units).some((unit) => unit.resourcePath?.join(".") === "inboxes.threads.emails")).toBe(true);
+    const second = generateSurfaces(resend(), { ...options, lockfile: lock }).files;
+    expect(second["sdk.ts"]).toBe(first["sdk.ts"]);
+    expect(second["sdk.py"]).toBe(first["sdk.py"]);
+    expect(second["lockstep.lock"]).toBe(formatLockfile(lock));
+    // Flipping the policy does not move a shipped name either: the lock wins until lockstep upgrade.
+    const flat = generateSurfaces(resend(), { lockfile: lock }).files;
+    expect(flat["sdk.ts"]).toBe(first["sdk.ts"]);
+  });
+});
+
+describe("lockstep names report", () => {
+  const harborPath = resolve("examples/harbor/openapi.yaml");
+  const harbor = () => parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
+
+  it("lists every Harbor operation with its rule, its alternatives and no fallback name", () => {
+    const report = buildNamesReport(harbor());
+    expect(report.rows).toHaveLength(12);
+    expect(report.summary.fallbacks).toEqual([]);
+    const add = report.rows.find((row) => row.operationId === "addOrderItem")!;
+    expect(add.emitted).toMatchObject({ ts: "orders.addItem", python: "orders.add_item", cli: "orders add-item", go: "AddOrderItem" });
+    expect(add.rule.method).toBe("id.verb");
+    expect(add.alternatives.map((alt) => alt.name)).toEqual(expect.arrayContaining(["orders.create", "orders.items.add"]));
+    const text = formatNamesReport(report, { why: true });
+    expect(text).toContain("fallback names: 0");
+    expect(text).toContain('operationId "addOrderItem" leads with the verb "add"');
+    expect(JSON.parse(formatNamesReport(report, { format: "json" })).rows).toHaveLength(12);
+  });
+
+  it("reports the names the kit emits, read back from the surface plan", () => {
+    const api = harbor();
+    const report = buildNamesReport(api);
+    const manifest = JSON.parse(generateSurfaces(api).files["surface-manifest.json"]!) as { operations: Array<{ semantic: { ts: { resource: string; method: string } } }> };
+    expect(report.rows.map((row) => row.emitted.ts)).toEqual(manifest.operations.map((row) => `${row.semantic.ts.resource}.${row.semantic.ts.method}`));
+  });
+});

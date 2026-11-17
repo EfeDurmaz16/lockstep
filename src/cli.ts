@@ -7,6 +7,7 @@ import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
+import { buildNamesReport, formatNamesReport } from "./naming/report.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
 import { checkCorpusManifest, formatCorpusCheck } from "./corpus-check.js";
@@ -170,6 +171,7 @@ const BOOLEAN_FLAGS = new Set([
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--fresh", "--why", "--md", "--strict",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -625,6 +627,20 @@ async function main(): Promise<void> {
   }
   if (command === "inspect") {
     process.stdout.write(formatInspect(loadProjectApi(argv)));
+    return;
+  }
+  if (command === "names") {
+    const project = projectOf(argv);
+    const ir = loadProjectApi(argv);
+    // With --out (or generate.out), the report reads the kit's lockfile and so
+    // shows the names that kit keeps, pins included.
+    const out = arg("--out", argv) ?? (argv.includes("--fresh") ? undefined : project?.generateOut);
+    const lockPath = out ? join(userOut(out), LOCKFILE_NAME) : undefined;
+    const lockfile = lockPath && existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
+    const report = buildNamesReport(ir, { naming: project?.naming, lockfile });
+    const format = argv.includes("--json") ? "json" : argv.includes("--md") ? "markdown" : "text";
+    process.stdout.write(formatNamesReport(report, { format, why: argv.includes("--why") }));
+    if (argv.includes("--strict") && report.summary.fallbacks.length) process.exit(1);
     return;
   }
   if (command === "analyze") {

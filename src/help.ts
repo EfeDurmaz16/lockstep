@@ -7,6 +7,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 
 Provider loop
   inspect [spec]                            read the model
+  names [spec] [--why] [--json|--md]        every operation, its name, the rule that chose it
   generate [spec] [--out dir]               kit: SDKs, CLI, mcp.ts, docs, CI, project file
   publish [dir] [--npm|--pypi] [--live]     prove then upload; dry run unless --live
   polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
@@ -73,6 +74,16 @@ Lab
 `;
 
 const COMMANDS: Record<string, string> = {
+  names: `lockstep names [spec] [--out dir] [--fresh] [--why] [--json|--md] [--strict]
+
+Print every operation, the name each surface gives it, the rule that chose the
+name, and the alternatives that lost. Reads lockstep.lock from --out or
+generate.out, so pinned names show as pinned; --fresh ignores the lock and
+shows what a new kit would get. --why adds the decision trace. --strict exits
+1 when any emitted name is a fallback (an underscore escape, a numeric suffix
+or a bare HTTP verb). Overrides: x-lockstep-name in the spec, names: in
+lockstep.yaml. See docs/naming.md.
+`,
   inspect: `lockstep inspect [spec]
 
 Print resources, operations, and auth from an OpenAPI file or GraphQL SDL.
