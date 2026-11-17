@@ -232,7 +232,7 @@ ast under python3 -I, Go, PHP, Ruby and Java with a tokenizer. Nothing is
 installed, imported or executed. Call sites that look like HTTP calls but
 could not be read are listed as unparsed, never guessed.
 Exit 0 when call sites were found, 2 when none were (cannot judge).
-See docs/fleet.md.
+See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
   fleet: `lockstep fleet <sdk>... [--docs url|dir|file] [--spec openapi] [--out dir] [--title text] [--stale-days N] [--no-registry] [--json]
 
@@ -243,7 +243,7 @@ file) to --out, default lockstep-fleet: the operation by surface matrix,
 package version, release date and release lag per SDK from the public
 registries (read only), and ranked drift findings with file:line evidence.
 No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
-See docs/fleet.md.
+See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
   run: `lockstep run <openapi-or-url>
 
