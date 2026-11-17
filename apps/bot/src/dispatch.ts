@@ -191,7 +191,7 @@ export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Pro
   let combined: Combined | null = null;
   let checkMissing = false;
   if (record.check !== null) {
-    const settled = await settle(record, checkRunId, deps, targets);
+    const settled = await settle(record, checkRunId, deps, { targets, permissions: DISPATCH_PERMISSIONS });
     combined = settled.combined;
     checkRunId = settled.checkRunId;
     checkMissing = checkRunId === null;
@@ -258,12 +258,18 @@ function fingerprint(results: ReadResult[]): string {
   return JSON.stringify(results.map(({ state, attempt }) => [state.state, "status" in state ? state.status : null, "conclusion" in state ? state.conclusion : null, attempt]));
 }
 
-async function readState(record: TargetRecord, installationId: number, deps: DispatcherDeps): Promise<ReadResult> {
+type Permissions = typeof DISPATCH_PERMISSIONS | typeof READ_RUN_PERMISSIONS;
+
+// `permissions` is the token to read with. Right after dispatching it is the
+// dispatch token, which is already cached and covers the read, so the read
+// costs no extra mint (every call counts against the Workers subrequest
+// budget). On a completion event it is a read-only token.
+async function readState(record: TargetRecord, installationId: number, deps: DispatcherDeps, permissions: Permissions): Promise<ReadResult> {
   if (record.outcome === "error") return { state: { repo: record.repo, workflow: record.workflow, state: "error", message: record.message }, attempt: null, failed: false };
   if (record.runId === null) return { state: { repo: record.repo, workflow: record.workflow, state: "untracked", htmlUrl: record.htmlUrl }, attempt: null, failed: false };
   const base = { repo: record.repo, workflow: record.workflow, state: "run" as const, runId: record.runId, htmlUrl: record.htmlUrl };
   try {
-    const token = await deps.tokens.token({ installationId, repositories: [record.repo], permissions: READ_RUN_PERMISSIONS });
+    const token = await deps.tokens.token({ installationId, repositories: [record.repo], permissions });
     const run = await deps.github.getWorkflowRun(token, record.repo, record.runId);
     return { state: { ...base, status: run.status, conclusion: run.conclusion, htmlUrl: run.htmlUrl ?? base.htmlUrl }, attempt: run.runAttempt, failed: false };
   } catch (error) {
@@ -274,24 +280,26 @@ async function readState(record: TargetRecord, installationId: number, deps: Dis
 }
 
 // Reads every target's outcome and run state and completes the check if, and
-// only if, every target is done. `known` passes outcomes the caller already
-// holds so executePlan does not re-read what it just wrote. Returns the check
-// run id, which is new when this call had to create the check.
+// only if, every target is done. `known` passes the outcomes and the token
+// permissions executePlan already holds, so it re-reads nothing it just wrote
+// and mints no read token. Returns the check run id, which is new when this
+// call had to create the check.
 async function settle(
   record: DispatchRecord,
   checkRunId: number | null,
   deps: DispatcherDeps,
-  known?: TargetRecord[],
+  known?: { targets: TargetRecord[]; permissions: Permissions },
 ): Promise<{ combined: Combined; written: boolean; retryable: boolean; checkRunId: number | null }> {
+  const permissions = known?.permissions ?? READ_RUN_PERMISSIONS;
   const outcomes = await Promise.all(
-    record.targets.map(async (planned, index) => known?.[index] ?? (await deps.store.getTargetDispatch(record.dispatchId, planned.repo, planned.workflow))),
+    record.targets.map(async (planned, index) => known?.targets[index] ?? (await deps.store.getTargetDispatch(record.dispatchId, planned.repo, planned.workflow))),
   );
   const readAll = () =>
     Promise.all(
       outcomes.map((outcome, index) =>
         outcome === null
           ? Promise.resolve({ state: plannedState(record.targets[index] as { repo: string; workflow: string }), attempt: null, failed: false })
-          : readState(outcome, record.installationId, deps),
+          : readState(outcome, record.installationId, deps, permissions),
       ),
     );
   const first = await readAll();

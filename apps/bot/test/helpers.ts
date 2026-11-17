@@ -34,16 +34,21 @@ export type Harness = {
   clock: { now: number };
 };
 
-export function harness(options: { config?: InstallationsConfig; settings?: Partial<AppSettings>; privateKey?: string; timeoutMs?: number } = {}): Harness {
-  const clock = { now: FIXTURE_TIME + 60 };
+// `isolate` starts a second app over the same GitHub fake, store, clock, and
+// log as an existing harness, with nothing cached in memory: what a delivery
+// that lands in a fresh Workers isolate sees.
+export function harness(
+  options: { config?: InstallationsConfig; settings?: Partial<AppSettings>; privateKey?: string; timeoutMs?: number; isolate?: Harness } = {},
+): Harness {
+  const clock = options.isolate?.clock ?? { now: FIXTURE_TIME + 60 };
   const nowSeconds = () => clock.now;
   const { privateKey, publicKey } = appKeys();
-  const fake = new GitHubFake(fakeRepos(), new Set([4242]), publicKey, TEST_ISSUER, nowSeconds);
+  const fake = options.isolate?.fake ?? new GitHubFake(fakeRepos(), new Set([4242]), publicKey, TEST_ISSUER, nowSeconds);
   const signer = new AppJwtSigner(TEST_ISSUER, options.privateKey ?? privateKey, nowSeconds);
   const github = new FetchGitHubApi({ apiUrl: "https://api.github.test", fetch: fake.fetch, appJwt: () => signer.token(), ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }) });
-  const logger = new MemoryLogger();
-  const kv = new MemoryStore(nowSeconds);
-  const store = new BotStore(kv);
+  const logger = options.isolate?.logger ?? new MemoryLogger();
+  const kv = options.isolate?.kv ?? new MemoryStore(nowSeconds);
+  const store = options.isolate?.store ?? new BotStore(kv);
   const app = createApp({
     settings: {
       webhookSecrets: [TEST_SECRET],

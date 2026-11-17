@@ -4,6 +4,7 @@
 
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { parseInstallationsConfig } from "../src/config.js";
 import { type DispatchEventV1 } from "../src/contract.js";
 import {
   FIXTURE_TIME,
@@ -319,6 +320,71 @@ describe("review findings (second adversarial pass)", () => {
     expect(await completeAll(h, "success")).toEqual([false, false, true]);
     expect(h.fake.checkRuns.size).toBe(1);
     expect(ghost).toMatchObject({ status: "completed", conclusion: "success" });
+  });
+});
+
+describe("subrequest budget", () => {
+  const N = 12;
+
+  function wideConfig() {
+    const sdks = Array.from({ length: N }, (_, index) => ({ repo: `acme/sdk-${index}`, workflow: "lockstep.yml" }));
+    const parsed = parseInstallationsConfig({
+      version: 1,
+      installations: [{ installationId: 4242, account: "acme", spec: { repo: "acme/api", branch: "main", paths: ["openapi.yaml"] }, sdks }],
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join("; "));
+    return { sdks, config: parsed.config };
+  }
+
+  function countKv(h: ReturnType<typeof harness>): { count: number } {
+    const ops = { count: 0 };
+    for (const method of ["get", "put", "delete"] as const) {
+      const original = h.kv[method].bind(h.kv) as (...args: never[]) => Promise<unknown>;
+      (h.kv as unknown as Record<string, unknown>)[method] = (...args: never[]) => {
+        ops.count += 1;
+        return original(...args);
+      };
+    }
+    return ops;
+  }
+
+  function wideHarness() {
+    const { sdks, config } = wideConfig();
+    const h = harness({ config });
+    sdks.forEach((sdk, index) => {
+      h.fake.repos[sdk.repo] = { id: 6000 + index, defaultBranch: "main", workflows: ["lockstep.yml"], installationId: 4242 };
+    });
+    return h;
+  }
+
+  // Workers counts every fetch and every KV call as a subrequest: 50 per
+  // invocation on the Free plan, 10,000 on Paid. README section 9 states
+  // these budgets; this test keeps them true.
+  it("dispatches N targets in at most 4N+2 GitHub calls and 3N+8 KV calls, reusing the dispatch token to read each run", async () => {
+    const h = wideHarness();
+    const kv = countKv(h);
+    const result = await send(h, "push", fixture("push-spec"));
+    expect(result.body).toMatchObject({ status: "dispatched", retryable: false });
+    expect(h.fake.runs.size).toBe(N);
+    const mints = h.fake.requestsTo("POST", /access_tokens$/).map((request) => request.body?.permissions);
+    expect(mints).not.toContainEqual({ actions: "read", metadata: "read" });
+    expect(h.fake.requests.length).toBeLessThanOrEqual(4 * N + 2);
+    expect(kv.count).toBeLessThanOrEqual(3 * N + 8);
+  });
+
+  it("settles the last of N completions in a cold isolate in at most 3N+2 GitHub calls and N+7 KV calls", async () => {
+    const warm = wideHarness();
+    await send(warm, "push", fixture("push-spec"));
+    for (const run of warm.fake.runs.values()) warm.fake.completeRun(run.id, "success");
+    const cold = harness({ config: wideConfig().config, isolate: warm });
+    const kv = countKv(cold);
+    const last = [...warm.fake.runs.values()].at(-1);
+    if (last === undefined) throw new Error("no run");
+    const before = warm.fake.requests.length;
+    const result = await send(cold, "workflow_run", runCompletedPayload(last.repo, last.id, new Date(warm.clock.now * 1000).toISOString()));
+    expect(result.body).toMatchObject({ written: true });
+    expect(warm.fake.requests.length - before).toBeLessThanOrEqual(3 * N + 2);
+    expect(kv.count).toBeLessThanOrEqual(N + 7);
   });
 });
 

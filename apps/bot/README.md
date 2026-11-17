@@ -55,7 +55,7 @@ Deliberately not requested:
 - **Workflows.** The App never writes `.github/workflows`. The customer adds the workflow file once.
 - **Administration, Secrets, Issues, Statuses.** Not used.
 
-Every installation token is minted for one repository and only the permissions of the call it is for (`actions: write` to dispatch, `actions: read` to read a run, `checks: write` on the spec repo only). A token minted to dispatch in `acme/sdk-python` cannot reach `acme/docs`, and cannot write a check. The tests run against a fake that enforces this the way GitHub does.
+Every installation token is minted for one repository and only the permissions of the call it is for (`actions: write` to dispatch, reused to read the run that dispatch just started; `actions: read` to read a run when its completion arrives; `checks: write` on the spec repo only). A token minted to dispatch in `acme/sdk-python` cannot reach `acme/docs`, and cannot write a check. The tests run against a fake that enforces this the way GitHub does.
 
 Webhook events: `push`, `pull_request`, `release`, `workflow_run`. `installation` is always delivered to Apps.
 
@@ -121,7 +121,7 @@ The parser rejects unknown keys (a typo must not silently turn a rule off), repo
 
 Nothing below has been done. These are the steps for the operator, in order.
 
-1. **Create the KV namespace and deploy the Worker.** Copy `wrangler.example.jsonc` to `wrangler.jsonc`, then from `apps/bot`:
+1. **Create the KV namespace and deploy the Worker.** Use a Workers Paid account: a delivery for more than 5 targets goes over the Free plan's 50 subrequests (section 9). Copy `wrangler.example.jsonc` to `wrangler.jsonc`, then from `apps/bot`:
    ```bash
    npx wrangler kv namespace create LOCKSTEP_KV     # put the printed id in wrangler.jsonc
    npx wrangler deploy                               # note the workers.dev URL
@@ -183,6 +183,7 @@ Fixtures keep the shape of GitHub's recorded payload examples (octokit/webhooks)
 ## 9. Limits and what is not done
 
 - Not deployed and not registered. The Worker entry, `wrangler.example.jsonc`, and the manifest are untested against real Cloudflare and GitHub.
+- Call budget. Workers counts every GitHub call and every KV call against a per-invocation subrequest limit: 50 on Workers Free, 10,000 on Workers Paid. For an event with N targets, the delivery that dispatches makes 4N+2 GitHub calls (per target: one token mint, one default branch read when the target names no `ref`, the dispatch, and one run read with the dispatch token; plus the check token and the check create) and at most 3N+8 KV calls. If every run has already finished it reads the runs once more and writes the check, 5N+3 at most. The completion that settles the check makes at most 3N+2 GitHub calls and N+7 KV calls. On Workers Free that caps an installation at 5 targets; past the limit, calls fail as retryable errors and the check goes red. On Workers Paid the 25-target cap needs about 210 at most. `test/app.test.ts` (subrequest budget) keeps these numbers true.
 - KV is eventually consistent (see the threat model). Correctness of the combined check does not depend on it: every record is write-once and the check is recomputed from GitHub.
 - A run that never finishes leaves the check `in_progress`. There is no sweep that times it out yet.
 - During a re-run of a dispatched workflow the check keeps showing the previous result until the new attempt finishes; the App writes final states only, so a late in-progress write can never mask a finished result.
