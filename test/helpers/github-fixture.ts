@@ -7,6 +7,7 @@ import { GitHubClient } from "../../src/github/client.js";
 import { FakeGitHub, type FakeGitHubOptions } from "../../src/github/fake.js";
 import { generateKit, parseSpec } from "../../src/github/kit.js";
 import type { ApiIR } from "../../src/ir.js";
+import type { ProjectConfig } from "../../src/project.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -69,7 +70,7 @@ export interface RunResult {
 }
 
 /** Run a GitHub command in-process against the fake, capturing everything it prints. */
-export async function run(command: string, argv: string[], options: { cwd: string; fake?: FakeGitHub; env?: Record<string, string>; token?: string | null }): Promise<RunResult> {
+export async function run(command: string, argv: string[], options: { cwd: string; fake?: FakeGitHub; env?: Record<string, string>; token?: string | null; project?: ProjectConfig }): Promise<RunResult> {
   let stdout = "";
   let stderr = "";
   const env: NodeJS.ProcessEnv = {
@@ -78,6 +79,7 @@ export async function run(command: string, argv: string[], options: { cwd: strin
     ...options.env,
   };
   const code = await runGithubCommand(command, argv, {
+    ...(options.project ? { project: options.project } : {}),
     cwd: options.cwd,
     env,
     stdout: (text) => { stdout += text; },

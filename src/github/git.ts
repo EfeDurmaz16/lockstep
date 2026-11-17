@@ -126,6 +126,13 @@ export function specAtBase(file: string, baseRef: string): BaseSpec | MissingBas
   return { commit, reason: `${path} does not exist on the base (${commit.slice(0, 7)}), and git shows no file this branch moved or renamed to it` };
 }
 
+/** `file` (a path in the work tree) as it was at `commit`, or undefined when it did not exist there. */
+export function fileAtCommit(file: string, commit: string): string | undefined {
+  const root = repoRoot(file);
+  const path = pathInRepo(file);
+  return root && path ? show(root, commit, path) : undefined;
+}
+
 export function isMissing(found: BaseSpec | MissingBaseSpec): found is MissingBaseSpec {
   return "reason" in found;
 }

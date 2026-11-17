@@ -117,12 +117,46 @@ function bullets(changes: readonly Change[]): string[] {
   return changes.map((change) => `- ${explainChange(change)} (${change.id})`);
 }
 
+/** Which release a bump section was measured from, and against which base spec. */
+export interface BumpOrigin {
+  /** The version on the base side. */
+  from: string;
+  /** First 16 hex of the sha256 of the base spec text. */
+  base: string;
+}
+
+/** Hidden line under a section heading. It is how a rerun knows the section is its own, not a release. */
+export function bumpMarker(origin: BumpOrigin): string {
+  return `<!-- lockstep:bump from=${origin.from} base=${origin.base} -->`;
+}
+
+const BUMP_MARKER = /<!-- lockstep:bump from=(\S+) base=([0-9a-f]+) -->/;
+
+/** The origin recorded in the newest section of a changelog, if a bump wrote it. */
+export function latestBumpOrigin(changelog: string | undefined): (BumpOrigin & { version: string }) | undefined {
+  const top = changelog ? sections(changelog)[0] : undefined;
+  const match = top ? BUMP_MARKER.exec(top.body) : null;
+  return top && match?.[1] && match[2] ? { version: top.version, from: match[1], base: match[2] } : undefined;
+}
+
+/** -1, 0 or 1 for plain MAJOR.MINOR.PATCH. Undefined when either side is not plain semver. */
+export function compareVersions(a: string, b: string): number | undefined {
+  const left = PLAIN_SEMVER.exec(a);
+  const right = PLAIN_SEMVER.exec(b);
+  if (!left || !right) return undefined;
+  for (let i = 1; i <= 3; i += 1) {
+    const diff = Number(left[i]) - Number(right[i]);
+    if (diff) return Math.sign(diff);
+  }
+  return 0;
+}
+
 /** One release section. No date: the same diff must give the same bytes on every rerun. */
-export function changelogEntry(version: string, changes: readonly Change[], note?: string): string {
+export function changelogEntry(version: string, changes: readonly Change[], note?: string, origin?: BumpOrigin): string {
   const breaking = changes.filter((change) => change.kind === "breaking");
   const added = changes.filter((change) => change.kind !== "breaking" && ADDITIVE.has(change.category));
   const other = changes.filter((change) => change.kind !== "breaking" && !ADDITIVE.has(change.category));
-  const lines = [`## [${version}]`, ""];
+  const lines = [`## [${version}]`, ...(origin ? [bumpMarker(origin)] : []), ""];
   if (breaking.length) lines.push("### Breaking", "", ...bullets(breaking), "");
   if (added.length) lines.push("### Added", "", ...bullets(added), "");
   if (other.length) lines.push("### Changed", "", ...bullets(other), "");
@@ -145,9 +179,14 @@ function sections(text: string): { version: string; body: string }[] {
 /**
  * Put `entry` at the top of a changelog. An existing section for the same
  * version is replaced, so running bump twice leaves one section, not two.
+ *
+ * `released` is the version on the base side. A section above it was written
+ * by an earlier bump of this same change and never shipped, so it is dropped:
+ * a change that grows from additive to breaking leaves one section, not two.
  */
-export function mergeChangelog(existing: string | undefined, version: string, entry: string): string {
-  const kept = existing ? sections(existing).filter((section) => section.version !== version) : [];
+export function mergeChangelog(existing: string | undefined, version: string, entry: string, released?: string): string {
+  const unreleased = (section: { version: string }): boolean => released !== undefined && (compareVersions(section.version, released) ?? 0) > 0;
+  const kept = existing ? sections(existing).filter((section) => section.version !== version && !unreleased(section)) : [];
   const parts = [CHANGELOG_MARKER, "# Changelog", "", entry.trimEnd(), ...kept.flatMap((section) => ["", section.body])];
   return `${parts.join("\n")}\n`;
 }

@@ -86,7 +86,13 @@ A failing verdict passes once a human accepts it: add the label
 `lockstep:breaking-ok` to the pull request and rerun, or pass `--allow-breaking`.
 The comment then reads "accepted" and the annotations drop from error to warning.
 
-Exit code: 1 when failing, 0 otherwise, 2 on a usage error.
+When there is no earlier spec to compare (the file is new, or no base was
+given), the check is neutral with the title "No base spec to compare". It is
+never green. A spec moved on this branch is followed to its old path: by git's
+rename detection, or, when the move also rewrote the file, by the one deleted
+file with the same name.
+
+Exit code: 1 when failing, 0 otherwise (also when neutral), 2 on a usage error.
 
 Outputs besides the comment:
 
@@ -150,6 +156,21 @@ version, so the kit takes the highest.
 
 A version with a pre-release suffix (`1.0.0-rc.1`) is not bumped. Set
 `publish.version` by hand.
+
+The version is bumped from the base side, not from the working tree, so
+`bump --write`, `generate`, `bump --write` moves the version once:
+
+1. With `--base <git ref>`: the kit's `release-manifest.json`, else
+   `publish.version` in `lockstep.yaml`, as they were at the merge base.
+2. Otherwise, the newest `CHANGELOG.md` section, when an earlier bump of the
+   same base spec wrote it. Each section `bump` writes carries a hidden line
+   with the version it was measured from and a digest of the base spec.
+3. Otherwise the working tree, for a first bump.
+
+When the result is already in place, `bump --write` says "Already bumped" and
+writes nothing. When the diff grows on the same branch (an additive change
+becomes breaking), the bump is measured from the same base again, and the
+section from the earlier bump, which never shipped, is replaced.
 
 The changelog entry has no date, so the same diff always gives the same bytes.
 `CHANGELOG.md` written by `bump` starts with `<!-- lockstep:changelog -->`.

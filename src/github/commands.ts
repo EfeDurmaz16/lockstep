@@ -6,13 +6,13 @@ import { diffIr, observeDiff, type ImpactReport } from "../impact.js";
 import type { ApiIR } from "../ir.js";
 import type { ProjectConfig } from "../project.js";
 import type { Scenario } from "../scenario.js";
-import { bumpLabel, changelogEntry, mergeChangelog } from "./bump.js";
+import { bumpLabel, carriedChangelogText, changelogEntry, latestBumpOrigin, mergeChangelog } from "./bump.js";
 import { GitHubClient, parseRepo, repoName, type RepoRef } from "./client.js";
 import { readActionsContext, type ActionsContext } from "./context.js";
 import { loadFleet, type FleetConfig, type GeneratedTarget, type HandwrittenTarget } from "./fleet.js";
-import { isMissing, repoRelative, specAtBase } from "./git.js";
+import { fileAtCommit, isMissing, repoRelative, specAtBase } from "./git.js";
 import { formatHandwritten, issueMarker, issueTitle, renderIssueBody, scanHandwritten, type HandwrittenReport } from "./handwritten.js";
-import { parseSpec, SURFACE_LABEL } from "./kit.js";
+import { parseSpec, sha256Hex, SURFACE_LABEL } from "./kit.js";
 import { annotationCommands, appendJobSummary, toSarif } from "./output.js";
 import {
   BREAKING_OK_LABEL,
@@ -88,7 +88,7 @@ interface Loaded {
   specPath: string;
   specText: string;
   after: ApiIR;
-  base?: { text: string; ir: ApiIR; label: string };
+  base?: { text: string; ir: ApiIR; label: string; /** Git commit the base was read at, for --base. */ commit?: string };
   /** Why there is no base, when there is none. A missing base is never read as "no change". */
   noBase?: string;
   context: ActionsContext;
@@ -117,7 +117,7 @@ function loadSpecs(argv: string[], deps: CommandDeps, needBase: boolean): Loaded
       noBase = `${found.reason}, so there is nothing to compare. Pass --base-spec <file> to compare against a spec elsewhere.`;
     } else {
       const label = `${baseRef} (${found.commit.slice(0, 7)})${found.movedFrom ? `, moved from ${found.movedFrom}` : ""}`;
-      base = { text: found.text, ir: parseSpec(found.movedFrom ?? specFile, found.text, deps.project), label };
+      base = { text: found.text, ir: parseSpec(found.movedFrom ?? specFile, found.text, deps.project), label, commit: found.commit };
     }
   } else if (needBase) {
     throw new UsageError("Need the spec to compare against: pass --base <git ref> or --base-spec <file>.");
@@ -297,24 +297,65 @@ async function prCheck(argv: string[], deps: CommandDeps): Promise<number> {
 
 // -------------------------------------------------------------------- bump
 
+function publishVersionOf(yamlText: string | undefined): string | undefined {
+  if (!yamlText) return undefined;
+  try {
+    const value = parseDocument(yamlText).getIn(["publish", "version"]);
+    return typeof value === "string" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The version this change is bumped from: the one on the base side, not the
+ * one in the working tree. After `bump --write` and `generate`, the working
+ * tree already holds the bumped version, and reading it there is how a rerun
+ * used to bump a second time.
+ *
+ *   1. --base <git ref>: the kit's release manifest, else publish.version, as
+ *      they were at the merge base.
+ *   2. The newest changelog section, when an earlier bump of this same base
+ *      spec wrote it: it records the version it was measured from.
+ *   3. The working tree, for a first bump with nothing else to go on.
+ */
+function bumpFrom(loaded: Loaded, deps: CommandDeps, kitDir: string | undefined, baseDigest: string, changelog: string | undefined): { version?: string; source: string } {
+  const commit = loaded.base?.commit;
+  if (commit) {
+    const manifest = kitDir ? releaseVersion({ "release-manifest.json": fileAtCommit(join(kitDir, "release-manifest.json"), commit) ?? "" }) : undefined;
+    if (manifest) return { version: manifest, source: `the kit's release manifest at ${commit.slice(0, 7)}` };
+    const published = deps.project?.path ? publishVersionOf(fileAtCommit(deps.project.path, commit)) : undefined;
+    if (published) return { version: published, source: `publish.version at ${commit.slice(0, 7)}` };
+  }
+  const origin = latestBumpOrigin(changelog);
+  if (origin && origin.base === baseDigest) return { version: origin.from, source: `the changelog: [${origin.version}] was bumped from ${origin.from} against this base` };
+  const manifestPath = kitDir ? join(kitDir, "release-manifest.json") : undefined;
+  const onDisk = manifestPath && existsSync(manifestPath) ? releaseVersion({ "release-manifest.json": readFileSync(manifestPath, "utf8") }) : undefined;
+  if (onDisk) return { version: onDisk, source: "the kit's release manifest" };
+  const published = deps.project?.publish?.version;
+  return published ? { version: published, source: "publish.version" } : { source: "the default" };
+}
+
 async function bump(argv: string[], deps: CommandDeps): Promise<number> {
   const out = deps.stdout ?? ((text: string) => process.stdout.write(text));
   const loaded = loadSpecs(argv, deps, true);
   if (!loaded.base) throw new UsageError(`${loaded.noBase ?? `${loaded.specPath} has no base`} There is no earlier version to bump from.`);
   const kitDir = flag(argv, "--kit") ? resolve(deps.cwd, flag(argv, "--kit") ?? "") : deps.project?.generateOut;
-  const manifestPath = kitDir ? join(kitDir, "release-manifest.json") : undefined;
-  const onDisk = manifestPath && existsSync(manifestPath) ? releaseVersion({ "release-manifest.json": readFileSync(manifestPath, "utf8") }) : undefined;
-  const currentVersion = onDisk ?? deps.project?.publish?.version;
+  const changelogPath = kitDir ? join(kitDir, "CHANGELOG.md") : undefined;
+  const existingChangelog = changelogPath && existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
+  const baseDigest = sha256Hex(loaded.base.text).slice(0, 16);
+  const from = bumpFrom(loaded, deps, kitDir, baseDigest, carriedChangelogText(existingChangelog));
   const report = diffIr(loaded.base.ir, loaded.after, [], { waiveOmissions: deps.project?.overlay?.waiveOmissions });
-  const impact = computeSdkImpact({ before: loaded.base.ir, after: loaded.after, report, project: deps.project, ...(currentVersion ? { currentVersion } : {}) });
+  const impact = computeSdkImpact({ before: loaded.base.ir, after: loaded.after, report, project: deps.project, ...(from.version ? { currentVersion: from.version } : {}) });
   const kit = impact.kit;
-  const entry = changelogEntry(kit.to, report.changes, kit.note);
+  const entry = changelogEntry(kit.to, report.changes, kit.note, { from: kit.from, base: baseDigest });
 
   if (argv.includes("--json")) {
-    out(`${JSON.stringify({ kit, sdks: impact.surfaces.filter((surface) => surface.bump).map((surface) => ({ surface: surface.surface, ...surface.bump })), changelog: entry }, null, 2)}\n`);
+    out(`${JSON.stringify({ kit, from: from.source, sdks: impact.surfaces.filter((surface) => surface.bump).map((surface) => ({ surface: surface.surface, ...surface.bump })), changelog: entry }, null, 2)}\n`);
   } else {
     out(`BUMP ${kit.from} -> ${kit.to} (${bumpLabel(kit)})\n`);
-    out(`${loaded.specPath} against ${loaded.base.label}: ${report.breaking} breaking, ${report.warning} warning, ${report.safe} safe\n\n`);
+    out(`${loaded.specPath} against ${loaded.base.label}: ${report.breaking} breaking, ${report.warning} warning, ${report.safe} safe\n`);
+    out(`From version ${kit.from}, read from ${from.source}.\n\n`);
     for (const surface of impact.surfaces) {
       if (!surface.bump) continue;
       const b = surface.bump;
@@ -333,14 +374,23 @@ async function bump(argv: string[], deps: CommandDeps): Promise<number> {
   }
   const projectPath = deps.project?.path;
   if (!projectPath || !/\.ya?ml$/.test(projectPath)) throw new UsageError("bump --write needs a lockstep.yaml to hold publish.version. Run lockstep init first.");
-  const doc = parseDocument(readFileSync(projectPath, "utf8"));
+  const projectText = readFileSync(projectPath, "utf8");
+  const doc = parseDocument(projectText);
   doc.setIn(["publish", "version"], kit.to);
-  writeFileSync(projectPath, doc.toString());
-  out(`\nwrote publish.version: ${kit.to} to ${projectPath}\n`);
-  if (kitDir && existsSync(kitDir)) {
-    const changelogPath = join(kitDir, "CHANGELOG.md");
-    const existing = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
-    writeFileSync(changelogPath, mergeChangelog(existing, kit.to, entry));
+  const nextProject = doc.toString();
+  const nextChangelog = kitDir && existsSync(kitDir) ? mergeChangelog(existingChangelog, kit.to, entry, kit.from) : undefined;
+  const projectSame = publishVersionOf(projectText) === kit.to;
+  const changelogSame = nextChangelog === undefined || nextChangelog === existingChangelog;
+  if (projectSame && changelogSame) {
+    out(`\nAlready bumped: publish.version is ${kit.to} and CHANGELOG.md has this entry. Nothing written.\n`);
+    return 0;
+  }
+  if (!projectSame) {
+    writeFileSync(projectPath, nextProject);
+    out(`\nwrote publish.version: ${kit.to} to ${projectPath}\n`);
+  }
+  if (nextChangelog !== undefined && changelogPath && !changelogSame) {
+    writeFileSync(changelogPath, nextChangelog);
     out(`wrote ${changelogPath}\n`);
   }
   out("Next: run lockstep generate. It rebuilds the kit at the new version and keeps this changelog.\n");

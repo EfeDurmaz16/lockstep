@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -5,7 +6,9 @@ import { parseReleaseManifest, proveArtifactManifest } from "../src/artifact-pro
 import { diffIr, type Change } from "../src/impact.js";
 import { writeGenerated } from "../src/write.js";
 import { CHANGELOG_MARKER, carriedChangelog, changelogEntry, decideBump, levelOfChanges, mergeChangelog, nextVersion } from "../src/github/bump.js";
-import { generateKit } from "../src/github/kit.js";
+import { generateKit, parseSpec } from "../src/github/kit.js";
+import type { ApiIR } from "../src/ir.js";
+import { loadProjectFile } from "../src/project.js";
 import { computeSdkImpact } from "../src/github/sdk-impact.js";
 import { harbor, run, tempDir } from "./helpers/github-fixture.js";
 
@@ -106,6 +109,84 @@ describe("lockstep bump", () => {
     expect(result.stdout).toContain("BUMP 0.1.0 -> 0.2.0");
     expect(result.stdout).toContain("### Breaking");
     expect(result.stdout).toContain("Dry run: nothing written");
+  });
+
+  /** `lockstep generate` as src/cli.ts runs it: version from lockstep.yaml, changelog carried from the kit. */
+  function generateInto(kit: string, projectPath: string, spec: { ir: ApiIR; text: string }): void {
+    writeGenerated(kit, generateKit(spec.ir, { project: loadProjectFile(projectPath), specText: spec.text, changelog: carriedChangelog(kit) }));
+  }
+
+  /** A project folder: lockstep.yaml, and the kit Harbor v1 generates. */
+  function bumpProject(): { dir: string; projectPath: string; kit: string } {
+    const dir = tempDir("lockstep-bump-twice-");
+    const projectPath = join(dir, "lockstep.yaml");
+    writeFileSync(projectPath, "name: Harbor\napi:\n  spec: ./openapi.yaml\ngenerate:\n  out: ./kit\n");
+    const kit = join(dir, "kit");
+    generateInto(kit, projectPath, harbor(1));
+    return { dir, projectPath, kit };
+  }
+
+  it("bumps once for one diff, however often it reruns after generate", async () => {
+    const { dir, projectPath, kit } = bumpProject();
+    const args = [harbor(2).path, "--base-spec", harbor(1).path, "--kit", kit, "--write"];
+    const outputs: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const result = await run("bump", args, { cwd: dir, token: null, project: loadProjectFile(projectPath) });
+      expect(result.code, result.stderr).toBe(0);
+      outputs.push(result.stdout);
+      generateInto(kit, projectPath, harbor(2));
+    }
+    expect(outputs[0]).toContain("BUMP 0.1.0 -> 0.2.0");
+    expect(outputs[1]).toContain("BUMP 0.1.0 -> 0.2.0");
+    expect(outputs[1]).toContain("Already bumped");
+    expect(outputs[2]).toContain("Already bumped");
+    expect(readFileSync(projectPath, "utf8")).toContain("version: 0.2.0");
+    expect(JSON.parse(readFileSync(join(kit, "release-manifest.json"), "utf8")).version).toBe("0.2.0");
+    const changelog = readFileSync(join(kit, "CHANGELOG.md"), "utf8");
+    expect(changelog.match(/^## \[/gm)).toHaveLength(2);
+    expect(changelog.match(/^## \[0\.2\.0\]/gm)).toHaveLength(1);
+  });
+
+  it("re-bumps from the same base when the diff grows, and keeps one section", async () => {
+    const { dir, projectPath, kit } = bumpProject();
+    // First push: only an additive change. Below 1.0 that is a patch.
+    const additive = join(dir, "additive.yaml");
+    writeFileSync(additive, harbor(1).text.replace("phone: { type: string, nullable: true }", "phone: { type: string, nullable: true }\n        fax: { type: string }"));
+    const first = await run("bump", [additive, "--base-spec", harbor(1).path, "--kit", kit, "--write"], { cwd: dir, token: null, project: loadProjectFile(projectPath) });
+    expect(first.stdout).toContain("BUMP 0.1.0 -> 0.1.1");
+    generateInto(kit, projectPath, { ir: parseSpec(additive, readFileSync(additive, "utf8")), text: readFileSync(additive, "utf8") });
+    // Second push on the same pull request: now breaking. Still measured from 0.1.0, not from 0.1.1.
+    const second = await run("bump", [harbor(2).path, "--base-spec", harbor(1).path, "--kit", kit, "--write"], { cwd: dir, token: null, project: loadProjectFile(projectPath) });
+    expect(second.stdout).toContain("BUMP 0.1.0 -> 0.2.0");
+    const changelog = readFileSync(join(kit, "CHANGELOG.md"), "utf8");
+    expect(changelog).not.toContain("## [0.1.1]");
+    expect(changelog.match(/^## \[0\.2\.0\]/gm)).toHaveLength(1);
+  });
+
+  it("with --base, reads the version at the merge base, so a committed bump is not bumped again", async () => {
+    const dir = tempDir("lockstep-bump-git-");
+    const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });
+    git("init", "-q", "-b", "main");
+    const projectPath = join(dir, "lockstep.yaml");
+    writeFileSync(projectPath, "name: Harbor\napi:\n  spec: ./openapi.yaml\ngenerate:\n  out: ./kit\npublish:\n  version: 0.4.0\n");
+    writeFileSync(join(dir, "openapi.yaml"), harbor(1).text);
+    git("add", ".");
+    git("commit", "-q", "-m", "v1");
+    git("checkout", "-q", "-b", "change");
+    writeFileSync(join(dir, "openapi.yaml"), harbor(2).text);
+    const spec = join(dir, "openapi.yaml");
+    const v2 = { ir: parseSpec(spec, harbor(2).text), text: harbor(2).text };
+    for (let push = 0; push < 2; push += 1) {
+      const result = await run("bump", [spec, "--base", "main", "--write"], { cwd: dir, token: null, project: loadProjectFile(projectPath) });
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stdout).toContain("BUMP 0.4.0 -> 0.5.0");
+      expect(result.stdout).toMatch(/read from publish\.version at [0-9a-f]{7}/);
+      generateInto(join(dir, "kit"), projectPath, v2);
+      git("add", ".");
+      git("commit", "-q", "-m", `push ${push}`);
+    }
+    expect(readFileSync(projectPath, "utf8")).toContain("version: 0.5.0");
+    expect(readFileSync(join(dir, "kit/CHANGELOG.md"), "utf8").match(/^## \[/gm)).toHaveLength(1);
   });
 
   it("needs a base to compare with", async () => {
