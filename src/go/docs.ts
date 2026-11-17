@@ -624,6 +624,23 @@ func TestUnknownMembersSurviveARoundTrip(t *testing.T) {
 	}
 }
 
+func TestDecodeMatchesMembersExactly(t *testing.T) {
+	type plain struct {
+		ID string ${"`"}json:"id"${"`"}
+	}
+	var p plain
+	extra, err := unmarshalObject([]byte(${goString('{"ID":"x"}')}), &p, map[string]struct{}{"id": {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.ID != "" || string(extra["ID"]) != ${goString('"x"')} {
+		t.Fatalf("ID = %q, extra = %s; encoding/json matches keys without case, the wire does not", p.ID, extra)
+	}
+	if err := json.Unmarshal([]byte("[1]"), &p); err == nil {
+		t.Fatal("decoded an array into a struct")
+	}
+}
+
 func TestLoggerKeepsValuesOut(t *testing.T) {
 	attempts := 0
 	client, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -748,7 +765,7 @@ Every option works in \`NewClient\` and on a single call, except \`WithIdempoten
 
 ## Request fields
 
-Required fields are values. Optional fields are pointers (\`${pkg}.Ptr(int64(20))\`) or slices; leave them nil to omit them. A field that is optional and nullable is a \`${pkg}.Nullable[T]\`, so "leave it" and "clear it" stay different requests: \`${pkg}.Null[string]()\` sends \`null\`, \`${pkg}.NullableOf(v)\` sends the value. Members a struct does not declare are kept in \`ExtraFields\` on decode and written back on encode.
+Required fields are values. Optional fields are pointers (\`${pkg}.Ptr(int64(20))\`) or slices; leave them nil to omit them. A field that is optional and nullable is a \`${pkg}.Nullable[T]\`, so "leave it" and "clear it" stay different requests: \`${pkg}.Null[string]()\` sends \`null\`, \`${pkg}.NullableOf(v)\` sends the value. Members a struct does not declare are kept in \`ExtraFields\` on decode and written back on encode. Member names match exactly: \`{"ID": ...}\` is an extra member, not the \`id\` field. A required field the server leaves out or sends as \`null\` decodes to its zero value, and encoding writes that zero value back, not \`null\`.
 
 ## Errors
 

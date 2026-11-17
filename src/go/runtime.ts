@@ -1218,24 +1218,33 @@ var errTrailingData = errors.New("unexpected data after the JSON value")
 
 // unmarshalObject decodes data into dst and returns the members dst does not
 // declare, so a field the API added after this SDK was generated survives a
-// decode and a re-encode.
+// decode and a re-encode. Only exact member names reach dst: encoding/json
+// matches keys without regard to case, so {"ID": ...} would fill the id
+// field and also stay an extra member, and the re-encode would carry both.
 func unmarshalObject(data []byte, dst any, known map[string]struct{}) (map[string]json.RawMessage, error) {
-	if err := decodeJSON(data, dst); err != nil {
-		return nil, err
-	}
 	var members map[string]json.RawMessage
 	if err := json.Unmarshal(data, &members); err != nil || members == nil {
-		return nil, nil
+		// Not an object, or null: the typed decode reports or accepts it.
+		return nil, decodeJSON(data, dst)
 	}
+	typed := make(map[string]json.RawMessage, len(members))
 	var extra map[string]json.RawMessage
 	for name, raw := range members {
 		if _, ok := known[name]; ok {
+			typed[name] = raw
 			continue
 		}
 		if extra == nil {
 			extra = map[string]json.RawMessage{}
 		}
 		extra[name] = raw
+	}
+	exact, err := json.Marshal(typed)
+	if err != nil {
+		return nil, err
+	}
+	if err := decodeJSON(exact, dst); err != nil {
+		return nil, err
 	}
 	return extra, nil
 }
