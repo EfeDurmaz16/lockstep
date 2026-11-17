@@ -76,15 +76,28 @@ jobs:
           LOCKSTEP_PACKAGE: ${{ vars.LOCKSTEP_PACKAGE }}
         run: npm install --global --ignore-scripts "$LOCKSTEP_PACKAGE"
 
-      # Regenerate from the new spec. A diff means this SDK no longer matches
-      # the spec that was just pushed.
+      # Regenerate from the new spec. Any difference means this SDK no longer
+      # matches the spec that was just pushed: a changed file, and also a file
+      # generate wrote that is not committed (a new resource, model, or doc
+      # page), which `git diff` alone would not see. Files you never commit on
+      # purpose belong in .gitignore. The spec is copied outside the checkout
+      # and passed by path, so the copy itself is never counted as a change.
       - name: Is this SDK current with the spec?
         env:
           SPEC_PATH: ${{ steps.event.outputs.spec_path }}
         run: |
           set -euo pipefail
-          cp ".lockstep-spec/$SPEC_PATH" openapi.yaml
+          spec_file="$RUNNER_TEMP/lockstep-spec/$(basename "$SPEC_PATH")"
+          mkdir -p "$(dirname "$spec_file")"
+          cp ".lockstep-spec/$SPEC_PATH" "$spec_file"
           rm -rf .lockstep-spec
-          lockstep generate
-          git status --porcelain
-          git diff --stat --exit-code
+          lockstep generate "$spec_file"
+          changes=$(git status --porcelain --untracked-files=all)
+          if [[ -n "$changes" ]]; then
+            echo "This SDK does not match the spec. Regenerate it and commit every file:"
+            printf '%s\n' "$changes"
+            git add --all --intent-to-add .
+            git diff --stat
+            exit 1
+          fi
+          echo "This SDK matches the spec."

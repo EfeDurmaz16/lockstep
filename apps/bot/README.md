@@ -92,7 +92,7 @@ Schema v1 (`src/contract.ts`):
 
 Treat it as data. Anyone with write access to the repository can start the same workflow by hand with any input, so the workflow must check every field it uses and must pass values through `env:`, never by splicing `${{ }}` into a `run:` script. Two examples that do this:
 
-- `examples/workflows/lockstep-sdk.yml`: in a Lockstep-generated SDK repo, regenerate from the pushed spec and fail if the committed SDK differs. That failure is "this SDK is stale".
+- `examples/workflows/lockstep-sdk.yml`: in a Lockstep-generated SDK repo, regenerate from the pushed spec and fail if that changes a committed file or writes a file the SDK has not committed (a new resource's files are new files, which `git diff` alone does not see). That failure is "this SDK is stale". Files you never commit on purpose belong in `.gitignore`. `test/examples.test.ts` runs this step's shell against a scratch repository.
 - `examples/workflows/lockstep-spec-pr.yml`: in the spec repo, `lockstep diff` from the pull request's base spec to its head spec, then `--observe` to fail on a break observed on the reference server.
 
 The examples use commands that exist on main today. Sibling pull requests add better ones, and the workflows are where they go, not the App: `lockstep verify` (drift gate, #86) in place of `generate` plus `git diff`, `lockstep pr-check` and `lockstep sync` (#81) in the spec pull request and SDK workflows, and `lockstep fleet` (#82) in the fleet workflow. The App does not change when they land, because the contract is one input and a run result.
