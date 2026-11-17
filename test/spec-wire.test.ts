@@ -6,7 +6,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { compare, runHttp, type Step } from "../src/harness.js";
 import { specWireFindings } from "../src/spec-wire.js";
 import { detectionRates } from "../src/detect.js";
-import { polarOrganizationSchema, specLagFields } from "../src/polar-python.js";
+import { polarOrganizationSchema, specLagFields } from "../bench/lab/polar-python.js";
 
 async function serve(routes: Record<string, unknown>): Promise<{ url: string; close: () => Promise<void> }> {
   const server = createServer((req, res) => {

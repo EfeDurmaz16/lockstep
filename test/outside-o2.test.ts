@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createCachedFetcher } from "../src/cached-fetch.js";
+import { createCachedFetcher } from "../bench/lab/cached-fetch.js";
 import { parseOpenApi } from "../src/parse.js";
 import { specWireFindings } from "../src/spec-wire.js";
 

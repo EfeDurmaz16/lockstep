@@ -1,6 +1,7 @@
 packages:
   - .
   - apps/web
+  - bench
 
 allowBuilds:
   esbuild: true

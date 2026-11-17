@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, orderOperations } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
-import { measureDocCompleteness } from "../src/richness.js";
+import { measureDocCompleteness } from "../bench/lab/richness.js";
 
 const spec = `
 openapi: 3.0.3

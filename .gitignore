@@ -4,6 +4,7 @@ dist/
 .next/
 .turbo/
 .cache/
+.bench-cache/
 coverage/
 *.log
 .env

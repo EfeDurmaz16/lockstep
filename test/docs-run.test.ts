@@ -8,7 +8,7 @@ import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 import { runDocsExamples, runDocsSuite } from "../src/docs-run.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
-import { scoreDirectory } from "../src/dx-score.js";
+import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { packageRoot } from "../src/project.js";
 
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));

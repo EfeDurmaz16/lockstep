@@ -41,6 +41,8 @@ importers:
         specifier: ^7.1.3
         version: 7.3.6(@types/node@24.13.3)(yaml@2.9.0)
 
+  bench: {}
+
 packages:
 
   '@esbuild/aix-ppc64@0.28.2':

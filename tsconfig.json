@@ -17,6 +17,6 @@
     "declaration": true,
     "esModuleInterop": true
   },
-  "include": ["src/**/*.ts", "examples/**/*.ts", "test/**/*.ts"],
+  "include": ["src/**/*.ts", "examples/**/*.ts", "test/**/*.ts", "bench/**/*.ts"],
   "exclude": ["dist", "node_modules", "generated", "apps"]
 }
