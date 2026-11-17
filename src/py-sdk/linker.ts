@@ -19,6 +19,8 @@
  * an emitter bug and fails `import` in the package tests.
  */
 
+import { assertImportableModule } from "./names.js";
+
 export interface PyBlock {
   /** Module path inside the package, without `.py`: `_types`, `resources/orders`, `types/__init__`. */
   module: string;
@@ -257,6 +259,8 @@ export function linkPythonSdk(blocks: PyBlock[], options: LinkOptions): LinkedSd
     list.push(block.code.replace(/\s+$/, ""));
     byModule.set(block.module, list);
   }
+  // A keyword segment links fine here and fails only at `import <pkg>`; refuse it while generating.
+  for (const module of [...byModule.keys(), ...Object.keys(options.verbatim ?? {})]) assertImportableModule(module);
   const definedIn = new Map<string, string>();
   for (const [module, codes] of byModule) {
     for (const code of codes) {

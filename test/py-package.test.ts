@@ -98,6 +98,12 @@ describe("python package linker", () => {
     for (const [file, text] of Object.entries(harborFiles)) expect(text, file).not.toMatch(/__all__ = \[\s*\]/);
   });
 
+  it("refuses a module path Python cannot import, instead of emitting a SyntaxError", () => {
+    expect(() => linkPythonSdk([
+      { module: "resources/import", code: "class ImportResource:\n    pass" },
+    ], { layers: ["resources/*"] })).toThrow(/resources\/import cannot be imported: "import" is a keyword/);
+  });
+
   it("refuses two modules defining the same name, which the single file would silently merge", () => {
     expect(() => linkPythonSdk([
       { module: "_types", code: "X = 1" },
@@ -188,6 +194,25 @@ print(json.dumps({
       expect(JSON.parse(result.stdout)).toEqual({ version: "0.1.0", camel: [], legacy: true, star_shadows_builtin: false, timeout_is_connection: true });
     }, 90_000);
   }
+
+  it("imports a package whose resources are named after Python keywords", async () => {
+    const op = (tag: string) => `  /${tag}:\n    get:\n      operationId: list_${tag}\n      tags: [${tag}]\n      responses:\n        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }\n`;
+    const keywords = ["import", "class", "async", "global", "lambda", "match"];
+    const spec = `openapi: 3.1.0\ninfo: { title: Ledger, version: 1.0.0 }\nservers: [{ url: "http://127.0.0.1:1" }]\npaths:\n${keywords.map(op).join("")}`;
+    const files = generateSurfaces(parseOpenApi("ledger", spec)).files;
+    expect(Object.keys(files).filter((name) => name.startsWith("src/ledger/resources/")).sort()).toEqual([
+      "src/ledger/resources/__init__.py", ...keywords.map((word) => `src/ledger/resources/${word}_.py`).sort(),
+    ]);
+    const dir = kitDir(files);
+    rmSync(join(dir, "sdk.py"));
+    const result = await python(dir, `
+import ledger
+client = ledger.LedgerClient("http://127.0.0.1:1", "t")
+print(json.dumps(sorted(type(getattr(client, name + "_")).__name__ for name in ${JSON.stringify(keywords)})))
+`);
+    expect(result.stderr).not.toMatch(/Traceback|SyntaxError/);
+    expect(JSON.parse(result.stdout)).toEqual(["AsyncResource", "ClassResource", "GlobalResource", "ImportResource", "LambdaResource", "MatchResource"]);
+  }, 90_000);
 
   it("passes mypy --strict on the generated package", async () => {
     const dir = kitDir();

@@ -13,6 +13,7 @@ import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { pythonBrand } from "./py-sdk/brand.js";
 import { linkPythonSdk, relativeFrom, type PyBlock } from "./py-sdk/linker.js";
+import { pyModuleName } from "./py-sdk/names.js";
 import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "./py-sdk/runtime.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
@@ -4061,7 +4062,8 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   {
     const taken = new Set(["__init__", "_raw", "_client", "types"]);
     for (const [ns] of pyGroups) {
-      const file = uniqueIdent(camelToSnake(pyIdent(ns)).replace(/^_+/, "") || "resource", taken);
+      // The file name follows the client attribute's keyword rule: `client.import_` lives in `resources/import_.py`.
+      const file = uniqueIdent(pyModuleName(camelToSnake(pyIdent(ns))), taken);
       moduleNames.set(ns, file);
     }
   }
