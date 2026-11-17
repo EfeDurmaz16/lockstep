@@ -1,11 +1,30 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BIN_NAME, leadStartCommand, startCommand, tarballName } from "../src/product.js";
 import { packLockstep, rootTarballs, run } from "./helpers/pack.js";
 
 const VERSION = (JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string }).version;
+
+// A contributor's own tarball in the checkout root. The snapshot is taken
+// before the first pack in this file and compared after the last install, so
+// it spans every pack and install here, not only whichever test runs first.
+const SENTINEL = resolve("lockstep-0.0.0-sentinel.tgz");
+let tarballsBefore: string[] = [];
+
+beforeAll(() => {
+  writeFileSync(SENTINEL, "a contributor's own tarball\n");
+  tarballsBefore = rootTarballs();
+});
+
+afterAll(() => {
+  try {
+    expect(rootTarballs(), "a pack or install in this file changed a tarball in the checkout root").toEqual(tarballsBefore);
+  } finally {
+    rmSync(SENTINEL, { force: true });
+  }
+});
 
 describe("tarball install", () => {
   it("documents every campaign lockstep.yaml knob with its default", () => {
@@ -114,9 +133,8 @@ describe("tarball install", () => {
   }, 180_000);
 
   it("packs outside the checkout so a contributor's own tarball survives the suite", async () => {
-    const before = rootTarballs();
     const tarball = await packLockstep();
     expect(tarball.startsWith(resolve(".") + "/")).toBe(false);
-    expect(rootTarballs()).toEqual(before);
+    expect(existsSync(SENTINEL)).toBe(true);
   }, 180_000);
 });
