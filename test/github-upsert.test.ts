@@ -93,12 +93,31 @@ describe("check run", () => {
     expect(fake.checkRuns("acme/api")[0]?.output?.annotations).toHaveLength(120);
     expect(fake.writes().map((request) => request.method)).toEqual(["POST", "PATCH", "PATCH"]);
 
-    const rerun = await upsertCheckRun(clientFor(fake, true), REPO, { ...input, conclusion: "success", title: "accepted" });
+    // A rerun with the same verdict edits the run and must not append the same annotations again.
+    const rerun = await upsertCheckRun(clientFor(fake, true), REPO, { ...input, title: "3 breaking changes, rerun" });
     expect(rerun.action).toBe("updated");
     expect(fake.checkRuns("acme/api")).toHaveLength(1);
-    expect(fake.checkRuns("acme/api")[0]?.conclusion).toBe("success");
-    // A rerun must not append the same annotations again.
+    expect(fake.checkRuns("acme/api")[0]?.output).toMatchObject({ title: "3 breaking changes, rerun" });
     expect(fake.checkRuns("acme/api")[0]?.output?.annotations).toHaveLength(120);
+  });
+
+  it("starts a new run when the verdict changed, so failure annotations do not stay on an accepted change", async () => {
+    fake = await startFake();
+    fake.seedRepo("acme/api");
+    const annotation = (level: "error" | "warning") => ({ level, file: "openapi.yaml", line: 19, title: "C01", message: "m", rule: "lockstep/nullable", key: "k" });
+    const input = { name: "Lockstep API change", headSha: "abc1234", conclusion: "failure" as const, title: "1 breaking change", summary: "s", annotations: [annotation("error")] };
+    await upsertCheckRun(clientFor(fake, true), REPO, input);
+    // The accept label was added: same commit, the verdict is now success and the annotation a warning.
+    const accepted = await upsertCheckRun(clientFor(fake, true), REPO, { ...input, conclusion: "success", title: "accepted", annotations: [annotation("warning")] });
+    expect(accepted.action).toBe("created");
+    const runs = fake.checkRuns("acme/api");
+    expect(runs).toHaveLength(2);
+    expect(runs[1]).toMatchObject({ conclusion: "success" });
+    expect(runs[1]?.output?.annotations).toMatchObject([{ annotation_level: "warning" }]);
+    // A third run with the accepted verdict edits the newest run, not the old failing one.
+    fake.clearRequests();
+    expect((await upsertCheckRun(clientFor(fake, true), REPO, { ...input, conclusion: "success", title: "accepted", annotations: [annotation("warning")] })).action).toBe("updated");
+    expect(fake.writes().map((request) => request.path)).toEqual([`/repos/acme/api/check-runs/${accepted.id}`]);
   });
 });
 

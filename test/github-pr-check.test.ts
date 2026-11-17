@@ -196,8 +196,10 @@ describe("lockstep pr-check", () => {
     const accepted = await run("pr-check", [spec, "--write"], { cwd: dir, fake, env, token: null });
     expect(accepted.code).toBe(0);
     expect(fake.comments(API)).toHaveLength(1);
-    expect(fake.checkRuns(API)).toHaveLength(1);
-    expect(fake.checkRuns(API)[0]?.conclusion).toBe("success");
+    // The verdict changed, so a new run replaces the failing one: its error annotations would be wrong now.
+    expect(fake.checkRuns(API)).toHaveLength(2);
+    expect(fake.checkRuns(API).at(-1)).toMatchObject({ conclusion: "success", head_sha: headSha });
+    expect(fake.checkRuns(API).at(-1)?.output?.annotations).toMatchObject([{ annotation_level: "warning" }, { annotation_level: "warning" }, { annotation_level: "warning" }, { annotation_level: "notice" }, { annotation_level: "notice" }]);
     expect(accepted.stdout).toContain("::warning file=api/openapi.yaml,line=19");
     expect(accepted.stdout).not.toContain("::error ");
   });

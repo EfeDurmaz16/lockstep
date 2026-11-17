@@ -101,7 +101,7 @@ export interface CheckRunInput {
   detailsUrl?: string;
 }
 
-interface CheckRunRow { id: number; name: string; html_url?: string }
+interface CheckRunRow { id: number; name: string; html_url?: string; conclusion?: string | null }
 
 const CHECK_ANNOTATIONS_PER_REQUEST = 50;
 const CHECK_TEXT_LIMIT = 65_535;
@@ -145,10 +145,13 @@ export async function upsertCheckRun(client: GitHubClient, repo: RepoRef, input:
   }
   try {
     const found = await client.get<{ check_runs?: CheckRunRow[] }>(`${repoPath(repo)}/commits/${input.headSha}/check-runs`, { check_name: input.name, per_page: 100 });
-    const existing = (found.check_runs ?? []).find((run) => run.name === input.name);
+    // The newest run of this name is the one GitHub shows on the pull request.
+    const existing = (found.check_runs ?? []).filter((run) => run.name === input.name).sort((a, b) => b.id - a.id)[0];
     let id = existing?.id;
     let url = existing?.html_url;
-    if (existing) {
+    // Annotations cannot be removed from a run. When the verdict changed (an accept label turns errors
+    // into warnings), the old annotations would be wrong, so a new run replaces the old one.
+    if (existing && existing.conclusion === input.conclusion) {
       // Annotations append on update, so a rerun on the same commit would stack them. Send the text only.
       const updated = await client.mutate<CheckRunRow>("PATCH", `${repoPath(repo)}/check-runs/${existing.id}`, { ...base, output: output(undefined) }, `update check run "${input.name}" on ${where}`);
       url = updated?.html_url ?? url;
