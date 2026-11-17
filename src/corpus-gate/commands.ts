@@ -23,6 +23,7 @@ const USAGE = `corpus gate: acceptance over frozen public OpenAPI specs
   merge    SHARD.json... --out PATH [--baseline PATH|none] [--manifest PATH] [--require-baseline] [--accept id,id]
   fetch    [--smoke | --only a,b] [--cache DIR]
   pin      [--candidates PATH] [--manifest PATH] [--version V] [--limit N] [--cache DIR]
+           [--archive] [--repin id,id]
 
 Exit 0 when green or baseline, 1 when a spec got worse, 2 on a usage or environment error.
 `;
@@ -68,7 +69,7 @@ const OPTIONS = {
   compare: { valued: ["--baseline", "--max-uncompared", "--accept"], switches: ["--write", "--require-baseline"], positional: 1 },
   merge: { valued: ["--out", "--baseline", "--manifest", "--max-uncompared", "--accept"], switches: ["--require-baseline"], positional: Infinity },
   fetch: { valued: ["--only", "--cache", "--manifest"], switches: ["--smoke"], positional: 0 },
-  pin: { valued: ["--candidates", "--manifest", "--version", "--limit", "--cache"], switches: [], positional: 0 },
+  pin: { valued: ["--candidates", "--manifest", "--version", "--limit", "--cache", "--repin"], switches: ["--archive"], positional: 0 },
 } as const;
 
 type Command = keyof typeof OPTIONS;
@@ -372,16 +373,21 @@ async function commandPin(argv: string[]): Promise<number> {
   const previous = existsSync(manifestPath) ? parseManifest(JSON.parse(readFileSync(manifestPath, "utf8")), manifestPath) : undefined;
   const version = flag(argv, "--version") ?? previous?.version ?? new Date().toISOString().slice(0, 10);
   const limitRaw = flag(argv, "--limit");
+  const repinRaw = flag(argv, "--repin");
   const { manifest, failures } = await pinCandidates(candidates, {
     cacheDir: resolve(flag(argv, "--cache") ?? defaultCache()),
     version,
+    ...(argv.includes("--archive") ? { archive: true } : {}),
+    ...(repinRaw ? { repin: repinRaw.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
     ...(limitRaw ? { limit: Number(limitRaw) } : {}),
     ...(previous ? { previous } : {}),
   });
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   for (const failure of failures) process.stderr.write(`not pinned: ${failure.id}: ${failure.reason}\n`);
-  const commits = manifest.specs.filter((spec) => spec.pin === "commit").length;
-  process.stdout.write(`pinned ${manifest.specs.length} specs (${commits} by commit, ${manifest.specs.length - commits} by content hash), ${failures.length} candidates failed\n`);
+  const count = (pin: string) => manifest.specs.filter((spec) => spec.pin === pin).length;
+  process.stdout.write(
+    `pinned ${manifest.specs.length} specs (${count("commit")} by commit, ${count("archive")} by archive capture, ${count("content")} by content hash only), ${failures.length} candidates failed\n`,
+  );
   return 0;
 }
 

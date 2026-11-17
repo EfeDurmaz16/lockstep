@@ -13,7 +13,7 @@ import {
 } from "../src/corpus-gate/classify.js";
 import { compareSpec, compareTables, latestGreen } from "../src/corpus-gate/compare.js";
 import { loadManifest, parseManifest, select, shardOf } from "../src/corpus-gate/manifest.js";
-import { describeDocument, pickCommit } from "../src/corpus-gate/pin.js";
+import { describeDocument, parseCdx, pickCommit, pinCandidates } from "../src/corpus-gate/pin.js";
 import { summarize } from "../src/corpus-gate/report.js";
 import { STAGES, type GateTable, type SpecResult, type StageName, type StageResult } from "../src/corpus-gate/types.js";
 
@@ -327,5 +327,81 @@ describe("corpus gate: merging shards", () => {
     expect(merged.selection.mode).toBe("full");
     expect(merged.results.map((result) => result.failure?.class ?? "pass")).toEqual(["pass", "missing"]);
     expect(merged.gate?.regressions).toEqual([expect.objectContaining({ id: "b", kind: "unmeasured" })]);
+  });
+});
+
+describe("corpus gate: archive pins", () => {
+  const capture = "https://web.archive.org/web/20261019165703id_/https://openapi.vercel.sh/";
+  const archived = {
+    id: "vercel",
+    name: "Vercel",
+    url: capture,
+    pin: "archive",
+    source: "https://openapi.vercel.sh/",
+    sha256: "e".repeat(64),
+    bytes: 2000,
+    band: "small",
+    format: "json",
+    openapi: "3.0.3",
+    category: "infra",
+    license: "provider terms",
+  };
+  const at = (specs: unknown[]) => () => parseManifest({ format: 1, version: "v", pinnedAt: "t", specs });
+
+  it("accepts a fixed raw Wayback capture and refuses one that can move", () => {
+    expect(at([archived])).not.toThrow();
+    // Without a 14-digit timestamp Wayback redirects to whatever capture is nearest, so the bytes can change.
+    expect(at([{ ...archived, url: "https://web.archive.org/web/2026id_/https://openapi.vercel.sh/" }])).toThrow(/14-digit/);
+    // Without id_ Wayback rewrites the body, so the bytes are not the vendor's.
+    expect(at([{ ...archived, url: "https://web.archive.org/web/20261019165703/https://openapi.vercel.sh/" }])).toThrow(/14-digit/);
+    expect(at([{ ...archived, source: undefined }])).toThrow(/needs the https source/);
+    expect(at([{ ...archived, pin: "content", url: "https://openapi.vercel.sh/" }])).toThrow(/content pin must not carry a source/);
+  });
+
+  it("reads real CDX output into captures", () => {
+    // Real `web.archive.org/cdx/search/cdx?url=openapi.vercel.sh/&output=json&fl=timestamp,original` rows on 2026-11-17.
+    const cdx = '[["timestamp","original"],\n["20260808043427","https://openapi.vercel.sh/"],\n["20261019165703","https://openapi.vercel.sh/"]]\n';
+    expect(parseCdx(cdx)).toEqual([
+      { timestamp: "20260808043427", original: "https://openapi.vercel.sh/" },
+      { timestamp: "20261019165703", original: "https://openapi.vercel.sh/" },
+    ]);
+    expect(parseCdx("[]")).toEqual([]);
+  });
+
+  it("moves a content pin to its newest capture that is an OpenAPI document, and leaves one with no capture alone", async () => {
+    const spec31 = Buffer.from(JSON.stringify({ openapi: "3.1.0", info: { title: "v", version: "1" }, paths: {} }));
+    const html = Buffer.from("<!doctype html><title>Wayback</title>");
+    const responses = new Map<string, Buffer>([
+      ["https://web.archive.org/web/20261019165703id_/https://vendor.example/openapi.json", html],
+      ["https://web.archive.org/web/20260808043427id_/https://vendor.example/openapi.json", spec31],
+    ]);
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.startsWith("https://web.archive.org/cdx/search/cdx")) {
+        const body = url.includes(encodeURIComponent("https://vendor.example/openapi.json"))
+          ? '[["timestamp","original"],["20260808043427","https://vendor.example/openapi.json"],["20261019165703","https://vendor.example/openapi.json"]]'
+          : "[]";
+        return new Response(body, { status: 200 });
+      }
+      const bytes = responses.get(url);
+      return bytes ? new Response(bytes, { status: 200 }) : new Response("gone", { status: 404 });
+    }) as typeof fetch;
+    const kept = (id: string, url: string) => ({ id, name: id, url, pin: "content" as const, sha256: "f".repeat(64), bytes: 10, band: "small" as const, format: "json" as const, openapi: "3.0.0", category: "c", license: "provider terms" });
+    const previous = { format: 1 as const, version: "v1", pinnedAt: "t", specs: [kept("vendor", "https://vendor.example/openapi.json"), kept("lonely", "https://lonely.example/openapi.json")] };
+    const candidates = [
+      { id: "vendor", name: "vendor", url: "https://vendor.example/openapi.json", category: "c" },
+      { id: "lonely", name: "lonely", url: "https://lonely.example/openapi.json", category: "c" },
+    ];
+    const cacheDir = mkdtempSync(join(tmpdir(), "corpus-gate-archive-"));
+    const { manifest, failures } = await pinCandidates(candidates, { cacheDir, version: "v2", previous, archive: true, fetch: { fetcher, attempts: 1 } });
+    expect(failures).toEqual([]);
+    expect(manifest.specs[0]).toMatchObject({
+      id: "vendor",
+      pin: "archive",
+      url: "https://web.archive.org/web/20260808043427id_/https://vendor.example/openapi.json",
+      source: "https://vendor.example/openapi.json",
+      openapi: "3.1.0",
+    });
+    expect(manifest.specs[1]).toEqual(previous.specs[1]);
   });
 });

@@ -5,6 +5,8 @@ import type { GateCandidate, GateManifest, GateSpec, Selection, SizeBand } from 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
+/** Same rule as ARCHIVE_URL in pin.ts: a fixed 14-digit capture, raw (`id_`), so it never moves. */
+const ARCHIVE = /^https:\/\/web\.archive\.org\/web\/\d{14}id_\/https?:\/\/.+$/;
 const BANDS = new Set<SizeBand>(["small", "medium", "large", "huge"]);
 
 /** Size bands by fetched bytes. Large and huge specs get longer timeouts and more pool slots. */
@@ -44,12 +46,18 @@ export function parseManifest(raw: unknown, where = "manifest"): GateManifest {
     const url = text(spec.url, "url", at);
     if (!/^https:\/\//.test(url)) fail(at, "url must be https");
     const pin = spec.pin;
-    if (pin !== "commit" && pin !== "content") fail(at, "pin must be commit or content");
+    if (pin !== "commit" && pin !== "archive" && pin !== "content") fail(at, "pin must be commit, archive or content");
     if (pin === "commit") {
       if (typeof spec.commit !== "string" || !COMMIT.test(spec.commit)) fail(at, "a commit pin needs a 40-hex commit");
       if (!url.includes(spec.commit)) fail(at, "a commit pin must embed the commit in its url");
     } else if (spec.commit !== undefined) {
-      fail(at, "a content pin must not carry a commit");
+      fail(at, `a ${pin} pin must not carry a commit`);
+    }
+    if (pin === "archive") {
+      if (!ARCHIVE.test(url)) fail(at, "an archive pin must be a web.archive.org/web/<14-digit timestamp>id_/ capture url");
+      if (typeof spec.source !== "string" || !/^https:\/\//.test(spec.source)) fail(at, "an archive pin needs the https source url it captured");
+    } else if (spec.source !== undefined) {
+      fail(at, `a ${pin} pin must not carry a source`);
     }
     const sha256 = text(spec.sha256, "sha256", at);
     if (!SHA256.test(sha256)) fail(at, "sha256 must be 64 lowercase hex characters");
@@ -65,6 +73,7 @@ export function parseManifest(raw: unknown, where = "manifest"): GateManifest {
       url,
       pin,
       ...(pin === "commit" ? { commit: spec.commit as string } : {}),
+      ...(pin === "archive" ? { source: spec.source as string } : {}),
       sha256,
       bytes: spec.bytes,
       band,

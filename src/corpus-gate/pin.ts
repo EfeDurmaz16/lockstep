@@ -126,20 +126,78 @@ async function repoLicense(ref: RepoRef, commit: string, options: FetchOptions):
   return "no LICENSE file at the pinned commit";
 }
 
+/** A Wayback Machine raw capture: a 14-digit timestamp and `id_`, so the bytes are the original response and never change. */
+export const ARCHIVE_URL = /^https:\/\/web\.archive\.org\/web\/(\d{14})id_\/(https?:\/\/.+)$/;
+
+export function captureUrl(timestamp: string, original: string): string {
+  return `https://web.archive.org/web/${timestamp}id_/${original}`;
+}
+
+/** Read Wayback CDX JSON (a header row, then one row per capture) into captures, oldest first. */
+export function parseCdx(text: string): { timestamp: string; original: string }[] {
+  const rows = JSON.parse(text.trim() || "[]") as unknown;
+  if (!Array.isArray(rows)) throw new Error("CDX answer is not a JSON array");
+  const [header, ...body] = rows as unknown[][];
+  if (!header) return [];
+  const at = header.indexOf("timestamp");
+  const from = header.indexOf("original");
+  if (at === -1 || from === -1) throw new Error("CDX answer has no timestamp and original columns");
+  return body
+    .map((row) => ({ timestamp: String(row[at] ?? ""), original: String(row[from] ?? "") }))
+    .filter((row) => /^\d{14}$/.test(row.timestamp) && /^https?:\/\//.test(row.original));
+}
+
+/**
+ * The newest Wayback captures of a URL that answered 200, one per distinct body, newest
+ * first. Read-only: the CDX index is queried, nothing is archived.
+ */
+export async function listCaptures(url: string, options: FetchOptions = {}): Promise<{ timestamp: string; original: string }[]> {
+  const query = `https://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(url)}&output=json&limit=-8&filter=statuscode:200&collapse=digest&fl=timestamp,original`;
+  const body = await fetchBytes(query, { ...options, attempts: options.attempts ?? 2, timeoutMs: 60_000 });
+  return parseCdx(body.toString("utf8")).reverse();
+}
+
+/** The newest capture whose body is an OpenAPI or Swagger document, with its bytes. */
+async function newestCapture(url: string, options: FetchOptions): Promise<{ url: string; timestamp: string; bytes: Buffer } | undefined> {
+  for (const capture of await listCaptures(url, options)) {
+    const at = captureUrl(capture.timestamp, capture.original);
+    try {
+      const bytes = await fetchBytes(at, { ...options, attempts: 2 });
+      if (describeDocument(bytes)) return { url: at, timestamp: capture.timestamp, bytes };
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
 export type PinOutcome = { ok: true; spec: GateSpec } | { ok: false; id: string; reason: string };
 
-/** Freeze one candidate: resolve its commit when the host allows, fetch, hash, cache and describe it. */
-export async function pinCandidate(candidate: GateCandidate, cacheDir: string, options: FetchOptions = {}): Promise<PinOutcome> {
+export interface PinOptions extends FetchOptions {
+  /** For a URL with no repository behind it, pin its newest Wayback capture instead of the live bytes. */
+  archive?: boolean;
+}
+
+/**
+ * Freeze one candidate: resolve its commit when the host allows, or, with `archive`,
+ * its newest Wayback capture; otherwise hash the live bytes. Fetch, hash, cache and
+ * describe it.
+ */
+export async function pinCandidate(candidate: GateCandidate, cacheDir: string, options: PinOptions = {}): Promise<PinOutcome> {
   try {
     const ref = repoRefOf(candidate.url);
     const commit = ref ? await resolveCommit(ref.remote, ref.ref) : undefined;
-    const url = ref && commit ? ref.fileUrl(commit, ref.path) : candidate.url;
-    const bytes = await fetchBytes(url, options);
+    const capture = !ref && options.archive ? await newestCapture(candidate.url, options) : undefined;
+    const url = ref && commit ? ref.fileUrl(commit, ref.path) : (capture?.url ?? candidate.url);
+    const bytes = capture?.bytes ?? (await fetchBytes(url, options));
     const document = describeDocument(bytes);
     if (!document) return { ok: false, id: candidate.id, reason: "body is not an OpenAPI or Swagger document" };
     const sha256 = sha256Hex(bytes);
     writeCache(cacheDir, sha256, document.format, bytes);
-    const repo = !ref || !commit
+    const pin = commit ? "commit" : capture ? "archive" : "content";
+    const repo = capture
+      ? `provider terms; Wayback Machine capture ${capture.timestamp}, fetched by hash, not redistributed`
+      : !ref || !commit
       ? "provider terms; fetched by hash, not redistributed"
       : ref.remote.includes("/APIs-guru/openapi-directory.git")
         ? "APIs.guru collection, CC0-1.0 for the collection; the spec stays under provider terms"
@@ -153,8 +211,9 @@ export async function pinCandidate(candidate: GateCandidate, cacheDir: string, o
         id: candidate.id,
         name: candidate.name,
         url,
-        pin: commit ? "commit" : "content",
+        pin,
         ...(commit ? { commit } : {}),
+        ...(capture ? { source: candidate.url } : {}),
         sha256,
         bytes: bytes.byteLength,
         band: sizeBand(bytes.byteLength),
@@ -173,16 +232,32 @@ export async function pinCandidate(candidate: GateCandidate, cacheDir: string, o
 
 /** True when a pinned entry was frozen from this candidate URL (the same URL, or the same file at a resolved commit). */
 export function sameSource(candidateUrl: string, kept: GateSpec): boolean {
-  if (kept.url === candidateUrl) return true;
+  if (kept.url === candidateUrl || kept.source === candidateUrl) return true;
   const ref = repoRefOf(candidateUrl);
   return Boolean(ref && kept.commit && ref.fileUrl(kept.commit, ref.path) === kept.url);
 }
 
-/** Pin candidates in order, keeping at most `limit` successes. Failures are returned, never dropped in silence. */
+/**
+ * Pin candidates in order, keeping at most `limit` successes. Failures are returned,
+ * never dropped in silence. `repin` names entries to pin again from scratch. With
+ * `archive`, a kept content pin moves to its newest Wayback capture when one exists and
+ * stays as it is otherwise.
+ */
 export async function pinCandidates(
   candidates: GateCandidate[],
-  options: { cacheDir: string; version: string; limit?: number; concurrency?: number; previous?: GateManifest; fetch?: FetchOptions },
+  options: {
+    cacheDir: string;
+    version: string;
+    limit?: number;
+    concurrency?: number;
+    previous?: GateManifest;
+    fetch?: FetchOptions;
+    archive?: boolean;
+    repin?: string[];
+  },
 ): Promise<{ manifest: GateManifest; failures: { id: string; reason: string }[] }> {
+  const repin = new Set(options.repin ?? []);
+  const pinOptions: PinOptions = { ...options.fetch, ...(options.archive ? { archive: true } : {}) };
   const previous = new Map(options.previous?.specs.map((spec) => [spec.id, spec]));
   const outcomes: PinOutcome[] = new Array(candidates.length);
   let fresh = 0;
@@ -192,17 +267,28 @@ export async function pinCandidates(
       const index = next;
       next += 1;
       const candidate = candidates[index] as GateCandidate;
-      const kept = previous.get(candidate.id);
-      // An entry that is already pinned stays frozen unless its source URL changed.
-      if (kept && sameSource(candidate.url, kept)) {
-        const { smoke: _smoke, ...rest } = kept;
-        outcomes[index] = {
+      const kept = repin.has(candidate.id) ? undefined : previous.get(candidate.id);
+      const keep = (entry: GateSpec): PinOutcome => {
+        const { smoke: _smoke, ...rest } = entry;
+        return {
           ok: true,
           spec: { ...rest, name: candidate.name, category: candidate.category, ...(candidate.smoke ? { smoke: true as const } : {}), ...(candidate.why ? { why: candidate.why } : {}) },
         };
+      };
+      // An entry that is already pinned stays frozen unless its source URL changed.
+      if (kept && sameSource(candidate.url, kept)) {
+        if (options.archive && kept.pin === "content") {
+          const archived = await pinCandidate(candidate, options.cacheDir, pinOptions);
+          if (archived.ok && archived.spec.pin === "archive") {
+            outcomes[index] = archived;
+            fresh += 1;
+            continue;
+          }
+        }
+        outcomes[index] = keep(kept);
         continue;
       }
-      outcomes[index] = await pinCandidate(candidate, options.cacheDir, options.fetch);
+      outcomes[index] = await pinCandidate(candidate, options.cacheDir, pinOptions);
       fresh += 1;
     }
   };

@@ -10,8 +10,13 @@
 /** Size bands drive per-stage timeouts and how many pool slots a spec occupies. */
 export type SizeBand = "small" | "medium" | "large" | "huge";
 
-/** How a manifest entry is frozen: a commit in the source repository, or only the content hash. */
-export type PinKind = "commit" | "content";
+/**
+ * How a manifest entry is frozen. "commit": a raw URL that embeds a repository commit.
+ * "archive": a Wayback Machine capture URL with a 14-digit timestamp, for vendor URLs
+ * with no repository behind them; a capture never changes. "content": only the hash of
+ * a live vendor URL, which drifts when the vendor republishes.
+ */
+export type PinKind = "commit" | "archive" | "content";
 
 export interface GateSpec {
   /** Stable kebab-case id. Results are compared by id. */
@@ -22,6 +27,8 @@ export interface GateSpec {
   pin: PinKind;
   /** 40 hex characters; present exactly when pin is "commit". */
   commit?: string;
+  /** The live vendor URL an archive capture was taken of; present exactly when pin is "archive". */
+  source?: string;
   /** sha256 of the fetched bytes. A fetch that disagrees is an input failure, never a pass. */
   sha256: string;
   bytes: number;
