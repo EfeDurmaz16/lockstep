@@ -382,7 +382,7 @@ describe("body pagination and client server defaults", () => {
     }
   }, 30_000);
 
-  it("uses explicit base URL, then LOCKSTEP_BASE_URL, then the first OpenAPI server", async () => {
+  it("uses explicit base URL, then the base URL variable, then the first OpenAPI server", async () => {
     const origin = (name: string) => listen((_request, response) => {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ origin: name }));
@@ -405,9 +405,10 @@ describe("body pagination and client server defaults", () => {
       expect((await new Client().raw.getDefault()).origin).toBe("env");
       expect((await new Client({ baseUrl: explicitServer.url }).raw.getDefault()).origin).toBe("explicit");
 
-      const py = await python(dir, `import json, os, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nos.environ.pop("LOCKSTEP_BASE_URL", None)\na = sdk.${clientClassName(ir)}().raw.getDefault()["origin"]\nos.environ["LOCKSTEP_BASE_URL"] = ${JSON.stringify(envServer.url)}\nb = sdk.${clientClassName(ir)}().raw.getDefault()["origin"]\nc = sdk.${clientClassName(ir)}(${JSON.stringify(explicitServer.url)}).raw.getDefault()["origin"]\nprint(json.dumps([a, b, c]))\n`);
+      // Python reads the customer's own variable (<PREFIX>_BASE_URL), never the harness's.
+      const py = await python(dir, `import json, os, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nos.environ.pop(sdk._BASE_URL_ENV, None)\nos.environ["LOCKSTEP_BASE_URL"] = ${JSON.stringify(envServer.url)}\na = sdk.${clientClassName(ir)}().raw.getDefault()["origin"]\nos.environ[sdk._BASE_URL_ENV] = ${JSON.stringify(envServer.url)}\nb = sdk.${clientClassName(ir)}().raw.getDefault()["origin"]\nc = sdk.${clientClassName(ir)}(${JSON.stringify(explicitServer.url)}).raw.getDefault()["origin"]\nprint(json.dumps([a, b, c, sdk._BASE_URL_ENV]))\n`);
       expect(py.status, py.stderr).toBe(0);
-      expect(JSON.parse(py.stdout)).toEqual(["spec", "env", "explicit"]);
+      expect(JSON.parse(py.stdout)).toEqual(["spec", "env", "explicit", expect.stringMatching(/^[A-Z0-9_]+_BASE_URL$/)]);
     } finally {
       if (previous === undefined) delete process.env.LOCKSTEP_BASE_URL;
       else process.env.LOCKSTEP_BASE_URL = previous;
