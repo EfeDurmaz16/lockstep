@@ -11,7 +11,7 @@ import {
   readInspect,
   readTsc,
 } from "../src/corpus-gate/classify.js";
-import { compareSpec, compareTables, latestGreen } from "../src/corpus-gate/compare.js";
+import { compareSpec, compareTables, latestGreen, uncomparedAllowance } from "../src/corpus-gate/compare.js";
 import { loadManifest, parseManifest, select, shardOf } from "../src/corpus-gate/manifest.js";
 import { describeDocument, parseCdx, pickCommit, pinCandidates } from "../src/corpus-gate/pin.js";
 import { summarize } from "../src/corpus-gate/report.js";
@@ -204,6 +204,9 @@ describe("corpus gate: manifest", () => {
     // The smoke subset must hold a spec that each replayed regression commit breaks.
     const smoke = new Set(select(manifest, { smoke: true }).specs.map((entry) => entry.id));
     for (const id of ["pagerduty", "square", "box", "ably"]) expect(smoke.has(id)).toBe(true);
+    // Only live content pins can drift. Keep them within the full run's allowance, so vendor drift alone never turns the nightly red.
+    const live = manifest.specs.filter((entry) => entry.pin === "content").map((entry) => entry.id);
+    expect(live.length).toBeLessThanOrEqual(uncomparedAllowance(manifest.specs.length));
   });
 
   it("splits the corpus into shards that cover every spec exactly once and agree across runners", () => {
