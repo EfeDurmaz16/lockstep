@@ -7,7 +7,7 @@
 // not understand comes back as "not a template", which the shared rules turn
 // into an unparsed report instead of a guess.
 import { asVerb, holeFromChain } from "./normalize.js";
-import type { Candidate, FileExtraction, ParamEvidence } from "./types.js";
+import type { Candidate, FileExtraction, MethodDecl, ParamEvidence } from "./types.js";
 
 export type LexLanguage = "go" | "php" | "ruby" | "java";
 
@@ -702,5 +702,66 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       emit(index, splitArgs(tokens, index + 1, end), token.line, end);
     }
   }
-  return { candidates, errors: [] };
+  return { candidates, errors: [], methods: publicMethods(tokens, functions, language, file) };
+}
+
+const MODIFIERS = new Set(["public", "private", "protected", "static", "final", "abstract", "synchronized", "native", "default", "readonly", "override"]);
+
+/** Whether a declared function is part of the public surface, by each language's own rule. */
+function isPublic(tokens: Token[], fn: FunctionInfo, language: LexLanguage): boolean {
+  if (fn.name.startsWith("_")) return false;
+  if (language === "go") return /^[A-Z]/.test(fn.name);
+  if (language === "php" || language === "java") {
+    // Walk back over modifiers and the return type to the start of the declaration.
+    let modifiers = 0;
+    for (let index = fn.nameIndex - 1; index >= 0 && fn.nameIndex - index < 12; index -= 1) {
+      const token = tokens[index]!;
+      if (token.kind === "punct" && (token.text === ";" || token.text === "{" || token.text === "}")) break;
+      if (token.kind === "id" && (token.text === "private" || token.text === "protected")) return false;
+      if (token.kind === "id" && token.text === "public") return true;
+      if (token.kind === "id" && MODIFIERS.has(token.text)) modifiers += 1;
+    }
+    // PHP functions with no visibility keyword are public; Java's package-private ones are not.
+    void modifiers;
+    return language === "php";
+  }
+  // Ruby: a bare `private` or `protected` line hides every def after it in the same class body.
+  if (["initialize", "method_missing", "respond_to_missing?"].includes(fn.name)) return false;
+  for (let index = fn.nameIndex - 1; index >= 0; index -= 1) {
+    const token = tokens[index]!;
+    if (token.kind !== "id") continue;
+    if (token.text === "class" || token.text === "module") return true;
+    if (token.text === "private" || token.text === "protected" || token.text === "public") {
+      const alone = tokens[index - 1]?.line !== token.line && tokens[index + 1]?.line !== token.line;
+      const inline = tokens[index + 1]?.text === "def" && index + 1 === fn.nameIndex - 1;
+      if (alone || inline) return token.text === "public";
+    }
+  }
+  return true;
+}
+
+function publicMethods(tokens: Token[], functions: FunctionInfo[], language: LexLanguage, file: string): MethodDecl[] {
+  const config = CONFIG[language];
+  const out: MethodDecl[] = [];
+  for (const fn of functions) {
+    if (!isPublic(tokens, fn, language)) continue;
+    const selfCalls = new Set<string>();
+    let hasCall = false;
+    for (let index = fn.from; index < fn.to; index += 1) {
+      const token = tokens[index]!;
+      if (token.kind !== "id" || config.keywords.has(token.text)) continue;
+      const next = tokens[index + 1];
+      const previous = tokens[index - 1];
+      const accessed = previous?.kind === "punct" && config.access.includes(previous.text);
+      // Ruby calls need no parentheses, so a method called through a dot counts as a call too.
+      const call = next?.text === "(" || (language === "ruby" && accessed);
+      if (!call) continue;
+      hasCall = true;
+      // Go receivers have any name (s.CreateWithContext), so every method-style call is a candidate;
+      // coverage only counts it when the same type declares a reached method by that name.
+      selfCalls.add(token.text);
+    }
+    out.push({ file, line: tokens[fn.nameIndex]!.line, method: fn.owner ? `${fn.owner}.${fn.name}` : fn.name, selfCalls: [...selfCalls], hasCall, language });
+  }
+  return out;
 }

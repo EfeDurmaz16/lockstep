@@ -7,9 +7,13 @@ import { extractLexicalFile, type LexLanguage } from "../src/routes/extract-lexi
 import { extractPythonFiles } from "../src/routes/extract-python.js";
 import { finalizeCandidates } from "../src/routes/finalize.js";
 import { cleanPath } from "../src/routes/normalize.js";
+import { extractRoutes } from "../src/routes/extract.js";
+import { runRoutes } from "../src/routes/command.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+
+const FIXTURES = resolve("test/fixtures/fleet");
 
 function shapes(result: ReturnType<typeof finalizeCandidates>): string[] {
   return result.callSites.map((site) => `${site.verb} ${site.path} ${site.confidence}`);
@@ -193,5 +197,62 @@ describe("routes: call styles of a second vendor per language", () => {
     );
     expect(shapes(result)).toEqual(["GET /user high"]);
     expect(result.unparsed).toEqual([]);
+  });
+});
+
+describe("routes: confidence is measured against public methods, not only against what was read", () => {
+  it("rates an SDK low when most public methods use a call style the reader does not know", () => {
+    const dir = mkdtempSync(join(tmpdir(), "routes-cov-"));
+    try {
+      // Five public methods send through an opaque helper the reader cannot read; one uses a plain verb call.
+      writeFileSync(
+        join(dir, "emails.rb"),
+        [
+          "module Acme",
+          "  module Emails",
+          "    class << self",
+          '      def send(params) Mailer.deliver_now(:emails, params, :create) end',
+          '      def get(id) Mailer.deliver_now(:emails, id, :read) end',
+          '      def list(opts) Mailer.deliver_now(:emails, opts, :index) end',
+          '      def cancel(id) Mailer.deliver_now(:emails, id, :cancel) end',
+          '      def update(params) Mailer.deliver_now(:emails, params, :update) end',
+          '      def ping() connection.get("/ping") end',
+          "    end",
+          "  end",
+          "end",
+        ].join("\n"),
+      );
+      const result = extractRoutes(dir);
+      expect(result.callSites.map((site) => site.shape)).toEqual(["GET /ping"]);
+      expect(result.confidence.readRatio).toBe(1);
+      expect(result.coverage).toMatchObject({ publicMethods: 6, reached: 1 });
+      expect(result.confidence.level).toBe("low");
+      expect(result.confidence.basis).toContain("1 of 6 public methods");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("names the files that declare public methods and hold no call site", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "routes-silent-"));
+    try {
+      writeFileSync(join(dir, "a.js"), "export class A { list() { return this.http.get('/a'); } }");
+      writeFileSync(join(dir, "b.js"), "export class B { list() { return magic.invoke(['b']); } more() { return magic.invoke(['b', 'more']); } }");
+      const result = extractRoutes(dir);
+      expect(result.coverage.silentFiles).toEqual(["b.js"]);
+      expect(result.coverage.unreached.map((entry) => entry.method)).toEqual(["B.list", "B.more"]);
+      const text = (await runRoutes({ source: dir, json: false })).stdout;
+      expect(text).toContain("1 of 3 public method(s) reach a call site");
+      expect(text).toContain("1 file(s) declare public methods but hold no call site: b.js");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not count getters, private methods, the transport or delegating overloads against the reader", () => {
+    const result = extractRoutes(join(FIXTURES, "go"));
+    expect(result.coverage.publicMethods).toBeGreaterThan(0);
+    expect(result.coverage.ratio).toBeGreaterThanOrEqual(0.9);
+    expect(result.confidence.level).toBe("high");
   });
 });

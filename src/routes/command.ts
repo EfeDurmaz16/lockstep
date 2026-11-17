@@ -71,8 +71,16 @@ export function formatRoutesText(extraction: RouteExtraction): string {
   const percent = Math.round(extraction.confidence.ratio * 100);
   lines.push(`${extraction.label} (${extraction.languages.join(", ") || "no supported language"}), ${extraction.filesScanned} file(s) read`);
   lines.push(
-    `${extraction.callSites.length} call site(s), ${extraction.operations.length} operation(s), ${extraction.unparsed.length} unparsed. Extraction confidence: ${extraction.confidence.level}${extraction.confidence.extracted + extraction.confidence.unparsed > 0 ? ` (${percent}%)` : ""}.`,
+    `${extraction.callSites.length} call site(s), ${extraction.operations.length} operation(s), ${extraction.unparsed.length} unparsed. Extraction confidence: ${extraction.confidence.level}${extraction.confidence.extracted + extraction.confidence.unparsed > 0 ? ` (${percent}%)` : ""}. ${extraction.confidence.basis}`,
   );
+  const coverage = extraction.coverage;
+  if (coverage.publicMethods > 0) {
+    lines.push(`${coverage.reached} of ${coverage.publicMethods} public method(s) reach a call site or an unparsed site (${Math.round(coverage.ratio * 100)}%).`);
+  }
+  if (coverage.silentFiles.length) {
+    const shown = coverage.silentFiles.slice(0, 8).join(", ");
+    lines.push(`${coverage.silentFiles.length} file(s) declare public methods but hold no call site: ${shown}${coverage.silentFiles.length > 8 ? `, and ${coverage.silentFiles.length - 8} more` : ""}.`);
+  }
   if (extraction.callSites.length) {
     const pathWidth = Math.min(48, Math.max(...extraction.callSites.map((site) => site.path.length)));
     const methodWidth = Math.min(40, Math.max(...extraction.callSites.map((site) => site.method.length)));

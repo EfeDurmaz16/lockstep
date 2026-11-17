@@ -4,8 +4,9 @@ import { basename, extname, join, relative, resolve, sep } from "node:path";
 import { collectTypeIndex, extractJsFile } from "./extract-js.js";
 import { extractLexicalFile, type LexLanguage } from "./extract-lexical.js";
 import { extractPythonFiles } from "./extract-python.js";
-import { confidenceOf, finalizeCandidates, groupOperations } from "./finalize.js";
-import type { Candidate, PackageIdentity, RouteExtraction, RouteLanguage, UnparsedSite } from "./types.js";
+import { computeCoverage, confidenceOf } from "./coverage.js";
+import { finalizeCandidates, groupOperations } from "./finalize.js";
+import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, RouteLanguage, UnparsedSite } from "./types.js";
 
 const EXTENSIONS: Record<string, RouteLanguage> = {
   ".ts": "ts", ".mts": "ts", ".cts": "ts", ".tsx": "ts",
@@ -65,6 +66,8 @@ function listFiles(root: string): Listed[] {
         continue;
       }
       if (!entry.isFile() || isTestFile(entry.name)) continue;
+      // Old Java SDKs ship a copy of a JSON library in their source tree; it is not the SDK's surface.
+      if (/(^|\/)(org\/json|com\/google\/gson|org\/apache\/commons)\//.test(relative(root, full).split(sep).join("/"))) continue;
       const language = EXTENSIONS[extname(entry.name)];
       if (!language) continue;
       if (statSync(full).size > 8 * 1024 * 1024) continue;
@@ -219,6 +222,7 @@ export function extractRoutes(root: string, options: ScanOptions = {}): RouteExt
   let files = selectFiles(listFiles(absolute)).filter((file) => !wanted || wanted.has(file.language));
   const candidates: Candidate[] = [];
   const errors: UnparsedSite[] = [];
+  const methods: MethodDecl[] = [];
   const notes: string[] = [];
   // A Go repo that keeps v1 at the root and v2 in a v2/ folder holds two SDKs. Read the newest
   // major only, so one client is not counted twice.
@@ -237,6 +241,7 @@ export function extractRoutes(root: string, options: ScanOptions = {}): RouteExt
     const result = extractJsFile(file.rel, file.text, file.language, types);
     candidates.push(...result.candidates);
     errors.push(...result.errors);
+    methods.push(...(result.methods ?? []));
   }
 
   const python = files.filter((file) => file.language === "python");
@@ -245,6 +250,7 @@ export function extractRoutes(root: string, options: ScanOptions = {}): RouteExt
     if (result) {
       candidates.push(...result.candidates);
       errors.push(...result.errors);
+      methods.push(...(result.methods ?? []));
     } else {
       notes.push("python3 was not found, so Python files were not read. Install Python 3.9 or newer and run again.");
       for (const file of python) errors.push({ file: file.rel, line: 1, callee: "", method: "", reason: "parse-error", snippet: "python3 not available", language: "python" });
@@ -256,10 +262,12 @@ export function extractRoutes(root: string, options: ScanOptions = {}): RouteExt
     const result = extractLexicalFile(file.rel, readFileSync(file.path, "utf8"), file.language as LexLanguage);
     candidates.push(...result.candidates);
     errors.push(...result.errors);
+    methods.push(...(result.methods ?? []));
   }
 
-  const { callSites, unparsed, wrappers } = finalizeCandidates(candidates);
+  const { callSites, unparsed, wrappers, transportMethods, transportNames } = finalizeCandidates(candidates);
   const allUnparsed = [...errors, ...unparsed];
+  const coverage = computeCoverage({ methods, callSites, unparsed: allUnparsed, transportMethods, transportNames });
   const languages = [...new Set(callSites.map((site) => site.language))].sort();
   const pkg = detectPackage(absolute);
   const commit = lastCommitDate(absolute);
@@ -279,7 +287,8 @@ export function extractRoutes(root: string, options: ScanOptions = {}): RouteExt
     operations: groupOperations(callSites),
     unparsed: allUnparsed,
     wrappers,
-    confidence: confidenceOf(callSites.length, allUnparsed.length),
+    coverage,
+    confidence: confidenceOf(callSites.length, allUnparsed.length, coverage),
     notes,
   };
 }

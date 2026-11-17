@@ -14,10 +14,16 @@ import {
 } from "./normalize.js";
 import type { Candidate, CallSite, Confidence, HttpVerb, RouteOperation, UnparsedSite } from "./types.js";
 
+export { confidenceOf } from "./coverage.js";
+
 export interface Finalized {
   callSites: CallSite[];
   unparsed: UnparsedSite[];
   wrappers: string[];
+  /** Methods that are the SDK's transport (wrappers and their bodies), by Class.method. */
+  transportMethods: Set<string>;
+  /** Last names of the functions the call sites call: get, executeGetRequest, fetch_url. */
+  transportNames: Set<string>;
 }
 
 const WRITE_VERBS = new Set<HttpVerb>(["POST", "PUT", "PATCH"]);
@@ -77,8 +83,10 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     if (isServerReceiver(candidate.receiver) || (candidate.handlerArg && !isTransportReceiver(candidate.receiver))) continue;
     if (!verb) {
       // A transport-named call with a real path and no readable verb is worth reporting.
-      if (cleaned !== undefined && isTransportName(candidate.callee) && !candidate.pathFromParam) {
-        pending.push({ candidate });
+      if (cleaned !== undefined && !candidate.pathFromParam) {
+        // Kept when the callee is transport-named, or produced routes elsewhere (loops'
+        // _makeQuery({ path }) with no method: is a GET by default, which is not written here).
+        pending.push({ candidate, evident: isTransportName(candidate.callee) });
       } else if (candidate.rawPath === undefined && !candidate.pathFromParam && isRequestAction(candidate.callee) && isTransportReceiver(candidate.receiver)) {
         // $this->transporter->request($payload), c.httpClient.Do(req): the request was built elsewhere.
         requestObjects.push(candidate);
@@ -180,7 +188,7 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     // the same function produced a route elsewhere in this SDK. That keeps map.get(key),
     // JSONObject.put(key, value) and friends out of the unparsed list.
     const known = transports.has(transportKey(candidate)) || (!isBareVerb(candidate.callee) && acceptedCallees.has(candidate.callee));
-    if (!known && !evident && verb) continue;
+    if (!known && !evident) continue;
     // A wrapper forwarding to another wrapper is plumbing, not a missed route.
     if (wrappers.has(candidate.method) && !verb) continue;
     unparsed.push({
@@ -215,7 +223,8 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
   unparsed.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   // A pass-through only counts as a transport wrapper when calls to it produced routes.
   const confirmed = [...wrappers].filter((name) => acceptedCallees.has(name.split(".").pop()!)).sort();
-  return { callSites, unparsed, wrappers: confirmed };
+  const transportMethods = new Set([...wrappers, ...candidates.map((candidate) => candidate.method).filter(isPlumbing)]);
+  return { callSites, unparsed, wrappers: confirmed, transportMethods, transportNames: acceptedCallees };
 }
 
 /**
@@ -268,11 +277,4 @@ export function groupOperations(callSites: CallSite[]): RouteOperation[] {
     else byShape.set(site.shape, { verb: site.verb, path: site.path, shape: site.shape, sites: [site] });
   }
   return [...byShape.values()].sort((a, b) => a.shape.split(" ")[1]!.localeCompare(b.shape.split(" ")[1]!) || a.verb.localeCompare(b.verb));
-}
-
-export function confidenceOf(extracted: number, unparsed: number): { ratio: number; level: Confidence; extracted: number; unparsed: number } {
-  const total = extracted + unparsed;
-  const ratio = total === 0 ? 0 : extracted / total;
-  const level: Confidence = total === 0 ? "low" : ratio >= 0.95 ? "high" : ratio >= 0.8 ? "medium" : "low";
-  return { ratio: Number(ratio.toFixed(4)), level, extracted, unparsed };
 }

@@ -296,15 +296,51 @@ def scan(path, rel):
     for fn in fns:
         visit_calls(fn, fn)
     visit_calls(tree, None)
+    return out, public_methods(tree, rel, owners)
+
+HIDDEN_DECORATORS = {"property", "setter", "getter", "deleter", "overload", "abstractmethod", "cached_property"}
+
+def public_methods(tree, rel, owners):
+    """Public functions at module level and public methods of top-level and nested classes."""
+    out = []
+    def decorated_away(fn):
+        for d in fn.decorator_list:
+            name = d.attr if isinstance(d, ast.Attribute) else getattr(d, "id", None)
+            if name in HIDDEN_DECORATORS:
+                return True
+        return False
+    def describe(fn, owner):
+        self_calls, has_call = set(), False
+        raised = set(id(n.exc) for n in ast.walk(fn) if isinstance(n, ast.Raise) and n.exc is not None)
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Call) and id(node) not in raised:
+                has_call = True
+                f = node.func
+                if isinstance(f, ast.Name):
+                    self_calls.add(f.id)
+                elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in ("self", "cls"):
+                    self_calls.add(f.attr)
+        out.append({"file": rel, "line": fn.lineno, "method": (owner + "." + fn.name) if owner else fn.name,
+                    "selfCalls": sorted(self_calls), "hasCall": has_call, "language": "python"})
+    def walk(body, owner):
+        for item in body:
+            if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if not item.name.startswith("_") and not decorated_away(item):
+                    describe(item, owner)
+            elif isinstance(item, ast.ClassDef) and not item.name.startswith("_"):
+                walk(item.body, item.name)
+    walk(tree.body, None)
     return out
 
-result = {"candidates": [], "errors": []}
+result = {"candidates": [], "errors": [], "methods": []}
 for line in sys.stdin.read().splitlines():
     if not line.strip():
         continue
     path, rel = line.split("\t")
     try:
-        result["candidates"].extend(scan(path, rel))
+        found, methods = scan(path, rel)
+        result["candidates"].extend(found)
+        result["methods"].extend(methods)
     except Exception as error:  # SyntaxError on Python 2 sources, decoding problems
         result["errors"].append({"file": rel, "line": getattr(error, "lineno", 1) or 1, "callee": "", "method": "",
                                  "reason": "parse-error", "snippet": str(error)[:160], "language": "python"})
@@ -326,5 +362,5 @@ export function extractPythonFiles(files: { path: string; rel: string }[]): File
   });
   if (run.error || run.status !== 0) return undefined;
   const parsed = JSON.parse(run.stdout) as FileExtraction;
-  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors };
+  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] };
 }

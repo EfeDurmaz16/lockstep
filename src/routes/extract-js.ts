@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { asVerb, holeFromChain } from "./normalize.js";
-import type { Candidate, FileExtraction, ParamEvidence, RouteLanguage } from "./types.js";
+import type { Candidate, FileExtraction, MethodDecl, ParamEvidence, RouteLanguage } from "./types.js";
 
 /** Property names of interfaces and object type aliases, collected across every file of one SDK. */
 export type TypeIndex = Map<string, string[]>;
@@ -461,5 +461,55 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { candidates, errors: [] };
+  return { candidates, errors: [], methods: publicMethods(source, file, language, enclosingName, lineOf) };
+}
+
+/** Methods a user of the SDK can call: public class methods, exported functions, prototype methods. */
+function publicMethods(
+  source: ts.SourceFile,
+  file: string,
+  language: RouteLanguage,
+  nameOf: (node: ts.Node) => string,
+  lineOf: (node: ts.Node) => number,
+): MethodDecl[] {
+  const out: MethodDecl[] = [];
+  const describe = (body: ts.Node, at: ts.Node): void => {
+    const selfCalls = new Set<string>();
+    let hasCall = false;
+    const walk = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) || ts.isNewExpression(node) || ts.isTaggedTemplateExpression(node)) {
+        hasCall = true;
+        const callee = ts.isTaggedTemplateExpression(node) ? node.tag : node.expression;
+        if (ts.isIdentifier(callee)) selfCalls.add(callee.text);
+        else if (ts.isPropertyAccessExpression(callee) && (callee.expression.kind === ts.SyntaxKind.ThisKeyword || ts.isIdentifier(callee.expression))) selfCalls.add(callee.name.text);
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(body);
+    out.push({ file, line: lineOf(at), method: nameOf(body), selfCalls: [...selfCalls], hasCall, language });
+  };
+  const hidden = (node: ts.Node): boolean =>
+    (ts.canHaveModifiers(node) ? ts.getModifiers(node) ?? [] : []).some((modifier) => modifier.kind === ts.SyntaxKind.PrivateKeyword || modifier.kind === ts.SyntaxKind.ProtectedKeyword);
+  const visit = (node: ts.Node): void => {
+    if (ts.isMethodDeclaration(node) && node.body && ts.isClassLike(node.parent)) {
+      const name = node.name.getText(source);
+      if (!ts.isPrivateIdentifier(node.name) && !name.startsWith("_") && !hidden(node)) describe(node.body, node);
+    } else if (ts.isPropertyDeclaration(node) && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer)) && ts.isClassLike(node.parent)) {
+      const name = node.name.getText(source);
+      if (!ts.isPrivateIdentifier(node.name) && !name.startsWith("_") && !hidden(node)) describe(node.initializer.body, node);
+    } else if (ts.isFunctionDeclaration(node) && node.body && node.name && node.parent === source) {
+      const exported = (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+      if (exported && !node.name.text.startsWith("_")) describe(node.body, node);
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      (ts.isFunctionExpression(node.right) || ts.isArrowFunction(node.right)) &&
+      /^(?:[A-Za-z_$][\w$]*\.prototype\.|(?:module\.)?exports\.)[A-Za-z$][\w$]*$/.test(node.left.getText(source))
+    ) {
+      describe(node.right.body, node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return out;
 }
