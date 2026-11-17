@@ -1,0 +1,630 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "ts-sdk",
+  "rows": [
+    {
+      "id": "ts-sdk/N1",
+      "title": "Resource tree mirrors the API",
+      "rule": "Every operation is reachable as `client.<resource>[.<subresource>].<verb>()`. Sub-resources nest under their parent. One resource is never split across two sibling namespaces.",
+      "section": "Naming",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:114"
+    },
+    {
+      "id": "ts-sdk/N2",
+      "title": "Closed verb set, no nouns or HTTP verbs as method names",
+      "rule": "Methods use a fixed verb set (`create`, `retrieve` or `get`, `update`, `list`, `delete`, plus named actions like `cancel`). The same HTTP shape gets the same verb in every resource. A method never repeats its resource noun, never equals an HTTP verb, and reserved words are not mangled (`delete` is a legal JS property name).",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:122"
+    },
+    {
+      "id": "ts-sdk/N3",
+      "title": "Signature shape: path params first, one params object, options last",
+      "rule": "Required path params are positional in path order. Body and query go in one params object. Request options are the last argument.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:130"
+    },
+    {
+      "id": "ts-sdk/N4",
+      "title": "Exported type names are stable and readable",
+      "rule": "Request types are named `<Resource><Verb>Params`, response types after the domain object. No numeric suffixes, no `Body`/`ResponseBody` synthesized names in the public surface.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:138"
+    },
+    {
+      "id": "ts-sdk/N5",
+      "title": "The SDK carries the owner's brand, not the generator's",
+      "rule": "Package name, client class, env vars (`<API>_API_KEY`, `<API>_BASE_URL`, `<API>_LOG`), user agent, README voice and error messages all use the API owner's name. Generator attribution, if any, is one line.",
+      "section": "Naming",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:146"
+    },
+    {
+      "id": "ts-sdk/E1",
+      "title": "Typed error classes by status",
+      "rule": "One base class. Subclasses for 400, 401, 403, 404, 409, 422, 429, 5xx, plus connection, timeout and user abort. Unknown statuses fall back to the base.",
+      "section": "Errors",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:156"
+    },
+    {
+      "id": "ts-sdk/E2",
+      "title": "Error payload is complete and machine-usable",
+      "rule": "The error carries status, headers, parsed body, `code`/`type`/`param` when the API returns them, and the request id read from the header the API actually uses. The message includes status and the server's message. A `retryable` flag says whether a retry could help. `JSON.stringify(err)` shows the useful fields.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:164"
+    },
+    {
+      "id": "ts-sdk/E3",
+      "title": "Error identity survives two copies of the SDK",
+      "rule": "`instanceof` (or a static `isInstance`) works when the error comes from a different copy of the package: CJS vs ESM build, or two versions in `node_modules`.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:172"
+    },
+    {
+      "id": "ts-sdk/E4",
+      "title": "Modeled errors per operation",
+      "rule": "Error responses the spec declares (4xx schemas) are typed. Users can narrow `err.body` to the operation's error model without a cast. Unmodeled errors still use the base class.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:180"
+    },
+    {
+      "id": "ts-sdk/R1",
+      "title": "Safe default retry policy, configurable at two levels",
+      "rule": "Two retries by default for connection errors, 408, 409, 429 and 5xx on safe or idempotent calls. Exponential backoff with jitter and a cap. `maxRetries` and `timeout` on the client and per request. `maxRetries: 0` disables. Timeouts are retried.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:190"
+    },
+    {
+      "id": "ts-sdk/R2",
+      "title": "Server retry signals win",
+      "rule": "Honor `Retry-After` (seconds and HTTP date), `retry-after-ms`, and a should-retry header (`x-should-retry`, `stripe-should-retry`, or one configured from the spec). Ignore absurd waits.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:198"
+    },
+    {
+      "id": "ts-sdk/R3",
+      "title": "Idempotency keys make write retries safe",
+      "rule": "When the API supports idempotency (a declared `Idempotency-Key` header, or config), the SDK generates a key for each unsafe call, reuses it on every retry, and lets the caller override it per request. With a key in place, writes get the default retry policy.",
+      "section": "Retries and idempotency",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:206"
+    },
+    {
+      "id": "ts-sdk/R4",
+      "title": "Retry visibility and budget",
+      "rule": "Each attempt sends an attempt counter header. Retries log at info level. Total retry time is capped, and a client-wide retry budget stops storms when the service is down.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:214"
+    },
+    {
+      "id": "ts-sdk/P1",
+      "title": "The list call is the iterator",
+      "rule": "`for await (const item of client.x.list(params))` yields items across pages. `await client.x.list(params)` still gives the first page. Next pages are fetched only when consumed.",
+      "section": "Pagination",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:224"
+    },
+    {
+      "id": "ts-sdk/P2",
+      "title": "Page-level control and resume",
+      "rule": "Pages expose `hasNextPage()`, `getNextPage()`, an `iterPages()` or `byPage()` walk, and the continuation token, so a job can stop and resume later.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:232"
+    },
+    {
+      "id": "ts-sdk/P3",
+      "title": "Every pagination style, with filters carried and loops guarded",
+      "rule": "Cursor, offset/limit, page number, opaque token and HTTP `Link` header are all supported, detected from the spec with an override. Filters and page size are sent on every page. A repeated cursor or page stops the walk.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:240"
+    },
+    {
+      "id": "ts-sdk/P4",
+      "title": "Collect-all is bounded",
+      "rule": "A helper that collects pages into an array requires a limit, or does not exist.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:248"
+    },
+    {
+      "id": "ts-sdk/S1",
+      "title": "Streaming works, is typed, and the non-stream form still works",
+      "rule": "An operation that returns `text/event-stream` yields typed events from the spec. If the same operation also returns JSON (a `stream` flag in the body), the SDK exposes overloads: `stream: true` returns a stream, otherwise the JSON model.",
+      "section": "Streaming and binary",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:258"
+    },
+    {
+      "id": "ts-sdk/S2",
+      "title": "Stream lifecycle is safe",
+      "rule": "Abort through `AbortSignal` or a controller. `break` closes the body. A stream can be split (`tee`). An error event mid-stream throws a typed error. Reconnect with `Last-Event-ID` where the API supports it.",
+      "section": "Streaming and binary",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:266"
+    },
+    {
+      "id": "ts-sdk/S3",
+      "title": "Uploads accept every common input",
+      "rule": "File parameters accept `File`, `Blob`, `Buffer`/`Uint8Array`, Node `ReadStream`, a `fetch` `Response`, and a `toFile` helper. Large inputs can stream without buffering.",
+      "section": "Streaming and binary",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:274"
+    },
+    {
+      "id": "ts-sdk/S4",
+      "title": "Binary downloads are bytes, never text",
+      "rule": "Non-JSON, non-text responses return a `Response`, `Blob` or stream. They are never decoded as UTF-8.",
+      "section": "Streaming and binary",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:282"
+    },
+    {
+      "id": "ts-sdk/A1",
+      "title": "Credentials come from an option or an API-named env var, and a missing key fails early with a fix",
+      "rule": "The client reads `<API>_API_KEY` when no option is passed. With neither, construction throws a message that names the option and the env var. Secret-key SDKs refuse to run in a browser unless the user opts in.",
+      "section": "Auth and security",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:292"
+    },
+    {
+      "id": "ts-sdk/A2",
+      "title": "Multiple schemes and refreshable credentials",
+      "rule": "Every spec security scheme maps to a named option. A credential can be a function called per attempt, so tokens refresh. Optional: one reactive refresh on 401.",
+      "section": "Auth and security",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:300"
+    },
+    {
+      "id": "ts-sdk/A3",
+      "title": "Webhook verification is built in and safe",
+      "rule": "When the API sends webhooks, the SDK ships a verifier: HMAC over the raw body, constant-time compare, timestamp tolerance, typed event union, and an async WebCrypto variant for edge runtimes.",
+      "section": "Auth and security",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:308"
+    },
+    {
+      "id": "ts-sdk/A4",
+      "title": "Path params cannot change the route, and secrets never leak",
+      "rule": "Path params are percent-encoded and `.` or `..` segments are rejected. Authorization, cookies and credential-like query params are redacted in errors, logs and debug state. Credentials are not sent across origins on redirect.",
+      "section": "Auth and security",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:316"
+    },
+    {
+      "id": "ts-sdk/T1",
+      "title": "Main calls return typed models",
+      "rule": "Every operation with a typed success schema returns that type. `unknown` appears only where the spec itself is untyped.",
+      "section": "Types",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:326"
+    },
+    {
+      "id": "ts-sdk/T2",
+      "title": "Enums are forward-compatible",
+      "rule": "Response enums are open by default (`'a' | 'b' | (string & {})`), or documented as closed. Runtime validation never rejects an unknown enum value.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:334"
+    },
+    {
+      "id": "ts-sdk/T3",
+      "title": "Unknown fields pass through; unions are discriminated; null is not undefined",
+      "rule": "Extra response fields are kept, not stripped. `oneOf` with a discriminator becomes a union with literal tags. `nullable` and `optional` stay distinct.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:342"
+    },
+    {
+      "id": "ts-sdk/T4",
+      "title": "Clean under the strictest consumer settings",
+      "rule": "The shipped `.d.ts` compiles with `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax` and `skipLibCheck: false`, on every TypeScript version less than two years old.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:350"
+    },
+    {
+      "id": "ts-sdk/T5",
+      "title": "int64 and decimal precision are preserved",
+      "rule": "`format: int64` values that can exceed 2^53 are typed as `string` (or `bigint` opt-in) and coerced on the wire. Decimal amounts are never floats.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:358"
+    },
+    {
+      "id": "ts-sdk/T6",
+      "title": "Deprecations travel to the user",
+      "rule": "Deprecated operations, params and fields in the spec get `@deprecated` JSDoc, and optionally a one-time runtime warning that names the replacement.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:366"
+    },
+    {
+      "id": "ts-sdk/C1",
+      "title": "One validated options object, per-request overrides, and derived clients",
+      "rule": "Client options include `baseURL`, `timeout`, `maxRetries`, `fetch`, `fetchOptions`, `defaultHeaders`, `defaultQuery`, `logger`, `logLevel`, validated at construction. Request options include `headers`, `query`, `timeout`, `signal`, `maxRetries`, `idempotencyKey`. `withOptions()` returns a derived client.",
+      "section": "Config and packaging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:376"
+    },
+    {
+      "id": "ts-sdk/C2",
+      "title": "Escape hatch for undocumented endpoints and params",
+      "rule": "A generic `client.get/post/request(path, opts)` reuses auth, retries and errors. Extra params are sent as-is with a `@ts-expect-error`.",
+      "section": "Config and packaging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:384"
+    },
+    {
+      "id": "ts-sdk/C3",
+      "title": "Package hygiene",
+      "rule": "`exports` with `types` first for ESM and CJS. Zero or near-zero runtime deps. `sideEffects: false` that is true in fact. Source maps. `license`, `repository`, `homepage`. Only runtime files in `files`.",
+      "section": "Config and packaging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:392"
+    },
+    {
+      "id": "ts-sdk/C4",
+      "title": "Runs everywhere and stays small",
+      "rule": "Works on Node LTS, Bun, Deno, Cloudflare Workers, Vercel Edge and (with opt-in) browsers, with no Node built-ins on the core path. Bundle-sensitive users can import one operation without the whole client.",
+      "section": "Config and packaging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:400"
+    },
+    {
+      "id": "ts-sdk/O1",
+      "title": "Requests identify the SDK",
+      "rule": "`User-Agent` names the package and version. Platform headers send language, package version, OS, arch, runtime and runtime version.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:410"
+    },
+    {
+      "id": "ts-sdk/O2",
+      "title": "Logging with levels, an env switch, a custom logger, and redaction",
+      "rule": "`logLevel` option and `<API>_LOG` env var. Pluggable logger (pino, winston, console). Debug logs request and response metadata with credentials redacted.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:418"
+    },
+    {
+      "id": "ts-sdk/O3",
+      "title": "Request lifecycle hooks or middleware",
+      "rule": "Users can observe and modify each request and response: before request, after response, on error, on retry. Hooks see the operation id.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:426"
+    },
+    {
+      "id": "ts-sdk/O4",
+      "title": "OpenTelemetry spans and trace propagation",
+      "rule": "Opt-in spans per call (and per HTTP attempt), W3C trace context propagation, and content capture off unless enabled. No hard dependency on OTel.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:434"
+    },
+    {
+      "id": "ts-sdk/O5",
+      "title": "Request ids on success, without shared state",
+      "rule": "Successful results expose the request id (non-enumerable property or `withResponse()`), from the API's real header. No mutable \"last response\" on the shared client.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:442"
+    },
+    {
+      "id": "ts-sdk/Te1",
+      "title": "Every endpoint has a generated test against a spec mock",
+      "rule": "The SDK repo contains one test per operation (required params only, and all params) run against a mock server built from the same spec, in CI.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:452"
+    },
+    {
+      "id": "ts-sdk/Te2",
+      "title": "Mechanics and ecosystem tests ship with the SDK",
+      "rule": "Tests cover retries, timeouts, pagination, streaming and errors, and the packed tarball is installed into CJS, ESM, strictest-TS, bundler and edge fixtures.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:460"
+    },
+    {
+      "id": "ts-sdk/Te3",
+      "title": "Breaking changes are detected before release",
+      "rule": "Each release compares the new public surface with the last one (type-level), and old generated tests are compiled against the new SDK. Breaking changes need an explicit approval.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:468"
+    },
+    {
+      "id": "ts-sdk/D1",
+      "title": "The README is written for the SDK's users",
+      "rule": "Install, auth through the env var, first call. Then one section each for errors, retries, timeouts, pagination, streaming, uploads, request ids, logging, raw responses, undocumented requests, runtimes and semver. Maintainer content lives in a separate file not shipped to npm.",
+      "section": "Docs",
+      "buyerFirst": true,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:478"
+    },
+    {
+      "id": "ts-sdk/D2",
+      "title": "Every method has full JSDoc and an example that compiles",
+      "rule": "Each public method has a summary, each param has the spec's description (and the right one), and an `@example` with realistic values that type-checks in CI.",
+      "section": "Docs",
+      "buyerFirst": true,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-ts-sdk.md:486"
+    },
+    {
+      "id": "ts-sdk/D3",
+      "title": "Reference and change history",
+      "rule": "A generated reference lists every method and type with links (`api.md` or a docs site). The changelog lists added, changed and removed surface per release, with migration notes for breaking changes.",
+      "section": "Docs",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:494"
+    },
+    {
+      "id": "ts-sdk/V1",
+      "title": "A written versioning and support policy",
+      "rule": "The README says what semver covers, what counts as breaking (for example types-only changes, new enum values), and the supported Node and TypeScript range and how it moves.",
+      "section": "Versioning",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:504"
+    },
+    {
+      "id": "ts-sdk/V2",
+      "title": "The SDK knows its own version and the API version it targets",
+      "rule": "Export `VERSION`. When the API is versioned by header or path, pin the version the SDK was generated against and let users override it.",
+      "section": "Versioning",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:512"
+    },
+    {
+      "id": "ts-sdk/Ag1",
+      "title": "The repo and package teach coding agents",
+      "rule": "`AGENTS.md` with architecture, tests and conventions. Agent skills for common tasks. A machine-readable surface (`api.md`, `llms.txt` or a manifest). Every operation and param has a description good enough for tool selection.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:522"
+    },
+    {
+      "id": "ts-sdk/Ag2",
+      "title": "Tool and MCP surfaces come from the same model and agree with the SDK",
+      "rule": "MCP tools or agent tool definitions are generated from the same spec, call the same client, and are tested to give the same result as the SDK. A runnable server entrypoint exists.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-ts-sdk.md:530"
+    }
+  ]
+}

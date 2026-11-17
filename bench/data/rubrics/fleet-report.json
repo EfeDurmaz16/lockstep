@@ -1,0 +1,162 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "fleet-report",
+  "rows": [
+    {
+      "id": "fleet-report/FR-01",
+      "title": "One command with only an org name gives the report for each labeled org: no repo list,...",
+      "rule": "One command with only an org name gives the report for each labeled org: no repo list, no docs URL typed by hand.",
+      "section": "fleet-report",
+      "buyerFirst": true,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1298"
+    },
+    {
+      "id": "fleet-report/FR-02",
+      "title": "Of endpoint findings shown, precision on class defect is at least 0.9 on fleet/findings...",
+      "rule": "Of endpoint findings shown, precision on class defect is at least 0.9 on `fleet/findings`, with at least 30 judged per stratum.",
+      "section": "fleet-report",
+      "buyerFirst": true,
+      "owner": 10,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1299"
+    },
+    {
+      "id": "fleet-report/FR-03",
+      "title": "At least 70% of the SDK sources in the pinned fleets are judged",
+      "rule": "At least 70% of the SDK sources in the pinned fleets are judged.",
+      "section": "fleet-report",
+      "buyerFirst": true,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1300"
+    },
+    {
+      "id": "fleet-report/FR-04",
+      "title": "A source labeled unread produces 0 drift findings, and every not-judged line is true",
+      "rule": "A source labeled unread produces 0 drift findings, and every not-judged line is true.",
+      "section": "fleet-report",
+      "buyerFirst": true,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1301"
+    },
+    {
+      "id": "fleet-report/FR-05",
+      "title": "No undocumented finding is shown when the docs were read below the read threshold; the...",
+      "rule": "No undocumented finding is shown when the docs were read below the read threshold; the labeled Brevo case shows 0 false findings.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1302"
+    },
+    {
+      "id": "fleet-report/FR-06",
+      "title": "The Jotform matrix equals fleet/jotform-matrix exactly (docs operations covered per SDK)",
+      "rule": "The Jotform matrix equals `fleet/jotform-matrix` exactly (docs operations covered per SDK).",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1303"
+    },
+    {
+      "id": "fleet-report/FR-07",
+      "title": "At least 9 of the 11 labeled Jotform folder deprecations are reported",
+      "rule": "At least 9 of the 11 labeled Jotform folder deprecations are reported.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 10,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1304"
+    },
+    {
+      "id": "fleet-report/FR-08",
+      "title": "Release state is right on at least 9 of 11 labeled SDKs: not-published when there is no...",
+      "rule": "Release state is right on at least 9 of 11 labeled SDKs: not-published when there is no manifest, README-only commits not counted as unreleased changes.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1305"
+    },
+    {
+      "id": "fleet-report/FR-09",
+      "title": "On the Jotform docs at least 80 of 106 labeled broken samples are found, with at most 5...",
+      "rule": "On the Jotform docs at least 80 of 106 labeled broken samples are found, with at most 5 false.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1306"
+    },
+    {
+      "id": "fleet-report/FR-10",
+      "title": "Every shown finding carries, for each side, an evidence item whose file exists at the p...",
+      "rule": "Every shown finding carries, for each side, an evidence item whose file exists at the pinned commit and whose line contains the route; plus a blame and a fingerprint.",
+      "section": "fleet-report",
+      "buyerFirst": true,
+      "owner": 10,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1307"
+    },
+    {
+      "id": "fleet-report/FR-11",
+      "title": "One org report takes at most 60 s wall and 512 MB on pinned clones, with one clone per...",
+      "rule": "One org report takes at most 60 s wall and 512 MB on pinned clones, with one clone per repo.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1308"
+    },
+    {
+      "id": "fleet-report/FR-12",
+      "title": "At least 80% of fleet/known-drift is reported",
+      "rule": "At least 80% of `fleet/known-drift` is reported.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 10,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1309"
+    },
+    {
+      "id": "fleet-report/FR-13",
+      "title": "FR-02 and FR-03 also hold on the held-out orgs alone",
+      "rule": "FR-02 and FR-03 also hold on the held-out orgs alone.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 10,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1310"
+    }
+  ]
+}

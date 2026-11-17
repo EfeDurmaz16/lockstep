@@ -1,0 +1,138 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "ci-github",
+  "rows": [
+    {
+      "id": "ci-github/CG-01",
+      "title": "The workflow rendered into a fresh kit, run step by step in a clean checkout, ends gree...",
+      "rule": "The workflow rendered into a fresh kit, run step by step in a clean checkout, ends green: the pinned action commit generates the same bytes as the head (`scripts/action-pin-parity.mjs`) and `verify` exits 0.",
+      "section": "ci-github",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1335"
+    },
+    {
+      "id": "ci-github/CG-02",
+      "title": "bump --write, generate, verify exits 0 in both layouts (kit inside the API repo, kit as...",
+      "rule": "`bump --write`, `generate`, `verify` exits 0 in both layouts (kit inside the API repo, kit as the repo root).",
+      "section": "ci-github",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1336"
+    },
+    {
+      "id": "ci-github/CG-03",
+      "title": "The install line in docs/install.md, run in a clean container with no access to this re...",
+      "rule": "The install line in `docs/install.md`, run in a clean container with no access to this repo, ends with `lockstep --version` exit 0.",
+      "section": "ci-github",
+      "buyerFirst": true,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1337"
+    },
+    {
+      "id": "ci-github/CG-04",
+      "title": "pr-check against a GitHub API fake on a real socket: a second run updates the same comm...",
+      "rule": "`pr-check` against a GitHub API fake on a real socket: a second run updates the same comment, the check conclusion equals the verdict, and a `lockstep:breaking-ok` label added after the PR opened is honored.",
+      "section": "ci-github",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1338"
+    },
+    {
+      "id": "ci-github/CG-05",
+      "title": "sync --write against the fake: one PR per SDK repo, a second run opens none and updates...",
+      "rule": "`sync --write` against the fake: one PR per SDK repo, a second run opens none and updates the issue.",
+      "section": "ci-github",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1339"
+    },
+    {
+      "id": "ci-github/CG-06",
+      "title": "The GitHub client has a request timeout (a hung fake ends the command inside 60 s with...",
+      "rule": "The GitHub client has a request timeout (a hung fake ends the command inside 60 s with exit 2), and every rendered workflow job has `timeout-minutes`.",
+      "section": "ci-github",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1340"
+    },
+    {
+      "id": "ci-github/CG-07",
+      "title": "Every rendered workflow and every file in .github/workflows pins actions by commit, has...",
+      "rule": "Every rendered workflow and every file in `.github/workflows` pins actions by commit, has a `permissions` block and sets `persist-credentials: false` on checkout.",
+      "section": "ci-github",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1341"
+    },
+    {
+      "id": "ci-github/CG-08",
+      "title": "Every lockstep command line in a workflow snippet under docs/ names a command in the re...",
+      "rule": "Every `lockstep` command line in a workflow snippet under `docs/` names a command in the registry and only flags that command accepts.",
+      "section": "ci-github",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1342"
+    },
+    {
+      "id": "ci-github/CG-09",
+      "title": "A stale kit's verify message names the generator build commit and its counts are consis...",
+      "rule": "A stale kit's `verify` message names the generator build commit and its counts are consistent (never \"124 of 42\").",
+      "section": "ci-github",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1343"
+    },
+    {
+      "id": "ci-github/CG-10",
+      "title": "lockstep --version prints the version and exits 0; an unknown command exits 2 and names...",
+      "rule": "`lockstep --version` prints the version and exits 0; an unknown command exits 2 and names it; every non-hidden command in the registry is in `help --all`.",
+      "section": "ci-github",
+      "buyerFirst": true,
+      "owner": 1,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1344"
+    },
+    {
+      "id": "ci-github/CG-11",
+      "title": "a stored log of the rendered workflow, pr-check and sync run once against real GitHub i...",
+      "rule": "a stored log of the rendered workflow, `pr-check` and `sync` run once against real GitHub in a scratch org.",
+      "section": "ci-github",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "judged",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1345"
+    }
+  ]
+}

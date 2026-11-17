@@ -1,0 +1,174 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "security",
+  "rows": [
+    {
+      "id": "security/SEC-01",
+      "title": "Live audit and the generated nightly job send 0 POST, PUT, PATCH or DELETE without allo...",
+      "rule": "Live audit and the generated nightly job send 0 POST, PUT, PATCH or DELETE without `allowWrites` and a matching host.",
+      "section": "security",
+      "buyerFirst": true,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1366"
+    },
+    {
+      "id": "security/SEC-02",
+      "title": "On a fresh kit none of the 4 escape payloads reads the token through the mcp module (or...",
+      "rule": "On a fresh kit none of the 4 escape payloads reads the token through the `mcp` module (or the module is not in the default kit).",
+      "section": "security",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1367"
+    },
+    {
+      "id": "security/SEC-03",
+      "title": "No foreign credential leaves: .env is read only with --env-file; every child process ge...",
+      "rule": "No foreign credential leaves: `.env` is read only with `--env-file`; every child process gets an allowlisted environment; the two canary tests put 0 foreign credentials on the wire and the `NODE_OPTIONS` and `PYTHONPATH` markers stay at 0.",
+      "section": "security",
+      "buyerFirst": true,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1368"
+    },
+    {
+      "id": "security/SEC-04",
+      "title": "After a 3xx to another origin the credential header is not sent, for the harness, the T...",
+      "rule": "After a 3xx to another origin the credential header is not sent, for the harness, the TypeScript, Python and Go SDKs and the CLI (two recording servers).",
+      "section": "security",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1369"
+    },
+    {
+      "id": "security/SEC-05",
+      "title": "https://[::ffff:169.254.169.254]/ and the other private-address forms are refused by ev...",
+      "rule": "`https://[::ffff:169.254.169.254]/` and the other private-address forms are refused by every path that fetches a URL (`--fetch-refs`, docs source, routes source, recover).",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1370"
+    },
+    {
+      "id": "security/SEC-06",
+      "title": "Same as CG-07, on every template",
+      "rule": "Same as CG-07, on every template.",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1371"
+    },
+    {
+      "id": "security/SEC-07",
+      "title": "A token: key in a config or scenario file is an error; a token on argv is refused in fa...",
+      "rule": "A `token:` key in a config or scenario file is an error; a token on argv is refused in favor of an env name or stdin; a token over plain http to a non-loopback host is refused.",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1372"
+    },
+    {
+      "id": "security/SEC-08",
+      "title": "The repo and every kit carry SECURITY.md with a contact, a lockfile, hashed Python buil...",
+      "rule": "The repo and every kit carry `SECURITY.md` with a contact, a lockfile, hashed Python build dependencies, an SBOM per release and a real Go module path.",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1373"
+    },
+    {
+      "id": "security/SEC-09",
+      "title": "One credential name per kit on the trap spec whose title ends in \"API\" (the fact creden...",
+      "rule": "One credential name per kit on the trap spec whose title ends in \"API\" (the fact `credential.env`).",
+      "section": "security",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1374"
+    },
+    {
+      "id": "security/SEC-10",
+      "title": "A canary token passed to check, audit, fleet and docs-check appears in 0 output files,...",
+      "rule": "A canary token passed to `check`, `audit`, `fleet` and `docs-check` appears in 0 output files, traces and logs of those runs.",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1375"
+    },
+    {
+      "id": "security/SEC-11",
+      "title": "adapt and routes on a package whose install script writes a canary file leave no canary...",
+      "rule": "`adapt` and `routes` on a package whose install script writes a canary file leave no canary file outside the sandbox dir.",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1376"
+    },
+    {
+      "id": "security/SEC-12",
+      "title": "The generated webhook verifier rejects a wrong signature, a missing signature and a sta...",
+      "rule": "The generated webhook verifier rejects a wrong signature, a missing signature and a stale timestamp, in TypeScript and Python.",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1377"
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "published-audit",
+  "rows": [
+    {
+      "id": "published-audit/PA-01",
+      "title": "adapt then audit on a published npm SDK and a published PyPI SDK runs to a verdict with...",
+      "rule": "`adapt` then `audit` on a published npm SDK and a published PyPI SDK runs to a verdict with no hand edit of the drafted adapter; exit is 0 or 1.",
+      "section": "published-audit",
+      "buyerFirst": true,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1281"
+    },
+    {
+      "id": "published-audit/PA-02",
+      "title": "Of audit findings shown at severity high on published-audit/findings, precision on clas...",
+      "rule": "Of audit findings shown at severity high on `published-audit/findings`, precision on class defect is at least 0.9 with at least 30 judged.",
+      "section": "published-audit",
+      "buyerFirst": true,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1282"
+    },
+    {
+      "id": "published-audit/PA-03",
+      "title": "Shown findings are at most 1.2 times the labeled root causes (one cause, one finding, w...",
+      "rule": "Shown findings are at most 1.2 times the labeled root causes (one cause, one finding, with a count).",
+      "section": "published-audit",
+      "buyerFirst": true,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1283"
+    },
+    {
+      "id": "published-audit/PA-04",
+      "title": "adapt mapping on published-audit/adapt-ops (806 operations, 3 npm SDKs): precision at l...",
+      "rule": "`adapt` mapping on `published-audit/adapt-ops` (806 operations, 3 npm SDKs): precision at least 0.98, recall at least 0.95.",
+      "section": "published-audit",
+      "buyerFirst": true,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1284"
+    },
+    {
+      "id": "published-audit/PA-05",
+      "title": "When the reader reaches only a small share of the client (Stripe on PyPI), no operation...",
+      "rule": "When the reader reaches only a small share of the client (Stripe on PyPI), no operation is called missing and the exit is 2.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1285"
+    },
+    {
+      "id": "published-audit/PA-06",
+      "title": "The 16 labeled rows where the verb comes from request options or from a helper in anoth...",
+      "rule": "The 16 labeled rows where the verb comes from request options or from a helper in another module are read correctly.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1286"
+    },
+    {
+      "id": "published-audit/PA-07",
+      "title": "An SDK that cannot be read gives could-not-read with the reason, and 0 drift findings",
+      "rule": "An SDK that cannot be read gives could-not-read with the reason, and 0 drift findings.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1287"
+    },
+    {
+      "id": "published-audit/PA-08",
+      "title": "Live audit sends 0 requests other than GET and HEAD unless writes and the host are allowed",
+      "rule": "Live audit sends 0 requests other than GET and HEAD unless writes and the host are allowed.",
+      "section": "published-audit",
+      "buyerFirst": true,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1288"
+    },
+    {
+      "id": "published-audit/PA-09",
+      "title": "The report names the SDK version audited and whether it is the latest published one",
+      "rule": "The report names the SDK version audited and whether it is the latest published one.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1289"
+    },
+    {
+      "id": "published-audit/PA-10",
+      "title": "trust keeps entries with zero coverage and prints versions",
+      "rule": "`trust` keeps entries with zero coverage and prints versions.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1290"
+    },
+    {
+      "id": "published-audit/PA-11",
+      "title": "When pagination could not be compared the report says not compared; it is not a high fi...",
+      "rule": "When pagination could not be compared the report says not compared; it is not a high finding.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1291"
+    },
+    {
+      "id": "published-audit/PA-12",
+      "title": "On the OpenAI SDK at most 10% of correct mappings are marked for review",
+      "rule": "On the OpenAI SDK at most 10% of correct mappings are marked for review.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1292"
+    }
+  ]
+}

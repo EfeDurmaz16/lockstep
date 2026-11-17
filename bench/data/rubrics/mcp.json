@@ -1,0 +1,622 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "mcp",
+  "rows": [
+    {
+      "id": "mcp/S1",
+      "title": "Ship a runnable server: a stdio bin and a Streamable HTTP handler, built on the officia...",
+      "rule": "Ship a runnable server: a stdio bin and a Streamable HTTP handler, built on the official SDK (`@modelcontextprotocol/server` 2.x).",
+      "section": "Shape and transport",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:104"
+    },
+    {
+      "id": "mcp/S2",
+      "title": "Speak MCP 2026-07-28 (stateless, server/discover, resultType, ttlMs + cacheScope, deter...",
+      "rule": "Speak MCP `2026-07-28` (stateless, `server/discover`, `resultType`, `ttlMs` + `cacheScope`, deterministic `tools/list` order) and still serve `2025-11-25` clients.",
+      "section": "Shape and transport",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:105"
+    },
+    {
+      "id": "mcp/S3",
+      "title": "Default to granular, typed tools so host tool search and host code mode work",
+      "rule": "Default to granular, typed tools so host tool search and host code mode work. Offer a meta-tool or server code mode exposure as an option for very large APIs. If tools are not deferred by the client, keep the direct surface near 20 and never over 25.",
+      "section": "Shape and transport",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:106"
+    },
+    {
+      "id": "mcp/S4",
+      "title": "Separate read tools from write tools",
+      "rule": "Separate read tools from write tools. Never put GET and POST behind one tool.",
+      "section": "Shape and transport",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:107"
+    },
+    {
+      "id": "mcp/N1",
+      "title": "Names match ^[A-Za-z0-9_.-]{1,128}$, are unique, and use one case style (snake_case, ve...",
+      "rule": "Names match `^[A-Za-z0-9_.-]{1,128}$`, are unique, and use one case style (`snake_case`, verb first or resource first, never mixed). Preserve word boundaries from the spec.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:113"
+    },
+    {
+      "id": "mcp/N2",
+      "title": "Prefix tools with the service name (harbor_orders_list, or harbor_api_read)",
+      "rule": "Prefix tools with the service name (`harbor_orders_list`, or `harbor_api_read`).",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:114"
+    },
+    {
+      "id": "mcp/N3",
+      "title": "Every tool has a unique, human title",
+      "rule": "Every tool has a unique, human `title`.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:115"
+    },
+    {
+      "id": "mcp/N4",
+      "title": "Renames and deprecations do not break users: an old tool name keeps resolving through a...",
+      "rule": "Renames and deprecations do not break users: an old tool name keeps resolving through an alias for a stated window, and deprecated tools leave `tools/list`.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:116"
+    },
+    {
+      "id": "mcp/D1",
+      "title": "Description says what the tool does to which object and what it returns, in user words",
+      "rule": "Description says what the tool does to which object and what it returns, in user words. The first ~120 chars carry the search terms. Max 512 chars. No HTTP method noise, no field lists. Use the spec's `description`, not only `summary`.",
+      "section": "Descriptions and docs",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:122"
+    },
+    {
+      "id": "mcp/D2",
+      "title": "Every parameter has a description stating meaning and format, under 256 chars, without...",
+      "rule": "Every parameter has a description stating meaning and format, under 256 chars, without repeating type, enum list, or bounds. Rules tying fields together live on the dependent field.",
+      "section": "Descriptions and docs",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:123"
+    },
+    {
+      "id": "mcp/D3",
+      "title": "Server instructions (under 1,500 chars) say when to use this server and route between l...",
+      "rule": "Server `instructions` (under 1,500 chars) say when to use this server and route between look-alike tools. `serverInfo` has `name`, `title`, `version`, `websiteUrl`, `icons`.",
+      "section": "Descriptions and docs",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:124"
+    },
+    {
+      "id": "mcp/D4",
+      "title": "README gives a working one-command install per major client (Claude Code, Cursor deepli...",
+      "rule": "README gives a working one-command install per major client (Claude Code, Cursor deeplink, VS Code deeplink, Codex, Claude and ChatGPT connectors) and a generic config block.",
+      "section": "Descriptions and docs",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:125"
+    },
+    {
+      "id": "mcp/D5",
+      "title": "Ship skills with valid Agent Skills frontmatter (name, description), and optionally ser...",
+      "rule": "Ship skills with valid Agent Skills frontmatter (`name`, `description`), and optionally serve them over the MCP Skills extension (SEP-2640, `skills/list`).",
+      "section": "Descriptions and docs",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:126"
+    },
+    {
+      "id": "mcp/T1",
+      "title": "inputSchema is complete JSON Schema 2020-12: required, enum, format, minimum/maximum, d...",
+      "rule": "`inputSchema` is complete JSON Schema 2020-12: `required`, `enum`, `format`, `minimum`/`maximum`, `default`, nested descriptions, `additionalProperties: false`, `$ref` resolvable.",
+      "section": "Types and schemas",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:132"
+    },
+    {
+      "id": "mcp/T2",
+      "title": "Every data tool declares outputSchema and returns structuredContent that conforms, plus...",
+      "rule": "Every data tool declares `outputSchema` and returns `structuredContent` that conforms, plus the same JSON as text. Map documented fields only; never pass through undocumented upstream fields.",
+      "section": "Types and schemas",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:133"
+    },
+    {
+      "id": "mcp/T3",
+      "title": "The server validates arguments against inputSchema before calling the API, and returns...",
+      "rule": "The server validates arguments against `inputSchema` before calling the API, and returns violations as `isError` results naming the JSON path.",
+      "section": "Types and schemas",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:134"
+    },
+    {
+      "id": "mcp/T4",
+      "title": "In code mode, expose a typed API to the model: request and response types, required fla...",
+      "rule": "In code mode, expose a typed API to the model: request and response types, required flags, header params, pagination helpers, and examples.",
+      "section": "Types and schemas",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:135"
+    },
+    {
+      "id": "mcp/E1",
+      "title": "API, validation and business failures are tool results with isError: true",
+      "rule": "API, validation and business failures are tool results with `isError: true`. Only unknown tool and malformed requests are JSON-RPC errors (`-32602`).",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:141"
+    },
+    {
+      "id": "mcp/E2",
+      "title": "Error text says what failed, which field or ID, and the next step (\"No order ord_9",
+      "rule": "Error text says what failed, which field or ID, and the next step (\"No order `ord_9`. List orders with `harbor_orders_list`.\"). Parse `application/problem+json` and API error bodies into that text.",
+      "section": "Errors",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:142"
+    },
+    {
+      "id": "mcp/E3",
+      "title": "Only trusted text reaches the model",
+      "rule": "Only trusted text reaches the model. Upstream error strings are length-capped and stripped of invisible and control characters.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:143"
+    },
+    {
+      "id": "mcp/E4",
+      "title": "Auth failures are distinct and repairable: \"no credential, set HARBOR_API_KEY\" vs \"cred...",
+      "rule": "Auth failures are distinct and repairable: \"no credential, set `HARBOR_API_KEY`\" vs \"credential lacks scope X\". Over HTTP, insufficient scope returns a `WWW-Authenticate` `insufficient_scope` challenge (step-up).",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:144"
+    },
+    {
+      "id": "mcp/P1",
+      "title": "List tools take a cursor and a bounded page size, return the next cursor in a stable fi...",
+      "rule": "List tools take a cursor and a bounded page size, return the next cursor in a stable field, and say in the description how to get the next page. Cursors are opaque.",
+      "section": "Pagination and large results",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:150"
+    },
+    {
+      "id": "mcp/P2",
+      "title": "Every result has a size budget (about 6,000 tokens is the exemplar; Claude Code allows...",
+      "rule": "Every result has a size budget (about 6,000 tokens is the exemplar; Claude Code allows 25,000 by default). Truncation keeps valid JSON, marks every cut, states the total, and says how to narrow. Opt-out only for results not sent to the model.",
+      "section": "Pagination and large results",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:151"
+    },
+    {
+      "id": "mcp/P3",
+      "title": "Let the agent shrink responses: a fields selector or response_format (concise / detaile...",
+      "rule": "Let the agent shrink responses: a `fields` selector or `response_format` (`concise` / `detailed`) on large objects; code mode returns only projected data.",
+      "section": "Pagination and large results",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:152"
+    },
+    {
+      "id": "mcp/R1",
+      "title": "Every write tool exposes the API's idempotency key (header or body) as an argument, doc...",
+      "rule": "Every write tool exposes the API's idempotency key (header or body) as an argument, documents it, and retries only when a key is present or the method is idempotent.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:158"
+    },
+    {
+      "id": "mcp/R2",
+      "title": "When the outcome is unknown (timeout, cancel, dropped connection after a write was sent...",
+      "rule": "When the outcome is unknown (timeout, cancel, dropped connection after a write was sent), the result says so: \"the write may have committed; read before retrying\", and names the idempotency key used. Report whether the run is replay-safe.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:159"
+    },
+    {
+      "id": "mcp/R3",
+      "title": "Tool wall clock and SDK timeout agree, and a timeout or notifications/cancelled aborts...",
+      "rule": "Tool wall clock and SDK timeout agree, and a timeout or `notifications/cancelled` aborts the upstream HTTP request.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:160"
+    },
+    {
+      "id": "mcp/R4",
+      "title": "Rate limits are honored (Retry-After) and surfaced: the result says how many calls were...",
+      "rule": "Rate limits are honored (`Retry-After`) and surfaced: the result says how many calls were limited, waited, or not sent.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:161"
+    },
+    {
+      "id": "mcp/A1",
+      "title": "Local: credential from a product-named env var (HARBOR_API_KEY) or the OS keychain",
+      "rule": "Local: credential from a product-named env var (`HARBOR_API_KEY`) or the OS keychain. Remote: OAuth 2.1 per the MCP authorization spec (RFC 9728 protected resource metadata, Client ID Metadata Documents, step-up scopes). Warn on over-broad keys.",
+      "section": "Auth and safety",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:167"
+    },
+    {
+      "id": "mcp/A2",
+      "title": "Credentials never enter model-visible text or the code sandbox",
+      "rule": "Credentials never enter model-visible text or the code sandbox. The host attaches auth, only for the API's own origin.",
+      "section": "Auth and safety",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:168"
+    },
+    {
+      "id": "mcp/A3",
+      "title": "Code sandbox has no filesystem, no subprocess, no direct network, plus CPU and memory l...",
+      "rule": "Code sandbox has no filesystem, no subprocess, no direct network, plus CPU and memory limits.",
+      "section": "Auth and safety",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:169"
+    },
+    {
+      "id": "mcp/A4",
+      "title": "Operators can restrict the surface: --read-only, toolset allowlist, single-tool allowli...",
+      "rule": "Operators can restrict the surface: `--read-only`, toolset allowlist, single-tool allowlist, read-only URL for remote. Read-only wins over explicit tool requests.",
+      "section": "Auth and safety",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:170"
+    },
+    {
+      "id": "mcp/A5",
+      "title": "Every tool sets readOnlyHint, destructiveHint, idempotentHint, openWorldHint explicitly...",
+      "rule": "Every tool sets `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` explicitly, derived from method and spec flags.",
+      "section": "Auth and safety",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:171"
+    },
+    {
+      "id": "mcp/A6",
+      "title": "High-risk operations (money movement, deletes) can require human confirmation: an elici...",
+      "rule": "High-risk operations (money movement, deletes) can require human confirmation: an elicitation through MRTR (`input_required`) where the client supports it, or an approval URL.",
+      "section": "Auth and safety",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:172"
+    },
+    {
+      "id": "mcp/A7",
+      "title": "Returned API content is treated as untrusted: strip invisible and bidi characters and c...",
+      "rule": "Returned API content is treated as untrusted: strip invisible and bidi characters and code-fence tricks from string fields; optional lockdown for user-authored content.",
+      "section": "Auth and safety",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:173"
+    },
+    {
+      "id": "mcp/L1",
+      "title": "Long operations return a handle and a poll tool, or use the tasks extension (io.modelco...",
+      "rule": "Long operations return a handle and a poll tool, or use the tasks extension (`io.modelcontextprotocol/tasks`), with progress notifications on the request stream. State the handle lifetime in the description.",
+      "section": "Streaming and long-running work",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:179"
+    },
+    {
+      "id": "mcp/L2",
+      "title": "Streaming endpoints (SSE, NDJSON) are either collected up to a budget with a marker, or...",
+      "rule": "Streaming endpoints (SSE, NDJSON) are either collected up to a budget with a marker, or exposed as a resource or handle. Never silently buffered past the tool timeout.",
+      "section": "Streaming and long-running work",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:180"
+    },
+    {
+      "id": "mcp/C1",
+      "title": "One documented config surface: CLI flags and product-prefixed env vars (HARBOR_TOOLSETS...",
+      "rule": "One documented config surface: CLI flags and product-prefixed env vars (`HARBOR_TOOLSETS`, `HARBOR_READ_ONLY`, `HARBOR_BASE_URL`), with stated precedence, and `--help`.",
+      "section": "Config",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:186"
+    },
+    {
+      "id": "mcp/C2",
+      "title": "The target environment is explicit and checkable: base URL (sandbox vs live) is visible...",
+      "rule": "The target environment is explicit and checkable: base URL (sandbox vs live) is visible, defaults to the safe one, and a `whoami` tool returns account and environment.",
+      "section": "Config",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:187"
+    },
+    {
+      "id": "mcp/O1",
+      "title": "Upstream requests carry a User-Agent that names the product's MCP and version, distinct...",
+      "rule": "Upstream requests carry a User-Agent that names the product's MCP and version, distinct from SDK traffic (`harbor-mcp/1.4.0 (lockstep/0.x)`).",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:193"
+    },
+    {
+      "id": "mcp/O2",
+      "title": "Structured logs go to stderr only (stdout is the stdio transport), secrets redacted, Op...",
+      "rule": "Structured logs go to stderr only (stdout is the stdio transport), secrets redacted, OpenTelemetry spans per tool call with `gen_ai.tool.name`, and `traceparent` from `_meta` propagated upstream.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:194"
+    },
+    {
+      "id": "mcp/Q1",
+      "title": "Snapshot every tool definition (name, title, description, schemas, annotations)",
+      "rule": "Snapshot every tool definition (name, title, description, schemas, annotations). Any change shows as a diff; CI fails on missing snapshots.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:200"
+    },
+    {
+      "id": "mcp/Q2",
+      "title": "The generated CI runs the official conformance suite and mcp-inspector --method tools/l...",
+      "rule": "The generated CI runs the official conformance suite and `mcp-inspector --method tools/list --strict` (exit 6 on a schema portability error).",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:201"
+    },
+    {
+      "id": "mcp/Q3",
+      "title": "Each tool call equals the SDK call equals the HTTP exchange, on a reference server, in CI",
+      "rule": "Each tool call equals the SDK call equals the HTTP exchange, on a reference server, in CI.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:202"
+    },
+    {
+      "id": "mcp/Q4",
+      "title": "Agent evals: natural-language tasks with expected tool calls and verifiable outcomes, r...",
+      "rule": "Agent evals: natural-language tasks with expected tool calls and verifiable outcomes, run with a real model, scored on accuracy, tool calls, tokens and errors, with a held-out set.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "judged",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:203"
+    },
+    {
+      "id": "mcp/Q5",
+      "title": "A metadata linter enforces this rubric's static rules: name regex, unique titles, all h...",
+      "rule": "A metadata linter enforces this rubric's static rules: name regex, unique titles, all hints set, description and param lengths, `outputSchema` present or exempted with a reason.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:204"
+    },
+    {
+      "id": "mcp/V1",
+      "title": "The MCP server has a semver version in serverInfo and the package",
+      "rule": "The MCP server has a semver version in `serverInfo` and the package. The changelog classifies tool changes: added, removed, renamed, schema-breaking.",
+      "section": "Versioning and distribution",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:210"
+    },
+    {
+      "id": "mcp/V2",
+      "title": "Publish registry metadata: server.json for the MCP Registry and a Server Card (SEP-2127...",
+      "rule": "Publish registry metadata: `server.json` for the MCP Registry and a Server Card (SEP-2127) for pre-connection discovery.",
+      "section": "Versioning and distribution",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-mcp.md:211"
+    },
+    {
+      "id": "mcp/V3",
+      "title": "Drift between spec, API, SDKs, docs and the MCP surface is caught in CI before deploy,...",
+      "rule": "Drift between spec, API, SDKs, docs and the MCP surface is caught in CI before deploy, reported at tool level, and fixed by a generated PR (with aliases for renames).",
+      "section": "Versioning and distribution",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-mcp.md:212"
+    }
+  ]
+}
