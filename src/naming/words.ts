@@ -163,6 +163,8 @@ const IRREGULAR_SINGULAR: Readonly<Record<string, string>> = {
   zombies: "zombie",
   ties: "tie",
   pies: "pie",
+  // `AddOns` splits to add + ons, too short for the suffix rules below.
+  ons: "on",
 };
 
 /** Singular of one word. Unknown shapes come back unchanged, which is the safe answer for a name. */

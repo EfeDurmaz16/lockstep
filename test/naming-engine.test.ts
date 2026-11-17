@@ -88,6 +88,30 @@ describe("naming engine: verbs", () => {
     expect(got["POST /invoices/{id}/add_lines"]).toBe("invoices.addLines");
   });
 
+  it("lets the author's CRUD verb name a POST to a noun leaf that has no GET beside it", () => {
+    // Twilio: CreateMessageFeedback on /Messages/{sid}/Feedback creates feedback; it does not "feedback".
+    const got = names({
+      "GET /Messages/{sid}": { id: "FetchMessage" },
+      "POST /Messages/{sid}/Feedback": { id: "CreateMessageFeedback" },
+      "POST /Calls/{sid}/Siprec": { id: "CreateSiprec" },
+      "GET /Calls/{sid}": { id: "FetchCall" },
+      "POST /files/{id}/uploaded": {},
+      "GET /files": {},
+    });
+    expect(got["POST /Messages/{sid}/Feedback"]).toBe("messages.createFeedback");
+    expect(got["POST /Calls/{sid}/Siprec"]).toBe("calls.createSiprec");
+    // With no verb from the author the leaf is still the action, as Polar's SDK has it.
+    expect(got["POST /files/{id}/uploaded"]).toBe("files.uploaded");
+  });
+
+  it("names one add-on in the singular", () => {
+    const got = names({
+      "GET /Numbers/{sid}/AssignedAddOns": { id: "ListIncomingPhoneNumberAssignedAddOn" },
+      "DELETE /Numbers/{sid}/AssignedAddOns/{Sid}": { id: "DeleteIncomingPhoneNumberAssignedAddOn" },
+    });
+    expect(got["DELETE /Numbers/{sid}/AssignedAddOns/{Sid}"]).toBe("numbers.deleteAssignedAddOn");
+  });
+
   it("spells inferred CRUD verbs with the house vocabulary from names.verbs", () => {
     const got = names({ "GET /widgets/{id}": {}, "DELETE /widgets/{id}": {} }, { verbs: { get: "retrieve", delete: "remove" } });
     expect(got["GET /widgets/{id}"]).toBe("widgets.retrieve");

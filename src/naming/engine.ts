@@ -461,7 +461,10 @@ function shapeOf(input: Operation, hasGetOnPath: boolean, authoredLead: string |
     const writes = op.method === "post" || op.method === "put" || op.method === "patch";
     // The classifier calls any POST under an item an action. A segment that
     // also answers GET is a thing, not a verb: `/cancel` acts, `/cash_balance` is read and written.
-    const classifiedAction = row.role === "action" && row.action !== undefined && (VERBS.has(leaf[0]!) || !hasGetOnPath);
+    // A noun leaf with no GET beside it still names a thing when the author's
+    // verb is plain CRUD: Twilio's CreateMessageFeedback creates feedback.
+    const authorSaysCrud = authoredLead !== undefined && CRUD_VERBS[authoredLead] !== undefined;
+    const classifiedAction = row.role === "action" && row.action !== undefined && (VERBS.has(leaf[0]!) || (!hasGetOnPath && !authorSaysCrud));
     const authoredAgrees = writes && authoredLead !== undefined && authoredLead === leaf[0] && VERBS.has(leaf[0]!);
     const strong = writes && STRONG_VERBS.has(leaf[0]!) && singular(leaf.at(-1)!) === leaf.at(-1) && !hasGetOnPath;
     // `add_lines`, `mark_uncollectible`: a verb and its object in one segment.
