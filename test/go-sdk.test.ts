@@ -375,8 +375,8 @@ describe("Go runtime under the review probes", () => {
   });
 
   /** Generate the kit, add one test file that calls the generated methods, run the gate. */
-  function probe(text: string, name: string, body: (names: { pkg: string; call: (result: RegExp) => string }) => string) {
-    const files = kit("fixture.json", text);
+  function probe(text: string, name: string, body: (names: { pkg: string; call: (result: RegExp) => string }) => string, path = "fixture.json") {
+    const files = kit(path, text);
     const source = goSources(files);
     const pkg = /^package (\w+)$/m.exec(files["go/client.go"]!)![1]!;
     const fields = files["go/client.go"]!.split("type Client struct {")[1]!.split("\n}")[0]!;
@@ -524,6 +524,48 @@ func TestTimeoutKeepsTheURLOutAndItsIdentity(t *testing.T) {
 \t}
 }
 `);
+    expect(failing).toEqual([]);
+  }, 180_000);
+
+  it("walks pages through an HTTPDoer that leaves Response.Request unset (review: nil pointer panic)", () => {
+    const failing = probe(readFileSync(HARBOR, "utf8"), "bare_doer", ({ pkg }) => `package ${pkg}
+
+import (
+\t"context"
+\t"io"
+\t"net/http"
+\t"strings"
+\t"testing"
+)
+
+// bareDoer answers the way a hand-written test double does: status, header,
+// body, and no Request.
+type bareDoer struct{ urls []string }
+
+func (d *bareDoer) Do(req *http.Request) (*http.Response, error) {
+\td.urls = append(d.urls, req.URL.String())
+\tbody := ${"`"}{"data":[{"id":"ord_1","customer_id":"cus_1","status":"pending","total":1,"created_at":"t"}],"next_cursor":"c2"}${"`"}
+\tif len(d.urls) > 1 {
+\t\tbody = ${"`"}{"data":[{"id":"ord_2","customer_id":"cus_1","status":"pending","total":2,"created_at":"t"}],"next_cursor":null}${"`"}
+\t}
+\treturn &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+func TestPagerAcceptsABareResponse(t *testing.T) {
+\tdoer := &bareDoer{}
+\tc := NewClient(WithHTTPClient(doer), WithAPIKey("secret-key"))
+\tvar ids []string
+\tfor order, err := range c.Orders.ListAutoPaging(context.Background(), nil) {
+\t\tif err != nil {
+\t\t\tt.Fatal(err)
+\t\t}
+\t\tids = append(ids, order.ID)
+\t}
+\tif strings.Join(ids, ",") != "ord_1,ord_2" || len(doer.urls) != 2 || !strings.Contains(doer.urls[1], "cursor=c2") {
+\t\tt.Fatalf("ids = %v after %q", ids, doer.urls)
+\t}
+}
+`, HARBOR);
     expect(failing).toEqual([]);
   }, 180_000);
 });

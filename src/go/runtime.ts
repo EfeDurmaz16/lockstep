@@ -351,6 +351,9 @@ type request struct {
 	// streaming marks a result the caller reads after send returns, a stream
 	// or a download: the attempt timeout then bounds only the headers.
 	streaming bool
+	// sentURL is the URL send built for the last attempt, before credentials.
+	// The pager continues from it: an HTTPDoer need not set Response.Request.
+	sentURL string
 }
 
 type authScheme struct {
@@ -463,6 +466,7 @@ func (c *Client) send(ctx context.Context, r *request, opts []Option) (*http.Res
 		if err != nil {
 			return nil, err
 		}
+		r.sentURL = target
 		var attemptCtx context.Context
 		var cancel context.CancelFunc
 		var headerTimer *time.Timer
@@ -1332,9 +1336,13 @@ func paginate[T any](ctx context.Context, c *Client, first *request, spec pageSp
 				yield(zero, err)
 				return
 			}
-			current := res.Request.URL
 			data, err := io.ReadAll(res.Body)
 			_ = res.Body.Close()
+			if err != nil {
+				yield(zero, err)
+				return
+			}
+			current, err := url.Parse(r.sentURL)
 			if err != nil {
 				yield(zero, err)
 				return
