@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
-import { tsDocExamples, tsDocExamplesModule } from "../src/docs-run.js";
+import { tsDocExamples, tsDocExamplesModule, VERBATIM_END, VERBATIM_START } from "../src/docs-run.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 import { buildSurfacePlan } from "../src/generate.js";
@@ -209,4 +209,56 @@ describe("every TSDoc @example is a call that compiles against the SDK it docume
     const sdk = ["  /**", "   * @example", "   * await client.a.b({", "   *   x: \"*\\/\",", "   * })", "   */"].join("\n");
     expect(tsDocExamples(sdk)).toEqual(['await client.a.b({\n  x: "*/",\n})']);
   });
+});
+
+/** Anchors a file's headings get on GitHub, duplicates numbered the way GitHub numbers them. */
+function anchorsOf(markdown: string): Set<string> {
+  const seen = new Map<string, number>();
+  const out = new Set<string>();
+  for (const line of markdown.replace(/```[\s\S]*?```/g, "").split("\n")) {
+    const heading = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)?.[1];
+    if (heading === undefined) continue;
+    const base = heading.replace(/`/g, "").trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    out.add(count ? `${base}-${count}` : base);
+  }
+  return out;
+}
+
+/** Relative links in the docs a kit ships that do not resolve to a shipped file and heading. */
+function brokenLinks(files: Record<string, string>): string[] {
+  const broken: string[] = [];
+  for (const [path, body] of Object.entries(files)) {
+    if (!/\.(md|txt)$/.test(path)) continue;
+    // The spec's own prose is the provider's; its links point at their site.
+    const ours = body.split(VERBATIM_START).map((part, index) => (index === 0 ? part : part.split(VERBATIM_END)[1] ?? "")).join("");
+    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+    for (const [, target] of ours.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (!target || /^([a-z]+:|\/|#)/i.test(target)) continue;
+      const [file = "", anchor] = target.split("#");
+      if (!/\.(md|txt)$/.test(file)) continue;
+      const resolved = new URL(file, `file:///${dir}`).pathname.slice(1);
+      if (files[resolved] === undefined) broken.push(`${path} -> ${target} (no file)`);
+      else if (anchor && !anchorsOf(files[resolved]!).has(anchor)) broken.push(`${path} -> ${target} (no anchor)`);
+    }
+  }
+  return broken;
+}
+
+describe("every relative link and anchor in the shipped docs resolves", () => {
+  const cases: Array<{ name: string; text: string }> = [
+    { name: "harbor", text: readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8") },
+    { name: "openai-pagers", text: fixture("openai-pagers.json") },
+    { name: "vercel-constraints", text: fixture("vercel-constraints.json") },
+    { name: "polar-slice", text: readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8") },
+  ];
+  for (const { name, text } of cases) {
+    it(name, () => {
+      const files = generateSurfaces(parseOpenApi(name, text), { specText: text }).files;
+      expect(brokenLinks(files)).toEqual([]);
+      // The index links every method, so a heading that moved would show here.
+      expect(files["api.md"]).toMatch(/\]\(reference\/[a-z0-9-]+\.md#[a-z0-9_-]+\)/);
+    });
+  }
 });

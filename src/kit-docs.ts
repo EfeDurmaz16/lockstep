@@ -755,6 +755,16 @@ function namespaces(input: KitDocsInput): NamespaceGroup[] {
   return [...groups.entries()].map(([name, rows]) => ({ name, rows }));
 }
 
+/**
+ * The anchor GitHub (and most Markdown renderers) give a heading: lowercase, every
+ * character that is not a letter, digit, space, hyphen or underscore dropped,
+ * spaces turned into hyphens. No camelCase splitting: `## listAdminApiKeys` is
+ * `#listadminapikeys`. Links and headings both go through this one function.
+ */
+export function headingAnchor(heading: string): string {
+  return heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+}
+
 export function referencePath(namespace: string): string {
   return `reference/${skillName(namespace)}.md`;
 }
@@ -1023,7 +1033,7 @@ function renderApiIndex(input: KitDocsInput, groups: NamespaceGroup[]): string {
   for (const group of groups) {
     lines.push(`## ${group.name}`, "", "| Method | HTTP | Summary |", "| --- | --- | --- |");
     for (const { op, plan } of group.rows) {
-      lines.push(`| [\`${plan.semantic.ts.method}\`](${referencePath(group.name)}#${skillName(plan.semantic.ts.method)}) | \`${op.method.toUpperCase()} ${op.path}\` | ${cell(op.summary)} |`);
+      lines.push(`| [\`${plan.semantic.ts.method}\`](${referencePath(group.name)}#${headingAnchor(plan.semantic.ts.method)}) | \`${op.method.toUpperCase()} ${op.path}\` | ${cell(op.summary)} |`);
     }
     lines.push("");
   }
