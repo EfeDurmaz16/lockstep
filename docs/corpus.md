@@ -181,6 +181,18 @@ gate red:
 
 The `d6b0082` check failures were not in the 2026-11-17 audit. The gate found them.
 
+`d6b0082` was replayed again with the current smoke subset and the current runner, with the
+same five regressions (before: 156 s, after: 75 s, two jobs, `--timeout-scale 2`):
+
+```
+corpus gate: RED against .../d6b0082-before.json: 5 regressions, 0 improvements, 0 not compared
+  worse  square: parse pass -> fail (parse-auth). POST /oauth2/revoke: security requirement oauth2 must list scopes as an array
+  worse  deepgram: check pass -> fail (check-claim-1). 3 findings; ... authorization: expected absent, observed <observed:string>
+  worse  jsonplaceholder: check pass -> fail (check-claim-1). 21 findings; ... authorization: expected absent, ...
+  worse  braze: check pass -> fail (check-claim-1). 60 findings; ... authorization: expected absent, ...
+  worse  1password-connect: check pass -> fail (check-claim-1). 3 findings; ... authorization: expected absent, ...
+```
+
 ## Limits
 
 - The reference server `check` uses is derived from the same spec, so the gate measures
