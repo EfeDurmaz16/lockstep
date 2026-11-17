@@ -14,7 +14,7 @@
       "manifests": {
         "generatedLockSha256": "6dd3d89de85e12004948281c228fe0d549c210917c236db3ba74157e9850dc05",
         "surfaceManifestSha256": "faa6d55e33c606487855f2b569ed0a5d01ab38e385d9a035d39d88656435eb7a",
-        "artifactManifestSha256": "70efdf1d7d6e18572187683257a8fe116fd6d075854083a81084a6d8028b9aef"
+        "artifactManifestSha256": "229f3fe970026c0fb5f7e023479b3b63922a56ecfff1114deb86fb90d53cd67b"
       },
       "operationIds": [
         "GET /things listThings"
@@ -57,8 +57,8 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 7405,
-          "sha256": "70efdf1d7d6e18572187683257a8fe116fd6d075854083a81084a6d8028b9aef"
+          "bytes": 7406,
+          "sha256": "229f3fe970026c0fb5f7e023479b3b63922a56ecfff1114deb86fb90d53cd67b"
         },
         {
           "path": "bin/customer-api.mjs",
@@ -122,18 +122,18 @@
         },
         {
           "path": "go/README.md",
-          "bytes": 3745,
-          "sha256": "920b739383f30be3d94666f6d8feeb024cdd30e1077ec379d09b12d21689fdb9"
+          "bytes": 4394,
+          "sha256": "d9e676f635e88cf1f8a16769258b18022f2d2358098ef23fb41bcfdc3918453d"
         },
         {
           "path": "go/client.go",
-          "bytes": 19564,
-          "sha256": "db07a61042faafe773dd3c6faff0c66e1293692104260e5699b0e4515d88a0b5"
+          "bytes": 22073,
+          "sha256": "839f82f9e0a6e7570e602ac400b2033199e85f07f03631507ed5ebca2211727a"
         },
         {
           "path": "go/client_test.go",
-          "bytes": 9031,
-          "sha256": "07b803c8cb7fb5291290621882cba07f68b300361e1ef8abf1e40967f3682877"
+          "bytes": 10141,
+          "sha256": "c23969c3573f6b028025e204284bfe34dcc5a6e025ae390632b1c437a683fba8"
         },
         {
           "path": "go/doc.go",
@@ -167,8 +167,8 @@
         },
         {
           "path": "go/types.go",
-          "bytes": 4460,
-          "sha256": "bf23c2138b6e6f9870d822d3b24e1203a9fa61a6f70c237372addb9160545ba8"
+          "bytes": 4897,
+          "sha256": "3cc98b5249182e5abf083f5341ee6b1f08b9b386cfb9031e069ec6283572a732"
         },
         {
           "path": "go/version.go",
@@ -228,7 +228,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1887,
-          "sha256": "a153c5856fc9de5a65ae30db902613ad903722307845d15f4cac160de0b5aafd"
+          "sha256": "35260b2123cd78809d73ae650bf0659da698ca505d71a4971916370725862975"
         },
         {
           "path": "sdk.py",
@@ -282,8 +282,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "70efdf1d7d6e18572187683257a8fe116fd6d075854083a81084a6d8028b9aef",
-        "proofSha256": "4b95019ecc7ab20f25726f32d91612f7b4837a7ed6d7e8e96998d272cb6990ef",
+        "artifactManifestSha256": "229f3fe970026c0fb5f7e023479b3b63922a56ecfff1114deb86fb90d53cd67b",
+        "proofSha256": "3a57d74be46b3c6f460be197c32f52c18a7af1ae4078d704e561934142dcf310",
         "report": {
           "format": 1,
           "ok": true,
@@ -424,9 +424,9 @@
             "pythonWheel": "pypi/customer_api-0.0.0-py3-none-any.whl",
             "pythonSdist": "pypi/customer_api-0.0.0.tar.gz",
             "sha256": {
-              "npm/customer-api-0.0.0.tgz": "e76d471561998dc3460a2d20eea4e6a02b5803a56d04249b2ed34e3b66583765",
+              "npm/customer-api-0.0.0.tgz": "fd3e30f5c6f5f248582f930a6f323b190df22ed96f2e8ec402dac9a498331734",
               "pypi/customer_api-0.0.0-py3-none-any.whl": "1e58d77e8f4762654c5ef2e0021ba1b90e7573733ec3e9116bc08d047da58449",
-              "pypi/customer_api-0.0.0.tar.gz": "598021211c6f354461d5aef09511f49ae713cfd9d4211cd7402a5ae60203f0a5"
+              "pypi/customer_api-0.0.0.tar.gz": "5663b9a11f7092a1d8b9bab119cd5b7b7247b0138161cd817fccb93ce4d92776"
             }
           }
         }
@@ -445,7 +445,7 @@
       "manifests": {
         "generatedLockSha256": "c6490dc59a0d68ed3655ecc881ba0248b510265be28c72e0dbc64a7ecbd4709d",
         "surfaceManifestSha256": "8997a6f7344eab025efe5e0043de3de4485cf48407e45509324c07d4c63a07dd",
-        "artifactManifestSha256": "f39b61e4d43a822112d6381c481db9d83b717ff5980145be4f0d4565a08ee1a9"
+        "artifactManifestSha256": "8ca8557e7838bf408a851d233d7abb69a338532b7b6276f4ce958a47d9029aeb"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -500,7 +500,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 8473,
-          "sha256": "f39b61e4d43a822112d6381c481db9d83b717ff5980145be4f0d4565a08ee1a9"
+          "sha256": "8ca8557e7838bf408a851d233d7abb69a338532b7b6276f4ce958a47d9029aeb"
         },
         {
           "path": "bin/harbor.mjs",
@@ -564,18 +564,18 @@
         },
         {
           "path": "go/README.md",
-          "bytes": 4594,
-          "sha256": "10bb730fd27efe32cd7cbe07dcf2ee9d00ec84a33e40d3eb2e6828e9cdac4d74"
+          "bytes": 5243,
+          "sha256": "41bdaffe2adc5ccdd3de875b545b4d98bb5ccebe26a77258079573641c67604c"
         },
         {
           "path": "go/client.go",
-          "bytes": 19960,
-          "sha256": "9f11776551349b80df1ef618a4ffa1d515db2d82051465a571ac1908633422d1"
+          "bytes": 22469,
+          "sha256": "acfc95838c7ba1c43864dc524eff8f0adaab1f3ff864c9e269ad93e1dec943c4"
         },
         {
           "path": "go/client_test.go",
-          "bytes": 12109,
-          "sha256": "3b91704eee27310b45eab434ecd09a77cb7921e16a6077fa45acc259a24be867"
+          "bytes": 13219,
+          "sha256": "5a0b3d6d08bc5f9d8b8679b8aaf4ff3cbb2b631234d729127aceec295df2a88a"
         },
         {
           "path": "go/customers.go",
@@ -619,8 +619,8 @@
         },
         {
           "path": "go/pagination.go",
-          "bytes": 7283,
-          "sha256": "16e379c03509ec1c016c04941368b458363099732e814419cb45ba5ae2f058c7"
+          "bytes": 7349,
+          "sha256": "f014af57f4c3a0d505623e3369f2d717d8c4f383f04fb6f04bcd85dff069eedc"
         },
         {
           "path": "go/shipments.go",
@@ -629,8 +629,8 @@
         },
         {
           "path": "go/types.go",
-          "bytes": 4452,
-          "sha256": "520a5d9db061d7ecf8db0c898c64d33498706146e137ebfdd161e49cd3d2a5b7"
+          "bytes": 4889,
+          "sha256": "dfd22524786fec12e6a875dd66b40523eaf7aee5e010d17b2c2fe97bae9a2841"
         },
         {
           "path": "go/version.go",
@@ -690,7 +690,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1737,
-          "sha256": "d801be75ddb4378a413a2ff8cff2d168c8388c8f69ed15b466b526dc8174c31f"
+          "sha256": "4d8b1a52e3fa2f1b2e89c8074c3e7603feb6b4b37d6c26cb33705c8bee172272"
         },
         {
           "path": "sdk.py",
@@ -759,8 +759,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "f39b61e4d43a822112d6381c481db9d83b717ff5980145be4f0d4565a08ee1a9",
-        "proofSha256": "108541598dd5151a5ea713889d68fd9443e654faa6ef8c5fb1fae88fdccafb8f",
+        "artifactManifestSha256": "8ca8557e7838bf408a851d233d7abb69a338532b7b6276f4ce958a47d9029aeb",
+        "proofSha256": "a8f1c633ff5f7a4538abe3afc0fc48006a08e372eca1107e1266a35c62ec86dc",
         "report": {
           "format": 1,
           "ok": true,
@@ -901,9 +901,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "d06f0d91087d5ac5cffe304d8008c12e56525a0c82695f8874fedc670367b089",
+              "npm/harbor-0.1.0.tgz": "763af57b6b495e0d87afb3ef70008dadc73a757defeb01332d02ec5aced0f801",
               "pypi/harbor-0.1.0-py3-none-any.whl": "67aa87253560c764baa9b0b3cb92390f53ccf44cf8a3a7c4627ad9fb84c552b6",
-              "pypi/harbor-0.1.0.tar.gz": "67cab71621ed863b5e5d44d66cab14e326bb1f51e4e14262fd2c4a3dac72cbfc"
+              "pypi/harbor-0.1.0.tar.gz": "77414272c6a70c7f2a8ba916897f8cf6139d2c9f089d8a5abfdf8283b36a235b"
             }
           }
         }
@@ -922,7 +922,7 @@
       "manifests": {
         "generatedLockSha256": "ebe5012173b32f852fdc09d57cf2d7b3c115d7b2033778ebcaff34c6249df81d",
         "surfaceManifestSha256": "bd302152e8f323c8de254e3fbdf6f214bff93ee204cb897b37f3fb25a29179da",
-        "artifactManifestSha256": "3e166204a4eab7c90d5b4018f131ba8f6a802303a2bf4936ff5d417ba4d2ffe4"
+        "artifactManifestSha256": "41ea0363e3ccfaf3ec50c3c4291055223cf2b4f29e383d9cd2cbc05bd5d9bfff"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -978,7 +978,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 8474,
-          "sha256": "3e166204a4eab7c90d5b4018f131ba8f6a802303a2bf4936ff5d417ba4d2ffe4"
+          "sha256": "41ea0363e3ccfaf3ec50c3c4291055223cf2b4f29e383d9cd2cbc05bd5d9bfff"
         },
         {
           "path": "bin/harbor.mjs",
@@ -1042,18 +1042,18 @@
         },
         {
           "path": "go/README.md",
-          "bytes": 4644,
-          "sha256": "9a2721dee5a77591e04f79b6e540ed2418fb6bfb6cc0f9503b7aaeefde145e28"
+          "bytes": 5293,
+          "sha256": "eac5c974b529d185a07c08f92c4653638e8824001139a6af3aff3ac33f8c9421"
         },
         {
           "path": "go/client.go",
-          "bytes": 19960,
-          "sha256": "9f11776551349b80df1ef618a4ffa1d515db2d82051465a571ac1908633422d1"
+          "bytes": 22469,
+          "sha256": "acfc95838c7ba1c43864dc524eff8f0adaab1f3ff864c9e269ad93e1dec943c4"
         },
         {
           "path": "go/client_test.go",
-          "bytes": 12109,
-          "sha256": "3b91704eee27310b45eab434ecd09a77cb7921e16a6077fa45acc259a24be867"
+          "bytes": 13219,
+          "sha256": "5a0b3d6d08bc5f9d8b8679b8aaf4ff3cbb2b631234d729127aceec295df2a88a"
         },
         {
           "path": "go/customers.go",
@@ -1097,8 +1097,8 @@
         },
         {
           "path": "go/pagination.go",
-          "bytes": 7283,
-          "sha256": "16e379c03509ec1c016c04941368b458363099732e814419cb45ba5ae2f058c7"
+          "bytes": 7349,
+          "sha256": "f014af57f4c3a0d505623e3369f2d717d8c4f383f04fb6f04bcd85dff069eedc"
         },
         {
           "path": "go/shipments.go",
@@ -1107,8 +1107,8 @@
         },
         {
           "path": "go/types.go",
-          "bytes": 4452,
-          "sha256": "520a5d9db061d7ecf8db0c898c64d33498706146e137ebfdd161e49cd3d2a5b7"
+          "bytes": 4889,
+          "sha256": "dfd22524786fec12e6a875dd66b40523eaf7aee5e010d17b2c2fe97bae9a2841"
         },
         {
           "path": "go/version.go",
@@ -1168,7 +1168,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1737,
-          "sha256": "2ce8530ec6186acd3bae9ba0b735d1c9673f91d3f2225c97cf733b3678a9cf30"
+          "sha256": "c8fde8d04a13524ccdf362e96ccaa498a93f02f4d5db5009ea000fc6ffba219c"
         },
         {
           "path": "sdk.py",
@@ -1237,8 +1237,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "3e166204a4eab7c90d5b4018f131ba8f6a802303a2bf4936ff5d417ba4d2ffe4",
-        "proofSha256": "129f7d07eac1c8beb8e4ca8df9cf79dbb6b3d2ea8ace44e342c03060ef3addf8",
+        "artifactManifestSha256": "41ea0363e3ccfaf3ec50c3c4291055223cf2b4f29e383d9cd2cbc05bd5d9bfff",
+        "proofSha256": "5150ef71fa0fef03efc4904d196d556f1470a98a23d7717272e774939fc72ff2",
         "report": {
           "format": 1,
           "ok": true,
@@ -1379,9 +1379,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "b30b3d2a2a55c5d9d8894b1431f8ac44da7bb94f9ebf816176e1338cb9fc322b",
+              "npm/harbor-0.1.0.tgz": "8cfc26b52a34957f0d2d85c9f08e39286dcbd65b45f7b967659b51170920b0d5",
               "pypi/harbor-0.1.0-py3-none-any.whl": "d4ae4b6968950e43f84d169be96805921036a3ea26d99c237a744d991f59379f",
-              "pypi/harbor-0.1.0.tar.gz": "27d8ef016fde2618005dc23138a7b23f2382795750b0dc7c16d1596d1af4c355"
+              "pypi/harbor-0.1.0.tar.gz": "d32fe7f00693e1db4ab623b24684953e49430a8df2fda182a56cdc73698e1aa3"
             }
           }
         }
@@ -1400,7 +1400,7 @@
       "manifests": {
         "generatedLockSha256": "5e7e63cb91c21420228c161cedf207a1656692412c1cf8666a7c658e8ac81753",
         "surfaceManifestSha256": "0231af155b31ef3951d4e6c31232f165afd672668ed364fd591c7e877f6b982a",
-        "artifactManifestSha256": "8660806d81502ffd1567d27626048f717d99801ee989feaa5acdd2aea1a837f5"
+        "artifactManifestSha256": "ded6e56ab24737ce7241e61cd3e0e7362a50664c2327da0f58ee0c1d6f662eb6"
       },
       "operationIds": [
         "GET /v4/anime/{id} getAnime"
@@ -1443,8 +1443,8 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 7382,
-          "sha256": "8660806d81502ffd1567d27626048f717d99801ee989feaa5acdd2aea1a837f5"
+          "bytes": 7383,
+          "sha256": "ded6e56ab24737ce7241e61cd3e0e7362a50664c2327da0f58ee0c1d6f662eb6"
         },
         {
           "path": "bin/jikan.mjs",
@@ -1508,8 +1508,8 @@
         },
         {
           "path": "go/README.md",
-          "bytes": 3604,
-          "sha256": "32b0a3351db1c95cdc3feb814fcbf38e30b013139a49ea0977b542f426327ea9"
+          "bytes": 4253,
+          "sha256": "f2be6249ca0d97372b0eea2d06291047031321bf75e5ec8f2bf311cb6a8aa079"
         },
         {
           "path": "go/anime.go",
@@ -1518,13 +1518,13 @@
         },
         {
           "path": "go/client.go",
-          "bytes": 19516,
-          "sha256": "7f1f0aa922bd52d66a848257ffbafc51ce92285c29c624749043dd218453574a"
+          "bytes": 22025,
+          "sha256": "82ae223ad2d318711915fdd36cf8d8bf0d2df865fc4fafce951184931b18e203"
         },
         {
           "path": "go/client_test.go",
-          "bytes": 9025,
-          "sha256": "0cdb9e0712354e9015ee246b5c23d7880b552ac4c32922da3b9650542c64e8e4"
+          "bytes": 10135,
+          "sha256": "974d3beab9b71ebee929ffeb2125498573e062ec0b85d476ed5088ec4556e852"
         },
         {
           "path": "go/doc.go",
@@ -1553,8 +1553,8 @@
         },
         {
           "path": "go/types.go",
-          "bytes": 4448,
-          "sha256": "78a28e570d2ab0966ecd9dd2c78e5417708da88ac11457f8fee4f67960ee5541"
+          "bytes": 4885,
+          "sha256": "0bd5aacc6ebbe91b272958389fa42d142e5078ff21e7490a9f4a4db8b6eda384"
         },
         {
           "path": "go/version.go",
@@ -1614,7 +1614,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1712,
-          "sha256": "a8fcbb67028bc6cec147c9810b1472cd3883ca124cd572f90a1e9c5b7c067294"
+          "sha256": "f59faa1621aee10a118b75bf14262ccd3583ea48121630a91a34787506f294c6"
         },
         {
           "path": "sdk.py",
@@ -1668,8 +1668,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "8660806d81502ffd1567d27626048f717d99801ee989feaa5acdd2aea1a837f5",
-        "proofSha256": "948358a91a9a1c503e900343f4ca16574375634095680c15beca024c280fa245",
+        "artifactManifestSha256": "ded6e56ab24737ce7241e61cd3e0e7362a50664c2327da0f58ee0c1d6f662eb6",
+        "proofSha256": "9378c09ed51fd91b30eafd39fd83d2a59330f337785f4cb9c58f9538cf20dd8c",
         "report": {
           "format": 1,
           "ok": true,
@@ -1810,9 +1810,9 @@
             "pythonWheel": "pypi/jikan-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/jikan-0.1.0.tar.gz",
             "sha256": {
-              "npm/jikan-0.1.0.tgz": "f1b09498f1ac7b4bdbeb6d06ec02be6345b90818170e1ea3d85260040ecc37be",
+              "npm/jikan-0.1.0.tgz": "af6053c935889aed52adc4a5a805865b9da8b964a8c5298305a5f3e9bde83d74",
               "pypi/jikan-0.1.0-py3-none-any.whl": "b9d43fd11cc4c688ce73c9e9f75975273a493e34cd0192f40a2062c63d7657fc",
-              "pypi/jikan-0.1.0.tar.gz": "9205212d9d4b379695b8240fd28d07627204cd727079ee1ee12a0815b3a39bdf"
+              "pypi/jikan-0.1.0.tar.gz": "d9ad867bd56e981ad78b866da68982a513f3a9a53d290c2f8b02615003ff298b"
             }
           }
         }
@@ -1831,7 +1831,7 @@
       "manifests": {
         "generatedLockSha256": "3f094ef1b3df566cb5f7ce7be3adaa8c2f6910e6c65704d7a60857483b8e4d70",
         "surfaceManifestSha256": "c358acbae28244963f4dfcaeb82e297e4b118c1fb1447ad18342ff94eb338d59",
-        "artifactManifestSha256": "0f61f03a0aa8c1906d8c67d23b670688a9839a6baf13488d4204116b6dbb9fb5"
+        "artifactManifestSha256": "708ad52e67312d25bcb96d5aedffb23afae9be10cc1e2da22ef08a2685161b26"
       },
       "operationIds": [
         "GET /users/{id} getUser"
@@ -1875,7 +1875,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 7382,
-          "sha256": "0f61f03a0aa8c1906d8c67d23b670688a9839a6baf13488d4204116b6dbb9fb5"
+          "sha256": "708ad52e67312d25bcb96d5aedffb23afae9be10cc1e2da22ef08a2685161b26"
         },
         {
           "path": "bin/whop.mjs",
@@ -1939,18 +1939,18 @@
         },
         {
           "path": "go/README.md",
-          "bytes": 3694,
-          "sha256": "732288e02e0f25c5e532a2339632c9919ee141e8ef2a592f5f13b63407487e47"
+          "bytes": 4343,
+          "sha256": "bc4f986f10709edc7cf3a12605a5379c827631a05f91b5cbcde7e7a0a51ef9f1"
         },
         {
           "path": "go/client.go",
-          "bytes": 19602,
-          "sha256": "88d73d225f4477f20538d59ba1b32ea3d23ea2cb822a664a4d7be0d5fe627c27"
+          "bytes": 22111,
+          "sha256": "78cd33fc6f5017eff310f0003dd132ebd103866974a2efa4901ba10f6d3efc13"
         },
         {
           "path": "go/client_test.go",
-          "bytes": 10636,
-          "sha256": "295b0ae05cae1b2b73826e5320176bc0e53debc0b318c91bac4ce46c85c54a0e"
+          "bytes": 11746,
+          "sha256": "f279b013cc218fa314f5db479c053dffae99135b2fdc8c57851e1749e21b968b"
         },
         {
           "path": "go/doc.go",
@@ -1979,8 +1979,8 @@
         },
         {
           "path": "go/types.go",
-          "bytes": 4444,
-          "sha256": "aeaff69e60901329269868aeb9368a86afe15b78a4fedc6c0b4f5ae1dd4d051a"
+          "bytes": 4881,
+          "sha256": "fecfea723fd736c501d5b23344ba7fb42c152009a9171e07ca782dd09a59ee68"
         },
         {
           "path": "go/users.go",
@@ -2045,7 +2045,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1687,
-          "sha256": "4e1c2b97ef81e111f849b1b07c3d0dfe9961e9b7708967a643e5f3cdc361974b"
+          "sha256": "5b680eb6cc969a306666f471d6fa4cf942e37e935818dff85069670bc0ef854d"
         },
         {
           "path": "sdk.py",
@@ -2099,8 +2099,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "0f61f03a0aa8c1906d8c67d23b670688a9839a6baf13488d4204116b6dbb9fb5",
-        "proofSha256": "1c3bc2d38628712c02f59aeb5269708eac5d14f276af1729d095dde43b69f886",
+        "artifactManifestSha256": "708ad52e67312d25bcb96d5aedffb23afae9be10cc1e2da22ef08a2685161b26",
+        "proofSha256": "3c0af5a15211312878fc99cc872a7b140c1fcff325eb15940f726481ae6e3fa1",
         "report": {
           "format": 1,
           "ok": true,
@@ -2241,9 +2241,9 @@
             "pythonWheel": "pypi/whop-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/whop-0.1.0.tar.gz",
             "sha256": {
-              "npm/whop-0.1.0.tgz": "141690a8316e246529ed6747ad85be5372daf60940e5e752f7cb8e17723fd208",
+              "npm/whop-0.1.0.tgz": "2a348a3fe4962eff85d71d3e9b617bc2b5ae1174e2f1384ee0c414431f8a68b4",
               "pypi/whop-0.1.0-py3-none-any.whl": "fc0966babf9d36f1ff616e6c74282031dcbda7c3271e1b451e37b5400e02547d",
-              "pypi/whop-0.1.0.tar.gz": "999ffebbb8cb1f66710484f0239c0d9eb710301624a012760767c0f75960f028"
+              "pypi/whop-0.1.0.tar.gz": "c8883eb93916ef341990def4619a0f8b34429df51a8f492efa73b498c653a8a0"
             }
           }
         }
@@ -2262,7 +2262,7 @@
       "manifests": {
         "generatedLockSha256": "62f6bdf4afbebbee958860e028cc96230379184581aa10344886469d4d959a70",
         "surfaceManifestSha256": "b634a831a6340fd276cfe434ba00f63b7b909427767c659350c96bb99bb2e78c",
-        "artifactManifestSha256": "9cf4ee8fa435e2c4aa6ab3f75bed30a1308943a467bc16c85825c15158ed7e4a"
+        "artifactManifestSha256": "dbf6377fcc70300ca0c0db0a78856792c0f7ae70d959a748124443916c1a02b7"
       },
       "operationIds": [
         "DELETE /users/{id} deleteUser",
@@ -2309,8 +2309,8 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 7395,
-          "sha256": "9cf4ee8fa435e2c4aa6ab3f75bed30a1308943a467bc16c85825c15158ed7e4a"
+          "bytes": 7396,
+          "sha256": "dbf6377fcc70300ca0c0db0a78856792c0f7ae70d959a748124443916c1a02b7"
         },
         {
           "path": "bin/widget.mjs",
@@ -2374,18 +2374,18 @@
         },
         {
           "path": "go/README.md",
-          "bytes": 3884,
-          "sha256": "dc9ab099c5806f47057b8c8220f2a2a107ed704b7faa407ae6d50a1463d3b07e"
+          "bytes": 4533,
+          "sha256": "555718593f8158786b5d539856d1b0ead83fd77f998f94515bfd0b532397d82a"
         },
         {
           "path": "go/client.go",
-          "bytes": 19528,
-          "sha256": "4eda6b915922539166ab3363656d472ba598077511c00deda90c28ec7ef2b8b8"
+          "bytes": 22037,
+          "sha256": "d69ac51cc4136c844e515bfd80139d185f9f739215234ab3e272fa8bb544fd19"
         },
         {
           "path": "go/client_test.go",
-          "bytes": 9027,
-          "sha256": "c12f72022e8024a434bf7b17628a3d4ca19b7cf29be555e6c5928fbebe295db7"
+          "bytes": 10137,
+          "sha256": "d573ab5d3982103e5e1b80a08fa38b4d75d60cee1b8beff30065dc40bf373b95"
         },
         {
           "path": "go/doc.go",
@@ -2414,8 +2414,8 @@
         },
         {
           "path": "go/types.go",
-          "bytes": 4452,
-          "sha256": "d5afe28a778b940267b93c44b57732a179e8b8de4bddbd15e984a766974089c3"
+          "bytes": 4889,
+          "sha256": "dd4c75b8ac8c091795fff703f0be0079044dcf8bfe8b3456eaae896ff7f71615"
         },
         {
           "path": "go/users.go",
@@ -2480,7 +2480,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1737,
-          "sha256": "7b686de0b5201030ab1d4a4029be0c544c9a488cb619a4043807f261fea9edb0"
+          "sha256": "d1d661f396320406fdc7e6ae64a7bd78b9ad65aa6e5d77d244ab6d337b25a603"
         },
         {
           "path": "sdk.py",
@@ -2534,8 +2534,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "9cf4ee8fa435e2c4aa6ab3f75bed30a1308943a467bc16c85825c15158ed7e4a",
-        "proofSha256": "d3536e9080036921dcbca8358ddf7992b5a3f29089bb88b6236bc2c2c1edfa5c",
+        "artifactManifestSha256": "dbf6377fcc70300ca0c0db0a78856792c0f7ae70d959a748124443916c1a02b7",
+        "proofSha256": "1ead323ffa8e87cd5023db3187258a6d2499a1b863daaea2087b134e1ce59f04",
         "report": {
           "format": 1,
           "ok": true,
@@ -2676,9 +2676,9 @@
             "pythonWheel": "pypi/widget-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/widget-0.1.0.tar.gz",
             "sha256": {
-              "npm/widget-0.1.0.tgz": "bcc54e8775b163d73025926d434651618d9adff78d1e308bcc0da53f0f25cda5",
+              "npm/widget-0.1.0.tgz": "e51b31bcaccbb5060a4885d489103cc8faf917cd6303789863a1655476b31c45",
               "pypi/widget-0.1.0-py3-none-any.whl": "b60eeddaccbab59446bb54ed8bb56c0daeb16e03c1a34a57f54e03191d9a84f3",
-              "pypi/widget-0.1.0.tar.gz": "10c6bbfa5602de7704a3c6f5f106e277c22d586e50149acbf616d633770c7a48"
+              "pypi/widget-0.1.0.tar.gz": "625cb244318d594db8697e3edffaaa9f86827223daa7f3da9109f347b97c1151"
             }
           }
         }
@@ -2697,7 +2697,7 @@
       "manifests": {
         "generatedLockSha256": "686195f6d9d228517b7e8be0220e2dd49d688cd20c576a59239a4b8a724e15a2",
         "surfaceManifestSha256": "1af9b72738885e77229f058e4a2a1cb391d3034a87e457000684f963b656e311",
-        "artifactManifestSha256": "83baadfd7829f32caa3fe80a709b714f2c2b3631c11a6ab6cbb6fa2ea9a72607"
+        "artifactManifestSha256": "adef70a06d5a16dd6361055f91fa5bf68b2b7e191b826553aef82968fb6ac325"
       },
       "operationIds": [
         "GET /notes listNotes",
@@ -2742,8 +2742,8 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 7403,
-          "sha256": "83baadfd7829f32caa3fe80a709b714f2c2b3631c11a6ab6cbb6fa2ea9a72607"
+          "bytes": 7404,
+          "sha256": "adef70a06d5a16dd6361055f91fa5bf68b2b7e191b826553aef82968fb6ac325"
         },
         {
           "path": "bin/cold-notes.mjs",
@@ -2807,18 +2807,18 @@
         },
         {
           "path": "go/README.md",
-          "bytes": 3829,
-          "sha256": "5a156f8d76ec120ffa7def73e4ec2d91053ace7bc1c29d3df577f34e091044c8"
+          "bytes": 4478,
+          "sha256": "d473accfb5295bf407be9c50bd71e151e37fa880538e306bb7bc5eabee181cc7"
         },
         {
           "path": "go/client.go",
-          "bytes": 19559,
-          "sha256": "7e410b06d5062c4c6dbfe0447f7525e0294d9318fdae10d83a8099abe853d94f"
+          "bytes": 22068,
+          "sha256": "4ea77012c6b3400a680e54c1aa1d2efa8ea32805f432a7fb491685bd9bb70678"
         },
         {
           "path": "go/client_test.go",
-          "bytes": 9033,
-          "sha256": "4adde0455d4fde18c6071dcbd00f148d991a9349b0df60e5663d4aa29167a182"
+          "bytes": 10143,
+          "sha256": "67079c1804d67e49f0423f77b725a03eebabe25c1e98c36e3daff708723d0268"
         },
         {
           "path": "go/doc.go",
@@ -2852,8 +2852,8 @@
         },
         {
           "path": "go/types.go",
-          "bytes": 4464,
-          "sha256": "d570aab05daa9645fecf1ad27f7e1048dd2047336b38a19aa448ac2652656000"
+          "bytes": 4901,
+          "sha256": "4d8ed2d0c9d79f8acdef65486b8451cd59f613a8c357af35f812ced85b797e67"
         },
         {
           "path": "go/version.go",
@@ -2913,7 +2913,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1837,
-          "sha256": "bc03384abe823654bf64c3f39b0f345690298d3610d3e7233e54745de456d18f"
+          "sha256": "d8d8b32b50f4cf1eb291f178002b46a8c6aef18537cc26b8a59e158375c01257"
         },
         {
           "path": "sdk.py",
@@ -2967,8 +2967,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "83baadfd7829f32caa3fe80a709b714f2c2b3631c11a6ab6cbb6fa2ea9a72607",
-        "proofSha256": "6a19fa42e2dc2949e3fa016ccaebd82c369b57a9365669fd7fb2ecc9eee977c4",
+        "artifactManifestSha256": "adef70a06d5a16dd6361055f91fa5bf68b2b7e191b826553aef82968fb6ac325",
+        "proofSha256": "b4123e7464345ac9920b14c6c42c606115feb901d6094242b48cba03cdf9fd7e",
         "report": {
           "format": 1,
           "ok": true,
@@ -3109,9 +3109,9 @@
             "pythonWheel": "pypi/cold_notes-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/cold_notes-0.1.0.tar.gz",
             "sha256": {
-              "npm/cold-notes-0.1.0.tgz": "69fa53e5abc16c2df497a8c2b877e8217a621a96715118e6454ffbd3a8267b71",
+              "npm/cold-notes-0.1.0.tgz": "70389e18050c1389b0f2cd3611eb013485ebfa22e18105ec38e831af3ec1c3f8",
               "pypi/cold_notes-0.1.0-py3-none-any.whl": "15ed99c8e4c40c21f91d4d54561471b07074c0d140150dc91596b26a95b07314",
-              "pypi/cold_notes-0.1.0.tar.gz": "515ab3c21c36e759a0d5454359761bcaa8191f281328c5240f2c54f14b9a4692"
+              "pypi/cold_notes-0.1.0.tar.gz": "3ffbc127993ae8d7098a14500c8a0a72fd9c92c1b4df8d83818d3b9ae73c6d56"
             }
           }
         }
