@@ -266,9 +266,21 @@ export function recover(input: RecoverInput): RecoverReport {
 
   const trafficPaths = exchanges.map((exchange) => new URL(exchange.url).pathname);
   const staticBases = [...staticBySource.entries()].map(([id, routes]) => ({ id, base: basePathOf(routes.map((route) => route.path)) }));
-  const canonicalBase = exchanges.length ? basePathOf(trafficPaths) : staticBases.find((entry) => entry.base)?.base;
+  // The wire decides the base path when it is clear: 80% of recorded paths share a version
+  // prefix, or none has one. Mixed traffic decides nothing and no source is rewritten.
+  let canonicalBase: string | undefined | null = null;
+  if (trafficPaths.length) {
+    const firsts = trafficPaths.map((path) => path.split("/")[1] ?? "").filter((first) => VERSION_SEGMENT.test(first));
+    const counts = new Map<string, number>();
+    for (const first of firsts) counts.set(first, (counts.get(first) ?? 0) + 1);
+    const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (best && best[1] / trafficPaths.length >= 0.8) canonicalBase = `/${best[0]}`;
+    else if (firsts.length === 0) canonicalBase = undefined;
+  } else {
+    canonicalBase = staticBases.find((entry) => entry.base)?.base;
+  }
   for (const { id, base } of staticBases) {
-    if (base === canonicalBase) continue;
+    if (canonicalBase === null || base === canonicalBase) continue;
     const routes = staticBySource.get(id)!;
     for (const route of routes) {
       const stripped = base && route.path.startsWith(`${base}/`) ? route.path.slice(base.length) : route.path;
