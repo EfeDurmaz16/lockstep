@@ -33,6 +33,15 @@
 // workflow has started, a failure to write its bookkeeping is logged and
 // swallowed: a lost record costs a stale check, while re-raising would let a
 // redelivery start the run again.
+//
+// Retries: a GitHub 5xx on the calls that start a target (token, default
+// branch, dispatch) is retried inline, twice at most, within the first few
+// seconds, so one blip does not paint the commit red. A 5xx is GitHub saying
+// it did not do the work. A dispatch request that got no answer at all (a
+// timeout, a dropped connection) is different: the workflow may have
+// started, so it is recorded as unknown and never sent again, inline or on a
+// redelivery. A missed run can be started by hand; a doubled release or sync
+// job may not be undoable.
 
 import { encodeDispatchInputs } from "./contract.js";
 import { type GitHubApi, GitHubApiError, type TokenBroker } from "./github.js";
@@ -48,6 +57,8 @@ export type DispatcherDeps = {
   logger: Logger;
   checkName: string;
   nowSeconds: () => number;
+  // Waits between inline retries. Tests pass one that records and returns.
+  sleep: (ms: number) => Promise<void>;
 };
 
 export type DispatchOutcome = {
@@ -55,8 +66,16 @@ export type DispatchOutcome = {
   checkRunId: number | null;
   targets: TargetRecord[];
   combined: Combined | null;
-  // True when at least one target failed in a way a redelivery could fix.
+  // True when at least one target failed in a way that may pass on a plain
+  // retry (a 5xx that outlasted the inline retries, a rate limit).
   retryable: boolean;
+  // True when the caller should release the delivery claim: something did
+  // not finish (a target that did not start for any reason, a check that
+  // could not be written) and a redelivery cannot start anything twice,
+  // because dispatched and possibly started targets are skipped. A target
+  // that failed on its setup (a 404) needs a human fix first, then a
+  // redelivery by the App owner or a new commit.
+  redeliverable: boolean;
 };
 
 const DISPATCH_PERMISSIONS = { actions: "write", metadata: "read" } as const;
@@ -78,6 +97,28 @@ function errorMessage(error: unknown): string {
     return `${error.status} ${error.githubMessage}`.trim();
   }
   return error instanceof Error ? error.name : "unknown error";
+}
+
+export const RETRY_DELAYS_MS = [500, 1500] as const;
+// No retry starts after this long since the target's first call, so retries
+// cannot stretch a target far into the Workers 30 second waitUntil budget.
+const RETRY_WINDOW_MS = 3_000;
+
+// Runs `call`, retrying it after a GitHub 5xx answer while the window allows.
+// Anything else (a 4xx, a rate limit, a timeout, a network error) is thrown
+// at once: a 4xx will not pass on retry, a rate limit lasts longer than this
+// window, and a call with no answer may have done its work.
+async function withRetry<T>(deps: DispatcherDeps, startedAt: number, call: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await call();
+    } catch (error) {
+      const delay = RETRY_DELAYS_MS[attempt];
+      const serverError = error instanceof GitHubApiError && error.status >= 500;
+      if (!serverError || delay === undefined || Date.now() - startedAt + delay > RETRY_WINDOW_MS) throw error;
+      await deps.sleep(delay);
+    }
+  }
 }
 
 function plannedState(planned: { repo: string; workflow: string }): TargetState {
@@ -125,15 +166,27 @@ type TargetResult = { record: TargetRecord; bookkeepingLost: boolean };
 
 async function dispatchTarget(plan: DispatchPlan, target: PlannedTarget, deps: DispatcherDeps): Promise<TargetResult> {
   const previous = await deps.store.getTargetDispatch(plan.dispatchId, target.repo, target.workflow);
-  if (previous !== null && previous.outcome === "dispatched") {
-    deps.logger.log("info", "target already dispatched for this event; skipping", { dispatchId: plan.dispatchId, repo: target.repo, workflow: target.workflow });
+  if (previous !== null && previous.outcome !== "error") {
+    deps.logger.log("info", previous.outcome === "dispatched" ? "target already dispatched for this event; skipping" : "target may already have started for this event; not sending it again", {
+      dispatchId: plan.dispatchId,
+      repo: target.repo,
+      workflow: target.workflow,
+    });
     return { record: previous, bookkeepingLost: false };
   }
   let record: TargetRecord;
+  const startedAt = Date.now();
+  let sent = false;
   try {
-    const token = await deps.tokens.token({ installationId: plan.installationId, repositories: [target.repo], permissions: DISPATCH_PERMISSIONS });
-    const ref = target.ref ?? (await deps.github.getDefaultBranch(token, target.repo));
-    const result = await deps.github.dispatchWorkflow(token, target.repo, target.workflow, ref, encodeDispatchInputs(eventForTarget(plan, target)));
+    const token = await withRetry(deps, startedAt, () =>
+      deps.tokens.token({ installationId: plan.installationId, repositories: [target.repo], permissions: DISPATCH_PERMISSIONS }),
+    );
+    const ref = target.ref ?? (await withRetry(deps, startedAt, () => deps.github.getDefaultBranch(token, target.repo)));
+    const inputs = encodeDispatchInputs(eventForTarget(plan, target));
+    const result = await withRetry(deps, startedAt, () => {
+      sent = true;
+      return deps.github.dispatchWorkflow(token, target.repo, target.workflow, ref, inputs);
+    });
     record = { repo: target.repo, workflow: target.workflow, outcome: "dispatched", runId: result.runId, htmlUrl: result.htmlUrl };
     deps.logger.log("info", "workflow dispatched", {
       dispatchId: plan.dispatchId,
@@ -143,13 +196,23 @@ async function dispatchTarget(plan: DispatchPlan, target: PlannedTarget, deps: D
     });
   } catch (error) {
     const message = errorMessage(error);
-    deps.logger.log("warn", "dispatch failed", { dispatchId: plan.dispatchId, repo: target.repo, workflow: target.workflow, detail: message });
-    record = { repo: target.repo, workflow: target.workflow, outcome: "error", message, retryable: isRetryable(error) };
+    // GitHub answered: it did not start the run. No answer to the dispatch
+    // request itself: it may have.
+    const unanswered = sent && !(error instanceof GitHubApiError);
+    deps.logger.log(unanswered ? "error" : "warn", unanswered ? "dispatch request got no answer; the workflow may have started, so it will not be sent again" : "dispatch failed", {
+      dispatchId: plan.dispatchId,
+      repo: target.repo,
+      workflow: target.workflow,
+      detail: message,
+    });
+    record = unanswered
+      ? { repo: target.repo, workflow: target.workflow, outcome: "unknown", message }
+      : { repo: target.repo, workflow: target.workflow, outcome: "error", message, retryable: isRetryable(error) };
   }
 
-  // Error outcomes are stored too, so settle can tell "failed" from "still
-  // starting". A retry overwrites an error record; it never overwrites a
-  // dispatched one (checked above).
+  // Error and unknown outcomes are stored too, so settle can tell "failed"
+  // from "still starting". A retry overwrites an error record; it never
+  // overwrites a dispatched or unknown one (checked above).
   try {
     await deps.store.putTargetDispatch(plan.dispatchId, record);
     if (record.outcome === "dispatched" && record.runId !== null) await deps.store.indexRun(target.repo, record.runId, plan.dispatchId);
@@ -159,9 +222,10 @@ async function dispatchTarget(plan: DispatchPlan, target: PlannedTarget, deps: D
       repo: target.repo,
       workflow: target.workflow,
     });
-    // A started workflow whose record is lost would be started again by a
-    // retry. Report it so the caller keeps the delivery claimed.
-    return { record, bookkeepingLost: record.outcome === "dispatched" };
+    // A started (or possibly started) workflow whose record is lost would be
+    // started again by a retry. Report it so the caller keeps the delivery
+    // claimed.
+    return { record, bookkeepingLost: record.outcome !== "error" };
   }
   return { record, bookkeepingLost: false };
 }
@@ -190,13 +254,17 @@ export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Pro
 
   let combined: Combined | null = null;
   let checkMissing = false;
+  let settleFailed = false;
   if (record.check !== null) {
     const settled = await settle(record, checkRunId, deps, { targets, permissions: DISPATCH_PERMISSIONS });
     combined = settled.combined;
     checkRunId = settled.checkRunId;
     checkMissing = checkRunId === null;
+    // A failed run read or final check write. If every run has finished, no
+    // completion event will come to settle again, so only a redelivery can.
+    settleFailed = settled.retryable;
   }
-  const failed = targets.filter((target) => target.outcome === "error").length;
+  const failed = targets.filter((target) => target.outcome !== "dispatched").length;
   deps.logger.log(failed > 0 ? "warn" : "info", "dispatch finished", {
     dispatchId: plan.dispatchId,
     trigger: plan.trigger,
@@ -204,11 +272,12 @@ export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Pro
     ...(failed > 0 ? { detail: `${failed} failed` } : {}),
   });
   // Retry only when it cannot start anything twice: a lost record for a
-  // started workflow outranks a retryable failure elsewhere. A missed run is
+  // started workflow outranks every failure elsewhere. A missed run is
   // recoverable by hand; a double run of a release or sync job may not be.
   const retryable = !bookkeepingLost && (targets.some((target) => target.outcome === "error" && target.retryable) || (checkMissing && check.retryable));
+  const redeliverable = !bookkeepingLost && (retryable || targets.some((target) => target.outcome === "error") || settleFailed);
   if (bookkeepingLost) deps.logger.log("error", "not offering a retry: a started workflow has no stored record", { dispatchId: plan.dispatchId });
-  return { dispatchId: plan.dispatchId, checkRunId, targets, combined, retryable };
+  return { dispatchId: plan.dispatchId, checkRunId, targets, combined, retryable, redeliverable };
 }
 
 type FinalCheck = {
@@ -266,6 +335,7 @@ type Permissions = typeof DISPATCH_PERMISSIONS | typeof READ_RUN_PERMISSIONS;
 // budget). On a completion event it is a read-only token.
 async function readState(record: TargetRecord, installationId: number, deps: DispatcherDeps, permissions: Permissions): Promise<ReadResult> {
   if (record.outcome === "error") return { state: { repo: record.repo, workflow: record.workflow, state: "error", message: record.message }, attempt: null, failed: false };
+  if (record.outcome === "unknown") return { state: { repo: record.repo, workflow: record.workflow, state: "unknown", message: record.message }, attempt: null, failed: false };
   if (record.runId === null) return { state: { repo: record.repo, workflow: record.workflow, state: "untracked", htmlUrl: record.htmlUrl }, attempt: null, failed: false };
   const base = { repo: record.repo, workflow: record.workflow, state: "run" as const, runId: record.runId, htmlUrl: record.htmlUrl };
   try {

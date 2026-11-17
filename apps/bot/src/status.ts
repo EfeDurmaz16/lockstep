@@ -9,6 +9,7 @@ export type TargetState =
   | { repo: string; workflow: string; state: "dispatching" }
   | { repo: string; workflow: string; state: "error"; message: string }
   | { repo: string; workflow: string; state: "untracked"; htmlUrl: string | null }
+  | { repo: string; workflow: string; state: "unknown"; message: string }
   | { repo: string; workflow: string; state: "run"; runId: number; status: string; conclusion: string | null; htmlUrl: string | null };
 
 export type Combined =
@@ -56,7 +57,7 @@ export function runConclusionToCheck(conclusion: string | null): CheckRunConclus
 function targetConclusion(target: TargetState): CheckRunConclusion | "pending" {
   if (target.state === "dispatching") return "pending";
   if (target.state === "error") return "failure";
-  if (target.state === "untracked") return "action_required";
+  if (target.state === "untracked" || target.state === "unknown") return "action_required";
   if (target.status !== "completed") return "pending";
   return runConclusionToCheck(target.conclusion);
 }
@@ -91,12 +92,13 @@ function describe(target: TargetState): string {
   if (target.state === "dispatching") return "starting";
   if (target.state === "error") return `could not dispatch: ${target.message}`;
   if (target.state === "untracked") return "dispatched; GitHub returned no run id, so the App cannot see the result. Check the run in that repository";
+  if (target.state === "unknown") return `dispatch sent but not answered (${target.message}), so it may have started. The App will not send it again; check this repository's Actions runs`;
   if (target.status !== "completed") return target.status.replace(/_/g, " ");
   return target.conclusion ?? "completed";
 }
 
 function link(target: TargetState): string {
-  const url = target.state === "error" || target.state === "dispatching" ? null : target.htmlUrl;
+  const url = target.state === "run" || target.state === "untracked" ? target.htmlUrl : null;
   return url !== null && /^https:\/\/[^\s)]+$/.test(url) ? `[run](${url})` : "";
 }
 

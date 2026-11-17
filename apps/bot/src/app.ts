@@ -36,6 +36,8 @@ export type AppDeps = {
   store: BotStore;
   logger: Logger;
   nowSeconds: () => number;
+  // Waits between inline retries of a GitHub 5xx. Defaults to a timer.
+  sleep?: (ms: number) => Promise<void>;
 };
 
 // Cloudflare's ExecutionContext, reduced to the one method used. When present,
@@ -120,6 +122,7 @@ export function createApp(deps: AppDeps): BotApp {
     logger,
     checkName: settings.checkName,
     nowSeconds: deps.nowSeconds,
+    sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
   };
   const replayTtl = settings.maxEventAgeSeconds + REPLAY_TTL_MARGIN_SECONDS;
 
@@ -162,12 +165,19 @@ export function createApp(deps: AppDeps): BotApp {
   ): Promise<Record<string, unknown>> {
     if (decision.kind === "dispatch") {
       const outcome = await execute(decision.plan);
-      if (outcome.retryable) {
+      if (outcome.redeliverable) {
         await release();
-        logger.log("warn", "a target failed with a retryable error; redeliver to retry it (dispatched targets are skipped)", { dispatchId: outcome.dispatchId });
+        logger.log(
+          "warn",
+          outcome.retryable
+            ? "a target failed with a retryable error; redeliver to retry it (dispatched targets are skipped)"
+            : "not every target started or the check was not written; fix the setup if a target failed, then redeliver or push a new commit (dispatched targets are skipped)",
+          { dispatchId: outcome.dispatchId },
+        );
       }
       return {
         retryable: outcome.retryable,
+        redeliverable: outcome.redeliverable,
         status: "dispatched",
         dispatchId: outcome.dispatchId,
         checkRunId: outcome.checkRunId,

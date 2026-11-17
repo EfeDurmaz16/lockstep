@@ -52,7 +52,10 @@ export class MemoryStore implements KeyValueStore {
 
 export type TargetRecord =
   | { repo: string; workflow: string; outcome: "dispatched"; runId: number | null; htmlUrl: string | null }
-  | { repo: string; workflow: string; outcome: "error"; message: string; retryable: boolean };
+  | { repo: string; workflow: string; outcome: "error"; message: string; retryable: boolean }
+  // The dispatch request was sent and no answer came back (a timeout or a
+  // dropped connection), so the workflow may have started. Never sent again.
+  | { repo: string; workflow: string; outcome: "unknown"; message: string };
 
 // Written before any workflow is started and never changed afterwards (a
 // retry of the same dispatch writes the same content). Run ids and errors

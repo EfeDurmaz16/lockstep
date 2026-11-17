@@ -32,6 +32,8 @@ export type Harness = {
   store: BotStore;
   kv: MemoryStore;
   clock: { now: number };
+  // Backoff delays the dispatcher asked for, in order. Nothing really sleeps.
+  sleeps: number[];
 };
 
 // `isolate` starts a second app over the same GitHub fake, store, clock, and
@@ -49,6 +51,7 @@ export function harness(
   const logger = options.isolate?.logger ?? new MemoryLogger();
   const kv = options.isolate?.kv ?? new MemoryStore(nowSeconds);
   const store = options.isolate?.store ?? new BotStore(kv);
+  const sleeps: number[] = [];
   const app = createApp({
     settings: {
       webhookSecrets: [TEST_SECRET],
@@ -62,8 +65,11 @@ export function harness(
     store,
     logger,
     nowSeconds,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
   });
-  return { app, fake, logger, store, kv, clock };
+  return { app, fake, logger, store, kv, clock, sleeps };
 }
 
 let deliveryCounter = 0;

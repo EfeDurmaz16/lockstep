@@ -120,8 +120,9 @@ describe("spec push", () => {
     expect(result.status).toBe(202);
     expect(result.body.targets).toContainEqual(expect.objectContaining({ repo: "acme/docs", outcome: "error" }));
     expect(h.fake.runs.size).toBe(2);
-    // A 404 will not fix itself, so the delivery stays claimed.
-    expect(result.body.retryable).toBe(false);
+    // A 404 will not fix itself, so it is not retryable. The delivery is still
+    // released, so that once the workflow exists a redelivery can start it.
+    expect(result.body).toMatchObject({ retryable: false, redeliverable: true });
 
     // Once the two runs that did start finish green, the check still fails and names the repo.
     for (const run of h.fake.runs.values()) {
@@ -148,14 +149,17 @@ describe("spec push", () => {
     expect([...h.fake.checkRuns.values()][0]).toMatchObject({ status: "completed", conclusion: "success" });
   });
 
-  it("releases the delivery after a 5xx so a redelivery dispatches only what is missing", async () => {
+  it("releases the delivery after a 5xx that outlasts the inline retries, so a redelivery dispatches only what is missing", async () => {
     const h = harness();
-    h.fake.failNext.set("POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches", 502);
+    const dispatches = "POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches";
+    h.fake.down.set(dispatches, 502);
     const payload = fixture("push-spec");
     const first = await send(h, "push", payload, { delivery: "aaaaaaaa-0000-4000-8000-000000000001" });
-    expect(first.body.retryable).toBe(true);
+    expect(first.body).toMatchObject({ retryable: true, redeliverable: true });
     expect(h.fake.runs.size).toBe(2);
+    expect(h.fake.requestsTo("POST", /sdk-python\/actions\/workflows\/lockstep\.yml\/dispatches$/)).toHaveLength(3);
 
+    h.fake.down.delete(dispatches);
     const again = await send(h, "push", payload, { delivery: "aaaaaaaa-0000-4000-8000-000000000001" });
     expect(again.status).toBe(202);
     expect([...h.fake.runs.values()].map((run) => run.repo).sort()).toEqual(["acme/docs", "acme/sdk-python", "acme/sdk-typescript"]);
@@ -195,20 +199,22 @@ describe("review findings (codex adversarial pass)", () => {
       if (key.startsWith("target:push-4242-8d4e2c0f5b1a:acme/sdk-typescript:")) throw new Error("kv unavailable");
       return put(key, value, options);
     };
-    h.fake.failNext.set("POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches", 503);
+    h.fake.down.set("POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches", 503);
     const delivery = "dddddddd-0000-4000-8000-000000000001";
     const first = await send(h, "push", fixture("push-spec"), { delivery });
-    expect(first.body.retryable).toBe(false);
+    expect(first.body).toMatchObject({ retryable: false, redeliverable: false });
     expect((await send(h, "push", fixture("push-spec"), { delivery })).status).toBe(409);
     expect([...h.fake.runs.values()].filter((run) => run.repo === "acme/sdk-typescript")).toHaveLength(1);
   });
 
   it("times out a stalled GitHub call and offers a retry instead of hanging past the Workers budget", async () => {
     const h = harness({ timeoutMs: 50 });
-    h.fake.hang.add("POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches");
+    // The default branch read comes before the dispatch, so a timeout there
+    // started nothing and is safe to retry.
+    h.fake.hang.add("GET /repos/acme/sdk-typescript");
     const result = await send(h, "push", fixture("push-spec"));
     expect(result.body.retryable).toBe(true);
-    expect(result.body.targets).toContainEqual(expect.objectContaining({ repo: "acme/sdk-python", outcome: "error", message: "TimeoutError" }));
+    expect(result.body.targets).toContainEqual(expect.objectContaining({ repo: "acme/sdk-typescript", outcome: "error", message: "TimeoutError" }));
   });
 
   it("refuses an oversized chunked body without buffering it, before the signature check", async () => {
@@ -320,6 +326,87 @@ describe("review findings (second adversarial pass)", () => {
     expect(await completeAll(h, "success")).toEqual([false, false, true]);
     expect(h.fake.checkRuns.size).toBe(1);
     expect(ghost).toMatchObject({ status: "completed", conclusion: "success" });
+  });
+});
+
+describe("retries and recovery (review finding 5)", () => {
+  const PYTHON_DISPATCH = "POST /repos/acme/sdk-python/actions/workflows/lockstep.yml/dispatches";
+  const pythonDispatches = (h: ReturnType<typeof harness>) => h.fake.requestsTo("POST", /sdk-python\/actions\/workflows\/lockstep\.yml\/dispatches$/);
+
+  it("retries a 5xx on a dispatch inline, so one blip does not paint the commit red", async () => {
+    const h = harness();
+    h.fake.failNext.set(PYTHON_DISPATCH, 502);
+    const result = await send(h, "push", fixture("push-spec"));
+    expect(result.body).toMatchObject({ retryable: false, redeliverable: false });
+    expect(result.body.targets).not.toContainEqual(expect.objectContaining({ outcome: "error" }));
+    expect(h.fake.runs.size).toBe(3);
+    expect(pythonDispatches(h)).toHaveLength(2);
+    expect(h.sleeps).toEqual([500]);
+  });
+
+  it("releases a delivery that hit a setup error, so a redelivery starts the target once the workflow exists", async () => {
+    const h = harness();
+    const docs = h.fake.repos["acme/docs"] as { workflows: string[] };
+    docs.workflows = [];
+    const delivery = "bcbcbcbc-0000-4000-8000-000000000001";
+    expect((await send(h, "push", fixture("push-spec"), { delivery })).body).toMatchObject({ retryable: false, redeliverable: true });
+    docs.workflows = ["lockstep-docs.yml"];
+    const again = await send(h, "push", fixture("push-spec"), { delivery });
+    expect(again.status).toBe(202);
+    expect([...h.fake.runs.values()].map((run) => run.repo).sort()).toEqual(["acme/docs", "acme/sdk-python", "acme/sdk-typescript"]);
+    for (const run of h.fake.runs.values()) {
+      h.fake.completeRun(run.id, "success");
+      await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()));
+    }
+    expect([...h.fake.checkRuns.values()]).toEqual([expect.objectContaining({ status: "completed", conclusion: "success" })]);
+  });
+
+  it("never sends a dispatch again when the first request may have started the workflow", async () => {
+    const h = harness({ timeoutMs: 50 });
+    // The request went out and no answer came back: GitHub may have started
+    // the run. A second dispatch could double a release or sync job.
+    h.fake.hang.add(PYTHON_DISPATCH);
+    const docs = h.fake.repos["acme/docs"] as { workflows: string[] };
+    docs.workflows = [];
+    const delivery = "bdbdbdbd-0000-4000-8000-000000000001";
+    const first = await send(h, "push", fixture("push-spec"), { delivery });
+    expect(first.body.targets).toContainEqual(expect.objectContaining({ repo: "acme/sdk-python", outcome: "unknown" }));
+    expect(pythonDispatches(h)).toHaveLength(1);
+    // The docs setup error released the delivery; its redelivery starts docs
+    // and leaves the possibly started python run alone.
+    h.fake.hang.delete(PYTHON_DISPATCH);
+    docs.workflows = ["lockstep-docs.yml"];
+    expect((await send(h, "push", fixture("push-spec"), { delivery })).status).toBe(202);
+    expect(pythonDispatches(h)).toHaveLength(1);
+    expect([...h.fake.runs.values()].map((run) => run.repo).sort()).toEqual(["acme/docs", "acme/sdk-typescript"]);
+    // Both runs pass, but nobody saw whether python started: a person must look.
+    for (const run of h.fake.runs.values()) {
+      h.fake.completeRun(run.id, "success");
+      await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()));
+    }
+    const check = [...h.fake.checkRuns.values()][0];
+    expect(check).toMatchObject({ status: "completed", conclusion: "action_required" });
+    expect(check?.output.summary).toContain("| acme/sdk-python | lockstep.yml | dispatch sent but not answered (TimeoutError), so it may have started.");
+  });
+
+  it("releases the delivery when the final check write fails at dispatch time, so a redelivery can finish the check", async () => {
+    const h = harness();
+    // The only run finishes before its dispatch call returns, so this
+    // delivery is the one that must write the result, and no completion
+    // event will come after it.
+    h.fake.onDispatch = async (run) => {
+      h.fake.completeRun(run.id, "success");
+    };
+    h.fake.down.set("PATCH /repos/acme/api/check-runs/7000001", 502);
+    const delivery = "bebebebe-0000-4000-8000-000000000001";
+    expect((await send(h, "pull_request", fixture("pull-request-synchronize"), { delivery })).body).toMatchObject({ redeliverable: true });
+    expect([...h.fake.checkRuns.values()]).toEqual([expect.objectContaining({ id: 7000001, status: "in_progress" })]);
+
+    h.fake.down.delete("PATCH /repos/acme/api/check-runs/7000001");
+    h.fake.onDispatch = null;
+    expect((await send(h, "pull_request", fixture("pull-request-synchronize"), { delivery })).status).toBe(202);
+    expect([...h.fake.checkRuns.values()]).toEqual([expect.objectContaining({ id: 7000001, status: "completed", conclusion: "success" })]);
+    expect(h.fake.runs.size).toBe(1);
   });
 });
 
