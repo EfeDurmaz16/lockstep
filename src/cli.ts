@@ -783,7 +783,7 @@ async function main(): Promise<void> {
       limit,
       files: files ?? generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files,
       waiveOmissions,
-      rawSpec: loadRawSpec(specFrom(argv, project), project?.overlay),
+      rawSpec: loadRawSpec(specFrom(argv, project), project?.overlay, fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined),
       maxOmitted: arg("--max-omitted", argv),
       sweep: !argv.includes("--no-sweep"),
       requireOracle: argv.includes("--require-oracle"),

@@ -783,11 +783,15 @@ export function violationLine(row: RecordedViolation): string {
 
 /**
  * Read the document the way a reviewer would: parse it, apply the project
- * overlay, inline sibling files. No IR. A source that is not OpenAPI or
- * Swagger (GraphQL SDL) answers undefined and check says the oracle is
- * unavailable instead of pretending.
+ * overlay, inline sibling files and the remote documents `--fetch-refs` read.
+ * No IR. A source that is not OpenAPI or Swagger (GraphQL SDL) answers
+ * undefined and check says the oracle is unavailable instead of pretending.
  */
-export function loadRawSpec(path: string, overlay?: SpecOverlay): unknown | undefined {
+export function loadRawSpec(
+  path: string,
+  overlay?: SpecOverlay,
+  remote?: { remoteDocs: Record<string, unknown>; remoteRedirects: Record<string, string> },
+): unknown | undefined {
   if (!existsSync(path)) return undefined;
   const text = readFileSync(path, "utf8");
   let doc: unknown;
@@ -800,7 +804,11 @@ export function loadRawSpec(path: string, overlay?: SpecOverlay): unknown | unde
   if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths)) return undefined;
   try {
     let next = overlay ? applyOverlay(doc, overlay) : doc;
-    next = bundleExternalRefs(next, resolvePath(path), overlay?.refs);
+    next = bundleExternalRefs(next, resolvePath(path), {
+      refs: overlay?.refs,
+      remoteDocs: remote?.remoteDocs,
+      remoteRedirects: remote?.remoteRedirects,
+    });
     if (overlay) next = applyOverlayOperationIds(next, overlay);
     return next;
   } catch {
