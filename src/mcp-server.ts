@@ -582,8 +582,13 @@ export function buildMcpServerPlan(
 
     const example: Json = {};
     for (const param of op.pathParams) example[keys.path.get(param.name) ?? param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
-    for (const param of op.queryParams) {
-      if (param.required) example[keys.query.get(param.name) ?? param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
+    // A required header or cookie is as required as a query parameter: leave it out and
+    // the agent's first copy of the example fails validation.
+    const otherLocations = [["query", op.queryParams], ["header", op.headerParams], ["cookie", op.cookieParams]] as const;
+    for (const [location, params] of otherLocations) {
+      for (const param of params) {
+        if (param.required) example[keys[location].get(param.name) ?? param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
+      }
     }
     if (op.body && op.bodyRequired) example.body = exampleBody(op, api.schemas);
     // Generator invariant: the example an agent copies names only arguments the schema has, and every required one.

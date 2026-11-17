@@ -750,6 +750,44 @@ describe("generated MCP server: parameter names that collide", () => {
   }, 120_000);
 });
 
+/** A read that the API refuses without a tenant header and a session cookie. */
+const tenanted = parseOpenApi("tenant", `
+openapi: 3.0.3
+info: { title: Tenant, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /items:
+    get:
+      operationId: listItems
+      summary: List items
+      parameters:
+        - { name: X-Tenant, in: header, required: true, schema: { type: string } }
+        - { name: session, in: cookie, required: true, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object, properties: { id: { type: string } } } } } } } }
+`);
+
+describe("generated MCP server: required headers and cookies", () => {
+  it("puts them in the example, and the example as written reaches the API with both", async () => {
+    const kit = await writeKit(tenanted);
+    const tool = kit.module.createState(kit.module.resolveConfig([], {})).surface.tools.find((entry) => /Example: /.test(entry.description ?? ""));
+    const example = JSON.parse(/Example: (\{.*\})/.exec(tool?.description ?? "")?.[1] ?? "{}") as Record<string, unknown>;
+    expect(Object.keys(example).sort()).toEqual(["X-Tenant", "session"]);
+
+    const seen: Array<{ tenant?: string | string[]; cookie?: string }> = [];
+    const upstream = await startUpstream((request, response) => {
+      seen.push({ tenant: request.headers["x-tenant"], cookie: request.headers.cookie });
+      return json(response, 200, [{ id: "i1" }]);
+    });
+    try {
+      const result = await callInProcess(kit, [], { TENANT_BASE_URL: upstream.url }, tool?.name ?? "", example);
+      expect(result.isError).toBeUndefined();
+      expect(seen).toEqual([{ tenant: String(example["X-Tenant"]), cookie: `session=${String(example.session)}` }]);
+    } finally {
+      await upstream.close();
+    }
+  }, 120_000);
+});
+
 describe("generated MCP server: errors an agent can act on", () => {
   it("turns a 404 into the identifier that missed and the tool that lists valid ones", async () => {
     const client = await connectStdio(process.execPath, [harborKit.bin], { env: harborEnv });
