@@ -7845,7 +7845,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
-    "Copy `ci/lockstep.yml` into `.github/workflows/`. On every pull request it installs the pinned Lockstep, runs `lockstep verify` (fails when a file here is stale against the spec or was edited by hand), and runs `lockstep check`. Nightly it runs `lockstep trust` against the live API.",
+    "Copy `ci/lockstep.yml` into `.github/workflows/` when this kit is its own repository. On every pull request it installs the pinned Lockstep, runs `lockstep verify` (fails when a file here is stale against the spec or was edited by hand), and runs `lockstep check`. Nightly it runs `lockstep trust` against the live API. When this kit lives inside the API repository, use Lockstep's `examples/github/lockstep.yml` at the repository root instead: verify run inside this folder compares the kit with its own `openapi.yaml` copy, not with the API's spec.",
     "",
     "## Limits",
     "",

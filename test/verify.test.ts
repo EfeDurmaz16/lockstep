@@ -330,6 +330,22 @@ describe("lockstep verify command", () => {
     expect(run(repo, ["--json"]).status).toBe(0);
   }, 60_000);
 
+  it("says when a run inside the kit folder compared the kit with its own spec copy (review: gate scope)", () => {
+    const repo = tempDir();
+    mkdirSync(join(repo, "spec"));
+    writeFileSync(join(repo, "spec/openapi.yaml"), HARBOR_TEXT);
+    writeFileSync(join(repo, "lockstep.yaml"), "api:\n  spec: ./spec/openapi.yaml\ngenerate:\n  out: ./sdk\n");
+    const generate = spawnSync(process.execPath, [CLI, "generate"], { cwd: repo, encoding: "utf8", env: { ...process.env, INIT_CWD: repo } });
+    expect(generate.status, generate.stderr).toBe(0);
+    writeFileSync(join(repo, "spec/openapi.yaml"), e3(HARBOR_TEXT));
+    expect(run(repo, []).status).toBe(1);
+    // Inside the kit the copy still matches, so the run passes, and says what it did not cover.
+    const inside = run(join(repo, "sdk"), []);
+    expect(inside.status, inside.stdout + inside.stderr).toBe(0);
+    expect(inside.stdout).toContain("note: ../lockstep.yaml generates this kit from ../spec/openapi.yaml");
+    expect(inside.stdout).toContain("Run lockstep verify in .. to gate the real spec.");
+  }, 60_000);
+
   it("repeats the user's spec and --out in the fix command", () => {
     const repo = tempDir();
     mkdirSync(join(repo, "api"));

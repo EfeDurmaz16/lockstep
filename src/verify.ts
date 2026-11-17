@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { generateSurfaces, type GenerateOptions, type McpMode } from "./generate.js";
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import type { ApiIR } from "./ir.js";
 import { LOCKFILE_NAME, parseLockfile, type Lockfile } from "./lockfile.js";
 import { parseOpenApi } from "./parse.js";
-import type { ProjectConfig } from "./project.js";
+import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { parseArtifactManifest, type ArtifactManifest } from "./release-artifacts.js";
 import { readRegularFileWithin } from "./safe-write.js";
 import {
@@ -97,6 +97,8 @@ export interface VerifyReport {
   drift: DriftRow[];
   /** Shell commands that bring the kit back in sync, in order. */
   fix: string[];
+  /** Things a passing run does not cover, such as a parent project that generates this kit. */
+  notes?: string[];
 }
 
 export interface VerifyOptions {
@@ -169,6 +171,30 @@ function parseSource(path: string, text: string, options: VerifyOptions): ApiIR 
   return isGraphqlSource(path)
     ? parseGraphql(path, text, options.graphqlName ? { name: options.graphqlName } : undefined)
     : parseOpenApi(path, text, options.project?.overlay, options.project?.webhookSignature);
+}
+
+/** A lockstep.yaml above the kit whose generate.out is this kit. Then the
+ * kit's own openapi.yaml is a copy, and the parent's spec is the real input. */
+export function findParentProject(out: string): ProjectConfig | undefined {
+  const kit = real(out);
+  let dir = dirname(kit);
+  for (let depth = 0; depth < 8; depth += 1) {
+    for (const name of ["lockstep.yaml", "lockstep.yml", "lockstep.json"]) {
+      const path = join(dir, name);
+      if (!existsSync(path)) continue;
+      try {
+        const project = loadProjectFile(path);
+        if (real(project.generateOut) === kit) return project;
+      } catch {
+        // an unreadable parent project file is not this check's business
+      }
+    }
+    if (existsSync(join(dir, ".git"))) break;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return undefined;
 }
 
 function readRecord(out: string): { manifest?: ArtifactManifest; state: VerifyReport["record"] } {
@@ -348,6 +374,16 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
         ? { status: "stale", detail: `regeneration rewrites ${LOCKFILE_NAME} (${lockRow.state}, ${describeCause(lockRow.cause)})` }
         : { status: "consistent", detail: lockText ? `${LOCKFILE_NAME} matches regeneration` : "" };
 
+  const notes: string[] = [];
+  if (projectInKit) {
+    const parent = findParentProject(out);
+    if (parent?.spec && real(resolve(parent.spec)) !== real(specPath)) {
+      notes.push(
+        `${display(cwd, parent.path)} generates this kit from ${display(cwd, parent.spec)}; this run compared the kit with its own copy, ${display(cwd, specPath)}. ` +
+        `Run lockstep verify in ${display(cwd, dirname(parent.path))} to gate the real spec.`,
+      );
+    }
+  }
   const expectedCount = Object.keys(expected).filter((path) => !skipped.has(path)).length;
   const kitDisplay = display(cwd, out);
   const fix = fixCommands(drift, kitDisplay, lockfile.status, options.generateCommand ?? "lockstep generate");
@@ -370,6 +406,7 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
     files: { expected: expectedCount, inSync, drifted: drift.length },
     drift,
     fix: ok ? [] : fix.length ? fix : [options.generateCommand ?? "lockstep generate"],
+    ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -403,8 +440,10 @@ export function formatVerify(report: VerifyReport): string {
   const lines: string[] = [];
   if (report.ok) {
     lines.push(`verify: kit ${report.kit} matches ${report.spec} (${report.files.inSync} files, ${LOCKFILE_NAME} ${report.lockfile.status})`);
+    for (const note of report.notes ?? []) lines.push(`note: ${note}`);
     return `${lines.join("\n")}\n`;
   }
+  for (const note of report.notes ?? []) lines.push(`note: ${note}`);
   const headline = report.drift.length
     ? `${report.files.drifted} of ${report.files.expected} files drifted`
     : "the kit cannot be verified";
@@ -474,6 +513,7 @@ export function formatVerifyMarkdown(report: VerifyReport): string {
   const lines: string[] = [];
   if (report.ok) {
     lines.push(`### Lockstep verify: in sync`, "", `Kit \`${report.kit}\` matches \`${report.spec}\` byte for byte (${report.files.inSync} files, \`${LOCKFILE_NAME}\` ${report.lockfile.status}).`, "");
+    for (const note of report.notes ?? []) lines.push(`> Note: ${cell(note)}`, "");
     return `${lines.join("\n")}\n`;
   }
   lines.push(`### Lockstep verify: ${report.files.drifted} of ${report.files.expected} files drifted`, "");
