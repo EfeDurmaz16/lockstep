@@ -167,8 +167,9 @@ describe("pagers never break on required args", () => {
   it("(c) pager examples supply required body and query inputs and strict-compile", () => {
     const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
     const examples = [...sdk.matchAll(/@example\n\s*\* (.+(?:paginate|listAll).+)$/gm)].map((match) => match[1] ?? "");
-    expect(examples.some((example) => example.includes("things.paginate({ \"filter\": \"...\" })"))).toBe(true);
-    expect(examples.some((example) => example.includes("connections.paginate({ \"workspace\": \"...\" })"))).toBe(true);
+    expect(examples.some((example) => example.includes("things.paginate({ filter: \"Example filter\" })"))).toBe(true);
+    expect(examples.some((example) => example.includes("connections.paginate({ workspace: \"Example workspace\" })"))).toBe(true);
+    expect(examples.some((example) => example.includes("\"...\""))).toBe(false);
     const name = clientClassName(parseOpenApi("pager.json", SPEC));
     writeFileSync(join(dir, "pager-examples.ts"), `import { ${name} } from "./sdk.js";\nconst client = new ${name}();\nasync function examples(): Promise<void> {\n${examples.map((example) => `  { ${example} }`).join("\n")}\n}\nvoid examples;\n`);
     expect(strictTypeErrors(dir, ["sdk.ts", "pager-examples.ts"])).toEqual([]);
