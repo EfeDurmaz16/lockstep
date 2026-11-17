@@ -555,7 +555,23 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     return keys;
   };
 
-  const emit = (calleeIndex: number, args: [number, number][], endLine: number): void => {
+  /**
+   * A server route registration, not a client call: Rails `post "/x", to: "c#a"`, Sinatra
+   * `get "/x" do`, an inline handler (Go `func(w, r)`, PHP `function () {}`, Java `(req) -> ...`).
+   */
+  const isHandler = (args: [number, number][], after: number): boolean => {
+    if (language === "ruby" && tokens[after]?.kind === "id" && tokens[after]!.text === "do") return true;
+    for (const [from, to] of args.slice(1)) {
+      const head = tokens[from];
+      if (language === "ruby" && head && (head.kind === "id" || head.kind === "sym") && /^(to|as|controller|action|via|on)$/.test(head.text) && tokens[from + 1]?.text === ":") return true;
+      if (language === "ruby" && head?.kind === "sym" && /^(to|as|controller|action|via)$/.test(head.text) && tokens[from + 1]?.text === "=>") return true;
+      if ((language === "go" && head?.text === "func") || (language === "php" && (head?.text === "function" || head?.text === "fn"))) return true;
+      if (language === "java" && tokens.slice(from, to).some((token) => token.kind === "punct" && token.text === "->")) return true;
+    }
+    return false;
+  };
+
+  const emit = (calleeIndex: number, args: [number, number][], endLine: number, after = -1): void => {
     const callee = tokens[calleeIndex]!.text;
     const fn = functionAt(calleeIndex);
     let receiver: string | undefined;
@@ -639,6 +655,7 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       paramsEvidence: evidence,
       paramsOpen: open,
       ...(/form/i.test(callee) ? { encoding: "form" as const } : {}),
+      ...(isHandler(args, after) ? { handlerArg: true } : {}),
     });
   };
 
@@ -652,7 +669,7 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       if (tokens[index - 1]?.kind === "id" && (tokens[index - 1]!.text === "function" || tokens[index - 1]!.text === "func" || tokens[index - 1]!.text === "def")) continue;
       const close = matching(tokens, index + 1);
       if (close === -1 || close === index + 2) continue;
-      emit(index, splitArgs(tokens, index + 2, close), tokens[close]!.line);
+      emit(index, splitArgs(tokens, index + 2, close), tokens[close]!.line, close + 1);
       continue;
     }
     // Ruby calls without parentheses: get "/users", params
@@ -670,7 +687,7 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
         if (depth === 0 && current.kind === "id" && (current.text === "do" || current.text === "if" || current.text === "unless")) break;
         end += 1;
       }
-      emit(index, splitArgs(tokens, index + 1, end), token.line);
+      emit(index, splitArgs(tokens, index + 1, end), token.line, end);
     }
   }
   return { candidates, errors: [] };

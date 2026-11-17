@@ -51,11 +51,45 @@ export function isTransportName(name: string): boolean {
   return identWords(name).some((word) => TRANSPORT_WORDS.has(word));
 }
 
-const TRANSPORT_RECEIVER = /client|http|api|request|conn|session|rest|axios|transport|fetch|agent|resource|service|sdk/i;
+// Receiver names are matched by whole words (identWords), never by substring: `apiCache`,
+// `request_options` and `requestBody` must not read as transports because they contain one.
+const TRANSPORT_RECEIVER_WORDS = new Set([
+  "client", "http", "https", "httpx", "api", "request", "requests", "requester", "conn", "connection", "session",
+  "rest", "axios", "transport", "transporter", "fetch", "fetcher", "agent", "resource", "service", "sdk", "faraday",
+  "guzzle", "okhttp", "curl",
+]);
+/** A receiver whose last word is one of these holds data, whatever the words before it say. */
+const DATA_RECEIVER_WORDS = new Set([
+  "options", "option", "opts", "body", "headers", "header", "cache", "params", "param", "kwargs", "dict", "data", "map",
+  "store", "query", "args", "config", "settings", "env", "attrs", "attributes", "meta", "metadata", "fields", "values",
+  "payload", "context", "ctx", "state", "storage", "props", "info", "result", "response", "json", "hash", "list", "set",
+]);
+/** Words that mark a server-side router, where `get("/health", handler)` registers a route instead of calling one. */
+const SERVER_RECEIVER_WORDS = new Set(["app", "router", "server", "routes", "route", "express", "fastify", "koa", "hono", "mux", "blueprint", "bp", "engine"]);
 
 export function isTransportReceiver(receiver: string | undefined): boolean {
-  return receiver !== undefined && TRANSPORT_RECEIVER.test(receiver);
+  if (receiver === undefined) return false;
+  const words = identWords(receiver);
+  const last = words[words.length - 1];
+  if (last === undefined || DATA_RECEIVER_WORDS.has(last) || isServerReceiver(receiver)) return false;
+  return words.some((word) => TRANSPORT_RECEIVER_WORDS.has(word));
 }
+
+/** True when the receiver's last word says it holds data: requestOptions, apiCache, kwargs. */
+export function isDataReceiver(receiver: string | undefined): boolean {
+  if (receiver === undefined) return false;
+  const words = identWords(receiver);
+  const last = words[words.length - 1];
+  return last !== undefined && DATA_RECEIVER_WORDS.has(last);
+}
+
+/** True when the receiver names a server router: app, router, fastify, this.app. */
+export function isServerReceiver(receiver: string | undefined): boolean {
+  return receiver !== undefined && identWords(receiver).some((word) => SERVER_RECEIVER_WORDS.has(word));
+}
+
+/** A leading hole only stands for the host when its name says so: {baseUrl}, {self.api_base}, {BASE}. */
+const HOST_HOLE = /base|url|uri|host|endpoint|origin|server|domain|root|api|prefix|address/i;
 
 export interface CleanPath {
   path: string;
@@ -81,8 +115,12 @@ export function cleanPath(raw: string): CleanPath | undefined {
     text = url[1] ?? "/";
     kind = "absolute";
   } else if (/^(\{[^}]+\})+\//.test(text)) {
-    // `${this.baseUrl}/notes/${id}`: the leading hole is the host, not a path parameter.
-    text = text.replace(/^(\{[^}]+\})+/, "");
+    // `${this.baseUrl}/notes/${id}`: the leading hole is the host, not a path parameter. Any other
+    // leading hole (`Inbox::path($id) . '/drafts'`, `${cardId}/orders`) is a path prefix this
+    // reader cannot see, so the path is unknown rather than shorter than it really is.
+    const holes = /^(\{[^}]+\})+/.exec(text)![0];
+    if (!HOST_HOLE.test(holes)) return undefined;
+    text = text.slice(holes.length);
     kind = "absolute";
   } else if (text.startsWith("/")) {
     kind = "absolute";

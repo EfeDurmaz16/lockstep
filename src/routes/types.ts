@@ -144,6 +144,12 @@ export interface Candidate {
   paramsEvidence?: ParamEvidence;
   paramsOpen?: boolean;
   encoding?: "form" | "json" | "multipart";
+  /**
+   * True when an argument is a request handler: a function expression (`app.get("/x", (req, res) => ...)`),
+   * or Rails and Sinatra routing (`post "/x", to: "c#a"`, `get "/x" do`). Such a call registers a
+   * server route; it does not call one.
+   */
+  handlerArg?: boolean;
 }
 
 export interface FileExtraction {

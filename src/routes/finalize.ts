@@ -2,6 +2,8 @@ import {
   asVerb,
   cleanPath,
   isBareVerb,
+  isDataReceiver,
+  isServerReceiver,
   isTransportName,
   isTransportReceiver,
   pathParams,
@@ -53,12 +55,21 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
   const pending: { candidate: Candidate; verb?: HttpVerb }[] = [];
   const wrappers = new Set<string>();
   const transports = new Set<string>();
+  // Transports that reached a path with a leading slash or with two or more segments. Only these
+  // vouch for a bare verb on a one-segment relative path, because `request.get("api_key")` and
+  // `session.get("user")` look exactly like `client.get("users")` otherwise.
+  const provenTransports = new Set<string>();
+  const deferred: { candidate: Candidate; site: CallSite }[] = [];
+  // Candidate order, so a deferred site is sorted back to where it was read.
+  const readOrder = new Map<CallSite, number>();
 
-  for (const candidate of candidates) {
+  for (const [index, candidate] of candidates.entries()) {
     const literal = asVerb(candidate.verbLiteral);
     const named = verbFromName(candidate.callee);
     const verb = literal ?? named;
     const cleaned = candidate.rawPath !== undefined ? cleanPath(candidate.rawPath) : undefined;
+    // app.get("/health", handler) and Rails `post "/x", to: "c#a"` register server routes.
+    if (isServerReceiver(candidate.receiver) || (candidate.handlerArg && !isTransportReceiver(candidate.receiver))) continue;
     if (!verb) {
       // A transport-named call with a real path and no readable verb is worth reporting.
       if (cleaned?.kind === "absolute" && isTransportName(candidate.callee) && !candidate.pathFromParam) {
@@ -75,10 +86,13 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
       continue;
     }
     let confidence: Confidence;
+    const bare = isBareVerb(candidate.callee);
+    let needsProof = false;
     if (cleaned.kind === "absolute") {
-      confidence = literal || isBareVerb(candidate.callee) || isTransportName(candidate.callee) ? "high" : "medium";
+      // A bare verb on a data receiver (cache.get("/users"), params.get("/x")) is a lookup.
+      if (bare && !literal && isDataReceiver(candidate.receiver)) continue;
+      confidence = literal || bare || isTransportName(candidate.callee) ? "high" : "medium";
     } else {
-      const bare = isBareVerb(candidate.callee);
       const trusted =
         (!bare && isTransportName(candidate.callee)) ||
         (bare && isTransportReceiver(candidate.receiver)) ||
@@ -88,14 +102,15 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
       const plausible = literal !== undefined && !bare;
       if (!trusted && !plausible) continue;
       confidence = trusted ? "high" : "medium";
+      // A bare verb with a one-segment, slash-less path is the shape of every dictionary lookup.
+      needsProof = bare && !literal && cleaned.path.split("/").filter(Boolean).length < 2;
     }
-    transports.add(transportKey(candidate));
     const payload = candidate.payload ?? [];
     const write = WRITE_VERBS.has(verb);
     const query = unique([...cleaned.query, ...(candidate.query ?? []), ...(write ? [] : payload)]);
     const body = unique([...(candidate.body ?? []), ...(write ? payload : [])]);
     const hasNames = query.length + body.length > 0;
-    callSites.push({
+    const site: CallSite = {
       verb,
       path: cleaned.path,
       shape: routeShape(verb, cleaned.path),
@@ -111,7 +126,20 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
       callee: transportKey(candidate),
       confidence,
       language: candidate.language,
-    });
+    };
+    readOrder.set(site, index);
+    if (needsProof) {
+      deferred.push({ candidate, site });
+      continue;
+    }
+    transports.add(transportKey(candidate));
+    provenTransports.add(transportKey(candidate));
+    callSites.push(site);
+  }
+  for (const { candidate, site } of deferred) {
+    if (!provenTransports.has(transportKey(candidate))) continue;
+    transports.add(transportKey(candidate));
+    callSites.push(site);
   }
 
   const unparsed: UnparsedSite[] = [];
@@ -134,7 +162,7 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     });
   }
 
-  callSites.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  callSites.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || readOrder.get(a)! - readOrder.get(b)!);
   unparsed.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   // A pass-through only counts as a transport wrapper when calls to it produced routes.
   const confirmed = [...wrappers].filter((name) => acceptedCallees.has(name.split(".").pop()!)).sort();

@@ -401,6 +401,7 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
           }
         }
         const first0 = verbLiteral && ts.isStringLiteralLike(first) && first.text === verbLiteral ? args[1] ?? first : first;
+        const handlerArg = args.slice(1).some((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
         candidates.push({
           file,
           line: lineOf(node),
@@ -418,6 +419,7 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
           paramsEvidence: params.evidence,
           paramsOpen: params.open,
           ...(params.encoding ? { encoding: params.encoding } : {}),
+          ...(handlerArg ? { handlerArg: true } : {}),
         });
       }
     }
