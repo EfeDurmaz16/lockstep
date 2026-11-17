@@ -1,0 +1,284 @@
+{
+  "action": "opened",
+  "number": 13,
+  "pull_request": {
+    "id": 279147437,
+    "node_id": "MDExOlB1bGxSZXF1ZXN0Mjc5MTQ3NDM3",
+    "html_url": "https://github.com/acme/api/pull/13",
+    "number": 13,
+    "state": "open",
+    "locked": false,
+    "title": "Require country on shipments",
+    "user": {
+      "login": "acme-dev",
+      "id": 2000,
+      "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+      "gravatar_id": "",
+      "html_url": "https://github.com/acme-dev",
+      "type": "User",
+      "site_admin": false
+    },
+    "body": "Spec change for v2.",
+    "created_at": "2026-11-16T15:00:00Z",
+    "updated_at": "2026-11-17T09:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": null,
+    "assignee": null,
+    "assignees": [
+      {
+        "login": "Codertocat",
+        "id": 21031067,
+        "node_id": "MDQ6VXNlcjIxMDMxMDY3",
+        "gravatar_id": "",
+        "html_url": "https://github.com/Codertocat",
+        "type": "User",
+        "site_admin": false
+      }
+    ],
+    "requested_reviewers": [
+      {
+        "login": "octocat",
+        "id": 5346,
+        "node_id": "MDQ6VXNlcjIxMDMxMDY3",
+        "gravatar_id": "",
+        "html_url": "http://github.com/octocat",
+        "type": "User",
+        "site_admin": false
+      }
+    ],
+    "requested_teams": [],
+    "labels": [],
+    "milestone": null,
+    "head": {
+      "label": "outside-contributor:patch-1",
+      "ref": "patch-1",
+      "sha": "badc0de000000000000000000000000000000013",
+      "user": {
+        "login": "outside-contributor",
+        "id": 3000,
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+        "gravatar_id": "",
+        "html_url": "https://github.com/outside-contributor",
+        "type": "User",
+        "site_admin": false
+      },
+      "repo": {
+        "id": 7001,
+        "name": "api",
+        "full_name": "outside-contributor/api",
+        "private": false,
+        "owner": {
+          "login": "outside-contributor",
+          "id": 3000,
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+          "gravatar_id": "",
+          "html_url": "https://github.com/outside-contributor",
+          "type": "User",
+          "site_admin": false
+        },
+        "html_url": "https://github.com/outside-contributor/api",
+        "description": null,
+        "fork": true,
+        "created_at": "2019-05-15T15:19:25Z",
+        "updated_at": "2019-05-15T15:19:27Z",
+        "pushed_at": "2019-05-15T15:20:32Z",
+        "homepage": null,
+        "size": 0,
+        "stargazers_count": 0,
+        "watchers_count": 0,
+        "language": null,
+        "has_issues": true,
+        "has_projects": true,
+        "has_downloads": true,
+        "has_wiki": true,
+        "has_pages": true,
+        "forks_count": 0,
+        "archived": false,
+        "disabled": false,
+        "open_issues_count": 2,
+        "license": null,
+        "forks": 0,
+        "open_issues": 2,
+        "watchers": 0,
+        "default_branch": "main",
+        "is_template": false,
+        "topics": [],
+        "visibility": "public",
+        "web_commit_signoff_required": false,
+        "custom_properties": {},
+        "node_id": "MDEwOlJlcG9zaXRvcnkx"
+      }
+    },
+    "base": {
+      "label": "acme:main",
+      "ref": "main",
+      "sha": "6113728f27ae82c7b1a177c8d03f9e96e0adf246",
+      "user": {
+        "login": "acme",
+        "id": 1000,
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+        "gravatar_id": "",
+        "html_url": "https://github.com/acme",
+        "type": "Organization",
+        "site_admin": false
+      },
+      "repo": {
+        "id": 5001,
+        "name": "api",
+        "full_name": "acme/api",
+        "private": false,
+        "owner": {
+          "login": "acme",
+          "id": 1000,
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+          "gravatar_id": "",
+          "html_url": "https://github.com/acme",
+          "type": "Organization",
+          "site_admin": false
+        },
+        "html_url": "https://github.com/acme/api",
+        "description": null,
+        "fork": false,
+        "created_at": "2026-01-05T10:00:00Z",
+        "updated_at": "2026-11-17T09:00:00Z",
+        "pushed_at": "2026-11-17T09:00:00Z",
+        "homepage": null,
+        "size": 0,
+        "stargazers_count": 0,
+        "watchers_count": 0,
+        "language": null,
+        "has_issues": true,
+        "has_projects": true,
+        "has_downloads": true,
+        "has_wiki": true,
+        "has_pages": true,
+        "forks_count": 0,
+        "archived": false,
+        "disabled": false,
+        "open_issues_count": 2,
+        "license": null,
+        "forks": 0,
+        "open_issues": 2,
+        "watchers": 0,
+        "default_branch": "main",
+        "is_template": false,
+        "topics": [],
+        "visibility": "public",
+        "web_commit_signoff_required": false,
+        "custom_properties": {},
+        "node_id": "MDEwOlJlcG9zaXRvcnkx"
+      }
+    },
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/Codertocat/Hello-World/pulls/2"
+      },
+      "html": {
+        "href": "https://github.com/Codertocat/Hello-World/pull/2"
+      },
+      "issue": {
+        "href": "https://api.github.com/repos/Codertocat/Hello-World/issues/2"
+      },
+      "comments": {
+        "href": "https://api.github.com/repos/Codertocat/Hello-World/issues/2/comments"
+      },
+      "review_comments": {
+        "href": "https://api.github.com/repos/Codertocat/Hello-World/pulls/2/comments"
+      },
+      "review_comment": {
+        "href": "https://api.github.com/repos/Codertocat/Hello-World/pulls/comments{/number}"
+      },
+      "commits": {
+        "href": "https://api.github.com/repos/Codertocat/Hello-World/pulls/2/commits"
+      },
+      "statuses": {
+        "href": "https://api.github.com/repos/Codertocat/Hello-World/statuses/ec26c3e57ca3a959ca5aad62de7213c562f8c821"
+      }
+    },
+    "author_association": "OWNER",
+    "auto_merge": null,
+    "active_lock_reason": null,
+    "draft": false,
+    "merged": false,
+    "mergeable": null,
+    "rebaseable": null,
+    "mergeable_state": "unknown",
+    "merged_by": null,
+    "comments": 0,
+    "review_comments": 0,
+    "maintainer_can_modify": false,
+    "commits": 1,
+    "additions": 1,
+    "deletions": 1,
+    "changed_files": 1
+  },
+  "repository": {
+    "id": 5001,
+    "name": "api",
+    "full_name": "acme/api",
+    "private": false,
+    "owner": {
+      "login": "acme",
+      "id": 1000,
+      "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+      "gravatar_id": "",
+      "html_url": "https://github.com/acme",
+      "type": "Organization",
+      "site_admin": false
+    },
+    "html_url": "https://github.com/acme/api",
+    "description": null,
+    "fork": false,
+    "created_at": "2026-01-05T10:00:00Z",
+    "updated_at": "2026-11-17T09:00:00Z",
+    "pushed_at": "2026-11-17T09:00:00Z",
+    "homepage": null,
+    "size": 0,
+    "stargazers_count": 0,
+    "watchers_count": 0,
+    "language": null,
+    "has_issues": true,
+    "has_projects": true,
+    "has_downloads": true,
+    "has_wiki": true,
+    "has_pages": true,
+    "forks_count": 0,
+    "archived": false,
+    "disabled": false,
+    "open_issues_count": 2,
+    "license": null,
+    "forks": 0,
+    "open_issues": 2,
+    "watchers": 0,
+    "default_branch": "main",
+    "is_template": false,
+    "topics": [],
+    "visibility": "public",
+    "web_commit_signoff_required": false,
+    "custom_properties": {},
+    "node_id": "MDEwOlJlcG9zaXRvcnkx"
+  },
+  "organization": {
+    "login": "acme",
+    "id": 1000,
+    "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+    "gravatar_id": "",
+    "html_url": "https://github.com/acme",
+    "type": "Organization",
+    "site_admin": false
+  },
+  "installation": {
+    "id": 4242,
+    "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNDI0Mg=="
+  },
+  "sender": {
+    "login": "outside-contributor",
+    "id": 3000,
+    "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+    "gravatar_id": "",
+    "html_url": "https://github.com/outside-contributor",
+    "type": "User",
+    "site_admin": false
+  }
+}

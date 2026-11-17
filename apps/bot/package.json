@@ -1,0 +1,17 @@
+{
+  "name": "@lockstep/github-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Thin GitHub App that routes webhooks to the customer's own Lockstep workflows and reports one combined check.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "dev": "node dist/dev-server.js",
+    "sample": "node dist/sample.js"
+  }
+}

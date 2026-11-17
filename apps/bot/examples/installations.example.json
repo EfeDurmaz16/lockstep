@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "installations": [
+    {
+      "installationId": 4242,
+      "account": "acme",
+      "spec": { "repo": "acme/api", "branch": "main", "paths": ["openapi.yaml"] },
+      "workflows": { "pullRequest": "lockstep-pr.yml", "fleet": "lockstep-fleet.yml" },
+      "sdks": [
+        { "repo": "acme/sdk-typescript", "workflow": "lockstep.yml" },
+        { "repo": "acme/sdk-python", "workflow": "lockstep.yml", "ref": "main" }
+      ],
+      "docs": [{ "repo": "acme/docs", "workflow": "lockstep-docs.yml" }],
+      "forkPullRequests": "deny",
+      "schedule": true
+    }
+  ]
+}

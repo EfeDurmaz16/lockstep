@@ -1,0 +1,102 @@
+# Example workflow for an SDK repository that Lockstep generated. Copy it to
+# .github/workflows/lockstep.yml in the SDK repo and name that file in the
+# App's installation config (sdks[].workflow).
+#
+# The Lockstep App starts this workflow with workflow_dispatch after a spec
+# push. It runs here, on your runners, with your secrets. The App never sees
+# your code. It only reads whether this run passed.
+#
+# The input is data. Anyone with write access to this repository can also
+# start this workflow by hand with any input, so every field is checked
+# before use and nothing is spliced into a script with ${{ }}.
+name: lockstep
+run-name: lockstep ${{ fromJSON(inputs.lockstep_event).trigger }} ${{ fromJSON(inputs.lockstep_event).dispatch_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      lockstep_event:
+        description: Lockstep App event (JSON, schema v1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lockstep-${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Read the event
+        id: event
+        env:
+          LOCKSTEP_EVENT: ${{ inputs.lockstep_event }}
+        run: |
+          set -euo pipefail
+          spec_repo=$(jq -r '.spec.repo' <<<"$LOCKSTEP_EVENT")
+          spec_sha=$(jq -r '.spec.sha' <<<"$LOCKSTEP_EVENT")
+          spec_path=$(jq -r '.spec.paths[0] // "openapi.yaml"' <<<"$LOCKSTEP_EVENT")
+          [[ "$(jq -r '.v' <<<"$LOCKSTEP_EVENT")" == "1" ]] || { echo "unknown event version"; exit 1; }
+          [[ "$spec_repo" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || { echo "bad spec repo"; exit 1; }
+          [[ "$spec_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "bad spec sha"; exit 1; }
+          [[ "$spec_path" =~ ^[A-Za-z0-9._/-]+$ && "$spec_path" != *..* ]] || { echo "bad spec path"; exit 1; }
+          {
+            echo "spec_repo=$spec_repo"
+            echo "spec_sha=$spec_sha"
+            echo "spec_path=$spec_path"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A private spec repo needs a read-only token you create (a fine-grained
+      # token or your own App with contents: read on the spec repo only).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.event.outputs.spec_repo }}
+          ref: ${{ steps.event.outputs.spec_sha }}
+          path: .lockstep-spec
+          token: ${{ secrets.LOCKSTEP_SPEC_READ_TOKEN || github.token }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+
+      # Lockstep is not on npm yet. Point the LOCKSTEP_PACKAGE repository
+      # variable at the release tarball you were given.
+      - name: Install Lockstep
+        env:
+          LOCKSTEP_PACKAGE: ${{ vars.LOCKSTEP_PACKAGE }}
+        run: npm install --global --ignore-scripts "$LOCKSTEP_PACKAGE"
+
+      # Regenerate from the new spec. Any difference means this SDK no longer
+      # matches the spec that was just pushed: a changed file, and also a file
+      # generate wrote that is not committed (a new resource, model, or doc
+      # page), which `git diff` alone would not see. Files you never commit on
+      # purpose belong in .gitignore. The spec checkout is moved outside this
+      # checkout whole (so a split spec's relative $refs still resolve) and
+      # the spec is passed by path, so it is never counted as a change.
+      - name: Is this SDK current with the spec?
+        env:
+          SPEC_PATH: ${{ steps.event.outputs.spec_path }}
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/lockstep-spec"
+          mv .lockstep-spec "$RUNNER_TEMP/lockstep-spec"
+          lockstep generate "$RUNNER_TEMP/lockstep-spec/$SPEC_PATH"
+          changes=$(git status --porcelain --untracked-files=all)
+          if [[ -n "$changes" ]]; then
+            echo "This SDK does not match the spec. Regenerate it and commit every file:"
+            printf '%s\n' "$changes"
+            git add --all --intent-to-add .
+            git diff --stat
+            exit 1
+          fi
+          echo "This SDK matches the spec."
