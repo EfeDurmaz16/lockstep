@@ -24,6 +24,9 @@ Provider loop
 No spec yet
   routes <path|npm:pkg|pypi:pkg|github:org/repo>   every HTTP call site in an SDK's source
   fleet <sdk>... [--docs url|dir] [--spec file]    SDK by SDK by docs drift matrix
+  recover [--sdk src] [--har f] [--postman f] [--docs d]  draft OpenAPI with provenance
+  import har|postman <file> [--out openapi.json]   OpenAPI 3.1 from traffic or a collection
+  record --target <api-url> [--out traffic.har] [-- test command]   record your tests to HAR
 
 Integrator
   trust [spec] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
@@ -309,6 +312,45 @@ registries (read only), and ranked drift findings with file:line evidence.
 No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
 See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
+  recover: `lockstep recover [--sdk <path|npm:pkg|pypi:pkg|github:org/repo>]... [--har traffic.har]... [--postman collection.json]... [--docs url|dir|file]... [--out dir] [--title text] [--base-url url] [--redact name]... [--force] [--json]
+
+Draft an OpenAPI 3.1 document for an API that has none. SDK call sites give
+routes, parameter and body names; HAR traffic and Postman saved responses give
+types, inferred from observed JSON (optional and nullable fields, enums only
+with enough samples, formats); docs pages give routes that no SDK calls.
+Every operation, parameter, body, response and property carries
+x-lockstep-source: which evidence, how many samples, what confidence.
+Writes openapi.json, review.md (conflicts between sources and guesses, most
+important first) and recover.json to --out, default lockstep-recover. A route
+that traffic contradicts (a typo the API never answered) is left out and
+reported. Refuses to overwrite a spec it did not write unless --force.
+Exit 0 draft written, 2 nothing could be recovered.
+See docs/recover.md.
+`,
+  import: `lockstep import har <file.har> [--out openapi.json] [--title text] [--base-url url] [--force]
+lockstep import postman <collection.json> [--out openapi.json] [--title text] [--base-url url] [--force]
+
+OpenAPI 3.1 from one HAR 1.2 recording or one Postman v2.1 collection, with
+x-lockstep-source on every element. Browser noise (scripts, styles, images)
+is skipped and credentials are redacted on read. Prints the document when
+--out is omitted. For a review report, or to combine sources, use recover.
+See docs/recover.md.
+`,
+  record: `lockstep record --target <api-url> [--out traffic.har] [--port N] [--env NAME] [--redact name]... [--max-body bytes] [-- <test command>]
+
+A local reverse proxy that forwards to --target and writes every exchange to
+a HAR file while your own tests run. With a command after --, runs it with
+NAME (and LOCKSTEP_RECORD_URL) set to the proxy URL and stops when it exits;
+without one, records until Ctrl-C. Authorization keeps only its scheme word,
+cookies and API key headers keep only their names, and secret-named query,
+form, XML and JSON fields are replaced with [REDACTED] before anything is
+stored, whatever content type the body claims. Exchanges go to
+<out>.journal.ndjson as they happen; the HAR is written once on exit, and
+recover --har reads a journal a killed run left behind. Bodies over
+--max-body (default 65536 bytes) are forwarded but not stored.
+Exit: the test command's result, or 2 when nothing was recorded.
+Next: lockstep recover --har traffic.har. See docs/recover.md.
+`,
   run: `lockstep run <openapi-or-url>
 
 Fetch or read a spec and write the kit folder to lockstep-out.
@@ -451,6 +493,16 @@ content-addressed runs are credential-free, read-only, and measurement-only.
 No result can promote a generator change. Lab command.
 `,
 };
+
+/**
+ * True when lockstep's own arguments ask for help. Everything after "--" belongs to
+ * the command `lockstep record` runs, so `record -- node test.js --help` runs the test.
+ */
+export function wantsHelp(argv: readonly string[]): boolean {
+  const split = argv.indexOf("--");
+  const own = split === -1 ? argv : argv.slice(0, split);
+  return own.includes("--help") || own.includes("-h");
+}
 
 export function formatHelp(topic?: string, all = false): string {
   if (topic && topic !== "--all") {

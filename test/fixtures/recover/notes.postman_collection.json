@@ -1,0 +1,202 @@
+{
+  "info": {
+    "_postman_id": "6d3f2b1e-8a4c-4f0e-9b7d-1c2e3f4a5b6c",
+    "name": "Notes API",
+    "description": "Notes API collection, exported from Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "31415926"
+  },
+  "item": [
+    {
+      "name": "Notes",
+      "description": "Create, read and delete notes.",
+      "item": [
+        {
+          "name": "List notes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/notes?limit=20&tag=work&cursor=",
+              "host": ["{{baseUrl}}"],
+              "path": ["notes"],
+              "query": [
+                { "key": "limit", "value": "20" },
+                { "key": "tag", "value": "work", "description": "Repeat to filter by several tags" },
+                { "key": "cursor", "value": "", "disabled": true }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "Two notes",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "{{baseUrl}}/notes?limit=2", "host": ["{{baseUrl}}"], "path": ["notes"], "query": [{ "key": "limit", "value": "2" }] }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "[\n  {\"id\": \"0b8f3a52-6d2e-4f6b-9c1a-2f5e7d8a9b01\", \"title\": \"Note 1\", \"status\": \"draft\", \"pinned\": false},\n  {\"id\": \"1c9e4b63-7e3f-4a7c-8d2b-3a6f8e9b0c12\", \"title\": \"Note 2\", \"status\": \"published\", \"pinned\": true}\n]"
+            }
+          ]
+        },
+        {
+          "name": "Get a note",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notes/:noteId",
+              "host": ["{{baseUrl}}"],
+              "path": ["notes", ":noteId"],
+              "variable": [{ "key": "noteId", "value": "0b8f3a52-6d2e-4f6b-9c1a-2f5e7d8a9b01", "description": "Note id" }]
+            },
+            "description": "Fetch one note by id."
+          },
+          "response": [
+            {
+              "name": "Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "{{baseUrl}}/notes/:noteId", "host": ["{{baseUrl}}"], "path": ["notes", ":noteId"], "variable": [{ "key": "noteId", "value": "0b8f3a52-6d2e-4f6b-9c1a-2f5e7d8a9b01" }] }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "cookie": [],
+              "body": "{\"id\": \"0b8f3a52-6d2e-4f6b-9c1a-2f5e7d8a9b01\", \"title\": \"Note 1\", \"status\": \"draft\", \"pinned\": false}"
+            },
+            {
+              "name": "Missing",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "{{baseUrl}}/notes/:noteId", "host": ["{{baseUrl}}"], "path": ["notes", ":noteId"], "variable": [{ "key": "noteId", "value": "ffffffff-ffff-4fff-8fff-ffffffffffff" }] }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "cookie": [],
+              "body": "{\"error\": \"not_found\"}"
+            }
+          ]
+        },
+        {
+          "name": "Create a note",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{noteTitle}}\",\n  \"pinned\": {{pinned}},\n  \"tags\": [\"work\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/notes", "host": ["{{baseUrl}}"], "path": ["notes"] }
+          },
+          "response": [
+            {
+              "name": "Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\"id\": \"2daf5c74-8f40-4b8d-9e3c-4b7a9f0c1d23\", \"title\": \"Groceries\", \"status\": \"draft\", \"pinned\": true}"
+            }
+          ]
+        },
+        {
+          "name": "Delete a note",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/notes/{{noteId}}", "host": ["{{baseUrl}}"], "path": ["notes", "{{noteId}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload attachment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "/Users/someone/receipt.pdf" },
+                { "key": "caption", "value": "receipt", "type": "text" },
+                { "key": "draft", "value": "true", "type": "text", "disabled": true }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/notes/:noteId/attachments", "host": ["{{baseUrl}}"], "path": ["notes", ":noteId", "attachments"], "variable": [{ "key": "noteId", "value": "" }] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "auth": { "type": "noauth" },
+      "item": [
+        {
+          "name": "Log in",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "username", "value": "ada@notes.test", "type": "text" },
+                { "key": "password", "value": "{{password}}", "type": "text" }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] }
+          },
+          "response": [
+            {
+              "name": "Token",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\"access_token\": \"{{token}}\", \"token_type\": \"bearer\", \"expires_in\": 3600}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Search",
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            { "key": "value", "value": "{{searchKey}}", "type": "string" },
+            { "key": "key", "value": "X-Search-Key", "type": "string" },
+            { "key": "in", "value": "header", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/search?q=milk", "host": ["{{baseUrl}}"], "path": ["search"], "query": [{ "key": "q", "value": "milk" }] }
+      },
+      "response": []
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://api.notes.test/v1", "type": "string" },
+    { "key": "token", "value": "postman_fixture_secret_9a8b7c", "type": "string" },
+    { "key": "password", "value": "correct-horse-battery", "type": "string" },
+    { "key": "searchKey", "value": "search_fixture_key_5d6e", "type": "string" },
+    { "key": "noteTitle", "value": "Groceries" },
+    { "key": "pinned", "value": "true" }
+  ]
+}
