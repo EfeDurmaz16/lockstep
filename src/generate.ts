@@ -5,6 +5,7 @@ import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
+import { fidelityReadme } from "./fidelity.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
@@ -7651,6 +7652,8 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
           ...api.omitted.map((row) => `- ${omissionLine(row)}`),
         ]
       : []),
+    // After the omitted list a blank line starts a new list, so the rows do not run together.
+    ...((reduced) => (reduced.length && api.omitted?.length ? ["", ...reduced] : reduced))(fidelityReadme(api)),
     "",
     `The npm name is \`${packageName}\`. The pip name is \`${names.pythonDistribution}\`. The Python import is \`${pythonImport}\`.`,
     "",

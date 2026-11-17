@@ -30,6 +30,7 @@ import { formatSdkQualityReport, runSdkQualityGate } from "./sdk-quality-gate.js
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
 import { parse as parseYaml } from "yaml";
 import { fetchRemoteRefs } from "./remote-refs.js";
+import { fidelityLines } from "./fidelity.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
 import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
@@ -352,6 +353,7 @@ async function generate(argv: string[]): Promise<void> {
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
+  for (const line of fidelityLines(ir)) process.stdout.write(`${line}\n`);
   reportKitCompile(out);
 }
 
@@ -760,7 +762,7 @@ async function main(): Promise<void> {
     }
     const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}), ...(report.reducedFidelity ? { reducedFidelity: report.reducedFidelity } : {}) }, null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }
