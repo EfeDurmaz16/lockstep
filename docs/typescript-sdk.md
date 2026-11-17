@@ -70,7 +70,9 @@ publish:
 | The spec says | The method returns |
 | --- | --- |
 | JSON with a schema | `APIPromise<Model>` |
-| a paginated list | `PagePromise<Page, Item>`: await it for the first page, or `for await` it for every row |
+| a paginated list | `PagePromise<Page, Item>`: await it for the first page, `for await` it for every row, or `.pages()` for one page at a time |
+| a 204, or a success with no `content` | `APIPromise<void>` |
+| `application/json` with an empty schema | `APIPromise<unknown>`. The spec promises JSON and says nothing about its shape |
 | `audio/*`, `image/*`, `application/octet-stream` and other non-text media | `APIPromise<Response>`, bytes untouched |
 | `text/*` | `APIPromise<string>` |
 | `text/event-stream` | `APIPromise<Array<Event>>`, plus `stream()` returning `SSEStream<Event>` and `iterate()` |
@@ -78,6 +80,19 @@ publish:
 Every `APIPromise` has `withResponse()` (data, raw `Response`, request id) and `asResponse()`.
 
 A list call sends nothing until it is awaited or iterated, and iterating never fetches a page twice.
+
+```ts
+for await (const page of client.orders.list({ status: "paid" }).pages()) {
+  console.log(page.items.length, page.data.next_cursor); // rows of this page, and the body as sent
+  if (enough) break;                                     // the next page is never requested
+}
+```
+
+Each page is a `ListPage<Page, Item>`: `data` is the response body and `items` are its rows. The resource also carries the walker as a method (`client.orders.pages()`), next to `paginate()` and `listAll()`. To resume later, keep the cursor from `page.data` and pass it back as the list's cursor parameter.
+
+## Credentials
+
+The credential is client configuration, never an argument of a call. When a spec declares its API key as a header parameter on every operation (ElevenLabs writes `xi-api-key` 374 times and declares no security scheme), the parser reads that as the API's auth scheme and takes the header out of the operation's inputs. Every surface then sends the key from its config. A header parameter that is not the operation's credential stays a typed argument.
 
 ## Errors
 
@@ -99,8 +114,7 @@ A path parameter equal to `.` or `..` is refused before anything is sent, so an 
 
 ## Limits
 
-- Per-call header bags still list auth headers when the spec declares them as header parameters. Removing them changes the positional contract shared with the CLI and the MCP module.
-- Page objects (`hasNextPage()`, `getNextPage()`) are not emitted. `PagePromise` gives the first page or every row.
+- A page object has `data` and `items`. It has no `hasNextPage()` or `getNextPage()`: the walker decides whether another page exists only after the loop asks for it.
 - An operation that answers either JSON or an event stream depending on a `stream` flag is still emitted as a stream operation only.
 - Logging, lifecycle hooks and OpenTelemetry are not emitted.
 - Response enums are closed unions.

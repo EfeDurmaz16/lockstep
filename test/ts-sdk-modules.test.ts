@@ -212,6 +212,22 @@ describe("one resource over the core, on the wire", () => {
     expect(seen.map((request) => request.url)).toEqual(["/v1/items?limit=2", "/v1/items?limit=2&cursor=p2"]);
   });
 
+  it("pages() yields one page object per request and stops paying when the loop breaks", async () => {
+    handler = (request, response) => {
+      const cursor = new URL(request.url ?? "", baseUrl).searchParams.get("cursor");
+      json(response, 200, cursor === "p2" ? { data: [{ id: "c" }], next_cursor: "p3" } : { data: [{ id: "a" }, { id: "b" }], next_cursor: "p2" });
+    };
+    const resource = await items();
+    const pages: Array<{ cursor: unknown; ids: string[] }> = [];
+    for await (const page of resource.list().pages()) {
+      pages.push({ cursor: page.data.next_cursor, ids: page.items.map((row: { id: string }) => row.id) });
+      if (pages.length === 2) break;
+    }
+    expect(pages).toEqual([{ cursor: "p2", ids: ["a", "b"] }, { cursor: "p3", ids: ["c"] }]);
+    // The server offered a third page. Breaking out of the loop must not fetch it.
+    expect(seen.map((request) => request.url)).toEqual(["/v1/items", "/v1/items?cursor=p2"]);
+  });
+
   it("awaiting a list call sends one request and returns the first page", async () => {
     handler = (_request, response) => json(response, 200, { data: [{ id: "a" }], next_cursor: "p2" });
     const page = await (await items()).list();
@@ -339,5 +355,77 @@ describe("pager over a required cursor parameter", () => {
     } finally {
       rmSync(out, { recursive: true, force: true });
     }
+  });
+});
+
+describe("what the spec does not make the caller pass or read", () => {
+  // The ElevenLabs shape: no security scheme, the key declared as a header parameter on every operation.
+  const keyed = (extra: Record<string, unknown> = {}): string => JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Voice API", version: "1.0.0" },
+    servers: [{ url: "https://api.voice.test" }],
+    paths: {
+      "/v1/voices/{id}": {
+        delete: {
+          operationId: "deleteVoice",
+          tags: ["voices"],
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+            { name: "xi-api-key", in: "header", schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "deleted" } },
+        },
+        get: {
+          operationId: "getVoice",
+          tags: ["voices"],
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+            { name: "xi-api-key", in: "header", schema: { type: "string" } },
+            { name: "safety-identifier", in: "header", schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: {} } } } },
+        },
+        ...extra,
+      },
+    },
+  });
+  const voices = (generateSurfaces(parseOpenApi("voice.json", keyed())).files["sdk/resources/voices.ts"] ?? "");
+
+  it("keeps the API-key header out of every method signature and keeps a real header parameter", () => {
+    expect(voices).not.toContain("xi-api-key");
+    expect(voices).toMatch(/^  get\(id: string, headers\?: \{ "safety-identifier"\?: [^}]+\}, opts\?: RequestOptions\)/m);
+    expect(voices).toMatch(/^  delete_?\(id: string, opts\?: RequestOptions\)/m);
+  });
+
+  it("still sends the key from client config for those operations", () => {
+    const ir = parseOpenApi("voice.json", keyed());
+    const scheme = Object.values(ir.authSchemes ?? {})[0];
+    expect(scheme).toMatchObject({ kind: "apiKey", in: "header", name: "xi-api-key" });
+    for (const op of ir.resources.flatMap((resource) => resource.operations)) {
+      expect(op.headerParams.map((param) => param.name)).not.toContain("xi-api-key");
+      expect(op.authRequirements?.[0]?.schemes.map((row) => ir.authSchemes?.[row.name]?.name)).toEqual(["xi-api-key"]);
+    }
+  });
+
+  it("keeps a header parameter that only shares the key's name on an operation that is not secured by it", () => {
+    const spec = JSON.parse(keyed()) as { paths: Record<string, Record<string, { security?: unknown[] }>>; components?: unknown; security?: unknown };
+    spec.components = { securitySchemes: { key: { type: "apiKey", in: "header", name: "xi-api-key" } } };
+    spec.security = [{ key: [] }];
+    spec.paths["/v1/voices/{id}"]!.get!.security = [];
+    const ir = parseOpenApi("voice.json", JSON.stringify(spec));
+    const byId = new Map(ir.resources.flatMap((resource) => resource.operations).map((op) => [op.id, op]));
+    expect(byId.get("getVoice")?.headerParams.map((param) => param.name)).toContain("xi-api-key");
+    expect(byId.get("deleteVoice")?.headerParams.map((param) => param.name)).not.toContain("xi-api-key");
+  });
+
+  it("types a success with no content as void, and an untyped JSON body as unknown", () => {
+    expect(voices).toMatch(/^  delete_?\(id: string, opts\?: RequestOptions\): APIPromise<void>/m);
+    expect(voices).toMatch(/^  get\(.*\): APIPromise<unknown>/m);
+  });
+
+  it("types a 204 as void", () => {
+    const spec = keyed({ put: { operationId: "touchVoice", tags: ["voices"], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "204": { description: "done" } } } });
+    const text = generateSurfaces(parseOpenApi("voice.json", spec)).files["sdk/resources/voices.ts"] ?? "";
+    expect(text).toMatch(/\(id: string, opts\?: RequestOptions\): APIPromise<void> \{\n[^\n]*\n[^\n]*method: "PUT"/);
   });
 });

@@ -50,7 +50,7 @@ const GENERATED_ERROR_TYPES = [
 const GENERATED_TS_RUNTIME_TYPES = [
   "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
   "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
-  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream",
+  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream", "PagePromise", "ListPage",
   "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
 ];
 const GENERATED_PY_RUNTIME_TYPES = [
@@ -1554,7 +1554,38 @@ function tsContractReturn(op: Operation, typeAliases: Map<string, string>, named
   // arrayBuffer(), blob() or the body stream.
   if (kind === "binary") return "Response";
   if (kind === "text") return "string";
+  // The spec promises no body (a 204, or a success entry with no content): the call resolves to nothing.
+  if (tsReturnsNothing(op)) return "void";
   return named ?? tsType(op.success, typeAliases);
+}
+
+/**
+ * Split a row pager into a page walker and a row pager over it. The walker is the
+ * generator tsListAll wrote with one change: where it yielded each row it yields the
+ * page. The row pager then reads rows off the walker, so both see the same requests.
+ */
+function tsPagesWalker(text: string, primary: string, pages: string, pageType: string, item: string): string {
+  const head = new RegExp(`^  async \\*${primary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\((.*)\\): AsyncGenerator<.*> \\{$`, "m").exec(text);
+  if (!head) return text;
+  const bodyStart = head.index + head[0].length;
+  const bodyEnd = text.indexOf("\n  }\n", bodyStart);
+  const body = text.slice(bodyStart, bodyEnd);
+  const rowLoop = "for (const row of rows) yield row;";
+  if (bodyEnd < 0 || !body.includes(rowLoop)) return text;
+  const params = head[1] ?? "";
+  // Parameter names in declaration order: `query: T = {}, opts?: RequestOptions` gives `query, opts`.
+  const names = [...params.matchAll(/(?:^|, )([A-Za-z_$][\w$]*)\??:/g)].map((match) => match[1]).join(", ");
+  const walker = `  /** The same walk as ${primary}, one page at a time: the response body and the rows read from it. */
+  async *${pages}(${params}): AsyncGenerator<ListPage<${pageType}, ${item}>> {${body.replace(rowLoop, "yield { data: page, items: rows };")}
+  }`;
+  const rowPager = `  async *${primary}(${params}): AsyncGenerator<${item}> {
+    for await (const page of this${/^[A-Za-z_$][\w$]*$/.test(pages) ? `.${pages}` : `[${JSON.stringify(pages)}]`}(${names})) yield* page.items;
+  }`;
+  return `${text.slice(0, head.index)}${rowPager}${text.slice(bodyEnd + "\n  }".length)}\n\n${walker}\n`;
+}
+
+function tsReturnsNothing(op: Operation): boolean {
+  return op.successEmpty === true || op.successStatus === 204 || op.successStatus === 205;
 }
 
 /** The example a caller copies, so an operation with required headers is shown with them. */
@@ -2729,7 +2760,9 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
     const usedPagerNames = new Set<string>();
-    const pagers = new Map<Operation, { primary: string; all: string; args: string; names: string; item: string }>();
+    const pagers = new Map<Operation, { primary: string; all: string; pages: string; args: string; names: string; item: string }>();
+    // The page walker is a new member, so it may not take a name an operation already has.
+    const memberNames = new Set(rows.map((row) => aliasName(aliasesMap, row.resource, row.op)));
     for (const list of lists) {
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const queryType = namedQuery(list.resource, list.op, alias);
@@ -2740,9 +2773,13 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
       const optional = inBody ? (bodyObject?.required.length || queryRequired ? "" : "?") : (queryRequired ? "" : "?");
       const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagerNames);
       const all = single ? PAGER_DEPRECATED.js : uniqueIdent(`${primary}All`, usedPagerNames);
+      let pagesName = single ? "pages" : `${primary}Pages`;
+      while (memberNames.has(pagesName) || usedPagerNames.has(pagesName)) pagesName = `${pagesName}_`;
+      usedPagerNames.add(pagesName);
       pagers.set(list.op, {
         primary,
         all,
+        pages: pagesName,
         args: inBody
           ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${queryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
           : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions",
@@ -2776,7 +2813,7 @@ function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverla
     })`
           : call;
       const body = iterable
-        ? `    return pagedPromise(() => ${expr}, () => this${memberAccess(pager.primary)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}));`
+        ? `    return pagedPromise(() => ${expr}, () => this${memberAccess(pager.primary)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}), () => this${memberAccess(pager.pages)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}));`
         : `    return ${expr};`;
       members.push(`${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api.schemas)}  ${tsProp(alias)}(${contract.params}): ${ret} {
 ${pathParamsLine(contract)}${body}
@@ -2801,7 +2838,7 @@ ${pathParamsLine(contract)}${body}
       // only the iterators, as before, so the collector is cut rather than renamed.
       const collector = single ? -1 : text.lastIndexOf("  /**", text.indexOf(`  async ${pager.all}(`));
       if (collector >= 0) text = text.slice(0, collector);
-      members.push(text.replace(/\s+$/, ""));
+      members.push(tsPagesWalker(text, pager.primary, pager.pages, tsContractReturn(list.op, typeAliases, namedResponse(list.op, alias)), pager.item).replace(/\s+$/, ""));
       helpers.push({ name: rawPrimary, type: `${classId}[${JSON.stringify(pager.primary)}]`, bind: `${handle}${memberAccess(pager.primary)}.bind(${handle})` });
       if (single) helpers.push({ name: rawAll, type: `${classId}[${JSON.stringify(pager.all)}]`, bind: `${handle}${memberAccess(pager.all)}.bind(${handle})` });
     }
@@ -3323,22 +3360,37 @@ export class APIPromise<T> extends Promise<T> {
 
 Object.defineProperty(APIPromise, Symbol.species, { configurable: true, value: Promise });
 
+/** One page of a list call: the response body as the API sent it, and the rows read from it. */
+export interface ListPage<T, Item> {
+  /** The whole response body, so a cursor or a total the API sends is still in reach. */
+  readonly data: T;
+  /** The rows of this page. */
+  readonly items: Item[];
+}
+
 /**
- * A list call. Await it for the first page, or iterate it with for await for every row
- * across pages. Nothing is sent until one of the two happens, and iterating never fetches
- * a page twice.
+ * A list call. Await it for the first page, iterate it with for await for every row
+ * across pages, or walk it one page at a time with pages(). Nothing is sent until one of
+ * those happens, and iterating never fetches a page twice.
  */
 export class PagePromise<T, Item> extends APIPromise<T> {
-  constructor(handlePromise: Promise<APIResponseHandle<T>>, iterate: () => AsyncIterable<Item>) {
+  private readonly iteratePages: () => AsyncIterable<ListPage<T, Item>>;
+  constructor(handlePromise: Promise<APIResponseHandle<T>>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>) {
     super(handlePromise);
+    this.iteratePages = pages;
     // Defined here, and typed by the interface below, so the emitted declaration names the iterator once.
     Object.defineProperty(this, Symbol.asyncIterator, { value: () => iterate()[Symbol.asyncIterator]() });
+  }
+
+  /** Every page, one request each, fetched as the loop asks for it. Break to stop paying for pages. */
+  pages(): AsyncIterable<ListPage<T, Item>> {
+    return this.iteratePages();
   }
 }
 
 export interface PagePromise<T, Item> extends AsyncIterable<Item> {}
 
-function pagedPromise<T, Item>(start: () => APIPromise<T>, iterate: () => AsyncIterable<Item>): PagePromise<T, Item> {
+function pagedPromise<T, Item>(start: () => APIPromise<T>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>): PagePromise<T, Item> {
   let started: Promise<APIResponseHandle<T>> | undefined;
   const run = (): Promise<APIResponseHandle<T>> => (started ??= start()._handle());
   const lazy = {
@@ -3347,7 +3399,7 @@ function pagedPromise<T, Item>(start: () => APIPromise<T>, iterate: () => AsyncI
     finally: (done?: (() => void) | null) => run().finally(done),
     [Symbol.toStringTag]: "Promise",
   };
-  return new PagePromise<T, Item>(lazy as unknown as Promise<APIResponseHandle<T>>, iterate);
+  return new PagePromise<T, Item>(lazy as unknown as Promise<APIResponseHandle<T>>, iterate, pages);
 }
 
 ${TS_MODULE_MARK}core/options.ts

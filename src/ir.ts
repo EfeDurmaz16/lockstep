@@ -135,6 +135,11 @@ export interface Operation {
    * `application/json`. Emitted verbatim in the Accept header. Absent means bare JSON.
    */
   successMediaType?: string;
+  /**
+   * True when the success response declares no content under a status that could carry one
+   * (a 200 with no `content`). Typed clients return nothing for it. A 204 needs no flag.
+   */
+  successEmpty?: boolean;
   destructive: boolean;
   idempotent: boolean;
   summary?: string;

@@ -425,11 +425,11 @@ function successResponseCodes(responses: Record<string, unknown>): string[] {
 function successFromResponses(
   doc: Json,
   responses: unknown,
-): { schema: Schema; status: number; description?: string; mediaType?: string } {
+): { schema: Schema; status: number; description?: string; mediaType?: string; empty?: boolean } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
   const successCodes = successResponseCodes(responses);
   const preferred = successCodes.length > 0 ? successCodes : ["default"];
-  let bodylessFallback: { schema: Schema; status: number; description?: string } | undefined;
+  let bodylessFallback: { schema: Schema; status: number; description?: string; empty?: boolean } | undefined;
   for (const code of preferred) {
     const entry = responses[code];
     if (!isRecord(entry)) continue;
@@ -471,7 +471,9 @@ function successFromResponses(
     if (entry.schema) {
       return { schema: schemaFromOpenApi(doc, entry.schema), status, description };
     }
-    bodylessFallback ??= { schema: { kind: "any" }, status, description };
+    // A success entry with no content at all promises no body. That is different
+    // from `application/json: {}`, which promises JSON of an unstated shape.
+    bodylessFallback ??= { schema: { kind: "any" }, status, description, ...(Object.keys(content).length ? {} : { empty: true }) };
   }
   return bodylessFallback ?? { schema: { kind: "any" }, status: 200 };
 }
@@ -798,6 +800,7 @@ export function parseOpenApi(
     success: Schema;
     successStatus: number;
     successMediaType?: string;
+    successEmpty?: boolean;
     successDescription?: string;
     errorStatuses: number[];
     errorBodies?: Record<string, Schema>;
@@ -840,6 +843,10 @@ export function parseOpenApi(
       const kind = inferKind(method, path);
       const authRequirements = authRequirementsFrom(op.security, authSchemes, `${method.toUpperCase()} ${path}`)
         ?? (declaredGlobalAuth === undefined && operationSecurityDeclared ? [] : globalAuthRequirements);
+      const credentialHeaders = new Set(authRequirements.flatMap((requirement) => requirement.schemes.flatMap((scheme) => {
+        const declared = authSchemes[scheme.name];
+        return declared?.kind === "apiKey" && declared.in === "header" && declared.name ? [declared.name.toLowerCase()] : [];
+      })));
       const pathParams = [];
       const queryParams = [];
       const headerParams = [];
@@ -867,7 +874,9 @@ export function parseOpenApi(
         // Authorization SHALL be ignored; the transport owns those, and a
         // converter-emitted copy would fight it (a multipart op with a declared
         // Content-Type has no boundary to declare).
-        if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase())) headerParams.push(parsed);
+        // A header that is the operation's own API-key scheme is the credential. The
+        // client sends it from its config, so it is not an input of every call.
+        if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase()) && !credentialHeaders.has(name.toLowerCase())) headerParams.push(parsed);
         if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") {
           body = schema;
@@ -929,6 +938,7 @@ export function parseOpenApi(
         success: success.schema,
         successStatus: success.status,
         successMediaType: success.mediaType,
+        successEmpty: success.empty,
         successDescription: success.description,
         errorStatuses: errorStatusesFrom(op.responses),
         errorBodies: errorBodiesFrom(doc, op.responses),
@@ -985,6 +995,7 @@ export function parseOpenApi(
       success: item.success,
       successStatus: item.successStatus,
       successMediaType: item.successMediaType,
+      ...(item.successEmpty ? { successEmpty: true } : {}),
       destructive: item.method === "delete",
       idempotent:
         item.method === "get" || item.method === "put" || item.method === "delete" || item.method === "query",

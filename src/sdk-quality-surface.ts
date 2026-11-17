@@ -569,6 +569,17 @@ function expectedPaginationCoordinates(
   ];
 }
 
+/** The TypeScript page walker next to each row pager: `pages`, or `<pager>Pages` when a resource has several lists. */
+function expectedPageWalkerCoordinates(
+  api: ApiIR,
+  rows: readonly { op: Operation; plan: SurfaceOperationPlan; ref: string }[],
+  row: { op: Operation; plan: SurfaceOperationPlan; ref: string },
+): string[] {
+  const [primary, collector] = expectedPaginationCoordinates(api, rows, row, "typescript");
+  if (!primary) return [];
+  return [collector ? `${primary.slice(0, primary.lastIndexOf("."))}.pages` : `${primary}Pages`];
+}
+
 function isExpectedPageable(
   api: ApiIR,
   op: Operation,
@@ -829,6 +840,7 @@ export function inspectTypeScriptPublicSurface(
     `client.${row.plan.semantic.ts.resource}.${row.plan.semantic.ts.method}`,
     `client.raw.${row.plan.raw.ts}`,
     ...expectedPaginationCoordinates(api, rows, row, "typescript"),
+    ...expectedPageWalkerCoordinates(api, rows, row),
     ...expectedStreamCoordinates(rows, row, "typescript"),
   ]));
   const inspection = typeScriptInspection(declaration, clientClassName(api), coordinates);
@@ -895,7 +907,7 @@ export function inspectTypeScriptPublicSurface(
     operation.raw.coordinate,
     ...operation.capabilities.pagination.coordinates,
     ...operation.capabilities.stream.coordinates,
-  ]));
+  ]).concat(rows.flatMap((row) => expectedPageWalkerCoordinates(api, rows, row))));
   const actualCoordinates = [
     ...[...inspection.completions("client.raw")].map((name) => `client.raw.${name}`),
     ...sortedUnique(rows.map((row) => row.plan.semantic.ts.resource)).flatMap((resource) =>
