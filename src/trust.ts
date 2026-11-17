@@ -15,6 +15,7 @@ import {
 import { redactValue, secretsFrom } from "./redact.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
+import { judgeTrust, type ExitCode } from "./exit-policy.js";
 
 export interface TrustProbe {
   operationId: string;
@@ -410,16 +411,18 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
   );
 }
 
-export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" | "probed">): 0 | 1 {
-  // No probe that received an HTTP status is no live evidence at all, however
-  // many were attempted: an unreachable oracle must not pass.
-  if (!report.probed.some((item) => item.status !== undefined)) return 1;
-  return report.findings.some((item) => item.severity !== "informational") ? 1 : 0;
+/**
+ * 0 when live GETs answered and agreed, 1 on a blocking finding, 2 when there was no
+ * live evidence to judge: no probeable GET, nothing probed, no HTTP response, or no
+ * 2xx response (every probe a 404 or a 401). The rule lives in exit-policy.ts.
+ */
+export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" | "probed">): ExitCode {
+  return judgeTrust(report).exit;
 }
 
 export async function runTrust(
   ir: ApiIR,
-  options: { baseUrl: string; token?: string; limit?: number; registry?: string; waiveOmissions?: string[] },
+  options: { baseUrl: string; token?: string; limit?: number; registry?: string; waiveOmissions?: string[]; now?: () => Date },
 ): Promise<TrustReport> {
   const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
   if (refused.length) {
@@ -445,7 +448,8 @@ export async function runTrust(
       operationId: steps[index]?.operationId ?? row.step,
       method: "GET",
       path: op?.path ?? row.request?.url ?? row.step,
-      status: row.status,
+      // A text 404 page is still a 404: keep the status the harness could not decode.
+      status: row.status ?? row.unreadStatus,
       ...(row.redirected ? { redirected: true } : {}),
       ok: row.ok,
     };
@@ -460,7 +464,7 @@ export async function runTrust(
     name: ir.name,
     version: ir.version,
     baseUrl: options.baseUrl,
-    date: "2026-08-31",
+    date: (options.now?.() ?? new Date()).toISOString().slice(0, 10),
     coverage: {
       probeable: candidates.length,
       probed: steps.length,

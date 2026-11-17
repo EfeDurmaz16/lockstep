@@ -55,7 +55,7 @@ pnpm lockstep diff --observe
 pnpm lockstep init
 ```
 
-`init` uses `openapi.yaml` or `openapi.json` from the project or its parent directory. It writes a stub only when none exists. Fill `api.baseUrl`. Draft official SDK adapters with `lockstep adapt <package>` and review them. If the spec declares authentication, set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
+`init` finds the OpenAPI, Swagger, or SDL file in the project (any name, the usual spec folders, parents up to the git root) and takes `name` and `api.baseUrl` from it. When it finds none it says so and writes a placeholder that `check`, `audit`, and `trust` refuse until `api.spec` names your spec. Fill `api.baseUrl` if the spec has no absolute server URL. Draft official SDK adapters with `lockstep adapt <package>` and review them. If the spec declares authentication, set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
 
 Finished adapters live in `examples/jikan` and `examples/whop`. Both are external validation, not customers.
 

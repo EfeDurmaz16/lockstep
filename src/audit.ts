@@ -236,7 +236,8 @@ export function loadAuditConfig(path: string): AuditConfig {
   return {
     ...raw,
     sourcePath: resolve(path),
-    spec: resolve(root, spec),
+    // A URL api.spec stays a URL so the CLI can refuse it by name instead of a mangled path.
+    spec: /^https?:\/\//i.test(spec) ? spec : resolve(root, spec),
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     headers: raw.api?.headers ?? raw.headers,
     tokenEnv,
@@ -914,7 +915,7 @@ export function formatAuditHeadline(result: Pick<AuditResult, "name" | "findings
   const lead = harnessCouldNotDrive(result)
     ? "harness could not drive this client"
     : `${result.findings.length} findings`;
-  return `${result.name}: ${lead}, ${result.runs.length} scenarios, mode ${result.mode}\n`;
+  return `${result.name}: ${lead}, ${result.runs.length} scenarios, mode ${result.mode ?? "not set"}\n`;
 }
 
 function renderReadme(result: AuditResult): string {

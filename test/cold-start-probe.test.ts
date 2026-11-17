@@ -543,7 +543,8 @@ describe("cold-start probe black box", () => {
     failedGeneration.spec = invalidSpec;
     const failedResult = prepareOwned(failedGeneration);
     expect(failedResult.status).not.toBe(0);
-    expect(failedResult.stderr).toContain("generate_a failed with exit 1");
+    // An unparsable spec is "cannot judge": lockstep exits 2 (docs/cli.md, Exit codes).
+    expect(failedResult.stderr).toContain("generate_a failed with exit 2");
     expect(JSON.parse(readFileSync(join(failedGeneration.bundle, "generation.json"), "utf8"))).toMatchObject({
       mode: "producer_owned",
       installed_dependency_contents: "recorded_not_verified",
@@ -552,7 +553,7 @@ describe("cold-start probe black box", () => {
       inputs_unchanged_after_generation: null,
       steps: [
         { stage: "build_generator", exit_code: 0 },
-        { stage: "generate_a", exit_code: 1 },
+        { stage: "generate_a", exit_code: 2 },
       ],
     });
 

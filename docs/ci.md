@@ -16,7 +16,7 @@ spec change → inspect → generate → check → diff --observe → audit
 
 `audit` compares published clients to live HTTP. It needs `LOCKSTEP_TOKEN` when the API requires auth.
 
-Copy `examples/github/lockstep.yml` into `.github/workflows/lockstep.yml`.
+Copy `examples/github/lockstep.yml` into `.github/workflows/lockstep.yml`. Its audit step runs only when the repository variable `LOCKSTEP_AUDIT` is `1`: audit needs `mode: live`, scenarios, and a client in `lockstep.yaml`, and without them it exits 2 (cannot judge) instead of a green that compared nothing.
 
 `lockstep audit` also writes `ci/lockstep.yml` into the audit folder. That leftover file is the workflow this page means.
 

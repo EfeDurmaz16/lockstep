@@ -36,6 +36,54 @@ pnpm lockstep help --all
 
 Lab commands stay behind `lockstep help --all`.
 
-JSON: `diff --json`. Exit codes: 0 success or predicted-only, 1 failed or inconclusive check, observed break, or audit findings, 2 usage error.
+JSON: `diff --json`.
+
+## Exit codes
+
+One table for every command. A CI step or a bot can tell "drift found" (1) from "fix the setup" (2).
+
+| Exit | Name | Meaning |
+| --- | --- | --- |
+| 0 | ok | The command ran and judged. Nothing disagreed. |
+| 1 | finding | The command ran and judged. Something disagreed: a mismatch, a failed claim, an observed break, audit findings, or (for `check` only) operations Lockstep could not model. |
+| 2 | cannot judge | The command could not judge: a usage error, an unreadable or unsupported input, the init stub, an unreachable server, or nothing to compare. The output names the next command to run. |
+
+A run with no evidence is never a pass. Each of these exits 2 and prints `lockstep <command> cannot judge: <reason>` followed by `Next:` and the commands to run:
+
+| Command | Exits 2 when |
+| --- | --- |
+| any | usage error, unknown flag, missing or unreadable spec, unsupported format, spec URL that does not answer 2xx, any thrown error, stdout closed before the output was written (`lockstep inspect \| head`), unless an exit code was already set |
+| `check`, `audit`, `trust` | the spec is the placeholder `lockstep init` wrote, unless `--allow-stub` |
+| `check` | the spec declares no operations and no webhooks (a webhooks-only document still passes) |
+| `check --against`, `check --emulate` | the comparison is INCONCLUSIVE: no covered operation, or `--limit` left eligible reads unprobed |
+| `audit` | the spec has operations Lockstep cannot model (unless waived), no audit mode (only `mode: live` runs scenarios), 0 scenarios, no step that expects success got a 2xx from HTTP (every step a 404, refused, or redirected), no client configured, or the harness could not drive any client |
+| `trust` | the spec has operations Lockstep cannot model (unless waived), no probeable GET, `--limit 0`, no HTTP response, or no GET returned a readable 2xx on the URL it asked (every probe a 404, refused with 401 or 403, or redirected, for example to a login page) |
+| `adapt` | the package mapped 0 operations; no registry entry is written |
+
+Operations Lockstep cannot model mean different things per command. `check` judges the kit it generates, so a spec with omitted operations is a finding about that kit: FAIL, exit 1 (and `check --against` reports the omissions, exit 1). `audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2: nothing was compared. A bot reading `check` sees 1; reading `audit` or `trust`, 2 and the omissions named in the message. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
+
+## Spec input
+
+Every command that reads a spec takes a path or an `http(s)` URL: `inspect`, `analyze`, `generate`, `polish`, `upgrade`, `check`, `propose`, `serve`, `trust`, `diff`, `regenerate`, `run`, `ingest`, and `adapt --spec`. `api.spec` in `lockstep.yaml` may be a URL too. URLs are fetched once, without credentials, with a 30 second timeout and a 64 MiB limit counted as the body streams in. A URL with a user or password in it is refused without a request. Relative `$ref`s inside a fetched spec are not fetched.
+
+A URL typed on the command line is fetched from any host. A URL that comes from `api.spec` in `lockstep.yaml` is fetched only from a public host: a loopback, private, link-local (cloud metadata), or carrier-NAT address, or a redirect to one, exits 2 before any request is sent, unless `--allow-private-spec-url` is passed. A `lockstep.yaml` can arrive in a pull request, and a bot running on it should not read the runner's network. When a fetched body is no format Lockstep knows, the error gives its size and content type, never its text.
+
+Lockstep reads OpenAPI 3.x, Swagger 2.0, and GraphQL SDL. Before parsing, it names any other format it recognizes and says what to do instead, then exits 2:
+
+| Seen | Named as |
+| --- | --- |
+| a docs page | HTML page, plus any spec links on it (Redoc `spec-url`, Swagger UI `url`, `openapi.json` hrefs) |
+| `info.schema` from getpostman.com | Postman collection |
+| `log.entries` | HAR traffic recording |
+| `syntax = "proto3";` or a `.proto` file | Protocol Buffers file |
+| top-level `asyncapi` | AsyncAPI document |
+| `__schema` or `data.__schema` | GraphQL introspection result |
+| also | JSON Schema, Swagger 1.x, RAML, API Blueprint, Insomnia export, WSDL, XML, empty and binary files |
+
+## Finding the spec
+
+`lockstep init` reads every YAML, JSON, and SDL file in the folder and in `spec/`, `specs/`, `api/`, `apis/`, `openapi/`, `swagger/`, `schema/`, `schemas/`, `docs/`, `doc/`, `reference/`, `contract/`, `contracts/`, `definitions/`. Inside a git repository it also reads each parent up to the repository root. Outside one it only takes a parent `openapi.*` or `swagger.*`. A file with operations (or webhooks) beats one without. A name with `sample`, `example`, `test`, `fixture`, `mock`, or `demo` in it comes last. `openapi.*` or `swagger.*` in the folder or one of its spec folders beats any other name there (`api/openapi.yaml` over `petstore.yaml` in the root); after that the nearer file wins, then the canonical name, then the larger spec. A document with no operations and no webhooks (a shared components file) is listed and not used, unless it is named `openapi.*` or `swagger.*`; init then says it has nothing to judge yet. `name` comes from `info.title`, `api.baseUrl` from `servers[0]` (server variables filled from their defaults) or Swagger 2 `host` and `basePath`.
+
+When a file looks like OpenAPI or Swagger but does not parse (or is named `openapi.*` and reads as no known format), init points `api.spec` at it, prints the parse error, and writes no placeholder. When nothing is found, init says so, writes a placeholder `openapi.yaml` carrying `info.x-lockstep-stub: true`, and sets `api.stub: true`. `check`, `audit`, and `trust` refuse it with exit 2 until `api.spec` names a real spec and the `api.stub` line is gone, or `--allow-stub` is passed.
 
 See `docs/config.md` for `lockstep.yaml`.

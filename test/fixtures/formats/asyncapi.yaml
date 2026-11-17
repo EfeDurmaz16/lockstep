@@ -1,0 +1,6 @@
+asyncapi: 2.6.0
+info: { title: Notes events, version: 1.0.0 }
+channels:
+  note/created:
+    subscribe:
+      message: { payload: { type: object, properties: { id: { type: string } } } }

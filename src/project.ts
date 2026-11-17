@@ -143,7 +143,8 @@ export function loadProjectFile(path: string): ProjectConfig {
   return {
     path: resolved,
     name: raw.name,
-    spec: specRel ? resolve(root, specRel) : undefined,
+    // An http(s) api.spec stays a URL; the CLI fetches it like a URL argument.
+    spec: specRel ? (/^https?:\/\//i.test(specRel) ? specRel : resolve(root, specRel)) : undefined,
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     tokenEnv: raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN",
     generateOut: resolve(root, raw.generate?.out ?? "generated"),

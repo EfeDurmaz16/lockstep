@@ -1,5 +1,6 @@
 # Copy to .github/workflows/lockstep.yml
 # Requires lockstep.yaml in the repository root.
+# Exit codes: 0 ok, 1 finding (drift), 2 cannot judge (fix the setup). See docs/cli.md.
 # Set LOCKSTEP_TOKEN as a repository secret. Do not commit it.
 
 name: lockstep
@@ -22,11 +23,16 @@ jobs:
       # Four claims: SDK=HTTP, CLI=SDK, MCP execute=SDK, docs run.
       - run: pnpm lockstep check
       - run: pnpm lockstep diff --observe
-      - run: pnpm lockstep audit --out lockstep-audit
+      # audit compares your published SDKs with live HTTP. It needs mode: live,
+      # scenarios, and at least one client in lockstep.yaml. Without them it exits 2
+      # (cannot judge), never 0. Set the repository variable LOCKSTEP_AUDIT to 1
+      # once lockstep.yaml has them.
+      - if: vars.LOCKSTEP_AUDIT == '1'
+        run: pnpm lockstep audit --out lockstep-audit
         env:
           LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && vars.LOCKSTEP_AUDIT == '1'
         with:
           name: lockstep-audit
           path: lockstep-audit

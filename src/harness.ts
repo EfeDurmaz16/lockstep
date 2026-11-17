@@ -117,6 +117,12 @@ export interface Observation {
   status?: number;
   /** Fetch followed a redirect; the status belongs to the final URL, not the requested one. */
   redirected?: boolean;
+  /**
+   * The server answered with this status, but the harness could not read the response
+   * (a text 404 page where JSON was expected). `status` stays unset so comparison treats
+   * the step as a failed call; judges read this to say "404", not "no response".
+   */
+  unreadStatus?: number;
   value?: unknown;
   error?: string;
   /** Application-level failure that a matching HTTP status cannot make successful. */
@@ -423,8 +429,10 @@ export async function runHttp(
         : undefined,
       body: canonicalBody,
     }, requestSecrets(options), op.path);
+    let answered: { status: number; redirected: boolean } | undefined;
     try {
       const response = await fetch(wireRequest);
+      answered = { status: response.status, redirected: response.redirected };
       const text = await response.text();
       // GraphQL query and mutation responses are envelopes even when a server
       // mislabels their content type. Treating that header as SSE would bypass
@@ -511,6 +519,7 @@ export async function runHttp(
         operationId: step.operationId,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
+        ...(answered ? { unreadStatus: answered.status, ...(answered.redirected ? { redirected: true } : {}) } : {}),
         request,
         expectFailure: step.expectFailure,
       });

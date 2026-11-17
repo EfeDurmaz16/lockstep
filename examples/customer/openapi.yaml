@@ -3,6 +3,8 @@ info:
   title: Customer API
   version: 0.0.0
   description: Stub written by lockstep init. Replace with your OpenAPI file.
+  # check, audit and trust refuse a document with this marker (exit 2).
+  x-lockstep-stub: true
 servers:
   - url: https://sandbox.example.com
 paths:
