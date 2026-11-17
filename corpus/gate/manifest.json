@@ -122,7 +122,8 @@
       "openapi": "3.0.4",
       "category": "payments",
       "license": "repo: Apache-2.0 (LICENSE at the pinned commit)",
-      "why": "HATEOAS links, oneOf"
+      "why": "HATEOAS links, oneOf",
+      "smoke": true
     },
     {
       "id": "docker",
@@ -427,7 +428,8 @@
       "openapi": "2.0",
       "category": "infra",
       "license": "repo: Apache-2.0 (LICENSE at the pinned commit)",
-      "why": "Swagger 2.0 CNCF project"
+      "why": "Swagger 2.0 CNCF project",
+      "smoke": true
     },
     {
       "id": "sentry",
@@ -562,8 +564,7 @@
       "openapi": "3.1.0",
       "category": "payments",
       "license": "repo: provider terms; fetched by hash, not redistributed",
-      "why": "First sales target; Speakeasy SDK rival",
-      "smoke": true
+      "why": "First sales target; Speakeasy SDK rival"
     },
     {
       "id": "elevenlabs",
@@ -675,8 +676,7 @@
       "openapi": "3.0.2",
       "category": "payments",
       "license": "repo: provider terms; fetched by hash, not redistributed",
-      "why": "Mid-size fintech API",
-      "smoke": true
+      "why": "Mid-size fintech API"
     },
     {
       "id": "hetzner-cloud",

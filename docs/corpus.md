@@ -63,10 +63,11 @@ starting; a spec the budget never reached is recorded as unmeasured, never dropp
 resolves it into the manifest. Entries already pinned stay frozen unless their source URL
 changes, so re-running `pin` is a no-op.
 
-Fifteen specs carry `"smoke": true`. They are small to large, they include positive controls
-that pass every stage, and they include at least one spec each of the four regression
-commits above breaks (PagerDuty and Ramp for `ba0d56e`, Square for `d6b0082`, Box for
-`8f6d590`, Ably for `7cfa7d9`).
+Fifteen specs carry `"smoke": true`. All fifteen are pinned by commit, so a vendor
+republishing a spec can never block an unrelated pull request. They are small to large,
+they include positive controls that pass every stage, and they include at least one spec
+each of the four regression commits above breaks (PagerDuty for `ba0d56e`, Square for
+`d6b0082`, Box for `8f6d590`, Ably for `7cfa7d9`).
 
 ## Run it
 
@@ -77,6 +78,7 @@ pnpm corpus:gate --jobs 6                   # all 100, writes corpus/gate/result
 pnpm corpus:gate --only stripe,polar        # any subset
 pnpm corpus:gate --shard 2/4 --baseline none --out /tmp/shard-2
 node dist/src/corpus-gate/main.js merge /tmp/shard-*.json --out /tmp/merged
+node dist/src/corpus-gate/main.js fetch     # fill the cache only, report what is unavailable
 ```
 
 Specs are cached in `~/.cache/lockstep/corpus-gate` by sha256 (`--cache` to move it). Python
@@ -124,7 +126,11 @@ Specs are matched by id. A spec is worse when:
 - it was measured in the baseline and is unmeasured now.
 
 A spec is not compared when it is new, when its pinned sha256 differs from the baseline's
-(a different input is not a compiler change), or when the baseline never measured it.
+(a different input is not a compiler change), when the baseline never measured it, or when
+its pinned bytes could not be fetched in this run. That last case is a vendor republishing a
+content-pinned spec, not a compiler change, so it is listed and not counted. More than five
+unavailable inputs (`--max-unavailable`) turn the run red on their own, so a rotting corpus
+cannot pass by shrinking.
 
 The gate is a ratchet, not an absolute bar. The first committed table says what main does
 today, failures included. The gate only promises that no spec gets worse than that.
@@ -169,7 +175,10 @@ The second run exits 1 and names each spec that got worse.
 - `check --limit 5` samples. A pass is not a proof that every operation works.
 - Timeouts are generous but load-sensitive. A spec that times out where it passed before is
   reported as worse; rerun it alone before trusting that row.
-- Content-pinned vendor URLs can drift. The run says so (`input-hash`); re-pin to continue.
+- Content-pinned vendor URLs drift. Vercel and AssemblyAI republished within four hours of
+  pinning. CI fetches every spec once per manifest version into one cache that the shards and
+  pull requests restore, so a cached spec keeps running; a cold cache reports `input-hash`
+  and the spec is not compared until it is re-pinned.
 - The older `corpus` workflow and `corpus/manifest.json` (192 specs, mostly APIs.guru A to C,
   with evidence attestation) are untouched. Neither corpus held Stripe, Cloudflare, OpenAI,
   Square, Sentry, Snyk, Vercel or Polar before this gate.

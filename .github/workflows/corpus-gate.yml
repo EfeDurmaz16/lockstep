@@ -52,7 +52,8 @@ jobs:
       - run: test "$(pnpm --version)" = "11.9.0"
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: a pull request never writes the shared spec cache.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .corpus-cache
           key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
@@ -66,8 +67,39 @@ jobs:
           path: ${{ runner.temp }}/corpus-gate
           if-no-files-found: ignore
 
-  shard:
+  # Fetch every pinned spec once and save one cache, so the shards and later pull
+  # requests read the same bytes even after a vendor republishes a content-pinned spec.
+  fetch:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.selection == 'full')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.7.0
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .corpus-cache
+          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
+          restore-keys: corpus-gate-specs-
+      - run: node dist/src/corpus-gate/main.js fetch --cache .corpus-cache
+      - if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .corpus-cache
+          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
+
+  shard:
+    needs: fetch
     strategy:
       fail-fast: false
       matrix:
@@ -89,13 +121,11 @@ jobs:
       - run: test "$(pnpm --version)" = "11.9.0"
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .corpus-cache
-          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}-${{ matrix.shard }}
-          restore-keys: |
-            corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}-
-            corpus-gate-specs-
+          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
+          restore-keys: corpus-gate-specs-
       # A shard never judges itself: the merge job compares the whole table.
       - name: run shard
         run: node dist/src/corpus-gate/main.js run --shard "${{ matrix.shard }}/4" --jobs 4 --budget-minutes 90 --cache .corpus-cache --baseline none --out "$RUNNER_TEMP/corpus-gate/shard-${{ matrix.shard }}"
