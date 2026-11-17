@@ -481,6 +481,27 @@ describe("event streams", () => {
   });
 });
 
+describe("path arguments", () => {
+  const orderIr = parseOpenApi("test/fixtures/cli-path-order.yaml", readFileSync(resolve("test/fixtures/cli-path-order.yaml"), "utf8"));
+  const orderFiles = generateSurfaces(orderIr).files;
+  const orderBin = join(kitDir(orderFiles), "bin/path-order.mjs");
+
+  it("takes ids in the order the path names them, whatever order the spec declares", async () => {
+    const help = await run(orderBin, ["orgs", "get-request", "--help"]);
+    expect(help.stdout).toContain("Usage\n  path-order orgs get-request <org-id> <id> [flags]");
+    const plan = JSON.parse((await run(orderBin, ["orgs", "get-request", "acme", "7", "--dry-run", "--json"])).stdout) as { url: string };
+    expect(plan.url).toBe("http://127.0.0.1/orgs/acme/requests/7");
+    const removal = JSON.parse((await run(orderBin, ["orgs", "delete-request", "acme", "7", "--yes", "--dry-run", "--json"])).stdout) as { url: string };
+    expect(removal.url).toBe("http://127.0.0.1/orgs/acme/requests/7");
+    // The documented grammar the skills and the check replay: positionals in path order.
+    const call = kitCalls(orderIr).find((row) => row.cliArgs[1] === "get-request");
+    expect(call?.cliArgs.slice(0, 2)).toEqual(["orgs", "get-request"]);
+    const viaCheck = JSON.parse((await run(orderBin, [...(call?.cliArgs ?? []), "--dry-run"])).stdout) as { url: string };
+    expect(viaCheck.url).toBe(`http://127.0.0.1/orgs/${call?.cliArgs[2]}/requests/${call?.cliArgs[3]}`);
+    expect(call?.pathArgs).toEqual([call?.cliArgs[3], call?.cliArgs[2]]);
+  });
+});
+
 describe("single-file distribution", () => {
   it("runs the bin alone on Node with nothing beside it", async () => {
     const lonely = mkdtempSync(join(tmpdir(), "cli-single-"));

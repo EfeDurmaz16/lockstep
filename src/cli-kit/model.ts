@@ -31,7 +31,7 @@ export interface CliOption {
   description?: string;
   /** Body fields only: where the value lands inside the request body. */
   bodyPath?: string[];
-  /** Path params: also accepted as positional arguments, in path order. */
+  /** Path params: also accepted as positional arguments, in the order the path template names them. */
   positional?: boolean;
 }
 
@@ -469,6 +469,23 @@ export function cliNames(rows: ReadonlyArray<{ resource: string; method: string 
   });
 }
 
+/**
+ * Path params in the order they appear in the path template, which is the
+ * order the CLI takes them as positional arguments. A spec may declare them in
+ * any order; `/orgs/{org_id}/requests/{id}` always reads `<org-id> <id>`. A
+ * param missing from the template keeps its declared place after the others.
+ */
+export function pathParamsInPathOrder(op: Pick<Operation, "path" | "pathParams">): Param[] {
+  const at = (param: Param) => {
+    const index = op.path.indexOf(`{${param.name}}`);
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return op.pathParams
+    .map((param, declared) => ({ param, declared, at: at(param) }))
+    .sort((a, b) => a.at - b.at || a.declared - b.declared)
+    .map((row) => row.param);
+}
+
 /** Build the command table. Deterministic: the same IR always gives the same table. */
 export function buildCliModel(input: CliModelInput): CliModel {
   const { api, bin } = input;
@@ -488,7 +505,7 @@ export function buildCliModel(input: CliModelInput): CliModel {
       ...(write && !declaresKey ? ["idempotency-key"] : []),
     ]);
     const options: CliOption[] = [];
-    for (const param of op.pathParams) options.push(paramOption(names, param, "path", api.schemas));
+    for (const param of pathParamsInPathOrder(op)) options.push(paramOption(names, param, "path", api.schemas));
     const limitWire = pageable ? op.pagination?.limitParam : undefined;
     for (const param of op.queryParams) {
       // The CLI owns --limit on a pageable list (a total across pages); the API's page size moves to --page-size.

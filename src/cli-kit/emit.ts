@@ -5,7 +5,7 @@
  * per command, and the shared runtime. Nothing in the runtime is per-command,
  * so a reviewer reads the data to know what the CLI does.
  */
-import { buildCliModel, shellWord, type CliCommand, type CliModel, type CliModelInput, type CliOperationInput } from "./model.js";
+import { buildCliModel, pathParamsInPathOrder, shellWord, type CliCommand, type CliModel, type CliModelInput, type CliOperationInput } from "./model.js";
 import { CLI_RUNTIME } from "./runtime.js";
 
 export interface CliEmitInput extends CliModelInput {
@@ -23,7 +23,9 @@ export interface CliEmitResult {
 
 function callArgs(row: CliOperationInput): string {
   const { op } = row;
-  const args = op.pathParams.map((_, index) => `input.path[${index}] as never`);
+  // input.path holds the CLI's positionals in path order; the SDK takes them in declared order.
+  const cliOrder = pathParamsInPathOrder(op);
+  const args = op.pathParams.map((param) => `input.path[${cliOrder.indexOf(param)}] as never`);
   if (op.body) args.push("input.body as never");
   if (op.queryParams.length) args.push("input.query as never");
   if (op.headerParams.length) args.push("input.headers as never");

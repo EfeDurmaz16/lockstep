@@ -12,7 +12,7 @@ import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { emitCli } from "./cli-kit/emit.js";
-import { cliNames, type CliOperationInput } from "./cli-kit/model.js";
+import { cliNames, pathParamsInPathOrder, type CliOperationInput } from "./cli-kit/model.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -7191,8 +7191,8 @@ function toKitCall(
     ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
     ...tail.map((value) => (value === undefined ? "undefined" : JSON.stringify(value))),
   ].join(", ");
-  // The documented CLI grammar: path params are positional, in path order.
-  const positionals = op.pathParams.map((param) => String(seedArg(api, resource, param)));
+  // The documented CLI grammar: path params are positional, in the order the path names them.
+  const positionals = pathParamsInPathOrder(op).map((param) => String(seedArg(api, resource, param)));
   return {
     resource: ns,
     verb,
