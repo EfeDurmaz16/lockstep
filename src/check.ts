@@ -7,6 +7,7 @@ import ts from "typescript";
 import { operationRef, type ApiIR, type Omission } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
+import { fidelityLines, fidelitySummary, type FidelitySummary } from "./fidelity.js";
 import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
@@ -39,6 +40,8 @@ export interface CheckReport {
   claims: ClaimResult[];
   /** Omissions the overlay waived so the claims could run at all. */
   waived?: string[];
+  /** Constructs kept with reduced fidelity. A pass with these is a pass for what the kit carries, not for what the spec declares. */
+  reducedFidelity?: FidelitySummary;
   lines: string[];
 }
 
@@ -418,6 +421,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         ...waived.map((row) => `  - waived ${omissionLine(row)}`),
       ]
       : []),
+    ...fidelityLines(ir).map((line, index) => (index === 0 ? `! ${line}` : line)),
     "",
     "Generation",
     `✓ ${written.join(", ")}`,
@@ -433,6 +437,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "That is not a published-client audit. Use audit for that.",
   ];
 
+  const reducedFidelity = fidelitySummary(ir);
   return {
     name: ir.name,
     version: ir.version,
@@ -444,6 +449,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     ok,
     claims,
     ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
+    ...(reducedFidelity ? { reducedFidelity } : {}),
     lines,
   };
 }

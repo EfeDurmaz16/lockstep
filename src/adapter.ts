@@ -1,6 +1,7 @@
 import type { ApiIR, Omission, Operation, Resource } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { nameSurfaceOperation } from "./semantic-name.js";
+import { formatDegraded } from "./omissions.js";
 
 export type CallStyle = "lockstep" | "kwargs";
 
@@ -221,5 +222,14 @@ export function formatInspect(api: ApiIR): string {
   if (api.omitted?.length) {
     lines.push("", `${api.omitted.length} spec operations omitted`, ...api.omitted.map((row) => `- ${omissionLine(row)}`));
   }
+  const variants = api.resources.flatMap((resource) => resource.operations).filter((op) => op.variant);
+  if (variants.length) {
+    lines.push("", `${variants.length} operation variant${variants.length === 1 ? "" : "s"}`);
+    for (const op of variants) {
+      const query = new URLSearchParams(op.dispatch?.query ?? {}).toString();
+      lines.push(`- ${op.id} is the ${op.variant!.name} variant of ${op.variant!.of} (${op.method.toUpperCase()} ${op.path}${query ? `?${query}` : ""})`);
+    }
+  }
+  lines.push(...formatDegraded(api.degraded));
   return `${lines.join("\n")}\n`;
 }

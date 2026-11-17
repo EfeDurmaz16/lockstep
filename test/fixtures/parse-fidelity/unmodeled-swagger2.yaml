@@ -1,0 +1,22 @@
+# One occurrence of each Swagger 2 only construct in UNMODELED (src/omissions.ts),
+# and nothing else the scan reports. test/omissions.test.ts reads it beside unmodeled.yaml.
+swagger: "2.0"
+info: { title: Unmodeled2, version: "1" }
+host: api.test
+paths:
+  /notes:
+    post:
+      operationId: createNote
+      consumes: [application/xml]                                    # requestBody.unsendableContent
+      parameters:
+        - { name: body, in: body, schema: { type: object } }
+      responses:
+        "200": { description: ok, schema: { type: file } }           # response.file
+  /notes/{id}:
+    get:
+      operationId: getNote
+      produces: [application/xml]                                    # response.unreadableContent
+      parameters:
+        - { name: id, in: path, required: true, type: string }
+      responses:
+        "200": { description: ok, schema: { type: object } }

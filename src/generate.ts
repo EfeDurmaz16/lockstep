@@ -5,6 +5,7 @@ import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
+import { fidelityReadme } from "./fidelity.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
@@ -6376,8 +6377,17 @@ function generateGoSdk(api: ApiIR): string {
         path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
       }
       const bodyArg = op.body ? "body" : "nil";
+      // The constants that select this operation on the wire (AWS Action, a
+      // beta twin's ?beta=true, X-Amz-Target) are sent here as in TS and Python;
+      // without them two methods would send one request.
+      const dispatch = dispatchParams(op);
+      const query = new URLSearchParams(Object.entries(dispatch.query).sort(([a], [b]) => a.localeCompare(b))).toString();
+      const headerArgs = Object.entries(dispatch.headers)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, value]) => `, [2]string{${JSON.stringify(name)}, ${JSON.stringify(value)}}`)
+        .join("");
       return `func (c *${className}) ${id}(${args}) (any, error) {
-	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")})
+	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}${query ? `?${query}` : ""}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")}${headerArgs})
 }`;
     }),
   );
@@ -6446,7 +6456,7 @@ func formPairs(body any) [][2]string {
 	return out
 }
 
-func (c *${className}) request(method, path string, body any, enc string) (any, error) {
+func (c *${className}) request(method, path string, body any, enc string, headers ...[2]string) (any, error) {
 	client := c.HTTP
 	if client == nil {
 		client = http.DefaultClient
@@ -6489,6 +6499,9 @@ func (c *${className}) request(method, path string, body any, enc string) (any, 
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "lockstep-generated/0.1")
+	for _, h := range headers {
+		req.Header.Set(h[0], h[1])
+	}
 ${goApplyAuth(api)}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
@@ -7639,6 +7652,8 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
           ...api.omitted.map((row) => `- ${omissionLine(row)}`),
         ]
       : []),
+    // After the omitted list a blank line starts a new list, so the rows do not run together.
+    ...((reduced) => (reduced.length && api.omitted?.length ? ["", ...reduced] : reduced))(fidelityReadme(api)),
     "",
     `The npm name is \`${packageName}\`. The pip name is \`${names.pythonDistribution}\`. The Python import is \`${pythonImport}\`.`,
     "",

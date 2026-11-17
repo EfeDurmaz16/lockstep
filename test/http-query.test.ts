@@ -72,7 +72,7 @@ describe("methods the compiler does not model", () => {
   it("records every path item operation it refuses", () => {
     const ir = parseOpenApi("dropped", DROPPED_SPEC);
     expect(operationsOf(ir).map((op) => op.id)).toEqual(["listWidgets"]);
-    expect(ir.omitted).toEqual([
+    expect(ir.omitted).toMatchObject([
       { method: "head", path: "/widgets", reason: "method not supported" },
       { method: "options", path: "/widgets", reason: "method not supported" },
       { method: "trace", path: "/widgets", reason: "method not supported" },

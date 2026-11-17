@@ -1,0 +1,122 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Square",
+    "version": "2.0",
+    "description": "Trimmed from the public Square spec for a Lockstep parser test. Request parameters, security and body content types are verbatim; schemas are cut to one level and responses are stubbed."
+  },
+  "servers": [
+    {
+      "url": "https://connect.squareup.com",
+      "variables": {}
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "oauth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://connect.squareup.com/oauth2/authorize",
+            "tokenUrl": "https://connect.squareup.com/oauth2/token",
+            "scopes": {
+              "ADDON_CONFIGURATIONS_READ": "",
+              "ADDON_CONFIGURATIONS_WRITE": ""
+            }
+          }
+        }
+      },
+      "oauth2ClientSecret": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization"
+      }
+    }
+  },
+  "paths": {
+    "/oauth2/revoke": {
+      "post": {
+        "operationId": "RevokeToken",
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "RevokeToken",
+        "security": [
+          {
+            "oauth2": null
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_id": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "access_token": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "merchant_id": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "revoke_only_access_token": {
+                    "type": "boolean",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/locations": {
+      "get": {
+        "operationId": "ListLocations",
+        "tags": [
+          "Locations"
+        ],
+        "summary": "ListLocations",
+        "security": [
+          {
+            "oauth2": [
+              "MERCHANT_PROFILE_READ"
+            ]
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

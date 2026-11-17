@@ -28,6 +28,9 @@ import { formatSummary, runCampaign } from "./campaign.js";
 import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
 import { formatSdkQualityReport, runSdkQualityGate } from "./sdk-quality-gate.js";
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
+import { parse as parseYaml } from "yaml";
+import { fetchRemoteRefs } from "./remote-refs.js";
+import { fidelityLines } from "./fidelity.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
 import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
@@ -170,6 +173,7 @@ const BOOLEAN_FLAGS = new Set([
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--fetch-refs",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -242,7 +246,32 @@ function parseApiSource(
 ): ApiIR {
   return isGraphqlSource(path)
     ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
-    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature);
+    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature, fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined);
+}
+
+/** Remote `$ref` documents read once by `--fetch-refs`, before any command parses. Unset means parsing stays offline. */
+let fetchedRemote: { docs: Record<string, unknown>; redirects: Record<string, string> } | undefined;
+
+async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const candidates = [...positionals(argv), project?.spec, project?.evolve?.before, project?.evolve?.after]
+    .filter((value): value is string => typeof value === "string" && /\.(json|ya?ml|spec)$/i.test(value))
+    .map((value) => resolve(value))
+    .filter((file) => existsSync(file));
+  fetchedRemote = { docs: {}, redirects: {} };
+  for (const file of new Set(candidates)) {
+    const text = readFileSync(file, "utf8");
+    let doc: unknown;
+    try {
+      doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    } catch {
+      continue;
+    }
+    const result = await fetchRemoteRefs(doc, { refs: project?.overlay?.refs });
+    Object.assign(fetchedRemote.docs, result.docs);
+    Object.assign(fetchedRemote.redirects, result.redirects);
+    for (const failure of result.failures) process.stderr.write(`remote $ref ${failure.url}: ${failure.reason}\n`);
+  }
 }
 
 function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
@@ -324,6 +353,7 @@ async function generate(argv: string[]): Promise<void> {
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
+  for (const line of fidelityLines(ir)) process.stdout.write(`${line}\n`);
   reportKitCompile(out);
 }
 
@@ -606,6 +636,7 @@ async function main(): Promise<void> {
     return;
   }
   rejectUnknownFlags(command, argv);
+  if (argv.includes("--fetch-refs")) await fetchRemoteDocsFor(argv);
   if (command === "regenerate") {
     const project = projectOf(argv);
     const files = positionals(argv);
@@ -731,7 +762,7 @@ async function main(): Promise<void> {
     }
     const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}), ...(report.reducedFidelity ? { reducedFidelity: report.reducedFidelity } : {}) }, null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }

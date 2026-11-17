@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, normalize, resolve, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { HTTP_METHODS, bodyEncodingForContentType } from "./ir.js";
 import type {
   ApiIR,
+  ArrayFormat,
   AuthRequirement,
   AuthScheme,
   BodyEncoding,
@@ -20,11 +21,11 @@ import type {
 } from "./ir.js";
 import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
-import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
+import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
+import { arrayFormatOf, isConstraintOnlySchema, omission, pointerOf, scanUnmodeled, sortOmissions, TRANSPORT_HEADER_NAMES } from "./omissions.js";
+import { bundleExternalRefs } from "./bundle.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
-const TRANSPORT_HEADERS = new Set(["content-type", "accept", "authorization"]);
-
 const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 type Json = Record<string, unknown>;
@@ -77,71 +78,7 @@ function parseDoc(text: string): unknown {
   return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
 }
 
-function withinRoot(rootDir: string, file: string): boolean {
-  const root = normalize(rootDir);
-  const abs = normalize(file);
-  return abs === root || abs.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
-}
-
-/** Inline relative `$ref` files next to the entry spec. `#/` refs stay for later deref. */
-export function bundleExternalRefs(doc: Json, entryFile: string, refs?: Record<string, string>): Json {
-  const entryAbs = resolve(entryFile);
-  const rootDir = dirname(entryAbs);
-  const cache = new Map<string, unknown>();
-  cache.set(entryAbs, doc);
-
-  function loadFile(abs: string): unknown {
-    if (cache.has(abs)) return cache.get(abs);
-    if (!existsSync(abs)) {
-      cache.set(abs, undefined);
-      return undefined;
-    }
-    const parsed = parseDoc(readFileSync(abs, "utf8"));
-    cache.set(abs, parsed);
-    return parsed;
-  }
-
-  function resolveExternal(ref: string, fromFile: string, stack: Set<string>): unknown {
-    const mapped = refs && Object.keys(refs).length ? rewriteRef(ref, refs) : ref;
-    const from = mapped !== ref ? entryAbs : fromFile;
-    const hash = mapped.indexOf("#");
-    const filePart = (hash === -1 ? mapped : mapped.slice(0, hash)).trim();
-    const pointer = hash === -1 ? "" : mapped.slice(hash);
-    const abs = filePart ? resolve(dirname(from), filePart) : from;
-    if (!withinRoot(rootDir, abs)) return undefined;
-    const key = `${abs}${pointer}`;
-    if (stack.has(key)) return { $ref: ref };
-    const loaded = loadFile(abs);
-    if (loaded === undefined) return undefined;
-    const target = pointerGet(loaded, pointer);
-    if (target === undefined) return undefined;
-    stack.add(key);
-    const walked = walk(target, abs, stack);
-    stack.delete(key);
-    return walked;
-  }
-
-  function walk(node: unknown, fromFile: string, stack: Set<string>): unknown {
-    if (Array.isArray(node)) return node.map((item) => walk(item, fromFile, stack));
-    if (!isRecord(node)) return node;
-    if (typeof node.$ref === "string" && !node.$ref.startsWith("#")) {
-      const resolved = resolveExternal(node.$ref, fromFile, stack);
-      if (resolved !== undefined) {
-        const extras = { ...node };
-        delete extras.$ref;
-        if (isRecord(resolved) && Object.keys(extras).length) {
-          return walk({ ...resolved, ...extras }, fromFile, stack);
-        }
-        return resolved;
-      }
-    }
-    const out: Json = {};
-    for (const [key, value] of Object.entries(node)) out[key] = walk(value, fromFile, stack);
-    return out;
-  }
-
-  return walk(doc, entryAbs, new Set()) as Json;
-}
+export { bundleExternalRefs } from "./bundle.js";
 
 export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string>()): Schema {
   if (!isRecord(raw)) return { kind: "any" };
@@ -149,20 +86,39 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     const name = raw.$ref.split("/").at(-1) ?? raw.$ref;
     if (seen.has(raw.$ref)) return { kind: "ref", name };
     seen.add(raw.$ref);
+    // OpenAPI 3.1 lets keywords sit beside $ref, and 3.0 specs write nullable
+    // there anyway (Adyen does it 25 times). nullable is the one sibling that
+    // changes the type, so it is read; the rest are named by the omission scan.
+    const refNullable = raw.nullable === true || raw["x-nullable"] === true;
     const resolved = resolveRef(doc, raw.$ref);
     if (resolved) {
       const inner = schemaFromOpenApi(doc, resolved, seen);
-      if (inner.kind === "object") return { ...inner, name };
+      if (inner.kind === "object") return { ...inner, name, ...(refNullable ? { nullable: true } : {}) };
+      if (refNullable && inner.kind !== "any") return { ...inner, nullable: true };
       return inner;
     }
-    return { kind: "ref", name };
+    return { kind: "ref", name, ...(refNullable ? { nullable: true } : {}) };
   }
 
   const choices = (raw.oneOf ?? raw.anyOf) as unknown;
+  // `{ type: object, properties: {a, b}, anyOf: [{ required: [a] }, { required: [b] }] }`
+  // says "a or b must be present". Each arm alone reads as `any`, so taking the
+  // union typed the body as union[any, any] and lost both fields. The object
+  // is the shape; the arms are constraints, named by the omission scan.
+  if (
+    Array.isArray(choices) && choices.length && choices.every(isConstraintOnlySchema)
+    && (raw.type === "object" || (isRecord(raw.properties) && Object.keys(raw.properties).length > 0))
+  ) {
+    return schemaFromOpenApi(doc, { ...raw, oneOf: undefined, anyOf: undefined }, seen);
+  }
   const nullable =
     raw.nullable === true ||
+    // Swagger 2 has no nullable keyword; x-nullable is the convention every converter reads.
+    raw["x-nullable"] === true ||
     raw.type === "null" ||
     (Array.isArray(raw.type) && raw.type.includes("null")) ||
+    // `enum: [null, a]` admits null; reading only the string members made the field non-nullable.
+    (Array.isArray(raw.enum) && raw.enum.includes(null)) ||
     (Array.isArray(choices) && choices.some((item) => isRecord(item) && item.type === "null"));
   if (Array.isArray(raw.oneOf) || Array.isArray(raw.anyOf)) {
     const variants = ((raw.oneOf ?? raw.anyOf) as unknown[])
@@ -218,9 +174,35 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     };
   }
 
+  // OpenAPI 3.1 `type: [integer, string]` is a union. Taking the first member
+  // typed Whop and Resend fields as integer while the wire also sends strings.
+  if (Array.isArray(raw.type)) {
+    const kinds = [...new Set(raw.type.filter((t): t is string => typeof t === "string" && t !== "null"))];
+    if (kinds.length > 1) {
+      const variants = kinds.map((kind) => {
+        const variant = schemaFromOpenApi(doc, { ...raw, type: kind, nullable: undefined, "x-nullable": undefined }, seen);
+        return variant;
+      });
+      return { kind: "union", variants, nullable };
+    }
+  }
   const type = Array.isArray(raw.type) ? raw.type.find((t) => t !== "null") : raw.type;
 
-  if (type === "array") {
+  if (type === "array" || (!type && Array.isArray(raw.prefixItems))) {
+    // The IR has no tuple. A `prefixItems` array is read as an array of every
+    // positional type (plus `items`, the type of the rest), which accepts each
+    // real value; the lost positions are named by the omission scan.
+    const prefix = Array.isArray(raw.prefixItems) ? raw.prefixItems.map((item) => schemaFromOpenApi(doc, item, seen)) : [];
+    if (prefix.length) {
+      const rest = isRecord(raw.items) ? [schemaFromOpenApi(doc, raw.items, seen)] : [];
+      const distinct = new Map([...prefix, ...rest].map((item) => [JSON.stringify(item), item] as const));
+      const members = [...distinct.values()];
+      return {
+        kind: "array",
+        items: members.length === 1 ? members[0]! : { kind: "union", variants: members, nullable: false },
+        nullable,
+      };
+    }
     return {
       kind: "array",
       items: schemaFromOpenApi(doc, raw.items ?? {}, seen),
@@ -230,7 +212,8 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   // A declared scalar type wins over stray sibling properties (some specs attach
   // documentation-only properties to a string param); only an object type, or
   // properties with no type at all, produce an object schema.
-  if (type === "object" || (!type && raw.properties)) {
+  const patterned = isRecord(raw.patternProperties) && Object.keys(raw.patternProperties).length > 0;
+  if (type === "object" || (!type && (raw.properties || patterned))) {
     const properties: Record<string, Schema> = {};
     const descriptions: Record<string, string> = {};
     const props = isRecord(raw.properties) ? raw.properties : {};
@@ -241,7 +224,9 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
         || (isRecord(deref(doc, value)) ? asString((deref(doc, value) as Json).description) : "");
       if (prose) descriptions[key] = prose;
     }
-    const additional = raw.additionalProperties !== false;
+    // patternProperties admits keys the schema does not name, so the object is
+    // open even beside additionalProperties: false.
+    const additional = raw.additionalProperties !== false || patterned;
     const declared = Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [];
     return {
       kind: "object",
@@ -282,7 +267,11 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
       return members.every((x) => Number.isInteger(x)) ? { kind: "integer", nullable } : { kind: "number", nullable };
     }
   }
-  if (type === "string" || raw.enum || typeof raw.const === "string") {
+  // OpenAPI 3.1 dropped `format: binary` and `format: byte` for JSON Schema's
+  // contentMediaType and contentEncoding. Both land on the format the emitters
+  // already read, so a 3.1 upload field is a file, not a string.
+  const contentFormat = contentFormatOf(raw);
+  if (type === "string" || raw.enum || typeof raw.const === "string" || (!type && contentFormat)) {
     const stringEnum = Array.isArray(raw.enum)
       ? raw.enum.filter((x): x is string => typeof x === "string")
       : typeof raw.const === "string"
@@ -294,11 +283,20 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
       // and no client could send. A string field with no usable members is a
       // plain string.
       enum: stringEnum && stringEnum.length ? stringEnum : undefined,
-      format: asString(raw.format) || undefined,
+      format: asString(raw.format) || contentFormat,
       nullable,
     };
   }
   return { kind: "any" };
+}
+
+/** `byte` for base64 content, `binary` for raw non-text content, nothing for text and JSON carried in a string. */
+function contentFormatOf(raw: Json): string | undefined {
+  const encoding = asString(raw.contentEncoding).toLowerCase();
+  if (encoding === "base64" || encoding === "base64url") return "byte";
+  const media = (asString(raw.contentMediaType).split(";")[0] ?? "").trim().toLowerCase();
+  if (!media || media.startsWith("text/") || /(^|[/+])json$/.test(media) || /(^|[/+])xml$/.test(media)) return undefined;
+  return "binary";
 }
 
 /**
@@ -454,8 +452,10 @@ function successFromResponses(
       return { schema, status, description, mediaType: versioned };
     }
     const sse = content["text/event-stream"];
-    if (isRecord(sse) && sse.schema) {
-      return { schema: schemaFromOpenApi(doc, sse.schema), status, description };
+    // OpenAPI 3.2 types one event with itemSchema; 3.0 and 3.1 specs put the
+    // event type in schema. Either way the success schema of a stream is one item.
+    if (isRecord(sse) && (sse.itemSchema || sse.schema)) {
+      return { schema: schemaFromOpenApi(doc, sse.itemSchema ?? sse.schema), status, description };
     }
     // No JSON variant at all (an audio or binary endpoint): the client must ask
     // for what the operation actually serves, not application/json.
@@ -548,44 +548,70 @@ function authSchemesFromDoc(doc: Json): Record<string, AuthScheme> {
   return out;
 }
 
+/** What one `security` block came to once every alternative the kit cannot satisfy is set aside. */
+interface AuthRead {
+  /** Usable alternatives. `undefined` when the level declared nothing the kit can use. */
+  requirements: AuthRequirement[] | undefined;
+  /** One sentence per alternative that was set aside, for the omission row. */
+  unusable: string[];
+  /** Scope lists that were not arrays of strings and were repaired. */
+  repaired: string[];
+}
+
 /**
  * OpenAPI security is OR across array entries and AND across keys in an entry.
  * `undefined` means the level did not declare security, while `[]` is an
  * explicit no-auth override. Scope and key order are normalized because they
  * are sets in the OpenAPI model.
+ *
+ * Nothing here throws. A requirement that names an undeclared scheme
+ * (Cloudflare `assets_jwt`, Snyk `TokenAuth`), a scheme the kit cannot send
+ * (Sentry `dsn`), or scopes that are not an array (Square `oauth2: null`) is a
+ * fact about one operation, not a reason to refuse the other 3,333. The
+ * alternative is set aside, the caller picks the fallback, and the operation
+ * says so in `degraded`.
  */
-function authRequirementsFrom(
-  raw: unknown,
-  schemes: Record<string, AuthScheme>,
-  context: string,
-): AuthRequirement[] | undefined {
-  if (raw === undefined) return undefined;
-  if (!Array.isArray(raw)) throw new Error(`${context}: security must be an array`);
-  return raw.map((alternative, index) => {
-    if (!isRecord(alternative)) throw new Error(`${context}: security alternative ${index + 1} must be an object`);
-    return {
-      schemes: Object.keys(alternative)
-        .sort()
-        .map((name) => {
-          const scheme = schemes[name];
-          if (!scheme) throw new Error(`${context}: security requirement references unknown scheme ${name}`);
-          if (scheme.kind === "none") {
-            throw new Error(`${context}: security scheme ${name} is not supported (${scheme.scheme ?? "unknown type"})`);
-          }
-          const rawScopes = alternative[name];
-          if (!Array.isArray(rawScopes)) {
-            throw new Error(`${context}: security requirement ${name} must list scopes as an array`);
-          }
-          if (rawScopes.some((scope) => typeof scope !== "string")) {
-            throw new Error(`${context}: security requirement ${name} scopes must be strings`);
-          }
-          return {
-            name,
-            scopes: [...new Set(rawScopes as string[])].sort(),
-          };
-        }),
-    };
-  }).sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+function readAuthRequirements(raw: unknown, schemes: Record<string, AuthScheme>): AuthRead {
+  if (raw === undefined) return { requirements: undefined, unusable: [], repaired: [] };
+  if (!Array.isArray(raw)) return { requirements: undefined, unusable: ["security is not an array"], repaired: [] };
+  const unusable: string[] = [];
+  const repaired: string[] = [];
+  const requirements: AuthRequirement[] = [];
+  raw.forEach((alternative, index) => {
+    if (!isRecord(alternative)) {
+      unusable.push(`security alternative ${index + 1} is not an object`);
+      return;
+    }
+    const problems: string[] = [];
+    const usable = Object.keys(alternative)
+      .sort()
+      .map((name) => {
+        const scheme = schemes[name];
+        if (!scheme) problems.push(`scheme ${name} is not declared`);
+        else if (scheme.kind === "none") problems.push(`scheme ${name} is not supported (${scheme.scheme ?? "unknown type"})`);
+        const rawScopes = alternative[name];
+        const list = Array.isArray(rawScopes) ? rawScopes : typeof rawScopes === "string" ? [rawScopes] : [];
+        const scopes = list.filter((scope): scope is string => typeof scope === "string");
+        if (!Array.isArray(rawScopes) || scopes.length !== rawScopes.length) {
+          repaired.push(`${name} scopes are not an array of strings; read as [${scopes.join(", ")}]`);
+        }
+        return { name, scopes: [...new Set(scopes)].sort() };
+      });
+    if (problems.length) unusable.push(problems.join(" and "));
+    else requirements.push({ schemes: usable });
+  });
+  requirements.sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+  // Alternatives were declared and none can be sent: the level says "auth is
+  // required" without saying anything the kit can do, so it reads as undeclared.
+  if (!requirements.length && unusable.length) return { requirements: undefined, unusable, repaired };
+  return { requirements, unusable, repaired };
+}
+
+/** `api_token`, `api_email + api_key`, or `no credentials`: what a fallback sentence calls a requirement list. */
+function describeAuth(requirements: AuthRequirement[]): string {
+  const usable = requirements.filter((alternative) => alternative.schemes.length > 0);
+  if (!usable.length) return "no credentials";
+  return usable.map((alternative) => alternative.schemes.map((scheme) => scheme.name).join(" + ")).join(" or ");
 }
 
 function compatibilityAuth(
@@ -643,7 +669,7 @@ function inferHeaderKeyAuth(doc: Json): AuthScheme | undefined {
 
 function baseUrlFromDoc(doc: Json): string {
   const servers = Array.isArray(doc.servers) ? doc.servers : [];
-  const firstServer = isRecord(servers[0]) ? asString(servers[0].url) : "";
+  const firstServer = isRecord(servers[0]) ? serverUrlWithDefaults(servers[0]) : "";
   if (firstServer) return firstServer;
   if (typeof doc.host === "string" && doc.host) {
     const scheme = Array.isArray(doc.schemes) && typeof doc.schemes[0] === "string" ? doc.schemes[0] : "https";
@@ -651,6 +677,21 @@ function baseUrlFromDoc(doc: Json): string {
     return `${scheme}://${doc.host}${basePath}`;
   }
   return "http://127.0.0.1";
+}
+
+/**
+ * `https://{region}.sentry.io` with `region: { default: us }` is
+ * `https://us.sentry.io`. Keeping the template made every request go to a
+ * host that does not exist. A variable with no string default stays as
+ * written; the omission scan names both cases.
+ */
+function serverUrlWithDefaults(server: Json): string {
+  const url = asString(server.url);
+  const variables = isRecord(server.variables) ? server.variables : {};
+  return url.replace(/\{([^}]+)\}/g, (whole, name: string) => {
+    const variable = variables[name];
+    return isRecord(variable) && typeof variable.default === "string" ? variable.default : whole;
+  });
 }
 
 function deref(doc: Json, raw: unknown): unknown {
@@ -720,16 +761,131 @@ function bodyConstants(body: Schema | undefined): Record<string, string> {
   return out;
 }
 
+/**
+ * The schema a parameter is typed from. OpenAPI 3 gives `schema`, or `content`
+ * with one media type. A Swagger 2 non-body parameter is its own schema, and
+ * reading only type, enum and format lost `items` (every array was array<any>)
+ * and `x-nullable`. `type: file` is a binary string, the form emitters read.
+ */
+function paramSchemaSource(param: Json): unknown {
+  if (param.schema !== undefined) return param.schema;
+  if (isRecord(param.content)) {
+    const media = Object.values(param.content)[0];
+    if (isRecord(media) && media.schema !== undefined) return media.schema;
+  }
+  if (!param.type) return { type: "string" };
+  if (param.type === "file") return { type: "string", format: "binary" };
+  return {
+    type: param.type,
+    enum: param.enum,
+    format: param.format,
+    items: param.items,
+    "x-nullable": param["x-nullable"],
+  };
+}
+
+/** The declared single-key array serialization, or nothing when the parameter goes one key per item. */
+function paramArrayFormat(doc: Json, param: Json, location: string): ArrayFormat | undefined {
+  if (typeof doc.swagger === "string") {
+    if (location !== "query" && location !== "formData") return undefined;
+    // Swagger 2 defaults to csv; only `multi` is one key per item.
+    const format = asString(param.collectionFormat, "csv");
+    return format === "csv" || format === "ssv" || format === "tsv" || format === "pipes" ? format : undefined;
+  }
+  return arrayFormatOf(location, param.style, param.explode);
+}
+
+/** multipart when a field is a file or the operation only consumes multipart; urlencoded otherwise, the Swagger 2 default for formData. */
+function swagger2FormEncoding(doc: Json, op: Json, hasFile: boolean): BodyEncoding {
+  if (hasFile) return "multipart";
+  const consumes = (Array.isArray(op.consumes) ? op.consumes : Array.isArray(doc.consumes) ? doc.consumes : [])
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => bodyEncodingForContentType(value));
+  return consumes.includes("multipart") && !consumes.includes("form") ? "multipart" : "form";
+}
+
+function bodyFieldNames(body: Schema): string[] {
+  return body.kind === "object" ? Object.keys(body.properties) : [];
+}
+
+/** `{ type: object, properties: {}, additionalProperties: false }`: a body that can only ever be empty. */
+function isEmptyClosedObject(body: Schema): boolean {
+  return body.kind === "object" && Object.keys(body.properties).length === 0 && !body.additional;
+}
+
+/** What a path key says after `?`: `/v1/messages?beta=true`, `/search?q={query}`. */
+interface PathQuery {
+  /** Wire constants, sent by every surface and never by the caller. A key with no value is sent with an empty value. */
+  constants: Record<string, string>;
+  /** `q={query}`: the query key `q` carries the parameter the spec declared as `query`. */
+  templated: Array<{ key: string; param: string }>;
+  /** One sentence for each thing the path string says that is not sent as written. */
+  problems: string[];
+}
+
+function pathLiteralQuery(path: string): PathQuery {
+  const out: PathQuery = { constants: {}, templated: [], problems: [] };
+  const query = (path.split("#")[0] ?? "").split("?").slice(1).join("?");
+  if (!query) return out;
+  const pairs = [...new URLSearchParams(query)].filter(([key]) => key);
+  const counts = new Map<string, number>();
+  for (const [key] of pairs) counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const [key, value] of pairs) {
+    const param = /^\{([^{}]+)\}$/.exec(value)?.[1];
+    if (param) {
+      out.templated.push({ key, param });
+      continue;
+    }
+    out.constants[key] = value;
+  }
+  for (const [key, count] of counts) {
+    if (count > 1 && key in out.constants) {
+      out.problems.push(`query key ${key} is repeated in the path string; only the last value (${out.constants[key]}) is sent`);
+    }
+  }
+  for (const [key, value] of Object.entries(out.constants)) {
+    if (value.includes("{")) out.problems.push(`query value ${value} for ${key} is partly templated; it is sent as written`);
+  }
+  return out;
+}
+
+/** `beta` for `?beta=true`, `version-2` for `?version=2`. */
+function variantName(literal: Record<string, string>): string {
+  return Object.entries(literal)
+    .map(([key, value]) => (value === "" || value === "true" ? key : `${key}-${value}`))
+    .join("-")
+    .replace(/[^A-Za-z0-9]+(.)?/g, (_match, next: string | undefined) => (next ? next.toUpperCase() : ""));
+}
+
+/** What the caller of `parseOpenApi` already holds that the parser cannot get itself. */
+export interface ParseOptions {
+  /**
+   * Remote documents keyed by absolute URL without fragment, fetched ahead of
+   * time by `fetchRemoteRefs`. Parsing is synchronous and never touches the
+   * network; a remote `$ref` whose document is not here is named as an omission.
+   */
+  remoteDocs?: Record<string, unknown>;
+  /** Requested URL -> the URL it was served from (`fetchRemoteRefs().redirects`). Relative refs in a redirected document resolve against the latter. */
+  remoteRedirects?: Record<string, string>;
+}
+
 export function parseOpenApi(
   source: string,
   text: string,
   overlay?: SpecOverlay,
   webhookSignature?: WebhookSignature,
+  options?: ParseOptions,
 ): ApiIR {
   let doc = parseDoc(text) as Json;
   if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
   const entry = existsSync(source) ? resolve(source) : "";
-  if (entry) doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry, overlay?.refs);
+  if (entry || options?.remoteDocs) {
+    doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry || resolve(source), {
+      refs: overlay?.refs,
+      remoteDocs: options?.remoteDocs,
+      remoteRedirects: options?.remoteRedirects,
+    });
+  }
   if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
   // A YAML file that is not an OpenAPI document must refuse loudly; silently
   // generating an empty kit from it once overwrote a real output directory.
@@ -743,7 +899,39 @@ export function parseOpenApi(
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);
   const authSchemes = authSchemesFromDoc(doc);
-  const declaredGlobalAuth = authRequirementsFrom(doc.security, authSchemes, "OpenAPI root");
+  const omitted: Omission[] = [];
+  const degraded: Omission[] = [];
+  const drop = (construct: string, reason: string, path: string, method?: string, pointer?: string): void => {
+    omitted.push(omission("operation", construct, reason, {
+      path,
+      method,
+      pointer: pointer ?? (method ? pointerOf("paths", path, method) : pointerOf("paths", path)),
+    }));
+  };
+  const warn = (construct: string, reason: string, path: string, method?: string, pointer?: string): void => {
+    degraded.push(omission("degraded", construct, reason, {
+      path,
+      method,
+      pointer: pointer ?? (method ? pointerOf("paths", path, method) : pointerOf("paths", path)),
+    }));
+  };
+  /** Where each kept operation was declared, for rows written after grouping. */
+  const rawPointers = new Map<Operation, string>();
+  /** Constants an operation's own path string carries in its query (`/v1/messages?beta=true`). */
+  const literalQueries = new Map<Operation, Record<string, string>>();
+
+  const rootAuth = readAuthRequirements(doc.security, authSchemes);
+  const declaredGlobalAuth = rootAuth.requirements;
+  for (const problem of rootAuth.unusable) {
+    warn(
+      "auth.unusable",
+      `root security: ${problem}; ${declaredGlobalAuth ? "the other alternatives are kept" : "read as not declared"}`,
+      "#/security",
+      undefined,
+      "#/security",
+    );
+  }
+  for (const problem of rootAuth.repaired) warn("auth.scopes", `root security: ${problem}`, "#/security", undefined, "#/security");
   // Without root security, an operation that omits `security` is public under
   // OpenAPI semantics. When a sibling operation declares its own security the
   // spec is authoring auth per operation, so the omitting operations inherit an
@@ -803,23 +991,51 @@ export function parseOpenApi(
     errorBodies?: Record<string, Schema>;
     stream: boolean;
     authRequirements: AuthRequirement[];
+    authDegraded: boolean;
+    literalQuery: Record<string, string>;
   }> = [];
 
-  const omitted: Omission[] = [];
   for (const [path, rawItem] of Object.entries(paths)) {
     const item = deref(doc, rawItem);
     if (!isRecord(item)) {
-      omitted.push({ path, reason: "path item is not an object" });
+      drop("pathItem.invalid", "path item is not an object", path);
+      continue;
+    }
+    // A path item that is still a $ref here points outside the document: a URL
+    // nobody fetched, or a file that is missing or outside the spec folder.
+    // Every operation under it is gone, so say so once, at the path.
+    if (typeof item.$ref === "string") {
+      const remote = /^https?:\/\//i.test(item.$ref);
+      drop(
+        remote ? "ref.remote" : item.$ref.startsWith("#") ? "ref.unresolved" : "ref.file",
+        remote
+          ? `path item $ref ${item.$ref} was not fetched; pass --fetch-refs to read remote references, or map the prefix with overlay.refs`
+          : `path item $ref ${item.$ref} could not be resolved`,
+        path,
+      );
       continue;
     }
     // Spec order, so the omissions read in the order the author wrote them.
     for (const [method, raw] of Object.entries(item)) {
       if (!PATH_ITEM_METHODS.includes(method)) continue;
-      if (!isRecord(raw)) omitted.push({ method, path, reason: "operation is not an object" });
+      if (!isRecord(raw)) drop("operation.invalid", "operation is not an object", path, method);
       else if (method === "head" && (raw.requestBody !== undefined || collectParams(doc, item, raw).some((param) => asString(param.in) === "body"))) {
-        omitted.push({ method, path, reason: "HEAD request body is not supported by generated transports" });
+        drop("method.headBody", "HEAD request body is not supported by generated transports", path, method);
       }
-      else if (!(HTTP_METHODS as string[]).includes(method)) omitted.push({ method, path, reason: "method not supported" });
+      else if (!(HTTP_METHODS as string[]).includes(method)) drop("method.unsupported", "method not supported", path, method);
+    }
+    // OpenAPI 3.2 keys any other HTTP method (PURGE, COPY, LINK) under
+    // additionalOperations. No generated transport sends one, so each is named.
+    if (isRecord(item.additionalOperations)) {
+      for (const method of Object.keys(item.additionalOperations)) {
+        drop(
+          "method.additionalOperation",
+          `HTTP method ${method} (additionalOperations) is not supported by generated transports`,
+          path,
+          method,
+          pointerOf("paths", path, "additionalOperations", method),
+        );
+      }
     }
     // apis.guru AWS specs key colliding ops as /#Action=Name or /path#param. A
     // fragment never reaches the wire (fetch and urllib both drop it), so the op
@@ -830,59 +1046,128 @@ export function parseOpenApi(
       if (!isRecord(op)) continue;
       const unsupportedSuccessRange = successResponseRange(op.responses);
       if (unsupportedSuccessRange) {
-        omitted.push({
-          method,
+        drop(
+          "response.successRange",
+          `success response range ${unsupportedSuccessRange} is not supported; exact success status required`,
           path,
-          reason: `success response range ${unsupportedSuccessRange} is not supported; exact success status required`,
-        });
+          method,
+        );
         continue;
       }
       const kind = inferKind(method, path);
-      const authRequirements = authRequirementsFrom(op.security, authSchemes, `${method.toUpperCase()} ${path}`)
-        ?? (declaredGlobalAuth === undefined && operationSecurityDeclared ? [] : globalAuthRequirements);
+      const opAuth = readAuthRequirements(op.security, authSchemes);
+      // An operation whose own security cannot be sent keeps the API default,
+      // not anonymous: the spec said it authenticates, and the default is the
+      // closest credential the client holds.
+      const authRequirements = opAuth.requirements
+        ?? (declaredGlobalAuth === undefined && operationSecurityDeclared && !opAuth.unusable.length ? [] : globalAuthRequirements);
+      // Nothing the operation itself declared can be sent; what it sends is a guess.
+      const authDegraded = !opAuth.requirements && opAuth.unusable.length > 0;
+      // With no root security, the fallback is not something the spec called a default.
+      const fallbackSource = declaredGlobalAuth === undefined ? "the first declared scheme" : "the API default";
+      const securityPointer = pointerOf("paths", path, method, "security");
+      for (const problem of opAuth.unusable) {
+        warn(
+          "auth.unusable",
+          opAuth.requirements
+            ? `${problem}; that alternative is not offered, the operation authenticates with ${describeAuth(opAuth.requirements)}`
+            : `${problem}; the operation falls back to ${fallbackSource} (${describeAuth(authRequirements)}) and may be refused by the server`,
+          path,
+          method,
+          securityPointer,
+        );
+      }
+      for (const problem of opAuth.repaired) warn("auth.scopes", problem, path, method, securityPointer);
       const pathParams = [];
       const queryParams = [];
       const headerParams = [];
       const cookieParams = [];
       let body: Schema | undefined;
       let bodyRequired = false;
+      let bodyEncoding: BodyEncoding | undefined;
+      const formFields: Array<{ name: string; schema: Schema; required: boolean; description?: string; file: boolean }> = [];
       for (const param of collectParams(doc, item, op)) {
         const loc = asString(param.in);
         const name = asString(param.name);
+        // Unnamed and unknown-location parameters are named by the omission scan.
         if (!name && loc !== "body") continue;
-        const schema = schemaFromOpenApi(
-          doc,
-          param.schema ?? (param.type ? { type: param.type, enum: param.enum, format: param.format } : { type: "string" }),
-        );
+        const schema = schemaFromOpenApi(doc, paramSchemaSource(param));
+        const arrayFormat = schema.kind === "array" ? paramArrayFormat(doc, param, loc) : undefined;
         const parsed = {
           name,
           schema,
           required: param.required === true || loc === "path",
           description: asString(param.description) || undefined,
           ...paramHints(param),
+          ...(arrayFormat ? { arrayFormat } : {}),
         };
+        // Swagger 2 carries a form or multipart body as one parameter per field.
+        // Not reading them left Slack's chat.postMessage with no channel and no text.
+        if (loc === "formData" && typeof doc.swagger === "string") {
+          formFields.push({
+            name,
+            schema,
+            required: param.required === true,
+            description: parsed.description,
+            file: param.type === "file",
+          });
+          continue;
+        }
         if (loc === "path") pathParams.push(parsed);
         if (loc === "query") queryParams.push(parsed);
         // OpenAPI 3: a header parameter named Content-Type, Accept, or
         // Authorization SHALL be ignored; the transport owns those, and a
         // converter-emitted copy would fight it (a multipart op with a declared
         // Content-Type has no boundary to declare).
-        if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase())) headerParams.push(parsed);
+        if (loc === "header" && !TRANSPORT_HEADER_NAMES.has(name.toLowerCase())) headerParams.push(parsed);
         if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") {
           body = schema;
           bodyRequired = param.required === true;
         }
       }
+      // `/search?q={query}`: the template is in the query, so the parameter the
+      // spec declared `in: path` is sent as the required query key. Leaving it a
+      // constant sent the literal text `{query}`.
+      const pathQuery = pathLiteralQuery(path);
+      for (const { key, param } of pathQuery.templated) {
+        const at = pathParams.findIndex((candidate) => candidate.name === param);
+        const declared = at >= 0 ? pathParams.splice(at, 1)[0] : undefined;
+        queryParams.push({ ...(declared ?? { schema: { kind: "string" as const, nullable: false } }), name: key, required: true });
+      }
+      for (const problem of pathQuery.problems) warn("path.literalQuery", problem, path, method, pointerOf("paths", path));
       for (const match of wirePath.matchAll(/\{([^}]+)\}/g)) {
         const name = match[1];
         if (!name || pathParams.some((param) => param.name === name)) continue;
         pathParams.push({ name, schema: { kind: "string" as const, nullable: false }, required: true });
       }
+      if (formFields.length && body) {
+        warn(
+          "parameter.in",
+          `formData fields (${formFields.map((field) => field.name).join(", ")}) are declared beside a body parameter; only the body is sent`,
+          path,
+          method,
+          pointerOf("paths", path, method, "parameters"),
+        );
+      } else if (formFields.length) {
+        const descriptions = Object.fromEntries(
+          formFields.filter((field) => field.description).map((field) => [field.name, field.description!] as const),
+        );
+        const required = formFields.filter((field) => field.required).map((field) => field.name);
+        body = {
+          kind: "object",
+          properties: Object.fromEntries(formFields.map((field) => [field.name, field.schema] as const)),
+          ...(Object.keys(descriptions).length ? { descriptions } : {}),
+          required,
+          additional: false,
+          nullable: false,
+        };
+        bodyRequired = required.length > 0;
+        bodyEncoding = swagger2FormEncoding(doc, op, formFields.some((field) => field.file));
+      }
       const requestBody = deref(doc, op.requestBody);
       const contentMap = isRecord(requestBody) && isRecord(requestBody.content) ? requestBody.content : undefined;
       if (contentMap && isRecord(requestBody)) bodyRequired = requestBody.required === true;
-      let bodyEncoding: BodyEncoding | undefined;
       if (!body && contentMap) {
         const entries = Object.entries(contentMap);
         // Prefer a content-type we can send; fall back to the first declared so an
@@ -892,23 +1177,45 @@ export function parseOpenApi(
           const [contentType, media] = chosen;
           bodyEncoding = bodyEncodingForContentType(contentType);
           if (bodyEncoding === undefined) {
-            omitted.push({ method, path, reason: `request body content-type ${contentType} is not supported` });
+            drop("requestBody.contentType", `request body content-type ${contentType} is not supported`, path, method);
             continue;
           }
           body = isRecord(media) ? schemaFromOpenApi(doc, media.schema) : { kind: "any" };
           if ((bodyEncoding === "form" || bodyEncoding === "multipart") && !isEncodableFormBody(body)) {
-            omitted.push({ method, path, reason: `${bodyEncoding} body is not a named-field object; nothing to bracket-encode against` });
+            drop("requestBody.formShape", `${bodyEncoding} body is not a named-field object; nothing to bracket-encode against`, path, method);
             continue;
           }
         }
       }
       if (body && method === "get") {
-        omitted.push({
-          method,
-          path,
-          reason: "GET request body is not supported by generated transports",
-        });
-        continue;
+        // fetch refuses a body on GET, so no generated transport can send one.
+        // That is a reason to drop the body, and only a reason to drop the
+        // operation when the caller cannot make the call without it. Stripe
+        // declares an empty optional form body on every GET; refusing those
+        // removed 263 of its 621 operations.
+        const fields = bodyFieldNames(body);
+        if (isEmptyClosedObject(body)) {
+          // Nothing to send and nothing lost.
+        } else if (bodyRequired) {
+          drop(
+            "operation.getBody",
+            `GET requires a request body${fields.length ? ` (${fields.join(", ")})` : ""}; generated transports cannot send a body on GET`,
+            path,
+            method,
+          );
+          continue;
+        } else {
+          warn(
+            "operation.getBody",
+            `optional GET request body${fields.length ? ` (${fields.join(", ")})` : ""} is not sent; generated transports cannot send a body on GET`,
+            path,
+            method,
+            pointerOf("paths", path, method, isRecord(op.requestBody) ? "requestBody" : "parameters"),
+          );
+        }
+        body = undefined;
+        bodyEncoding = undefined;
+        bodyRequired = false;
       }
       const success = successFromResponses(doc, op.responses);
       if (!body) bodyRequired = false;
@@ -934,6 +1241,8 @@ export function parseOpenApi(
         errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
         authRequirements,
+        authDegraded,
+        literalQuery: pathQuery.constants,
       });
     }
   }
@@ -954,9 +1263,11 @@ export function parseOpenApi(
       singular: singularize(resName),
       operations: [],
     };
-    const dispatchQuery = constantParams(item.queryParams);
+    // A constant the path string itself carries (`?beta=true`) is sent the way a
+    // one-value required parameter is: by every surface, never by the caller.
+    const dispatchQuery = { ...constantParams(item.queryParams), ...item.literalQuery };
     const dispatchHeaders = constantParams(item.headerParams);
-    resource.operations.push({
+    const operation: Operation = {
       id: asString(item.op.operationId, `${resName}_${item.kind}_${index + 1}`),
       idAuthored: Boolean(asString(item.op.operationId)),
       name: opName(item.kind, resName),
@@ -996,9 +1307,30 @@ export function parseOpenApi(
       errorBodies: item.errorBodies,
       stream: item.stream || undefined,
       authRequirements: item.authRequirements,
-    });
+      ...(item.authDegraded ? { authDegraded: true as const } : {}),
+    };
+    resource.operations.push(operation);
+    rawPointers.set(operation, pointerOf("paths", item.namingPath, item.method));
+    if (Object.keys(item.literalQuery).length) literalQueries.set(operation, item.literalQuery);
     grouped.set(resName, resource);
   });
+
+  // A beta twin: the same method and wire path as another operation, selected
+  // by a constant in its own path string. The GA operation keeps its name; the
+  // twin is kept beside it under a suffixed name and says what it is a variant
+  // of, so a surface can offer `messages.create` and `messages.createBeta`
+  // instead of losing both (OpenAI POST /responses, Anthropic POST /v1/messages).
+  const allOperations = [...grouped.values()].flatMap((resource) => resource.operations);
+  const baseByRoute = new Map(
+    allOperations.filter((op) => !literalQueries.has(op)).map((op) => [`${op.method} ${op.path}`, op] as const),
+  );
+  for (const [op, literal] of literalQueries) {
+    const base = baseByRoute.get(`${op.method} ${op.path}`);
+    if (!base) continue;
+    const name = variantName(literal);
+    op.variant = { of: base.id, name };
+    op.name = `${op.name}${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  }
 
   // Two operations that produce the same request are not addressable: a client
   // calling either one sends identical bytes, so no generated surface and no
@@ -1030,11 +1362,13 @@ export function parseOpenApi(
       const ids = group.map((op) => op.id).sort();
       for (const op of group) {
         unaddressable.add(op);
-        omitted.push({
-          method: op.method,
-          path: op.path,
-          reason: `operation is not addressable: it sends the same request as ${ids.filter((id) => id !== op.id).join(", ")}, and no parameter distinguishes them`,
-        });
+        drop(
+          "operation.unaddressable",
+          `operation is not addressable: it sends the same request as ${ids.filter((id) => id !== op.id).join(", ")}, and no parameter distinguishes them`,
+          op.path,
+          op.method,
+          rawPointers.get(op),
+        );
       }
     }
     if (unaddressable.size) resource.operations = resource.operations.filter((op) => !unaddressable.has(op));
@@ -1045,6 +1379,14 @@ export function parseOpenApi(
   // first usable scheme, so the projection reads straight off the requirements.
   const authScheme = compatibilityAuth(globalAuthRequirements, authSchemes);
   const webhooks = webhooksFromDoc(doc);
+  // The second reader: everything the document declares that the IR above does
+  // not carry. A path item that was dropped whole is already an operation row,
+  // so nothing beneath it is reported twice.
+  const droppedPaths = new Set(omitted.filter((row) => !row.method).map((row) => row.path));
+  const reduced = sortOmissions([
+    ...degraded,
+    ...scanUnmodeled(doc).filter((row) => !droppedPaths.has(row.path)),
+  ]);
   const ir: ApiIR = {
     name: asString(info.title, "API"),
     version: asString(info.version, "0.0.0"),
@@ -1060,6 +1402,7 @@ export function parseOpenApi(
       : {}),
     schemas,
     ...(omitted.length ? { omitted } : {}),
+    ...(reduced.length ? { degraded: reduced } : {}),
     source: {
       openapi: asString(doc.openapi, asString(doc.swagger, "unknown")),
       pathCount: Object.keys(paths).length,

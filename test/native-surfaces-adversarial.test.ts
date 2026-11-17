@@ -440,7 +440,7 @@ describe("adversarial native SDK surfaces", () => {
       paths: {
         "/required": { post: { operationId: "required", requestBody: { required: true, content: { "application/json": { schema: { type: "string", nullable: true } } } }, responses: { "200": { description: "ok" } } } },
         "/default-optional": { post: { operationId: "optional", requestBody: { content: { "application/json": { schema: { type: "string", nullable: true } } } }, responses: { "200": { description: "ok" } } } },
-        "/get-body": { get: { operationId: "getBody", requestBody: { content: { "application/json": { schema: { type: "object" } } } }, responses: { "200": { description: "ok" } } } },
+        "/get-body": { get: { operationId: "getBody", requestBody: { required: true, content: { "application/json": { schema: { type: "object" } } } }, responses: { "200": { description: "ok" } } } },
         "/head-body": { head: { operationId: "headBody", requestBody: { content: { "application/json": { schema: { type: "object" } } } }, responses: { "200": { description: "ok" } } } },
       },
     }));
@@ -449,11 +449,11 @@ describe("adversarial native SDK surfaces", () => {
     expect(oasOps.find((op) => op.id === "optional")?.bodyRequired).toBe(false);
     expect(oasOps.some((op) => op.id === "getBody" || op.id === "headBody")).toBe(false);
     expect(openapi.omitted).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "get", path: "/get-body", reason: "GET request body is not supported by generated transports" }),
+      expect.objectContaining({ method: "get", path: "/get-body", reason: "GET requires a request body; generated transports cannot send a body on GET" }),
       expect.objectContaining({ method: "head", path: "/head-body", reason: "HEAD request body is not supported by generated transports" }),
     ]));
     const readme = generateSurfaces(openapi).files["README.md"] ?? "";
-    expect(readme).toContain("GET request body is not supported by generated transports");
+    expect(readme).toContain("GET requires a request body; generated transports cannot send a body on GET");
     expect(readme).toContain("HEAD request body is not supported by generated transports");
 
     const swagger = parseOpenApi("swagger", JSON.stringify({

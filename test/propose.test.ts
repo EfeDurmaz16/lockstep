@@ -683,6 +683,7 @@ paths:
     get:
       operationId: GetItemsSearch
       requestBody:
+        required: true
         content:
           application/json:
             schema:
@@ -694,11 +695,12 @@ paths:
 `,
     );
     expect(ir.resources.flatMap((resource) => resource.operations)).toHaveLength(0);
-    expect(ir.omitted).toContainEqual({
+    expect(ir.omitted).toContainEqual(expect.objectContaining({
       method: "get",
       path: "/items/search",
-      reason: "GET request body is not supported by generated transports",
-    });
+      construct: "operation.getBody",
+      reason: "GET requires a request body (query); generated transports cannot send a body on GET",
+    }));
     expect(proposeScenarios(ir, 20)).toEqual([]);
   });
 
