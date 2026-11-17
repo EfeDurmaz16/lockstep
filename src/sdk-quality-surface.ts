@@ -1420,6 +1420,21 @@ function operationAllowsLooseReturn(api: ApiIR, op: Operation): boolean {
   return !op.stream && (op.successStatus === 204 || schemaContainsFreeForm(api, op.success));
 }
 
+/**
+ * The TypeScript contract for a response the spec promises has no body: a 204 or
+ * 205, or a write whose success entry declares no content. The call resolves to
+ * nothing, so its return type carries no kind. Python still returns the empty
+ * object. Kept here, not imported from the emitter, so the gate stays independent.
+ */
+function typeScriptReturnsNothing(op: Operation): boolean {
+  return op.successStatus === 204 || op.successStatus === 205 || (op.successEmpty === true && op.method !== "get");
+}
+
+function expectedReturnTypeKinds(api: ApiIR, op: Operation, language: PublicSurfaceLanguage): Set<SurfaceTypeKind> {
+  if (language === "typescript" && !op.stream && typeScriptReturnsNothing(op)) return new Set();
+  return schemaTypeKinds(api, op.success);
+}
+
 type SurfaceTypeKind = "string" | "number" | "integer" | "boolean" | "array" | "structured" | "free-form";
 
 function schemaTypeKinds(api: ApiIR, schema: Schema | undefined, seen = new Set<Schema>()): Set<SurfaceTypeKind> {
@@ -1556,7 +1571,7 @@ function compareCallable(
   }
   if (!actual.returnType) mismatch(mismatches, language, `${label}.return-type`, "non-empty annotation", actual.returnType, ref);
   if (actual.returnType) {
-    const expectedKinds = schemaTypeKinds(api, op.success);
+    const expectedKinds = expectedReturnTypeKinds(api, op, language);
     const actualKinds = inspectedTypeKinds(actual.returnType, language);
     if (!kindsCompatible(expectedKinds, actualKinds)) {
       mismatch(mismatches, language, `${label}.return-type`, [...expectedKinds].sort(compareText), actual.returnType, ref);

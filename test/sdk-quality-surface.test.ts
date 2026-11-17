@@ -645,6 +645,42 @@ describe("public SDK quality surface", () => {
     }
   });
 
+  it("requires a TypeScript void return when the spec promises no body", () => {
+    const cases = [
+      { name: "no-content", status: "204", operationId: "deleteWidget", method: "delete" },
+      { name: "empty-write", status: "200", operationId: "touchWidget", method: "post" },
+    ] as const;
+    for (const item of cases) {
+      const spec = JSON.stringify({
+        openapi: "3.0.3",
+        info: { title: `${item.name} probe`, version: "1" },
+        paths: {
+          "/widgets/{id}": {
+            [item.method]: {
+              operationId: item.operationId,
+              summary: item.name,
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { [item.status]: { description: item.name } },
+            },
+          },
+        },
+      });
+      const api = parseOpenApi(`${item.name}.json`, spec);
+      const files = generateSurfaces(api).files;
+      const declaration = files["dist/sdk.d.mts"]!;
+      expect(declaration).toContain("APIPromise<void>;");
+      const returnFindings = (gate: ReturnType<typeof gatePublicSdkSurface>) =>
+        gate.mismatches.filter((finding) => finding.operationRef === item.operationId && finding.code.endsWith("return-type"));
+      const accepted = gatePublicSdkSurface(api, files);
+      expect(returnFindings(accepted), JSON.stringify(returnFindings(accepted))).toEqual([]);
+      const drifted = gatePublicSdkSurface(api, {
+        ...files,
+        "dist/sdk.d.mts": declaration.replaceAll("APIPromise<void>;", "APIPromise<Record<string, unknown>>;"),
+      });
+      expect(returnFindings(drifted)).toContainEqual(expect.objectContaining({ language: "typescript", code: "primary.return-type" }));
+    }
+  });
+
   it("rejects concrete type drift in TypeScript and Python annotations", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
