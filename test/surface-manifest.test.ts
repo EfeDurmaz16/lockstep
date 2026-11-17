@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { commandOnPath } from "../src/python-floor.js";
-import { surfaceManifestFromKit } from "../src/surface/from-kit.js";
+import { surfaceManifestFromKit } from "../src/commands/surface-manifest.js";
 import {
   bindingsFor,
   loadSpecFor,
