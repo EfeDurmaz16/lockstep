@@ -57,7 +57,8 @@ The `search` list stays under 2,000 tokens at every size; a test holds it there 
 
 ## Result size
 
-- One result has a token budget (`mcp.maxResultTokens`, default 6,000). A list over the budget loses trailing rows; the result stays valid JSON, says how many rows were returned of how many, and how to get the rest. The cursor of a cut page is withheld so no row is skipped.
+- One result has a token budget (`mcp.maxResultTokens`, default 6,000), counted on the whole serialized tool result. A tool result carries the JSON twice (escaped text and `structuredContent`), so one copy gets a bit less than half. A list over the budget loses trailing rows; the result stays valid JSON, says how many rows were returned of how many, and how to get the rest. The cursor of a cut page is withheld so no row is skipped.
+- `describe_operation` is held to the same budget, because search mode asks for it before every call. A large operation loses its output schema first (top-level keys, then nothing), then the example, then the depth of its input schema; cut parts carry a note and the result says what was cut. The server still validates against the full schema, so a wrong nested field comes back as an error that names it. On the Sentry spec (222 operations in the local copy) the largest describe went from 8,823 tokens on the wire (`projects.updateMonitor`, 4 operations over budget) to 5,514, with none over.
 - `fields` keeps only the named keys of each row.
 - Search results are paged (8 by default, 25 at most) with a total and the next offset.
 

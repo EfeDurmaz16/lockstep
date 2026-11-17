@@ -440,7 +440,8 @@ describe("generated MCP server: result size and paging", () => {
     try {
       const cut = await client.callTool("harbor_orders_list");
       const text = cut.content[0]?.text ?? "";
-      expect(text.length).toBeLessThanOrEqual(4000);
+      // The budget covers the whole tool result: the text copy and the structured copy.
+      expect(JSON.stringify(cut).length).toBeLessThanOrEqual(1000 * 4);
       const body = JSON.parse(text) as { result: { data: unknown[] }; truncated: { returned_items: number; total_items: number; hint: string }; page?: unknown };
       expect(body.truncated.total_items).toBe(400);
       expect(body.result.data.length).toBe(body.truncated.returned_items);
@@ -723,6 +724,69 @@ describe("generated MCP server: large APIs", () => {
     } finally {
       await client.close();
     }
+
+    // describe_operation is a step of every search-mode call, so it is held to the result budget too.
+    const describeState = kit.module.createState(kit.module.resolveConfig(["--mode", "search"], {}));
+    describeState.config.log = () => undefined;
+    let largest = 0;
+    for (const row of buildMcpServerPlan(big, mcpOperationSeeds(big), { version: "1", authSchemes: [] }).operations) {
+      const reply = await kit.module.handleMessage(describeState, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "fat_describe_operation", arguments: { operation: row.id } } });
+      expect(reply?.result?.isError, row.id).toBeUndefined();
+      largest = Math.max(largest, Math.ceil(JSON.stringify(reply?.result).length / 4));
+    }
+    expect(largest).toBeLessThanOrEqual(6000);
+  }, 120_000);
+});
+
+/** One operation with a 300-field response and a deep request body: a describe that cannot fit whole. */
+const reports = parseOpenApi("reports", JSON.stringify({
+  openapi: "3.0.3",
+  info: { title: "Reports", version: "1.0.0" },
+  servers: [{ url: "http://127.0.0.1:1" }],
+  paths: {
+    "/reports": {
+      post: {
+        operationId: "createReport",
+        summary: "Create a report",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: {
+            type: "object",
+            required: ["title", "layout"],
+            properties: {
+              title: { type: "string" },
+              layout: (function deep(level: number): Record<string, unknown> {
+                return level === 0
+                  ? { type: "string" }
+                  : { type: "object", properties: Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`level${level}_field${index}`, deep(level - 1)])) };
+              })(5),
+            },
+          } } },
+        },
+        responses: { "201": { description: "ok", content: { "application/json": { schema: {
+          type: "object",
+          properties: Object.fromEntries(Array.from({ length: 300 }, (_, index) => [`metric_${index}`, { type: "object", properties: { value: { type: "number" }, unit: { type: "string" }, note: { type: "string" } } }])),
+        } } } } },
+      },
+    },
+  },
+}));
+
+describe("generated MCP server: describe on a large operation", () => {
+  it("cuts the output schema first, keeps the input fields, marks the cut, and fits the result budget", async () => {
+    const kit = await writeKit(reports);
+    const described = await callInProcess(kit, ["--mode", "search"], {}, "reports_describe_operation", { operation: "reports.create" });
+    expect(JSON.stringify(described).length).toBeLessThanOrEqual(6000 * 4);
+    const body = described.structuredContent as { inputSchema: { properties: Record<string, unknown>; required: string[] }; truncated?: { hint: string }; outputSchema?: unknown };
+    expect(body.truncated?.hint).toContain("outputSchema");
+    expect(Object.keys(body.inputSchema.properties)).toEqual(["body", "fields"]);
+    const inner = body.inputSchema.properties.body as { properties: Record<string, unknown>; required: string[] };
+    expect(Object.keys(inner.properties)).toEqual(["title", "layout"]);
+    expect(inner.required).toEqual(["title", "layout"]);
+    // A small budget still answers, with the top-level fields the agent must send.
+    const tight = await callInProcess(kit, ["--mode", "search", "--max-result-tokens", "600"], {}, "reports_describe_operation", { operation: "reports.create" });
+    expect(JSON.stringify(tight).length).toBeLessThanOrEqual(600 * 4);
+    expect((tight.structuredContent as { inputSchema: { properties: Record<string, unknown> } }).inputSchema.properties.body).toBeDefined();
   }, 120_000);
 });
 

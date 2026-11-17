@@ -160,6 +160,15 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
+/**
+ * True when the whole tool result for this payload fits maxResultTokens. A result
+ * travels twice, as escaped text and as structuredContent, so the budget is checked
+ * against the serialized tool result, not against one copy.
+ */
+export function fitsBudget(payload: Record<string, unknown>, config: ServerConfig): boolean {
+  return JSON.stringify(ok(payload)).length <= config.maxResultTokens * 4;
+}
+
 // ---------------------------------------------------------------------------
 // Configuration: flags beat environment, environment beats generated defaults
 // ---------------------------------------------------------------------------
@@ -172,7 +181,7 @@ const FLAG_SPECS: Array<{ flag: string; env: string; value: string; help: string
   { flag: "--tools", env: "MCP_TOOLS", value: "a,b", help: "Limit the surface to these tools or operations." },
   { flag: "--allow-destructive", env: "MCP_ALLOW_DESTRUCTIVE", value: "a,b|*", help: "Destructive operations to enable. Denied unless listed." },
   { flag: "--base-url", env: "BASE_URL", value: "url", help: "API base URL." },
-  { flag: "--max-result-tokens", env: "MCP_MAX_RESULT_TOKENS", value: "n", help: "Budget for one tool result. Larger results are cut and marked." },
+  { flag: "--max-result-tokens", env: "MCP_MAX_RESULT_TOKENS", value: "n", help: "Budget for one whole tool result (text and structured copies together). Larger results are cut and marked." },
   { flag: "--timeout-ms", env: "MCP_TIMEOUT_MS", value: "n", help: "Wall clock for one tool call, passed to the API request." },
   { flag: "--host", env: "MCP_HOST", value: "host", help: "HTTP bind address. Default 127.0.0.1." },
   { flag: "--port", env: "MCP_PORT", value: "n", help: "HTTP port. Default 3000." },
@@ -548,8 +557,8 @@ export function shapeResult(row: OperationRow, value: unknown, args: Args, confi
       ? { next_cursor: cursor, has_more: true, hint: "More rows exist. Call " + selfRef(row, config) + " again with " + row.pagination.param + " set to next_cursor and the same other arguments." }
       : { next_cursor: null, has_more: false, hint: "This is the last page." };
   }
-  const budget = config.maxResultTokens * 4;
-  if (JSON.stringify(envelope).length <= budget) return envelope;
+  const fits = (value: Envelope): boolean => fitsBudget(value as Record<string, unknown>, config);
+  if (fits(envelope)) return envelope;
 
   // Over budget. First drop trailing rows of the list, keeping valid JSON.
   const holder = Array.isArray(result) ? undefined : isRecord(result) && itemsPath && Array.isArray(result[itemsPath]) ? itemsPath
@@ -573,7 +582,7 @@ export function shapeResult(row: OperationRow, value: unknown, args: Args, confi
     });
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
-      if (JSON.stringify(withRows(mid)).length <= budget) low = mid;
+      if (fits(withRows(mid))) low = mid;
       else high = mid - 1;
     }
     if (low >= 1) return withRows(low);
@@ -584,7 +593,7 @@ export function shapeResult(row: OperationRow, value: unknown, args: Args, confi
     result: cutStrings(result, 400),
     truncated: { reason: "result_too_large", hint: "Long text values were cut to 400 characters and marked." + narrow },
   };
-  if (JSON.stringify(shortened).length <= budget) return shortened;
+  if (fits(shortened)) return shortened;
   // Nothing fits: say so and name the fields the caller can ask for.
   return {
     truncated: {
@@ -859,6 +868,60 @@ export function searchOperations(rows: OperationRow[], query: string): Array<{ r
   return scored.sort((left, right) => right.score - left.score || left.row.id.localeCompare(right.row.id));
 }
 
+const SCHEMA_CUT = "Cut to fit the result budget. The server still checks the full schema; a wrong field comes back as an error that names it.";
+
+/** A copy of a JSON schema with everything below depth levels replaced by its type and a note. */
+function nestedSchema(schema: unknown): boolean {
+  return isRecord(schema) && (isRecord(schema.properties) || Array.isArray(schema.anyOf) || (isRecord(schema.items) && nestedSchema(schema.items)));
+}
+
+export function capSchema(schema: unknown, depth: number): unknown {
+  if (!isRecord(schema)) return schema;
+  const nested = nestedSchema(schema);
+  if (depth <= 0 && nested) {
+    return { ...(schema.type !== undefined ? { type: schema.type } : {}), description: SCHEMA_CUT };
+  }
+  const out: Record<string, unknown> = { ...schema };
+  if (isRecord(schema.properties)) {
+    out.properties = Object.fromEntries(Object.entries(schema.properties).map(([name, child]) => [name, capSchema(child, depth - 1)]));
+  }
+  if (isRecord(schema.items)) out.items = capSchema(schema.items, depth - 1);
+  if (Array.isArray(schema.anyOf)) out.anyOf = (schema.anyOf as unknown[]).map((variant) => capSchema(variant, depth - 1));
+  return out;
+}
+
+/**
+ * Fit a describe result to the budget. The input schema is what the agent needs to
+ * call the operation, so the output schema goes first (top-level keys, then nothing),
+ * then the input schema is cut by depth, then the example. Every cut is marked.
+ */
+export function shapeDescription(full: Record<string, unknown>, config: ServerConfig): Record<string, unknown> {
+  const fits = (value: Record<string, unknown>): boolean => fitsBudget(value, config);
+  if (fits(full)) return full;
+  const cut = (value: Record<string, unknown>, what: string): Record<string, unknown> => ({
+    ...value,
+    truncated: { reason: "result_too_large", hint: what + " The full schema is " + estimateTokens(JSON.stringify(full)) + " tokens against a " + config.maxResultTokens + " token budget." },
+  });
+  const steps: Array<Record<string, unknown>> = [];
+  if (full.outputSchema !== undefined) {
+    steps.push(cut({ ...full, outputSchema: capSchema(full.outputSchema, 2) }, "outputSchema keeps its top-level keys only."));
+    steps.push(cut(Object.fromEntries(Object.entries(full).filter(([key]) => key !== "outputSchema")), "outputSchema was left out; the result arrives under result as the API returns it."));
+  }
+  // A deeper input schema beats the example: the example is one call, the schema is every call.
+  const noOutput = Object.fromEntries(Object.entries(full).filter(([key]) => key !== "outputSchema"));
+  const bare = Object.fromEntries(Object.entries(noOutput).filter(([key]) => key !== "example"));
+  const dropped = full.outputSchema !== undefined ? "outputSchema was left out" : "Nothing was cut from the output";
+  steps.push(cut(bare, dropped + " and the example was left out."));
+  for (const depth of [6, 4, 3, 2, 1]) {
+    const input = capSchema(full.inputSchema, depth);
+    const what = depth === 1 ? "inputSchema keeps its top-level fields only" : "inputSchema is cut below depth " + depth + "; cut parts are marked";
+    steps.push(cut({ ...noOutput, inputSchema: input }, dropped + " and " + what + "."));
+    steps.push(cut({ ...bare, inputSchema: input }, dropped + ", the example was left out and " + what + "."));
+  }
+  for (const step of steps) if (fits(step)) return step;
+  return steps[steps.length - 1]!;
+}
+
 function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHandler[] {
   const slug = SERVER.slug;
   const names = { search: slug + "_search_operations", describe: slug + "_describe_operation", read: slug + "_read", write: slug + "_write" };
@@ -984,6 +1047,7 @@ function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHa
           properties: {
             operation: { type: "string" }, description: { type: "string" }, access: { type: "string" }, call_with: { type: "string" },
             inputSchema: { type: "object" }, outputSchema: { type: "object" }, example: { type: "object" }, pagination: { type: "object" }, blocked: { type: "string" },
+            truncated: { type: "object", description: "Present when the schemas were cut to fit the result budget: what was cut." },
           },
         },
         annotations: annotationsOf("Describe a " + SERVER.title + " operation", "read", true),
@@ -993,7 +1057,7 @@ function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHa
         if (typeof row === "string") return unknown(row);
         const blocked = blockedReason(row, config);
         const callWith = row.access === "read" ? names.read : names.write;
-        return ok({
+        return ok(shapeDescription({
           operation: row.id,
           description: row.description,
           access: row.access,
@@ -1003,7 +1067,7 @@ function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHa
           example: { operation: row.id, arguments: row.example },
           ...(row.pagination ? { pagination: row.pagination } : {}),
           ...(blocked ? { blocked } : {}),
-        });
+        }, config));
       },
     },
     {
