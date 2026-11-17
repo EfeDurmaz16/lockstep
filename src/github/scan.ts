@@ -39,14 +39,75 @@ function escapeRegex(text: string): string {
 }
 
 /**
+ * The last parameter written as a trailing concatenation: `'/v1/customers/' + id`.
+ * The expression must not be followed by another `+`, which would make it a
+ * longer route (`'/v1/customers/' + id + '/orders'`).
+ */
+const TRAILING_CONCAT = String.raw`["'\x60]\s*\+\s*[A-Za-z_$][\w$.]*(?:\([^)\n]*\)+)?(?!\s*\+)`;
+
+const ROUTE_END = String.raw`(?=["'\x60?#)\s;,]|\\n|$)`;
+
+/**
+ * Where a route may start: right after an opening quote, after a base URL
+ * written as the first thing in the literal (`f"{base_url}/x"`, `` `${base}/x` ``,
+ * `{{baseUrl}}/x`, `"$BASE/x"`), after a host, or after whitespace or `(` in
+ * prose. Not after a path segment or an id, so `/threads/{id}/emails` is not
+ * `/emails`, and not after `"/domains/" + id + `, which continues a longer route.
+ */
+const ROUTE_START = String.raw`(?<=^|[\s(]|(?<!["'\x60]\s*\+\s*[\w$.()\[\]]+\s*\+\s*)["'\x60]|["'\x60]\$?\{[^{}"'\x60\n]*\}|\{\{[^{}\n]*\}\}|(?:^|["'\x60\s])\$\{?[A-Za-z_]\w*\}?|https?:\/\/[^\s"'\x60\/]+)`;
+
+/** An optional trailing slash, unless a concatenation follows it. */
+const TRAILING_SLASH = String.raw`(?:/(?!["'\x60]\s*\+))?`;
+
+/**
  * A regex for one route as it appears inside a string literal. The route must
  * end where the literal ends (quote, backtick, `?`, `#`, whitespace, `)`), so
  * `/v1/shipments` does not match `/v1/shipments/{id}` or `/v1/shipment`.
+ *
+ * A trailing slash is allowed, except right before a concatenation: in
+ * `'/v1/customers/' + id` the slash is the start of the id, so that literal is
+ * the by-id route, never the list route.
  */
 export function pathPattern(path: string): RegExp {
   const parts = path.replace(/\/+$/, "").split(/\{[^}]*\}/);
-  const body = parts.map(escapeRegex).join(PARAM_SLOT);
-  return new RegExp(`${body}/?(?=["'\\x60?#)\\s]|\\\\n|$)`);
+  const endsWithParam = parts.length > 1 && parts[parts.length - 1] === "";
+  const body = endsWithParam
+    ? `${parts.slice(0, -1).map(escapeRegex).join(PARAM_SLOT)}(?:${PARAM_SLOT}|${TRAILING_CONCAT})`
+    : parts.map(escapeRegex).join(PARAM_SLOT);
+  return new RegExp(`${ROUTE_START}${body}${TRAILING_SLASH}${ROUTE_END}`);
+}
+
+/** How comments are written in a language's source. */
+export type CommentStyle = "c" | "python";
+
+/**
+ * Which lines are comments, not code. C style (TypeScript, JavaScript, Go):
+ * `//` lines and `/* ... *\/` blocks. Python: `#` lines and triple-quoted
+ * docstrings. TypeScript `#field` is code, so the style must match the
+ * language. Code before a trailing comment on the same line still counts.
+ */
+export function commentLines(lines: readonly string[], style: CommentStyle): boolean[] {
+  const out: boolean[] = [];
+  let inBlock = false;
+  for (const line of lines) {
+    if (style === "python") {
+      const quotes = (line.match(/"""|'\'\'/g) ?? []).length;
+      out.push(inBlock || /^\s*#/.test(line) || /^\s*[rRbBuUfF]{0,2}("""|'\'\')/.test(line));
+      if (quotes % 2 === 1) inBlock = !inBlock;
+      continue;
+    }
+    out.push(inBlock || /^\s*(?:\/\/|\/\*|\*)/.test(line));
+    // Only a line that starts with /* opens a block: "*\/*" in an Accept header is a string.
+    const start = /^\s*\/\*/.exec(line);
+    if (inBlock) inBlock = !line.includes("*/");
+    else if (start) inBlock = !line.includes("*/", start[0].length);
+  }
+  return out;
+}
+
+export interface ScanOptions {
+  /** Skip whole-line comments of this style. Set for SDK source; left unset for Markdown, where `#` is a heading. */
+  comments?: CommentStyle;
 }
 
 const METHOD_PATTERNS: RegExp[] = [
@@ -117,13 +178,16 @@ export function findOperationRefs(
   text: string,
   needle: OperationNeedle,
   siblingMethods: ReadonlySet<string> = new Set(),
+  options: ScanOptions = {},
 ): SourceRef[] {
   const lines = text.split(/\r?\n/);
   const route = pathPattern(needle.path);
   const refs: SourceRef[] = [];
   const seen = new Set<number>();
+  const comments = options.comments ? commentLines(lines, options.comments) : [];
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
+    if (comments[i]) continue;
     if (route.test(line)) {
       let methods = methodsNear([line]);
       if (!methods.size) methods = methodsNear(lines.slice(Math.max(0, i - 3), i + 4));

@@ -81,7 +81,8 @@ function implementationRefs(files: readonly ScannedFile[], rows: readonly Surfac
   const spec = needle(row, language);
   const others = siblings(rows, row);
   const refs: SourceRef[] = [];
-  for (const file of files) refs.push(...findOperationRefs(file.file, file.text, { ...spec, names: [] }, others));
+  const comments = language === "python" ? "python" : "c";
+  for (const file of files) refs.push(...findOperationRefs(file.file, file.text, { ...spec, names: [] }, others, { comments }));
   return refs;
 }
 
@@ -304,7 +305,7 @@ export function renderIssueBody(report: HandwrittenReport, api: { name: string; 
     "<details><summary>How this was found</summary>",
     "",
     report.scanned
-      ? `Lockstep read ${report.filesScanned} source files${report.truncated ? " (the scan stopped at its file limit, so some files were not read)" : ""} and looked for each operation's route as a string, with the HTTP method next to it. An operation built from parts at run time can be reported as missing when it is not. Changes are named with the same ids as the spec pull request comment.`
+      ? `Lockstep read ${report.filesScanned} source files${report.truncated ? " (the scan stopped at its file limit, so some files were not read)" : ""} and looked for each operation's route as a string, with the HTTP method next to it. Comments and docstrings were skipped. An operation whose route a helper function assembles from parts can be reported as missing when it is not. Changes are named with the same ids as the spec pull request comment.`
       : "Lockstep listed the changes in the spec diff. It did not read this SDK's source.",
     "",
     "This issue is updated in place on every run and closed when nothing is left.",
