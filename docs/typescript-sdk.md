@@ -72,7 +72,7 @@ publish:
 
 `RequestOptions`, the last argument of every method: `headers`, `query`, `timeout`, `signal`, `maxRetries`, `idempotencyKey`, `maxElapsedTime`, `lastEventId`.
 
-`client.withOptions({ ... })` returns a copy with some options replaced. `client.call(method, path, { body, query, headers })` reaches a path the spec does not declare yet, with the same auth, retries and errors.
+`client.withOptions({ ... })` returns a copy with some options replaced. Its `headers` add to the client's own, and `fetch` or `transport` replaces the other. A per-request header set to `undefined` is removed from that request, including the credential header auth would add. `client.call(method, path, { body, query, headers })` reaches a path the spec does not declare yet, with the same auth, retries and errors.
 
 ## Responses
 
@@ -118,7 +118,7 @@ Each error has `status`, `headers`, `body`, `code`, `requestId` and `retryable`.
 
 ## Retries
 
-Two retries by default for connection failures, timeouts, 408, 409, 429 and 5xx, with backoff from 1 second doubling to 8 seconds and up to 20 percent jitter. `Retry-After` and `retry-after-ms` are obeyed. `x-should-retry: true` or `false` from the server overrides the status table. A retry carries `x-retry-count`.
+Two retries by default for connection failures, timeouts, 408, 409, 429 and 5xx, with backoff from 1 second doubling to 8 seconds and up to 20 percent jitter. `Retry-After` and `retry-after-ms` are obeyed. `x-should-retry: true` or `false` from the server overrides the status table, and the error's `retryable` says the same. A retry carries `x-retry-count`.
 
 An unsafe call (POST, PATCH) is retried only when the caller supplied an idempotency key, through `opts.idempotencyKey` or the operation's `Idempotency-Key` header. The SDK reuses that key on every attempt and never invents one. See `DECISIONS.md`, "An idempotency key is the caller's, never the client's".
 

@@ -3621,8 +3621,14 @@ export class ApiError extends Error {
     for (let proto = Object.getPrototypeOf(this) as { constructor: { name: string } } | null; proto && proto !== Error.prototype; proto = Object.getPrototypeOf(proto) as typeof proto) lineage.push(proto.constructor.name);
     Object.defineProperty(this, ERROR_BRAND, { value: lineage });
   }
-  /** True when sending the same call again could succeed: connection failure, timeout, 408, 409, 429 or 5xx. */
+  /**
+   * True when sending the same call again could succeed: connection failure, timeout, 408,
+   * 409, 429 or 5xx. A server that answered \`x-should-retry\` decides, as it did for the retry.
+   */
   get retryable(): boolean {
+    const advice = this.headers?.["x-should-retry"];
+    if (advice === "true") return true;
+    if (advice === "false") return false;
     if (this.status === 0) return this.type === "timeout" || this.type === "connection_error";
     return this.status === 408 || this.status === 409 || this.status === 429 || this.status >= 500;
   }
@@ -3833,6 +3839,11 @@ export class ${coreName} {
     const merged: ClientOptions = { ...this.options, ...options };
     // The stored token is the resolved credential, so a new apiKey must replace it.
     if (options.apiKey !== undefined && options.token === undefined) merged.token = options.apiKey;
+    // Headers add to the client's own; a header set to undefined is dropped.
+    if (options.headers) merged.headers = { ...this.options.headers, ...options.headers };
+    // fetch and transport are one choice: setting one replaces the other.
+    if (options.transport) delete merged.fetch;
+    if (options.fetch) delete merged.transport;
     const next = new Self(merged);
     next.responseValidator ??= this.responseValidator;
     return next;
@@ -4043,10 +4054,14 @@ export class ${coreName} {
     if (opts?.lastEventId !== undefined && !Object.keys(baseHeaders).some((key) => key.toLowerCase() === "last-event-id")) {
       baseHeaders["Last-Event-ID"] = opts.lastEventId;
     }
+    // A header the caller set to undefined is removed, including one auth would add.
+    const droppedHeaders = new Set<string>();
     if (opts?.headers) {
       for (const [key, value] of Object.entries(opts.headers)) {
-        if (value === undefined) delete baseHeaders[key.toLowerCase()];
-        else baseHeaders[key.toLowerCase()] = value;
+        if (value === undefined) {
+          delete baseHeaders[key.toLowerCase()];
+          droppedHeaders.add(key.toLowerCase());
+        } else baseHeaders[key.toLowerCase()] = value;
       }
     }
     if (extraCookies) {
@@ -4092,6 +4107,7 @@ export class ${coreName} {
       }
       try {
         await this.applyAuth(url, headers, authRequirements, { attempt, signal: controller.signal }, () => timedOut);
+        for (const key of Object.keys(headers)) if (droppedHeaders.has(key.toLowerCase())) delete headers[key];
       } catch (cause) {
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);

@@ -286,9 +286,27 @@ describe("one resource over the core, on the wire", () => {
     const error = await (await items()).get("i1").then(() => undefined, (cause: unknown) => cause as Record<string, any>);
     expect(error?.name).toBe("InternalServerError");
     expect(error?.requestId).toBe("req_9");
-    expect(error?.retryable).toBe(true);
-    expect(JSON.parse(JSON.stringify(error))).toMatchObject({ status: 503, requestId: "req_9", retryable: true });
+    // The server said not to retry, the client did not, and the error says the same.
+    expect(error?.retryable).toBe(false);
+    expect(JSON.parse(JSON.stringify(error))).toMatchObject({ status: 503, requestId: "req_9", retryable: false });
     expect(seen).toHaveLength(1);
+  });
+
+  it("merges headers in withOptions, lets a request drop the credential, and swaps fetch for a transport", async () => {
+    handler = (_request, response) => json(response, 200, { id: "i1" });
+    const Core = classEnding(await load("dist/sdk/core/client.mjs"), "Core");
+    const Items = classEnding(await load("dist/sdk/resources/items.mjs"), "Resource");
+    const core = new Core({ baseUrl, apiKey: "k", headers: { "x-team": "a" }, fetch: globalThis.fetch }) as Record<string, any>;
+    await new Items(core.withOptions({ headers: { "x-trace": "t1" } })).get("i1");
+    expect(seen[0]?.headers).toMatchObject({ "x-team": "a", "x-trace": "t1" });
+
+    await new Items(core).get("i1", { headers: { authorization: undefined } });
+    expect(seen[1]?.headers.authorization).toBeUndefined();
+
+    const sent: string[] = [];
+    const transport = { send: async (request: Request) => { sent.push(request.url); return fetch(request); } };
+    await new Items(core.withOptions({ transport })).get("i1");
+    expect(sent).toEqual([`${baseUrl}/v1/items/i1`]);
   });
 
   it("retries a GET on 503 and counts the retry on the wire", async () => {
