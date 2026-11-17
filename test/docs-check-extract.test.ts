@@ -186,6 +186,53 @@ describe("polite crawling", () => {
   });
 });
 
+describe("crawl scope and request budget", () => {
+  function siteFetch(site: Record<string, { status?: number; type?: string; body?: string; location?: string }>, served: string[]) {
+    return (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      served.push(url);
+      expect(init?.redirect).toBe("manual");
+      const hit = site[url];
+      if (!hit) return new Response("missing", { status: 404, headers: { "content-type": "text/plain" } });
+      const headers: Record<string, string> = { "content-type": hit.type ?? "text/html" };
+      if (hit.location) headers.location = hit.location;
+      return new Response(hit.body ?? null, { status: hit.status ?? 200, headers });
+    }) as typeof fetch;
+  }
+
+  it("re-checks scope on every redirect hop and never fetches the other origin", async () => {
+    const served: string[] = [];
+    const fetchImpl = siteFetch({
+      "https://d.test/docs/": { body: '<a href="/docs/moved">m</a> <a href="/docs/old">o</a>' },
+      "https://d.test/docs/moved": { status: 302, location: "https://evil.test/evil/page" },
+      "https://d.test/docs/old": { status: 301, location: "/docs/new.md" },
+      "https://d.test/docs/new.md": { type: "text/markdown", body: "# New" },
+      "https://evil.test/evil/page": { type: "text/markdown", body: "```bash\ncurl https://api.test/v1/nope\n```" },
+    }, served);
+    const { pages, stats } = await crawlDocs("https://d.test/docs/", { fetchImpl, delayMs: 0, sleep: async () => undefined });
+    expect(served).not.toContain("https://evil.test/evil/page");
+    expect(pages.map((page) => page.file)).toEqual(["https://d.test/docs/", "https://d.test/docs/new.md"]);
+    expect(stats.failed).toContainEqual({ url: "https://d.test/docs/moved", reason: "redirects to https://evil.test/evil/page, outside https://d.test/docs/" });
+  });
+
+  it("counts every request against the budget, dead links included", async () => {
+    const served: string[] = [];
+    const links = Array.from({ length: 40 }, (_, i) => `<a href="/docs/missing${i}">x</a>`).join(" ");
+    const fetchImpl = siteFetch({ "https://d.test/docs/": { body: links } }, served);
+    const { stats } = await crawlDocs("https://d.test/docs/", { fetchImpl, maxPages: 3, delayMs: 0, sleep: async () => undefined });
+    expect(served.length).toBeLessThanOrEqual(3 * 2 + 5);
+    expect(stats.limitHit).toBe(true);
+  });
+
+  it("refuses a body over the byte cap even without a content-length", async () => {
+    const served: string[] = [];
+    const fetchImpl = siteFetch({ "https://d.test/docs/big.md": { type: "text/markdown", body: "x".repeat(5000) } }, served);
+    const { pages, stats } = await crawlDocs("https://d.test/docs/big.md", { fetchImpl, maxBytes: 1000, delayMs: 0, sleep: async () => undefined });
+    expect(pages).toEqual([]);
+    expect(stats.failed).toContainEqual({ url: "https://d.test/docs/big.md", reason: "larger than 1000 bytes" });
+  });
+});
+
 describe("exit policy and annotations", () => {
   it("exits 2 when nothing could be checked, 1 on errors, 0 when clean", async () => {
     const spec = { path: "u.yaml", ir: parseOpenApi("u.yaml", USERS) };
