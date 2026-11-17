@@ -221,7 +221,7 @@ export function renderComment(result: PrCheckResult, detail = true): string {
 
   if (result.handwritten.length) {
     lines.push("### Hand-written SDKs", "");
-    lines.push("| SDK | Calls removed operations | Changed operations it calls | Missing operations | Suggested bump |", "| --- | --- | --- | --- | --- |");
+    lines.push("| SDK | Calls removed operations | Changed operations its code must follow | Missing operations | Suggested bump |", "| --- | --- | --- | --- | --- |");
     for (const report2 of result.handwritten) {
       const count = (kind: string): number => report2.findings.filter((finding) => finding.kind === kind).length;
       lines.push(`| ${cell(report2.target.label)} | ${count("removed")} | ${count("changed")} | ${report2.scanned ? count("missing") : "not scanned"} | ${report2.suggestedBump} |`);

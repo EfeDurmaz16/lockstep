@@ -338,7 +338,11 @@ export function scanHandwritten(inputs: HandwrittenInputs): HandwrittenReport {
     const id = `${item.kind} ${item.operationId}`;
     grouped.set(id, [...(grouped.get(id) ?? []), item]);
   }
-  for (const rows of grouped.values()) {
+  // Within an operation: breaking first, then by change id, so the list reads like the pull request comment.
+  const readingOrder = (a: OpenItem, b: OpenItem): number =>
+    Number(b.change.kind === "breaking") - Number(a.change.kind === "breaking") || a.change.id.localeCompare(b.change.id) || a.key.localeCompare(b.key);
+  for (const unordered of grouped.values()) {
+    const rows = [...unordered].sort(readingOrder);
     const first = rows[0];
     if (!first) continue;
     const refs = first.kind === "changed"
