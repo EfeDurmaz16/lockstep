@@ -257,6 +257,11 @@ describe("generated MCP server: Streamable HTTP", () => {
     expect(unknown.status).toBe(404);
     expect((unknown.json as { error: { code: number } }).error.code).toBe(-32601);
 
+    // Before 2026-07-28 a 404 means "your session is gone": an unknown method there is a 200 with the JSON-RPC error.
+    const legacyUnknown = await client.post({ jsonrpc: "2.0", id: 4, method: "resources/list" }, { "mcp-protocol-version": "2025-11-25" });
+    expect(legacyUnknown.status).toBe(200);
+    expect((legacyUnknown.json as { error: { code: number } }).error.code).toBe(-32601);
+
     const stale = await client.post({ jsonrpc: "2.0", id: 3, method: "tools/list", params: { _meta: { ...meta, "io.modelcontextprotocol/protocolVersion": "2099-01-01" } } }, { "mcp-protocol-version": "2099-01-01", "mcp-method": "tools/list" });
     expect(stale.status).toBe(400);
     expect((stale.json as { error: { code: number } }).error.code).toBe(-32022);
@@ -910,6 +915,14 @@ describe("generated MCP server: configuration and branding", () => {
     expect(mode([], { HARBOR_MCP_MODE: "search" })).toBe("search");
     expect(mode(["--mode", "tools"], { HARBOR_MCP_MODE: "search" })).toBe("tools");
     expect(() => harborKit.module.resolveConfig(["--mod", "tools"], {})).toThrow(/unknown option --mod/);
+  });
+
+  it("rejects a runtime selector that matches nothing instead of starting empty", () => {
+    const start = (argv: string[]) => harborKit.module.createState(harborKit.module.resolveConfig(argv, {}));
+    expect(() => start(["--toolsets", "orderz"])).toThrow(/--toolsets orderz matches no operation\. Did you mean orders/);
+    expect(() => start(["--tools", "nope"])).toThrow(/--tools nope matches no operation/);
+    expect(() => start(["--allow-destructive", "widgets.delet"])).toThrow(/--allow-destructive widgets.delet matches no operation/);
+    expect(start(["--toolsets", "orders"]).surface.tools.length).toBeGreaterThan(0);
   });
 
   it("rejects a config typo instead of silently dropping a safety setting", () => {

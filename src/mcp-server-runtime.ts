@@ -351,10 +351,40 @@ export function blockedReason(row: OperationRow, config: ServerConfig): string |
   return undefined;
 }
 
+function groupSelected(row: OperationRow, selector: string): boolean {
+  return GROUPS.some((group) => (group.tool === selector || group.name === selector) && group.operations.includes(row.id));
+}
+
 function inScope(row: OperationRow, config: ServerConfig): boolean {
   if (config.toolsets && !config.toolsets.includes(row.resource)) return false;
-  if (config.tools && !config.tools.some((selector) => selectorMatches(row, selector))) return false;
+  if (config.tools && !config.tools.some((selector) => selectorMatches(row, selector) || groupSelected(row, selector))) return false;
   return true;
+}
+
+function closest(name: string, candidates: string[]): string[] {
+  const shared = (left: string, right: string): number => { let index = 0; while (index < left.length && left[index] === right[index]) index += 1; return index; };
+  const lower = name.toLowerCase();
+  return [...new Set(candidates)]
+    .map((candidate) => ({ candidate, score: shared(lower, candidate.toLowerCase()) + (candidate.toLowerCase().includes(lower) || lower.includes(candidate.toLowerCase()) ? 3 : 0) }))
+    .filter((item) => item.score >= 3)
+    .sort((left, right) => right.score - left.score || left.candidate.localeCompare(right.candidate))
+    .slice(0, 3)
+    .map((item) => item.candidate);
+}
+
+/** A runtime selector that matches nothing is a typo; an empty or unguarded server must not be the result. */
+export function checkSelectors(config: ServerConfig): void {
+  const check = (flag: string, selectors: string[] | undefined, matches: (selector: string) => boolean, names: string[]): void => {
+    for (const selector of selectors ?? []) {
+      if (selector === "*" || matches(selector)) continue;
+      const near = closest(selector, names);
+      throw new Error(flag + " " + selector + " matches no operation." + (near.length ? " Did you mean " + near.join(", ") + "?" : " Run with --list-tools --mode search, or see " + SERVER.slug + "_search_operations."));
+    }
+  };
+  const ids = OPERATIONS.flatMap((row) => [row.id, row.tool]);
+  check("--toolsets", config.toolsets, (selector) => OPERATIONS.some((row) => row.resource === selector), OPERATIONS.map((row) => row.resource));
+  check("--tools", config.tools, (selector) => OPERATIONS.some((row) => selectorMatches(row, selector) || groupSelected(row, selector)), [...ids, ...GROUPS.map((group) => group.tool)]);
+  check("--allow-destructive", config.allowDestructive, (selector) => OPERATIONS.some((row) => selectorMatches(row, selector)), OPERATIONS.filter((row) => row.access === "destructive").map((row) => row.id));
 }
 
 // ---------------------------------------------------------------------------
@@ -1263,6 +1293,7 @@ export interface ServerState {
 }
 
 export function createState(config: ServerConfig): ServerState {
+  checkSelectors(config);
   return { config, surface: buildSurface(config) };
 }
 
@@ -1531,7 +1562,8 @@ export function createHttpHandler(state: ServerState, options: HttpOptions = {})
     let status = 200;
     if ("error" in reply) {
       const code = reply.error.code;
-      status = code === -32601 ? 404 : code === -32022 || code === -32020 || code === -32021 || code === -32600 || code === -32700 || (code === -32602 && bodyVersion !== undefined && /_meta/.test(reply.error.message)) ? 400 : 200;
+      // 404 on an unknown method is a 2026-07-28 rule. Before it, a 404 told the client its session was gone.
+      status = code === -32601 ? (bodyVersion !== undefined ? 404 : 200) : code === -32022 || code === -32020 || code === -32021 || code === -32600 || code === -32700 || (code === -32602 && bodyVersion !== undefined && /_meta/.test(reply.error.message)) ? 400 : 200;
     }
     json(response, status, reply);
   };
