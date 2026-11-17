@@ -132,7 +132,8 @@ type HTTPDoer interface {
 
 // Option configures a [Client]. Every option works in [NewClient], where it
 // applies to every call, and on a single call, where it applies to that call
-// only.
+// only. The exception is [WithIdempotencyKey], which names one write and so
+// is honored only on a single call.
 type Option func(*config)
 
 type config struct {
@@ -275,7 +276,10 @@ func WithTimeout(d time.Duration) Option {
 
 // WithIdempotencyKey sends key as the Idempotency-Key header of a write and
 // allows the client to retry that write with the same key. Use one key per
-// logical operation, never per attempt.
+// logical operation, never per attempt. Pass it to the call, not to
+// [NewClient]: a client-level key would put the same key on every write, and
+// a server that honors it would answer each new write as a replay of the
+// first. NewClient ignores it.
 func WithIdempotencyKey(key string) Option {
 	return func(c *config) { c.idempotencyKey = key }
 }
@@ -317,6 +321,8 @@ func NewClient(opts ...Option) *Client {
 			opt(&cfg)
 		}
 	}
+	// One key on every write would turn each into a replay of the first.
+	cfg.idempotencyKey = ""
 	c := &Client{cfg: cfg}
 ${serviceInit}
 	return c

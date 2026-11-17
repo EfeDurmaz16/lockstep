@@ -491,6 +491,22 @@ func TestMintedKeyIsStableAcrossRetries(t *testing.T) {
 	}
 }
 
+func TestClientLevelIdempotencyKeyIsIgnored(t *testing.T) {
+	var keys []string
+	client, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		keys = append(keys, r.Header.Get("Idempotency-Key"))
+		_, _ = w.Write([]byte("{}"))
+	}, WithIdempotencyKey("shared"))
+	for i := 0; i < 2; i++ {
+		if err := client.Do(context.Background(), http.MethodPost, "/charges", map[string]any{"n": i}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(keys) != 2 || keys[0] == "shared" || keys[1] == "shared" {
+		t.Fatalf("keys = %q; one key on every write makes each a replay of the first", keys)
+	}
+}
+
 func TestMaxRetriesZeroMeansOneAttempt(t *testing.T) {
 	attempts := 0
 	client, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -723,12 +739,12 @@ func main() {
 | \`WithHTTPClient(doer)\` | Any \`Do(*http.Request)\`: proxies, mTLS, tracing, a test server. |
 | \`WithHeader(name, value)\`, \`WithQueryParam(name, value)\` | Extra header or query parameter. |
 | \`WithMaxRetries(n)\`, \`WithTimeout(d)\` | Retry budget and per-attempt timeout (default 2 and 80s). For a stream or a download the timeout bounds the wait for headers; the context bounds the body. |
-| \`WithIdempotencyKey(key)\` | Key for one write, which also lets the client retry it. |
+| \`WithIdempotencyKey(key)\` | Key for one write, which also lets the client retry it. Pass it to the call: \`NewClient\` ignores it, because one key on every write makes each a replay of the first. |
 | \`WithResponseInto(&res)\` | The final \`*http.Response\`, for headers. |
 | \`WithAPIKeyFunc(fn)\` | Asks \`fn\` for the credential before every attempt, for rotated or refreshed tokens. |
 | \`WithLogger(logger)\` | One \`log/slog\` debug record per attempt: method, route, status, attempt, duration, request ID. Never header or query values. |
 
-Every option works in \`NewClient\` and on a single call.
+Every option works in \`NewClient\` and on a single call, except \`WithIdempotencyKey\`, which only a single call takes.
 
 ## Request fields
 
