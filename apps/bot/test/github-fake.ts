@@ -43,6 +43,10 @@ export class GitHubFake {
   readonly checkRuns = new Map<number, FakeCheckRun>();
   readonly tokens = new Map<string, Token>();
   readonly failNext = new Map<string, number>(); // "POST /repos/acme/docs/..." -> status
+  // Runs after a dispatch is accepted and before its response is returned, to
+  // model a run that finishes (and whose webhook arrives) before the App's
+  // dispatch call has even returned.
+  onDispatch: ((run: FakeRun) => Promise<void>) | null = null;
   readonly #publicKey: KeyObject;
   #nextToken = 1;
   #nextRun = 9_000_001;
@@ -130,7 +134,9 @@ export class GitHubFake {
       if (unexpected.length > 0) return respond(422, { message: `Unexpected inputs provided: ${JSON.stringify(unexpected)}` });
       if (Object.values(inputs).some((value) => typeof value !== "string")) return respond(422, { message: "inputs must be strings" });
       const id = this.#nextRun++;
-      this.runs.set(id, { id, repo: fullName, workflow, ref: body.ref, inputs, status: "queued", conclusion: null, attempt: 1 });
+      const run: FakeRun = { id, repo: fullName, workflow, ref: body.ref, inputs, status: "queued", conclusion: null, attempt: 1 };
+      this.runs.set(id, run);
+      if (this.onDispatch !== null) await this.onDispatch(run);
       return respond(200, {
         workflow_run_id: id,
         run_url: `https://api.github.com/repos/${fullName}/actions/runs/${id}`,

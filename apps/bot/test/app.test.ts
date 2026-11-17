@@ -119,10 +119,32 @@ describe("spec push", () => {
     expect(result.status).toBe(202);
     expect(result.body.targets).toContainEqual(expect.objectContaining({ repo: "acme/docs", outcome: "error" }));
     expect(h.fake.runs.size).toBe(2);
-    const check = [...h.fake.checkRuns.values()][0];
-    expect(check?.output.summary).toContain("could not dispatch: 404 not found");
     // A 404 will not fix itself, so the delivery stays claimed.
     expect(result.body.retryable).toBe(false);
+
+    // Once the two runs that did start finish green, the check still fails and names the repo.
+    for (const run of h.fake.runs.values()) {
+      h.fake.completeRun(run.id, "success");
+      await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()));
+    }
+    const check = [...h.fake.checkRuns.values()][0];
+    expect(check).toMatchObject({ status: "completed", conclusion: "failure" });
+    expect(check?.output.summary).toContain("| acme/docs | lockstep-docs.yml | could not dispatch: 404 not found");
+  });
+
+  it("completes the check even when the only run finishes before the dispatch call returns", async () => {
+    const h = harness();
+    // The completion webhook arrives while the App is still inside its
+    // dispatch call, so the run is not indexed yet and the event alone cannot
+    // finish the check. The dispatcher's own settle step must.
+    h.fake.onDispatch = async (run) => {
+      h.fake.completeRun(run.id, "success");
+      const early = await send(h, "workflow_run", runCompletedPayload(run.repo, run.id, new Date(h.clock.now * 1000).toISOString()));
+      expect(early.body.status).toBe("not_ours");
+    };
+    const result = await send(h, "pull_request", fixture("pull-request-synchronize"));
+    expect(result.body.combined).toMatchObject({ status: "completed", conclusion: "success" });
+    expect([...h.fake.checkRuns.values()][0]).toMatchObject({ status: "completed", conclusion: "success" });
   });
 
   it("releases the delivery after a 5xx so a redelivery dispatches only what is missing", async () => {

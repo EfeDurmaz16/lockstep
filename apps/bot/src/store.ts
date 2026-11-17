@@ -2,9 +2,9 @@
 // the App uses, so a KV binding satisfies it structurally and the in-memory
 // store below satisfies it in tests and in the local dev server.
 //
-// Every record the App writes is write-once: a delivery claim, a dispatch
-// record, a run index entry, a check run id. Nothing is read, changed, and
-// written back. That matters because KV is eventually consistent and has no
+// Every record the App writes is written once per fact: a delivery claim, a
+// dispatch record, a target outcome, a run index entry, a check run id.
+// Nothing is read, changed, and written back. That matters because KV is eventually consistent and has no
 // compare-and-set: two concurrent read-modify-write cycles would lose an
 // update. The combined status is recomputed from GitHub on every completed
 // run instead of being accumulated in storage.
@@ -54,13 +54,16 @@ export type TargetRecord =
   | { repo: string; workflow: string; outcome: "dispatched"; runId: number | null; htmlUrl: string | null }
   | { repo: string; workflow: string; outcome: "error"; message: string; retryable: boolean };
 
+// Written before any workflow is started and never changed afterwards (a
+// retry of the same dispatch writes the same content). Run ids and errors
+// live in the per-target outcome records.
 export type DispatchRecord = {
   v: 1;
   dispatchId: string;
   installationId: number;
   trigger: string;
   check: { repo: string; headSha: string; checkRunId: number | null } | null;
-  targets: TargetRecord[];
+  targets: { repo: string; workflow: string }[];
   createdAt: number;
 };
 

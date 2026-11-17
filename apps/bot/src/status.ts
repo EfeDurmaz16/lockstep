@@ -6,6 +6,7 @@
 import type { CheckRunConclusion, CheckRunOutput } from "./github.js";
 
 export type TargetState =
+  | { repo: string; workflow: string; state: "dispatching" }
   | { repo: string; workflow: string; state: "error"; message: string }
   | { repo: string; workflow: string; state: "untracked"; htmlUrl: string | null }
   | { repo: string; workflow: string; state: "run"; runId: number; status: string; conclusion: string | null; htmlUrl: string | null };
@@ -48,6 +49,7 @@ export function runConclusionToCheck(conclusion: string | null): CheckRunConclus
 }
 
 function targetConclusion(target: TargetState): CheckRunConclusion | "pending" {
+  if (target.state === "dispatching") return "pending";
   if (target.state === "error") return "failure";
   if (target.state === "untracked") return "neutral";
   if (target.status !== "completed") return "pending";
@@ -81,6 +83,7 @@ function cell(text: string): string {
 }
 
 function describe(target: TargetState): string {
+  if (target.state === "dispatching") return "starting";
   if (target.state === "error") return `could not dispatch: ${target.message}`;
   if (target.state === "untracked") return "dispatched; GitHub returned no run id, so the result is not tracked";
   if (target.status !== "completed") return target.status.replace(/_/g, " ");
@@ -88,7 +91,7 @@ function describe(target: TargetState): string {
 }
 
 function link(target: TargetState): string {
-  const url = target.state === "error" ? null : target.htmlUrl;
+  const url = target.state === "error" || target.state === "dispatching" ? null : target.htmlUrl;
   return url !== null && /^https:\/\/[^\s)]+$/.test(url) ? `[run](${url})` : "";
 }
 

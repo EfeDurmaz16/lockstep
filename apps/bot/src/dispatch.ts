@@ -1,17 +1,30 @@
 // Executes a dispatch plan against GitHub and keeps the combined check run
-// current. The only external actions are: create or update one check run on
-// the spec repository, and start workflow_dispatch runs in the configured
+// current. The only external actions are: create or complete one check run
+// on the spec repository, and start workflow_dispatch runs in the configured
 // repositories. The App never clones, reads, or writes repository content.
 //
-// Idempotency: a dispatch id is derived from the event (spec SHA, pull
-// request number and head SHA, release id, or cron tick). Each target that
-// was dispatched gets a write-once record keyed by dispatch id, repository,
-// and workflow. A retry of the same dispatch skips targets that already ran,
-// so a redelivery after a partial failure never starts a workflow twice.
+// Order matters, because a dispatched run can finish (and its workflow_run
+// webhook arrive) before this function returns:
 //
-// After a workflow has been started, a failure to write the bookkeeping is
-// logged and swallowed. A lost index entry costs a stale check; re-raising
-// would release the delivery claim and a redelivery would start the run again.
+//   1. create the check run (in progress, listing the planned targets)
+//   2. write the dispatch record (planned targets only) BEFORE dispatching,
+//      so a completion event can always find it
+//   3. dispatch each target and write its outcome record (run id or error)
+//   4. settle: read every target's outcome record and its run state from
+//      GitHub, and complete the check only when every target is done
+//
+// Settle runs at the end of this function and on every completed run, reads
+// GitHub as the authority, and only ever writes a final state. Whichever of
+// them sees the last run finish writes the result; the others write nothing,
+// so an in-progress state can never overwrite a final one.
+//
+// Idempotency: the dispatch id is derived from the event (spec SHA, pull
+// request number and head SHA, release id, or cron tick). A retry of the same
+// dispatch skips targets whose outcome record says dispatched, so a
+// redelivery after a partial failure never starts a workflow twice. After a
+// workflow has started, a failure to write its bookkeeping is logged and
+// swallowed: a lost record costs a stale check, while re-raising would let a
+// redelivery start the run again.
 
 import { encodeDispatchInputs } from "./contract.js";
 import { type GitHubApi, GitHubApiError, type TokenBroker } from "./github.js";
@@ -59,10 +72,8 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.name : "unknown error";
 }
 
-function recordToState(record: TargetRecord): TargetState {
-  if (record.outcome === "error") return { repo: record.repo, workflow: record.workflow, state: "error", message: record.message };
-  if (record.runId === null) return { repo: record.repo, workflow: record.workflow, state: "untracked", htmlUrl: record.htmlUrl };
-  return { repo: record.repo, workflow: record.workflow, state: "run", runId: record.runId, status: "queued", conclusion: null, htmlUrl: record.htmlUrl };
+function plannedState(planned: { repo: string; workflow: string }): TargetState {
+  return { repo: planned.repo, workflow: planned.workflow, state: "dispatching" };
 }
 
 async function ensureCheckRun(plan: DispatchPlan, deps: DispatcherDeps): Promise<number | null> {
@@ -71,12 +82,13 @@ async function ensureCheckRun(plan: DispatchPlan, deps: DispatcherDeps): Promise
   if (existing !== null) return existing;
   try {
     const token = await deps.tokens.token({ installationId: plan.installationId, repositories: [plan.check.repo], permissions: CHECK_PERMISSIONS });
+    const states = plan.targets.map(plannedState);
     const created = await deps.github.createCheckRun(token, plan.check.repo, {
       name: deps.checkName,
       headSha: plan.check.headSha,
       externalId: plan.dispatchId,
       status: "in_progress",
-      output: { title: `Dispatching ${plan.targets.length} Lockstep workflow${plan.targets.length === 1 ? "" : "s"}`, summary: "Starting workflows in your repositories." },
+      output: renderCheckOutput(plan.trigger, states, combine(states)),
     });
     try {
       await deps.store.putCheckRunId(plan.dispatchId, created.id);
@@ -98,29 +110,32 @@ async function dispatchTarget(plan: DispatchPlan, target: PlannedTarget, deps: D
     deps.logger.log("info", "target already dispatched for this event; skipping", { dispatchId: plan.dispatchId, repo: target.repo, workflow: target.workflow });
     return previous;
   }
-  let result;
+  let record: TargetRecord;
   try {
     const token = await deps.tokens.token({ installationId: plan.installationId, repositories: [target.repo], permissions: DISPATCH_PERMISSIONS });
     const ref = target.ref ?? (await deps.github.getDefaultBranch(token, target.repo));
-    result = await deps.github.dispatchWorkflow(token, target.repo, target.workflow, ref, encodeDispatchInputs(eventForTarget(plan, target)));
+    const result = await deps.github.dispatchWorkflow(token, target.repo, target.workflow, ref, encodeDispatchInputs(eventForTarget(plan, target)));
+    record = { repo: target.repo, workflow: target.workflow, outcome: "dispatched", runId: result.runId, htmlUrl: result.htmlUrl };
+    deps.logger.log("info", "workflow dispatched", {
+      dispatchId: plan.dispatchId,
+      repo: target.repo,
+      workflow: target.workflow,
+      ...(result.runId === null ? {} : { runId: result.runId }),
+    });
   } catch (error) {
     const message = errorMessage(error);
     deps.logger.log("warn", "dispatch failed", { dispatchId: plan.dispatchId, repo: target.repo, workflow: target.workflow, detail: message });
-    return { repo: target.repo, workflow: target.workflow, outcome: "error", message, retryable: isRetryable(error) };
+    record = { repo: target.repo, workflow: target.workflow, outcome: "error", message, retryable: isRetryable(error) };
   }
 
-  const record: TargetRecord = { repo: target.repo, workflow: target.workflow, outcome: "dispatched", runId: result.runId, htmlUrl: result.htmlUrl };
-  deps.logger.log("info", "workflow dispatched", {
-    dispatchId: plan.dispatchId,
-    repo: target.repo,
-    workflow: target.workflow,
-    ...(result.runId === null ? {} : { runId: result.runId }),
-  });
+  // Error outcomes are stored too, so settle can tell "failed" from "still
+  // starting". A retry overwrites an error record; it never overwrites a
+  // dispatched one (checked above).
   try {
     await deps.store.putTargetDispatch(plan.dispatchId, record);
-    if (result.runId !== null) await deps.store.indexRun(target.repo, result.runId, plan.dispatchId);
+    if (record.outcome === "dispatched" && record.runId !== null) await deps.store.indexRun(target.repo, record.runId, plan.dispatchId);
   } catch {
-    deps.logger.log("error", "workflow started but its bookkeeping was not stored; the check may stay stale", {
+    deps.logger.log("error", "target outcome was not stored; the check may stay in progress", {
       dispatchId: plan.dispatchId,
       repo: target.repo,
       workflow: target.workflow,
@@ -131,15 +146,13 @@ async function dispatchTarget(plan: DispatchPlan, target: PlannedTarget, deps: D
 
 export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Promise<DispatchOutcome> {
   const checkRunId = await ensureCheckRun(plan, deps);
-  const targets = await Promise.all(plan.targets.map((target) => dispatchTarget(plan, target, deps)));
-
   const record: DispatchRecord = {
     v: 1,
     dispatchId: plan.dispatchId,
     installationId: plan.installationId,
     trigger: plan.trigger,
     check: plan.check === null ? null : { ...plan.check, checkRunId },
-    targets,
+    targets: plan.targets.map((target) => ({ repo: target.repo, workflow: target.workflow })),
     createdAt: deps.nowSeconds(),
   };
   try {
@@ -148,14 +161,19 @@ export async function executePlan(plan: DispatchPlan, deps: DispatcherDeps): Pro
     deps.logger.log("error", "dispatch record was not stored; completion events will not update the check", { dispatchId: plan.dispatchId });
   }
 
+  const targets = await Promise.all(plan.targets.map((target) => dispatchTarget(plan, target, deps)));
+
   let combined: Combined | null = null;
-  if (plan.check !== null && checkRunId !== null) {
-    const states = targets.map(recordToState);
-    combined = combine(states);
-    await writeCheck(deps, plan.installationId, plan.check.repo, checkRunId, plan.trigger, states, combined);
+  if (record.check !== null && checkRunId !== null) {
+    combined = (await settle(record, checkRunId, deps, targets)).combined;
   }
   const failed = targets.filter((target) => target.outcome === "error").length;
-  deps.logger.log(failed > 0 ? "warn" : "info", "dispatch finished", { dispatchId: plan.dispatchId, trigger: plan.trigger, count: targets.length - failed, ...(failed > 0 ? { detail: `${failed} failed` } : {}) });
+  deps.logger.log(failed > 0 ? "warn" : "info", "dispatch finished", {
+    dispatchId: plan.dispatchId,
+    trigger: plan.trigger,
+    count: targets.length - failed,
+    ...(failed > 0 ? { detail: `${failed} failed` } : {}),
+  });
   const retryable = targets.some((target) => target.outcome === "error" && target.retryable);
   return { dispatchId: plan.dispatchId, checkRunId, targets, combined, retryable };
 }
@@ -167,13 +185,13 @@ async function writeCheck(
   checkRunId: number,
   trigger: string,
   states: TargetState[],
-  combined: Combined,
+  combined: Extract<Combined, { status: "completed" }>,
 ): Promise<boolean> {
   try {
     const token = await deps.tokens.token({ installationId, repositories: [repo], permissions: CHECK_PERMISSIONS });
     await deps.github.updateCheckRun(token, repo, checkRunId, {
-      status: combined.status,
-      ...(combined.status === "completed" ? { conclusion: combined.conclusion } : {}),
+      status: "completed",
+      conclusion: combined.conclusion,
       output: renderCheckOutput(trigger, states, combined),
     });
     return true;
@@ -184,25 +202,49 @@ async function writeCheck(
 }
 
 async function readState(record: TargetRecord, installationId: number, deps: DispatcherDeps): Promise<TargetState> {
-  const base = recordToState(record);
-  if (base.state !== "run") return base;
+  if (record.outcome === "error") return { repo: record.repo, workflow: record.workflow, state: "error", message: record.message };
+  if (record.runId === null) return { repo: record.repo, workflow: record.workflow, state: "untracked", htmlUrl: record.htmlUrl };
+  const base = { repo: record.repo, workflow: record.workflow, state: "run" as const, runId: record.runId, htmlUrl: record.htmlUrl };
   try {
     const token = await deps.tokens.token({ installationId, repositories: [record.repo], permissions: READ_RUN_PERMISSIONS });
-    const run = await deps.github.getWorkflowRun(token, record.repo, base.runId);
+    const run = await deps.github.getWorkflowRun(token, record.repo, record.runId);
     return { ...base, status: run.status, conclusion: run.conclusion, htmlUrl: run.htmlUrl ?? base.htmlUrl };
   } catch (error) {
     // Unknown is pending, never green. The next completion event reads again.
-    deps.logger.log("warn", "could not read workflow run", { repo: record.repo, runId: base.runId, detail: errorMessage(error) });
-    return { ...base, status: "unknown" };
+    deps.logger.log("warn", "could not read workflow run", { repo: record.repo, runId: record.runId, detail: errorMessage(error) });
+    return { ...base, status: "unknown", conclusion: null };
   }
 }
 
-export type RefreshOutcome = { kind: "not_ours" } | { kind: "no_check"; dispatchId: string } | { kind: "refreshed"; dispatchId: string; combined: Combined; written: boolean };
+// Reads every target's outcome and run state and completes the check if, and
+// only if, every target is done. `known` passes outcomes the caller already
+// holds so executePlan does not re-read what it just wrote.
+async function settle(
+  record: DispatchRecord,
+  checkRunId: number | null,
+  deps: DispatcherDeps,
+  known?: TargetRecord[],
+): Promise<{ combined: Combined; written: boolean }> {
+  const states = await Promise.all(
+    record.targets.map(async (planned, index) => {
+      const outcome = known?.[index] ?? (await deps.store.getTargetDispatch(record.dispatchId, planned.repo, planned.workflow));
+      return outcome === null ? plannedState(planned) : readState(outcome, record.installationId, deps);
+    }),
+  );
+  const combined = combine(states);
+  let written = false;
+  if (combined.status === "completed" && record.check !== null && checkRunId !== null) {
+    written = await writeCheck(deps, record.installationId, record.check.repo, checkRunId, record.trigger, states, combined);
+  }
+  return { combined, written };
+}
 
-// A dispatched run finished. Read every run of the dispatch from GitHub and
-// write the combined check, but only once all of them are done. Writing an
-// in-progress state from here could race a sibling event that already wrote
-// the final state and move the check backwards; skipping it cannot.
+export type RefreshOutcome =
+  | { kind: "not_ours" }
+  | { kind: "no_check"; dispatchId: string }
+  | { kind: "refreshed"; dispatchId: string; combined: Combined; written: boolean };
+
+// A dispatched run finished: settle its dispatch.
 export async function refreshForRun(installationId: number, repo: string, runId: number, deps: DispatcherDeps): Promise<RefreshOutcome> {
   const dispatchId = await deps.store.dispatchForRun(repo, runId);
   if (dispatchId === null) return { kind: "not_ours" };
@@ -213,12 +255,11 @@ export async function refreshForRun(installationId: number, repo: string, runId:
     return { kind: "no_check", dispatchId };
   }
   const checkRunId = record.check.checkRunId ?? (await deps.store.getCheckRunId(dispatchId));
-  const states = await Promise.all(record.targets.map((target) => readState(target, installationId, deps)));
-  const combined = combine(states);
-  let written = false;
-  if (combined.status === "completed" && checkRunId !== null) {
-    written = await writeCheck(deps, installationId, record.check.repo, checkRunId, record.trigger, states, combined);
-  }
-  deps.logger.log("info", "combined status computed", { dispatchId, repo: record.check.repo, detail: combined.status === "completed" ? combined.conclusion : `${combined.done}/${combined.total}` });
+  const { combined, written } = await settle(record, checkRunId, deps);
+  deps.logger.log("info", "combined status computed", {
+    dispatchId,
+    repo: record.check.repo,
+    detail: combined.status === "completed" ? combined.conclusion : `${combined.done}/${combined.total}`,
+  });
   return { kind: "refreshed", dispatchId, combined, written };
 }
