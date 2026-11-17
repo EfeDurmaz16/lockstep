@@ -50,6 +50,8 @@ export interface OracleViolation {
   operationId?: string;
   kind: ViolationKind;
   message: string;
+  /** On `parameter` violations: which parameter was missing. */
+  parameter?: { in: "query" | "header" | "cookie"; name: string };
 }
 
 export interface RawOperation {
@@ -561,7 +563,7 @@ export function compileRawOracle(document: unknown): RawOracle {
           }],
         };
       }
-      const found: Array<{ kind: ViolationKind; message: string }> = [];
+      const found: Array<{ kind: ViolationKind; message: string; parameter?: OracleViolation["parameter"] }> = [];
 
       const judged = op.security.filter((alternative) => alternative.every((rule) => rule.present));
       // If any alternative cannot be judged, the request may be using it.
@@ -575,14 +577,14 @@ export function compileRawOracle(document: unknown): RawOracle {
 
       const queryNames = [...request.query.keys()];
       for (const name of op.requiredQuery) {
-        if (!hasField(queryNames, name)) found.push({ kind: "parameter", message: `required query parameter ${name} was not sent` });
+        if (!hasField(queryNames, name)) found.push({ kind: "parameter", message: `required query parameter ${name} was not sent`, parameter: { in: "query", name } });
       }
       for (const name of op.requiredHeaders) {
-        if (!headerValue(request.headers, name)) found.push({ kind: "parameter", message: `required header ${name} was not sent` });
+        if (!headerValue(request.headers, name)) found.push({ kind: "parameter", message: `required header ${name} was not sent`, parameter: { in: "header", name } });
       }
       const cookies = cookieNames(request.headers);
       for (const name of op.requiredCookies) {
-        if (!cookies.has(name)) found.push({ kind: "parameter", message: `required cookie ${name} was not sent` });
+        if (!cookies.has(name)) found.push({ kind: "parameter", message: `required cookie ${name} was not sent`, parameter: { in: "cookie", name } });
       }
 
       found.push(...bodyViolations(doc, op, request));
@@ -624,10 +626,20 @@ function agentOf(request: ObservedRequest): string {
  * for every request; check sets `phase` as it moves through the claims and
  * drains the violations each phase produced.
  */
+/** A violation check provoked itself, set aside with the reason; never counted as a kit failure. */
+export interface ExcusedViolation extends RecordedViolation {
+  reason: string;
+}
+
+function rowId(row: { phase: string; operation: string; kind: string; message: string }): string {
+  return `${row.phase}\u0000${row.operation}\u0000${row.kind}\u0000${row.message}`;
+}
+
 export class OracleRecorder {
   phase = "setup";
   requests = 0;
   private readonly rows = new Map<string, RecordedViolation & { agentSet: Set<string> }>();
+  private readonly excusedRows = new Map<string, ExcusedViolation>();
   private readonly perOperation = new Map<string, { requests: number; phases: Set<string>; violations: number }>();
 
   constructor(readonly oracle: RawOracle) {}
@@ -643,7 +655,7 @@ export class OracleRecorder {
       this.perOperation.set(verdict.operation.key, log);
     }
     for (const violation of verdict.violations) {
-      const id = `${this.phase}\u0000${violation.operation}\u0000${violation.kind}\u0000${violation.message}`;
+      const id = rowId({ ...violation, phase: this.phase });
       const row = this.rows.get(id) ?? { ...violation, phase: this.phase, agents: [], count: 0, agentSet: new Set<string>() };
       row.count += 1;
       row.agentSet.add(agentOf(request));
@@ -655,6 +667,26 @@ export class OracleRecorder {
     return [...this.rows.values()]
       .filter((row) => phase === undefined || row.phase === phase)
       .map(({ agentSet, ...row }) => ({ ...row, agents: [...agentSet].sort() }));
+  }
+
+  /**
+   * Move a violation out of the count. Only for requests check built itself
+   * without an input the kit does expose (a required query value its call
+   * picker leaves out): the request is check's, not the kit's.
+   */
+  excuse(row: RecordedViolation, reason: string): void {
+    const id = rowId(row);
+    const found = this.rows.get(id);
+    if (!found) return;
+    this.rows.delete(id);
+    const { agentSet, ...rest } = found;
+    this.excusedRows.set(id, { ...rest, agents: [...agentSet].sort(), reason });
+    const log = this.perOperation.get(found.operation);
+    if (log) log.violations = Math.max(0, log.violations - found.count);
+  }
+
+  excused(): ExcusedViolation[] {
+    return [...this.excusedRows.values()];
   }
 
   operationLog(): Map<string, OracleOperationLog> {

@@ -253,6 +253,49 @@ describe("an operation a scenario reached only on an error path", () => {
   }, 120_000);
 });
 
+describe("claims 2 and 3 call what the spec accepts", () => {
+  // Cut from the public Notion document. The call picker used to take
+  // GET /v1/comments, which requires a block_id query value it never sends, and
+  // the oracle turned claims 2 and 3 red over a request check built itself.
+  // main passed this spec; it must stay green.
+  const NOTION = resolve("test/fixtures/notion-comments.json");
+  // Cut from funtranslations: the one read requires a `text` query value, so
+  // there is no call the picker can make the way the spec accepts.
+  const BRAILLE = resolve("test/fixtures/funtranslations-braille.json");
+
+  it("picks a call with no required query input and stays green", async () => {
+    const ir = parseOpenApi("notion", readFileSync(NOTION, "utf8"));
+    const report = await runLocalCheck(ir, { limit: 3, rawSpec: loadRawSpec(NOTION) });
+    const text = formatCheck(report);
+    expect(report.claims.filter((row) => !row.ok).map((row) => row.id), text).toEqual([]);
+    expect(report.oracle.violations, text).toEqual([]);
+    expect(report.oracle.excused ?? []).toEqual([]);
+    expect(report.ok, text).toBe(true);
+  }, 120_000);
+
+  it("falls back to the old pick and lists, without counting, the input check left out", async () => {
+    const ir = parseOpenApi("braille", readFileSync(BRAILLE, "utf8"));
+    const report = await runLocalCheck(ir, { limit: 3, rawSpec: loadRawSpec(BRAILLE) });
+    const text = formatCheck(report);
+    // Claims 1 and 4 have nothing runnable in this one-operation cut (no value
+    // for `text` to synthesize); 2 and 3 are the subject here.
+    expect(report.claims.filter((row) => row.id === "2" || row.id === "3").every((row) => row.ok), text).toBe(true);
+    expect(report.oracle.violations, text).toEqual([]);
+    expect(report.oracle.status).toBe("pass");
+    expect(report.oracle.excused?.map((row) => `${row.operation} ${row.kind} ${row.phase}`)).toEqual(["GET /translate/braille parameter cli and mcp"]);
+    expect(text).toContain("1 rejection not counted: check built that request itself without an input the kit exposes");
+  }, 120_000);
+
+  it("still fails a parameter the kit lost, even on the fallback pick", async () => {
+    const ir = parseOpenApi("braille", readFileSync(BRAILLE, "utf8"));
+    for (const op of ir.resources.flatMap((resource) => resource.operations)) op.queryParams = [];
+    const report = await runLocalCheck(ir, { limit: 3, rawSpec: loadRawSpec(BRAILLE) });
+    expect(report.ok).toBe(false);
+    expect(report.oracle.violations.map((row) => row.message)).toContain("required query parameter text was not sent");
+    expect(report.oracle.excused ?? []).toEqual([]);
+  }, 120_000);
+});
+
 describe("coverage accounting", () => {
   it("parses a share or a count and refuses anything else", () => {
     expect(parseOmissionThreshold(undefined)).toEqual({ kind: "percent", value: 10, text: "10%" });

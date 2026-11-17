@@ -7,7 +7,7 @@
  * and an omitted operation can never be counted as verified.
  */
 import type { Omission } from "./ir.js";
-import type { OracleOperationLog, RecordedViolation } from "./raw-oracle.js";
+import type { ExcusedViolation, OracleOperationLog, RecordedViolation } from "./raw-oracle.js";
 
 /**
  * proven   exercised by a sampled scenario: TypeScript, Python and async Python
@@ -63,6 +63,8 @@ export interface OracleSummary {
   requests: number;
   operationsObserved: number;
   violations: RecordedViolation[];
+  /** Requests check built itself without an input the kit exposes. Listed, not counted. */
+  excused?: ExcusedViolation[];
   reason?: string;
 }
 
@@ -239,9 +241,16 @@ export function oracleLines(oracle: OracleSummary): string[] {
     return [`- not run: ${oracle.reason ?? "no raw OpenAPI or Swagger document"}. The reference server is built from the same IR as the kit, so a construct the parser dropped is invisible to this run.`];
   }
   const head = `${oracle.status === "pass" ? "✓" : "✗"} ${plural(oracle.requests, "request")} on ${plural(oracle.operationsObserved, "operation")} validated against the raw ${oracle.dialect === "swagger" ? "Swagger" : "OpenAPI"} document, ${plural(oracle.violations.length, "violation")}`;
+  const excused = oracle.excused ?? [];
   return [
     head,
     ...capped(oracle.violations.map((row) => `  - ${row.operation}: ${row.message} (${row.phase}; sent by ${row.agents.join(", ")})`)),
+    ...(excused.length
+      ? [
+        `  ${plural(excused.length, "rejection")} not counted: check built ${excused.length === 1 ? "that request" : "those requests"} itself without an input the kit exposes`,
+        ...capped(excused.map((row) => `  - ${row.operation}: ${row.message} (${row.reason})`)),
+      ]
+      : []),
   ];
 }
 

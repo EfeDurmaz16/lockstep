@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { operationRef, type ApiIR, type Schema } from "./ir.js";
+import { operationRef, type ApiIR, type Operation, type Schema } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
 import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles, validateValue } from "./generate.js";
@@ -14,20 +14,21 @@ import { compare, isRequestCause, runHttp, runPython, runTs, type Mismatch, type
 import { specWireFindings } from "./spec-wire.js";
 import { coverageOf, operationProbes, proposeScenarios, scenarioInputGaps, type ProposedScenario } from "./propose.js";
 import { seedId, startReferenceServer, type ServeHandle } from "./serve.js";
-import { scalarKind } from "./schema.js";
+import { dispatchParams, scalarKind } from "./schema.js";
 import { applyDispatchDefaults, executeScenario, resolveSteps, type ClientTarget } from "./scenario.js";
 import {
   buildCoverage,
   coverageLines,
   oracleLines,
   parseOmissionThreshold,
+  routeKey,
   summaryLine,
   type CoverageSummary,
   type ModeledOutcome,
   type OperationCoverage,
   type OracleSummary,
 } from "./check-coverage.js";
-import { compileRawOracle, OracleRecorder, violationLine } from "./raw-oracle.js";
+import { compileRawOracle, OracleRecorder, violationLine, type RecordedViolation } from "./raw-oracle.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
 import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
@@ -209,6 +210,41 @@ interface SweepOutcome {
   swept: Set<string>;
   findings: Map<string, string[]>;
   skipped: Map<string, string>;
+}
+
+/**
+ * Whether claims 2 and 3 can call this operation the way the spec accepts.
+ * They pass path arguments only, so a required query or header input the
+ * caller must choose would go unsent and the raw-spec oracle would rightly
+ * reject a request that check itself built. Dispatch constants are fine: the
+ * transport sends them unprompted.
+ */
+export function pickerCanCall(op: Operation): boolean {
+  const dispatch = dispatchParams(op);
+  return op.queryParams.every((param) => !param.required || param.name in dispatch.query)
+    && op.headerParams.every((param) => !param.required || param.name in dispatch.headers);
+}
+
+/**
+ * True when an oracle `parameter` violation names an input the IR models as
+ * required on that route, so the generated SDK takes it and a real caller can
+ * send it. A parameter the IR does not know stays a finding: the kit lost it.
+ */
+function irExposesParameter(ir: ApiIR, row: RecordedViolation): boolean {
+  if (row.kind !== "parameter" || !row.parameter) return false;
+  const [method = "", ...rest] = row.operation.split(" ");
+  const key = routeKey(method, rest.join(" "));
+  const wanted = row.parameter;
+  const same = (name: string) => (wanted.in === "query" ? name === wanted.name : name.toLowerCase() === wanted.name.toLowerCase());
+  return ir.resources.some((resource) => resource.operations.some((op) => {
+    if (routeKey(op.method, op.path) !== key) return false;
+    const params = wanted.in === "query" ? op.queryParams : wanted.in === "header" ? op.headerParams : [];
+    return params.some((param) => param.required && same(param.name));
+  }));
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 export type SweepVerdict = { kind: "finding" } | { kind: "skip"; cause: string };
@@ -396,6 +432,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const errorPathOnly = new Map<string, string>();
   const findingsByRef = new Map<string, string[]>();
   let sweep: SweepOutcome = { swept: new Set(), findings: new Map(), skipped: new Map() };
+  let selectedCalls: ReturnType<typeof kitCalls> = [];
   const clients: ClientTarget[] = [
     {
       id: "generated-ts",
@@ -480,7 +517,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     });
 
     if (withClaims) {
-      const calls = kitCalls(ir, surfacePlan);
+      // Prefer calls the spec accepts as check sends them. Some specs give no
+      // such call (every read needs a query value: Xero, Amadeus,
+      // funtranslations); then the old pick runs and the oracle's complaint
+      // about an input the kit does expose is check's, not the kit's.
+      selectedCalls = kitCalls(ir, surfacePlan, pickerCanCall);
+      const unfilledPick = !selectedCalls.length;
+      if (unfilledPick) selectedCalls = kitCalls(ir, surfacePlan);
+      const calls = selectedCalls;
       const surfaces = ["sdk.ts", "cli.ts", "mcp.ts"];
       const typeErrors = strictTypeErrors(dir, surfaces);
 
@@ -565,6 +609,10 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         // The SDK, CLI and MCP calls interleave on one operation, so a request
         // the spec would reject reds both claims that rest on it.
         for (const row of recorder?.violations("cli and mcp") ?? []) {
+          if (unfilledPick && irExposesParameter(ir, row)) {
+            recorder?.excuse(row, "check's call picker passes path arguments only; the generated SDK takes this input");
+            continue;
+          }
           cliFails.push(`raw-spec oracle / ${violationLine(row)}`);
           mcpFails.push(`raw-spec oracle / ${violationLine(row)}`);
         }
@@ -675,6 +723,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         requests: recorder.requests,
         operationsObserved: oracleLog.size,
         violations,
+        ...(recorder.excused().length ? { excused: recorder.excused() } : {}),
       }
     : {
         status: "unavailable",
@@ -687,7 +736,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       };
   const claim = (id: ClaimResult["id"]) => claims.find((row) => row.id === id);
   const sampled = [
-    ...(claim("2")?.ok ? [`CLI and MCP on ${kitCalls(ir, surfacePlan).length} selected calls`] : []),
+    ...(claim("2")?.ok ? [`CLI and MCP on ${plural(selectedCalls.length, "selected call")}`] : []),
     ...(claim("4")?.ok ? ["README examples"] : []),
   ];
   const summary = summaryLine({ summary: coverageSummary, oracle, scenarios: readyScenarios.length, sampled });
