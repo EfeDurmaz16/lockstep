@@ -20,3 +20,15 @@ paths:
       operationId: updateEmail
       requestBody: { content: { application/json: { schema: { type: object, properties: { subject: { type: string } } } } } }
       responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+  /automations/{automation_id}/runs:
+    parameters: [{ name: automation_id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: listRuns
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { type: object } } } } } } } }
+  /inboxes/{inbox_id}/threads/{thread_id}/emails:
+    parameters:
+      - { name: inbox_id, in: path, required: true, schema: { type: string } }
+      - { name: thread_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listThreadEmails
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { type: object } } } } } } } }

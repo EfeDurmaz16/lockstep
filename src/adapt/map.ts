@@ -160,7 +160,10 @@ export function mapSurface(ir: ApiIR, surface: SdkSurface): OperationMapping[] {
       const pool = exact.length ? exact : hits;
       const fits = pool.map((hit) => fitOf(op, hit.method, hit.route, hit.matchedBy)).sort((a, b) => b.score - a.score || a.method.path.length - b.method.path.length || a.method.path.localeCompare(b.method.path));
       const best = fits[0]!;
-      const runnerUp = fits.find((fit) => fit.method !== best.method);
+      // The same implementation reached by a second path (InboxThreadEmails.list and
+      // InboxThreads.Emails.list) is one method, not a competing one.
+      const sameCode = (fit: typeof best): boolean => fit.method.impl === best.method.impl && siteOf(fit.route) === siteOf(best.route);
+      const runnerUp = fits.find((fit) => fit.method !== best.method && !sameCode(fit));
       const reasons: string[] = [`sends ${best.route.verb} ${best.route.path} at ${siteOf(best.route)}`];
       if (best.route.via.length) reasons.push(`through ${best.route.via.join(" -> ")}`);
       if (best.matchedBy === "base-path") reasons.push(`matched after aligning the base path ${prefix}`);

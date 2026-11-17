@@ -195,8 +195,27 @@ describe("adapt v2 on SDK shapes v1 refused", () => {
     const surface = pySurface(join(FIX, "py-module", "mailish"), "mailish");
     expect(surface.entry).toEqual({ kind: "module", tokenAttr: "api_key", baseUrlAttr: "api_url" });
     const rows = mapSurface(loadOpenApi(join(FIX, "mailish.yaml")), surface);
-    expect(rows.map((row) => `${row.operationId}=${row.target}:${row.confidence}`)).toEqual(["sendEmail=Emails.send:high", "getEmail=Emails.get:high", "updateEmail=Emails.update:high"]);
+    expect(rows.map((row) => `${row.operationId}=${row.target}:${row.confidence}`).slice(0, 3)).toEqual(["sendEmail=Emails.send:high", "getEmail=Emails.get:high", "updateEmail=Emails.update:high"]);
     expect(byRoute(rows, "PATCH /emails/{email_id}").call?.args).toEqual([{ kind: "object", fromPath: { id: "email_id" }, merge: "body" }]);
+  });
+
+  // resend PyPI 2.51.0: Automations.Runs is a nested class, InboxThreads.Emails shadows the
+  // top-level Emails by short name, and inbox routes take their prefix from inbox_path() in
+  // another file. Before, all three dropped out and adapt called 39 present operations missing.
+  it("reaches nested resource classes, keeps same-named classes apart and follows a path helper in another file", () => {
+    const rows = mapSurface(loadOpenApi(join(FIX, "mailish.yaml")), pySurface(join(FIX, "py-module", "mailish"), "mailish"));
+    expect(rows.map((row) => `${row.operationId}=${row.target}:${row.confidence}`).sort()).toEqual([
+      "getEmail=Emails.get:high",
+      "listRuns=Automations.Runs.list:high",
+      // Exported as InboxThreadEmails and reachable as InboxThreads.Emails: one method, not a tie.
+      "listThreadEmails=InboxThreadEmails.list:high",
+      "sendEmail=Emails.send:high",
+      "updateEmail=Emails.update:high",
+    ]);
+    expect(byRoute(rows, "GET /inboxes/{inbox_id}/threads/{thread_id}/emails").call?.args).toEqual([
+      { kind: "pathParam", name: "inbox_id" },
+      { kind: "pathParam", name: "thread_id" },
+    ]);
   });
 });
 

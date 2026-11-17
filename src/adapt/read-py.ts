@@ -105,8 +105,16 @@ def pieces(node, fn, fn_params, line, depth=0):
             if isinstance(value, ast.Constant):
                 out.append(str(value.value))
             else:
-                out.append({"ref": ref(value, fn, fn_params, line)})
+                inner = helper_pieces(value.value, fn, fn_params, line, depth) if isinstance(value, ast.FormattedValue) else None
+                if inner is not None:
+                    out.extend(inner)
+                else:
+                    out.append({"ref": ref(value, fn, fn_params, line)})
         return out
+    if isinstance(node, ast.Call):
+        inner = helper_pieces(node, fn, fn_params, line, depth)
+        if inner is not None:
+            return inner
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         l = pieces(node.left, fn, fn_params, line, depth + 1) or [{"ref": ref(node.left, fn, fn_params, line)}]
         r = pieces(node.right, fn, fn_params, line, depth + 1) or [{"ref": ref(node.right, fn, fn_params, line)}]
@@ -161,6 +169,48 @@ def pieces(node, fn, fn_params, line, depth=0):
         if "path" in callee.lower() or "url" in callee.lower():
             return pieces(node.args[0], fn, fn_params, line, depth + 1)
     return None
+
+# Module-level path helpers from every file: def inbox_path(inbox_id): return f"/inboxes/{quote(inbox_id)}".
+HELPERS = {}
+
+def collect_helpers(tree):
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or node.name in HELPERS:
+            continue
+        returns = [sub.value for sub in ast.walk(node) if isinstance(sub, ast.Return) and sub.value is not None]
+        if len(returns) == 1 and isinstance(returns[0], (ast.JoinedStr, ast.Constant)):
+            HELPERS[node.name] = (node, returns[0])
+
+def helper_pieces(call, fn, fn_params, line, depth):
+    """A helper call's path, with each of the helper's parameters traced to the caller's argument."""
+    if not isinstance(call, ast.Call) or depth > 6:
+        return None
+    callee = call.func.id if isinstance(call.func, ast.Name) else call.func.attr if isinstance(call.func, ast.Attribute) else ""
+    found = HELPERS.get(callee)
+    if found is None:
+        return None
+    helper, value = found
+    names = [a.arg for a in list(helper.args.posonlyargs) + list(helper.args.args)]
+    def outer(node):
+        while isinstance(node, ast.Call) and node.args:
+            node = node.args[0]
+        if isinstance(node, ast.Name) and node.id in names:
+            i = names.index(node.id)
+            if i < len(call.args):
+                return ref(call.args[i], fn, fn_params, line)
+            for k in call.keywords:
+                if k.arg == node.id:
+                    return ref(k.value, fn, fn_params, line)
+        return None
+    if isinstance(value, ast.Constant):
+        return [value.value] if isinstance(value.value, str) and value.value.startswith("/") else None
+    out = []
+    for part in value.values:
+        if isinstance(part, ast.Constant):
+            out.append(str(part.value))
+        else:
+            out.append({"ref": outer(part.value)})
+    return out if out and isinstance(out[0], str) and out[0].startswith("/") else None
 
 def body_of(node, fn, fn_params, line):
     if node is None or (isinstance(node, ast.Constant) and node.value is None):
@@ -236,28 +286,51 @@ def self_calls(fn, names):
 
 req = json.loads(sys.stdin.read())
 result = {"classes": [], "exports": {}, "moduleAttrs": [], "sites": []}
+trees = {}
+for entry in req["files"]:
+    try:
+        trees[entry["path"]] = ast.parse(open(entry["path"], encoding="utf-8", errors="replace").read())
+        collect_helpers(trees[entry["path"]])
+    except Exception:
+        continue
+
+def class_defs(body, prefix, out):
+    for node in body:
+        if isinstance(node, ast.ClassDef):
+            qual = prefix + node.name
+            out.append((qual, node, prefix != ""))
+            class_defs(node.body, qual + ".", out)
+    return out
+
 for entry in req["files"]:
     path, rel = entry["path"], entry["rel"]
-    try:
-        tree = ast.parse(open(path, encoding="utf-8", errors="replace").read())
-    except Exception:
+    tree = trees.get(path)
+    if tree is None:
         continue
     if rel == req.get("top"):
         for node in tree.body:
             if isinstance(node, ast.ImportFrom) and node.level >= 1:
                 for alias in node.names:
-                    result["exports"][alias.asname or alias.name] = alias.name
+                    result["exports"][alias.asname or alias.name] = {"name": alias.name, "module": node.module or "", "level": node.level}
             if isinstance(node, (ast.Assign, ast.AnnAssign)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 for target in targets:
                     if isinstance(target, ast.Name):
                         result["moduleAttrs"].append(target.id)
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.ClassDef):
-            continue
+    for qual, node, nested in class_defs(tree.body, "", []):
         methods = []
         names = [item.name for item in node.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))]
         children = {}
+        # Class-level resources: a nested class (Automations.Runs) or an alias (Attachments = Attachments).
+        aliases = {}
+        for item in node.body:
+            if isinstance(item, ast.ClassDef) and not item.name.startswith("_"):
+                children[item.name] = "#" + qual + "." + item.name
+            if isinstance(item, ast.Assign) and isinstance(item.value, ast.Name) and item.value.id[:1].isupper():
+                for target in item.targets:
+                    if isinstance(target, ast.Name) and not target.id.startswith("_"):
+                        aliases[target.id] = item.value.id
+        bases = [b.id if isinstance(b, ast.Name) else b.attr for b in node.bases if isinstance(b, (ast.Name, ast.Attribute))]
         init_params = None
         for item in node.body:
             if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -284,7 +357,7 @@ for entry in req["files"]:
                 "async": isinstance(item, ast.AsyncFunctionDef),
                 "delegates": self_calls(item, names),
             })
-        result["classes"].append({"name": node.name, "file": rel, "methods": methods, "children": children, "init": init_params})
+        result["classes"].append({"name": node.name, "qual": qual, "nested": nested, "file": rel, "methods": methods, "children": children, "aliases": aliases, "bases": bases, "init": init_params})
     wanted = [s for s in req["sites"] if s["file"] == rel]
     if not wanted:
         continue
@@ -323,15 +396,22 @@ print(json.dumps(result))
 
 interface PyClass {
   name: string;
+  /** Dotted name inside its file: InboxThreads.Emails. */
+  qual: string;
+  nested: boolean;
   file: string;
   methods: { name: string; line: number; params: MethodParam[]; static: boolean; async: boolean; delegates: string[] }[];
+  /** Attribute to class: a short class name from __init__, or "#Qual" for a nested class of this one. */
   children: Record<string, string>;
+  /** Class-level aliases: `Attachments = Attachments` exposes another class under this name. */
+  aliases: Record<string, string>;
+  bases: string[];
   init: MethodParam[] | null;
 }
 
 interface PyRead {
   classes: PyClass[];
-  exports: Record<string, string>;
+  exports: Record<string, { name: string; module: string; level: number }>;
   moduleAttrs: string[];
   sites: { id: number; pieces: (string | { ref: ParamRef | null })[] | null; body: BodySource | null; query: ParamRef | null }[];
 }
@@ -404,15 +484,38 @@ export function readPySurface(root: string): PySurfaceRead {
       ...(site.query ? { query: site.query } : {}),
     });
   }
+  // Call sites are named by the innermost class (Runs.list); the file keeps two classes that
+  // share a short name apart (top-level Emails and InboxThreads.Emails).
   const sitesByImpl = new Map<string, number[]>();
-  extraction.callSites.forEach((site, id) => sitesByImpl.set(site.method, [...(sitesByImpl.get(site.method) ?? []), id]));
-  const classes = new Map(read.classes.map((cls) => [cls.name, cls]));
+  extraction.callSites.forEach((site, id) => {
+    const key = `${site.file}#${site.method}`;
+    sitesByImpl.set(key, [...(sitesByImpl.get(key) ?? []), id]);
+  });
+  const keyOf = (cls: PyClass): string => `${cls.file}#${cls.qual}`;
+  const classes = new Map(read.classes.map((cls) => [keyOf(cls), cls]));
+  /** A class by short name, as seen from `from`: same file first, then a top-level class anywhere. */
+  const findClass = (name: string, from?: PyClass): PyClass | undefined => {
+    const named = read.classes.filter((cls) => cls.name === name);
+    return (
+      named.find((cls) => from && cls.file === from.file && !cls.nested) ??
+      named.find((cls) => from && cls.file === from.file) ??
+      named.find((cls) => !cls.nested) ??
+      named[0]
+    );
+  };
+  const childClass = (ref: string, from: PyClass): PyClass | undefined => (ref.startsWith("#") ? classes.get(`${from.file}${ref}`) : findClass(ref, from));
+  /** The file a relative import names: `from .emails._emails import Emails` in the package __init__.py. */
+  const exportedClass = (exported: { name: string; module: string; level: number }): PyClass | undefined => {
+    const base = exported.module.split(".").filter(Boolean).join("/");
+    const files = [`${base}.py`, `${base}/__init__.py`];
+    return read.classes.find((cls) => files.includes(cls.file) && cls.qual === exported.name) ?? findClass(exported.name);
+  };
 
   const routesOf = (cls: PyClass, method: string, seen = new Set<string>()): SdkRoute[] => {
     if (seen.has(method)) return [];
     seen.add(method);
     const info = cls.methods.find((entry) => entry.name === method);
-    const own = (sitesByImpl.get(`${cls.name}.${method}`) ?? []).map((id): SdkRoute => {
+    const own = (sitesByImpl.get(`${cls.file}#${cls.name}.${method}`) ?? []).map((id): SdkRoute => {
       const site = extraction.callSites[id]!;
       return { verb: site.verb, path: site.path, shape: site.shape, file: site.file, line: site.line, binding: bindings.get(id) ?? { holes: site.pathParams.map(() => undefined) }, via: [] };
     });
@@ -420,37 +523,53 @@ export function readPySurface(root: string): PySurfaceRead {
     return [...own, ...delegated];
   };
   const unreadOf = (cls: PyClass, method: string) =>
-    extraction.unparsed.filter((site) => site.method === `${cls.name}.${method}`).map((site) => ({ file: site.file, line: site.line, reason: site.reason, snippet: site.snippet }));
+    extraction.unparsed
+      .filter((site) => site.file === cls.file && site.method === `${cls.name}.${method}`)
+      .map((site) => ({ file: site.file, line: site.line, reason: site.reason, snippet: site.snippet }));
+
+  /** Own methods, then inherited ones the class does not override: class Emails(InboxThreadEmails): pass. */
+  const ownAndInherited = (cls: PyClass, depth = 0): { owner: PyClass; method: PyClass["methods"][number] }[] => {
+    const own = cls.methods.map((method) => ({ owner: cls, method }));
+    if (depth > 4) return own;
+    const names = new Set(cls.methods.map((method) => method.name));
+    const inherited = cls.bases
+      .map((base) => findClass(base, cls))
+      .filter((base): base is PyClass => base !== undefined && base !== cls)
+      .flatMap((base) => ownAndInherited(base, depth + 1))
+      .filter((row) => !names.has(row.method.name) && (names.add(row.method.name), true));
+    return [...own, ...inherited];
+  };
 
   const methodsOf = (cls: PyClass, prefix: string, trail: Set<string>): SdkMethod[] => {
-    if (trail.has(cls.name) || trail.size > 5) return [];
+    if (trail.has(keyOf(cls)) || trail.size > 5) return [];
     const out: SdkMethod[] = [];
-    for (const method of cls.methods) {
+    for (const { owner, method } of ownAndInherited(cls)) {
       out.push({
         path: prefix ? `${prefix}.${method.name}` : method.name,
-        impl: `${cls.name}.${method.name}`,
+        impl: `${owner.name}.${method.name}`,
         params: method.params,
         ...(method.static ? { isStatic: true } : {}),
         ...(method.async ? { isAsync: true } : {}),
-        routes: routesOf(cls, method.name),
-        unread: unreadOf(cls, method.name),
+        routes: routesOf(owner, method.name),
+        unread: unreadOf(owner, method.name),
       });
     }
-    for (const [attr, child] of Object.entries(cls.children)) {
-      const info = classes.get(child);
-      if (info) out.push(...methodsOf(info, prefix ? `${prefix}.${attr}` : attr, new Set([...trail, cls.name])));
+    const next = new Set([...trail, keyOf(cls)]);
+    for (const [attr, ref] of [...Object.entries(cls.children), ...Object.entries(cls.aliases)]) {
+      const info = childClass(ref, cls);
+      if (info) out.push(...methodsOf(info, prefix ? `${prefix}.${attr}` : attr, next));
     }
     return out;
   };
 
   const routed = (methods: SdkMethod[]): number => methods.filter((method) => method.routes.length > 0).length;
   // Module style (resend): exported resource classes whose methods are classmethods, configured through module globals.
-  const exported = Object.entries(read.exports).map(([name, local]) => ({ name, cls: classes.get(local) })).filter((row): row is { name: string; cls: PyClass } => row.cls !== undefined);
+  const exported = Object.entries(read.exports).map(([name, local]) => ({ name, cls: exportedClass(local) })).filter((row): row is { name: string; cls: PyClass } => row.cls !== undefined);
   const moduleMethods = exported.flatMap(({ name, cls }) => methodsOf(cls, name, new Set()).filter((method) => method.isStatic));
-  const instantiated = new Set(read.classes.flatMap((cls) => Object.values(cls.children)));
+  const instantiated = new Set(read.classes.flatMap((cls) => Object.values(cls.children).map((ref) => childClass(ref, cls)).filter((child): child is PyClass => child !== undefined).map(keyOf)));
   let bestClass: { cls: PyClass; methods: SdkMethod[] } | undefined;
   for (const cls of read.classes) {
-    if (instantiated.has(cls.name) || !cls.init) continue;
+    if (instantiated.has(keyOf(cls)) || cls.nested || !cls.init) continue;
     const methods = methodsOf(cls, "", new Set()).filter((method) => !method.isStatic);
     if (!bestClass || routed(methods) > routed(bestClass.methods)) bestClass = { cls, methods };
   }
