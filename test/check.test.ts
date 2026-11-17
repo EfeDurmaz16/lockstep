@@ -9,7 +9,6 @@ import { formatCheck, runLocalCheck } from "../src/check.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
-import { renderCi } from "../src/audit.js";
 
 function loadSpec(id: string, path: string) {
   return parseOpenApi(id, readFileSync(resolve(path), "utf8"));
@@ -558,14 +557,6 @@ paths:
     expect(report.claims.find((row) => row.id === "1")?.ok).toBe(true);
   }, 20_000);
 
-  it("emits a customer-kit CI workflow", () => {
-    const yml = renderCi();
-    expect(yml).toContain("lockstep check");
-    expect(yml).toContain("Install the Lockstep CLI, then run the sampled temporary-surface checks.");
-    expect(yml).not.toContain("pnpm lockstep");
-    expect(yml).not.toContain("pnpm build");
-    expect(readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8")).toBe(yml);
-  });
 });
 
 describe("audit html", () => {

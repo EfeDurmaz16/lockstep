@@ -1,4 +1,6 @@
 import { spawn, spawnSync, type ChildProcess, type SpawnOptions, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
+import { accessSync, constants, statSync } from "node:fs";
+import { delimiter, join } from "node:path";
 
 export const DEFAULT_PYTHON_FLOOR = "3.9";
 export const PYTHON_CEILING = "3.13";
@@ -119,12 +121,44 @@ export function pythonImportArgs(sdkPath: string): string[] {
   return ["-c", PYTHON_IMPORT_PROBE, sdkPath];
 }
 
+/** Whether `name` resolves to an executable file on a PATH value, the way
+ * child_process.spawn looks it up. */
+export function commandOnPath(name: string, pathValue: string | undefined): boolean {
+  const extensions = process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".EXE").split(";")] : [""];
+  for (const dir of (pathValue ?? "").split(delimiter)) {
+    if (!dir) continue;
+    for (const extension of extensions) {
+      const candidate = join(dir, `${name}${extension}`);
+      try {
+        if (!statSync(candidate).isFile()) continue;
+        accessSync(candidate, constants.X_OK);
+        return true;
+      } catch {
+        // not here
+      }
+    }
+  }
+  return false;
+}
+
+export const UV_MISSING =
+  "uv is not on PATH. Lockstep runs Python SDKs through uv: install it (https://docs.astral.sh/uv/getting-started/installation/), or in GitHub Actions add astral-sh/setup-uv before this step.";
+
+/** Fail with one clear line before spawning uv, instead of an unhandled
+ * `spawn uv ENOENT` from the child process. spawn looks commands up on the
+ * child's PATH when env is given, and on /usr/bin:/bin when that env has none. */
+export function requireUv(env?: NodeJS.ProcessEnv): void {
+  const pathValue = env ? env.PATH ?? "/usr/bin:/bin" : process.env.PATH;
+  if (!commandOnPath("uv", pathValue)) throw new Error(UV_MISSING);
+}
+
 export function spawnPython(
   scriptArgs: string[],
   options: SpawnOptions & { floor?: PythonFloor | string; withRuntimeDependencies?: boolean } = {},
 ): ChildProcess {
   const { floor, withRuntimeDependencies = true, ...spawnOpts } = options;
   const { command, args } = pythonArgv(floor, withRuntimeDependencies);
+  requireUv(spawnOpts.env);
   return spawn(command, [...args, ...scriptArgs], { stdio: ["pipe", "pipe", "pipe"], ...spawnOpts });
 }
 

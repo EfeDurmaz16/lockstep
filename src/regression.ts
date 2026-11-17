@@ -10,6 +10,7 @@ import type { AuditConfig, AuditResult } from "./audit.js";
 import { packageRoot } from "./project.js";
 import { DEFAULT_PYTHON_FLOOR, isolatedPythonEnv, spawnSyncPython } from "./python-floor.js";
 import { parseScenarioDoc, type ClientTarget, type ScenarioRun } from "./scenario.js";
+import { renderAuditWorkflow, renderProjectWorkflow, type AuditWorkflowPlan } from "./ci-workflow.js";
 
 export interface RegressionFileAttribution {
   path: string;
@@ -920,32 +921,16 @@ function configHint(sourcePath?: string): string {
   return portablePath(repositoryRoot(sourcePath), sourcePath);
 }
 
-export function renderAuditRegressionCiBlocked(reason?: string): string {
-  const message = reason
-    ? `Regression CI is not configured for a live rerun: ${reason}`
-    : "Configure regressionCi install, audit command, runtimes, base URL secret, and token secret before enabling this workflow.";
-  return [
-    "name: lockstep published SDK regression",
-    "on:",
-    "  workflow_dispatch:",
-    "jobs:",
-    "  configuration-required:",
-    "    runs-on: ubuntu-latest",
-    "    steps:",
-    "      - run: |",
-    `          echo ${JSON.stringify(message.replace(/[\r\n]+/g, " "))} >&2`,
-    "          exit 1",
-    "",
-  ].join("\n");
-}
-
-export function renderAuditRegressionCi(config: AuditConfig): string {
+/** Validate the audit config and decide how the nightly regression workflow
+ * installs and runs Lockstep. Without a regressionCi block the workflow uses
+ * the pinned Lockstep action and default secret names, filled from
+ * lockstep.yaml. An explicit regressionCi block is checked strictly. */
+export function auditWorkflowPlan(config: AuditConfig): AuditWorkflowPlan {
   const tokenEnv = config.tokenEnv ?? "LOCKSTEP_TOKEN";
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) {
     throw new Error("audit tokenEnv must be a shell-safe environment variable name");
   }
   const ci = config.regressionCi;
-  if (!ci) return renderAuditRegressionCiBlocked();
   const envName = (value: string, field: string): string => {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) throw new Error(`regressionCi ${field} must be an environment variable name`);
     return value;
@@ -954,34 +939,48 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) throw new Error(`regressionCi ${field} must be a GitHub secret name`);
     return value;
   };
-  for (const [field, value] of [
-    ["installCommand", ci.installCommand],
-    ["buildCommand", ci.buildCommand],
-    ["auditCommand", ci.auditCommand],
-  ] as const) {
-    if (value === undefined && field === "buildCommand") continue;
-    if (value === undefined) throw new Error(`regressionCi ${field} is required`);
-    if (!value.trim() || /[\r\n]/.test(value)) {
-      throw new Error(`regressionCi ${field} must be one explicit shell line`);
+  let install: AuditWorkflowPlan["install"] = { kind: "action" };
+  if (ci) {
+    for (const [field, value] of [
+      ["installCommand", ci.installCommand],
+      ["buildCommand", ci.buildCommand],
+      ["auditCommand", ci.auditCommand],
+    ] as const) {
+      if (value === undefined && field === "buildCommand") continue;
+      if (value === undefined) throw new Error(`regressionCi ${field} is required`);
+      if (!value.trim() || /[\r\n]/.test(value)) {
+        throw new Error(`regressionCi ${field} must be one explicit shell line`);
+      }
     }
+    if (!/^(?:npm ci|pnpm install --frozen-lockfile|yarn install --immutable)$/.test(ci.installCommand)) {
+      throw new Error("regressionCi installCommand must perform a supported frozen install");
+    }
+    if (ci.buildCommand && !/^(?:npm run build|pnpm build|yarn build|bun run build)$/.test(ci.buildCommand)) {
+      throw new Error("regressionCi buildCommand must use a supported local build script");
+    }
+    if (!/^(?:pnpm lockstep|\.\/node_modules\/\.bin\/lockstep)$/.test(ci.auditCommand)) {
+      throw new Error("regressionCi auditCommand must invoke Lockstep locally without package download");
+    }
+    if (!/^\d+\.\d+\.\d+$/.test(ci.nodeVersion)) throw new Error("regressionCi nodeVersion must be exact");
+    install = {
+      kind: "repository",
+      installCommand: ci.installCommand,
+      ...(ci.buildCommand ? { buildCommand: ci.buildCommand } : {}),
+      command: ci.auditCommand,
+    };
   }
-  if (!/^(?:npm ci|pnpm install --frozen-lockfile|yarn install --immutable)$/.test(ci.installCommand)) {
-    throw new Error("regressionCi installCommand must perform a supported frozen install");
-  }
-  const packageManager = ci.installCommand.split(" ")[0] ?? "npm";
-  if (ci.buildCommand && !/^(?:npm run build|pnpm build|yarn build|bun run build)$/.test(ci.buildCommand)) {
-    throw new Error("regressionCi buildCommand must use a supported local build script");
-  }
-  if (!/^(?:pnpm lockstep|\.\/node_modules\/\.bin\/lockstep)$/.test(ci.auditCommand)) {
-    throw new Error("regressionCi auditCommand must invoke Lockstep locally without package download");
-  }
-  if (!/^\d+\.\d+\.\d+$/.test(ci.nodeVersion)) throw new Error("regressionCi nodeVersion must be exact");
   const pythonClients = (config.clients ?? []).filter((client) => client.kind === "published" && client.language === "py");
-  if (pythonClients.length && (!ci.pythonVersion || !/^\d+\.\d+\.\d+$/.test(ci.pythonVersion))) {
+  if (ci && pythonClients.length && (!ci.pythonVersion || !/^\d+\.\d+\.\d+$/.test(ci.pythonVersion))) {
     throw new Error("regressionCi pythonVersion is required for a published Python client");
   }
-  const pythonMinor = (ci.pythonVersion ?? "").split(".").slice(0, 2).join(".");
-  const pythonInstalls: Array<{ id: string; artifact: string; lockfile: string }> = [];
+  // Without regressionCi the interpreter is the clients' declared runtime minor.
+  const runtimes = [...new Set(pythonClients.map((client) => client.pythonRuntime ?? DEFAULT_PYTHON_FLOOR))];
+  if (!ci && runtimes.length > 1) {
+    throw new Error(`published Python clients declare different pythonRuntime values (${runtimes.join(", ")}); set regressionCi.pythonVersion`);
+  }
+  const pythonVersion = ci ? ci.pythonVersion : runtimes[0];
+  const pythonMinor = (pythonVersion ?? "").split(".").slice(0, 2).join(".");
+  const pythonInstalls: AuditWorkflowPlan["pythonInstalls"] = [];
   for (const client of pythonClients) {
     // An omitted pythonRuntime still executes on the floor, so compare the effective minor.
     // Otherwise the workflow installs wheels for one interpreter and the audit runs them on another.
@@ -1002,84 +1001,53 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
       lockfile: workflowPath(root, client.provenance.lockfile),
     });
   }
-  const baseUrlEnv = envName(ci.baseUrlEnv, "baseUrlEnv");
-  const baseUrlSecret = secretName(ci.baseUrlSecret, "baseUrlSecret");
-  const tokenSecret = secretName(ci.tokenSecret, "tokenSecret");
+  const baseUrlEnv = envName(ci?.baseUrlEnv ?? "LOCKSTEP_BASE_URL", "baseUrlEnv");
+  const baseUrlSecret = secretName(ci?.baseUrlSecret ?? "LOCKSTEP_BASE_URL", "baseUrlSecret");
+  const tokenSecret = secretName(ci?.tokenSecret ?? "LOCKSTEP_TOKEN", "tokenSecret");
   if (baseUrlEnv === tokenEnv) {
     throw new Error("regressionCi baseUrlEnv must differ from the audit tokenEnv");
   }
   if (baseUrlEnv === "LOCKSTEP_CONFIG" || tokenEnv === "LOCKSTEP_CONFIG") {
     throw new Error("regressionCi secret environment names must not shadow LOCKSTEP_CONFIG");
   }
-  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(ci.environment)) {
+  if (ci && !/^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(ci.environment)) {
     throw new Error("regressionCi environment must be an explicit safe GitHub environment name");
   }
-  const lines = [
-    "name: lockstep published SDK regression",
-    "on:",
-    "  workflow_dispatch:",
-    "permissions:",
-    "  contents: read",
-    "jobs:",
-    "  live-http:",
-    "    runs-on: ubuntu-latest",
-    `    environment: ${JSON.stringify(ci.environment)}`,
-    "    env:",
-    `      LOCKSTEP_CONFIG: ${JSON.stringify(configHint(config.sourcePath))}`,
-    "    steps:",
-    "      - uses: actions/checkout@v4",
-    "      - uses: actions/setup-node@v4",
-    "        with:",
-    `          node-version: ${JSON.stringify(ci.nodeVersion)}`,
-  ];
-  if (ci.pythonVersion) {
-    // The harness runs published Python through uv, so the runner needs uv and the exact interpreter.
-    lines.push(
-      "      - uses: astral-sh/setup-uv@v6",
-      "        with:",
-      `          python-version: ${JSON.stringify(ci.pythonVersion)}`,
-    );
+  return {
+    install,
+    nodeVersion: ci?.nodeVersion ?? "22",
+    ...(pythonVersion ? { pythonVersion } : {}),
+    pythonInstalls,
+    configPath: configHint(config.sourcePath),
+    tokenEnv,
+    baseUrlEnv,
+    baseUrlSecret,
+    tokenSecret,
+    ...(ci?.environment ? { environment: ci.environment } : {}),
+    trust: true,
+  };
+}
+
+/** Nightly regression workflow for an audit of published clients. */
+export function renderAuditRegressionCi(config: AuditConfig): string {
+  return renderAuditWorkflow(auditWorkflowPlan(config));
+}
+
+/** Workflow for an audit folder that did not run live: sampled checks on pull
+ * requests and a nightly audit that goes live once LOCKSTEP_BASE_URL is set. */
+export function renderAuditProjectCi(config: AuditConfig): string {
+  const tokenEnv = config.tokenEnv ?? "LOCKSTEP_TOKEN";
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) {
+    throw new Error("audit tokenEnv must be a shell-safe environment variable name");
   }
-  lines.push(
-    ...(packageManager === "npm" ? [] : ["      - run: corepack enable"]),
-    "      - run: |",
-    `          ${ci.installCommand}`,
-    ...(ci.buildCommand ? ["      - run: |", `          ${ci.buildCommand}`] : []),
-    ...pythonInstalls.flatMap((install) => [
-      `      - name: ${JSON.stringify(`Install the locked Python environment for ${install.id}`)}`,
-      "        run: |",
-      `          rm -rf ${JSON.stringify(install.artifact)}`,
-      `          uv pip install --python ${JSON.stringify(ci.pythonVersion)} --target ${JSON.stringify(install.artifact)} --require-hashes -r ${JSON.stringify(install.lockfile)}`,
-    ]),
-    "      - name: Require independent sandbox secrets",
-    "        env:",
-    `          ${baseUrlEnv}: \${{ secrets.${baseUrlSecret} }}`,
-    `          ${tokenEnv}: \${{ secrets.${tokenSecret} }}`,
-    "        run: |",
-    `          : "\${${baseUrlEnv}:?set GitHub secret ${baseUrlSecret}}"`,
-    `          : "\${${tokenEnv}:?set GitHub secret ${tokenSecret}}"`,
-    "      - name: Compare published SDK with independent live HTTP",
-    "        env:",
-    `          ${baseUrlEnv}: \${{ secrets.${baseUrlSecret} }}`,
-    `          ${tokenEnv}: \${{ secrets.${tokenSecret} }}`,
-    `        run: ${ci.auditCommand} audit --config "$LOCKSTEP_CONFIG" --base-url "$${baseUrlEnv}" --out "$RUNNER_TEMP/lockstep-audit"`,
-    "      - name: Prepare metadata-only failure evidence",
-    "        if: failure()",
-    "        run: |",
-    "          mkdir -p \"$RUNNER_TEMP/lockstep-audit-metadata\"",
-    "          if [ -f \"$RUNNER_TEMP/lockstep-audit/regression-candidates.json\" ]; then",
-    "            cp \"$RUNNER_TEMP/lockstep-audit/regression-candidates.json\" \"$RUNNER_TEMP/lockstep-audit-metadata/regression-candidates.json\"",
-    "          else",
-    "            echo \"Audit failed before a metadata candidate artifact was written.\" > \"$RUNNER_TEMP/lockstep-audit-metadata/status.txt\"",
-    "          fi",
-    "      - name: Upload metadata-only failure evidence",
-    "        if: failure()",
-    "        uses: actions/upload-artifact@v4",
-    "        with:",
-    "          name: lockstep-audit",
-    "          path: ${{ runner.temp }}/lockstep-audit-metadata",
-    "          if-no-files-found: error",
-    "",
-  );
-  return lines.join("\n");
+  const configPath = configHint(config.sourcePath);
+  // Audit nightly only when there is something to audit; otherwise the night
+  // compares the spec with the live API, which needs no clients.
+  const auditable = Boolean(config.scenarios && ((config.clients ?? []).length || config.includeGenerated));
+  return renderProjectWorkflow({
+    verify: false,
+    check: true,
+    ...(configPath !== "lockstep.yaml" ? { config: configPath } : {}),
+    nightly: { trust: !auditable, audit: auditable, auth: false, tokenEnv },
+  });
 }

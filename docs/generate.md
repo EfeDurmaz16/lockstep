@@ -28,7 +28,7 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
 | `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |
-| `ci/lockstep.yml` | Customer-kit workflow: `lockstep inspect`, `lockstep generate`, `lockstep check` |
+| `ci/lockstep.yml` | Customer-kit workflow: installs the pinned Lockstep action, runs `lockstep verify` and `lockstep check` on pull requests, `lockstep trust` nightly, then the release jobs. See [ci.md](ci.md) |
 | `openapi.yaml` | Copy of the OpenAPI input text, with a final newline added when needed, when generate is given an OpenAPI file |
 | `schema.graphql` | Copy of the GraphQL SDL, with a final newline added when needed, when generate is given a GraphQL file |
 | `lockstep.yaml` | Project file pointed at the preserved source so `lockstep generate` works from the kit folder |

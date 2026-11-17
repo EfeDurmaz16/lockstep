@@ -59,7 +59,9 @@ describe("generated release workflow", () => {
   });
 
   it("keeps multi-commit pushes and tags bound to earlier release authority", () => {
-    expect(workflow).toContain('previous_ref="${{ github.event.before }}:release-manifest.json"');
+    // The event SHA reaches the script through env, never by expression expansion inside run.
+    expect(workflow).toContain("PUSH_BEFORE: ${{ github.event.before }}");
+    expect(workflow).toContain('previous_ref="$PUSH_BEFORE:release-manifest.json"');
     expect(workflow).toContain("git rev-list --first-parent --skip=1 HEAD");
     expect(workflow).toContain('candidate_manifest="$(git rev-parse "$candidate")"');
     expect(workflow).not.toContain("HEAD^:release-manifest.json");
@@ -84,8 +86,7 @@ describe("generated release workflow", () => {
       git(dir, "commit", "-qm", "follow-up");
 
       const parsed = parse(workflow) as { jobs: { build: { steps: Array<{ name?: string; run?: string }> } } };
-      const command = parsed.jobs.build.steps.find((step) => step.name?.startsWith("Verify version"))?.run
-        ?.replace("${{ github.event.before }}", before);
+      const command = parsed.jobs.build.steps.find((step) => step.name?.startsWith("Verify version"))?.run;
       expect(command).toBeDefined();
 
       for (const refType of ["branch", "tag"]) {
@@ -97,6 +98,7 @@ describe("generated release workflow", () => {
             ...process.env,
             GITHUB_BASE_REF: "main",
             GITHUB_EVENT_NAME: "push",
+            PUSH_BEFORE: before,
             GITHUB_REF_NAME: refType === "tag" ? "v1.2.3" : "main",
             GITHUB_REF_TYPE: refType,
           },
@@ -137,7 +139,8 @@ describe("generated release workflow", () => {
     const actionLines = workflow.match(/^\s*-?\s*uses:\s+\S+.*$/gm) ?? [];
     expect(actionLines.length).toBeGreaterThan(0);
     for (const line of actionLines) {
-      expect(line).toMatch(/uses:\s+[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[a-f0-9]{40}\s+#\s+v\d+\.\d+\.\d+$/);
+      // Third-party actions name the tag the SHA came from; the Lockstep action carries its marker.
+      expect(line).toMatch(/uses:\s+[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[a-f0-9]{40}\s+#\s+(?:v\d+\.\d+\.\d+|lockstep-action)$/);
     }
     expect(workflow).not.toMatch(/uses:\s+\S+@(v\d|release\/|main\b|master\b)/);
     expect(workflow).toContain("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1");
@@ -148,7 +151,11 @@ describe("generated release workflow", () => {
     expect(workflow.match(/id-token: write/g)).toHaveLength(2);
     expect(workflow).toContain("pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2");
     expect(workflow).toContain("npm publish");
-    expect(workflow).not.toContain("secrets.");
+    // Only the nightly trust job reads a secret, and only the API token.
+    expect(workflow.match(/secrets\.[A-Z_]+/g)?.every((ref) => ref === "secrets.LOCKSTEP_TOKEN" || ref === "secrets.LOCKSTEP_BASE_URL")).toBe(true);
+    const nightly = workflow.slice(workflow.indexOf("  nightly:"), workflow.indexOf("  build:"));
+    expect(nightly).toContain("lockstep trust");
+    expect(workflow.replace(nightly, "")).not.toContain("secrets.");
     const publishers = workflow.slice(workflow.indexOf("  npm-publish:"));
     expect(publishers).not.toContain("actions/checkout");
     expect(publishers).not.toContain("npm pack");

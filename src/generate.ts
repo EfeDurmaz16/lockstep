@@ -9,7 +9,8 @@ import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, isAfterParam, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
-import { renderReleaseWorkflow } from "./ci-workflow.js";
+import { parseLockstepActionPin, renderReleaseWorkflow } from "./ci-workflow.js";
+import { generatorIdentity } from "./generator-identity.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { pythonBrand } from "./py-sdk/brand.js";
@@ -196,6 +197,8 @@ export interface GenerateOptions {
    * release manifest passes the kit's own declaration here instead.
    */
   registries?: { npm: boolean; pypi: boolean };
+  /** Lockstep action pin committed in the kit's ci/lockstep.yml. Kept like lockstep.lock. */
+  lockstepAction?: string;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -7525,6 +7528,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       version,
       pythonFloor,
       source: kitSourceName(api),
+      lockstepAction: options?.lockstepAction,
+      auth: authOf(api).kind !== "none",
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     [LOCKFILE_NAME]: formatLockfile(lock),
@@ -7546,7 +7551,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   files["artifact-manifest.json"] = "";
   files["release-manifest.json"] = "";
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
-  files["artifact-manifest.json"] = renderArtifactManifest(api, files);
+  files["artifact-manifest.json"] = renderArtifactManifest(api, files, generatorIdentity(parseLockstepActionPin(files["ci/lockstep.yml"] ?? "")));
   return { files, ...(mcpPlan.notices.length ? { notices: mcpPlan.notices } : {}) };
 }
 

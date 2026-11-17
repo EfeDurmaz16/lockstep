@@ -692,7 +692,8 @@ describe("audit regression provenance", () => {
     expect(workflow).toContain(': "${LOCKSTEP_BASE_URL:?set GitHub secret LOCKSTEP_BASE_URL}"');
     expect(workflow).toContain(': "${LOCKSTEP_TOKEN:?set GitHub secret LOCKSTEP_TOKEN}"');
     expect(workflow).toContain("if: failure()");
-    expect(workflow).toContain("actions/upload-artifact@v4");
+    expect(workflow).toContain("actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1");
+    expect(workflow).not.toMatch(/uses: [^\s]+@v\d/);
     expect(workflow).toContain("lockstep-audit-metadata");
     expect(workflow).not.toContain("path: ${{ runner.temp }}/lockstep-audit\n");
     expect(workflow).toContain('environment: "audit-sandbox"');
@@ -707,11 +708,18 @@ describe("audit regression provenance", () => {
     expect(() => renderAuditRegressionCi(fx.config)).toThrow(/without package download/);
     fx.config.regressionCi!.auditCommand = "./node_modules/.bin/lockstep";
 
+    // Without regressionCi the workflow is filled from lockstep.yaml and installs
+    // Lockstep through the pinned action instead of a stub that exits 1.
     delete fx.config.regressionCi;
-    const blocked = renderAuditRegressionCi(fx.config);
-    expect(blocked).toContain("configuration-required");
-    expect(blocked).toContain("exit 1");
-    expect(blocked).not.toContain("lockstep audit");
+    const filled = renderAuditRegressionCi(fx.config);
+    expect(filled).not.toContain("configuration-required");
+    expect(filled).toMatch(/uses: EfeDurmaz16\/lockstep@[0-9a-f]{40} # lockstep-action/);
+    expect(filled).toContain('lockstep audit --config "$LOCKSTEP_CONFIG" --base-url "$LOCKSTEP_BASE_URL"');
+    expect(filled).toContain('lockstep trust --config "$LOCKSTEP_CONFIG" --base-url "$LOCKSTEP_BASE_URL"');
+    expect(filled).toContain("LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}");
+    expect(filled).toContain('cron: "23 4 * * *"');
+    expect(filled).not.toContain("environment:");
+    expect(filled).not.toContain("pull_request");
   });
 
   it("installs the locked Python environment before the regression audit runs", () => {
@@ -740,7 +748,7 @@ describe("audit regression provenance", () => {
     fx.config.regressionCi!.pythonVersion = "3.10.14";
 
     const workflow = renderAuditRegressionCi(fx.config);
-    expect(workflow).toContain("astral-sh/setup-uv@v6");
+    expect(workflow).toContain("astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3");
     expect(workflow).toContain('python-version: "3.10.14"');
     expect(workflow).toContain('rm -rf "python-env"');
     expect(workflow).toContain(

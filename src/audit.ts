@@ -38,18 +38,16 @@ import {
   type AdaptRegistry,
   type SurfaceLag,
 } from "./adapt.js";
-import { renderCi } from "./ci-workflow.js";
+import { renderAuditWorkflowBlocked } from "./ci-workflow.js";
 import { loadReviewedRegistry } from "./adapt/registry.js";
 import {
   captureRegressionInputs,
   createRegressionCandidates,
   regressionTracePaths,
+  renderAuditProjectCi,
   renderAuditRegressionCi,
-  renderAuditRegressionCiBlocked,
   type RegressionInputSnapshot,
 } from "./regression.js";
-
-export { renderCi };
 
 export type AuditMode = "static" | "replay" | "live";
 
@@ -666,11 +664,10 @@ function auditCiWorkflow(
   published: boolean,
   extras: string[],
 ): string {
-  if (result.mode !== "live" || !published) return renderCi();
   try {
-    return renderAuditRegressionCi(config);
+    return result.mode !== "live" || !published ? renderAuditProjectCi(config) : renderAuditRegressionCi(config);
   } catch (error) {
-    return renderAuditRegressionCiBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
+    return renderAuditWorkflowBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
   }
 }
 
@@ -937,6 +934,18 @@ export function harnessCouldNotDrive(result: Pick<AuditResult, "findings" | "run
   if (!result.findings.length) return false;
   if (!result.findings.every((finding) => finding.class === "harness")) return false;
   return !publishedClientProducedWire(result.runs);
+}
+
+/** Why an audit checked nothing, for `audit --require-live`, or undefined
+ * when it ran at least one scenario against live HTTP with at least one client. */
+export function auditCheckedNothing(result: Pick<AuditResult, "mode" | "runs">, config: Pick<AuditConfig, "clients" | "includeGenerated" | "scenarios">): string | undefined {
+  const reasons: string[] = [];
+  if (result.mode !== "live") reasons.push(`mode is ${result.mode ?? "unset"}, not live`);
+  if (!config.scenarios) reasons.push("no scenarios are declared");
+  if (!(config.clients ?? []).length && !config.includeGenerated) reasons.push("no clients are declared");
+  if (!reasons.length && !result.runs.length) reasons.push("no scenario ran");
+  if (!reasons.length) return undefined;
+  return `audit checked nothing: ${reasons.join(", ")}. Declare mode: live, scenarios, and clients in lockstep.yaml, and pass --base-url, or drop --require-live.`;
 }
 
 export function formatAuditHeadline(result: Pick<AuditResult, "name" | "findings" | "runs" | "mode">): string {

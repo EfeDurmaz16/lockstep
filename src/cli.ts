@@ -37,7 +37,7 @@ import { fetchRemoteRefs } from "./remote-refs.js";
 import { fidelityLines } from "./fidelity.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
-import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
+import { auditCheckedNothing, formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
 import { normalizationSummary, renderExplain } from "./audit-explain.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
@@ -60,6 +60,8 @@ import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
+import { readLockstepActionPin } from "./ci-workflow.js";
+import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit } from "./verify.js";
 import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
 import { formatDocsRun, runDocsSuite } from "./docs-run.js";
 import { docsCheckCommand } from "./docs-check/command.js";
@@ -67,7 +69,7 @@ import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
 import { formatK14Report, runK14Prepare } from "./kit-panel.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
-import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
+import { authRefusalFailure, formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import { assertReadableSpec } from "./spec-format.js";
 import { ALLOW_PRIVATE_SPEC_URL_FLAG, isSpecUrl, SpecSources, specUrlArgs, usesProjectSpec } from "./spec-source.js";
 import { ALLOW_STUB_FLAG, assertNotStub, detectStub, stubWarning } from "./stub.js";
@@ -194,6 +196,7 @@ const VALUE_FLAGS = new Set([
   "--env",
   "--redact",
   "--max-body",
+  "--report",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -214,6 +217,7 @@ const BOOLEAN_FLAGS = new Set([
   "--fresh", "--why", "--md", "--strict",
   "--skip-go-gate",
   "--no-registry",
+  "--fail-on-auth", "--require-live",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -469,6 +473,7 @@ async function generate(argv: string[]): Promise<void> {
     mcpMode: mcpModeOf(argv, project),
     tokenEnv: project?.tokenEnv,
     mcpServer: mcpServerOf(project),
+    lockstepAction: readLockstepActionPin(out),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -477,6 +482,41 @@ async function generate(argv: string[]): Promise<void> {
   reportKitCompile(out);
   warnIfStub(argv);
   if (!argv.includes("--skip-go-gate")) reportGoGate(out);
+}
+
+/** The drift gate: regenerate in memory and compare with the committed kit. */
+async function verify(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const file = specFrom(argv, project);
+  if (!existsSync(file)) {
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
+  }
+  const repeat: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i] ?? "";
+    if (value === "--json") continue;
+    if (value === "--report") { i += 1; continue; }
+    repeat.push(/^[A-Za-z0-9._/@:+=-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
+  }
+  const report = verifyKit({
+    spec: file,
+    out: generateOutOf(argv, project),
+    project,
+    graphqlName: graphqlProjectName(argv, project),
+    mcpMode: mcpModeOf(argv, project),
+    sanitizeIds: !argv.includes("--no-sanitize"),
+    cwd: invocationCwd(),
+    generateCommand: ["lockstep generate", ...repeat].join(" "),
+  });
+  const reportDir = arg("--report", argv);
+  if (reportDir) {
+    const dir = userOut(reportDir);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "verify.json"), `${JSON.stringify(report, null, 2)}\n`);
+    writeFileSync(join(dir, "verify.md"), formatVerifyMarkdown(report));
+  }
+  process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatVerify(report));
+  process.exitCode = verifyExitCode(report);
 }
 
 /**
@@ -954,6 +994,7 @@ async function main(): Promise<void> {
     if (!report.ok) process.exitCode = 1;
     return;
   }
+  if (command === "verify") return verify(argv);
   if (command === "polish") return polish(argv);
   if (command === "upgrade") return upgrade(argv);
   if (command === "check") {
@@ -1504,6 +1545,13 @@ async function main(): Promise<void> {
     const waived = normalizationSummary(result);
     if (waived) process.stdout.write(`${waived}\n`);
     if (argv.includes("--explain")) process.stdout.write(`\n${renderExplain(result)}`);
+    // --require-live (#86) asks for an audit that compared nothing to fail outright, exit 1
+    // with its reason, where the #89 exit table would say cannot judge (exit 2).
+    const nothing = argv.includes("--require-live") ? auditCheckedNothing(result, config) : undefined;
+    if (nothing) {
+      process.stderr.write(`${nothing}\n`);
+      process.exit(EXIT.finding);
+    }
     process.exit(reportJudgment(judgeAudit({
       result,
       clients: (config.clients?.length ?? 0) + (result.generated ? 2 : 0),
@@ -1605,6 +1653,13 @@ async function main(): Promise<void> {
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));
     process.stdout.write(`Wrote ${out}\n`);
+    // --fail-on-auth (#86): a GET the API refused with 401 or 403 fails the run, exit 1,
+    // where the #89 exit table would call an all-refused run cannot judge (exit 2).
+    const refused = argv.includes("--fail-on-auth") ? authRefusalFailure(report) : undefined;
+    if (refused) {
+      process.stderr.write(`${refused}\n`);
+      process.exit(EXIT.finding);
+    }
     process.exit(reportJudgment(judgeTrust(report, { baseUrl, tokenSet: Boolean(token) })));
   }
   if (command === "run") {

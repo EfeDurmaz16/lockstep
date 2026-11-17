@@ -14,6 +14,7 @@ import { parseLockfile } from "./lockfile.js";
 import type { PublishConfig } from "./project.js";
 import { redactString } from "./redact.js";
 import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
+import { readLockstepActionPin } from "./ci-workflow.js";
 import { atomicWriteGenerated, ensureSafeDirectory, readRegularFile, writeImmutableGenerated } from "./safe-write.js";
 
 export const ARTIFACT_CHECK_IDS = [
@@ -306,6 +307,7 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: A
     // `publish` above always names a package (the manifest records one); whether the
     // docs install from a registry follows what the kit's lockstep.yaml declares.
     registries: declaredRegistries(project),
+    lockstepAction: readLockstepActionPin(dir),
   };
 }
 

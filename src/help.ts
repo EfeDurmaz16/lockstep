@@ -11,6 +11,7 @@ Provider loop
   inspect [spec]                            read the model
   names [spec] [--why] [--json|--md]        every operation, its name, the rule that chose it
   generate [spec] [--out dir]               kit: SDKs, CLI, mcp.ts, docs, CI, project file
+  verify [spec] [--out dir] [--report dir]  drift gate: fail when the committed kit is stale
   publish [dir] [--npm|--pypi] [--live]     prove then upload; dry run unless --live
   polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
   upgrade [spec] [--out dir] [--accept key] apply a frozen naming bump
@@ -130,6 +131,27 @@ AGENTS.md and skills/<api>-<resource>/SKILL.md.
 grouped entry on top of the existing history, and MIGRATION.md shows before
 and after code for each breaking change.
 `,
+  verify: `lockstep verify [spec] [--out dir] [--config file] [--json] [--report dir]
+
+The drift gate. Regenerate the kit in memory from the spec, lockstep.yaml,
+and the committed lockstep.lock, then compare every file byte for byte with
+the kit under generate.out. Nothing is written to the kit.
+
+Each drifted file gets a state and a cause:
+  stale     generation would write different bytes; the cause names the
+            input that moved: the spec, lockstep.yaml, lockstep.lock, or,
+            when none moved, the Lockstep version (generator)
+  edited    the bytes differ from artifact-manifest.json, the record of what
+            generation wrote, so someone edited the file by hand
+  missing   generation writes it and it is not committed
+  orphaned  an earlier generation wrote it and generation no longer does
+
+Exits 1 on any drift, an unreadable or missing lockstep.lock, or a kit with
+no artifact-manifest.json, and prints the command that fixes it.
+--report dir writes verify.json and verify.md (a job summary table).
+--json prints the report. Paths in the report are relative.
+Uses api.spec and generate.out from lockstep.yaml when omitted.
+`,
   polish: `lockstep polish [spec] [--out dir] [--review] [--proposals file]
 
 Propose prose-only doc comments from the IR and write them to
@@ -238,7 +260,7 @@ Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omi
 Show which generated files and symbols change.
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
-  trust: `lockstep trust [spec] [--base-url url] [--out dir] [--limit N] [--registry file]
+  trust: `lockstep trust [spec] [--base-url url] [--out dir] [--limit N] [--registry file] [--fail-on-auth]
 
 Integrator report. GET only against the live base URL (or the spec server).
 Writes a folder with VERDICT.md, spec-vs-wire findings, auth-class drift, and
@@ -251,8 +273,10 @@ No accounts. Token from LOCKSTEP_TOKEN only, never written to disk.
 Exit 1 on a blocking finding. Exit 2 when no GET returned 2xx (every probe
 a 404 or a 401), nothing was probeable, or the spec is the init placeholder.
 Uses api.spec in lockstep.yaml when the path is omitted. The spec may be a URL.
+--fail-on-auth exits 1 when any GET is refused with 401 or 403, so a wrong or
+expired token in CI fails the run instead of skipping those paths.
 `,
-  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir] [--explain]
+  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir] [--explain] [--require-live]
 lockstep audit --demo [--out dir]
 
 Compare published clients to live HTTP. Generated replacements stay off
@@ -261,6 +285,8 @@ Defaults to lockstep.yaml in the current directory.
 Exit 1 on findings. Exit 2 when nothing was compared: no mode: live, 0
 scenarios, no client, a client the harness could not drive, or the init
 placeholder spec (--allow-stub runs it anyway).
+--require-live exits 1 instead when the audit checked nothing: not mode live,
+no scenarios, no clients, or no scenario ran. CI nightly jobs pass it.
 
 Named normalization rules waive live-API noise (minted ids, write timestamps,
 Content-Type on bodiless requests). Every waiver is listed in normalization.md.

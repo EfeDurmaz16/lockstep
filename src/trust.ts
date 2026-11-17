@@ -411,12 +411,28 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
   );
 }
 
+/** GET probes the API refused with 401 or 403: paths whose response shape was
+ * never checked because the credential was missing, wrong, expired, or short of access. */
+export function authRefusals(report: Pick<TrustReport, "probed">): TrustProbe[] {
+  return report.probed.filter((item) => item.status === 401 || item.status === 403);
+}
+
+/** The line `--fail-on-auth` prints when it fails the run, or undefined. */
+export function authRefusalFailure(report: Pick<TrustReport, "probed">): string | undefined {
+  const refused = authRefusals(report);
+  if (!refused.length) return undefined;
+  const paths = [...new Set(refused.map((item) => `${item.status} ${item.path}`))].slice(0, 5).join(", ");
+  return `trust: ${refused.length} of ${report.probed.length} GET probes were refused (401/403): ${paths}. The token is missing, wrong, expired, or lacks access, so those responses were not checked. Check the LOCKSTEP_TOKEN secret.`;
+}
+
 /**
  * 0 when live GETs answered and agreed, 1 on a blocking finding, 2 when there was no
  * live evidence to judge: no probeable GET, nothing probed, no HTTP response, or no
  * 2xx response (every probe a 404 or a 401). The rule lives in exit-policy.ts.
+ * With `failOnAuth` (#86), any GET refused with 401 or 403 is a failure, exit 1.
  */
-export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" | "probed">): ExitCode {
+export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" | "probed">, options: { failOnAuth?: boolean } = {}): ExitCode {
+  if (options.failOnAuth && authRefusals(report).length) return 1;
   return judgeTrust(report).exit;
 }
 
