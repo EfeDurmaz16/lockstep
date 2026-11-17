@@ -168,6 +168,19 @@ pnpm corpus:gate --smoke --cli /tmp/commit/dist/src/cli.js --subject-commit <com
 
 The second run exits 1 and names each spec that got worse.
 
+Replayed on 2026-11-17 with the smoke subset as it stood at commit `d9de21d` (that subset
+still held Polar and Ramp, since swapped for commit-pinned specs), every commit turned the
+gate red:
+
+| Commit | Smoke verdict against its parent |
+| --- | --- |
+| `ba0d56e` | RED, 4 regressions: PagerDuty 473 to 472 kept, 0 to 1 omitted; Ramp 277 to 276 kept, 1 to 2 omitted |
+| `d6b0082` | RED, 5 regressions: Square parse now fails (`oauth2 must list scopes as an array`); Deepgram, JSONPlaceholder, Braze and 1Password Connect fail check claim 1 (the generated client sends an `authorization` header the spec does not declare) |
+| `8f6d590` | RED, 1 regression: Box omits 16 operations instead of 3 (13 beta twins) |
+| `7cfa7d9` | RED, 9 regressions: check refuses Box, Petstore, Polar, Ramp and Ably because of omissions; Ably keeps 2 operations instead of 22 |
+
+The `d6b0082` check failures were not in the 2026-11-17 audit. The gate found them.
+
 ## Limits
 
 - The reference server `check` uses is derived from the same spec, so the gate measures
