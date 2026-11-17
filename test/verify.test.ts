@@ -171,7 +171,8 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "src/harbor/__pycache__/sdk.cpython-39.pyc"), "cache");
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
-    expect(report.drift).toEqual([expect.objectContaining({ path: "src/harbor/evil.py", state: "untracked", cause: "hand-edit" })]);
+    expect(report.drift).toEqual([expect.objectContaining({ path: "src/harbor/evil.py", state: "untracked", cause: "hand-added" })]);
+    expect(formatVerify(report)).toMatch(/src\/harbor\/evil\.py\s+untracked\s+added by hand where generation owns every file/);
     expect(report.fix).toEqual(["git rm src/harbor/evil.py"]);
   });
 

@@ -43,6 +43,8 @@ export type DriftCause =
   | "generator"
   /** The committed bytes differ from the generation record: someone edited the file. */
   | "hand-edit"
+  /** Generation never wrote the file, in a directory it owns: someone added it. */
+  | "hand-added"
   /** The kit has no usable generation record, so the cause cannot be told apart. */
   | "unknown";
 
@@ -273,6 +275,7 @@ const CAUSE_TEXT: Record<DriftCause, string> = {
   "untrusted-action": "ci/lockstep.yml runs the Lockstep action from another repository; lockstep generate restores Lockstep's",
   generator: "same inputs, different output: another Lockstep version or settings outside the kit",
   "hand-edit": "edited after generation; regenerating overwrites the edit",
+  "hand-added": "added by hand where generation owns every file; it would ship in the package",
   unknown: "no generation record to tell spec drift from a hand edit",
 };
 
@@ -401,7 +404,7 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
   for (const dir of ownedDirectories(expected)) {
     for (const path of listFiles(out, dir)) {
       if (path in expected || recorded?.has(path)) continue;
-      drift.push({ path, state: "untracked", cause: "hand-edit", detail: "generation never wrote it; it would ship in the package" });
+      drift.push({ path, state: "untracked", cause: "hand-added", detail: "generation never wrote it; it would ship in the package" });
     }
   }
 

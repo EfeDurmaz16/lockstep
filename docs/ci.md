@@ -54,7 +54,7 @@ It regenerates the kit in memory from the spec, `lockstep.yaml`, and the committ
 | `edited` | committed bytes differ from the record | `hand-edit`. Regenerating overwrites it, so move the change into the spec or `lockstep.yaml` (naming, overlay) first |
 | `missing` | generation writes it, it is not committed | the moved input |
 | `orphaned` | an earlier generation wrote it, generation no longer does | the moved input. The fix prints `git rm` |
-| `untracked` | under `dist/` or `src/<package>/`, which generation owns, but generation never wrote it. It would ship in the package | `hand-edit`. The fix prints `git rm`. `__pycache__` and `.DS_Store` are ignored |
+| `untracked` | under `dist/` or `src/<package>/`, which generation owns, but generation never wrote it. It would ship in the package | `hand-added`. The fix prints `git rm`. `__pycache__` and `.DS_Store` are ignored |
 | `unreadable` | a symlink or not a regular file. Never followed | `hand-edit` |
 
 Two more causes concern `ci/lockstep.yml`. `action-pin`: the Lockstep action pin changed since generation; `lockstep generate` records the new pin. `untrusted-action`: the pin names a repository other than `EfeDurmaz16/lockstep`. That workflow's nightly job holds `LOCKSTEP_TOKEN`, so such a pin is never kept: regeneration writes the Lockstep pin back, and verify lists the file with both pins.
