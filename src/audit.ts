@@ -914,7 +914,7 @@ export function formatAuditHeadline(result: Pick<AuditResult, "name" | "findings
   const lead = harnessCouldNotDrive(result)
     ? "harness could not drive this client"
     : `${result.findings.length} findings`;
-  return `${result.name}: ${lead}, ${result.runs.length} scenarios, mode ${result.mode}\n`;
+  return `${result.name}: ${lead}, ${result.runs.length} scenarios, mode ${result.mode ?? "not set"}\n`;
 }
 
 function renderReadme(result: AuditResult): string {

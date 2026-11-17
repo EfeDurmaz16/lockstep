@@ -294,7 +294,7 @@ function stubInput(argv: string[], project?: ProjectConfig): { specPath: string;
 /** check, audit, trust: no judgment on the init placeholder unless --allow-stub. */
 function refuseStub(command: string, argv: string[], project?: ProjectConfig): { stub: boolean } {
   const input = stubInput(argv, project);
-  return input ? assertNotStub(command, input, argv.includes(ALLOW_STUB_FLAG)) : { stub: false };
+  return input ? assertNotStub(command, input, argv.includes(ALLOW_STUB_FLAG), invocationCwd()) : { stub: false };
 }
 
 function refuseStubSpec(command: string, argv: string[], specPath: string, configPath: string): void {
@@ -304,7 +304,7 @@ function refuseStubSpec(command: string, argv: string[], specPath: string, confi
   } catch {
     specText = undefined;
   }
-  assertNotStub(command, { specPath, specText, project: { path: configPath, spec: specPath } }, argv.includes(ALLOW_STUB_FLAG));
+  assertNotStub(command, { specPath, specText, project: { path: configPath, spec: specPath } }, argv.includes(ALLOW_STUB_FLAG), invocationCwd());
 }
 
 /** inspect and generate still run on the placeholder, but say so. */
@@ -316,7 +316,7 @@ function warnIfStub(argv: string[]): void {
     return;
   }
   const input = stubInput(argv, project);
-  if (input && detectStub(input).stub) process.stderr.write(stubWarning(input.specPath));
+  if (input && detectStub(input).stub) process.stderr.write(stubWarning(input.specPath, invocationCwd()));
 }
 
 /** Print why a run could not judge, and return its exit code. */
@@ -660,6 +660,13 @@ function printProjectHint(project?: ProjectConfig): void {
 }
 
 async function main(): Promise<void> {
+  // `lockstep inspect | head` closes the pipe early. Stop quietly instead of a stack
+  // trace; a verdict that was never fully written is not a pass, so the code is
+  // the one already set, else 2.
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EPIPE") throw error;
+    process.exit(typeof process.exitCode === "number" ? process.exitCode : EXIT.cannotJudge);
+  });
   loadEnv();
   const [command, ...argv] = process.argv.slice(2);
   if (!command) {

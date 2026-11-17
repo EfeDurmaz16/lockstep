@@ -48,7 +48,7 @@ A run with no evidence is never a pass. Each of these exits 2 and prints `lockst
 
 | Command | Exits 2 when |
 | --- | --- |
-| any | usage error, unknown flag, missing or unreadable spec, unsupported format, spec URL that does not answer 2xx, any thrown error |
+| any | usage error, unknown flag, missing or unreadable spec, unsupported format, spec URL that does not answer 2xx, any thrown error, stdout closed before the output was written (`lockstep inspect \| head`), unless an exit code was already set |
 | `check`, `audit`, `trust` | the spec is the placeholder `lockstep init` wrote, unless `--allow-stub` |
 | `check --against`, `check --emulate` | the comparison is INCONCLUSIVE: no covered operation, or `--limit` left eligible reads unprobed |
 | `audit` | no audit mode (only `mode: live` runs scenarios), 0 scenarios, no client configured, or the harness could not drive any client |

@@ -187,7 +187,7 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
   } else {
     const looked = result.discovery.searched.filter((dir) => !SPEC_DIRS.some((sub) => dir.endsWith(`/${sub}`)));
     lines.push("No OpenAPI, Swagger, or GraphQL spec found.");
-    lines.push(`  looked in ${looked.map((dir) => relative(cwd, dir) || ".").join(", ")} and their ${SPEC_DIRS.slice(0, 6).join("/, ")}/ folders`);
+    lines.push(`  looked in ${looked.map((dir) => relative(cwd, dir) || ".").join(", ")}, and in ${SPEC_DIRS.slice(0, 6).join("/, ")}/ ... inside each`);
   }
   for (const item of result.discovery.unsupported.slice(0, 5)) {
     const [first, ...advice] = unsupportedFormatMessage(rel(item.path), { format: item.format, label: item.label, readable: false, evidence: "its contents" }).split("\n");

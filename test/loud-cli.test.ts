@@ -171,6 +171,7 @@ describe("vacuous success becomes exit 2", () => {
     copyFileSync(RESEND, join(dir, "resend.yaml"));
     await lockstep(dir, ["init"]);
     const audit = await lockstep(dir, ["audit", "--base-url", notFound.url]);
+    expect(audit.stdout).toContain("Resend: 0 findings, 0 scenarios, mode not set");
     expect(audit.status).toBe(2);
     expect(audit.stderr).toContain("only mode: live runs scenarios, so 0 scenarios ran");
     expect(audit.stderr).toContain("lockstep propose");
@@ -321,5 +322,19 @@ describe("types takes its value flags", () => {
       await close(server);
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a closed pipe", () => {
+  it("inspect | head stops quietly instead of a stack trace", () => {
+    // input-breadth.md PR 10: "inspect | head" crashed with an unhandled EPIPE.
+    const dir = project("epipe");
+    const paths = Array.from({ length: 3000 }, (_, i) => `  /items${i}:\n    get:\n      operationId: listItems${i}\n      responses: { "200": { description: ok } }`).join("\n");
+    writeFileSync(join(dir, "big.yaml"), `openapi: 3.0.3\ninfo: { title: Big, version: "1" }\npaths:\n${paths}\n`);
+    const run = spawnSync("bash", ["-c", `"${process.execPath}" "${CLI}" inspect big.yaml | head -1; echo "lockstep=\${PIPESTATUS[0]}" >&2`], { cwd: dir, encoding: "utf8" });
+    expect(run.stdout.trim()).toBe("Big 1");
+    expect(run.stderr).not.toContain("EPIPE");
+    expect(run.stderr).toMatch(/lockstep=(0|2)\n/);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

@@ -14,7 +14,7 @@
  * real file, the refusal says which line to delete.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { CannotJudgeError } from "./exit-policy.js";
 
@@ -65,12 +65,20 @@ export function detectStub(input: {
 export const ALLOW_STUB_FLAG = "--allow-stub";
 
 /** One line for inspect and generate, which still run on a stub. */
-export function stubWarning(specPath: string): string {
-  return `warning: ${specPath} is the placeholder lockstep init wrote, not your API. Results describe the stub.\n`;
+export function stubWarning(absoluteSpecPath: string, cwd = process.cwd()): string {
+  return `warning: ${shownPath(absoluteSpecPath, cwd)} is the placeholder lockstep init wrote, not your API. Results describe the stub.\n`;
+}
+
+/** A path under `cwd` prints relative; anything else prints as given. */
+export function shownPath(path: string, cwd = process.cwd()): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const rel = relative(cwd, path);
+  return rel && !rel.startsWith("..") && !isAbsolute(rel) ? rel : path;
 }
 
 /** Why a judgment refuses the stub and what to run instead. */
-export function stubRefusal(command: string, specPath: string, state: StubState): { reason: string; next: string[] } {
+export function stubRefusal(command: string, absoluteSpecPath: string, state: StubState, cwd = process.cwd()): { reason: string; next: string[] } {
+  const specPath = shownPath(absoluteSpecPath, cwd);
   const onlyFlag = state.evidence.length === 1 && state.evidence[0] === "project-flag";
   const reason = onlyFlag
     ? `lockstep.yaml marks api.spec as the init stub (api.stub: true), so ${command} has nothing real to judge`
@@ -96,8 +104,9 @@ export function assertNotStub(
   command: string,
   input: { specPath: string; specText?: string; project?: { path: string; spec?: string } },
   allowStub: boolean,
+  cwd = process.cwd(),
 ): StubState {
   const state = detectStub(input);
-  if (state.stub && !allowStub) throw new CannotJudgeError({ command, ...stubRefusal(command, input.specPath, state) });
+  if (state.stub && !allowStub) throw new CannotJudgeError({ command, ...stubRefusal(command, input.specPath, state, cwd) });
   return state;
 }
