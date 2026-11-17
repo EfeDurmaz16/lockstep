@@ -39,6 +39,10 @@ interface StructDecl {
   name: string;
   doc: string[];
   known?: string;
+  /** Every member the schema declares, read from the schema and not from the
+   *  fields below, so the check harness can tell a member the struct forgot
+   *  from one the API added later. */
+  declared: string[];
   fields: {
     name: string;
     wire: string;
@@ -189,6 +193,14 @@ export class GoModels {
     return current;
   }
 
+  /** Go struct name to the JSON members its schema declares, for the check
+   *  harness: one of them found in ExtraFields is a member the struct lost. */
+  declaredMembers(): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    for (const decl of this.decls) if (decl.kind === "struct") out[decl.name] = [...decl.declared];
+    return out;
+  }
+
   /** Every declared struct with its fields, for examples and the harness. */
   structFields(name: string): StructDecl["fields"] | undefined {
     const decl = this.decls.find((item) => item.kind === "struct" && item.name === name);
@@ -257,7 +269,7 @@ export class GoModels {
   }
 
   private declareStruct(name: string, schema: Extract<Schema, { kind: "object" }>, doc: string[]): void {
-    const decl: StructDecl = { kind: "struct", name, doc, fields: [], known: this.names.take(`${goLocal(name)}Fields`) };
+    const decl: StructDecl = { kind: "struct", name, doc, declared: Object.keys(schema.properties), fields: [], known: this.names.take(`${goLocal(name)}Fields`) };
     this.decls.push(decl);
     const used = new Set(STRUCT_RESERVED);
     for (const [wire, propSchema] of Object.entries(schema.properties)) {

@@ -3,10 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, surfacePlanFromFiles } from "../src/generate.js";
 import { goModulePath } from "../src/go/emit.js";
 import { goFormat } from "../src/go/format.js";
 import { runGoGate } from "../src/go/gate.js";
+import { goPlanFor, runGo } from "../src/go/harness.js";
+import { startReferenceServer } from "../src/serve.js";
 import { goExported, goPackageName, sanitizeDoc } from "../src/go/names.js";
 import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
@@ -283,6 +285,49 @@ describe("check runs the Go SDK against HTTP", () => {
     const report = await runLocalCheck(ir, { files, claims: false });
     expect(report.claims[0]?.ok).toBe(false);
     expect(report.claims[0]?.detail).toContain("generated Go");
+  }, 180_000);
+
+  it("goes red when the emitter drops a declared query parameter (review: WithQueryParam sent it and check passed)", async () => {
+    // What an emitter that loses `limit` writes: no field, no apply line, and
+    // no row in the plan the harness reads.
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const before = files["go/orders.go"]!;
+    let orders = before
+      .replace(/\t\/\/ Limit is the "limit" query parameter\.\n\tLimit +\*int64 +`json:"limit,omitempty"`\n/, "")
+      .replace(/\tif p\.Limit != nil \{\n\t\tr\.query\.Add\("limit", strconv\.FormatInt\(\*p\.Limit, 10\)\)\n\t\}\n/, "");
+    if (!orders.includes("strconv.")) orders = orders.replace('\t"strconv"\n', "");
+    expect(orders).not.toMatch(/\tLimit |p\.Limit/);
+    files["go/orders.go"] = orders;
+    const plan = goPlanFor(ir, files, surfacePlanFromFiles(ir, files));
+    const row = plan.operations.find((item) => item.route === "GET /v1/orders")!;
+    expect(row.params?.fields.some((field) => field.wire === "limit")).toBe(true);
+    row.params!.fields = row.params!.fields.filter((field) => field.wire !== "limit");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-go-test-"));
+    writeGenerated(dir, files);
+    const server = await startReferenceServer(ir);
+    try {
+      const [observed] = await runGo(join(dir, "go"), plan, ir, [{ name: "list orders", operationId: "listOrders", args: {}, query: { limit: 2 } }], { baseUrl: server.url, token: server.token });
+      expect(observed?.ok, JSON.stringify(observed?.request)).toBe(false);
+      expect(observed?.error).toContain("the Go params struct has no field for query parameter limit");
+    } finally {
+      await server.close();
+    }
+  }, 180_000);
+
+  it("goes red when a Go model is missing a declared field (review: ExtraFields carried it and check passed)", async () => {
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const before = files["go/models.go"]!;
+    const models = before
+      .replace(/(type NewCustomer struct \{\n)\tEmail +string +`json:"email"`\n/, "$1")
+      .replace(/(type Order struct \{\n(?:\t.*\n){3})\tTotal +int64 +`json:"total"`\n/, "$1")
+      .replace('var newCustomerFields = map[string]struct{}{"email": {}, ', "var newCustomerFields = map[string]struct{}{")
+      .replace('"total": {}, ', "");
+    expect(models.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0, "every mutation applied").toBe((before.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0) - 3);
+    files["go/models.go"] = models;
+    const report = await runLocalCheck(ir, { files, claims: false });
+    expect(report.claims[0]?.ok).toBe(false);
+    expect(report.claims[0]?.detail).toContain("Go type NewCustomer has no field for declared property email");
+    expect(report.claims[0]?.detail).toContain("Go type Order has no field for declared property total");
   }, 180_000);
 
   it("goes red when the Go pager walks the wrong continuation", async () => {

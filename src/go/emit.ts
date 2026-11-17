@@ -92,6 +92,9 @@ export interface GoKitPlan {
   envPrefix: string;
   floor: string;
   operations: GoOperationPlan[];
+  /** Go struct name to the JSON members its schema declares. The check harness
+   *  flags any of them that a decoded value keeps in ExtraFields. */
+  declared: Record<string, string[]>;
   /** Set when the module cannot express part of the API; the check harness reports it. */
   unsupported?: string;
 }
@@ -215,6 +218,7 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     envPrefix,
     floor: GO_FLOOR,
     operations: [...services.values()].flatMap((service) => service.built.map((built) => built.plan)),
+    declared: models.declaredMembers(),
     ...(graphql ? { unsupported: "GraphQL operations are not generated for Go yet" } : {}),
   };
   Object.assign(files, goDocsFiles(api, plan, models, ctx));

@@ -9,6 +9,13 @@
  * the typed response. So a wrong JSON tag, a dropped query parameter, a
  * response field the types cannot hold, or a pager that walks wrong all show
  * up as a mismatch against HTTP, never as a pass.
+ *
+ * Two things the wire alone cannot see are checked against the IR, never
+ * against the Go plan, because the plan is the emitter's own claim:
+ *   - a query, header or cookie parameter the spec declares but the params
+ *     struct has no field for (WithQueryParam would carry it to a match);
+ *   - a member a schema declares that a decoded body or response kept in
+ *     ExtraFields (the round trip would write it back to a match).
  */
 
 import { spawn } from "node:child_process";
@@ -41,6 +48,8 @@ export interface ForeignWireExchange {
 
 interface GoResultRow {
   ok: boolean;
+  /** `Type.member` for every member a decoded value kept in ExtraFields. */
+  untyped?: string[];
   value?: unknown;
   status?: number;
   error?: string;
@@ -87,7 +96,7 @@ function callBody(row: GoOperationPlan, target: string): string[] {
   if (row.body) {
     const pointer = row.body.type.startsWith("*");
     const base = qualify(pointer ? row.body.type.slice(1) : row.body.type);
-    lines.push(`\t\tvar body ${base}`, "\t\tif err := decode(s.Body, &body); err != nil {", "\t\t\treturn nil, err", "\t\t}");
+    lines.push(`\t\tvar body ${base}`, "\t\tif err := decode(s.Body, &body); err != nil {", "\t\t\treturn nil, err", "\t\t}", "\t\ttrack(&body)");
     if (pointer) {
       lines.push(`\t\tvar bodyArg *${base}`, "\t\tif s.HasBody {", "\t\t\tbodyArg = &body", "\t\t}");
       args.push("bodyArg");
@@ -99,7 +108,7 @@ function callBody(row: GoOperationPlan, target: string): string[] {
     }
   }
   if (row.params) {
-    lines.push(`\t\tvar params ${qualify(row.params.type)}`, "\t\tif err := decode(s.Params, &params); err != nil {", "\t\t\treturn nil, err", "\t\t}");
+    lines.push(`\t\tvar params ${qualify(row.params.type)}`, "\t\tif err := decodeStrict(s.Params, &params); err != nil {", "\t\t\treturn nil, err", "\t\t}");
     args.push(row.params.byValue ? "params" : "&params");
   }
   args.push("opts...");
@@ -174,6 +183,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -232,6 +243,7 @@ type result struct {
 	Wire      []exchange      ${tag("wire")}
 	Walk      *walkResult     ${tag("walk,omitempty")}
 	WalkError string          ${tag("walkError,omitempty")}
+	Untyped   []string        ${tag("untyped,omitempty")}
 }
 
 // recorder is the HTTPDoer the SDK sends through. It keeps every exchange and,
@@ -292,6 +304,81 @@ func decode(raw json.RawMessage, out any) error {
 		return nil
 	}
 	return json.Unmarshal(raw, out)
+}
+
+// decodeStrict decodes a params struct and refuses a key it has no field
+// for: a parameter the struct lost must fail, not vanish.
+func decodeStrict(raw json.RawMessage, out any) error {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(out); err != nil {
+		return fmt.Errorf("the Go params struct cannot hold the scenario parameters: %w", err)
+	}
+	return nil
+}
+
+// tracked holds every typed value of the current step: the decoded body and
+// the decoded response. untypedMembers reads their ExtraFields.
+var tracked []any
+
+func track(value any) {
+	tracked = append(tracked, value)
+}
+
+var extraFieldsType = reflect.TypeOf(map[string]json.RawMessage(nil))
+
+// untypedMembers lists "Type.member" for every member a tracked value kept
+// in ExtraFields, nested structs, slices, maps and pointers included.
+func untypedMembers(values []any) []string {
+	seen := map[string]bool{}
+	for _, value := range values {
+		walkUntyped(reflect.ValueOf(value), seen, 0)
+	}
+	out := make([]string, 0, len(seen))
+	for key := range seen {
+		out = append(out, key)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func walkUntyped(v reflect.Value, seen map[string]bool, depth int) {
+	if !v.IsValid() || depth > 64 {
+		return
+	}
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if !v.IsNil() {
+			walkUntyped(v.Elem(), seen, depth+1)
+		}
+	case reflect.Struct:
+		t := v.Type()
+		for i := 0; i < t.NumField(); i++ {
+			field := t.Field(i)
+			if field.Name == "ExtraFields" && field.Type == extraFieldsType {
+				for _, key := range v.Field(i).MapKeys() {
+					seen[t.Name()+"."+key.String()] = true
+				}
+				continue
+			}
+			walkUntyped(v.Field(i), seen, depth+1)
+		}
+	case reflect.Slice, reflect.Array:
+		if v.Type().Elem().Kind() == reflect.Uint8 {
+			return
+		}
+		for i := 0; i < v.Len(); i++ {
+			walkUntyped(v.Index(i), seen, depth+1)
+		}
+	case reflect.Map:
+		iter := v.MapRange()
+		for iter.Next() {
+			walkUntyped(iter.Value(), seen, depth+1)
+		}
+	}
 }
 
 func pathString(s *step, name string) (string, error) {
@@ -387,8 +474,11 @@ func run(in *input, s *step) (res result) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	tracked = nil
+	defer func() { res.Untyped = untypedMembers(tracked) }()
 	rec := &recorder{}
 	value, err := call(ctx, client(in, rec), s, stepOptions(s))
+	track(value)
 	res.Wire = rec.wire
 	if err != nil {
 		res.Error = err.Error()
@@ -414,6 +504,7 @@ func run(in *input, s *step) (res result) {
 		}
 		out := &walkResult{Pages: pager.sent}
 		for _, row := range rows {
+			track(row)
 			out.Rows = append(out.Rows, encode(row))
 		}
 		res.Walk = out
@@ -534,19 +625,37 @@ function emptyPage(op: Operation): unknown {
   return root;
 }
 
-function stepInput(api: ApiIR, op: Operation, row: GoOperationPlan, step: Step): Record<string, unknown> {
+interface PreparedStep {
+  input: Record<string, unknown>;
+  /** Spec-declared parameters the step carries that the Go plan has no field for. */
+  missing: string[];
+}
+
+const PARAM_LOCATIONS = [
+  ["query", "queryParams", "query"],
+  ["header", "headerParams", "headers"],
+  ["cookie", "cookieParams", "cookies"],
+] as const;
+
+function stepInput(api: ApiIR, op: Operation, row: GoOperationPlan, step: Step): PreparedStep {
   const params: Record<string, unknown> = {};
-  const declaredQuery = new Set<string>();
-  const declaredHeaders = new Set<string>();
-  for (const field of row.params?.fields ?? []) {
-    const value = field.location === "query"
-      ? lookup(step.query, field.wire)
-      : field.location === "header"
-        ? lookup(step.headers, field.wire)
-        : lookup(step.cookies, field.wire);
-    if (field.location === "query") declaredQuery.add(field.wire);
-    if (field.location === "header") declaredHeaders.add(field.wire.toLowerCase());
-    if (value !== undefined) params[field.tag] = coerce(value, field.schema, api);
+  const missing: string[] = [];
+  const fields = row.params?.fields ?? [];
+  // What the spec declares, read from the IR. The plan says what the emitter
+  // wrote; trusting it would let a dropped parameter ride WithQueryParam.
+  const declaredQuery = new Set<string>(op.queryParams.map((param) => param.name));
+  const declaredHeaders = new Set<string>(op.headerParams.map((param) => param.name.toLowerCase()));
+  for (const [location, list, carried] of PARAM_LOCATIONS) {
+    for (const param of op[list]) {
+      const value = lookup(step[carried], param.name);
+      if (value === undefined) continue;
+      const field = fields.find((item) => item.location === location && (location === "header" ? item.wire.toLowerCase() === param.name.toLowerCase() : item.wire === param.name));
+      if (!field) {
+        missing.push(`${location} parameter ${param.name}`);
+        continue;
+      }
+      params[field.tag] = coerce(value, field.schema, api);
+    }
   }
   const dispatch = dispatchParams(op);
   for (const name of Object.keys(dispatch.query)) declaredQuery.add(name);
@@ -559,14 +668,30 @@ function stepInput(api: ApiIR, op: Operation, row: GoOperationPlan, step: Step):
     ? { pages: Math.min(step.walkPages, 5), empty: emptyPage(op) }
     : undefined;
   return {
-    op: row.index,
-    path: Object.fromEntries(row.pathArgs.map((arg) => [arg.wire, step.args[arg.wire]])),
-    ...(step.body !== undefined ? { body: step.body, hasBody: true } : { hasBody: false }),
-    ...(Object.keys(params).length ? { params } : {}),
-    query,
-    headers,
-    ...(walk ? { walk } : {}),
+    input: {
+      op: row.index,
+      path: Object.fromEntries(row.pathArgs.map((arg) => [arg.wire, step.args[arg.wire]])),
+      ...(step.body !== undefined ? { body: step.body, hasBody: true } : { hasBody: false }),
+      ...(Object.keys(params).length ? { params } : {}),
+      query,
+      headers,
+      ...(walk ? { walk } : {}),
+    },
+    missing,
   };
+}
+
+/** Findings the wire cannot show: lost parameters and members kept untyped. */
+function goTypeFindings(plan: GoKitPlan, prepared: PreparedStep | undefined, row: GoResultRow): string[] {
+  const findings: string[] = [];
+  if (prepared?.missing.length) findings.push(`the Go params struct has no field for ${prepared.missing.join(", ")}`);
+  for (const entry of row.untyped ?? []) {
+    const dot = entry.indexOf(".");
+    const type = entry.slice(0, dot);
+    const member = entry.slice(dot + 1);
+    if (plan.declared?.[type]?.includes(member)) findings.push(`Go type ${type} has no field for declared property ${member}`);
+  }
+  return findings;
 }
 
 function failAll(steps: Step[], error: string): Observation[] {
@@ -590,14 +715,14 @@ export async function runGo(moduleDir: string, plan: GoKitPlan, api: ApiIR, step
     const op = operationForRef(api, step.operationId);
     const index = ops.indexOf(op);
     const row = plan.operations.find((item) => item.index === index);
-    return { step, op, row };
+    return { step, op, input: row ? stepInput(api, op, row, step) : undefined };
   });
   const payload = {
     baseUrl: options.baseUrl,
     token: options.token ?? "",
     credentials: options.credentials ?? {},
     headers: options.headers ?? {},
-    steps: prepared.map(({ step, op, row }) => (row ? stepInput(api, op, row, step) : { op: -1, path: {}, hasBody: false, query: [], headers: {} })),
+    steps: prepared.map(({ input }) => input?.input ?? { op: -1, path: {}, hasBody: false, query: [], headers: {} }),
   };
   const env = goEnv();
   delete env[`${plan.envPrefix}_API_KEY`];
@@ -611,11 +736,16 @@ export async function runGo(moduleDir: string, plan: GoKitPlan, api: ApiIR, step
     return failAll(steps, "Go harness printed output that is not JSON");
   }
   const out: Observation[] = [];
-  for (const [index, { step, op }] of prepared.entries()) {
+  for (const [index, { step, op, input }] of prepared.entries()) {
     const row = rows[index];
     if (!row) {
       out.push(...failAll([step], "Go harness skipped this step"));
       continue;
+    }
+    const findings = goTypeFindings(plan, input, row);
+    if (findings.length) {
+      row.ok = false;
+      row.error = row.error ? `${findings.join("; ")}; ${row.error}` : findings.join("; ");
     }
     const wire = await Promise.all((row.wire ?? []).map((exchange) => foreignWireTrace(exchange, options, op.path)));
     const first = wire[0];
