@@ -468,6 +468,26 @@ describe("auth and profiles", () => {
     expect(result.status).toBe(2);
     expect(JSON.parse(result.stderr)).toMatchObject({ reason: "missing_argument" });
   });
+
+  it("refuses a key given as an argument without echoing it, and a key with a line break", async () => {
+    const config = mkdtempSync(join(tmpdir(), "cli-auth-"));
+    const vars = { HARBOR_CONFIG_DIR: config };
+    const pasted = await run(harbor, ["auth", "login", "sk_live_abcdef123456789", "--json"], vars, "");
+    expect(pasted.status).toBe(2);
+    expect(pasted.stderr).toContain("keys are never taken as arguments");
+    expect(pasted.stdout + pasted.stderr).not.toContain("abcdef123456789");
+    const twoLines = await run(harbor, ["auth", "login", "--with-token", "--json"], vars, "a_key_000000\nb_key_000000\n");
+    expect(twoLines.status).toBe(2);
+    expect(() => statSync(join(config, "config.json"))).toThrow();
+  });
+
+  it("documents login --with-token, status, and logout in its own help", async () => {
+    for (const args of [["auth", "--help"], ["auth", "login", "--help"], ["help", "auth"]]) {
+      const result = await run(harbor, args);
+      expect(result.status, args.join(" ")).toBe(0);
+      expect(result.stdout, args.join(" ")).toMatch(/auth login \[--with-token\][\s\S]*auth status[\s\S]*auth logout/);
+    }
+  });
 });
 
 describe("destructive commands", () => {

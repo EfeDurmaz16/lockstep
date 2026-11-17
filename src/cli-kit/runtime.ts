@@ -1160,6 +1160,52 @@ function topicHelp(topic: string): string {
   return ["Exit codes", "", ...columnize(EXIT_CODES.map((row) => [String(row.code) + " " + row.name, row.meaning]))].join("\n") + "\n";
 }
 
+function authHelp(): string {
+  return [
+    "Store, check, or remove the API key for a profile",
+    "",
+    "Usage",
+    "  " + SPEC.bin + " auth login [--with-token] [--profile <name>] [--base-url <url>]",
+    "  " + SPEC.bin + " auth status [--profile <name>]",
+    "  " + SPEC.bin + " auth logout [--profile <name>]",
+    "",
+    "Commands",
+    ...columnize([
+      ["login", "Store a key, mode 600, in " + configPath() + ". Prompts with hidden input on a terminal."],
+      ["status", "Show the key (masked), where it came from, and the base URL. Exit 4 when there is no key."],
+      ["logout", "Remove the stored key for the profile."],
+    ]),
+    "",
+    "Flags",
+    ...columnize([
+      ["--with-token", "Read the key from stdin instead of prompting."],
+      ["--profile <name>", "Profile to store or read (default: default, or " + SPEC.env.profile + ")."],
+      ["--base-url <url>", "login only: store a base URL with the key."],
+    ]),
+    "",
+    "Examples",
+    "  $ printf %s \"$KEY\" | " + SPEC.bin + " auth login --with-token",
+    "  $ " + SPEC.bin + " auth status --json",
+    "",
+    "Keys are never taken as arguments: arguments end up in shell history and ps. " + SPEC.env.apiKey + " wins over a stored key.",
+  ].join("\n") + "\n";
+}
+
+function completionHelp(): string {
+  return [
+    "Print a shell completion script",
+    "",
+    "Usage",
+    "  " + SPEC.bin + " completion <" + SHELLS.join("|") + ">",
+    "",
+    "Examples",
+    "  $ eval \"$(" + SPEC.bin + " completion bash)\"",
+    "  $ source <(" + SPEC.bin + " completion zsh)",
+    "  $ " + SPEC.bin + " completion fish | source",
+    "  $ " + SPEC.bin + " completion powershell | Out-String | Invoke-Expression",
+  ].join("\n") + "\n";
+}
+
 function schemaDump(command?: CliCommand): unknown {
   const describe = (row: CliCommand) => ({
     name: row.key,
@@ -1348,16 +1394,25 @@ async function runAuth(state: RunState, sub: string | undefined, parsed: ParsedA
   if (SPEC.auth === "none") throw usageFailure("unknown_command", ["this API declares no authentication, so there is nothing to log in to"]);
   const config = readConfig();
   const profile = profileName(parsed, config);
+  if (parsed.positionals.length) {
+    // Never echo the argument: it is most likely the key itself, and it is now in shell history.
+    throw usageFailure("invalid_value", ["auth " + (sub ?? "") + " takes no arguments; keys are never taken as arguments"], SPEC.bin + " auth login --with-token < key.txt", ["printf %s \"$KEY\" | " + SPEC.bin + " auth login --with-token"]);
+  }
   if (sub === "login") {
     let key: string;
     if (flagOn(parsed, "with-token") || !process.stdin.isTTY) {
-      key = cliFs.readFileSync(0, "utf8").trim();
+      try {
+        key = cliFs.readFileSync(0, "utf8").trim();
+      } catch (error) {
+        throw usageFailure("missing_argument", ["could not read the API key from stdin: " + (error instanceof Error ? error.message : String(error))], SPEC.bin + " auth login --with-token < key.txt");
+      }
     } else if (nonInteractive) {
       throw usageFailure("action_required", ["cannot prompt for the API key here"], SPEC.bin + " auth login --with-token < key.txt", ["printf %s \"$KEY\" | " + SPEC.bin + " auth login --with-token"]);
     } else {
       key = (await readSecretFromTty("Paste the " + SPEC.title + " API key (input hidden): ")).trim();
     }
     if (!key) throw usageFailure("missing_argument", ["no API key was given"], SPEC.bin + " auth login --with-token < key.txt");
+    if (/\s/.test(key)) throw usageFailure("invalid_value", ["the API key contains a space or a line break; give exactly one key"], SPEC.bin + " auth login --with-token < key.txt");
     const entry = { ...(config.profiles[profile] ?? {}), api_key: key };
     const baseUrl = flagText(parsed, "base-url");
     if (baseUrl) {
@@ -1474,8 +1529,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         out(asJson && topicResource === "exit-codes" ? JSON.stringify(EXIT_CODES) + "\n" : topicHelp(topicResource!));
         return EXIT.ok;
       }
-      if (topicResource === "auth" || topicResource === "completion") {
-        out(rootHelp());
+      if (topicResource === "auth" && SPEC.auth !== "none") {
+        out(authHelp());
+        return EXIT.ok;
+      }
+      if (topicResource === "completion") {
+        out(completionHelp());
         return EXIT.ok;
       }
       if (!SPEC.resources.some((resource) => resource.name === topicResource)) {
