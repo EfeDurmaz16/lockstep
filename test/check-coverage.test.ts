@@ -119,6 +119,17 @@ describe("each of the four claims can go red", () => {
     expect(detail).not.toContain("HTTP harness");
   }, 120_000);
 
+  it("claim 1: a wrong route on an operation no scenario may reach (audit mutation M02)", async () => {
+    // On main this passed: listOrderItems was outside the sample. The sweep
+    // calls every modeled operation once, so the bad route has nowhere to hide.
+    const files = mutate("sdk.ts", '"GET", `/v1/orders/${encodeURIComponent(String(params.id))}/items`', '"GET", `/v1/orders/${encodeURIComponent(String(params.id))}/itemz`');
+    const { report, ids } = await red(files);
+    expect(ids).toContain("1");
+    const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
+    expect(row?.status).toBe("failed");
+    expect(row?.causes.join(" ")).toMatch(/itemz|no route|declares no such path/);
+  }, 120_000);
+
   it("claim 2: a CLI whose JSON is not the SDK's", async () => {
     const files = mutate(
       "cli.ts",
