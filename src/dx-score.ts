@@ -485,7 +485,10 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       const leaf = ctx.pkg.exports["."];
       const esm = isRecord(leaf) && isRecord(leaf.import) ? leaf.import : undefined;
       const cjs = isRecord(leaf) && isRecord(leaf.require) ? leaf.require : undefined;
-      if (esm?.types !== "./dist/sdk.d.mts" || esm.default !== "./dist/sdk.mjs") {
+      // A kit with the module tree points its ESM root at the tree's index (one class graph).
+      const esmSingle = esm?.types === "./dist/sdk.d.mts" && esm.default === "./dist/sdk.mjs";
+      const esmTree = esm?.types === "./dist/sdk/index.d.mts" && esm.default === "./dist/sdk/index.mjs";
+      if (!esmSingle && !esmTree) {
         return bad("kit ESM exports must point at compiled SDK artifacts");
       }
       if (cjs?.types !== "./dist/sdk.d.cts" || cjs.default !== "./dist/sdk.cjs") {

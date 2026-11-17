@@ -1,12 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { generateSurfaces, tsEnvPrefix } from "../src/generate.js";
+import { clientClassName, generateSurfaces, tsEnvPrefix } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { linkTsSdkModules, splitMarkedTsSdk } from "../src/ts-sdk-modules.js";
 import { strictTypeErrors } from "../src/typecheck.js";
@@ -369,6 +370,45 @@ describe("package subpaths", () => {
     } finally {
       rmSync(consumer, { recursive: true, force: true });
     }
+  });
+});
+
+describe("one package graph for ESM callers", () => {
+  const name = (JSON.parse(files["package.json"] ?? "{}") as { name: string }).name;
+  let consumer = "";
+
+  beforeAll(() => {
+    consumer = mkdtempSync(join(tmpdir(), "lockstep-ts-graph-"));
+    mkdirSync(join(consumer, "node_modules"));
+    symlinkSync(dir, join(consumer, "node_modules", name), "dir");
+  });
+
+  afterAll(() => {
+    rmSync(consumer, { recursive: true, force: true });
+  });
+
+  it("throws, from a subpath resource, an error that is instanceof the root package's classes", async () => {
+    handler = (_request, response) => json(response, 404, { error: { message: "nope" } });
+    const script = `import { ApiError, NotFoundError } from "${name}";
+import * as core from "${name}/core";
+import { ItemsResource } from "${name}/resources/items";
+const Core = Object.values(core).find((value) => typeof value === "function" && value.name.endsWith("Core"));
+const error = await new ItemsResource(new Core({ baseUrl: ${JSON.stringify(baseUrl)}, apiKey: "k", maxRetries: 0 })).get("i1").then(() => undefined, (cause) => cause);
+console.log([error instanceof NotFoundError, error instanceof ApiError, core.NotFoundError === NotFoundError, core.ApiError === ApiError].join(" "));`;
+    // Asynchronous: the scripted server answers from this process.
+    const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script], { cwd: consumer, encoding: "utf8" });
+    expect(stdout.trim()).toBe("true true true true");
+  });
+
+  it("type-checks a root client passed to a subpath resource, with errors and options from the core", () => {
+    writeFileSync(join(consumer, "use.mts"), `import { ${clientClassName(api)} } from "${name}";
+import { ItemsResource } from "${name}/resources/items";
+import { NotFoundError, type RequestOptions } from "${name}/core";
+const items = new ItemsResource(new ${clientClassName(api)}({ apiKey: "k" }));
+const opts: RequestOptions = { maxRetries: 1 };
+export const probe = [items, opts, NotFoundError.isInstance];
+`);
+    expect(strictTypeErrors(consumer, ["use.mts"])).toEqual([]);
   });
 });
 

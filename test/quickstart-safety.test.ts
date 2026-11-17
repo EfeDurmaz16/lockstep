@@ -242,7 +242,7 @@ describe("consumer quickstart safety", () => {
     const files = generateSurfaces(ir).files;
     const pkg = JSON.parse(files["package.json"] ?? "{}") as { name?: string; engines?: { node?: string } };
     expect(pkg.name).toBe(`${title}-client`);
-    expect(pkg.engines?.node).toBe(">=22");
+    expect(pkg.engines?.node).toBe(">=22.12");
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(title)}`);
     expect(files["README.md"]).toContain(`The npm name is \`${title}-client\`. The pip name is \`${title}\`.`);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(`${title}-client`)}`);

@@ -72,13 +72,14 @@ describe("artifact delivery metadata", () => {
     expect(pkg.name).toBeTruthy();
     expect(pkg.version).toBe("0.1.0");
     expect(pkg.type).toBe("module");
-    expect(pkg.exports?.["."]?.import).toEqual({ types: "./dist/sdk.d.mts", default: "./dist/sdk.mjs" });
+    // ESM resolves to the module tree's index, so the root and every subpath share one class graph.
+    expect(pkg.exports?.["."]?.import).toEqual({ types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" });
     expect(pkg.exports?.["."]?.require).toEqual({ types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" });
-    expect(pkg.types).toBe("./dist/sdk.d.mts");
+    expect(pkg.types).toBe("./dist/sdk/index.d.mts");
     expect(pkg.files).not.toContain("sdk.ts");
     expect(pkg.files).not.toContain("sdk.py");
     expect(pkg.sideEffects).toBe(false);
-    expect(pkg.engines?.node).toBe(">=22");
+    expect(pkg.engines?.node).toBe(">=22.12");
     expect(pkg.files).toContain("dist");
     expect(pkg.files).not.toContain("sdk");
     expect(pkg.devDependencies).toEqual({ "@types/node": "24.13.3", pyright: "1.1.411", typescript: ts.version });

@@ -139,9 +139,15 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
   const publish = options.publish;
   const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
   const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
+  // With the module tree, the ESM root is the tree's index, so the root and every
+  // subpath share one copy of each class: an error thrown through a subpath resource is
+  // instanceof the class imported from the package root. CJS keeps its own build.
+  const esmRoot = modules
+    ? { types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" }
+    : { types: "./dist/sdk.d.mts", default: "./dist/sdk.mjs" };
   const exports: Record<string, unknown> = {
     ".": {
-      import: { types: "./dist/sdk.d.mts", default: "./dist/sdk.mjs" },
+      import: esmRoot,
       require: { types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" },
     },
     "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
@@ -150,10 +156,11 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
   if (modules) {
     // One file per module, so importing a single resource does not pull in the others.
-    // The condition is "default", not "import": the tree is ESM only, and Node 22 (the
+    // The condition is "default", not "import": the tree is ESM only, and Node 22.12 (the
     // engines floor) loads it from require() too, so a CJS caller can take one resource.
+    // Its types are .d.mts only: a CJS TypeScript caller needs module nodenext for them.
     exports["./modules"] = { types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" };
-    exports["./core"] = { types: "./dist/sdk/core/client.d.mts", default: "./dist/sdk/core/client.mjs" };
+    exports["./core"] = { types: "./dist/sdk/core/index.d.mts", default: "./dist/sdk/core/index.mjs" };
     exports["./resources/*"] = { types: "./dist/sdk/resources/*.d.mts", default: "./dist/sdk/resources/*.mjs" };
   }
   return `${JSON.stringify({
@@ -166,8 +173,8 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     type: "module",
     exports,
     main: "./dist/sdk.cjs",
-    module: "./dist/sdk.mjs",
-    types: "./dist/sdk.d.mts",
+    module: esmRoot.default,
+    types: esmRoot.types,
     bin: { [names.npmBin]: `./bin/${names.npmBin}.mjs` },
     files: [
       "dist",
@@ -191,7 +198,9 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
       typescript: ts.version,
     },
     sideEffects: false,
-    engines: { node: ">=22" },
+    // The module-tree subpaths are ESM only. A CJS caller loads them through
+    // require(esm), which Node turned on without a flag in 22.12.
+    engines: { node: modules ? ">=22.12" : ">=22" },
     ...(publish?.npm?.access ? { publishConfig: { access: publish.npm.access } } : {}),
   }, null, 2)}\n`;
 }

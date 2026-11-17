@@ -139,15 +139,26 @@ export function linkTsSdkModules(sections: TsSdkModule[]): TsSdkModule[] {
       .join("\n");
     return { path: section.path, source: `${header.length ? `${header.join("\n")}\n\n` : ""}${body}` };
   });
-  const index = sections
-    .map((section) => {
-      const names = (declared.get(section.path) ?? [])
-        .filter((decl) => decl.exported)
-        .map((decl) => (decl.kind === "type" ? `type ${decl.name}` : decl.name));
-      return names.length ? `export { ${names.join(", ")} } from ${JSON.stringify(relativeImport("index.ts", section.path))};` : "";
-    })
-    .filter(Boolean);
-  return [...linked, { path: "index.ts", source: `${index.join("\n")}\n` }];
+  const indexOf = (indexPath: string, members: TsSdkModule[]): TsSdkModule => ({
+    path: indexPath,
+    source: `${members
+      .map((section) => {
+        const names = (declared.get(section.path) ?? [])
+          .filter((decl) => decl.exported)
+          .map((decl) => (decl.kind === "type" ? `type ${decl.name}` : decl.name));
+        return names.length ? `export { ${names.join(", ")} } from ${JSON.stringify(relativeImport(indexPath, section.path))};` : "";
+      })
+      .filter(Boolean)
+      .join("\n")}\n`,
+  });
+  // The core's own index: a caller who takes one resource gets the client core, the
+  // error classes and the option types from one subpath, without the resources.
+  const core = sections.filter((section) => section.path.startsWith("core/") && section.path !== "core/index.ts");
+  return [
+    ...linked,
+    ...(core.length ? [indexOf("core/index.ts", core)] : []),
+    indexOf("index.ts", sections),
+  ];
 }
 
 /** The module tree for a kit, keyed by kit-relative path under `sdk/`. */

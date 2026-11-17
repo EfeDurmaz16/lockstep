@@ -28,18 +28,27 @@ The npm package compiles `sdk/` one output file per module, so a bundler drops e
 
 | Import | Resolves to |
 | --- | --- |
-| `<pkg>` | `dist/sdk.mjs` and `dist/sdk.cjs`, the whole client |
-| `<pkg>/modules` | `dist/sdk/index.mjs`, the module tree |
-| `<pkg>/core` | `dist/sdk/core/client.mjs`, the transport alone |
+| `<pkg>` from ESM | `dist/sdk/index.mjs`, the module tree's index: every public name |
+| `<pkg>` from CJS | `dist/sdk.cjs`, the whole client in one file |
+| `<pkg>/modules` | `dist/sdk/index.mjs`, the same index |
+| `<pkg>/core` | `dist/sdk/core/index.mjs`: the transport class, the error classes and the option types, no resource |
 | `<pkg>/resources/<name>` | `dist/sdk/resources/<name>.mjs`, one resource |
 
 ```ts
-import { AcmeCore } from "acme/core";
+import { AcmeCore, NotFoundError, type RequestOptions } from "acme/core";
 import { OrdersResource } from "acme/resources/orders";
 
 const orders = new OrdersResource(new AcmeCore());
-for await (const order of orders.list({ status: "paid" })) console.log(order.id);
+try {
+  for await (const order of orders.list({ status: "paid" })) console.log(order.id);
+} catch (error) {
+  if (error instanceof NotFoundError) console.log("no such orders");
+}
 ```
+
+From ESM, the root and every subpath load one copy of each class, so an error thrown through `acme/resources/orders` is `instanceof` the `NotFoundError` imported from `acme`, and a root `AcmeClient` can be handed to a subpath resource. The CJS build is a second copy: across it, use `ApiError.isInstance(value)` (and the same static on every subclass) instead of `instanceof`.
+
+The subpaths are ESM only. A CJS caller loads them with `require()`, which needs Node 22.12 or later (the package's `engines` floor). Their types are `.d.mts`, so a CJS TypeScript caller needs `module: nodenext` to type them.
 
 ## Branding
 
