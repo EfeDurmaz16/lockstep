@@ -228,10 +228,11 @@ export function formatFleetText(report: FleetReport): string {
   lines.push(`${report.summary.operations} operations, ${report.summary.inEverySurface} in every surface. Reference: ${report.reference}.`);
   lines.push("");
   const width = Math.max(...report.surfaces.map((surface) => surface.label.length), 7);
-  lines.push(`${pad("SURFACE", width + 2)}${pad("OPS", 6)}${pad("RELEASE", 44)}${pad("LAG", 8)}LAST COMMIT`);
+  lines.push(`${pad("SURFACE", width + 2)}${pad("OPS", 6)}${pad("READ", 12)}${pad("RELEASE", 44)}${pad("LAG", 8)}LAST COMMIT`);
   for (const surface of report.surfaces) {
     const release = surface.release?.status === "ok" ? `${surface.release.latestVersion} ${surface.release.registry} ${(surface.release.releasedAt ?? "").slice(0, 10)}` : surface.kind === "sdk" ? (surface.release ? `not on ${surface.release.registry}` : "unknown") : "";
-    lines.push(`${pad(surface.label, width + 2)}${pad(String(surface.operations), 6)}${pad(release.slice(0, 42), 44)}${pad(surface.releaseLagDays !== undefined ? `${surface.releaseLagDays}d` : "", 8)}${(surface.lastCommit ?? "").slice(0, 10)}`);
+    const read = surface.judged ? surface.confidence?.level ?? "" : "not judged";
+    lines.push(`${pad(surface.label, width + 2)}${pad(String(surface.operations), 6)}${pad(read, 12)}${pad(release.slice(0, 42), 44)}${pad(surface.releaseLagDays !== undefined ? `${surface.releaseLagDays}d` : "", 8)}${(surface.lastCommit ?? "").slice(0, 10)}`);
   }
   if (report.findings.length) {
     lines.push("");

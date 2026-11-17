@@ -6,7 +6,7 @@
 import type { DocsExtraction } from "./docs.js";
 import { paramKey, pathShape } from "./normalize.js";
 import type { ReleaseInfo } from "./registry.js";
-import type { Confidence, HttpVerb, PackageIdentity, RouteExtraction, RouteLanguage } from "./types.js";
+import type { ExtractionConfidence, HttpVerb, PackageIdentity, RouteExtraction, RouteLanguage } from "./types.js";
 
 export interface Evidence {
   surface: string;
@@ -35,8 +35,21 @@ export interface Surface {
   releaseAgeDays?: number;
   /** Days of commits after the latest release, when the source is a git checkout. */
   unreleasedDays?: number;
-  confidence?: { ratio: number; level: Confidence; extracted: number; unparsed: number };
+  confidence?: SurfaceConfidence;
+  /**
+   * False when this surface is left out of every route comparison: nothing was read from it, its
+   * extraction confidence is low, or it reads far fewer operations than the rest of the fleet. Its
+   * column stays in the matrix; no missing, only-in, verb or parameter finding is built from it.
+   */
+  judged: boolean;
+  /** Why the surface was not judged. */
+  notJudged?: string;
 }
+
+export type SurfaceConfidence = Pick<ExtractionConfidence, "ratio" | "level" | "extracted" | "unparsed"> & Partial<Pick<ExtractionConfidence, "readRatio" | "methodRatio" | "basis">>;
+
+/** A surface reading fewer operations than this share of the fleet's median is not judged. */
+export const THIN_SURFACE_SHARE = 0.3;
 
 export interface MatrixCell {
   present: boolean;
@@ -69,7 +82,8 @@ export type FindingKind =
   | "unreleased-changes"
   | "stale-release"
   | "not-published"
-  | "low-confidence";
+  | "low-confidence"
+  | "not-judged";
 
 export type Severity = "high" | "medium" | "low" | "info";
 
@@ -116,7 +130,7 @@ export interface SurfaceInput {
   package?: PackageIdentity;
   release?: ReleaseInfo;
   lastCommit?: string;
-  confidence?: Surface["confidence"];
+  confidence?: SurfaceConfidence;
 }
 
 export interface SurfaceRoute {
@@ -222,6 +236,7 @@ const KIND_WEIGHT: Record<FindingKind, number> = {
   "sdk-only": 100,
   "not-published": 50,
   "low-confidence": 40,
+  "not-judged": 60,
 };
 
 function resourceOf(shape: string): string {
@@ -266,6 +281,7 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
       ...(input.release ? { release: input.release } : {}),
       ...(input.lastCommit ? { lastCommit: input.lastCommit } : {}),
       ...(input.confidence ? { confidence: input.confidence } : {}),
+      judged: true,
     });
   }
 
@@ -298,6 +314,22 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     }
     surface.operations = routes.size;
   }
+
+  // 2b. Which surfaces can be judged. A reader that does not understand an SDK's call style reads
+  //     a handful of operations from it; comparing that column would turn every gap into drift.
+  const sdkCounts = surfaces.filter((surface) => surface.kind === "sdk").map((surface) => surface.operations).sort((a, b) => a - b);
+  const median = sdkCounts.length ? (sdkCounts.length % 2 ? sdkCounts[(sdkCounts.length - 1) / 2]! : (sdkCounts[sdkCounts.length / 2 - 1]! + sdkCounts[sdkCounts.length / 2]!) / 2) : 0;
+  for (const surface of surfaces) {
+    if (surface.operations === 0) surface.notJudged = "no routes could be read from it";
+    else if (surface.kind === "sdk" && surface.confidence?.level === "low") {
+      surface.notJudged = `extraction confidence is low: ${surface.confidence.basis ?? `${surface.confidence.unparsed} call site(s) could not be read`}`;
+    } else if (surface.kind === "sdk" && sdkCounts.length >= 2 && surface.operations < THIN_SURFACE_SHARE * median) {
+      surface.notJudged = `it reads ${surface.operations} operation(s) against a fleet median of ${median}, which is more likely a call style the reader misses than a smaller SDK`;
+    }
+    surface.judged = surface.notJudged === undefined;
+  }
+  const byIdEarly = new Map(surfaces.map((surface) => [surface.id, surface]));
+  const isJudged = (id: string): boolean => byIdEarly.get(id)?.judged ?? false;
 
   // 3. The matrix.
   const allShapes = new Set<string>();
@@ -333,15 +365,20 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
 
   const byId = new Map(surfaces.map((surface) => [surface.id, surface]));
   const label = (id: string): string => byId.get(id)?.label ?? id;
-  const sdks = surfaces.filter((surface) => surface.kind === "sdk");
-  const reference: FleetReport["reference"] = surfaces.some((surface) => surface.kind === "spec") ? "spec" : surfaces.some((surface) => surface.kind === "docs") ? "docs" : "majority";
-  const referenceIds = surfaces.filter((surface) => surface.kind === reference).map((surface) => surface.id);
+  const judgedSurfaces = surfaces.filter((surface) => surface.judged);
+  const sdks = judgedSurfaces.filter((surface) => surface.kind === "sdk");
+  const reference: FleetReport["reference"] = judgedSurfaces.some((surface) => surface.kind === "spec") ? "spec" : judgedSurfaces.some((surface) => surface.kind === "docs") ? "docs" : "majority";
+  const referenceIds = judgedSurfaces.filter((surface) => surface.kind === reference).map((surface) => surface.id);
   const findings: Omit<Finding, "id" | "rank">[] = [];
   const consumed = new Set<string>();
-  const rowByShape = new Map(matrix.map((row) => [row.shape, row]));
+  // Route findings see only judged surfaces; rows that only an unjudged surface has drop out.
+  const judgedRows: MatrixRow[] = matrix
+    .map((row) => ({ ...row, presentIn: row.presentIn.filter(isJudged), missingIn: row.missingIn.filter(isJudged) }))
+    .filter((row) => row.presentIn.length > 0);
+  const rowByShape = new Map(judgedRows.map((row) => [row.shape, row]));
 
   // 4a. Prefix drift: /v1/user/logout in one place, /user/logout in the others.
-  for (const row of matrix) {
+  for (const row of judgedRows) {
     const [, path = ""] = row.shape.split(" ");
     const first = path.split("/")[1] ?? "";
     if (!VERSION_SEGMENT.test(first)) continue;
@@ -367,7 +404,7 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
 
   // 4b. Verb drift: two surfaces reach the same path with different verbs, and neither has the other's.
   const byPath = new Map<string, MatrixRow[]>();
-  for (const row of matrix) {
+  for (const row of judgedRows) {
     if (consumed.has(row.shape)) continue;
     const path = row.shape.split(" ")[1]!;
     byPath.set(path, [...(byPath.get(path) ?? []), row]);
@@ -376,7 +413,7 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     if (rows.length < 2) continue;
     const verbsOf = (id: string): string => rows.filter((row) => row.presentIn.includes(id)).map((row) => row.verb).sort().join("+");
     const groups = new Map<string, string[]>();
-    for (const surface of surfaces) {
+    for (const surface of judgedSurfaces) {
       const verbs = verbsOf(surface.id);
       if (verbs) groups.set(verbs, [...(groups.get(verbs) ?? []), surface.id]);
     }
@@ -425,9 +462,9 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     bucket.rows.push(row);
     buckets.set(key, bucket);
   };
-  const docsCoverage = reference === "docs" && matrix.length > 0 ? matrix.filter((row) => referenceIds.some((id) => row.presentIn.includes(id))).length / matrix.length : 1;
+  const docsCoverage = reference === "docs" && judgedRows.length > 0 ? judgedRows.filter((row) => referenceIds.some((id) => row.presentIn.includes(id))).length / judgedRows.length : 1;
   if (reference === "docs" && docsCoverage < 0.3) notes.push(`The docs surface lists only ${Math.round(docsCoverage * 100)}% of the operations the SDKs call, so "undocumented" findings are reported at low severity. The docs source is probably incomplete.`);
-  for (const row of matrix) {
+  for (const row of judgedRows) {
     if (consumed.has(row.shape)) continue;
     const sdkPresent = sdks.filter((sdk) => row.presentIn.includes(sdk.id)).map((sdk) => sdk.id);
     const sdkMissing = sdks.filter((sdk) => row.missingIn.includes(sdk.id)).map((sdk) => sdk.id);
@@ -475,7 +512,7 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
   }
 
   // 4d. Parameter names: compared only between SDKs whose lists were read completely.
-  for (const row of matrix) {
+  for (const row of judgedRows) {
     const known = sdks.filter((sdk) => row.cells[sdk.id]?.present && row.cells[sdk.id]!.paramsKnown);
     if (known.length < 2) continue;
     const names = (id: string): Map<string, string> => new Map([...row.cells[id]!.query, ...row.cells[id]!.body].map((name) => [paramKey(name), name]));
@@ -501,10 +538,11 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     });
   }
 
-  // 4e. Releases.
-  const released = sdks.filter((sdk) => sdk.release?.status === "ok" && sdk.release.releasedAt);
+  // 4e. Releases: these do not depend on reading routes, so every SDK takes part.
+  const allSdks = surfaces.filter((surface) => surface.kind === "sdk");
+  const released = allSdks.filter((sdk) => sdk.release?.status === "ok" && sdk.release.releasedAt);
   const newest = released.map((sdk) => sdk.release!.releasedAt!).sort().pop();
-  for (const sdk of sdks) {
+  for (const sdk of allSdks) {
     const release = sdk.release;
     if (release?.status === "ok" && release.releasedAt) {
       sdk.releaseAgeDays = days(release.releasedAt, now.toISOString());
@@ -547,7 +585,7 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
         evidence: [{ surface: sdk.id, file: release.url, line: 0 }],
       });
     }
-    if (sdk.confidence && sdk.confidence.level !== "high" && sdk.confidence.extracted > 0) {
+    if (sdk.judged && sdk.confidence && sdk.confidence.level !== "high" && sdk.confidence.extracted > 0) {
       findings.push({
         kind: "low-confidence",
         severity: "info",
@@ -560,28 +598,41 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     }
   }
 
+  for (const surface of surfaces.filter((entry) => !entry.judged)) {
+    findings.push({
+      kind: "not-judged",
+      severity: "info",
+      title: `${surface.label}: not compared, ${surface.notJudged}`,
+      detail: `No missing, only-in, verb or parameter finding is built from ${surface.label}, so its gaps are not reported as drift. Run lockstep routes ${surface.source} to see what was read and what was not.`,
+      operations: [],
+      surfaces: [surface.id],
+      evidence: [],
+    });
+  }
+
   const ranked: Finding[] = findings
     .map((finding) => ({ ...finding, rank: SEVERITY_WEIGHT[finding.severity] + KIND_WEIGHT[finding.kind] + Math.min(finding.operations.length, 50) + Math.min(finding.surfaces.length, 9) }))
     .sort((a, b) => b.rank - a.rank || a.title.localeCompare(b.title))
     .map((finding, index) => ({ id: `F${String(index + 1).padStart(2, "0")}`, ...finding }));
 
-  // 5. Verdict.
-  const usable = surfaces.filter((surface) => surface.operations > 0);
-  const empty = surfaces.filter((surface) => surface.operations === 0);
+  // 5. Verdict. Drift found between judged surfaces is drift; "no drift" is only said when every
+  //    surface was judged.
+  const unjudged = surfaces.filter((surface) => !surface.judged);
   const counts: Record<Severity, number> = { high: 0, medium: 0, low: 0, info: 0 };
   for (const finding of ranked) counts[finding.severity] += 1;
   const drift = counts.high + counts.medium + counts.low;
+  const notJudgedText = unjudged.map((surface) => `${surface.label} (${surface.notJudged})`).join("; ");
   let verdict: FleetReport["summary"]["verdict"];
   let reason: string;
-  if (usable.length < 2) {
+  if (judgedSurfaces.length < 2) {
     verdict = "cannot-judge";
-    reason = `Only ${usable.length} surface(s) produced routes; a comparison needs at least two.`;
-  } else if (empty.length > 0) {
-    verdict = "cannot-judge";
-    reason = `No routes could be read from ${listLabels(empty.map((surface) => surface.label))}, so its column would be all gaps. Fix or drop that source and run again.`;
+    reason = `Only ${judgedSurfaces.length} surface(s) can be compared; a comparison needs at least two.${unjudged.length ? ` Not judged: ${notJudgedText}.` : ""}`;
   } else if (drift > 0) {
     verdict = "drift";
-    reason = `${drift} drift finding(s): ${counts.high} high, ${counts.medium} medium, ${counts.low} low.`;
+    reason = `${drift} drift finding(s): ${counts.high} high, ${counts.medium} medium, ${counts.low} low.${unjudged.length ? ` Not judged: ${notJudgedText}.` : ""}`;
+  } else if (unjudged.length > 0) {
+    verdict = "cannot-judge";
+    reason = `No drift between the ${judgedSurfaces.length} judged surfaces, but ${notJudgedText}. Fix or drop that source and run again.`;
   } else {
     verdict = "no-drift";
     reason = "Every surface has the same operations, verbs and readable parameter names, and no release is stale.";
@@ -594,7 +645,7 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     reference,
     surfaces,
     matrix,
-    findings: verdict === "cannot-judge" && usable.length < 2 ? [] : ranked,
+    findings: ranked,
     summary: { verdict, reason, operations: matrix.length, inEverySurface: matrix.filter((row) => row.missingIn.length === 0).length, findings: counts },
     notes,
   };
