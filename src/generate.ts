@@ -8,7 +8,8 @@ import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
-import { renderReleaseWorkflow } from "./ci-workflow.js";
+import { parseLockstepActionPin, renderReleaseWorkflow } from "./ci-workflow.js";
+import { generatorIdentity } from "./generator-identity.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
@@ -8678,7 +8679,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   files["artifact-manifest.json"] = "";
   files["release-manifest.json"] = "";
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
-  files["artifact-manifest.json"] = renderArtifactManifest(api, files);
+  files["artifact-manifest.json"] = renderArtifactManifest(api, files, generatorIdentity(parseLockstepActionPin(files["ci/lockstep.yml"] ?? "")));
   return { files };
 }
 

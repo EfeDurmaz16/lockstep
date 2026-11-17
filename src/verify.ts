@@ -9,7 +9,14 @@ import { parseOpenApi } from "./parse.js";
 import type { ProjectConfig } from "./project.js";
 import { parseArtifactManifest, type ArtifactManifest } from "./release-artifacts.js";
 import { readRegularFileWithin } from "./safe-write.js";
-import { readLockstepActionPin } from "./ci-workflow.js";
+import {
+  LOCKSTEP_ACTION_REPOSITORY,
+  isTrustedLockstepActionPin,
+  parseLockstepActionPin,
+  readCommittedLockstepActionPin,
+  readLockstepActionPin,
+} from "./ci-workflow.js";
+import { describeGenerator, lockstepVersion, type GeneratorIdentity } from "./generator-identity.js";
 
 /**
  * `lockstep verify` is the drift gate. It regenerates the kit in memory from
@@ -28,6 +35,10 @@ export type DriftCause =
   | "project"
   /** lockstep.lock changed since the kit was generated. */
   | "lockfile"
+  /** The Lockstep action pin in ci/lockstep.yml changed since the kit was generated. */
+  | "action-pin"
+  /** ci/lockstep.yml runs the Lockstep action from a repository other than Lockstep's. */
+  | "untrusted-action"
   /** No recorded input moved: a different Lockstep version, or settings outside the kit. */
   | "generator"
   /** The committed bytes differ from the generation record: someone edited the file. */
@@ -60,6 +71,8 @@ export interface VerifyInputs {
   spec: InputState;
   project: InputState;
   lockfile: InputState;
+  /** The Lockstep action pin in ci/lockstep.yml, against the one the record names. */
+  actionPin: InputState;
 }
 
 export type LockfileStatus = "consistent" | "stale" | "missing" | "invalid";
@@ -74,6 +87,10 @@ export interface VerifyReport {
   /** Short SHA-256 prefixes. Full hashes stay in artifact-manifest.json. */
   specSha256: { current: string; recorded?: string };
   record: "artifact-manifest.json" | "missing" | "invalid";
+  /** Who generated the kit (from the record) and who is verifying it. */
+  generator: { recorded?: GeneratorIdentity; running: string };
+  /** The Lockstep action pin: committed in ci/lockstep.yml, and named by the record. */
+  actionPin: { committed?: string; recorded?: string; trusted: boolean };
   inputs: VerifyInputs;
   lockfile: { status: LockfileStatus; detail: string };
   files: { expected: number; inSync: number; drifted: number };
@@ -98,6 +115,7 @@ export interface VerifyOptions {
 }
 
 const RECORD = "artifact-manifest.json";
+const WORKFLOW = "ci/lockstep.yml";
 
 function sha256(bytes: Buffer | string): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -191,6 +209,8 @@ const CAUSE_TEXT: Record<DriftCause, string> = {
   spec: "spec changed since generation",
   project: "lockstep.yaml changed since generation",
   lockfile: "lockstep.lock changed since generation",
+  "action-pin": "Lockstep action pin in ci/lockstep.yml changed since generation; lockstep generate records it",
+  "untrusted-action": "ci/lockstep.yml runs the Lockstep action from another repository; lockstep generate restores Lockstep's",
   generator: "same inputs, different output: another Lockstep version or settings outside the kit",
   "hand-edit": "edited after generation; regenerating overwrites the edit",
   unknown: "no generation record to tell spec drift from a hand edit",
@@ -211,6 +231,8 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
   const record = readRecord(out);
   const recorded = record.manifest ? new Map(record.manifest.files.map((entry) => [entry.path, entry.sha256])) : undefined;
 
+  const committedPin = readCommittedLockstepActionPin(out);
+  const recordedPin = record.manifest?.generator?.action;
   const generateOptions: GenerateOptions = {
     publish: options.project?.publish,
     sanitizeIds: options.sanitizeIds ?? true,
@@ -236,7 +258,9 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
     spec: !recordedSpecHash ? "unrecorded" : recordedSpecHash === currentSpecHash ? "unchanged" : "changed",
     project: projectInKit ? inputState("lockstep.yaml", readCommitted(out, "lockstep.yaml"), recorded) : "outside-kit",
     lockfile: inputState(LOCKFILE_NAME, readCommitted(out, LOCKFILE_NAME), recorded),
+    actionPin: !recordedPin || !committedPin ? "unrecorded" : recordedPin === committedPin ? "unchanged" : "changed",
   };
+  const untrustedPin = committedPin && !isTrustedLockstepActionPin(committedPin) ? committedPin : undefined;
   const movedCause: DriftCause = !recorded
     ? "unknown"
     : inputs.spec === "changed"
@@ -245,7 +269,10 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
         ? "project"
         : inputs.lockfile === "changed"
           ? "lockfile"
-          : "generator";
+          : inputs.actionPin === "changed" && !untrustedPin
+            ? "action-pin"
+            : "generator";
+  const regeneratedPin = parseLockstepActionPin(expected[WORKFLOW] ?? "");
 
   const drift: DriftRow[] = [];
   let inSync = 0;
@@ -263,7 +290,22 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
       continue;
     }
     if (committed.bytes.equals(want)) {
+      if (path === WORKFLOW && inputs.actionPin === "changed") {
+        // Regeneration keeps a pin to the Lockstep repository, so the file
+        // matches; the record still names the pin it was generated with.
+        drift.push({ path, state: "edited", cause: "action-pin", detail: `action pin changed from ${recordedPin} to ${committedPin} since generation` });
+        continue;
+      }
       inSync += 1;
+      continue;
+    }
+    if (path === WORKFLOW && untrustedPin) {
+      drift.push({
+        path,
+        state: "edited",
+        cause: "untrusted-action",
+        detail: `action pin ${untrustedPin} is not in ${LOCKSTEP_ACTION_REPOSITORY}; regeneration writes ${regeneratedPin ?? "the default pin"}`,
+      });
       continue;
     }
     const recordedHash = recorded?.get(path);
@@ -317,6 +359,12 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
     spec: display(cwd, specPath),
     specSha256: { current: short(currentSpecHash) ?? "", ...(recordedSpecHash ? { recorded: short(recordedSpecHash) } : {}) },
     record: record.state,
+    generator: { ...(record.manifest?.generator ? { recorded: record.manifest.generator } : {}), running: lockstepVersion() },
+    actionPin: {
+      ...(committedPin ? { committed: committedPin } : {}),
+      ...(recordedPin ? { recorded: recordedPin } : {}),
+      trusted: !untrustedPin,
+    },
     inputs,
     lockfile,
     files: { expected: expectedCount, inSync, drifted: drift.length },
@@ -368,7 +416,13 @@ export function formatVerify(report: VerifyReport): string {
     inputLine("spec", report.inputs.spec, specChanged),
     inputLine("project", report.inputs.project, "lockstep.yaml changed since generation"),
     inputLine("lockfile", report.inputs.lockfile, `${LOCKFILE_NAME} changed since generation`),
+    report.inputs.actionPin === "changed" ? `  ${"action".padEnd(9)} pin changed since generation (${report.actionPin.recorded} -> ${report.actionPin.committed})` : undefined,
   ]) if (line) lines.push(line);
+  if (!report.actionPin.trusted) {
+    lines.push(`  ${"action".padEnd(9)} ${report.actionPin.committed} is not the Lockstep action (${LOCKSTEP_ACTION_REPOSITORY}); its nightly job would hold LOCKSTEP_TOKEN`);
+  }
+  const generatorLine = generatorText(report);
+  if (generatorLine) lines.push(`  ${"generator".padEnd(9)} ${generatorLine}`);
   if (report.record !== RECORD) {
     lines.push(`  record    ${RECORD} is ${report.record}; hand edits cannot be told from spec drift`);
   }
@@ -381,19 +435,34 @@ export function formatVerify(report: VerifyReport): string {
       lines.push(`  ${row.path.padEnd(width)}  ${row.state.padEnd(10)}  ${describeCause(row.cause)}`);
     }
   }
-  const edited = report.drift.filter((row) => row.state === "edited");
+  const edited = report.drift.filter((row) => row.state === "edited" && row.cause === "hand-edit");
   if (edited.length) {
     lines.push("");
     lines.push(`  ${edited.length} file${edited.length === 1 ? " was" : "s were"} edited by hand. Move the change into the spec or lockstep.yaml (naming, overlay) first: regenerating overwrites it.`);
   }
   if (report.drift.some((row) => row.cause === "generator")) {
     lines.push("");
-    lines.push("  The spec and committed bytes match the generation record, so the kit came from another Lockstep version or other settings. Pin CI to the Lockstep that generated the kit, or regenerate with this one.");
+    if (report.generator.recorded && report.generator.recorded.version === report.generator.running) {
+      lines.push("  The spec and committed bytes match the generation record, and the record names this Lockstep version. Either the kit came from a build of Lockstep at another commit (pin ci/lockstep.yml to that commit), or the files and artifact-manifest.json were edited together. Regenerate with this Lockstep to be sure.");
+    } else {
+      lines.push("  The spec and committed bytes match the generation record, so the kit came from another Lockstep version or other settings. Pin CI to the Lockstep that generated the kit, or regenerate with this one.");
+    }
   }
   lines.push("");
   lines.push("fix:");
   for (const command of report.fix) lines.push(`  ${command}`);
   return `${lines.join("\n")}\n`;
+}
+
+/** "generated by A, verified by B", when the record names who generated the kit. */
+function generatorText(report: Pick<VerifyReport, "generator" | "drift">): string | undefined {
+  const recorded = report.generator.recorded;
+  if (!recorded) {
+    return report.drift.some((row) => row.cause === "generator")
+      ? `${RECORD} does not name the Lockstep that generated the kit; verified by Lockstep ${report.generator.running}`
+      : undefined;
+  }
+  return `generated by ${describeGenerator(recorded)}, verified by Lockstep ${report.generator.running}`;
 }
 
 function cell(text: string): string {
@@ -413,6 +482,9 @@ export function formatVerifyMarkdown(report: VerifyReport): string {
     .filter(([, state]) => state === "changed")
     .map(([name]) => name);
   if (moved.length) lines.push(`Inputs changed since generation: ${moved.join(", ")}.`, "");
+  const generatorLine = generatorText(report);
+  if (generatorLine) lines.push(`${generatorLine[0]!.toUpperCase()}${generatorLine.slice(1)}.`, "");
+  if (!report.actionPin.trusted) lines.push(`**\`ci/lockstep.yml\` runs \`${report.actionPin.committed}\`, which is not the Lockstep action (\`${LOCKSTEP_ACTION_REPOSITORY}\`).**`, "");
   if (report.lockfile.status !== "consistent") lines.push(`\`${LOCKFILE_NAME}\`: ${report.lockfile.status}. ${cell(report.lockfile.detail)}`, "");
   if (report.drift.length) {
     lines.push("| File | State | Cause |", "| --- | --- | --- |");

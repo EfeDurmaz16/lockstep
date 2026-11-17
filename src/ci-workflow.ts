@@ -56,8 +56,20 @@ export function parseLockstepActionPin(workflow: string): string | undefined {
   return value && isLockstepActionPin(value) ? value : undefined;
 }
 
-/** The pin committed in `<kit>/ci/lockstep.yml`, when there is a valid one. */
-export function readLockstepActionPin(kitDir: string): string | undefined {
+/** The repository half of a pin. */
+export function actionPinRepository(pin: string): string {
+  return pin.slice(0, pin.indexOf("@"));
+}
+
+/** Only the Lockstep action repository may run Lockstep in a kit's CI. The
+ * nightly job holds the API token, so a pin moved to another repository is an
+ * attack shape, not a customer preference to keep. */
+export function isTrustedLockstepActionPin(pin: string): boolean {
+  return isLockstepActionPin(pin) && actionPinRepository(pin) === LOCKSTEP_ACTION_REPOSITORY;
+}
+
+/** The pin text committed in `<kit>/ci/lockstep.yml`, trusted or not. */
+export function readCommittedLockstepActionPin(kitDir: string): string | undefined {
   const path = join(kitDir, "ci", "lockstep.yml");
   if (!existsSync(path)) return undefined;
   try {
@@ -66,6 +78,14 @@ export function readLockstepActionPin(kitDir: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The pin regeneration keeps: the committed one when it names the Lockstep
+ * action repository. A pin to any other repository is not sticky, so
+ * regeneration writes the default pin back over it. */
+export function readLockstepActionPin(kitDir: string): string | undefined {
+  const pin = readCommittedLockstepActionPin(kitDir);
+  return pin && isTrustedLockstepActionPin(pin) ? pin : undefined;
 }
 
 function lockstepUses(pin: string | undefined): string {
