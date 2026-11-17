@@ -229,10 +229,11 @@ What it refuses to do, and says so with exit code 1:
 
 | Situation | What happens |
 | --- | --- |
-| The sync branch has a commit Lockstep did not write | Blocked. It will not overwrite a human's commit. Move the commit, or pass `--force-branch` |
+| The sync branch has a commit Lockstep did not write | Blocked. It will not overwrite a human's commit. Move the commit, or pass `--force-branch`. A merge of the base branch into the sync branch (GitHub's "Update branch" button) is not a human's commit and does not block |
+| The sync branch moved between reading it and writing | Refused before any write. Nothing is overwritten. Rerun to plan against the new tip |
 | The pull request for this exact change was closed without merging | Blocked. It is not reopened. A later spec change opens a new one |
 | The repository is too large to list in one request | Refused, because stale generated files could be missed |
-| A kit path falls under `.github/workflows/` | Left out and named in the pull request body, unless `allowWorkflows: true` |
+| A kit path falls under `.github/workflows/` | Left out and named in the pull request body, unless `allowWorkflows: true`. That holds for deleting a workflow the kit stopped emitting too |
 
 A file the previous generation owned and the new one no longer emits is deleted
 in the same commit. Files Lockstep never generated are not touched.

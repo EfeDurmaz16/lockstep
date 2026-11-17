@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FakeGitHub } from "../src/github/fake.js";
 import { parseFleet } from "../src/github/fleet.js";
-import { generateKit } from "../src/github/kit.js";
+import { generateKit, parseSpec } from "../src/github/kit.js";
 import { releaseVersion } from "../src/github/sdk-impact.js";
 import { applySync, planSync } from "../src/github/sync.js";
 import { clientFor, harbor, HARBOR_CLIENTS, harborV1Kit, run, startFake, tempDir, TOKEN, writeFleet } from "./helpers/github-fixture.js";
@@ -145,6 +145,67 @@ describe("lockstep sync", () => {
     const forced = await run("sync", [v3, ...args.slice(1), "--write", "--force-branch"], { cwd: dir, fake });
     expect(forced.code).toBe(0);
     expect(fake.filesOn(SDK, BRANCH)["sdk.ts"]).toContain("nickname");
+  });
+
+  it("keeps syncing a branch GitHub's Update branch button merged the base into, and blocks a merge of anything else", async () => {
+    const { fake, dir, args } = await fleet();
+    await run("sync", [...args, "--write"], { cwd: dir, fake });
+    fake.commitFiles(SDK, "main", { "NOTES.md": "notes\n" }, "docs: add notes");
+    fake.mergeBranch(SDK, BRANCH, "main", "Merge branch 'main' into lockstep/sync-kit");
+    const spec = (field: string): string => {
+      const path = join(dir, `openapi-${field}.yaml`);
+      writeFileSync(path, harbor(2).text.replace("note: { type: string }", `note: { type: string }\n        ${field}: { type: string }`));
+      return path;
+    };
+    const updated = await run("sync", [spec("nickname"), ...args.slice(1), "--write"], { cwd: dir, fake });
+    expect(updated.code).toBe(0);
+    expect(updated.stdout).not.toContain("BLOCKED");
+    expect(fake.filesOn(SDK, BRANCH)["sdk.ts"]).toContain("nickname");
+    expect(fake.pulls(SDK)).toHaveLength(1);
+
+    // A merge that brings in a branch that is not the base carries a human's work.
+    fake.commitFiles(SDK, "hand-fixes", { "sdk.ts": "// patched by hand\n" }, "fix: hand patch");
+    fake.mergeBranch(SDK, BRANCH, "hand-fixes", "Merge branch 'hand-fixes' into lockstep/sync-kit");
+    const tip = fake.branchSha(SDK, BRANCH);
+    const blocked = await run("sync", [spec("alias"), ...args.slice(1), "--write"], { cwd: dir, fake });
+    expect(blocked.code).toBe(1);
+    expect(blocked.stdout).toContain("BLOCKED");
+    expect(fake.branchSha(SDK, BRANCH)).toBe(tip);
+  });
+
+  it("does not move the sync branch when a human pushed to it after the plan was read", async () => {
+    const { fake } = await fleet();
+    const v2 = harbor(2);
+    const target = parseFleet("sdks:\n  - { id: kit, repo: acme/harbor-sdk }\n", "/tmp/fleet.yml").targets[0];
+    if (target?.kind !== "generated") throw new Error("fixture");
+    const context = { client: clientFor(fake, true), specPath: v2.path, specText: v2.text, after: v2.ir };
+    // The branch exists and is Lockstep's: an earlier sync pushed it.
+    await applySync(await planSync(target, context), context);
+    const v3text = v2.text.replace("note: { type: string }", "note: { type: string }\n        nickname: { type: string }");
+    const v3 = { text: v3text, ir: parseSpec(v2.path, v3text) };
+    const later = { ...context, specText: v3.text, after: v3.ir };
+    const plan = await planSync(target, later);
+    expect(plan.action).toBe("update");
+    // Between plan and apply, a human pushes a fix to the sync branch.
+    const human = fake.commitFiles(SDK, BRANCH, { "sdk.ts": "// hand fix\n" }, "fix: hand patch");
+    fake.clearRequests();
+    await expect(applySync(plan, later)).rejects.toThrow(/moved since the plan was read/);
+    expect(fake.branchSha(SDK, BRANCH)).toBe(human);
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it("does not delete a workflow file the kit stopped emitting unless the fleet file allows workflows", async () => {
+    fake = await startFake();
+    const manifest = JSON.parse(harborV1Kit()["artifact-manifest.json"]!) as { files: Array<{ path: string; bytes: number; sha256: string }> };
+    manifest.files.push({ path: "legacy.yml", bytes: 1, sha256: "0".repeat(64) });
+    const kit: Record<string, string> = { ...harborV1Kit(), "artifact-manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "legacy.yml": "on: push\n" };
+    fake.seedRepo(SDK, Object.fromEntries(Object.entries(kit).map(([file, text]) => [`.github/workflows/${file}`, text])));
+    const dir = tempDir();
+    const fleetPath = writeFleet(dir, "sdks:\n  - { id: kit, repo: acme/harbor-sdk, path: .github/workflows }\n");
+    const result = await run("sync", [harbor(2).path, "--fleet", fleetPath, "--out", join(dir, "out"), "--write"], { cwd: dir, fake });
+    expect(result.code).toBe(0);
+    expect(fake.writes()).toEqual([]);
+    expect(fake.filesOn(SDK, "main")[".github/workflows/legacy.yml"]).toBe("on: push\n");
   });
 
   it("does not reopen a pull request a human closed for the same change", async () => {

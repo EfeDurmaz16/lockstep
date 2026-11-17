@@ -114,6 +114,27 @@ export class FakeGitHub {
     return commit.sha;
   }
 
+  /**
+   * Merge `from` into `into` with a merge commit whose first parent is the tip
+   * of `into`, as GitHub's "Update branch" button does. Files only on `from`
+   * are added. Returns the merge commit sha.
+   */
+  mergeBranch(name: string, into: string, from: string, message: string): string {
+    const state = this.repo(name);
+    const ours = state.refs.get(into);
+    const theirs = state.refs.get(from);
+    if (!ours || !theirs) throw new Error(`no branch ${ours ? from : into} in ${name}`);
+    const entries = new Map(state.trees.get(state.commits.get(ours)?.tree ?? ""));
+    for (const [path, entry] of state.trees.get(state.commits.get(theirs)?.tree ?? "") ?? []) if (!entries.has(path)) entries.set(path, entry);
+    const tree = treeSha(entries);
+    state.trees.set(tree, entries);
+    const parents = [ours, theirs];
+    const commit: CommitObject = { sha: sha1({ tree, parents, message }), tree, parents, message };
+    state.commits.set(commit.sha, commit);
+    state.refs.set(into, commit.sha);
+    return commit.sha;
+  }
+
   /** Create an issue or pull request record directly, as if a human had opened it. */
   seedIssue(name: string, issue: { title: string; body?: string; labels?: string[]; isPull?: boolean }): number {
     const state = this.repo(name);
@@ -388,6 +409,15 @@ export class FakeGitHub {
       if (!this.isAncestor(state, current, sha) && record.force !== true) return fail(422, "Update is not a fast forward");
       state.refs.set(branch, sha);
       return send(200, { ref: `refs/heads/${branch}`, object: { type: "commit", sha } });
+    }
+
+    // compare/BASE...HEAD: "ahead" when HEAD contains BASE, "behind" when BASE contains HEAD.
+    if ((m = /^\/compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)$/.exec(rest)) && method === "GET") {
+      const from = m[1] ?? "";
+      const to = m[2] ?? "";
+      if (!state.commits.has(from) || !state.commits.has(to)) return fail(404, "Not Found");
+      const status = from === to ? "identical" : this.isAncestor(state, from, to) ? "ahead" : this.isAncestor(state, to, from) ? "behind" : "diverged";
+      return send(200, { status });
     }
 
     // Git objects

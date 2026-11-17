@@ -68,6 +68,12 @@ export interface SyncPlan {
   digest: string;
   patch: string;
   pull?: { number: number; url?: string };
+  /**
+   * Tip of the sync branch when the plan was made, or null when the branch did
+   * not exist. applySync refuses to move a branch that moved since. Undefined
+   * when the repository was not read.
+   */
+  branchTip?: string | null;
   /** Kit paths left out on purpose, with the reason. */
   skipped: { path: string; reason: string }[];
   /** True when writes were sent. */
@@ -100,6 +106,7 @@ interface RepoState {
 }
 
 interface TreeRow { path: string; mode: string; type: string; sha: string }
+interface CommitRow { sha?: string; message: string; parents?: Array<{ sha: string }> }
 interface PullRow { number: number; html_url?: string; body?: string | null; title?: string; state?: string; merged_at?: string | null }
 
 const TRAILER = "Lockstep-Sync-Target";
@@ -335,6 +342,11 @@ export async function planSync(target: GeneratedTarget, context: SyncContext): P
       if (typeof row.path !== "string" || !included(target, row.path)) continue;
       const path = repoFile(target, row.path);
       if (wanted.has(path) || !state.blobs.has(path) || row.path in kit) continue;
+      // Deleting a workflow is as much a workflow write as adding one.
+      if (path.startsWith(".github/workflows/") && !target.allowWorkflows) {
+        if (!skipped.some((skip) => skip.path === path)) skipped.push({ path, reason: "the new kit no longer emits this workflow file, but deleting it needs allowWorkflows: true in the fleet file and a token with the workflows permission" });
+        continue;
+      }
       changes.push({ path, status: "removed", before: await state.read(path) });
     }
     return changes.sort((a, b) => a.path.localeCompare(b.path));
@@ -384,21 +396,55 @@ export async function planSync(target: GeneratedTarget, context: SyncContext): P
   return resolveRemote(plan, context, state);
 }
 
-async function resolveRemote(plan: SyncPlan, context: SyncContext, state: RepoState): Promise<SyncPlan> {
+/** How many merge commits on the sync branch are walked through before giving up. */
+const MERGE_WALK_LIMIT = 10;
+
+/**
+ * Whether the sync branch holds only Lockstep's work. Its tip is Lockstep's
+ * commit, or the base itself, or merge commits on top of Lockstep's commit
+ * that bring in nothing but the base branch's own history: that is what
+ * GitHub's "Update branch" button makes. Any other commit is a human's.
+ */
+async function branchOwner(client: GitHubClient, root: string, target: GeneratedTarget, tip: string, baseSha: string | undefined): Promise<{ ours: boolean; message: string }> {
+  let sha = tip;
+  let message = "";
+  for (let step = 0; step <= MERGE_WALK_LIMIT; step += 1) {
+    if (sha === baseSha) return { ours: true, message };
+    const commit = await client.get<CommitRow>(`${root}/git/commits/${sha}`);
+    message = commit.message;
+    const parents = (commit.parents ?? []).map((parent) => parent.sha);
+    if (parents.length < 2) return { ours: commit.message.includes(`${TRAILER}: ${target.id}`), message };
+    for (const merged of parents.slice(1)) {
+      if (!baseSha || !(await onBase(client, root, merged, baseSha))) return { ours: false, message };
+    }
+    sha = parents[0] ?? "";
+  }
+  return { ours: false, message };
+}
+
+/** True when `commit` is part of the base branch's history: the base tip is it or is ahead of it. */
+async function onBase(client: GitHubClient, root: string, commit: string, baseSha: string): Promise<boolean> {
+  if (commit === baseSha) return true;
+  const compared = await client.get<{ status?: string }>(`${root}/compare/${commit}...${baseSha}`);
+  return compared.status === "ahead" || compared.status === "identical";
+}
+
+async function resolveRemote(input: SyncPlan, context: SyncContext, state: RepoState): Promise<SyncPlan> {
+  let plan = input;
   const { client } = context;
   const { target } = plan;
   const root = repoPath(target.repo);
   const head = `${target.repo.owner}:${target.branch}`;
   const open = (await client.list<PullRow>(`${root}/pulls`, { state: "open", head, base: state.base }, 2)).items[0];
   const branch = await client.find<{ object: { sha: string } }>(`${root}/git/ref/heads/${target.branch}`);
+  plan = { ...plan, branchTip: branch?.object.sha ?? null };
   if (branch) {
-    const tip = await client.get<{ message: string }>(`${root}/git/commits/${branch.object.sha}`);
-    const ours = tip.message.includes(`${TRAILER}: ${target.id}`) || branch.object.sha === state.baseSha;
-    if (!ours && !context.forceBranch) {
+    const owner = await branchOwner(client, root, target, branch.object.sha, state.baseSha);
+    if (!owner.ours && !context.forceBranch) {
       return {
         ...plan,
         action: "blocked",
-        reason: `branch ${target.branch} in ${repoName(target.repo)} has a commit Lockstep did not write ("${tip.message.split("\n")[0]?.slice(0, 80)}"). Sync will not overwrite it. Move that commit elsewhere, or rerun with --force-branch.`,
+        reason: `branch ${target.branch} in ${repoName(target.repo)} has a commit Lockstep did not write ("${owner.message.split("\n")[0]?.slice(0, 80)}"). Sync will not overwrite it. Move that commit elsewhere, or rerun with --force-branch.`,
         ...(open ? { pull: { number: open.number, url: open.html_url } } : {}),
       };
     }
@@ -442,6 +488,15 @@ export async function applySync(plan: SyncPlan, context: SyncContext): Promise<S
     await client.mutate("POST", `${root}/pulls`, { title: plan.title, head: plan.branch, base: plan.base, body: plan.body, draft: target.draft }, `open or update the sync pull request on ${name}`);
     return plan;
   }
+  // A commit pushed to the sync branch after the plan was read must not be overwritten.
+  const branchNow = async (): Promise<{ object: { sha: string } } | undefined> => {
+    const now = await client.find<{ object: { sha: string } }>(`${root}/git/ref/heads/${plan.branch}`);
+    if (plan.branchTip !== undefined && (now?.object.sha ?? null) !== plan.branchTip) {
+      throw new Error(`${name}@${plan.branch} moved since the plan was read (was ${plan.branchTip?.slice(0, 7) ?? "absent"}, now ${now?.object.sha.slice(0, 7) ?? "absent"}). Nothing was overwritten. Rerun sync to plan against the new tip.`);
+    }
+    return now;
+  };
+  await branchNow();
   // Re-read the base tip: the plan may be minutes old.
   const baseRef = await client.get<{ object: { sha: string } }>(`${root}/git/ref/heads/${plan.base}`);
   const baseCommit = await client.get<{ tree: { sha: string } }>(`${root}/git/commits/${baseRef.object.sha}`);
@@ -458,7 +513,7 @@ export async function applySync(plan: SyncPlan, context: SyncContext): Promise<S
   }
   const tree = await client.mutate<{ sha: string }>("POST", `${root}/git/trees`, { base_tree: baseCommit.tree.sha, tree: entries }, `write ${plan.changes.length} files as a tree in ${name}`);
   const commit = await client.mutate<{ sha: string }>("POST", `${root}/git/commits`, { message: plan.commitMessage, tree: tree?.sha ?? "(dry run)", parents: [baseRef.object.sha] }, `commit "${plan.title}" in ${name}`);
-  const branch = await client.find<{ object: { sha: string } }>(`${root}/git/ref/heads/${plan.branch}`);
+  const branch = await branchNow();
   if (branch) {
     await client.mutate("PATCH", `${root}/git/refs/heads/${plan.branch}`, { sha: commit?.sha ?? "(dry run)", force: true }, `move ${name}@${plan.branch} to the new commit`);
   } else {
