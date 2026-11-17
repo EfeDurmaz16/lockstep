@@ -445,7 +445,7 @@ export function buildMcpServerPlan(
       properties.fields = {
         type: "array",
         items: { type: "string" },
-        description: "Keep only these keys of each returned row; dot paths reach nested keys. Use it to shrink large results.",
+        description: "Keep only these keys of each returned row, also inside a wrapper object; dot paths reach nested keys. Use it to shrink large results.",
       };
     }
     const idempotencyArg = [...op.headerParams].find((param) => /^idempotency-key$/i.test(param.name))?.name;
@@ -514,6 +514,13 @@ export function buildMcpServerPlan(
             description: "Present only when the result was cut to fit the size budget.",
             properties: { reason: { type: "string" }, hint: { type: "string" }, returned_items: { type: "integer" }, total_items: { type: "integer" }, available_fields: { type: "array", items: { type: "string" } } },
           },
+          ...(fieldsControl ? {
+            notice: {
+              type: "object",
+              description: "Present only when fields named keys the result does not have.",
+              properties: { reason: { type: "string" }, unknown_fields: { type: "array", items: { type: "string" } }, hint: { type: "string" }, available_fields: { type: "array", items: { type: "string" } } },
+            },
+          } : {}),
         },
       },
       access,

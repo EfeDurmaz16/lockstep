@@ -409,13 +409,93 @@ function projectOne(value: unknown, fields: string[]): unknown {
   return out;
 }
 
-/** Keep only the named fields of each row. A page envelope keeps its own keys. */
-export function selectFields(value: unknown, fields: string[], itemsPath?: string): unknown {
-  if (Array.isArray(value)) return value.map((item) => projectOne(item, fields));
-  if (isRecord(value) && itemsPath && !itemsPath.includes(".") && Array.isArray(value[itemsPath])) {
-    return { ...value, [itemsPath]: (value[itemsPath] as unknown[]).map((item) => projectOne(item, fields)) };
+/** A copy of value with the dotted path replaced (or removed, when next is undefined). The input is not changed. */
+function withPath(value: unknown, path: string, next: unknown): unknown {
+  const [head, ...rest] = path.split(".");
+  if (head === undefined || !isRecord(value) || !(head in value)) return value;
+  const copy: Record<string, unknown> = { ...value };
+  if (rest.length) copy[head] = withPath(value[head], rest.join("."), next);
+  else if (next === undefined) delete copy[head];
+  else copy[head] = next;
+  return copy;
+}
+
+/** The records a value holds: itself, or the objects of a list. */
+function recordsOf(value: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(value)) return value.filter(isRecord);
+  return isRecord(value) ? [value] : [];
+}
+
+function keysOf(rows: Array<Record<string, unknown>>): Set<string> {
+  const keys = new Set<string>();
+  for (const row of rows.slice(0, 50)) for (const key of Object.keys(row)) keys.add(key);
+  return keys;
+}
+
+function headOf(field: string): string {
+  return field.split(".")[0] ?? field;
+}
+
+function projectRows(value: unknown, fields: string[]): unknown {
+  return Array.isArray(value) ? value.map((item) => projectOne(item, fields)) : projectOne(value, fields);
+}
+
+/** Field names a caller can ask for: the keys of the rows, and of the rows one level down in an envelope. */
+export function fieldNames(value: unknown): string[] {
+  const rows = recordsOf(value);
+  const names = new Set<string>(keysOf(rows));
+  for (const row of rows.slice(0, 1)) {
+    for (const item of Object.values(row)) for (const key of keysOf(recordsOf(item))) names.add(key);
   }
-  return projectOne(value, fields);
+  return [...names].slice(0, 60);
+}
+
+export interface Projection {
+  value: unknown;
+  /** Requested fields that exist nowhere in the value. */
+  unknown: string[];
+  available: string[];
+}
+
+/**
+ * Keep only the named fields of each row. Rows are found where they are: the value
+ * itself, a list, the list at the pagination items path, or, when the named fields are
+ * not top-level keys, the object or list properties of an envelope such as
+ * {server: {...}} or {items: [...], total}. An envelope keeps its other keys. A field
+ * that exists nowhere is reported; when none exists the value comes back whole, never
+ * as an empty object that looks like an empty resource.
+ */
+export function selectFields(value: unknown, fields: string[], itemsPath?: string): Projection {
+  const available = fieldNames(value);
+  const rows = itemsPath ? readPath(value, itemsPath) : undefined;
+  if (Array.isArray(value) || Array.isArray(rows)) {
+    const list = (Array.isArray(value) ? value : rows) as unknown[];
+    const keys = keysOf(recordsOf(list));
+    if (keys.size === 0) return { value, unknown: [], available };
+    const unknown = fields.filter((field) => !keys.has(headOf(field)));
+    if (unknown.length === fields.length) return { value, unknown, available };
+    const projected = list.map((item) => projectOne(item, fields));
+    return { value: Array.isArray(value) ? projected : withPath(value, itemsPath as string, projected), unknown, available };
+  }
+  if (!isRecord(value)) return { value, unknown: [], available };
+  const top = new Set(Object.keys(value));
+  const atTop = fields.filter((field) => top.has(headOf(field)));
+  const below = fields.filter((field) => !top.has(headOf(field)));
+  if (!below.length) return { value: projectOne(value, fields), unknown: [], available };
+  // An envelope: the rows sit one level down.
+  const inner = new Set<string>();
+  const holders: string[] = [];
+  for (const [key, item] of Object.entries(value)) {
+    const keys = keysOf(recordsOf(item));
+    if (!below.some((field) => keys.has(headOf(field)))) continue;
+    holders.push(key);
+    for (const name of keys) inner.add(name);
+  }
+  const unknown = below.filter((field) => !inner.has(headOf(field)));
+  if (!holders.length && !atTop.length) return { value, unknown: fields, available };
+  const out: Record<string, unknown> = atTop.length ? (projectOne(value, atTop) as Record<string, unknown>) : { ...value };
+  for (const key of holders) out[key] = projectRows(value[key], below);
+  return { value: out, unknown, available };
 }
 
 function cutStrings(value: unknown, max: number): unknown {
@@ -429,6 +509,8 @@ export interface Envelope {
   result?: unknown;
   page?: { next_cursor: string | null; has_more: boolean; hint: string };
   truncated?: { reason: string; hint: string; returned_items?: number; total_items?: number; available_fields?: string[] };
+  /** Present when fields named keys the result does not have. */
+  notice?: { reason: "unknown_fields"; unknown_fields: string[]; hint: string; available_fields: string[] };
 }
 
 /**
@@ -437,12 +519,26 @@ export interface Envelope {
  * untouched unless the caller asked for fields or the size budget forced a cut.
  * Every cut is marked and says how to get the rest.
  */
-export function shapeResult(row: OperationRow, value: unknown, args: Args, config: ServerConfig): Envelope {
-  const fields = row.fieldsControl && Array.isArray(args.fields) ? (args.fields as string[]) : undefined;
+export function shapeResult(row: OperationRow, value: unknown, args: Args, config: ServerConfig, select?: string[]): Envelope {
+  const fields = select ?? (row.fieldsControl && Array.isArray(args.fields) ? (args.fields as string[]) : undefined);
   let result: unknown = value === undefined ? null : value;
   const itemsPath = row.pagination?.itemsPath;
-  if (fields && fields.length) result = selectFields(result, fields, itemsPath);
-  const envelope: Envelope = { result };
+  let notice: Envelope["notice"];
+  if (fields && fields.length) {
+    const projection = selectFields(result, fields, itemsPath);
+    result = projection.value;
+    if (projection.unknown.length) {
+      notice = {
+        reason: "unknown_fields",
+        unknown_fields: projection.unknown,
+        hint: projection.unknown.length === fields.length
+          ? "None of the requested fields exist in this result, so it is returned whole. Use names from available_fields."
+          : "These fields exist nowhere in the result and were skipped: " + projection.unknown.join(", ") + ". Use names from available_fields.",
+        available_fields: projection.available,
+      };
+    }
+  }
+  const envelope: Envelope = { result, ...(notice ? { notice } : {}) };
   if (row.pagination && row.pagination.style === "cursor" && row.pagination.cursorPath) {
     const next = readPath(value, row.pagination.cursorPath);
     const cursor = typeof next === "string" && next ? next : typeof next === "number" ? String(next) : null;
@@ -463,6 +559,7 @@ export function shapeResult(row: OperationRow, value: unknown, args: Args, confi
     let high = rows.length;
     const withRows = (count: number): Envelope => ({
       result: Array.isArray(result) ? rows.slice(0, count) : { ...(result as Record<string, unknown>), [holder as string]: rows.slice(0, count) },
+      ...(notice ? { notice } : {}),
       truncated: {
         reason: "result_too_large",
         returned_items: count,
@@ -487,12 +584,11 @@ export function shapeResult(row: OperationRow, value: unknown, args: Args, confi
   };
   if (JSON.stringify(shortened).length <= budget) return shortened;
   // Nothing fits: say so and name the fields the caller can ask for.
-  const sample = Array.isArray(result) ? result[0] : result;
   return {
     truncated: {
       reason: "result_too_large",
       hint: "The result exceeds the " + config.maxResultTokens + " token budget and was withheld. Call again with fields set to the keys you need.",
-      available_fields: isRecord(sample) ? Object.keys(sample).slice(0, 60) : [],
+      available_fields: fieldNames(result),
     },
   };
 }
@@ -645,7 +741,7 @@ function credentialsFor(config: ServerConfig, ctx: CallContext): { token?: strin
   return out;
 }
 
-export async function runOperation(row: OperationRow, input: unknown, config: ServerConfig, ctx: CallContext = {}): Promise<ToolResult> {
+export async function runOperation(row: OperationRow, input: unknown, config: ServerConfig, ctx: CallContext = {}, select?: string[]): Promise<ToolResult> {
   const blocked = blockedReason(row, config);
   if (blocked) return failure({ error: { operation: row.id, status: 0, type: "blocked", message: blocked }, next_steps: [] });
   const args: Args = input === undefined || input === null ? {} : (input as Args);
@@ -671,7 +767,7 @@ export async function runOperation(row: OperationRow, input: unknown, config: Se
       ...credentialsFor(config, ctx),
     });
     const value = await invoke(client, args, options);
-    const envelope = shapeResult(row, value, args, config);
+    const envelope = shapeResult(row, value, args, config, select);
     config.log({ event: "tool_call", operation: row.id, ok: true, ms: Date.now() - started, truncated: Boolean(envelope.truncated) });
     return ok(envelope as Record<string, unknown>);
   } catch (error) {
@@ -778,7 +874,7 @@ function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHa
     properties: {
       operation: { type: "string", description: "Operation id from " + names.search + ", in resource.verb form." },
       arguments: { type: "object", description: "Arguments for the operation, matching the inputSchema that " + names.describe + " returns." },
-      fields: { type: "array", items: { type: "string" }, description: "Keep only these keys of each returned row. Use it to shrink large " + access + " results." },
+      fields: { type: "array", items: { type: "string" }, description: "Keep only these keys of each returned row, also inside a wrapper such as {\"item\": {...}}. Use it to shrink large " + access + " results. Names the result lacks are reported in notice." },
     },
     required: ["operation"],
     additionalProperties: false,
@@ -789,6 +885,7 @@ function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHa
       result: { description: "The API response, as the SDK returns it." },
       page: { type: "object", description: "Present on paged lists: next_cursor, has_more and how to continue." },
       truncated: { type: "object", description: "Present when the result was cut to fit the budget: what was cut and how to get the rest." },
+      notice: { type: "object", description: "Present when fields named keys the result does not have: which ones, and the names it does have." },
     },
   };
   const call = (access: "read" | "write") => async (args: Args, ctx: CallContext): Promise<ToolResult> => {
@@ -801,8 +898,8 @@ function searchSurface(operations: OperationRow[], config: ServerConfig): ToolHa
       return failure({ error: { operation: row.id, status: 0, type: "wrong_tool", message: row.id + " is a read operation." }, next_steps: ["Call " + names.read + " with the same operation and arguments."] });
     }
     const inner: Args = isRecord(args.arguments) ? { ...args.arguments } : {};
-    if (Array.isArray(args.fields) && inner.fields === undefined && row.fieldsControl) inner.fields = args.fields;
-    return runOperation(row, inner, config, ctx);
+    // The top-level fields is always this server's row selector, even when the API has its own fields parameter.
+    return runOperation(row, inner, config, ctx, Array.isArray(args.fields) ? (args.fields as string[]) : undefined);
   };
   const handlers: ToolHandler[] = [
     {
@@ -957,7 +1054,7 @@ function groupTool(group: GroupRow, members: OperationRow[], config: ServerConfi
         required: ["action"],
         additionalProperties: false,
       },
-      outputSchema: { type: "object", properties: { result: {}, page: { type: "object" }, truncated: { type: "object" } } },
+      outputSchema: { type: "object", properties: { result: {}, page: { type: "object" }, truncated: { type: "object" }, notice: { type: "object" } } },
       annotations: annotationsOf(group.title, access, members.every((row) => row.idempotent)),
     },
     run: async (args, ctx) => {

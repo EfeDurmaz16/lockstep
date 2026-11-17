@@ -57,11 +57,23 @@ paths:
       responses: { "204": { description: gone } }
 `);
 
+interface KitState { config: { log: (line: unknown) => void }; surface: { tools: McpToolInfo[]; mode: string } }
+
 interface KitModule {
-  createState(config: unknown): { config: { log: (line: unknown) => void }; surface: { tools: McpToolInfo[]; mode: string } };
+  createState(config: unknown): KitState;
   resolveConfig(argv: string[], env: Record<string, string | undefined>): Record<string, unknown>;
   serveHttp(state: unknown, options?: { verifyToken?: (token: string) => string | undefined }): Promise<{ url: string; close: () => Promise<void> }>;
+  handleMessage(state: unknown, message: unknown, ctx?: unknown): Promise<{ result?: Record<string, unknown>; error?: { code: number; message: string } } | undefined>;
   trustedText(value: unknown, max?: number): string;
+}
+
+/** One tools/call through the kit's own message handler, in this process. */
+async function callInProcess(kit: Kit, argv: string[], env: Record<string, string>, name: string, args: Record<string, unknown>): Promise<McpToolResult & { structuredContent?: Record<string, unknown> }> {
+  const state = kit.module.createState(kit.module.resolveConfig(argv, env));
+  state.config.log = () => undefined;
+  const reply = await kit.module.handleMessage(state, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+  if (!reply?.result) throw new Error(`tools/call ${name} failed: ${JSON.stringify(reply?.error)}`);
+  return reply.result as unknown as McpToolResult;
 }
 
 interface Kit {
@@ -465,6 +477,69 @@ describe("generated MCP server: result size and paging", () => {
       await client.close();
     }
   });
+});
+
+/** Hetzner Cloud, trimmed from the public spec: a wrapped get, server actions that power off or wipe, a volume detach. */
+const hetzner = parseOpenApi("hetzner", readFileSync(resolve("test/fixtures/hetzner-actions.json"), "utf8"));
+
+/** A list wrapped as {items, total} with no pagination block, and a search that answers the same way. */
+const things = parseOpenApi("things", `
+openapi: 3.0.3
+info: { title: Things, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /things:
+    get:
+      operationId: listThings
+      summary: List things
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  items: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, notes: { type: string } } } }
+`);
+
+describe("generated MCP server: fields on wrapped results", () => {
+  it("projects inside {server: {...}} and {items: [...], total}, and never answers an unknown field with an empty result", async () => {
+    const hetznerKit = await writeKit(hetzner);
+    const thingsKit = await writeKit(things);
+    const upstream = await startUpstream((request, response) => {
+      if (request.url === "/servers/42") return json(response, 200, { server: { id: 42, name: "web", status: "running", created: "2026-01-01T00:00:00Z" } });
+      if (request.url === "/things") return json(response, 200, { items: [{ id: "a", name: "A", notes: "x" }, { id: "b", name: "B", notes: "y" }], total: 2 });
+      return false;
+    });
+    try {
+      const henv = { HETZNER_CLOUD_BASE_URL: upstream.url, HETZNER_CLOUD_API_KEY: "k" };
+      const wrapped = await callInProcess(hetznerKit, ["--mode", "search"], henv, "hetzner_cloud_read", { operation: "servers.get", arguments: { id: 42 }, fields: ["id", "name"] });
+      expect(wrapped.structuredContent?.result).toEqual({ server: { id: 42, name: "web" } });
+      expect(wrapped.structuredContent?.notice).toBeUndefined();
+
+      const tools = await callInProcess(hetznerKit, ["--mode", "tools"], henv, "hetzner_cloud_servers_get", { id: 42, fields: ["name"] });
+      expect(tools.structuredContent?.result).toEqual({ server: { name: "web" } });
+
+      const tenv = { THINGS_BASE_URL: upstream.url };
+      const list = await callInProcess(thingsKit, [], tenv, "things_things_list", { fields: ["id"] });
+      expect(list.structuredContent?.result).toEqual({ items: [{ id: "a" }, { id: "b" }], total: 2 });
+
+      const typo = await callInProcess(hetznerKit, ["--mode", "search"], henv, "hetzner_cloud_read", { operation: "servers.get", arguments: { id: 42 }, fields: ["nope"] });
+      expect(typo.isError).toBeUndefined();
+      expect(typo.structuredContent?.result).toEqual({ server: { id: 42, name: "web", status: "running", created: "2026-01-01T00:00:00Z" } });
+      const notice = typo.structuredContent?.notice as { unknown_fields: string[]; available_fields: string[]; hint: string };
+      expect(notice.unknown_fields).toEqual(["nope"]);
+      expect(notice.available_fields).toEqual(expect.arrayContaining(["server", "id", "name", "status"]));
+
+      const partly = await callInProcess(thingsKit, [], tenv, "things_things_list", { fields: ["id", "colour"] });
+      expect(partly.structuredContent?.result).toEqual({ items: [{ id: "a" }, { id: "b" }], total: 2 });
+      expect((partly.structuredContent?.notice as { unknown_fields: string[] }).unknown_fields).toEqual(["colour"]);
+    } finally {
+      await upstream.close();
+    }
+  }, 120_000);
 });
 
 describe("generated MCP server: errors an agent can act on", () => {
