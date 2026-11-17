@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   checkFailureClass,
   checkFailureDetail,
@@ -241,6 +241,44 @@ describe("corpus gate: summary", () => {
   it("counts first-failure classes and unmeasured specs", () => {
     const summary = summarize([spec("a"), spec("b", { check: { status: "fail", class: "check-refused-omissions" } }), spec("c", { input: { status: "skipped", class: "budget" } })]);
     expect(summary).toMatchObject({ specs: 3, green: 1, unmeasured: 1, failureClasses: { "check: check-refused-omissions": 1, "input: budget": 1 } });
+  });
+});
+
+describe("corpus gate: command line", () => {
+  async function runMain(argv: string[]): Promise<{ code: number; stderr: string }> {
+    const { main } = await import("../src/corpus-gate/main.js");
+    const writes: string[] = [];
+    const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    try {
+      return { code: await main(argv), stderr: writes.join("") };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it("refuses a mistyped flag before doing any work, so a typo never runs the whole corpus", async () => {
+    const result = await runMain(["run", "--smok", "--cli", "/nonexistent/cli.js"]);
+    expect(result).toEqual({ code: 2, stderr: expect.stringContaining("unknown option --smok") });
+  });
+
+  it("refuses several flags glued into one argument, as an unsplit shell variable passes them", async () => {
+    const result = await runMain(["run", "--smoke --jobs 2", "--cli", "/nonexistent/cli.js"]);
+    expect(result).toEqual({ code: 2, stderr: expect.stringContaining("unknown option --smoke --jobs 2") });
+  });
+
+  it("does not read a merge flag value as a shard path", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "corpus-gate-argv-"));
+    const manifestPath = join(dir, "manifest.json");
+    const entry = { id: "a", name: "a", url: "https://example.invalid/a.json", pin: "content", sha256: "a".repeat(64), bytes: 10, band: "small", format: "json", openapi: "3.0.0", category: "test", license: "test" };
+    writeFileSync(manifestPath, JSON.stringify({ format: 1, version: "t", pinnedAt: "t", specs: [entry] }));
+    const shard = table([spec("a")]);
+    shard.corpus.manifestSha256 = loadManifest(manifestPath).sha256;
+    writeFileSync(join(dir, "shard-1.json"), JSON.stringify(shard));
+    const result = await runMain(["merge", join(dir, "shard-1.json"), "--max-unavailable", "3", "--manifest", manifestPath, "--baseline", "none", "--out", join(dir, "merged")]);
+    expect(result).toEqual({ code: 0, stderr: expect.stringContaining("merged.json") });
   });
 });
 

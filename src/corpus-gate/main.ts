@@ -58,7 +58,39 @@ function numberFlagOrZero(argv: string[], name: string, fallback: number): numbe
   return value;
 }
 
-function positionalArgs(argv: string[], valued: string[]): string[] {
+/** The flags each command reads. Anything else is refused before any work starts. */
+const OPTIONS = {
+  run: {
+    valued: ["--only", "--shard", "--cli", "--jobs", "--budget-minutes", "--check-limit", "--timeout-scale", "--heap-mb", "--cache", "--work", "--out", "--baseline", "--subject-commit", "--manifest", "--python", "--max-unavailable"],
+    switches: ["--smoke", "--keep"],
+    positional: 0,
+  },
+  compare: { valued: ["--baseline", "--max-unavailable"], switches: ["--write"], positional: 1 },
+  merge: { valued: ["--out", "--baseline", "--manifest", "--max-unavailable"], switches: [], positional: Infinity },
+  fetch: { valued: ["--only", "--cache", "--manifest"], switches: ["--smoke"], positional: 0 },
+  pin: { valued: ["--candidates", "--manifest", "--version", "--limit", "--cache"], switches: [], positional: 0 },
+} as const;
+
+type Command = keyof typeof OPTIONS;
+
+/**
+ * Refuse unknown options and stray arguments. A typo such as `--smok`, or several flags
+ * glued into one argument by an unsplit shell variable, would otherwise be ignored and
+ * start a full 100-spec run.
+ */
+function checkArgs(command: Command, argv: string[]): void {
+  const { valued, switches, positional } = OPTIONS[command];
+  let seen = 0;
+  for (let index = 0; index < argv.length; index += 1) {
+    const value = argv[index] as string;
+    if ((valued as readonly string[]).includes(value)) index += 1;
+    else if ((switches as readonly string[]).includes(value)) continue;
+    else if (value.startsWith("-")) throw new UsageError(`unknown option ${value} for ${command}`);
+    else if (++seen > positional) throw new UsageError(`unexpected argument ${value} for ${command}`);
+  }
+}
+
+function positionalArgs(argv: string[], valued: readonly string[]): string[] {
   const out: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index] as string;
@@ -210,7 +242,7 @@ async function commandRun(argv: string[]): Promise<number> {
 }
 
 function commandCompare(argv: string[]): number {
-  const [path] = positionalArgs(argv, ["--baseline"]);
+  const [path] = positionalArgs(argv, OPTIONS.compare.valued);
   if (!path) throw new UsageError("compare needs a table path");
   const table = readTable(resolve(path));
   const baseline = resolveBaseline(argv);
@@ -228,7 +260,7 @@ function commandCompare(argv: string[]): number {
  * unmeasured ("missing"), so a lost shard turns the gate red instead of shrinking it.
  */
 function commandMerge(argv: string[]): number {
-  const paths = positionalArgs(argv, ["--out", "--baseline", "--manifest"]);
+  const paths = positionalArgs(argv, OPTIONS.merge.valued);
   const out = flag(argv, "--out");
   if (!paths.length || !out) throw new UsageError("merge needs shard tables and --out");
   const { manifest, sha256 } = loadManifest(resolve(flag(argv, "--manifest") ?? DEFAULT_MANIFEST));
@@ -312,6 +344,7 @@ async function commandPin(argv: string[]): Promise<number> {
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   try {
+    if (command !== undefined && Object.hasOwn(OPTIONS, command)) checkArgs(command as Command, rest);
     if (command === "run") return await commandRun(rest);
     if (command === "compare") return commandCompare(rest);
     if (command === "merge") return commandMerge(rest);
