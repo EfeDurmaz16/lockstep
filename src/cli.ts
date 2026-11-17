@@ -6,6 +6,7 @@ import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
+import { reportGoGate } from "./go/gate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
@@ -170,6 +171,7 @@ const BOOLEAN_FLAGS = new Set([
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--skip-go-gate",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -325,6 +327,7 @@ async function generate(argv: string[]): Promise<void> {
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
   reportKitCompile(out);
+  if (!argv.includes("--skip-go-gate")) reportGoGate(out);
 }
 
 /**

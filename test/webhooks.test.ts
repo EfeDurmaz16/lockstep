@@ -404,7 +404,9 @@ describe("generated webhook verifier", () => {
     const files = generateSurfaces(ir, { specText: spec }).files;
     expect(files["webhooks.ts"]).toBeTruthy();
     expect(files["webhooks.py"]).toBeTruthy();
-    expect(files["sdk.go"]).not.toMatch(/hmac/i);
+    const go = Object.entries(files).filter(([name]) => name.startsWith("go/")).map(([, text]) => text).join("\n");
+    expect(go).toContain("package ");
+    expect(go).not.toMatch(/hmac/i);
     expect(JSON.parse(files["package.json"] ?? "{}").exports["./webhooks"]).toEqual({
       types: "./dist/webhooks.d.mts",
       import: "./dist/webhooks.mjs",

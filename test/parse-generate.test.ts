@@ -102,7 +102,7 @@ describe("generate", () => {
     expect(files["sdk.ts"]).toContain("endsWith(\"/\")");
     expect(files["sdk.ts"]).not.toContain("replace(//$");
     expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
-    expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
+    expect(files["go/client.go"]).toMatch(/var userAgent = "Widget\/Go \d/);
     expect(files["sdk.py"]).toContain("def _path_seg");
     expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()\")");
     expect(files["sdk.py"]).toContain("def getUser");
@@ -110,7 +110,7 @@ describe("generate", () => {
     expect(files["sdk.py"]).not.toContain("def list_all_users");
     expect(files["sdk.py"]).toContain("class ApiError");
     expect(files["sdk.py"]).toContain("last_request");
-    expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
+    expect(files["go/client.go"]).toContain("type Client struct");
     expect(files["cli.ts"]).toContain("users");
     expect(files["cli.ts"]).toContain("--help");
     expect(files["cli.ts"]).toContain("Resources");

@@ -2,7 +2,9 @@ import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Sche
 import { kitValidationTables, pyValidationSource, qualifiesForValidation, tsValidationSource } from "./kit-validate.js";
 import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationsOf } from "./ir.js";
 import { FORM_MARSHAL_TS } from "./formbody.js";
-import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
+import { jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
+import { generateGoKit } from "./go/emit.js";
+import { goPackageName } from "./go/names.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
@@ -69,9 +71,6 @@ const PY_OPERATION_CONTROL_NAMES = new Set([
 const PYDANTIC_MODEL_RESERVED = new Set([
   "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
 ]);
-// The Go client's struct fields and transport method; an operation named after one
-// (an OAuth "Token" endpoint) must not shadow them.
-const GO_CLIENT_MEMBERS = new Set(["BaseURL", "Token", "HTTP", "request"]);
 
 /** Deterministic suffix so a resource accessor never collides with a built-in client member. */
 function reserveClientMember(name: string, reserved: Set<string>): string {
@@ -138,26 +137,6 @@ function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
     }
   }
   return { headers: [...headers].sort(), query: [...query].sort() };
-}
-
-function goApplyAuth(api: ApiIR): string {
-  const auth = authOf(api);
-  if (auth.kind === "none") {
-    return `\tif c.Token != "" {\n\t\treq.Header.Set("Authorization", "Bearer "+c.Token)\n\t}`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    return `\tif c.Token != "" {\n\t\tq := req.URL.Query()\n\t\tq.Set(${JSON.stringify(auth.name)}, c.Token)\n\t\treq.URL.RawQuery = q.Encode()\n\t}`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    return `\tif c.Token != "" {\n\t\treq.AddCookie(&http.Cookie{Name: ${JSON.stringify(auth.name)}, Value: c.Token})\n\t}`;
-  }
-  if (auth.kind === "apiKey" && auth.name) {
-    return `\tif c.Token != "" {\n\t\treq.Header.Set(${JSON.stringify(auth.name)}, c.Token)\n\t}`;
-  }
-  if (auth.kind === "basic") {
-    return `\tif c.Token != "" {\n\t\traw := c.Token\n\t\tif !strings.Contains(raw, ":") {\n\t\t\traw = raw + ":"\n\t\t}\n\t\treq.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(raw)))\n\t}`;
-  }
-  return `\tif c.Token != "" {\n\t\treq.Header.Set("Authorization", "Bearer "+c.Token)\n\t}`;
 }
 
 export interface GenerateStyle {
@@ -6359,162 +6338,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
 `;
 }
 
-function generateGoSdk(api: ApiIR): string {
-  const className = clientClassName(api);
-  // Two operationIds can sanitize to one Go identifier (delete-webhook and
-  // delete_webhook); Go rejects the duplicate method, so ids are deduped here.
-  const usedGoIds = new Set(GO_CLIENT_MEMBERS);
-  const methods = api.resources.flatMap((resource) =>
-    resource.operations.map((op) => {
-      const id = uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds);
-      const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
-      const extra: string[] = [];
-      if (op.body) extra.push("body any");
-      const args = [params, ...extra].filter(Boolean).join(", ");
-      let path = op.path;
-      for (const param of op.pathParams) {
-        path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
-      }
-      const bodyArg = op.body ? "body" : "nil";
-      return `func (c *${className}) ${id}(${args}) (any, error) {
-	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")})
-}`;
-    }),
-  );
-
-  const auth = authOf(api);
-  const needsB64 = auth.kind === "basic";
-  return `package lockstep
-
-import (
-	"bytes"${needsB64 ? `\n	"encoding/base64"` : ""}
-	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
-	"net/url"
-	"sort"
-	"strings"
-)
-
-type ${className} struct {
-	BaseURL string
-	Token   string
-	HTTP    *http.Client
-}
-
-// formPairs flattens a form/multipart body to wire pairs (style=form, explode=true), keys sorted for a deterministic wire.
-func formPairs(body any) [][2]string {
-	out := [][2]string{}
-	var walk func(prefix string, value any)
-	walk = func(prefix string, value any) {
-		if value == nil {
-			return
-		}
-		switch v := value.(type) {
-		case []any:
-			for _, item := range v {
-				walk(prefix, item)
-			}
-		case map[string]any:
-			keys := make([]string, 0, len(v))
-			for k := range v {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				key := k
-				if prefix != "" {
-					key = prefix + "[" + k + "]"
-				}
-				walk(key, v[k])
-			}
-		default:
-			out = append(out, [2]string{prefix, fmt.Sprint(v)})
-		}
-	}
-	if m, ok := body.(map[string]any); ok {
-		keys := make([]string, 0, len(m))
-		for k := range m {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			walk(k, m[k])
-		}
-	}
-	return out
-}
-
-func (c *${className}) request(method, path string, body any, enc string) (any, error) {
-	client := c.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
-	var reader io.Reader
-	contentType := ""
-	if body != nil {
-		switch enc {
-		case "form":
-			vals := url.Values{}
-			for _, p := range formPairs(body) {
-				vals.Add(p[0], p[1])
-			}
-			reader = strings.NewReader(vals.Encode())
-			contentType = "application/x-www-form-urlencoded"
-		case "multipart":
-			// text parts only; a binary file (format: binary) is stringified, not streamed.
-			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
-			var mb strings.Builder
-			for _, p := range formPairs(body) {
-				mb.WriteString("--" + boundary + "\\r\\n")
-				mb.WriteString("Content-Disposition: form-data; name=\\"" + p[0] + "\\"\\r\\n\\r\\n")
-				mb.WriteString(p[1] + "\\r\\n")
-			}
-			mb.WriteString("--" + boundary + "--\\r\\n")
-			reader = strings.NewReader(mb.String())
-			contentType = "multipart/form-data; boundary=" + boundary
-		default:
-			raw, err := json.Marshal(body)
-			if err != nil {
-				return nil, err
-			}
-			reader = bytes.NewReader(raw)
-			contentType = "application/json"
-		}
-	}
-	req, err := http.NewRequest(method, strings.TrimRight(c.BaseURL, "/")+path, reader)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "lockstep-generated/0.1")
-${goApplyAuth(api)}
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode >= 300 {
-		return nil, fmt.Errorf("%s %s failed: %d", method, path, res.StatusCode)
-	}
-	if res.StatusCode == 204 || res.StatusCode == 205 {
-		return map[string]any{}, nil
-	}
-	var out any
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-${methods.join("\n\n")}
-`;
-}
-
 function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): string[] {
   if (!op.body) return [];
   const object = asObject(op.body, schemas);
@@ -7754,14 +7577,13 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
       );
     }
     lines.push(
-      "### Go (unrunnable)",
+      "### Go",
       "",
-      "Generated Go is outside the conformance guarantee.",
+      "The Go module is in `go/`; `go/README.md` has the quickstart. `lockstep generate` gates it with gofmt, go vet, go build and go test (its Example functions run there), and `lockstep check` replays the scenarios through it. This fence is not run by the README check.",
       "",
       "```go",
-      "// unrunnable",
-      `package main`,
-      `// ${className} is generated in sdk.go. This example is not executed.`,
+      "// unrunnable: compiled and run as Example functions in go/example_test.go",
+      `client := ${goPackageName(clientClassName(api).replace(/Client$/, "") || api.name)}.NewClient()`,
       "```",
       "",
       "<!-- lockstep:examples:end -->",
@@ -7846,7 +7668,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     "",
     "## Limits",
     "",
-    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is gated by gofmt, go vet, go build and go test at generation and is replayed by `lockstep check` when a Go toolchain is installed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
     "",
   );
   const webhooks = api.webhooks;
@@ -7886,7 +7708,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
         "    return Response(status_code=400)",
         "```",
         "",
-        "Go is generated only and gets no verifier. A signature check we do not execute is not proof.",
+        "The Go module gets no webhook verifier yet. The decision that refused one predates Go execution; see DECISIONS.md.",
         "",
       );
     } else {
@@ -8625,7 +8447,13 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.ts": sdkTs,
     "sdk.py": sdkPy,
     "tsconfig.json": generateTsConfig(),
-    "sdk.go": generateGoSdk(api),
+    ...generateGoKit(api, {
+      surface: surfacePlan.operations,
+      version,
+      product: clientClassName(api).replace(/Client$/, "") || api.name,
+      repository: options?.publish?.repository,
+      isPageable: (op) => isPageable(op, api.schemas),
+    }).files,
     "cli.ts": cliTs,
     "mcp.ts": mcpTs,
     ...(api.webhooks?.events.length

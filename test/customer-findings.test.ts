@@ -82,8 +82,10 @@ describe("scale-sweep findings stay fixed", () => {
   });
 
   it("dedupes Go method identifiers", () => {
-    const go = generateSurfaces(parseOpenApi("g", TWIN_GO_IDS), { sanitizeIds: true }).files["sdk.go"] ?? "";
-    const methods = [...go.matchAll(/func \(c \*\w+\) (\w+)\(/g)].map((m) => m[1]);
+    const files = generateSurfaces(parseOpenApi("g", TWIN_GO_IDS), { sanitizeIds: true }).files;
+    const go = Object.entries(files).filter(([name]) => name.startsWith("go/") && name.endsWith(".go")).map(([, text]) => text).join("\n");
+    const methods = [...go.matchAll(/func \(s \*(\w+)\) (\w+)\(/g)].map((m) => `${m[1]}.${m[2]}`);
+    expect(methods.length).toBe(2);
     expect(new Set(methods).size).toBe(methods.length);
   });
 });
