@@ -158,7 +158,8 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     const op = ops[index];
     if (!op || op.graphql) continue;
     const service = services.get(row.semantic.ts.resource)!;
-    let method = goExported(row.semantic.ts.method, "Call");
+    const candidates = goMethodNames(row.semantic.ts.method, op, service.field, returnsRows(op, models, options.isPageable(op)));
+    let method = candidates.find((name) => !service.methods.has(name)) ?? candidates[candidates.length - 1]!;
     while (service.methods.has(method)) method = `${method}Op`;
     service.methods.add(method);
     const built = buildOperation(op, index, service, method, models, names, requirementsFor(op), options.isPageable(op));
@@ -226,6 +227,34 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     if (name.endsWith(".go")) files[name] = goFormat(files[name]!);
   }
   return { files, plan };
+}
+
+/**
+ * Go method names for a surface row, best first; the last is the name
+ * TypeScript uses, the fallback when a shorter one is taken.
+ *
+ * - TypeScript falls back to the namespaced operationId when it cannot name an
+ *   operation (GitHub's actions/list-x becomes actions_listX). The service
+ *   already groups the call, so Go drops the namespace and a prefix that
+ *   repeats the service: Orgs.ListX, not Orgs.ActionsListX or Orgs.OrgsListX.
+ * - List promises rows. A read that answers one object, raw JSON or a file is
+ *   a Get, and a server-sent event stream is a Stream.
+ */
+export function goMethodNames(tsMethod: string, op: Pick<Operation, "id" | "stream">, serviceField: string, rows: boolean): string[] {
+  const full = goExported(tsMethod, "Call");
+  const namespaced = /^[A-Za-z][A-Za-z0-9]*_([a-z][A-Za-z0-9_]*)$/.exec(tsMethod);
+  let method = namespaced && op.id.includes("/") ? goExported(namespaced[1]!, "Call") : full;
+  if (method.length > serviceField.length && method.startsWith(serviceField) && /[A-Z]/.test(method.charAt(serviceField.length))) {
+    method = method.slice(serviceField.length);
+  }
+  if (!rows && /^List(?=[A-Z0-9]|$)/.test(method)) method = `${op.stream ? "Stream" : "Get"}${method.slice(4)}`;
+  return method === full ? [full] : [method, full];
+}
+
+/** True when the operation answers rows: a JSON list, or a page the pager walks. */
+function returnsRows(op: Operation, models: GoModels, pageable: boolean): boolean {
+  if (op.stream || (op.successMediaType && !/json/i.test(op.successMediaType))) return false;
+  return pageable || models.resolve(op.success).kind === "array";
 }
 
 function compiledAuthSchemes(api: ApiIR): Record<string, GoAuthSchemeSpec> {

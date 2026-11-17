@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
 import { generateSurfaces, surfacePlanFromFiles } from "../src/generate.js";
-import { goModulePath } from "../src/go/emit.js";
+import { goMethodNames, goModulePath } from "../src/go/emit.js";
 import { goFormat } from "../src/go/format.js";
 import { runGoGate } from "../src/go/gate.js";
 import { goPlanFor, runGo } from "../src/go/harness.js";
@@ -286,6 +286,20 @@ describe("Go names", () => {
     // From v2 on the major version is part of the path, or go get refuses the tag.
     expect(goModulePath("harbor", "https://github.com/acme/harbor-sdk", "2.3.0")).toBe("github.com/acme/harbor-sdk/go/v2");
     expect(goModulePath("harbor", undefined, "1.9.0")).toBe("example.com/harbor");
+  });
+
+  it("drops the operationId namespace and the service from a fallback name, and keeps List for rows (review: 64-character stutter)", () => {
+    // GitHub: TypeScript's fallback is the namespaced operationId.
+    expect(goMethodNames("actions_listSelectedRepositoriesSelfHostedRunnersOrganization", { id: "actions/list-selected-repositories-self-hosted-runners-organization" }, "Orgs", true))
+      .toEqual(["ListSelectedRepositoriesSelfHostedRunnersOrganization", "ActionsListSelectedRepositoriesSelfHostedRunnersOrganization"]);
+    expect(goMethodNames("orgs_customPropertiesForReposCreateOrUpdateOrganizationDefinition", { id: "orgs/custom-properties-for-repos-create-or-update-organization-definition" }, "Orgs", false)[0])
+      .toBe("CustomPropertiesForReposCreateOrUpdateOrganizationDefinition");
+    // List promises rows: a file is a Get, an event stream a Stream.
+    expect(goMethodNames("list", { id: "meta/get-zen" }, "Zen", false)).toEqual(["Get", "List"]);
+    expect(goMethodNames("list", { id: "streamEvents", stream: true }, "Events", false)).toEqual(["Stream", "List"]);
+    expect(goMethodNames("listLogs", { id: "actions/download-job-logs-for-workflow-run" }, "Repos", false)).toEqual(["GetLogs", "ListLogs"]);
+    expect(goMethodNames("list", { id: "listOrders" }, "Orders", true)).toEqual(["List"]);
+    expect(goMethodNames("addItem", { id: "addOrderItem" }, "Orders", false)).toEqual(["AddItem"]);
   });
 
   it("formats idempotently", () => {
