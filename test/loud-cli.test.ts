@@ -12,6 +12,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
+import { specUrlCommands } from "../src/spec-source.js";
 
 const CLI = process.env.LOCKSTEP_TEST_CLI ?? resolve("dist/src/cli.js");
 const FORMATS = resolve("test/fixtures/formats");
@@ -38,6 +39,31 @@ function lockstep(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): Pro
     }, 120_000);
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", fail);
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
+/** Run until stdout shows `marker`, then stop it. For serve, which runs until Ctrl-C. */
+function lockstepUntil(cwd: string, args: string[], marker: string): Promise<Run> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [CLI, ...args], { cwd, env: { ...process.env, INIT_CWD: cwd, LOCKSTEP_TOKEN: "" } });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error(`lockstep ${args.join(" ")} never printed ${marker}\n${stdout}\n${stderr}`));
+    }, 60_000);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      if (stdout.includes(marker)) child.kill("SIGTERM");
     });
     child.stderr.on("data", (chunk) => {
       stderr += chunk;
@@ -358,6 +384,78 @@ describe("spec URLs work wherever a spec does", () => {
     expect(run.stderr).not.toContain("Implicit keys");
     expect(existsSync(join(dir, "lockstep-out"))).toBe(false);
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+/** The commands docs/cli.md says take a spec URL. The test below fails when they drift. */
+const DOCS_URL_COMMANDS = (() => {
+  const docs = readFileSync(resolve("docs/cli.md"), "utf8");
+  const line = /Every command that reads a spec takes a path or an `http\(s\)` URL: (.+?)\. `api\.spec`/.exec(docs)?.[1] ?? "";
+  return [...line.matchAll(/`([a-z-]+)[^`]*`/g)].map((match) => match[1]!);
+})();
+
+interface UrlCase {
+  /** Commands to run first in the same folder, then the case itself. */
+  before?: (url: string) => string[][];
+  args: (url: string) => string[];
+  exit: number;
+  stdout?: string;
+  stderr?: string;
+  /** Serve runs until stopped: stop it once this line shows. */
+  until?: string;
+}
+
+const URL_CASES: Record<string, UrlCase> = {
+  inspect: { args: (url) => ["inspect", url], exit: 0, stdout: "Resend" },
+  analyze: { args: (url) => ["analyze", url], exit: 0, stdout: '"name": "Resend"' },
+  generate: { args: (url) => ["generate", url, "--out", "kit"], exit: 0, stdout: "wrote " },
+  polish: { args: (url) => ["polish", url, "--out", "kit"], exit: 0, stdout: "polish accepted" },
+  upgrade: { before: (url) => [["generate", url, "--out", "kit"]], args: (url) => ["upgrade", url, "--out", "kit"], exit: 0, stdout: "upgrade:" },
+  check: { args: (url) => ["check", url], exit: 0, stdout: "Result: PASS" },
+  propose: { args: (url) => ["propose", url], exit: 0, stdout: "proposed 4 scenarios" },
+  serve: { args: (url) => ["serve", url, "--port", "0"], exit: -1, stdout: "Resend reference server", until: "Ctrl-C" },
+  trust: { args: (url) => ["trust", url, "--base-url", notFound.url, "--registry", "none.json"], exit: 2, stderr: "no GET returned a 2xx response" },
+  diff: { args: (url) => ["diff", url, url], exit: 0, stdout: "Predicted API change impact" },
+  regenerate: { args: (url) => ["regenerate", url, url], exit: 0, stdout: "Resend 1.5.1" },
+  run: { args: (url) => ["run", url], exit: 0, stdout: "wrote " },
+  ingest: { args: (url) => ["ingest", url, "--out", "ir.json"], exit: 0, stdout: "Resend: 4 operations" },
+  adapt: {
+    args: (url) => ["adapt", "resend", "--spec", url, "--exports", "exports.json", "--language", "ts", "--pkg-version", "1.0.0", "--registry", "registry.json"],
+    exit: 0,
+    stdout: "adapt resend:",
+  },
+};
+
+describe("every command docs/cli.md lists reads a spec URL", () => {
+  it("the docs list, the test table, and the prefetch table agree", () => {
+    expect(DOCS_URL_COMMANDS.length).toBeGreaterThan(10);
+    expect([...DOCS_URL_COMMANDS].sort()).toEqual(Object.keys(URL_CASES).sort());
+    const prefetched = new Set([...specUrlCommands(), "run"]);
+    expect(DOCS_URL_COMMANDS.filter((command) => !prefetched.has(command))).toEqual([]);
+  });
+
+  it.each(DOCS_URL_COMMANDS)("%s reads a spec URL", async (command) => {
+    // review of #89: analyze and ingest resolved the URL as a path (ENOENT, "not found").
+    const spec = URL_CASES[command];
+    expect(spec, `no URL case for ${command}`).toBeDefined();
+    const dir = project(`url-${command}`);
+    writeFileSync(join(dir, "exports.json"), JSON.stringify({ Resend: { emails: { send: "fn", get: "fn" } } }));
+    const url = `${filesUrl}/openapi.yaml`;
+    try {
+      for (const args of spec!.before?.(url) ?? []) expect((await lockstep(dir, args)).status).toBe(0);
+      const run = spec!.until ? await lockstepUntil(dir, spec!.args(url), spec!.until) : await lockstep(dir, spec!.args(url));
+      for (const text of [run.stdout, run.stderr]) {
+        expect(text).not.toContain("not found");
+        expect(text).not.toContain("ENOENT");
+        expect(text).not.toContain("was not fetched");
+        expect(text).not.toContain("http:/127");
+      }
+      if (spec!.exit >= 0) expect(run.status, run.stderr).toBe(spec!.exit);
+      if (spec!.stdout) expect(run.stdout).toContain(spec!.stdout);
+      if (spec!.stderr) expect(run.stderr).toContain(spec!.stderr);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

@@ -350,10 +350,10 @@ function writeJson(path: string, value: unknown): void {
 }
 
 async function ingest(argv: string[]): Promise<void> {
-  const file = argv[0];
+  const file = positionals(argv)[0];
   const out = arg("--out", argv) ?? "ir.json";
   if (!file) usage();
-  const ir = loadOpenApi(resolve(file));
+  const ir = loadOpenApi(specRef(file));
   writeJson(resolve(out), ir);
   process.stdout.write(
     `${ir.name}: ${ir.source.operationCount} operations, ${ir.resources.length} resources → ${out}\n`,
@@ -554,7 +554,7 @@ async function check(argv: string[]): Promise<void> {
 }
 
 function stats(file: string, overlay?: SpecOverlay): void {
-  const text = readFileSync(resolve(file), "utf8");
+  const text = sources.read(file);
   const ir = file.endsWith(".json") && text.includes("\"resources\"")
     ? JSON.parse(text) as ApiIR
     : isGraphqlSource(file)

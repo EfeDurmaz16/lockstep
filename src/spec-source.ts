@@ -126,6 +126,11 @@ const SPEC_FLAGS: Record<string, string[]> = {
   adapt: ["--spec"],
 };
 
+/** Commands that prefetch a spec URL argument. `run` fetches its own. */
+export function specUrlCommands(): string[] {
+  return [...Object.keys(SPEC_POSITIONALS), ...Object.keys(SPEC_FLAGS)];
+}
+
 /**
  * True when the command will read api.spec from lockstep.yaml because no spec was
  * passed. diff and regenerate fall back to evolve.before/after, which stay paths.
