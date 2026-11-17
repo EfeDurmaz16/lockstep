@@ -277,6 +277,11 @@ describe("exit codes", () => {
         ["customers", "get", "a", "b"],
         ["customers", "create", "--name", "Ada"],
         ["customers", "create", "--data", "{not json"],
+        // --data gets the field flags' typed checks: an object body, declared scalar types, enums.
+        ["customers", "create", "--data", "[1]"],
+        ["customers", "create", "--data", '{"email":5,"name":"n"}'],
+        ["orders", "create", "--data", '{"customer_id":"c","status":"piad"}'],
+        ["orders", "add-item", "order_1", "--data", '{"sku":"s","quantity":"2"}'],
       ]) {
         const result = await run(harbor, [...args, "--json"], vars);
         expect(result.status, `${args.join(" ")}: ${result.stderr}`).toBe(2);

@@ -614,6 +614,32 @@ function readData(raw: string, problems: string[]): unknown {
   }
 }
 
+/** The JSON type check a field flag gets from coerceValue, for a value that arrived inside --data. */
+function checkJsonValue(option: CliOption, value: unknown, label: string, problems: string[]): void {
+  if (value === null) {
+    if (!option.nullable) problems.push(label + " must not be null");
+    return;
+  }
+  if (option.array) {
+    if (!Array.isArray(value)) problems.push(label + " must be an array, got " + JSON.stringify(value));
+    else value.forEach((item, index) => checkJsonValue({ ...option, array: false, nullable: false }, item, label + "[" + index + "]", problems));
+    return;
+  }
+  const kind = option.type;
+  const fits = kind === "string" ? typeof value === "string"
+    : kind === "integer" ? Number.isInteger(value)
+      : kind === "number" ? typeof value === "number" && Number.isFinite(value)
+        : kind === "boolean" ? typeof value === "boolean"
+          : true;
+  if (!fits) {
+    problems.push(label + " must be " + (kind === "integer" ? "an integer" : "a " + kind) + ", got " + JSON.stringify(value));
+    return;
+  }
+  if (kind === "string" && option.enum && !option.enum.includes(value as string)) {
+    problems.push(label + " must be one of " + option.enum.join(", ") + "; got " + JSON.stringify(value) + suggestion(value as string, option.enum));
+  }
+}
+
 function setPath(target: Record<string, unknown>, path: string[], value: unknown): void {
   let cursor = target;
   for (let i = 0; i < path.length - 1; i += 1) {
@@ -670,6 +696,19 @@ function buildInput(command: CliCommand, parsed: ParsedArgs, problems: string[])
     }
     const rawData = flagText(parsed, "data") ?? flagText(parsed, "body");
     let body: unknown = rawData === undefined ? undefined : readData(rawData, problems);
+    // --data gets the same typed checks as the field flags: a body with declared fields is an object,
+    // and each declared scalar field in it has its declared type. A field flag overrides its key.
+    if (body !== undefined && command.body.fields) {
+      if (!isRecord(body)) problems.push("--data must be a JSON object for this command, got " + (Array.isArray(body) ? "an array" : JSON.stringify(body)));
+      else {
+        const overridden = new Set(bodyFields.map(([option]) => (option.bodyPath ?? [option.wire])[0]));
+        for (const option of command.options) {
+          const path = option.bodyPath ?? [option.wire];
+          if (option.in !== "body" || path.length !== 1 || option.type === "json" || overridden.has(path[0]) || !(path[0]! in body)) continue;
+          checkJsonValue(option, body[path[0]!], "--data field " + path[0], problems);
+        }
+      }
+    }
     if (bodyFields.length) {
       if (body === undefined) body = {};
       if (!isRecord(body)) problems.push("--data must be a JSON object when field flags are also given");
