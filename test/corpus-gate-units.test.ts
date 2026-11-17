@@ -243,3 +243,37 @@ describe("corpus gate: summary", () => {
     expect(summary).toMatchObject({ specs: 3, green: 1, unmeasured: 1, failureClasses: { "check: check-refused-omissions": 1, "input: budget": 1 } });
   });
 });
+
+describe("corpus gate: merging shards", () => {
+  it("records a spec no shard reported as unmeasured, so a lost shard turns the merged table red", async () => {
+    const { main } = await import("../src/corpus-gate/main.js");
+    const dir = mkdtempSync(join(tmpdir(), "corpus-gate-merge-"));
+    const entry = (id: string) => ({
+      id,
+      name: id,
+      url: `https://example.invalid/${id}.json`,
+      pin: "content",
+      sha256: "a".repeat(64),
+      bytes: 10,
+      band: "small",
+      format: "json",
+      openapi: "3.0.0",
+      category: "test",
+      license: "test",
+    });
+    const manifestPath = join(dir, "manifest.json");
+    writeFileSync(manifestPath, JSON.stringify({ format: 1, version: "t", pinnedAt: "t", specs: [entry("a"), entry("b")] }));
+    const { sha256 } = loadManifest(manifestPath);
+    const shard = table([spec("a")]);
+    shard.corpus.manifestSha256 = sha256;
+    shard.selection = { mode: "shard", ids: ["a"], shard: { index: 0, total: 2 } };
+    writeFileSync(join(dir, "shard-1.json"), JSON.stringify(shard));
+    writeFileSync(join(dir, "baseline.json"), JSON.stringify(table([spec("a"), spec("b")])));
+    const code = await main(["merge", join(dir, "shard-1.json"), "--manifest", manifestPath, "--baseline", join(dir, "baseline.json"), "--out", join(dir, "merged")]);
+    const merged = JSON.parse(readFileSync(join(dir, "merged.json"), "utf8")) as GateTable;
+    expect(code).toBe(1);
+    expect(merged.selection.mode).toBe("full");
+    expect(merged.results.map((result) => result.failure?.class ?? "pass")).toEqual(["pass", "missing"]);
+    expect(merged.gate?.regressions).toEqual([expect.objectContaining({ id: "b", kind: "unmeasured" })]);
+  });
+});
