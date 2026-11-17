@@ -447,19 +447,40 @@ paths:
     expect(resource).toMatch(/def downloadFile\([^)]*\) -> bytes:/);
     const dir = kitDir(files);
     const payload = Buffer.from([0, 255, 1, 128, 10]);
-    const server = await listen((_req, res) => {
-      res.writeHead(200, { "content-type": "application/octet-stream" });
-      res.end(payload);
+    // The declared media type decides the decode, not the label a server or proxy puts on the body.
+    const cases: Record<string, { type?: string; body: Buffer }> = {
+      octet: { type: "application/octet-stream", body: payload },
+      empty: { type: "application/octet-stream", body: Buffer.alloc(0) },
+      text: { type: "text/plain", body: payload },
+      csv: { type: "text/csv", body: Buffer.from("a,b\n1,2\n") },
+      json: { type: "application/json", body: Buffer.from('{"a": 1}') },
+      jsonl: { type: "application/jsonl", body: payload },
+      unlabeled: { body: payload },
+    };
+    const server = await listen((req, res) => {
+      const chosen = cases[(req.url ?? "").split("/")[2] ?? ""] ?? cases.octet!;
+      res.writeHead(200, chosen.type ? { "content-type": chosen.type } : {});
+      res.end(chosen.body);
     });
     try {
       const result = await python(dir, `
-import files
+import asyncio, files
+names = ${JSON.stringify(Object.keys(cases))}
 client = files.FilesClient(${JSON.stringify(server.url)})
-data = client.raw.downloadFile("f1")
-print(json.dumps({"type": type(data).__name__, "bytes": list(data)}))
+aclient = files.AsyncFilesClient(${JSON.stringify(server.url)})
+def row(data):
+    return {"type": type(data).__name__, "bytes": list(data) if isinstance(data, bytes) else repr(data)}
+async def run_async():
+    return {name: row(await aclient.files.list_content(name)) for name in names}
+print(json.dumps({
+    "raw": row(client.raw.downloadFile("octet")),
+    "sync": {name: row(client.files.list_content(name)) for name in names},
+    "async": asyncio.run(run_async()),
+}))
 `);
       expect(result.stderr).not.toMatch(/Traceback/);
-      expect(JSON.parse(result.stdout)).toEqual({ type: "bytes", bytes: [...payload] });
+      const expected = Object.fromEntries(Object.entries(cases).map(([name, row]) => [name, { type: "bytes", bytes: [...row.body] }]));
+      expect(JSON.parse(result.stdout)).toEqual({ raw: { type: "bytes", bytes: [...payload] }, sync: expected, async: expected });
     } finally {
       await server.close();
     }

@@ -1148,7 +1148,7 @@ ${asyncMode ? `            except asyncio.CancelledError as cause:
                 raise ResponseDecodeError(status, response.headers, request_id, ValueError("expected text/event-stream"))
             return response
         raise last if last else ApiError(0)` : "";
-  const request = (asyncMode: boolean) => `    ${asyncMode ? "async def _arequest" : "def _request"}(self, ${requestArgs}, accept: str = "application/json", auth_requirements: ${opt("list[dict[str, Any]]")} = None) -> Any:
+  const request = (asyncMode: boolean) => `    ${asyncMode ? "async def _arequest" : "def _request"}(self, ${requestArgs}, accept: str = "application/json", binary: bool = False, auth_requirements: ${opt("list[dict[str, Any]]")} = None) -> Any:
         url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, accept, last_event_id, form, multipart, graphql_query)
         unsafe, retries = self._retry_budget(method, retry, max_retries, headers)
         if self._closed:
@@ -1167,7 +1167,7 @@ ${asyncMode ? `            except asyncio.CancelledError as cause:
 ` : ""}${transportFailure(asyncMode, "            ")}
             request_id = response.headers.get(_REQUEST_ID_HEADER)
             self._record_response(response, request_id)
-            parsed = self._decode(response, accept, request_id)
+            parsed = self._decode(response, accept, request_id, binary)
             if graphql_field is not None and _is_dict(parsed) and parsed.get("errors"):
                 _graphql_unwrap(parsed, graphql_field, self.last_response)
             if response.status_code >= 400:
@@ -1338,9 +1338,15 @@ class _BaseClient:
         hinted = _retry_after_ms(response.headers)
         return hinted / 1000.0 if hinted is not None else None
 
-    def _decode(self, response: httpx.Response, accept: str, request_id: ${opt("str")}) -> object:
-        """Decode a buffered body: JSON, event stream, text, or bytes for binary media types."""
+    def _decode(self, response: httpx.Response, accept: str, request_id: ${opt("str")}, binary: bool = False) -> object:
+        """Decode a buffered body: JSON, event stream, text, or bytes for binary media types.
+
+        \`binary\` is set by an operation that declares a binary success body. Its bytes come
+        back as sent, whatever content type the server labels them with, and empty as b"".
+        """
         raw = response.content
+        if binary and response.status_code < 400:
+            return raw
         ctype = (response.headers.get("content-type") or "").lower()
         if response.status_code < 400 and accept == "text/event-stream" and "text/event-stream" not in ctype:
             raise ResponseDecodeError(response.status_code, response.headers, request_id, ValueError("expected text/event-stream"))

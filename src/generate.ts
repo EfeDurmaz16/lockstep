@@ -4127,7 +4127,9 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         ? `        if body is None:  # pyright: ignore[reportUnnecessaryComparison]\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
         : "";
     pyErrorType(op, opAlias);
-    const media = op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : "";
+    const media = (op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : "")
+      // The declared media type decides `-> bytes`, so it decides the decode too, not the response label.
+      + (pyBinarySuccess(op) ? ", binary=True" : "");
     const encoding = op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : "";
     const graphql = op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : "";
     return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
