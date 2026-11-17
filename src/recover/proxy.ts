@@ -160,7 +160,11 @@ export async function startRecorder(options: RecorderOptions): Promise<Recorder>
     const startedAt = performance.now();
     let upstreamUrl: URL;
     try {
-      upstreamUrl = new URL(`${prefix}${req.url ?? "/"}`, target.origin);
+      // Concatenate, never resolve: resolving "//other.host/x" against the target would send
+      // the request, and its credentials, to another host.
+      const path = req.url ?? "/";
+      upstreamUrl = new URL(`${target.origin}${prefix}${path.startsWith("/") ? path : `/${path}`}`);
+      if (upstreamUrl.origin !== target.origin) throw new Error("request left the target origin");
     } catch {
       res.statusCode = 400;
       res.end();

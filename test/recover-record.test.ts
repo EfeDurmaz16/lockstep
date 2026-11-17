@@ -99,6 +99,25 @@ describe("lockstep record: redaction by default", () => {
     expect(failed.exitCode).toBe(1);
   });
 
+  it("keeps a request path that starts with // on the target host, credentials and all", async () => {
+    const recorder = await startRecorder({ target });
+    const { request } = await import("node:http");
+    const body = await new Promise<string>((resolve, reject) => {
+      const url = new URL(recorder.url);
+      const req = request({ host: url.hostname, port: url.port, path: "//other.invalid/steal", headers: { authorization: `Bearer ${BEARER}` } }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    await recorder.close();
+    expect(recorder.failures).toBe(0);
+    expect(JSON.parse(body)).toMatchObject({ path: "//other.invalid/steal" });
+    expect(new URL(recorder.exchanges[0]!.url).host).toBe(new URL(target).host);
+  });
+
   it("answers 502 and records nothing when the target is down", async () => {
     const recorder = await startRecorder({ target: "http://127.0.0.1:9" });
     const response = await fetch(`${recorder.url}/v1/notes`);
