@@ -11,7 +11,7 @@ Status: built and tested locally. Not deployed. No App is registered. Registerin
 | Event | Where | What the App does |
 | --- | --- | --- |
 | `push` to the spec branch that touches a spec path | spec repo | Dispatches every SDK and docs workflow named in the config. Opens the `Lockstep` check on the pushed commit. |
-| `pull_request` opened, synchronize, reopened, ready_for_review against the spec branch | spec repo | Dispatches the spec repo's pull request workflow from the spec branch. Opens the `Lockstep` check on the pull request head. |
+| `pull_request` opened, synchronize, reopened, ready_for_review against the spec branch | spec repo | Dispatches the spec repo's pull request workflow from the spec branch. Opens the `Lockstep` check on the pull request head. `spec.paths` does not filter pull requests (the webhook carries no file list), so this is one Actions run and one check per push to every such pull request; the example workflow passes in seconds when the pull request does not touch the spec. |
 | `release` published | an SDK repo | Dispatches the spec repo's fleet workflow with the SDK repo and tag. No check. |
 | cron (Worker scheduled event) | none | Dispatches the spec repo's fleet workflow once per tick for each installation with `schedule: true`. No check. |
 | `workflow_run` completed, started by `workflow_dispatch` | any configured repo | If the run is one the App started, reads every run of that dispatch from GitHub and, once all finished, completes the check. |
@@ -93,7 +93,7 @@ Schema v1 (`src/contract.ts`):
 Treat it as data. Anyone with write access to the repository can start the same workflow by hand with any input, so the workflow must check every field it uses and must pass values through `env:`, never by splicing `${{ }}` into a `run:` script. Two examples that do this:
 
 - `examples/workflows/lockstep-sdk.yml`: in a Lockstep-generated SDK repo, regenerate from the pushed spec and fail if that changes a committed file or writes a file the SDK has not committed (a new resource's files are new files, which `git diff` alone does not see). That failure is "this SDK is stale". Files you never commit on purpose belong in `.gitignore`. `test/examples.test.ts` runs this step's shell against a scratch repository.
-- `examples/workflows/lockstep-spec-pr.yml`: in the spec repo, `lockstep diff` from the pull request's base spec to its head spec, then `--observe` to fail on a break observed on the reference server.
+- `examples/workflows/lockstep-spec-pr.yml`: in the spec repo, pass at once if the pull request touches no spec path; otherwise `lockstep diff` from the spec at the merge base (checked out as a whole tree, so a split spec's `$ref` files and the file's extension survive) to the head spec, then `--observe` to fail on a break observed on the reference server. `test/examples.test.ts` runs this step too.
 
 The examples use commands that exist on main today. Sibling pull requests add better ones, and the workflows are where they go, not the App: `lockstep verify` (drift gate, #86) in place of `generate` plus `git diff`, `lockstep pr-check` and `lockstep sync` (#81) in the spec pull request and SDK workflows, and `lockstep fleet` (#82) in the fleet workflow. The App does not change when they land, because the contract is one input and a run result.
 
