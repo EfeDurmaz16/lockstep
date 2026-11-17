@@ -426,6 +426,7 @@ async function generate(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile,
     mcpMode: mcpModeOf(argv, project),
+    tokenEnv: project?.tokenEnv,
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);

@@ -17,6 +17,8 @@ export interface PackageArtifactSources {
   cliTs: string;
   mcpTs: string;
   sdkPy: string;
+  /** The Python package, file paths relative to the package root. Without it the single file becomes `__init__.py`. */
+  pyModules?: Record<string, string>;
   webhooksTs?: string;
   webhooksPy?: string;
   /** The SDK module tree under `sdk/`. When present it is compiled per module so the package tree-shakes. */
@@ -205,8 +207,24 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
   }, null, 2)}\n`;
 }
 
+/** Trove classifiers for every CPython minor from the floor to the newest the kit is checked on. */
+function pythonClassifiers(requires: string): string[] {
+  const floor = Number(/>=3\.(\d+)/.exec(requires)?.[1] ?? "9");
+  const minors = Array.from({ length: Math.max(0, 14 - floor + 1) }, (_, index) => floor + index);
+  return [
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    ...minors.map((minor) => `Programming Language :: Python :: 3.${minor}`),
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+  ];
+}
+
 function pyproject(names: PackageNames, options: PackageArtifactOptions): string {
   const packageRoot = `src/${names.pythonPath.split("/")[0] ?? names.pythonPath}`;
+  const keywords = [...new Set([...names.pythonDistribution.split(/[-_.]+/).filter((part) => part && part !== "api"), "api", "sdk", "client"])];
+  const repository = options.publish?.repository?.replace(/^git\+/, "").replace(/\.git$/, "");
   return `[build-system]
 requires = ["hatchling==1.27.0"]
 build-backend = "hatchling.build"
@@ -216,14 +234,35 @@ name = ${JSON.stringify(names.pythonDistribution)}
 version = ${JSON.stringify(options.version)}${options.publish?.license ? `\nlicense = ${JSON.stringify(options.publish.license)}` : ""}
 ${options.description ? `description = ${JSON.stringify(options.description)}\n` : ""}readme = "README.md"
 requires-python = ${JSON.stringify(options.pythonRequires)}
+keywords = [${keywords.map((keyword) => JSON.stringify(keyword)).join(", ")}]
+classifiers = [
+${pythonClassifiers(options.pythonRequires).map((line) => `  ${JSON.stringify(line)},`).join("\n")}
+]
 dependencies = [
   "httpx>=0.27.0",
   "pydantic>=2.11,<2.14",
-  "typing-extensions>=4.1.0; python_version < '3.11'",
+  "typing-extensions>=4.10",
 ]
 
-[dependency-groups]
-dev = ["pyright==1.1.411"]
+${repository && /^https:\/\//.test(repository) ? `[project.urls]
+Repository = ${JSON.stringify(repository)}
+
+` : ""}[dependency-groups]
+dev = ["pyright==1.1.411", "mypy>=1.19"]
+
+# The package passes pyright strict and mypy --strict. Package modules share
+# underscore helpers, so private usage across them is not an error; these are
+# the two relaxations hand-maintained Python SDKs also make.
+[tool.pyright]
+include = [${JSON.stringify(packageRoot)}]
+typeCheckingMode = "strict"
+pythonVersion = ${JSON.stringify(/>=\s*(3\.\d+)/.exec(options.pythonRequires)?.[1] ?? "3.9")}
+reportPrivateUsage = false
+reportImportCycles = false
+
+[tool.mypy]
+strict = true
+files = [${JSON.stringify(packageRoot)}]
 
 [tool.hatch.build]
 reproducible = true
@@ -264,10 +303,12 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
     "pyproject.toml": pyproject(names, options),
     [`bin/${names.npmBin}.mjs`]: `#!/usr/bin/env node\nimport { main } from "../dist/cli.mjs";\n\nmain().catch((error) => {\n  const value = error && typeof error === "object" ? error : {};\n  process.stderr.write(JSON.stringify({ error: value.message ?? String(error), status: value.status }) + "\\n");\n  process.exit(1);\n});\n`,
     ...packageParents,
-    [`${packageDir}/__init__.py`]: sources.sdkPy,
+    ...(sources.pyModules
+      ? Object.fromEntries(Object.entries(sources.pyModules).map(([file, text]) => [`${packageDir}/${file}`, text]))
+      : { [`${packageDir}/__init__.py`]: sources.sdkPy }),
     [`${packageDir}/py.typed`]: "",
     ...(sources.webhooksPy
-      ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", "from . import ") }
+      ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", sources.pyModules ? "from .types import " : "from . import ") }
       : {}),
   };
 }

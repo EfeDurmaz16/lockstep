@@ -98,8 +98,9 @@ describe("one native surface plan", () => {
     expect(first["sdk.ts"]).toContain("readonly raw: ");
     expect(first["sdk.ts"]).toMatch(new RegExp(`^  ${row.raw.ts}: \\w+Resource\\["${row.semantic.ts.method}"\\];$`, "m"));
     expect(first["sdk.py"]).toContain(`def ${row.semantic.py.method}(self, user_id: str, *`);
-    expect(first["sdk.py"]).toContain("class RawAPI:");
-    expect(first["sdk.py"]).toContain("class AsyncRawAPI:");
+    // RawAPI is composed of one operations mixin per resource module.
+    expect(first["sdk.py"]).toMatch(/^class RawAPI\(_[A-Za-z]+Operations[^)]*\):$/m);
+    expect(first["sdk.py"]).toMatch(/^class AsyncRawAPI\(_Async[A-Za-z]+Operations[^)]*\):$/m);
     expect(first["sdk.py"]).not.toContain("SimpleNamespace");
     expect(first["cli.ts"]).toContain(`${JSON.stringify(row.cli.resource)}:`);
     expect(first["cli.ts"]).toContain(JSON.stringify(row.cli.command));
@@ -112,7 +113,8 @@ describe("one native surface plan", () => {
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
 
     expect(py).toContain("from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field");
-    expect(py).toContain('model_config: _ConfigDict = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)');
+    // ClassVar matches BaseModel's own declaration; defer_build compiles the schema on first use, not at import.
+    expect(py).toContain('model_config: ClassVar[_ConfigDict] = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True, defer_build=True)');
     expect(py).toContain('display_name: str = _Field(alias="display-name")');
     expect(py).toContain("future: Optional[str] = _Field(default=None)");
     expect(py).toContain('future_value: Optional[str] = _Field(default=None, alias="future-value")');
@@ -121,7 +123,7 @@ describe("one native surface plan", () => {
     expect(py).toContain('@_field_validator("future", "future_value", "future_ref", mode="before")');
     expect(py).not.toContain('@_field_validator("maybe", mode="before")');
     expect(py).toContain("strict_response_validation: bool = False");
-    expect(py).toContain("model_validate(data, strict=self._client._strict_response_validation)");
+    expect(py).toContain("model_validate(_data, strict=self._client._strict_response_validation)");
     expect(py).toMatch(/class \w+Resource:/);
     expect(py).toMatch(/class Async\w+Resource:/);
     expect(generateSurfaces(ir, { sanitizeIds: true }).files["pyproject.toml"]).toContain('"pydantic>=2.11,<2.14"');

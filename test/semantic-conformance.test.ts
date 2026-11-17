@@ -12,6 +12,7 @@ import {
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3",
@@ -175,8 +176,8 @@ describe("generated semantic conformance", () => {
     ];
     const options = { baseUrl, target: "generated-semantic" as const, surfacePlan: surfacePlanFromFiles(ir, files) };
     const oracle = await runHttp(ir, steps, options);
-    const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, options);
-    const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, options);
+    const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, options);
+    const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, options);
 
     expect(compare(oracle, [...py, ...pyAsync], ir.schemas).mismatches).toEqual([]);
     expect(bodies).toEqual([

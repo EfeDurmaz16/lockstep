@@ -122,12 +122,14 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
 /**
  * The continuation of a page that says `has_more: true` (or `hasMore`) and carries no
  * cursor field: Resend and Stripe continue from the last row's id, OpenAI and Anthropic
- * also write it beside the rows as `last_id`. Only an after-style parameter takes an id.
+ * also write it beside the rows as `last_id`. An after-style parameter takes the id; so
+ * does any cursor parameter when the spec declares no cursor path (`anyParam`), which is
+ * the rule the generated TypeScript and Python pagers share.
  * Undefined when the page does not say there is more or nothing on it continues the
  * walk; the generated pagers throw in that second case, and the walk comparison reports it.
  */
-export function hasMoreContinuation(body: unknown, itemsPath: string | undefined, param: string | undefined): string | undefined {
-  if (!isRecord(body) || (body.has_more !== true && body.hasMore !== true) || !isAfterParam(param)) return undefined;
+export function hasMoreContinuation(body: unknown, itemsPath: string | undefined, param: string | undefined, anyParam = false): string | undefined {
+  if (!isRecord(body) || (body.has_more !== true && body.hasMore !== true) || !(anyParam || isAfterParam(param))) return undefined;
   const last = itemsFromPage(body, itemsPath ?? "$").at(-1);
   const id = isRecord(last) ? last.id : undefined;
   if ((typeof id === "string" && id) || (typeof id === "number" && Number.isFinite(id))) return String(id);
@@ -136,6 +138,11 @@ export function hasMoreContinuation(body: unknown, itemsPath: string | undefined
     if (typeof value === "string" && value) return value;
   }
   return undefined;
+}
+
+/** A cursor pager with no declared cursor path: any cursor parameter takes a has_more id. */
+function undeclaredCursor(pagination: Pagination | undefined): boolean {
+  return Boolean(pagination) && (pagination?.style ?? "cursor") === "cursor" && !pagination?.cursorPath;
 }
 
 function nextLink(body: unknown, pagination?: Pagination): string | undefined {
@@ -167,8 +174,10 @@ export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, 
   const items = itemsFromPage(body, itemsPath);
   if (items.length === 0) return true;
   if (nextLink(body, pagination)) return false;
+  // With no declared cursor path, has_more: false ends the walk, as both generated pagers do.
+  if (undeclaredCursor(pagination) && isRecord(body) && body.has_more === false) return true;
   if ((pagination?.style ?? "cursor") === "cursor") {
-    return !cursorFromPage(body, pagination?.cursorPath) && !hasMoreContinuation(body, itemsPath, pagination?.param);
+    return !cursorFromPage(body, pagination?.cursorPath) && !hasMoreContinuation(body, itemsPath ?? pagination?.itemsPath, pagination?.param, undeclaredCursor(pagination));
   }
   // An offset page that carries an explicit `next: null` (or "") is the wire saying
   // done. Absence says nothing: the arithmetic walk continues, so a page that omits
@@ -196,7 +205,7 @@ export function nextPageUrl(body: unknown, pagination?: Pagination, current?: UR
     next.searchParams.set(pagination?.param ?? "cursor", cursor);
     return next.toString();
   }
-  const after = (pagination?.style ?? "cursor") === "cursor" ? hasMoreContinuation(body, itemsPath, pagination?.param) : undefined;
+  const after = (pagination?.style ?? "cursor") === "cursor" ? hasMoreContinuation(body, itemsPath, pagination?.param, undeclaredCursor(pagination)) : undefined;
   if (after && current && pagination?.param) {
     const next = new URL(current.href);
     next.searchParams.set(pagination.param, after);

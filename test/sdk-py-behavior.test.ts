@@ -2,13 +2,14 @@ import { createServer } from "node:http";
 import { spawnPython } from "../src/python-floor.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../src/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
 const ir = parseOpenApi("harbor", spec);
@@ -27,7 +28,12 @@ function runPy(
   generatedClass = className,
 ): Promise<{ status: number | null; stdout: string; stderr: string }> {
   const script = join(dir, "_probe.py");
-  writeFileSync(script, `import json, os, sys, time\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nClient = sdk.${generatedClass}\n${code}\n`);
+  // Exercise the package the wheel ships; a folder with only sdk.py loads that.
+  const entry = pythonEntryInDir(dir);
+  const load = basename(entry) === "__init__.py"
+    ? `sys.path.insert(0, ${JSON.stringify(dirname(dirname(entry)))})\nimport ${basename(dirname(entry))} as sdk`
+    : `sys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk`;
+  writeFileSync(script, `import json, os, sys, time\n${load}\nClient = sdk.${generatedClass}\n${code}\n`);
   return new Promise((resolvePromise, reject) => {
     const child = spawnPython([script], {
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...env },
@@ -193,10 +199,10 @@ try:
     client.customers.get("c1")
     raise SystemExit("expected rate limit")
 except sdk.RateLimitError as err:
-    print(json.dumps({"ok": True, "status": err.status, "type": err.type, "retry_after": err.retry_after}))
+    print(json.dumps({"ok": True, "status": err.status, "type": err.type, "retry_after": err.retry_after, "retry_after_ms": err.retry_after_ms}))
 `);
       expect(rate.stderr, rate.stderr).toBe("");
-      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429, type: "rate_limit_error", retry_after: 20 });
+      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429, type: "rate_limit_error", retry_after: 0.02, retry_after_ms: 20 });
       expect(hits).toBe(1);
     } finally {
       await auth.close();
@@ -306,7 +312,7 @@ print(json.dumps(client.last_response))
     }
   });
 
-  it("reads LOCKSTEP_TOKEN when the constructor omits token (PY-08)", async () => {
+  it("reads HARBOR_API_KEY when the constructor omits token (PY-08)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
     try {
@@ -317,10 +323,35 @@ client = Client(${JSON.stringify(server.url)})
 row = client.customers.get("customer_1")
 print(json.dumps({"id": row.get("id")}))
 `,
-        { LOCKSTEP_TOKEN: server.token },
+        { HARBOR_API_KEY: server.token },
       );
       expect(result.stderr, result.stderr).toBe("");
       expect(JSON.parse(result.stdout).id).toBe("customer_1");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("never reads the generator's LOCKSTEP_TOKEN, so another vendor's key stays home", async () => {
+    const dir = writeHarborPy();
+    const server = await startReferenceServer(ir);
+    try {
+      const result = await runPy(
+        dir,
+        `
+client = Client(${JSON.stringify(server.url)})
+try:
+    client.customers.get("customer_1")
+    raise SystemExit("expected missing auth")
+except sdk.AuthProviderError as error:
+    print(json.dumps({"message": str(error), "sent": client.last_request is not None and "authorization" in client.last_request["headers"]}))
+`,
+        { LOCKSTEP_TOKEN: server.token, HARBOR_API_KEY: "" },
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      const body = JSON.parse(result.stdout) as { message: string; sent: boolean };
+      expect(body.message).toContain("HARBOR_API_KEY");
+      expect(body.sent).toBe(false);
     } finally {
       await server.close();
     }
@@ -557,7 +588,7 @@ asyncio.run(_main())
     }
   });
 
-  it("reads LOCKSTEP_TOKEN on the async constructor (PY-08)", async () => {
+  it("reads HARBOR_API_KEY on the async constructor (PY-08)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
     try {
@@ -572,7 +603,7 @@ async def _main():
     print(json.dumps({"id": row.get("id")}))
 asyncio.run(_main())
 `,
-        { LOCKSTEP_TOKEN: server.token },
+        { HARBOR_API_KEY: server.token },
       );
       expect(result.stderr, result.stderr).toBe("");
       expect(JSON.parse(result.stdout).id).toBe("customer_1");

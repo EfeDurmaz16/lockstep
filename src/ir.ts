@@ -175,6 +175,12 @@ export interface Operation {
    * stream declares no schema, so a typed client says `unknown` instead of guessing.
    */
   streamEvent?: Schema;
+  /**
+   * The success response declares a JSON body beside its event stream (OpenAI's chat
+   * completions): the operation answers JSON unless the caller asks for the stream.
+   * Set only together with `stream`.
+   */
+  streamJson?: boolean;
   graphql?: GraphqlTransport;
   /**
    * Effective security alternatives after applying OpenAPI operation override

@@ -105,7 +105,9 @@ describe("generate", () => {
     expect(files["sdk.ts"]).not.toMatch(/path: `/);
     expect(files["sdk.ts"]).toContain("endsWith(\"/\")");
     expect(files["sdk.ts"]).not.toContain("replace(//$");
-    expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
+    // The Python SDK names its own package in the user agent, never the generator.
+    expect(files["sdk.py"]).toMatch(/_USER_AGENT = "[A-Za-z0-9_.-]+\/Python " \+ __version__/);
+    expect(files["sdk.py"]).not.toContain("lockstep-generated");
     expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.py"]).toContain("def _path_seg");
     expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()\")");
@@ -156,7 +158,7 @@ describe("generate", () => {
     const polar = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const files = generateSurfaces(polar).files;
     expect(files["sdk.py"]).toContain("def customers_list");
-    expect(files["sdk.py"]).toContain("list=self.customers_list");
+    expect(files["sdk.py"]).toContain("list=self.raw.customers_list");
     expect(files["sdk.py"]).not.toContain("organizations:list");
     expect(files["sdk.ts"]).toContain("customers_list: ");
     expect(files["sdk.ts"]).toMatch(/^      health_2: this\.[^\n]+\.bind\(this\.\w+\),$/m);
@@ -301,7 +303,7 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(clientClassName(ir)).toBe("Api1PasswordConnectClient");
     expect(files["sdk.ts"]).toContain("export class Api1PasswordConnectClient");
-    expect(files["sdk.py"]).toContain("class Api1PasswordConnectClient:");
+    expect(files["sdk.py"]).toContain("class Api1PasswordConnectClient(SyncAPIClient):");
     expect(files["sdk.ts"]).not.toMatch(/export class 1Password/);
     expect(files["sdk.py"]).not.toMatch(/class 1Password/);
   });
@@ -311,9 +313,9 @@ paths:
     const ir = parseOpenApi("alias-collision", spec);
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
     const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(py).toContain("get=self.getPool");
+    expect(py).toContain("get=self.raw.getPool");
     // The operationId says getPoolHealth, so the method keeps its verb: pools.getHealth.
-    expect(py).toContain("get_health=self.getPoolHealth");
+    expect(py).toContain("get_health=self.raw.getPoolHealth");
     expect(py).not.toMatch(/SimpleNamespace\(\s*get=self\.getPool,\s*get=self\.getPoolHealth/);
     expect(ts).toMatch(/^  get\(id:/m);
     expect(ts).toMatch(/^  getHealth\(id:/m);
@@ -416,8 +418,8 @@ paths:
     expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
     expect(files["AGENTS.md"]).toContain("lockstep check");
     expect(files["AGENTS.md"]).toContain("lockstep generate");
-    expect(files["sdk.py"]).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)');
-    expect(files["sdk.py"]).not.toContain("self._token = token if token is not None else os.environ.get(\"LOCKSTEP_TOKEN\")");
+    expect(files["sdk.py"]).toContain("os.environ.get(_TOKEN_ENV) if token is None else (token or None)");
+    expect(files["sdk.py"]).not.toContain("LOCKSTEP_TOKEN");
   });
 
   it("python lie nulls email on get", () => {
@@ -486,7 +488,7 @@ paths:
       readFileSync(resolve("test/fixtures/token-resource.yaml"), "utf8"),
     );
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
-    expect(py).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN")');
+    expect(py).toContain("os.environ.get(_TOKEN_ENV) if token is None else (token or None)");
     expect(py).toContain('_LEGACY_AUTH_SCHEME = "token"');
     expect(py).toContain('"name": "access_token"');
     expect(py).toContain("self.token: TokenResource = TokenResource(self)");

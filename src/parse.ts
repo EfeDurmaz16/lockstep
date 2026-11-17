@@ -504,6 +504,15 @@ function responsesHaveSse(responses: unknown): boolean {
   return false;
 }
 
+/** The chosen success response declares JSON beside `text/event-stream`: it answers JSON unless asked to stream. */
+function successHasJsonBesideSse(responses: unknown, status: number): boolean {
+  if (!isRecord(responses)) return false;
+  const entry = responses[String(status)];
+  if (!isRecord(entry) || !isRecord(entry.content)) return false;
+  const media = Object.keys(entry.content).map((key) => (key.split(";")[0] ?? "").trim().toLowerCase());
+  return media.includes("text/event-stream") && media.some((key) => /json/.test(key));
+}
+
 const ERROR_CODE = /^(default|[45](?:\d\d|XX))$/i;
 
 /**
@@ -1011,6 +1020,7 @@ export function parseOpenApi(
     errorBodies?: Record<string, Schema>;
     stream: boolean;
     streamEvent?: Schema;
+    streamJson: boolean;
     authRequirements: AuthRequirement[];
     authDegraded: boolean;
     literalQuery: Record<string, string>;
@@ -1269,6 +1279,7 @@ export function parseOpenApi(
         errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
         streamEvent: responsesHaveSse(op.responses) ? sseEventSchema(doc, op.responses) : undefined,
+        streamJson: successHasJsonBesideSse(op.responses, success.status),
         authRequirements,
         authDegraded,
         literalQuery: pathQuery.constants,
@@ -1338,6 +1349,7 @@ export function parseOpenApi(
       errorBodies: item.errorBodies,
       stream: item.stream || undefined,
       ...(item.streamEvent ? { streamEvent: item.streamEvent } : {}),
+      streamJson: (item.stream && item.streamJson) || undefined,
       authRequirements: item.authRequirements,
       ...(item.authDegraded ? { authDegraded: true as const } : {}),
     };

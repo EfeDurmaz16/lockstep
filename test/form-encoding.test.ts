@@ -11,6 +11,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { withFetchTrace } from "../src/wire.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 const FORM_SPEC = `openapi: 3.0.0
 info: { title: Formy, version: "1" }
@@ -152,8 +153,8 @@ describe("form-urlencoded request bodies", () => {
       expect((http[0]?.value as { name?: string }).name).toBe("gizmo");
 
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
-      const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, server.url);
+      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
+      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, server.url);
       expect(ts[0]?.error).toBeUndefined();
       expect(py[0]?.error).toBeUndefined();
       expect(pyAsync[0]?.error).toBeUndefined();
@@ -214,7 +215,7 @@ describe("multipart request bodies", () => {
       // The oracle leaves the header to fetch, then records what fetch produced.
       expect(http[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
+      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
       expect(py[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
       expect(compare(http, [...ts, ...py], ir.schemas).mismatches).toEqual([]);
     } finally {

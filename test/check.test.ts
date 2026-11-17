@@ -503,10 +503,12 @@ paths:
   it("fails claim 1 when the async Python client is removed", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;
-    const py = files["sdk.py"] ?? "";
-    const cut = py.search(/^class Async/m);
+    // check runs the package the wheel ships, so the cut goes into its client module.
+    const clientModule = "src/harbor/_client.py";
+    const py = files[clientModule] ?? "";
+    const cut = py.search(/^class AsyncHarborClient/m);
     expect(cut).toBeGreaterThan(0);
-    files["sdk.py"] = py.slice(0, cut);
+    files[clientModule] = py.slice(0, cut);
     const report = await runLocalCheck(ir, { limit: 4, files });
     expect(report.claims.find((row) => row.id === "1")?.ok).toBe(false);
   });

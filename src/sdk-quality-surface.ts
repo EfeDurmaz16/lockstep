@@ -945,6 +945,8 @@ interface PythonAstMethod {
 interface PythonAstClass {
   methods: Record<string, PythonAstMethod>;
   attributes: Record<string, string>;
+  /** Base class names as written, for resolving inherited members. */
+  bases?: string[];
 }
 
 interface PythonAstManifest {
@@ -1074,19 +1076,49 @@ for node in module.body:
             "returnEscapes": type_escapes(child.returns),
             "doc": ast.get_docstring(child, clean=True) or "",
         }
-    classes[node.name] = {"methods": methods, "attributes": assigned_attributes(next((child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "__init__"), None))}
+    classes[node.name] = {"methods": methods, "attributes": assigned_attributes(next((child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "__init__"), None)), "bases": [base.id for base in node.bases if isinstance(base, ast.Name)]}
 print(json.dumps({"classes": classes}, sort_keys=True, separators=(",", ":")))
 `;
 
-function brandedPythonArtifact(files: Readonly<Record<string, string>>): { path: string; source: string } {
-  const candidates = Object.keys(files)
+function brandedPythonArtifact(files: Readonly<Record<string, string>>): { path: string; sources: string[] } {
+  // The package root is the shallowest src/<import>/__init__.py; resources/ and types/
+  // inside it are subpackages of the same artifact.
+  const roots = Object.keys(files)
     .filter((path) => /^src\/.+\/__init__\.py$/.test(path) && Boolean(files[path]?.trim()))
+    .filter((path, _index, all) => !all.some((other) => other !== path && path.startsWith(other.replace(/__init__\.py$/, ""))))
     .sort(compareText);
-  if (candidates.length !== 1) {
-    throw new Error(`expected one branded Python package artifact, found ${candidates.length}`);
+  if (roots.length !== 1) {
+    throw new Error(`expected one branded Python package artifact, found ${roots.length}`);
   }
-  const path = candidates[0]!;
-  return { path, source: files[path]! };
+  const path = roots[0]!;
+  const dir = path.replace(/__init__\.py$/, "");
+  const modules = Object.keys(files).filter((file) => file.startsWith(dir) && file.endsWith(".py") && Boolean(files[file]?.trim())).sort(compareText);
+  return { path, sources: modules.map((file) => files[file]!) };
+}
+
+/**
+ * Classes across every module of the package, inspected one module at a time.
+ * A class lists the methods and attributes it inherits from package classes, as
+ * Python's attribute lookup sees them: `RawAPI` is composed of per-resource mixins.
+ */
+function pythonPackageAst(sources: readonly string[]): PythonAstManifest {
+  const declared: PythonAstManifest["classes"] = {};
+  for (const source of sources) Object.assign(declared, pythonAst(source).classes);
+  const resolved: PythonAstManifest["classes"] = {};
+  const resolve = (name: string, seen: Set<string>): PythonAstClass | undefined => {
+    if (resolved[name]) return resolved[name];
+    const own = declared[name];
+    if (!own || seen.has(name)) return own;
+    const next = new Set(seen).add(name);
+    const bases = (own.bases ?? []).map((base) => resolve(base, next)).filter((base): base is PythonAstClass => Boolean(base));
+    // Earlier bases win over later ones, the class itself over all of them.
+    const methods = Object.assign({}, ...[...bases].reverse().map((base) => base.methods), own.methods) as PythonAstClass["methods"];
+    const attributes = Object.assign({}, ...[...bases].reverse().map((base) => base.attributes), own.attributes) as PythonAstClass["attributes"];
+    resolved[name] = { ...own, methods, attributes };
+    return resolved[name];
+  };
+  for (const name of Object.keys(declared)) resolve(name, new Set());
+  return { classes: resolved };
 }
 
 function pythonAst(source: string): PythonAstManifest {
@@ -1207,7 +1239,7 @@ export function inspectPythonPublicSurface(
   plan: SurfacePlan = buildSurfacePlan(api),
 ): PublicSurfaceManifest {
   const artifact = brandedPythonArtifact(files);
-  const ast = pythonAst(artifact.source);
+  const ast = pythonPackageAst(artifact.sources);
   const rows = operationRows(api, plan);
   const operations = rows.map((row): PublicSurfaceOperation => {
     const primaryCoordinate = `client.${row.plan.semantic.py.resource}.${row.plan.semantic.py.method}`;

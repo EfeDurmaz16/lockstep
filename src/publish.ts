@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { formatArtifactProof, runArtifactProof, type ArtifactCommandRunner, type ArtifactProofReport } from "./artifact-proof.js";
@@ -8,6 +8,7 @@ import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION } from "./artifact-toolchai
 import { probePublishPrerequisites, toolchainMode, type ToolchainMode, type ToolchainProbe } from "./toolchain.js";
 import { declaredPythonPackages } from "./package-artifacts.js";
 import { requireLivePublishIdentity, type PublishConfig } from "./project.js";
+import { parseArtifactManifest } from "./release-artifacts.js";
 import { strictTypeErrors } from "./typecheck.js";
 
 export interface PublishOptions {
@@ -103,9 +104,7 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
     if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
   }
   if (problems.length) return problems;
-  if (readFileSync(join(dir, "sdk.py"), "utf8") !== readFileSync(join(dir, packageRoot, "__init__.py"), "utf8")) {
-    problems.push(`sdk.py and ${packageRoot}/__init__.py differ: regenerate before publishing`);
-  }
+  problems.push(...pythonPackageDrift(dir, packageRoot), ...pythonPackageByteDrift(dir, packageRoot));
   if (existsSync(join(dir, "COMPILE.md"))) {
     problems.push("COMPILE.md is present: the last generate did not strict-compile");
   }
@@ -143,6 +142,88 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
   return problems;
 }
 
+/** Package files under `root`, relative and `/`-separated, sorted. */
+function packageSourceFiles(root: string, prefix = ""): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(join(root, prefix), { withFileTypes: true }).flatMap((entry) => {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return entry.name === "__pycache__" ? [] : packageSourceFiles(root, rel);
+    return entry.name.endsWith(".py") || entry.name === "py.typed" ? [rel] : [];
+  }).sort();
+}
+
+/**
+ * Every file under `root` a wheel build would pack, relative and `/`-separated, sorted.
+ * Bytecode caches and Finder metadata are not source. Anything else counts: hatch packs
+ * the whole package directory, and a stray \`_client.pyi\` or an extension module named
+ * \`_constants.cpython-313-darwin.so\` changes what buyers import without touching a .py file.
+ */
+function packageTreeFiles(root: string, prefix = ""): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(join(root, prefix), { withFileTypes: true }).flatMap((entry) => {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return entry.name === "__pycache__" ? [] : packageTreeFiles(root, rel);
+    return entry.name === ".DS_Store" ? [] : [rel];
+  }).sort();
+}
+
+/**
+ * `sdk.py` is the single-file build of the package for tools that load one
+ * module. A kit whose two shapes disagree was edited by hand or half
+ * regenerated: every class the package defines must exist in `sdk.py`.
+ */
+export function pythonPackageDrift(dir: string, packageRoot: string): string[] {
+  const root = join(dir, packageRoot);
+  const single = readFileSync(join(dir, "sdk.py"), "utf8");
+  const files = packageSourceFiles(root).filter((file) => file.endsWith(".py"));
+  // A kit from before the package split ships the single file as __init__.py.
+  if (!files.includes("_client.py")) {
+    return readFileSync(join(root, "__init__.py"), "utf8") === single
+      ? []
+      : [`sdk.py and ${packageRoot}/__init__.py differ: regenerate before publishing`];
+  }
+  const missing = files.flatMap((file) => [...readFileSync(join(root, file), "utf8").matchAll(/^class ([A-Za-z_][A-Za-z0-9_]*)\b/gm)]
+    .map((match) => match[1] ?? "")
+    .filter((name) => !new RegExp(`^class ${name}\\b`, "m").test(single))
+    .map((name) => `${file}:${name}`));
+  return missing.length
+    ? [`sdk.py and ${packageRoot} differ (${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ", ..." : ""}): regenerate before publishing`]
+    : [];
+}
+
+/**
+ * The package `lockstep check` verified is the bytes `generate` wrote, and
+ * artifact-manifest.json records them. Any edit to a package module after
+ * generation, even a comment, is drift the wheel must not carry. A kit from
+ * before the package split is covered by the single-file comparison instead.
+ */
+export function pythonPackageByteDrift(dir: string, packageRoot: string): string[] {
+  const root = join(dir, packageRoot);
+  if (!existsSync(join(root, "_client.py"))) return [];
+  // Fail closed: without the record of what generate wrote, no package byte can be vouched for.
+  const manifestPath = join(dir, "artifact-manifest.json");
+  if (!existsSync(manifestPath)) return ["artifact-manifest.json is missing, so the package bytes cannot be verified: run lockstep generate first"];
+  let recorded: Map<string, string>;
+  try {
+    recorded = new Map(parseArtifactManifest(JSON.parse(readFileSync(manifestPath, "utf8"))).files.map((entry) => [entry.path, entry.sha256]));
+  } catch (error) {
+    return [`artifact-manifest.json is unreadable (${error instanceof Error ? error.message : String(error)}): run lockstep generate first`];
+  }
+  const onDisk = packageTreeFiles(root).map((file) => `${packageRoot}/${file}`);
+  const expected = [...recorded.keys()].filter((path) => path.startsWith(`${packageRoot}/`));
+  const problems = expected.filter((path) => !onDisk.includes(path)).map((path) => `${path} is missing; run lockstep generate first`);
+  for (const path of onDisk) {
+    const want = recorded.get(path);
+    if (want === undefined) {
+      problems.push(`${path} was not written by generate and would ship in the wheel: remove it before publishing`);
+      continue;
+    }
+    const actual = createHash("sha256").update(readFileSync(join(dir, path))).digest("hex");
+    if (want !== actual) problems.push(`${path} differs from the generated bytes in artifact-manifest.json: regenerate before publishing`);
+  }
+  return problems;
+}
+
 /** Inspect the artifact that twine will receive, not only the source tree that
  * produced it. The client bytes and PEP 561 marker must survive the build. */
 export function verifyPythonWheel(
@@ -160,17 +241,17 @@ export function verifyPythonWheel(
     "import hashlib, json, sys, zipfile",
     "with zipfile.ZipFile(sys.argv[1]) as wheel:",
     "    names = wheel.namelist()",
-    "    sdk = wheel.read(sys.argv[2]) if sys.argv[2] in names else b''",
-    "print(json.dumps({'names': names, 'sdk_sha256': hashlib.sha256(sdk).hexdigest()}))",
+    "    digests = {name: hashlib.sha256(wheel.read(name)).hexdigest() for name in names if name.startswith(sys.argv[2] + '/')}",
+    "print(json.dumps({'names': names, 'digests': digests}))",
   ].join("\n");
-  const result = spawnSync(runtime.command, [...runtime.args, "-c", script, wheelPath, `${importName}/__init__.py`], { encoding: "utf8" });
+  const result = spawnSync(runtime.command, [...runtime.args, "-c", script, wheelPath, importName], { encoding: "utf8" });
   if (result.status !== 0) {
     const output = `${result.stderr ?? ""}${result.stdout ?? ""}`.trim();
     return [
       `could not inspect ${wheelPath}: ${output || result.error?.message || `${runtime.command} exited ${result.status}`}`,
     ];
   }
-  let data: { names?: unknown; sdk_sha256?: unknown };
+  let data: { names?: unknown; digests?: unknown };
   try {
     data = JSON.parse(result.stdout) as typeof data;
   } catch {
@@ -185,9 +266,19 @@ export function verifyPythonWheel(
   if (existsSync(join(dir, "webhooks.py")) && !names.includes(`${importName}/webhooks.py`)) {
     problems.push(`${wheelPath} is missing ${importName}/webhooks.py`);
   }
-  const sourceHash = createHash("sha256").update(readFileSync(join(dir, "sdk.py"))).digest("hex");
-  if (data.sdk_sha256 !== sourceHash) {
-    problems.push(`${wheelPath} does not contain the verified sdk.py bytes`);
+  // Every source module of the package must reach the wheel byte for byte, and nothing else may.
+  const digests = data.digests && typeof data.digests === "object" ? data.digests as Record<string, unknown> : {};
+  const verified = new Set(packageSourceFiles(join(dir, packageRoot)).map((file) => `${importName}/${file}`));
+  for (const member of verified) {
+    const sourceHash = createHash("sha256").update(readFileSync(join(dir, packageRoot, member.slice(importName.length + 1)))).digest("hex");
+    if (digests[member] !== sourceHash) {
+      problems.push(`${wheelPath} does not contain the verified ${member} bytes`);
+    }
+  }
+  for (const member of names) {
+    if (member.startsWith(`${importName}/`) && !member.endsWith("/") && !verified.has(member)) {
+      problems.push(`${wheelPath} contains ${member}, which is not a verified package source file`);
+    }
   }
   return problems;
 }

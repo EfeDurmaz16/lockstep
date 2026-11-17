@@ -7,6 +7,7 @@ import { compareEvents, parseSseEvents, REFERENCE_STREAM_EVENTS } from "../src/s
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
+import { pythonEntryPath } from "../src/py-sdk/entry.js";
 import { startReferenceServer } from "../src/serve.js";
 import { detectionRates } from "../src/detect.js";
 
@@ -46,17 +47,20 @@ describe("sse stream", () => {
     // The iterator lives on the resource; the client keeps the operation-id name as an alias of it.
     expect(files["sdk.ts"]).toMatch(/^  async \*iterate\(opts\?: RequestOptions\): AsyncIterable<[^\n]+> \{$/m);
     expect(files["sdk.ts"]).toMatch(/^  streamEventsIterator: \w+Resource\["iterate"\];$/m);
-    expect(files["sdk.py"]).toContain("class _SseStream:");
-    expect(files["sdk.py"]).toContain("def __enter__(self):");
-    expect(files["sdk.py"]).toMatch(/class EventsResource:[\s\S]*?def stream\([\s\S]*?self\._client\.streamEvents_stream[\s\S]*?def iterate\([\s\S]*?self\._client\.streamEvents_iter/);
-    expect(files["sdk.py"]).toMatch(/class AsyncEventsResource:[\s\S]*?def stream\([\s\S]*?self\._client\.streamEvents_stream[\s\S]*?def iterate\([\s\S]*?self\._client\.streamEvents_iter/);
+    // The package ships; the stream helpers are private on client.raw.
+    const streaming = files["src/stream_slice/_streaming.py"] ?? "";
+    expect(streaming).toContain("class _SseStream:");
+    expect(streaming).toContain("def __enter__(self) -> _SseStream:");
+    const events = files["src/stream_slice/resources/events.py"] ?? "";
+    expect(events).toMatch(/class EventsResource:[\s\S]*?def stream\([\s\S]*?self\._client\.raw\._streamEvents_stream[\s\S]*?def iterate\([\s\S]*?self\._client\.raw\._streamEvents_iter/);
+    expect(events).toMatch(/class AsyncEventsResource:[\s\S]*?def stream\([\s\S]*?self\._client\.raw\._streamEvents_stream[\s\S]*?def iterate\([\s\S]*?self\._client\.raw\._streamEvents_iter/);
     writeGenerated(dir, files);
     const server = await startReferenceServer(ir);
     try {
       const steps: Step[] = [{ name: "stream", operationId: "streamEvents", args: {} }];
       const http = await runHttp(ir, steps, server.url);
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
+      const py = await runPython(pythonEntryPath(dir, files), clientClassName(ir), ir, steps, server.url);
       const report = compare(http, [...ts, ...py], ir.schemas);
       expect(http[0]?.stream).toBe(true);
       expect(http[0]?.value).toEqual(REFERENCE_STREAM_EVENTS);

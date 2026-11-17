@@ -312,7 +312,8 @@ describe("naming engine: generated surfaces", () => {
     expect(files["sdk/resources/inboxes.ts"]).toContain("this.threads = new InboxesThreadsResource(client);");
     // /oauth holds no operation of its own; it still needs a class to hang grants on.
     expect(files["sdk.ts"]).toContain("this.oauth = new OauthResource(this);");
-    expect(files["sdk.py"]).toMatch(/def threads\(self\) -> "InboxesThreadsResource":/);
+    // Unquoted since #92: the package linker imports the child class for the annotation.
+    expect(files["sdk.py"]).toMatch(/def threads\(self\) -> InboxesThreadsResource:/);
     expect(files["sdk.py"]).toContain("self.oauth: OauthResource = OauthResource(self)");
     const manifest = JSON.parse(files["surface-manifest.json"]!) as { namespaces?: Array<{ path: string[] }> };
     expect(manifest.namespaces?.some((row) => row.path.join(".") === "inboxes.threads.emails")).toBe(true);

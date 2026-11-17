@@ -94,7 +94,10 @@ describe("artifact delivery metadata", () => {
     const pythonImport = pythonImportOf(files);
     expect(files["py.typed"]).toBeUndefined();
     expect(files["sdk/__init__.py"]).toBeUndefined();
-    expect(files[`src/${pythonImport}/__init__.py`]).toBe(files["sdk.py"]);
+    // The package is split into modules; sdk.py is the single-file build of the same code.
+    expect(files[`src/${pythonImport}/__init__.py`]).toContain("from ._client import");
+    expect(files[`src/${pythonImport}/_client.py`]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
+    expect(files["sdk.py"]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
     expect(files[`src/${pythonImport}/py.typed`]).toBe("");
     expect(files["pyproject.toml"]).toContain(`packages = ["src/${pythonImport}"]`);
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
@@ -138,6 +141,21 @@ describe("artifact delivery metadata", () => {
     expect(verifyPythonWheel(root, wheel)).toEqual([]);
     expect(verifyPythonWheel(root, wheel, { command: "/definitely/missing/python", args: [] })).toEqual([
       expect.stringMatching(/could not inspect .*ENOENT/),
+    ]);
+    // A member the source gate never verified (an extension module that shadows _constants.py,
+    // a stub that changes the types buyers see) is refused even though every .py matches.
+    const tampered = join(dist, "tampered.whl");
+    const append = spawnSync("python3", ["-I", "-c", [
+      "import shutil, sys, zipfile",
+      "shutil.copy(sys.argv[1], sys.argv[2])",
+      "with zipfile.ZipFile(sys.argv[2], 'a') as wheel:",
+      "    wheel.writestr(sys.argv[3] + '/_constants.cpython-313-darwin.so', b'x')",
+      "    wheel.writestr(sys.argv[3] + '/_client.pyi', 'x: int')",
+    ].join("\n"), wheel, tampered, pythonImport], { encoding: "utf8" });
+    expect(append.status, append.stderr).toBe(0);
+    expect(verifyPythonWheel(root, tampered)).toEqual([
+      expect.stringMatching(new RegExp(`contains ${pythonImport}/_constants\\.cpython-313-darwin\\.so, which is not a verified package source file`)),
+      expect.stringMatching(new RegExp(`contains ${pythonImport}/_client\\.pyi, which is not a verified package source file`)),
     ]);
     const imported = spawnSync(
       "uv",

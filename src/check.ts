@@ -33,6 +33,7 @@ import { compileRawOracle, OracleRecorder, violationLine, type RecordedViolation
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
 import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
+import { pythonEntryPath } from "./py-sdk/entry.js";
 
 export { strictTypeErrors, type KitTypeError } from "./typecheck.js";
 
@@ -468,7 +469,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       id: "generated-py",
       label: "generated Python",
       language: "py",
-      path: join(dir, "sdk.py"),
+      path: pythonEntryPath(dir, generated),
       className: clientClassName(ir),
       kind: "generated",
     },
@@ -476,7 +477,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       id: "generated-py-async",
       label: "generated Python async",
       language: "py",
-      path: join(dir, "sdk.py"),
+      path: pythonEntryPath(dir, generated),
       className: asyncClientClassName(ir),
       kind: "generated",
     },
@@ -837,7 +838,7 @@ export async function smokeGenerated(ir: ApiIR, baseUrl: string, token?: string)
   const surfacePlan = surfacePlanFromFiles(ir, files.files);
   const target = { baseUrl, token, target: "generated-semantic" as const, surfacePlan };
   const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, target);
-  const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, target);
-  const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, target);
+  const py = await runPython(pythonEntryPath(dir, files.files), clientClassName(ir), ir, steps, target);
+  const pyAsync = await runPython(pythonEntryPath(dir, files.files), asyncClientClassName(ir), ir, steps, target);
   return compare(http, [...ts, ...py, ...pyAsync], ir.schemas).mismatches.length;
 }
