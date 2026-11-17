@@ -4,7 +4,7 @@
 // when they share a verb and every segment but one, that one follows a static
 // collection name, three or more values were seen there, and every value
 // answered the same response shape. Two siblings are only reported.
-import { pathShape } from "../routes/normalize.js";
+import { pathShape } from "../match/route.js";
 import { observe, signature } from "./infer.js";
 import { parseJsonText } from "./redact.js";
 import { splitPath, type TemplateSet } from "./template.js";

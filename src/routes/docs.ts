@@ -4,7 +4,7 @@
 //   2. a curl sample:                         curl -X POST -d "a=b" "https://api.example.com/form/{id}/webhooks"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
-import { asVerb, cleanPath, routeShape, unifyHoles } from "./normalize.js";
+import { asVerb, cleanPath, routeShape, unifyHoles } from "../match/route.js";
 import type { FetchLike } from "./registry.js";
 import type { HttpVerb } from "./types.js";
 

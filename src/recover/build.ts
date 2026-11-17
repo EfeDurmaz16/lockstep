@@ -9,7 +9,7 @@
 //   - Disputes traffic cannot see (two SDKs, two verbs, nothing recorded) keep
 //     both sides in the draft and become review items.
 //   - Every element carries x-lockstep-source. Nothing is invented silently.
-import { pathShape } from "../routes/normalize.js";
+import { pathShape } from "../match/route.js";
 import { buildFleet, surfaceFromDocs, surfaceFromExtraction, type SurfaceInput } from "../routes/fleet.js";
 import type { DocsExtraction } from "../routes/docs.js";
 import type { HttpVerb, RouteExtraction } from "../routes/types.js";

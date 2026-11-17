@@ -6,7 +6,8 @@
 // over the tokens of each call's arguments. Anything the expression reader does
 // not understand comes back as "not a template", which the shared rules turn
 // into an unparsed report instead of a guess.
-import { asVerb, holeFromChain } from "./normalize.js";
+import { asVerb } from "../match/route.js";
+import { holeFromChain } from "./normalize.js";
 import type { Candidate, FileExtraction, MethodDecl, ParamEvidence } from "./types.js";
 
 export type LexLanguage = "go" | "php" | "ruby" | "java";

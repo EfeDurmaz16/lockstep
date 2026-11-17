@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { extractRoutes, sourceFiles } from "../routes/extract.js";
-import { pathShape } from "../routes/normalize.js";
+import { pathShape } from "../match/route.js";
 import type { RouteExtraction } from "../routes/types.js";
 import type { BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
 import { holesFromPieces } from "./read-js.js";

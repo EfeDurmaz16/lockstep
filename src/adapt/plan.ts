@@ -2,7 +2,7 @@
 // parameter, the body and the query. Built from the route binding read off the SDK source;
 // where the source could not be traced, conventional positions fill the gap and the plan
 // says so in its reasons. A plan that cannot place every path parameter is not emitted.
-import { paramKey } from "../routes/normalize.js";
+import { paramKey } from "../match/route.js";
 import type { Operation } from "../ir.js";
 import type { AdaptLanguage, ArgPlan, BodyField, BodySource, CallPlan, Renames, SdkMethod, SdkRoute } from "./types.js";
 

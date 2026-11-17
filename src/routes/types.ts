@@ -4,9 +4,9 @@
 // and a path template. Nothing here is executed or imported; every field is read
 // from source text and carries the file and line it was read from.
 
-export type HttpVerb = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
+import type { HttpVerb } from "../match/route.js";
 
-export const HTTP_VERBS: readonly HttpVerb[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"];
+export { HTTP_VERBS, type HttpVerb } from "../match/route.js";
 
 export type RouteLanguage = "ts" | "js" | "python" | "go" | "php" | "ruby" | "java";
 
