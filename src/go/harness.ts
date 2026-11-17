@@ -19,7 +19,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
@@ -530,7 +530,7 @@ func main() {
   return goFormat(source);
 }
 
-type Build = { binary: string } | { error: string };
+type Build = { binary: string; dir: string } | { error: string; dir?: string };
 
 const BUILDS = new Map<string, Promise<Build>>();
 
@@ -586,12 +586,25 @@ export function buildGoHarness(moduleDir: string, plan: GoKitPlan): Promise<Buil
     const result = await spawnText("go", ["build", "-o", binary, "."], { cwd: dir, env: goEnv(), timeoutMs: 240_000 });
     if (result.status !== 0) {
       const detail = `${result.stdout}\n${result.stderr}`.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 4).join("; ");
-      return { error: `generated Go did not build: ${detail}` };
+      return { error: `generated Go did not build: ${detail}`, dir };
     }
-    return { binary };
+    return { binary, dir };
   })();
   BUILDS.set(key, build);
   return build;
+}
+
+/**
+ * Remove the harness built for `moduleDir`: its directory and the 8 MB
+ * binary in it. The check calls it when it ends; a later run builds again.
+ */
+export async function disposeGoHarness(moduleDir: string): Promise<void> {
+  const key = resolve(moduleDir);
+  const build = BUILDS.get(key);
+  if (!build) return;
+  BUILDS.delete(key);
+  const { dir } = await build;
+  if (dir) rmSync(dir, { recursive: true, force: true });
 }
 
 function lookup<T>(record: Record<string, T> | undefined, name: string): T | undefined {

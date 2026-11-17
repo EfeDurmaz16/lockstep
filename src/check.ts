@@ -14,7 +14,7 @@ import { compare, runHttp, runPython, runTs } from "./harness.js";
 import { coverageOf, proposeScenarios, scenarioInputGaps, type ProposedScenario } from "./propose.js";
 import { startReferenceServer } from "./serve.js";
 import { executeScenario, type ClientTarget, type GoClientTarget } from "./scenario.js";
-import { goPlanFor } from "./go/harness.js";
+import { disposeGoHarness, goPlanFor } from "./go/harness.js";
 import { goToolchain } from "./go/gate.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
@@ -415,6 +415,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     }
   } finally {
     await server.close();
+    for (const target of goTargets) await disposeGoHarness(target.path);
   }
 
   const ok = claims.every((claim) => claim.ok);

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -257,6 +257,21 @@ describe("check runs the Go SDK against HTTP", () => {
     const report = await runLocalCheck(v2, { claims: false });
     expect(report.claims[0]?.ok, report.claims[0]?.detail).toBe(true);
     expect(report.claims[0]?.detail).toContain("async Python, and Go matched HTTP");
+  }, 180_000);
+
+  it("removes its harness directory and binary when the check ends (review: 155 dirs, 1.2 GB left behind)", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "lockstep-go-tmp-"));
+    const previous = process.env.TMPDIR;
+    process.env.TMPDIR = scratch;
+    try {
+      expect(tmpdir()).toBe(scratch);
+      const report = await runLocalCheck(ir, { claims: false });
+      expect(report.go?.ran).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = previous;
+    }
+    expect(readdirSync(scratch).filter((name) => name.startsWith("lockstep-go-harness-"))).toEqual([]);
   }, 180_000);
 
   it("goes red when the Go SDK does not build (audit M01 passed green before)", async () => {
