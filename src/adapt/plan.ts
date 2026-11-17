@@ -4,7 +4,28 @@
 // says so in its reasons. A plan that cannot place every path parameter is not emitted.
 import { paramKey } from "../routes/normalize.js";
 import type { Operation } from "../ir.js";
-import type { AdaptLanguage, ArgPlan, CallPlan, SdkMethod, SdkRoute } from "./types.js";
+import type { AdaptLanguage, ArgPlan, BodyField, BodySource, CallPlan, Renames, SdkMethod, SdkRoute } from "./types.js";
+
+/** Wire-to-SDK key renames of a body, nested where the SDK renames inner keys too. */
+export function renamesOf(fields: BodyField[]): Renames {
+  const out: Renames = {};
+  for (const field of fields) {
+    const inner = field.inner?.length ? renamesOf(field.inner) : {};
+    if (Object.keys(inner).length) out[field.wire] = [field.from, inner];
+    else if (field.wire !== field.from) out[field.wire] = field.from;
+  }
+  return out;
+}
+
+/** Body keys whose inner shape went through code the reader could not follow, with what it was. */
+export function opaqueFields(body: BodySource | undefined, prefix = ""): string[] {
+  if (!body) return [];
+  if (body.kind === "opaque") return [`the whole body (${body.ref.path.join(".") || "argument"} goes through a function the reader could not follow)`];
+  if (body.kind !== "fields") return [];
+  const walk = (fields: BodyField[], at: string): string[] =>
+    fields.flatMap((field) => [...(field.opaque ? [`${at}${field.wire} (${field.opaque})`] : []), ...walk(field.inner ?? [], `${at}${field.wire}.`)]);
+  return walk(body.fields, prefix);
+}
 
 const OPTIONS_NAME = /^(request_?options|options|opts|config|init|signal|headers|extra_headers|timeout)$/i;
 
@@ -21,7 +42,7 @@ interface Slot {
   fromPath: Record<string, string>;
   merge?: "body" | "query";
   at?: string;
-  renames?: Record<string, string>;
+  renames?: Renames;
   keywords: { name: string; value: ArgPlan | { kind: "bodyField"; field: string } | { kind: "queryField"; field: string } }[];
 }
 
@@ -60,8 +81,8 @@ export function planCall(op: Operation, method: SdkMethod, route: SdkRoute | und
       bodyPlaced = true;
     } else if (body.ref.param < slots.length) {
       const slot = slots[body.ref.param]!;
-      const renames = body.kind === "fields" ? Object.fromEntries(body.fields.filter((field) => field.wire !== field.from).map((field) => [field.wire, field.from])) : {};
-      if (body.ref.path.length === 1 && body.kind === "param") slot.at = body.ref.path[0];
+      const renames = body.kind === "fields" ? renamesOf(body.fields) : {};
+      if (body.ref.path.length === 1 && body.ref.path[0] !== "[]" && body.kind === "param") slot.at = body.ref.path[0];
       slot.merge = "body";
       if (Object.keys(renames).length) slot.renames = renames;
       bodyPlaced = true;

@@ -16,7 +16,7 @@
 import type { ApiIR, Operation } from "../ir.js";
 import { identWords, pathShape } from "../routes/normalize.js";
 import type { OperationMapping, SdkMethod, SdkRoute, SdkSurface } from "./types.js";
-import { planCall } from "./plan.js";
+import { opaqueFields, planCall } from "./plan.js";
 
 const VERB_WORDS = new Set([
   "list", "get", "retrieve", "read", "fetch", "find", "search", "create", "add", "new", "post", "put", "patch", "update",
@@ -269,6 +269,13 @@ function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof
   if (runnerUp && runnerUp.score === best.score) {
     confidence = "medium";
     reasons.push(`${runnerUp.method.path} sends the same route and scores the same`);
+  }
+  // The route is right, but the adapter cannot promise every body field reaches the wire in the
+  // SDK's spelling: audit may then report a field the SDK did send under another key as dropped.
+  const opaque = opaqueFields(best.route.binding.body);
+  if (opaque.length) {
+    confidence = "medium";
+    reasons.push(`body keys sent as given, not renamed: ${opaque.join("; ")}`);
   }
   const alternatives = [...new Set(fits.filter((fit) => fit.method !== best.method).map((fit) => fit.method.path))];
   const call = planCall(op, best.method, best.route, surface.language);

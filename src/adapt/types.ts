@@ -24,12 +24,34 @@ export interface MethodParam {
   keywordOnly?: boolean;
 }
 
+/**
+ * One body key: `wire` on the wire, `from` the key the SDK reads from its argument. `inner` holds
+ * the keys of a nested object or of each array element when the SDK renames those too
+ * (attachments[].contentType becomes content_type). `opaque` marks a value the SDK passes through
+ * code the reader could not follow (resend's renameFields(step.config, TABLE)): its inner keys are
+ * sent as given, which may drop fields the SDK expects in its own spelling.
+ */
+export interface BodyField {
+  wire: string;
+  from: string;
+  inner?: BodyField[];
+  opaque?: string;
+}
+
+/**
+ * Wire key to SDK key, nested: { reply_to: "replyTo", attachments: ["attachments", { content_type: "contentType" }] }.
+ * Applied to every element when the value is an array.
+ */
+export interface Renames {
+  [wire: string]: string | [string, Renames];
+}
+
 /** What the SDK sends as the request body, in terms of the method's parameters. */
 export type BodySource =
   /** The parameter goes on the wire as it is. */
   | { kind: "param"; ref: ParamRef }
   /** An object literal (or a helper that returns one) built from parameter fields; `wire` is the key on the wire. */
-  | { kind: "fields"; ref: ParamRef; fields: { wire: string; from: string }[]; rest: boolean }
+  | { kind: "fields"; ref: ParamRef; fields: BodyField[]; rest: boolean }
   /** Each wire key comes from its own parameter: {"title": title, "body": body}. */
   | { kind: "params"; fields: { wire: string; param: number }[] }
   /** Passed through a function the reader could not see into. Keys are sent as given. */
@@ -125,11 +147,11 @@ export type ArgPlan =
   /** The value of one spec path parameter. */
   | { kind: "pathParam"; name: string }
   /** The request body, keys renamed from wire to SDK spelling. */
-  | { kind: "body"; renames: Record<string, string> }
+  | { kind: "body"; renames: Renames }
   /** The query object. */
   | { kind: "query" }
   /** An object: some keys from path params, then body or query keys merged in. */
-  | { kind: "object"; fromPath: Record<string, string>; merge?: "body" | "query"; renames?: Record<string, string>; at?: string }
+  | { kind: "object"; fromPath: Record<string, string>; merge?: "body" | "query"; renames?: Renames; at?: string }
   /** Not passed (trailing request options). */
   | { kind: "omit" }
   /** Python: pass as a keyword argument; the value plan is nested. */

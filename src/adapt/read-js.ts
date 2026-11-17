@@ -12,7 +12,7 @@ import ts from "typescript";
 import { extractRoutes, sourceFiles } from "../routes/extract.js";
 import { cleanPath, isBareVerb, isTransportName, pathShape, routeShape } from "../routes/normalize.js";
 import type { CallSite, HttpVerb, RouteExtraction } from "../routes/types.js";
-import type { BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
+import type { BodyField, BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
 
 interface ClassInfo {
   name: string;
@@ -53,6 +53,8 @@ interface Helper {
   /** First return that reads as a path, or as an object literal (body helpers). */
   pathReturn?: ts.Expression;
   objectReturn?: ts.ObjectLiteralExpression;
+  /** Every return expression, for helpers that return attachments?.map((a) => ({ ... })). */
+  returns: ts.Expression[];
 }
 
 type Env = Map<string, { argument: ts.Expression; ctx: Ctx }>;
@@ -280,7 +282,7 @@ function collectHelpers(files: { source: ts.SourceFile }[]): Map<string, Helper>
         }
         const pathReturn = returns.find((expression) => ts.isStringLiteralLike(expression) || ts.isTemplateExpression(expression) || ts.isBinaryExpression(expression) || ts.isConditionalExpression(expression));
         const objectReturn = returns.map(unwrap).find((expression): expression is ts.ObjectLiteralExpression => ts.isObjectLiteralExpression(expression));
-        helpers.set(name, { fn, source, ...(pathReturn ? { pathReturn } : {}), ...(objectReturn ? { objectReturn } : {}) });
+        helpers.set(name, { fn, source, returns, ...(pathReturn ? { pathReturn } : {}), ...(objectReturn ? { objectReturn } : {}) });
       }
       ts.forEachChild(node, visit);
     };
@@ -371,6 +373,11 @@ class Tracer {
       if (bound) return this.ref(bound.argument, bound.ctx, depth + 1);
       const decl = this.declarationOf(value, ctx);
       if (decl && ts.isVariableDeclaration(decl) && decl.initializer) return this.ref(decl.initializer, ctx, depth + 1);
+      // for (const email of payload): each element of the parameter. "[]" in a path means "every element".
+      if (decl && ts.isVariableDeclaration(decl) && ts.isVariableDeclarationList(decl.parent) && ts.isForOfStatement(decl.parent.parent)) {
+        const base = this.ref(decl.parent.parent.expression, ctx, depth + 1);
+        return base ? { param: base.param, path: [...base.path, "[]"] } : undefined;
+      }
       if (decl && ts.isBindingElement(decl)) {
         // const { inboxId, ...content } = payload
         const pattern = decl.parent;
@@ -498,8 +505,23 @@ class Tracer {
     return name ? this.helpers.get(name) : undefined;
   }
 
+  /** The argument of the first name.push(arg) in the method. */
+  private pushedInto(name: string, ctx: Ctx): ts.Expression | undefined {
+    let found: ts.Expression | undefined;
+    const visit = (node: ts.Node): void => {
+      if (found) return;
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "push" && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === name && node.arguments[0]) {
+        found = node.arguments[0];
+        return;
+      }
+      ts.forEachChild(node, visit);
+    };
+    if (ctx.fn.body) visit(ctx.fn.body);
+    return found;
+  }
+
   /** What a call site sends as the body. */
-  body(node: ts.Expression, ctx: Ctx): BodySource | undefined {
+  body(node: ts.Expression, ctx: Ctx, depth = 0): BodySource | undefined {
     const value = unwrap(node);
     if (value.kind === ts.SyntaxKind.VoidExpression || value.kind === ts.SyntaxKind.UndefinedKeyword || value.kind === ts.SyntaxKind.NullKeyword) return undefined;
     if (ts.isIdentifier(value) && value.text === "undefined") return undefined;
@@ -507,6 +529,17 @@ class Tracer {
     const direct = this.ref(value, ctx);
     if (direct) return { kind: "param", ref: direct };
     if (ts.isObjectLiteralExpression(value)) return this.fields(value, ctx);
+    if (ts.isIdentifier(value) && depth < 4) {
+      const decl = this.declarationOf(value, ctx);
+      const init = decl && ts.isVariableDeclaration(decl) && decl.initializer ? unwrap(decl.initializer) : undefined;
+      // const emails = []; for (...) emails.push(parseEmailToApiOptions(body)): the body is the pushed element, each time.
+      if (init && ts.isArrayLiteralExpression(init) && init.elements.length === 0) {
+        const pushed = this.pushedInto(value.text, ctx);
+        return pushed ? this.body(pushed, ctx, depth + 1) : undefined;
+      }
+      // const apiOptions = parseContactPropertyToApiOptions(options)
+      if (init) return this.body(init, ctx, depth + 1);
+    }
     if (ts.isCallExpression(value)) {
       const helper = this.helperFor(value);
       const argument = value.arguments[0];
@@ -520,8 +553,61 @@ class Tracer {
     return undefined;
   }
 
-  private fields(object: ts.ObjectLiteralExpression, ctx: Ctx): BodySource | undefined {
-    const fields: { wire: string; from: string; ref: ParamRef }[] = [];
+  /**
+   * The inner keys of one body value, when the SDK reshapes them: parseAttachments(email.attachments)
+   * returning attachments?.map((a) => ({ content_type: a.contentType })), steps.map(parseStepConfig).
+   * A call the reader cannot see into is opaque; a value passed as it is has no inner keys to rename.
+   */
+  private nested(node: ts.Expression, ctx: Ctx, depth = 0): Pick<BodyField, "inner" | "opaque"> {
+    if (depth > 5) return {};
+    const value = unwrap(node);
+    if (ts.isConditionalExpression(value)) {
+      const yes = this.nested(value.whenTrue, ctx, depth + 1);
+      return yes.inner || yes.opaque ? yes : this.nested(value.whenFalse, ctx, depth + 1);
+    }
+    if (ts.isObjectLiteralExpression(value)) {
+      const inner = this.fields(value, ctx, depth + 1);
+      return inner?.kind === "fields" ? { inner: inner.fields } : {};
+    }
+    if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
+      const body = ts.isBlock(value.body) ? value.body.statements.find(ts.isReturnStatement)?.expression : value.body;
+      return body ? this.nested(body, { fn: value, source: ctx.source }, depth + 1) : {};
+    }
+    if (!ts.isCallExpression(value)) return {};
+    const name = calleeName(value);
+    if (!name || VALUE_WRAPPERS.has(name) || VALUE_METHODS.has(name) || /^(join|split|slice|concat|toISOString|filter)$/.test(name)) return {};
+    // x.steps.map(parseStepConfig) or x.items?.map((item) => ({ ... })): the shape of each element.
+    if (name === "map" && value.arguments[0]) {
+      const mapper = unwrap(value.arguments[0]);
+      if (ts.isIdentifier(mapper)) {
+        const helper = this.helpers.get(mapper.text);
+        if (!helper) return { opaque: mapper.text };
+        return this.helperShape(helper, depth);
+      }
+      return this.nested(mapper, ctx, depth + 1);
+    }
+    const helper = this.helpers.get(name);
+    if (helper && value.arguments.length >= 1) return this.helperShape(helper, depth);
+    return { opaque: name };
+  }
+
+  private helperShape(helper: Helper, depth: number): Pick<BodyField, "inner" | "opaque"> {
+    const ctx: Ctx = { fn: helper.fn, source: helper.source };
+    if (helper.objectReturn) {
+      const inner = this.fields(helper.objectReturn, ctx, depth + 1);
+      return inner?.kind === "fields" ? { inner: inner.fields } : {};
+    }
+    const first = helper.returns[0];
+    if (!first) return {};
+    const value = unwrap(first);
+    // A helper that returns its argument transformed in place (content.toString("base64")) has no keys.
+    if (ts.isIdentifier(value) && helper.fn.parameters.some((parameter) => ts.isIdentifier(parameter.name) && parameter.name.text === value.text)) return {};
+    if (ts.isIdentifier(value)) return { opaque: ts.isFunctionDeclaration(helper.fn) && helper.fn.name ? helper.fn.name.text : "a helper" };
+    return this.nested(value, ctx, depth + 1);
+  }
+
+  private fields(object: ts.ObjectLiteralExpression, ctx: Ctx, depth = 0): BodySource | undefined {
+    const fields: { wire: string; from: string; ref: ParamRef; inner?: BodyField[]; opaque?: string }[] = [];
     let rest = false;
     let restRef: ParamRef | undefined;
     for (const property of object.properties) {
@@ -534,7 +620,8 @@ class Tracer {
       const wire = ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) ? property.name.text : undefined;
       if (!wire) continue;
       const ref = ts.isShorthandPropertyAssignment(property) ? this.ref(property.name, ctx) : ts.isPropertyAssignment(property) ? this.fieldRef(property.initializer, ctx) : undefined;
-      if (ref && ref.path.length > 0) fields.push({ wire, from: ref.path[ref.path.length - 1]!, ref });
+      const shape = ts.isPropertyAssignment(property) && depth < 4 ? this.nested(property.initializer, ctx, depth) : {};
+      if (ref && ref.path.length > 0) fields.push({ wire, from: ref.path[ref.path.length - 1]!, ref, ...(shape.inner?.length ? { inner: shape.inner } : {}), ...(shape.opaque ? { opaque: shape.opaque } : {}) });
     }
     const owners = new Map<string, number>();
     for (const field of [...fields.map((entry) => entry.ref), ...(restRef ? [restRef] : [])]) {
@@ -548,7 +635,7 @@ class Tracer {
     return {
       kind: "fields",
       ref: { param: Number(param), path },
-      fields: fields.filter((entry) => entry.ref.param === Number(param)).map(({ wire, from }) => ({ wire, from })),
+      fields: fields.filter((entry) => entry.ref.param === Number(param)).map(({ wire, from, inner, opaque }) => ({ wire, from, ...(inner ? { inner } : {}), ...(opaque ? { opaque } : {}) })),
       rest,
     };
   }
@@ -563,8 +650,13 @@ class Tracer {
       const inner = this.ref(value.expression.expression, ctx);
       if (inner) return inner;
     }
-    // parseAttachments(email.attachments): a transform of one field.
-    if (ts.isCallExpression(value) && value.arguments.length === 1) return this.ref(value.arguments[0]!, ctx);
+    // parseAttachments(email.attachments), renameFields(step.config, TABLE): a transform of one field.
+    if (ts.isCallExpression(value)) {
+      for (const argument of value.arguments) {
+        const found = this.ref(argument, ctx);
+        if (found) return found;
+      }
+    }
     // email.template ? { ... } : void 0
     if (ts.isConditionalExpression(value)) return this.ref(value.condition, ctx);
     return undefined;
@@ -701,6 +793,9 @@ function bindSite(tracer: Tracer, fn: ts.FunctionLikeDeclaration, source: ts.Sou
       if (CONFIG_BODY_KEYS.includes(key) && site.verb !== "GET") binding.body = tracer.body(value, ctx);
       if (/^(params|query|searchParams|qs|queryString)$/.test(key)) binding.query ??= tracer.ref(value, ctx) ?? tracer.objectRef(value, ctx);
     }
+    // post("/emails/batch", emails, { ...requestOptions, headers }): options hold the headers, the body is positional.
+    const positional = args[pathIndex + 1];
+    if (!binding.body && site.verb !== "GET" && site.verb !== "HEAD" && positional && positional !== config && !found.inConfig) binding.body = tracer.body(positional, ctx);
     return binding;
   }
   if (site.verb !== "GET" && site.verb !== "HEAD") {

@@ -101,7 +101,10 @@ describe("adapt v2 on resend npm 6.38.1", () => {
 
   it("points no high-confidence row at a method that sends another route", () => {
     const high = rows.filter((row) => row.confidence === "high" && row.evidence === "route");
-    expect(high.length).toBe(138);
+    // 138 route rows; two are medium because part of their body goes through code the reader does
+    // not follow (automations steps[].config, the contact import form data), so not every field is promised.
+    expect(high.length).toBe(136);
+    expect(rows.filter((row) => row.confidence === "medium").map((row) => `${row.method} ${row.path}`).sort()).toEqual(["POST /automations", "POST /contacts/imports"]);
     expect(high.filter((row) => !sends(row.target, row.method, row.path)).map((row) => `${row.method} ${row.path} -> ${row.target}`)).toEqual([]);
   });
 
@@ -146,7 +149,9 @@ describe("adapt v2 on resend npm 6.38.1", () => {
   });
 
   it("plans calls in the SDK's own argument shapes", () => {
-    expect(byRoute(rows, "POST /emails").call?.args).toEqual([{ kind: "body", renames: { reply_to: "replyTo", scheduled_at: "scheduledAt", topic_id: "topicId" } }]);
+    expect(byRoute(rows, "POST /emails").call?.args).toEqual([
+      { kind: "body", renames: { attachments: ["attachments", { content_type: "contentType", content_id: "contentId" }], reply_to: "replyTo", scheduled_at: "scheduledAt", topic_id: "topicId" } },
+    ]);
     expect(byRoute(rows, "GET /automations/{automation_id}/runs/{run_id}").call?.args).toEqual([{ kind: "object", fromPath: { automationId: "automation_id", runId: "run_id" } }]);
     expect(byRoute(rows, "PATCH /contacts/{id}").call?.args).toEqual([{ kind: "object", fromPath: { id: "id" }, merge: "body", renames: { first_name: "firstName", last_name: "lastName" } }]);
     expect(byRoute(rows, "GET /api-keys").call?.args).toEqual([{ kind: "query" }]);

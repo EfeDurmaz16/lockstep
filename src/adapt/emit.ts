@@ -45,7 +45,7 @@ function tsArg(plan: ArgPlan): string {
     case "pathParam":
       return tsVar(plan.name);
     case "body":
-      return Object.keys(plan.renames).length ? `rename(body, ${JSON.stringify(plan.renames)})` : "body";
+      return Object.keys(plan.renames).length ? `rename(body, ${JSON.stringify(plan.renames)} as Renames)` : "body";
     case "query":
       return "definedQuery(query)";
     case "omit":
@@ -54,7 +54,7 @@ function tsArg(plan: ArgPlan): string {
       return tsArg(plan.value as ArgPlan);
     case "object": {
       const parts: string[] = [];
-      if (plan.merge === "body" && !plan.at) parts.push(Object.keys(plan.renames ?? {}).length ? `...asObject(rename(body, ${JSON.stringify(plan.renames)}))` : "...asObject(body)");
+      if (plan.merge === "body" && !plan.at) parts.push(Object.keys(plan.renames ?? {}).length ? `...asObject(rename(body, ${JSON.stringify(plan.renames)} as Renames))` : "...asObject(body)");
       if (plan.merge === "query") parts.push("...definedQuery(query)");
       if (plan.at) parts.push(`${JSON.stringify(plan.at)}: ${plan.merge === "query" ? "definedQuery(query)" : "body"}`);
       for (const [key, name] of Object.entries(plan.fromPath)) parts.push(`${JSON.stringify(key)}: ${tsVar(name)}`);
@@ -155,10 +155,20 @@ function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-/** Wire keys to the SDK's own spelling, top level only: reply_to becomes replyTo when the SDK reads replyTo. */
-function rename(value: unknown, renames: Record<string, string>): unknown {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => [renames[key] ?? key, entry]));
+type Renames = { [wire: string]: string | [string, Renames] };
+
+/**
+ * Wire keys to the SDK's own spelling: reply_to becomes replyTo when the SDK reads replyTo.
+ * Nested rules rename inner keys too, and every element of an array (emails.batch, attachments[]).
+ */
+function rename(value: unknown, renames: Renames): unknown {
+  if (Array.isArray(value)) return value.map((entry) => rename(entry, renames));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => {
+    const rule = renames[key];
+    if (rule === undefined) return [key, entry];
+    return typeof rule === "string" ? [rule, entry] : [rule[0], rename(entry, rule[1])];
+  }));
 }
 
 function definedQuery(query: Query | undefined): Query {
@@ -310,9 +320,20 @@ def _as_dict(value):
 
 
 def _rename(value, renames):
+    if isinstance(value, list):
+        return [_rename(entry, renames) for entry in value]
     if not isinstance(value, dict):
         return value
-    return {renames.get(key, key): entry for key, entry in value.items()}
+    out = {}
+    for key, entry in value.items():
+        rule = renames.get(key)
+        if rule is None:
+            out[key] = entry
+        elif isinstance(rule, str):
+            out[rule] = entry
+        else:
+            out[rule[0]] = _rename(entry, rule[1])
+    return out
 
 
 def _defined(query):

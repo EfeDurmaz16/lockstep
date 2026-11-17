@@ -1,9 +1,12 @@
 // One test per finding of the adversarial review of adapt v2 (PR #96).
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { routesFromIr } from "../src/adapter.js";
 import { configuredAuditSurfaceLag, loadAuditConfig } from "../src/audit.js";
 import { adaptSurface, type Installer, runAdapt } from "../src/adapt/command.js";
 import { loadReviewedRegistry } from "../src/adapt/registry.js";
@@ -335,4 +338,86 @@ describe("generator-built SDKs", () => {
     expect(run.surface.notes.join(" ")).toMatch(/matched by name only/);
     expect(result.exitCode).toBe(1);
   });
+});
+
+// The wire, not the mapping table: every generated resend npm adapter method is called against a
+// local recorder, and the verb and path it sends must be the operation's. Then one SDK-renamed
+// body field per reshaped operation must arrive under its wire name. Before, a body built by a
+// helper (contact properties), an array body (batch) and nested keys (attachments[]) lost them.
+describe("the resend npm adapter on the wire", () => {
+  it("sends every mapped operation's verb and path, and renamed body fields under their wire names", async () => {
+    const project = tempDir("lockstep-adapt-recorder-");
+    writeFileSync(join(project, "package.json"), '{"type":"module"}\n');
+    const ir = loadOpenApi(join(FIX, "resend-trimmed.yaml"));
+    // resend imports postal-mime and standardwebhooks at load; neither is on the request path, so stubs do.
+    cpSync(join(FIX, "resend-npm"), join(project, "sdk", "resend"), { recursive: true });
+    for (const [name, source] of [["postal-mime", "export default class PostalMime {}\n"], ["standardwebhooks", "export class Webhook {}\n"]] as const) {
+      mkdirSync(join(project, "node_modules", name), { recursive: true });
+      writeFileSync(join(project, "node_modules", name, "package.json"), `{"name":"${name}","type":"module","main":"index.js"}\n`);
+      writeFileSync(join(project, "node_modules", name, "index.js"), source);
+    }
+    const result = await runAdapt({ ir, positionals: [], fromDir: join(project, "sdk", "resend"), projectRoot: project });
+    const run = result.runs[0]!;
+    const seen: { method: string; path: string; body: unknown }[] = [];
+    const server = createServer((request, response) => {
+      let raw = "";
+      request.on("data", (chunk: Buffer) => (raw += chunk.toString()));
+      request.on("end", () => {
+        let body: unknown = raw;
+        try {
+          body = raw ? JSON.parse(raw) : undefined;
+        } catch {
+          // multipart and form bodies stay text
+        }
+        seen.push({ method: request.method ?? "", path: (request.url ?? "").split("?")[0]!, body });
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end('{"object":"recorded","id":"rec","data":[]}');
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", () => done()));
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const adapter = (await import(join(project, "adapters", "resend_ts.ts"))) as Record<string, new (options: { baseUrl: string; token?: string }) => Record<string, (...args: unknown[]) => Promise<unknown>>>;
+      const client = new adapter.ResendPublished!({ baseUrl, token: "re_test" });
+      const routes = routesFromIr(ir);
+      const ops = ir.resources.flatMap((resource) => resource.operations);
+      const wrong: string[] = [];
+      // Bodies the SDK walks before it sends: an empty object is not an array, and automations maps steps.
+      const bodies: Record<string, unknown> = { "POST /emails/batch": [], "POST /automations": { name: "a", steps: [], connections: [] } };
+      for (const row of run.mappings.filter((mapping) => mapping.target && mapping.call)) {
+        const index = ops.findIndex((op) => op.id === row.operationId);
+        const route = routes[index]!;
+        const args: unknown[] = [...route.pathParams.map((name) => `ID_${name}`), ...(route.hasBody ? [bodies[`${row.method} ${row.path}`] ?? {}] : []), ...(route.hasQuery ? [{}] : [])];
+        const before = seen.length;
+        try {
+          await client[route.directMethods!.ts]!(...args);
+        } catch {
+          // A thrown SDK validation still has to have sent nothing wrong; the check below counts requests.
+        }
+        const sent = seen.slice(before);
+        const want = `${row.method} ${row.path.replace(/\{([^}]+)\}/g, (_, name: string) => `ID_${name}`)}`;
+        if (!sent.some((request) => `${request.method} ${request.path}` === want)) wrong.push(`${row.operationId}: want ${want}, sent ${sent.map((request) => `${request.method} ${request.path}`).join(", ") || "nothing"}`);
+      }
+      expect(wrong).toEqual([]);
+
+      const last = async (call: () => Promise<unknown>) => {
+        const before = seen.length;
+        await call().catch(() => undefined);
+        return seen.slice(before).pop()?.body as Record<string, unknown> & Record<number, Record<string, unknown>>;
+      };
+      const email = { from: "a@a.test", to: "b@b.test", subject: "s", html: "<p>x</p>", reply_to: "r@r.test", attachments: [{ filename: "f.txt", content: "eA==", content_type: "text/plain" }] };
+      const property = await last(() => client.contact_properties_create!({ key: "plan", type: "string", fallback_value: "free" }));
+      expect(property).toMatchObject({ key: "plan", fallback_value: "free" });
+      const sentEmail = await last(() => client.emails_send!(email));
+      expect(sentEmail).toMatchObject({ reply_to: "r@r.test", attachments: [{ content_type: "text/plain" }] });
+      const batch = await last(() => client.emails_send_batch!([email]));
+      expect(batch[0]).toMatchObject({ reply_to: "r@r.test", attachments: [{ content_type: "text/plain" }] });
+      // automations.create renames steps[].config through a lookup table the reader cannot follow: not promised, and said so.
+      const automation = run.mappings.find((mapping) => mapping.operationId === "automations/create" || `${mapping.method} ${mapping.path}` === "POST /automations")!;
+      expect(automation.confidence).toBe("medium");
+      expect(automation.reasons.join(" ")).toMatch(/steps\.config \(renameFields\)/);
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  }, 120_000);
 });
