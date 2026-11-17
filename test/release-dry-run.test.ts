@@ -50,7 +50,7 @@ function fakeRunner(overrides: (call: Call) => ReleaseCommandResult | undefined 
       const files = [...REQUIRED_PACKED_FILES].map((path) => ({ path }));
       return { status: 0, stdout: JSON.stringify({ lockstep: { filename: "lockstep-0.2.0.tgz", files, size: 600_000, unpackedSize: 2_500_000 } }), stderr: "" };
     }
-    if (command === "npx") return { status: 0, stdout: args.at(-1) === "check" ? "Result: PASS\n" : "ok\n", stderr: "" };
+    if (command === "npx") return { status: 0, stdout: args[4] === "check" ? "Result: PASS\n" : "ok\n", stderr: "" };
     if (command === "npm" && args[0] === "view") return { status: 1, stdout: "", stderr: "npm error code E404\nnpm error 404 Not Found" };
     if (command === "npm" && args[0] === "publish") return { status: 0, stdout: "", stderr: "npm notice" };
     return { status: 1, stdout: "", stderr: `unexpected ${command} ${args.join(" ")}` };
@@ -89,12 +89,20 @@ describe("release dry run", () => {
     const { runner, calls } = fakeRunner();
     const report = runReleaseDryRun({ root: fixtureRoot(), runner, nodeVersion: "v22.23.2" });
     const starts = calls.filter((call) => call.command === "npx");
-    expect(starts.map((call) => call.args.at(-1))).toEqual(["init", "generate", "check"]);
+    expect(starts.map((call) => call.args.slice(4))).toEqual([["init"], ["generate"], ["check", "--allow-stub"]]);
     for (const call of starts) {
       expect(call.args.slice(0, 4)).toEqual(["--yes", "--package", join(report.workDir, "pack", "lockstep-0.2.0.tgz"), "lockstep"]);
       expect(call.cwd).toBe(join(report.workDir, "app"));
       expect(call.env.npm_config_cache).toBe(join(report.workDir, "npm-cache"));
     }
+  });
+
+  it("checks a real spec without --allow-stub", () => {
+    const { runner, calls } = fakeRunner();
+    const spec = join(mkdtempSync(join(tmpdir(), "lockstep-dry-run-spec-")), "openapi.yaml");
+    writeFileSync(spec, "openapi: 3.0.3\ninfo: { title: t, version: '1' }\npaths: {}\n");
+    runReleaseDryRun({ root: fixtureRoot(), runner, nodeVersion: "v22.23.2", spec });
+    expect(calls.filter((call) => call.command === "npx").map((call) => call.args.slice(4))).toEqual([["init"], ["generate"], ["check"]]);
   });
 
   it("keeps npm tokens out of every subprocess", () => {
@@ -106,17 +114,17 @@ describe("release dry run", () => {
   });
 
   it("fails when check exits 0 without saying PASS", () => {
-    const { runner } = fakeRunner((call) => (call.command === "npx" && call.args.at(-1) === "check" ? { status: 0, stdout: "0 scenarios\n", stderr: "" } : undefined));
+    const { runner } = fakeRunner((call) => (call.command === "npx" && call.args[4] === "check" ? { status: 0, stdout: "0 scenarios\n", stderr: "" } : undefined));
     const report = runReleaseDryRun({ root: fixtureRoot(), runner, nodeVersion: "v22.23.2" });
     expect(report.ok).toBe(false);
     expect(report.checks.find((row) => row.id === "start.npx")?.status).toBe("failed");
   });
 
   it("stops at the first failed start step and never reaches publish", () => {
-    const { runner, calls } = fakeRunner((call) => (call.command === "npx" && call.args.at(-1) === "generate" ? { status: 1, stdout: "", stderr: "boom" } : undefined));
+    const { runner, calls } = fakeRunner((call) => (call.command === "npx" && call.args[4] === "generate" ? { status: 1, stdout: "", stderr: "boom" } : undefined));
     const report = runReleaseDryRun({ root: fixtureRoot(), runner, nodeVersion: "v22.23.2" });
     expect(report.ok).toBe(false);
-    expect(calls.some((call) => call.args.at(-1) === "check")).toBe(false);
+    expect(calls.some((call) => call.args[4] === "check")).toBe(false);
     expect(calls.some((call) => call.args[0] === "publish")).toBe(false);
   });
 

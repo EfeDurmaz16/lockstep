@@ -216,10 +216,12 @@ export function runReleaseDryRun(options: ReleaseDryRunOptions): ReleaseDryRunRe
       if (options.spec) copyFileSync(options.spec, join(app, /\.json$/i.test(options.spec) ? "openapi.json" : "openapi.yaml"));
       // An empty npm cache: the stranger has never installed anything we depend on.
       const env = credentialFreeEnv({ npm_config_cache: join(workDir, "npm-cache"), npm_config_update_notifier: "false" });
+      // check refuses init's placeholder (exit 2). Without --spec the start runs on that
+      // placeholder, so the dry run opts in with --allow-stub, the flag a stranger would pass.
       const steps: Array<[string, string[]]> = [
         ["init", ["init"]],
         ["generate", ["generate"]],
-        ["check", ["check"]],
+        ["check", options.spec ? ["check"] : ["check", "--allow-stub"]],
       ];
       const problems: string[] = [];
       for (const [step, args] of steps) {
@@ -236,7 +238,7 @@ export function runReleaseDryRun(options: ReleaseDryRunOptions): ReleaseDryRunRe
         : {
           id: "start.npx",
           status: "ok",
-          detail: `clean dir${options.spec ? ` with ${basename(options.spec)}` : ""}, empty npm cache: npx ${BIN_NAME} init, generate, check in ${(total / 1000).toFixed(1)}s`,
+          detail: `clean dir${options.spec ? ` with ${basename(options.spec)}` : " with the init placeholder"}, empty npm cache: npx ${BIN_NAME} init, generate, check${options.spec ? "" : " --allow-stub"} in ${(total / 1000).toFixed(1)}s`,
         });
       if (failed()) return report();
     }
