@@ -13,7 +13,9 @@ import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs } from "./harness.js";
 import { coverageOf, proposeScenarios, scenarioInputGaps, type ProposedScenario } from "./propose.js";
 import { startReferenceServer } from "./serve.js";
-import { executeScenario, type ClientTarget } from "./scenario.js";
+import { executeScenario, type ClientTarget, type GoClientTarget } from "./scenario.js";
+import { goPlanFor } from "./go/harness.js";
+import { goToolchain } from "./go/gate.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
 import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
@@ -39,6 +41,8 @@ export interface CheckReport {
   claims: ClaimResult[];
   /** Omissions the overlay waived so the claims could run at all. */
   waived?: string[];
+  /** Whether claim 1 replayed the scenarios through the generated Go SDK, and if not, why. */
+  go?: { ran: boolean; detail: string };
   lines: string[];
 }
 
@@ -207,7 +211,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const declaredOperationCount = operationCount + omittedCount;
   const omittedDetail = `${omittedCount} declared operation${omittedCount === 1 ? " was" : "s were"} omitted`;
   const server = await startReferenceServer(ir);
-  const clients: ClientTarget[] = [
+  const goPlan = generated["go/go.mod"] ? goPlanFor(ir, generated, surfacePlan) : undefined;
+  const goSkip = !goPlan
+    ? "no Go module was generated"
+    : goPlan.unsupported ?? (goToolchain() ? undefined : "no go toolchain on PATH");
+  const goTargets: GoClientTarget[] = goPlan && !goSkip
+    ? [{ id: "generated-go", label: "generated Go", language: "go", path: join(dir, "go"), goPlan, kind: "generated" }]
+    : [];
+  const clients: Array<ClientTarget | GoClientTarget> = [
     {
       id: "generated-ts",
       label: "generated TypeScript",
@@ -232,6 +243,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       className: asyncClientClassName(ir),
       kind: "generated",
     },
+    ...goTargets,
   ];
 
   let findings = readiness.reduce((total, entry) => total + entry.gaps.length, 0);
@@ -257,7 +269,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       detail: findings
         ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
           : scenarios.length
-          ? `${scenarios.length} scenarios, TypeScript, Python, and async Python matched HTTP`
+          ? `${scenarios.length} scenarios, TypeScript, Python, async Python${goTargets.length ? ", and Go" : ""} matched HTTP${goSkip ? `; Go not run: ${goSkip}` : ""}`
           : declaredOperationCount === 0
             ? "the spec declares no operations"
             : `0 runnable scenarios from ${proposed.length} proposed; the SDK-vs-HTTP sample was not exercised${omittedCount ? `; ${omittedDetail}` : ""}`,
@@ -444,6 +456,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     ok,
     claims,
     ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
+    go: goTargets.length
+      ? { ran: readyScenarios.length > 0, detail: `${readyScenarios.length} scenarios replayed through the generated Go SDK` }
+      : { ran: false, detail: goSkip ?? "not run" },
     lines,
   };
 }

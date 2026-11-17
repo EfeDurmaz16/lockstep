@@ -78,7 +78,7 @@ export interface GoOperationPlan {
   method: string;
   pager?: string;
   pagerItem?: string;
-  pathArgs: { wire: string; local: string; scalar: GoScalar }[];
+  pathArgs: { wire: string; local: string; scalar: GoScalar; type: string }[];
   body?: { type: string; optional: boolean; encoding: "json" | "form" | "multipart" };
   params?: { type: string; byValue: boolean; fields: GoParamField[] };
   result: { kind: GoResultKind; type: string };
@@ -484,7 +484,7 @@ function buildOperation(
       serviceType: service.type,
       method,
       ...(pager ? { pager, pagerItem } : {}),
-      pathArgs: pathArgs.map(({ wire, local, scalar }) => ({ wire, local, scalar })),
+      pathArgs: pathArgs.map(({ wire, local, scalar, type }) => ({ wire, local, scalar, type: type.expr })),
       ...(bodyPlan ? { body: bodyPlan } : {}),
       ...(paramsPlan ? { params: paramsPlan } : {}),
       result: { kind: resultKind, type: resultType?.expr ?? "" },

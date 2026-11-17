@@ -26,12 +26,13 @@ import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
 import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactValue as redactWireValue, withFetchTrace, type WireTrace } from "./wire.js";
+import type { ForeignWireExchange } from "./go/harness.js";
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
 import { GraphqlError, readGraphqlResponse } from "./graphql.js";
 
-export type Surface = "http" | "ts" | "py" | "cli";
+export type Surface = "http" | "ts" | "py" | "go" | "cli";
 
 export type FindingClass = "client" | "spec" | "harness";
 
@@ -569,6 +570,52 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
     headers,
     body: step.body,
   }, requestSecrets(options), op.path);
+}
+
+/**
+ * A wire exchange recorded by another process (the Go check harness), redacted
+ * and canonicalized with this process's comparison key, so its credential tags
+ * and body pairs compare with the oracle's the way an in-process trace does.
+ */
+export async function foreignWireTrace(exchange: ForeignWireExchange, options: RunOptions, pathTemplate?: string): Promise<WireTrace> {
+  const secrets = requestSecrets(options);
+  const headers = Object.fromEntries(Object.entries(exchange.requestHeaders).map(([key, value]) => [key.toLowerCase(), value]));
+  let requestBody: unknown;
+  const raw = exchange.requestBody ? Buffer.from(exchange.requestBody, "base64") : undefined;
+  if (raw?.length) {
+    try {
+      const contentType = headers["content-type"];
+      const parsed = await canonicalRequestBody(new Request("http://lockstep.invalid/", {
+        method: "POST",
+        headers: contentType ? { "content-type": contentType } : {},
+        body: raw,
+      }));
+      requestBody = redactWireValue(parsed, secrets, WIRE_COMPARISON_KEY);
+    } catch {
+      requestBody = undefined;
+    }
+  }
+  const responseRaw = exchange.responseBody ? Buffer.from(exchange.responseBody, "base64").toString("utf8") : "";
+  const responseType = Object.entries(exchange.responseHeaders).find(([key]) => key.toLowerCase() === "content-type")?.[1] ?? "";
+  let responseBody: unknown;
+  if (responseRaw && /json/i.test(responseType)) {
+    try {
+      responseBody = redactWireValue(JSON.parse(responseRaw), secrets, WIRE_COMPARISON_KEY);
+    } catch {
+      responseBody = undefined;
+    }
+  }
+  return {
+    method: exchange.method.toUpperCase(),
+    url: redactUrl(exchange.url, secrets, WIRE_COMPARISON_KEY, pathTemplate),
+    requestHeaders: redactHeaders(headers, secrets, WIRE_COMPARISON_KEY),
+    requestBody,
+    ...(exchange.status !== undefined ? { status: exchange.status } : {}),
+    responseHeaders: redactHeaders(Object.fromEntries(Object.entries(exchange.responseHeaders).map(([key, value]) => [key.toLowerCase(), value])), secrets, WIRE_COMPARISON_KEY),
+    ...(responseBody !== undefined ? { responseBody } : {}),
+    ms: exchange.ms,
+    ...(exchange.error ? { error: redactString(secrets.reduce((text, secret) => text.split(secret).join("<credential>"), exchange.error)) } : {}),
+  };
 }
 
 /** Every secret the run may put on the wire: the compatibility token plus named credentials. */
