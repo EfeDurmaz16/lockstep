@@ -144,11 +144,27 @@ function limitFromUrl(current?: URL, pagination?: Pagination): number | undefine
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+/**
+ * The continuation of a cursor page that names no cursor but says \`has_more: true\`
+ * (Stripe, Resend, OpenAI): the last row's id, sent through the declared cursor
+ * parameter. Mirrors the emitted Python pager, so the oracle walks the same pages.
+ * Only for a pager with no declared cursor path; a declared path is authoritative.
+ */
+function hasMoreCursor(body: unknown, itemsPath: string | undefined, pagination: Pagination | undefined): string | undefined {
+  if (!pagination || (pagination.style ?? "cursor") !== "cursor" || pagination.cursorPath) return undefined;
+  if (!isRecord(body) || body.has_more !== true) return undefined;
+  const last = itemsFromPage(body, itemsPath).at(-1);
+  // The id only, as the Python pager reads it: a name is not a cursor.
+  const id = isRecord(last) ? last.id : undefined;
+  return (typeof id === "string" && id) || (typeof id === "number" && Number.isInteger(id)) ? String(id) : undefined;
+}
+
 export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, pagination?: Pagination): boolean {
   const items = itemsFromPage(body, itemsPath);
   if (items.length === 0) return true;
   if (nextLink(body, pagination)) return false;
-  if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath);
+  if (pagination && !pagination.cursorPath && (pagination.style ?? "cursor") === "cursor" && isRecord(body) && body.has_more === false) return true;
+  if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath) && !hasMoreCursor(body, itemsPath ?? pagination?.itemsPath, pagination);
   // An offset page that carries an explicit `next: null` (or "") is the wire saying
   // done. Absence says nothing: the arithmetic walk continues, so a page that omits
   // the field cannot end the walk early. Mirrored by the emitted offset pagers.
@@ -168,7 +184,7 @@ export function nextPageUrl(body: unknown, pagination?: Pagination, current?: UR
   const link = nextLink(body, pagination);
   if (link && current) return new URL(link, current).toString();
   if (link) return link;
-  const cursor = cursorFromPage(body, pagination?.cursorPath);
+  const cursor = cursorFromPage(body, pagination?.cursorPath) ?? hasMoreCursor(body, pagination?.itemsPath, pagination);
   if (cursor && /^https?:\/\//.test(cursor)) return cursor;
   if (cursor && current) {
     const next = new URL(current.href);

@@ -1634,3 +1634,57 @@ describe("listAll returns an array", () => {
     expect(files["sdk.py"]).toMatch(/return list\(self\._paginate\w*\(query\)\)/);
   });
 });
+
+describe("has_more pagination with no declared cursor", () => {
+  // Trimmed from Resend's GET /domains: { object, has_more, data } and an `after` id cursor.
+  const spec = JSON.stringify({
+    openapi: "3.1.0", info: { title: "Mail", version: "1" }, servers: [{ url: "http://127.0.0.1:1" }],
+    paths: {
+      "/domains": {
+        get: {
+          operationId: "listDomains", tags: ["domains"],
+          parameters: [{ name: "limit", in: "query", schema: { type: "integer" } }, { name: "after", in: "query", schema: { type: "string" } }],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: {
+            type: "object", required: ["object", "has_more", "data"],
+            properties: { object: { type: "string" }, has_more: { type: "boolean" }, data: { type: "array", items: { type: "object", required: ["id"], properties: { id: { type: "string" } } } } },
+          } } } } },
+        },
+      },
+    },
+  });
+
+  it("walks page two in the check oracle, TypeScript and Python alike, and stops on has_more: false", async () => {
+    const ir = parseOpenApi("mail", spec);
+    const op = ir.resources.flatMap((resource) => resource.operations).find((row) => row.id === "listDomains");
+    expect(op?.pagination?.cursorPath).toBeUndefined();
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-has-more-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+    const ids = ["d_1", "d_2", "d_3", "d_4", "d_5"];
+    const calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.search);
+      const after = url.searchParams.get("after");
+      const start = after ? ids.indexOf(after) + 1 : 0;
+      const limit = Number(url.searchParams.get("limit") ?? "2");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ object: "list", has_more: start + limit < ids.length, data: ids.slice(start, start + limit).map((id) => ({ id })) }));
+    });
+    try {
+      // The oracle alone: three pages, and has_more: false on the third ends the walk.
+      const walk = await walkGetPages(`${server.url}/domains?limit=2`, { maxPages: 5, itemsPath: op?.pagination?.itemsPath, pagination: op?.pagination });
+      expect(walk.ids).toEqual(ids);
+      expect(walk.pages).toBe(3);
+      const steps: Step[] = [{ name: "walk has_more", operationId: "listDomains", args: {}, query: { limit: 2 }, walkPages: 5 }];
+      const http = await runHttp(ir, steps, server.url);
+      const tsRows = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
+      const pyRows = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
+      expect(compare(http, [...tsRows, ...pyRows], ir.schemas).mismatches).toEqual([]);
+      const { MailClient } = await import(pathToFileURL(join(dir, "sdk.ts")).href) as { MailClient: new (options: { baseUrl: string }) => { domains: { listAll: (query: { limit: number }) => Promise<Array<{ id: string }>> } } };
+      expect((await new MailClient({ baseUrl: server.url }).domains.listAll({ limit: 2 })).map((row) => row.id)).toEqual(ids);
+      expect(calls.filter((search) => search.includes("after=d_5"))).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});

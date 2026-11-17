@@ -2101,7 +2101,16 @@ ${progressCheck}      for (const row of rows) yield row;
         next = linked[${JSON.stringify(cursorKey)}] as unknown as string | number | undefined;
 ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
       }
-      if (next == null || String(next) === "" || rows.length === 0) break;
+${named ? "" : `      // No declared cursor: a has_more page continues after its last row's id, as the
+      // Python pager and the check oracle do. Stopping here would return page one as the list.
+      const hasMore = page && typeof page === "object" && !Array.isArray(page) ? (page as { has_more?: unknown }).has_more : undefined;
+      if (hasMore === false) break;
+      if ((next == null || String(next) === "") && !linked && rows.length > 0 && hasMore === true) {
+        const lastId = (rows[rows.length - 1] as unknown as { id?: unknown } | undefined)?.id;
+        if (!((typeof lastId === "string" && lastId) || typeof lastId === "number")) throw new Error("the page says has_more but names no cursor, and its last row has no id");
+        next = lastId;
+      }
+`}      if (next == null || String(next) === "" || rows.length === 0) break;
       const cursorKey = String(next);
       if (seenCursors.has(cursorKey)) break;
       seenCursors.add(cursorKey);
