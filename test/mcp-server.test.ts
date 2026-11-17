@@ -100,7 +100,7 @@ async function writeKit(api: ApiIR, config?: McpServerConfig): Promise<Kit> {
 /** An upstream that counts requests and answers from a route table: proof of what did and did not reach the API. */
 interface Upstream {
   url: string;
-  requests: Array<{ method: string; path: string; authorization?: string; userAgent?: string }>;
+  requests: Array<{ method: string; path: string; authorization?: string; userAgent?: string; apiKey?: string }>;
   closedEarly: string[];
   close(): Promise<void>;
 }
@@ -110,7 +110,8 @@ async function startUpstream(routes: (request: IncomingMessage, response: Server
   const closedEarly: string[] = [];
   const server: Server = createServer((request, response) => {
     const path = request.url ?? "/";
-    requests.push({ method: request.method ?? "", path, authorization: request.headers.authorization, userAgent: request.headers["user-agent"] });
+    const apiKey = request.headers["x-api-key"];
+    requests.push({ method: request.method ?? "", path, authorization: request.headers.authorization, userAgent: request.headers["user-agent"], ...(typeof apiKey === "string" ? { apiKey } : {}) });
     response.on("close", () => { if (!response.writableEnded) closedEarly.push(path); });
     request.resume();
     if (routes(request, response)) return;
@@ -646,6 +647,54 @@ describe("generated MCP server: destructive writes that do not say delete", () =
     } finally {
       await upstream.close();
     }
+  }, 120_000);
+});
+
+describe("generated MCP server: a spec that declares no authentication", () => {
+  it("sends the credential it was given, names it only when it is used, and refuses a templated base URL", async () => {
+    const upstream = await startUpstream((request, response) => (request.headers.authorization || request.headers["x-api-key"] ? json(response, 200, { items: [], total: 0 }) : json(response, 401, { error: "no credential" })));
+    try {
+      const bearerKit = await writeKit(things);
+      const env = { THINGS_BASE_URL: upstream.url, THINGS_API_KEY: "sekret" };
+      expect((await callInProcess(bearerKit, [], env, "things_things_list", {})).isError).toBeUndefined();
+      expect(upstream.requests.at(-1)?.authorization).toBe("Bearer sekret");
+      expect(bearerKit.files["MCP.md"]).toContain("Authorization: Bearer <token>");
+      // No token set: the 401 says which variable to set and how it is sent.
+      const anonymous = payload(await callInProcess(bearerKit, [], { THINGS_BASE_URL: upstream.url }, "things_things_list", {})) as { next_steps: string[] };
+      expect(anonymous.next_steps.join(" ")).toContain("THINGS_API_KEY in the server's environment; it is sent as Authorization: Bearer <token>");
+
+      const headerKit = await writeKit(things, { auth: "header:X-Api-Key" });
+      expect((await callInProcess(headerKit, [], env, "things_things_list", {})).isError).toBeUndefined();
+      expect(upstream.requests.at(-1)).toMatchObject({ apiKey: "sekret", authorization: undefined });
+
+      const noneKit = await writeKit(things, { auth: "none" });
+      const refused = payload(await callInProcess(noneKit, [], env, "things_things_list", {})) as { next_steps: string[] };
+      expect(upstream.requests.at(-1)?.authorization).toBeUndefined();
+      expect(refused.next_steps.join(" ")).toContain("sends no credential");
+      expect(refused.next_steps.join(" ")).not.toContain("Check THINGS_API_KEY");
+      expect(() => parseMcpServerConfig({ auth: "cookie" })).toThrow(/mcp.auth/);
+      expect(() => buildMcpServerPlan(depot, mcpOperationSeeds(depot), { config: { auth: "bearer" }, version: "1", authSchemes: mcpServerAuthSchemes(depot) })).toThrow(/declares no security scheme/);
+    } finally {
+      await upstream.close();
+    }
+
+    const regional = parseOpenApi("regional", `
+openapi: 3.0.3
+info: { title: Regional, version: 1.0.0 }
+servers: [{ url: "https://{region}.regional.example/api/0", variables: { region: { default: us } } }]
+paths:
+  /things:
+    get:
+      operationId: listThings
+      summary: List things
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object, properties: { id: { type: string } } } } } } } }
+`);
+    const plan = buildMcpServerPlan(regional, mcpOperationSeeds(regional), { version: "1", authSchemes: mcpServerAuthSchemes(regional) });
+    expect(plan.notices.join(" ")).toContain("unfilled template variable");
+    const kit = await writeKit(regional);
+    const call = payload(await callInProcess(kit, [], {}, "regional_things_list", {})) as { error: { type: string; message: string }; next_steps: string[] };
+    expect(call.error.type).toBe("configuration");
+    expect(call.next_steps.join(" ")).not.toContain("call again");
   }, 120_000);
 });
 

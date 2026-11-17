@@ -43,6 +43,12 @@ export interface McpServerConfig {
   authorization?: { servers: string[]; scopes?: string[] };
   /** Token budget for one tool result. */
   maxResultTokens?: number;
+  /**
+   * How to send the credential when the spec declares no security scheme:
+   * `bearer` (default, `Authorization: Bearer <token>`), `header:<Name>` (the raw
+   * token in that header) or `none` (send nothing).
+   */
+  auth?: string;
 }
 
 export const MCP_SEARCH_THRESHOLD = 30;
@@ -103,7 +109,14 @@ export interface McpServerIdentity {
   defaultMode: "tools" | "search";
   maxResultTokens: number;
   allowDestructive: string[];
-  auth: { tokenEnv: string; schemes: Array<{ name: string; env: string; kind: string }> };
+  auth: {
+    tokenEnv: string;
+    schemes: Array<{ name: string; env: string; kind: string }>;
+    /** True when the spec declares how to authenticate; the SDK then attaches the credential. */
+    declared: boolean;
+    /** For a spec that declares nothing: the header the server puts the credential in, if any. */
+    fallback?: { header: string; prefix: string };
+  };
   authorization?: { servers: string[]; scopes: string[] };
 }
 
@@ -133,7 +146,7 @@ function stringList(value: unknown, where: string): string[] | undefined {
 export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (!isRecord(raw)) throw new Error("mcp must be a mapping");
-  const known = new Set(["mode", "searchThreshold", "serverName", "title", "envPrefix", "tokenEnv", "websiteUrl", "instructions", "allowDestructive", "destructive", "groups", "authorization", "maxResultTokens"]);
+  const known = new Set(["mode", "searchThreshold", "serverName", "title", "envPrefix", "tokenEnv", "websiteUrl", "instructions", "allowDestructive", "destructive", "groups", "authorization", "maxResultTokens", "auth"]);
   for (const key of Object.keys(raw)) {
     if (!known.has(key)) throw new Error(`mcp.${key} is not a known setting. Known: ${[...known].join(", ")}`);
   }
@@ -157,6 +170,10 @@ export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined 
   if (serverName !== undefined && !/^[A-Za-z][A-Za-z0-9 _-]*$/.test(serverName)) throw new Error("mcp.serverName must start with a letter and hold letters, digits, spaces, _ or -");
   const envPrefix = text("envPrefix");
   if (envPrefix !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(envPrefix)) throw new Error("mcp.envPrefix must be upper case letters, digits and _");
+  const auth = text("auth");
+  if (auth !== undefined && auth !== "bearer" && auth !== "none" && !/^header:[A-Za-z0-9-]+$/.test(auth)) {
+    throw new Error(`mcp.auth must be bearer, none or header:<Name>, got ${JSON.stringify(auth)}`);
+  }
   const tokenEnv = text("tokenEnv");
   if (tokenEnv !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(tokenEnv)) throw new Error("mcp.tokenEnv must be upper case letters, digits and _");
   let groups: McpServerConfig["groups"];
@@ -200,6 +217,7 @@ export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined 
     groups,
     authorization,
     maxResultTokens: count("maxResultTokens", 200),
+    auth,
   };
   return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined)) as McpServerConfig;
 }
@@ -246,6 +264,13 @@ export function mcpServerIdentity(
   // A project left on the generator's default token name gets a product name instead.
   const tokenEnv = config?.tokenEnv && !/^LOCKSTEP_/.test(config.tokenEnv) ? config.tokenEnv : `${envPrefix}_API_KEY`;
   const threshold = config?.searchThreshold ?? MCP_SEARCH_THRESHOLD;
+  const declared = schemes.some((scheme) => scheme.kind !== "none");
+  if (declared && config?.auth) throw new Error("mcp.auth applies only to a spec that declares no security scheme; this one declares " + schemes.map((scheme) => scheme.name).join(", "));
+  const fallback = declared || config?.auth === "none"
+    ? undefined
+    : config?.auth?.startsWith("header:")
+      ? { header: config.auth.slice("header:".length).toLowerCase(), prefix: "" }
+      : { header: "authorization", prefix: "Bearer " };
   const mode = config?.mode ?? "auto";
   const used = new Set<string>();
   return {
@@ -263,6 +288,8 @@ export function mcpServerIdentity(
     allowDestructive: config?.allowDestructive ?? [],
     auth: {
       tokenEnv,
+      declared,
+      ...(fallback ? { fallback } : {}),
       schemes: schemes
         .filter((scheme) => scheme.name !== "$default" && scheme.kind !== "none")
         .map((scheme) => {
@@ -631,7 +658,7 @@ export function buildMcpServerPlan(
       operations: members.map((row) => row.id),
     });
   }
-  return { identity, operations, groups, calls, notices: mcpServerNotices(operations) };
+  return { identity, operations, groups, calls, notices: mcpServerNotices(identity, operations) };
 }
 
 /** Writes that run without an allow list but may change or lose existing data. The operator gates one with mcp.destructive. */
@@ -639,8 +666,14 @@ export function ungatedWrites(operations: readonly McpOperationRow[]): McpOperat
   return operations.filter((row) => row.access === "write" && row.destructiveHint);
 }
 
-function mcpServerNotices(operations: readonly McpOperationRow[]): string[] {
+function mcpServerNotices(identity: McpServerIdentity, operations: readonly McpOperationRow[]): string[] {
   const notices: string[] = [];
+  if (!identity.auth.declared && identity.auth.fallback) {
+    notices.push(`mcp: the spec declares no security scheme, so the MCP server sends ${identity.auth.tokenEnv} as ${identity.auth.fallback.header === "authorization" ? "Authorization" : identity.auth.fallback.header}: ${identity.auth.fallback.prefix}<token> when it is set. Set mcp.auth to header:<Name> or none if the API expects something else.`);
+  }
+  if (identity.baseUrl.includes("{")) {
+    notices.push(`mcp: the base URL ${identity.baseUrl} has an unfilled template variable. The server refuses to start until --base-url or ${identity.envPrefix}_BASE_URL sets a real one.`);
+  }
   const ungated = ungatedWrites(operations);
   if (ungated.length) {
     const shown = ungated.slice(0, 15).map((row) => row.id).join(", ");
@@ -810,7 +843,11 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
             ? ["", "This API declares several security schemes. Set the ones your calls need:", "", ...identity.auth.schemes.map((scheme) => `- \`${scheme.env}\`: ${scheme.name} (${scheme.kind})`)]
             : []),
         ]
-      : ["This API declares no authentication."]),
+      : identity.auth.declared
+        ? [`Set \`${identity.auth.tokenEnv}\` in the server's environment.`]
+        : identity.auth.fallback
+          ? [`The API's spec declares no authentication scheme. When \`${identity.auth.tokenEnv}\` is set, the server sends it on every request as \`${identity.auth.fallback.header === "authorization" ? "Authorization" : identity.auth.fallback.header}: ${identity.auth.fallback.prefix}<token>\`. If the API expects it elsewhere, set \`mcp.auth\` to \`header:<Name>\` in the generator config and regenerate.`]
+          : ["The API's spec declares no authentication and this server was generated with `mcp.auth: none`, so it sends no credential."]),
     "",
     "## HTTP and authorization",
     "",

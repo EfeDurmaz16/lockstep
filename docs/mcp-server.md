@@ -54,6 +54,8 @@ The `search` list stays under 2,000 tokens at every size; a test holds it there 
 - A write that times out or fails with a 5xx is reported as `outcome: unknown` with the instruction to read before retrying. The server adds no retries; the SDK's rule (replay a write only when idempotent or keyed) applies.
 - Upstream error text is stripped of control, zero-width and bidi characters and capped before it reaches the model.
 - The credential is read from the environment per call. It is never an argument, a result or a log line.
+- A spec that declares no security scheme (the public GitHub REST spec is one) gives the SDK nowhere to put a token, so the server sends `<PREFIX>_API_KEY` itself, as `Authorization: Bearer <token>` by default. `mcp.auth: header:<Name>` sends the raw token in another header; `mcp.auth: none` sends nothing, and a 401 then says the server has no credential configured instead of naming a variable that does nothing. `lockstep generate` prints which one applies.
+- A base URL that is still a server URL template (`https://{region}.sentry.io/api/0`) is refused at startup and on every call, with the variable to set; generate prints a notice. The parser does not fill server variables from their defaults yet.
 
 ## Result size
 
@@ -83,6 +85,7 @@ mcp:
     servers: ["https://auth.harbor.example"]
     scopes: ["orders:read"]
   maxResultTokens: 6000
+  auth: bearer                    # only for a spec with no security scheme: bearer, header:<Name> or none
 ```
 
 An unknown key under `mcp:` is an error, and so is a selector that matches no operation: a typo must not silently drop a safety setting. A project left on the default `LOCKSTEP_TOKEN` gets `<PREFIX>_API_KEY`; no generated server file names the generator.

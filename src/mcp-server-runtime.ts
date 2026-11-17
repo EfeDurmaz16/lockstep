@@ -76,6 +76,10 @@ export interface ServerIdentity {
   auth: {
     tokenEnv: string;
     schemes: Array<{ name: string; env: string; kind: string }>;
+    /** True when the spec declares how to authenticate; the SDK then attaches the credential. */
+    declared: boolean;
+    /** For a spec that declares nothing: the header this server puts the credential in, if any. */
+    fallback?: { header: string; prefix: string };
   };
   authorization?: { servers: string[]; scopes: string[] };
 }
@@ -232,8 +236,11 @@ export function usage(): string {
   lines.push("  --version, --help");
   lines.push("");
   lines.push("Credentials (never passed as flags):");
-  if (SERVER.auth.schemes.length === 0) lines.push("  none: this API declares no authentication.");
-  else {
+  if (!SERVER.auth.declared) {
+    lines.push(SERVER.auth.fallback
+      ? "  " + SERVER.auth.tokenEnv + "    API credential, sent as " + credentialHeaderText() + " when set. The API's spec declares no authentication scheme."
+      : "  none: the API's spec declares no authentication and this server sends no credential.");
+  } else {
     lines.push("  " + SERVER.auth.tokenEnv + "    API credential.");
     if (SERVER.auth.schemes.length > 1) {
       lines.push("  One per security scheme, when the API needs several:");
@@ -241,6 +248,13 @@ export function usage(): string {
     }
   }
   return lines.join("\n") + "\n";
+}
+
+/** How the fallback credential travels, for messages: "Authorization: Bearer <token>". */
+function credentialHeaderText(): string {
+  const fallback = SERVER.auth.fallback;
+  if (!fallback) return "nothing";
+  return (fallback.header === "authorization" ? "Authorization" : fallback.header) + ": " + fallback.prefix + "<token>";
 }
 
 export function resolveConfig(argv: readonly string[] = [], env: Record<string, string | undefined> = process.env): ServerConfig {
@@ -690,7 +704,9 @@ export function toolError(row: OperationRow, error: unknown, args: Args, config:
     steps.push("Fix the arguments and call " + selfRef(row, config) + " again. No request was sent.");
   } else if (type === "timeout" || type === "request_aborted" || type === "connection_error") {
     message = type === "request_aborted" ? "The call was cancelled before a response arrived." : type === "timeout" ? "No response within " + config.timeoutMs + " ms." : "Could not reach " + config.baseUrl + ".";
-    if (read) {
+    if (read && type === "connection_error") {
+      steps.push("Reads are safe to repeat, so one more try is fine. If it fails again the server's base URL or network is wrong: tell the user instead of retrying.");
+    } else if (read) {
       steps.push("Reads are safe to repeat: call " + selfRef(row, config) + " again.");
     } else {
       outcome = "unknown";
@@ -703,7 +719,13 @@ export function toolError(row: OperationRow, error: unknown, args: Args, config:
       }
     }
   } else if (status === 401) {
-    steps.push("The API rejected the credential. Check " + credential + " and the environment (" + config.baseUrl + ").");
+    if (!SERVER.auth.declared && !SERVER.auth.fallback) {
+      steps.push("This server sends no credential: the API's spec declares no authentication and the server was generated with mcp.auth none. Tell the user; the operator regenerates it with mcp.auth set to bearer or header:<Name>.");
+    } else if (ctx.token === undefined && !config.env[SERVER.auth.tokenEnv] && !SERVER.auth.declared) {
+      steps.push("The API wants a credential and none is set. The operator sets " + SERVER.auth.tokenEnv + " in the server's environment; it is sent as " + credentialHeaderText() + ". Do not ask the user to paste a secret into the chat.");
+    } else {
+      steps.push("The API rejected the credential. Check " + credential + " and the environment (" + config.baseUrl + ").");
+    }
   } else if (status === 403) {
     steps.push("The credential is valid but lacks permission for " + row.id + ". Tell the user which permission is missing; do not retry.");
   } else if (status === 404) {
@@ -759,7 +781,13 @@ function toolNameOf(operationId: string, config: ServerConfig): string {
 // Running one operation
 // ---------------------------------------------------------------------------
 
-function credentialsFor(config: ServerConfig, ctx: CallContext): { token?: string; auth?: Record<string, unknown> } {
+function credentialsFor(config: ServerConfig, ctx: CallContext): { token?: string; auth?: Record<string, unknown>; headers?: Record<string, string> } {
+  // A spec that declares no scheme gives the SDK nowhere to put a token, so the server sends it itself.
+  const fallback = SERVER.auth.fallback;
+  if (!SERVER.auth.declared) {
+    const token = ctx.token ?? config.env[SERVER.auth.tokenEnv];
+    return fallback && token ? { headers: { [fallback.header]: fallback.prefix + token } } : {};
+  }
   if (ctx.token !== undefined) return { token: ctx.token };
   const out: { token?: string; auth?: Record<string, unknown> } = {};
   const token = config.env[SERVER.auth.tokenEnv];
@@ -778,9 +806,17 @@ function credentialsFor(config: ServerConfig, ctx: CallContext): { token?: strin
   return out;
 }
 
+/** Why the configured base URL cannot be called, or undefined. A server URL template such as https://{region}.example.com is not a URL. */
+export function baseUrlProblem(config: ServerConfig): string | undefined {
+  if (!config.baseUrl.includes("{")) return undefined;
+  return "The base URL " + trustedText(config.baseUrl, 200) + " has an unfilled template variable. Set --base-url or " + SERVER.envPrefix + "_BASE_URL to the real API address.";
+}
+
 export async function runOperation(row: OperationRow, input: unknown, config: ServerConfig, ctx: CallContext = {}, select?: string[]): Promise<ToolResult> {
   const blocked = blockedReason(row, config);
   if (blocked) return failure({ error: { operation: row.id, status: 0, type: "blocked", message: blocked }, next_steps: [] });
+  const misconfigured = baseUrlProblem(config);
+  if (misconfigured) return failure({ error: { operation: row.id, status: 0, type: "configuration", message: misconfigured }, next_steps: ["Tell the user: the server operator must set the API address. Retrying will not help."] });
   const args: Args = input === undefined || input === null ? {} : (input as Args);
   const issues: string[] = [];
   validateSchema(row.inputSchema, args, "", issues);
@@ -798,10 +834,11 @@ export async function runOperation(row: OperationRow, input: unknown, config: Se
   // Retry policy is the SDK's: a write is replayed only when the spec calls it idempotent
   // or the call carries the API's idempotency key. This server adds no retries of its own.
   try {
+    const credentials = credentialsFor(config, ctx);
     const client = newClient({
       baseUrl: config.baseUrl,
-      headers: { "user-agent": SERVER.slug.replace(/_/g, "-") + "-mcp/" + SERVER.version },
-      ...credentialsFor(config, ctx),
+      ...credentials,
+      headers: { "user-agent": SERVER.slug.replace(/_/g, "-") + "-mcp/" + SERVER.version, ...(credentials.headers ?? {}) },
     });
     const value = await invoke(client, args, options);
     const envelope = shapeResult(row, value, args, config, select);
@@ -1540,7 +1577,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   if (argv.includes("--version")) { process.stdout.write(SERVER.version + "\n"); return; }
   const config = resolveConfig(argv.filter((item) => item !== "-h"));
   const state = createState(config);
-  if (argv.some((item) => item === "--list-tools" || item.startsWith("--list-tools="))) {
+  const listOnly = argv.some((item) => item === "--list-tools" || item.startsWith("--list-tools="));
+  const misconfigured = baseUrlProblem(config);
+  if (misconfigured && !listOnly) throw new Error(misconfigured);
+  if (listOnly) {
     const text = JSON.stringify(state.surface.tools);
     process.stdout.write(JSON.stringify({ mode: state.surface.mode, operations: state.surface.operations.length, tools: state.surface.tools.length, chars: text.length, tokens: estimateTokens(text), names: state.surface.tools.map((tool) => tool.name) }, null, 2) + "\n");
     return;
