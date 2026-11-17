@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { formatGoGate, runGoGate } from "./go/gate.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -322,13 +323,11 @@ export async function processApi(
   const py = await runCommand(pyCmd.command, [...pyCmd.args, ...pythonImportArgs(pyFile)]);
   stages.py_sdk = stage(py.ok ? "pass" : "fail", 0, py.detail);
 
-  const goFile = join(generation, "sdk.go");
-  const gofmt = await runCommand("gofmt", ["-e", goFile]);
-  if (gofmt.detail.includes("ENOENT") || gofmt.detail.includes("not found")) {
-    stages.go_sdk = stage("skip", 0, "gofmt not installed");
-  } else {
-    stages.go_sdk = stage(gofmt.ok ? "pass" : "fail", 0, gofmt.detail);
-  }
+  // gofmt -e only proved the file parsed. The gate is gofmt -l, vet and build.
+  const goGate = runGoGate(join(generation, "go"), { test: false });
+  stages.go_sdk = goGate.status === "skipped"
+    ? stage("skip", 0, goGate.reason)
+    : stage(goGate.status === "clean" ? "pass" : "fail", 0, formatGoGate(goGate));
 
   stages.execute = stage("skip", 0, "compile only in corpus pass");
   stages.http = stage("skip", 0, "no credentials in corpus pass");

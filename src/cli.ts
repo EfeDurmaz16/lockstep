@@ -6,6 +6,7 @@ import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
+import { reportGoGate } from "./go/gate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { buildNamesReport, formatNamesReport } from "./naming/report.js";
 import { strictTypeErrors } from "./typecheck.js";
@@ -192,6 +193,7 @@ const BOOLEAN_FLAGS = new Set([
   "--require-oracle",
   "--explain",
   "--fresh", "--why", "--md", "--strict",
+  "--skip-go-gate",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -433,6 +435,7 @@ async function generate(argv: string[]): Promise<void> {
   for (const line of fidelityLines(ir)) process.stdout.write(`${line}\n`);
   reportKitCompile(out);
   warnIfStub(argv);
+  if (!argv.includes("--skip-go-gate")) reportGoGate(out);
 }
 
 /**

@@ -16,7 +16,7 @@ import { specWireFindings } from "./spec-wire.js";
 import { coverageOf, operationProbes, proposeScenarios, scenarioInputGaps, type ProposedScenario } from "./propose.js";
 import { seedId, startReferenceServer, type ServeHandle } from "./serve.js";
 import { dispatchParams, scalarKind } from "./schema.js";
-import { applyDispatchDefaults, executeScenario, resolveSteps, type ClientTarget } from "./scenario.js";
+import { applyDispatchDefaults, executeScenario, resolveSteps, type ClientTarget, type GoClientTarget } from "./scenario.js";
 import {
   buildCoverage,
   coverageLines,
@@ -30,6 +30,8 @@ import {
   type OracleSummary,
 } from "./check-coverage.js";
 import { compileRawOracle, OracleRecorder, violationLine, type RecordedViolation } from "./raw-oracle.js";
+import { disposeGoHarness, goPlanFor } from "./go/harness.js";
+import { goToolchain } from "./go/gate.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
 import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
@@ -66,6 +68,8 @@ export interface CheckReport {
   oracle: OracleSummary;
   /** What was proven, what was sampled, what was skipped and why. */
   summary: string;
+  /** Whether claim 1 replayed the scenarios through the generated Go SDK, and if not, why. */
+  go?: { ran: boolean; detail: string };
   lines: string[];
 }
 
@@ -456,7 +460,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const findingsByRef = new Map<string, string[]>();
   let sweep: SweepOutcome = { swept: new Set(), findings: new Map(), skipped: new Map() };
   let selectedCalls: ReturnType<typeof kitCalls> = [];
-  const clients: ClientTarget[] = [
+  const goPlan = generated["go/go.mod"] ? goPlanFor(ir, generated, surfacePlan) : undefined;
+  const goSkip = !goPlan
+    ? "no Go module was generated"
+    : goPlan.unsupported ?? (goToolchain() ? undefined : "no go toolchain on PATH");
+  const goTargets: GoClientTarget[] = goPlan && !goSkip
+    ? [{ id: "generated-go", label: "generated Go", language: "go", path: join(dir, "go"), goPlan, kind: "generated" }]
+    : [];
+  const clients: Array<ClientTarget | GoClientTarget> = [
     {
       id: "generated-ts",
       label: "generated TypeScript",
@@ -481,6 +492,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       className: asyncClientClassName(ir),
       kind: "generated",
     },
+    ...goTargets,
   ];
 
   let findings = readiness.reduce((total, entry) => total + entry.gaps.length, 0);
@@ -533,7 +545,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       detail: findings
         ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
           : scenarios.length
-          ? `${scenarios.length} scenarios, TypeScript, Python, and async Python matched HTTP`
+          ? `${scenarios.length} scenarios, TypeScript, Python, async Python${goTargets.length ? ", and Go" : ""} matched HTTP${goSkip ? `; Go not run: ${goSkip}` : ""}`
           : declaredOperationCount === 0
             ? "the spec declares no operations"
             : `0 runnable scenarios from ${proposed.length} proposed; the SDK-vs-HTTP sample was not exercised${omittedCount ? `; ${omittedDetail}` : ""}`,
@@ -702,6 +714,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     }
   } finally {
     await server.close();
+    for (const target of goTargets) await disposeGoHarness(target.path);
   }
 
   const skipReason = (ref: string): string => {
@@ -823,6 +836,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     operationCoverage: operationRows,
     oracle,
     summary,
+    go: goTargets.length
+      ? { ran: readyScenarios.length > 0, detail: `${readyScenarios.length} scenarios replayed through the generated Go SDK` }
+      : { ran: false, detail: goSkip ?? "not run" },
     lines,
   };
 }

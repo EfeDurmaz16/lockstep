@@ -387,7 +387,10 @@ describe("executable docs", () => {
 
   it("fails when a Go example is unlabeled", async () => {
     const files = generateSurfaces(harbor).files;
-    const unlabeled = (files["README.md"] ?? "").replace("// unrunnable\npackage main", "package main");
+    const readmeText = files["README.md"] ?? "";
+    const marker = "// unrunnable: compiled and run as Example functions in go/example_test.go\n";
+    expect(readmeText).toContain(marker);
+    const unlabeled = readmeText.replace(marker, "");
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({

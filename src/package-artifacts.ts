@@ -284,6 +284,8 @@ include = [
   "release-manifest.json",
   "surface-manifest.json",
 ]
+# go/ is the Go module; its README.md matches the unanchored include above.
+exclude = ["/go"]
 `;
 }
 

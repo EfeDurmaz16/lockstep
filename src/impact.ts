@@ -9,7 +9,8 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { goIdent, jsIdent, pyIdent } from "./ident.js";
+import { jsIdent, pyIdent } from "./ident.js";
+import { goSymbolFor } from "./go/symbols.js";
 import type { Scenario } from "./scenario.js";
 import { asObject, resolveSchema } from "./schema.js";
 import { runHttp, type Step } from "./harness.js";
@@ -42,7 +43,7 @@ export type ChangeCategory =
   | "omitted-changed";
 
 export interface SurfaceHit {
-  surface: "sdk.ts" | "sdk.py" | "sdk.go" | "cli" | "mcp" | "docs" | "skills" | "scenarios";
+  surface: "sdk.ts" | "sdk.py" | "go" | "cli" | "mcp" | "docs" | "skills" | "scenarios";
   name: string;
 }
 
@@ -187,11 +188,11 @@ function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): Surface
   const resource = findResource(api, op);
   const js = jsIdent(op.id);
   const py = pyIdent(op.id);
-  const go = goIdent(op.id);
+  const go = goSymbolFor(api, op);
   const hits: SurfaceHit[] = [
     { surface: "sdk.ts", name: js },
     { surface: "sdk.py", name: py },
-    { surface: "sdk.go", name: go },
+    { surface: "go", name: go },
     { surface: "cli", name: `${resource?.name ?? "api"} ${op.kind}` },
     { surface: "mcp", name: js },
     { surface: "docs", name: `${op.method.toUpperCase()} ${op.path}` },

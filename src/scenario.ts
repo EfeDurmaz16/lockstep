@@ -5,6 +5,8 @@ import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
 import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
 import { createAuditNormalizer } from "./audit-normalize.js";
+import { runGo } from "./go/harness.js";
+import type { GoKitPlan } from "./go/emit.js";
 
 const UNAUTHORIZED_PROBE_CREDENTIAL = "lockstep-invalid-credential";
 
@@ -59,6 +61,16 @@ export interface ClientTarget {
         metadata: string;
         integrity: string;
       };
+}
+
+/** A generated Go module: `path` is the kit's go/ folder, `goPlan` its method plan. */
+export interface GoClientTarget {
+  id: string;
+  label: string;
+  language: "go";
+  path: string;
+  goPlan: GoKitPlan;
+  kind: "generated";
 }
 
 export interface ScenarioRun {
@@ -204,7 +216,7 @@ export async function executeScenario(
   ir: ApiIR,
   scenario: Scenario,
   options: RunOptions & { reset?: () => void | Promise<void>; normalize?: AuditNormalizeOption },
-  clients: ClientTarget[],
+  clients: Array<ClientTarget | GoClientTarget>,
 ): Promise<ScenarioRun> {
   const bindings: Record<string, unknown> = {};
   const resolved: Step[] = [];
@@ -237,6 +249,13 @@ export async function executeScenario(
   const others: Observation[] = [];
   for (const client of clients) {
     await options.reset?.();
+    if (client.language === "go") {
+      const token = scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
+      for (const row of await runGo(client.path, client.goPlan, ir, resolved, { ...options, token })) {
+        others.push({ ...row, label: client.label, clientId: client.id });
+      }
+      continue;
+    }
     // A generated SDK intentionally rejects missing required auth before touching the
     // network. Unauthorized conformance scenarios instead send the same deterministic
     // invalid credential from every surface, so they still compare the oracle's 401 wire
