@@ -123,7 +123,7 @@ describe("one native surface plan", () => {
     expect(py).toContain('@_field_validator("future", "future_value", "future_ref", mode="before")');
     expect(py).not.toContain('@_field_validator("maybe", mode="before")');
     expect(py).toContain("strict_response_validation: bool = False");
-    expect(py).toContain("model_validate(data, strict=self._client._strict_response_validation)");
+    expect(py).toContain("model_validate(_data, strict=self._client._strict_response_validation)");
     expect(py).toMatch(/class \w+Resource:/);
     expect(py).toMatch(/class Async\w+Resource:/);
     expect(generateSurfaces(ir, { sanitizeIds: true }).files["pyproject.toml"]).toContain('"pydantic>=2.11,<2.14"');
