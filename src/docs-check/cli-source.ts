@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import type { CallIssue } from "./check-http.js";
 import type { CliInvocation } from "./shell.js";
@@ -87,9 +87,11 @@ export function indexCommanderCli(path: string, binary: string): CliIndex {
   const dir = resolve(path);
   const files = statSync(dir).isFile() ? [dir] : walkFiles(dir);
   const byNode = new Map<ts.Node, CliCommand>();
-  const byName = new Map<string, CliCommand>();
+  const byName = new Map<string, CliCommand[]>();
+  const byFile = new Map<string, Map<string, CliCommand>>();
+  const importsByFile = new Map<string, Map<string, string>>();
   const added = new Set<CliCommand>();
-  const pendingAdds: { parent: CliCommand; ref: string; isDefault: boolean }[] = [];
+  const pendingAdds: { parent: CliCommand; ref: string; isDefault: boolean; file: string }[] = [];
   const all: CliCommand[] = [];
 
   const applyChain = (start: ts.Expression, initial: CliCommand, sf: ts.SourceFile, file: string): void => {
@@ -112,8 +114,11 @@ export function indexCommanderCli(path: string, binary: string): CliIndex {
         if (options && /isDefault\s*:\s*true/.test(options.getText(sf))) current.defaultChild = child;
         if (!(call.arguments[1] && ts.isStringLiteralLike(call.arguments[1]))) current = child;
       } else if ((method === "option" || method === "requiredOption") && text) current.options.push(parseOptionFlags(text));
-      else if (method === "addOption" && first && ts.isNewExpression(first)) {
-        const spec = stringArg(first.arguments?.[0]);
+      else if (method === "addOption" && first) {
+        // new Option('--tls <mode>').choices([...]).default(...) is a call chain around the constructor.
+        let inner: ts.Expression = first;
+        while (ts.isCallExpression(inner) && ts.isPropertyAccessExpression(inner.expression)) inner = inner.expression.expression;
+        const spec = ts.isNewExpression(inner) ? stringArg(inner.arguments?.[0]) : undefined;
         if (spec) current.options.push(parseOptionFlags(spec));
       } else if (method === "alias" && text) current.aliases.push(text);
       else if (method === "aliases" && first && ts.isArrayLiteralExpression(first)) {
@@ -130,7 +135,7 @@ export function indexCommanderCli(path: string, binary: string): CliIndex {
       } else if (method === "helpOption" && text) current.options.push(parseOptionFlags(text));
       else if (method === "addCommand" && first) {
         const isDefault = Boolean(call.arguments[1] && /isDefault\s*:\s*true/.test(call.arguments[1].getText(sf)));
-        if (ts.isIdentifier(first)) pendingAdds.push({ parent: current, ref: first.text, isDefault });
+        if (ts.isIdentifier(first)) pendingAdds.push({ parent: current, ref: first.text, isDefault, file });
         else {
           let inner: ts.Node = first;
           while (ts.isCallExpression(inner) || ts.isPropertyAccessExpression(inner)) inner = inner.expression;
@@ -156,24 +161,53 @@ export function indexCommanderCli(path: string, binary: string): CliIndex {
         all.push(command);
         let top: ts.Node = node;
         while (ts.isPropertyAccessExpression(top.parent) || (ts.isCallExpression(top.parent) && top.parent.expression === top)) top = top.parent;
-        if (ts.isVariableDeclaration(top.parent) && ts.isIdentifier(top.parent.name)) byName.set(top.parent.name.text, command);
+        if (ts.isVariableDeclaration(top.parent) && ts.isIdentifier(top.parent.name)) {
+          const name = top.parent.name.text;
+          byName.set(name, [...(byName.get(name) ?? []), command]);
+          const vars = byFile.get(file) ?? new Map<string, CliCommand>();
+          vars.set(name, command);
+          byFile.set(file, vars);
+        }
+      }
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text.startsWith(".")) {
+        const target = resolveImport(file, node.moduleSpecifier.text);
+        const bindings = node.importClause?.namedBindings;
+        if (target && bindings && ts.isNamedImports(bindings)) {
+          const map = importsByFile.get(file) ?? new Map<string, string>();
+          for (const element of bindings.elements) map.set(element.name.text, `${target}#${(element.propertyName ?? element.name).text}`);
+          importsByFile.set(file, map);
+        }
       }
       ts.forEachChild(node, visit);
     };
     visit(sf);
   }
+  /** The command an identifier names in a file: its own declaration, else the import it came from. */
+  const lookup = (file: string, name: string): CliCommand | undefined => {
+    const local = byFile.get(file)?.get(name);
+    if (local) return local;
+    const imported = importsByFile.get(file)?.get(name);
+    if (imported) {
+      const [target, exported] = imported.split("#") as [string, string];
+      const found = byFile.get(target)?.get(exported);
+      if (found) return found;
+    }
+    const global = byName.get(name) ?? [];
+    return global.length === 1 ? global[0] : undefined;
+  };
   for (const { file, sf } of parsed) {
     const visit = (node: ts.Node): void => {
       if (isCommandConstructor(node)) applyChain(node, byNode.get(node)!, sf, file);
       else if (ts.isIdentifier(node) && byName.has(node.text) && ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && !(ts.isVariableDeclaration(node.parent.parent))) {
-        applyChain(node, byName.get(node.text)!, sf, file);
+        const command = lookup(file, node.text);
+        if (command) applyChain(node, command, sf, file);
       }
       ts.forEachChild(node, visit);
     };
     visit(sf);
   }
   for (const add of pendingAdds) {
-    const child = byName.get(add.ref);
+    const child = lookup(add.file, add.ref);
     if (!child || add.parent.children.includes(child)) continue;
     add.parent.children.push(child);
     added.add(child);
@@ -182,6 +216,15 @@ export function indexCommanderCli(path: string, binary: string): CliIndex {
   const root = all.find((command) => command.name === binary && !added.has(command)) ?? all.filter((command) => !added.has(command)).sort((a, b) => b.children.length - a.children.length)[0];
   if (!root) throw new Error(`no commander Command found under ${path}`);
   return { binary, root, files: files.length };
+}
+
+function resolveImport(from: string, spec: string): string | undefined {
+  const base = resolve(dirname(from), spec);
+  const stem = base.replace(/\.(js|mjs|cjs)$/, "");
+  for (const candidate of [base, `${stem}.ts`, `${stem}.tsx`, `${stem}.mts`, `${stem}.js`, `${stem}.mjs`, join(base, "index.ts"), join(base, "index.js"), join(base, "index.mjs")]) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return undefined;
 }
 
 function findChild(command: CliCommand, token: string): CliCommand | undefined {

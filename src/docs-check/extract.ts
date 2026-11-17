@@ -261,6 +261,19 @@ function proseEndpoints(text: string, file: string, line: number, source: Endpoi
   return out;
 }
 
+/** The paragraph after a field name, joined into one line. */
+function nextProse(lines: string[], from: number): string | undefined {
+  let i = from;
+  while (i < lines.length && i < from + 3 && !lines[i]!.trim()) i += 1;
+  const out: string[] = [];
+  for (; i < lines.length && out.length < 6; i += 1) {
+    const text = lines[i]!.trim();
+    if (!text || /^(#|\*\*[^*]+\*\*(\s+`|$)|<|```|\|)/.test(text)) break;
+    out.push(text);
+  }
+  return out.length ? out.join(" ") : undefined;
+}
+
 function stripIndent(lines: string[], indent: number): string[] {
   return lines.map((line) => {
     let cut = 0;
@@ -349,7 +362,7 @@ export function extractMarkdown(page: DocPage, options: ExtractOptions = {}): Ex
         tag += ` ${lines[k]!.trim()}`;
       }
       const param = componentParam(tag, page.file, i + 1, expandDepth > 0, endpointContext);
-      if (param) params.push(param);
+      if (param) params.push({ ...param, description: tag.replace(/^[^>]*>/, "").replace(/<\/(ParamField|ResponseField)>.*$/, "").trim() || nextProse(lines, k + 1) });
       continue;
     }
 
@@ -366,13 +379,16 @@ export function extractMarkdown(page: DocPage, options: ExtractOptions = {}): Ex
       continue;
     }
 
-    if (/^\*\*properties\*\*$/i.test(trimmed) || /^#+\s*properties$/i.test(trimmed)) {
+    const plain = trimmed.replace(/\\([_*[\]`])/g, "$1");
+    // A bare bold name (`**properties**`, `**column_map**`) opens a nested list in flattened field docs.
+    if (/^\*\*[A-Za-z_][\w ]*\*\*$/.test(plain) || /^#+\s*properties$/i.test(trimmed)) {
       nestedByList = true;
       continue;
     }
-    const bold = /^\*\*([A-Za-z_$][\w$.\-[\]]*)\*\*\s+`([^`]+)`(.*)$/.exec(trimmed);
+    const bold = /^\*\*([A-Za-z_$][\w$.\-[\]]*)\*\*\s+`([^`]+)`(.*)$/.exec(plain);
     if (bold && (paramHeading(heading) || location)) {
       params.push({
+        description: nextProse(lines, i + 1),
         file: page.file,
         line: i + 1,
         name: bold[1]!,
@@ -385,7 +401,7 @@ export function extractMarkdown(page: DocPage, options: ExtractOptions = {}): Ex
       });
       continue;
     }
-    const listed = /^[-*]\s+`([A-Za-z_$][\w$.[\]]*)`\s*\(([^)]*)\)/.exec(trimmed);
+    const listed = /^[-*]\s+`([A-Za-z_$][\w$.[\]]*)`\s*\(([^)]*)\)/.exec(plain);
     if (listed && location && paramHeading(heading)) {
       const meta = listed[2] ?? "";
       params.push({

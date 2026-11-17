@@ -1,4 +1,5 @@
 import { operationRouteRef, operationsOf, type ApiIR, type Operation, type Param, type Schema } from "../ir.js";
+import { parse as parseYaml } from "yaml";
 import { resolveSchema } from "../schema.js";
 
 /** The spec seen from docs: routes to match, hosts that count as "this API". */
@@ -181,17 +182,24 @@ export function matchRoute(index: SpecIndex, method: string, rawPath: string): R
     const allowed = index.ops.filter((op) => op.path === bestTemplate!.template).map((op) => op.method.toUpperCase());
     return { kind: "wrong-method", template: bestTemplate.template, allowed, path: bestTemplate.path };
   }
-  const shape = templateShape(normalizePath(rawPath).replace(index.basePath && normalizePath(rawPath).startsWith(`${index.basePath}/`) ? index.basePath : "", ""));
+  const docPath = candidatesFor(index, rawPath).at(-1) === normalizePath(rawPath) ? normalizePath(rawPath) : (candidatesFor(index, rawPath)[1] ?? normalizePath(rawPath));
+  const docSegments = segmentsOf(docPath);
   let nearest: { method: string; path: string } | undefined;
   let nearestScore = Number.POSITIVE_INFINITY;
   for (const op of index.ops) {
-    const distance = levenshtein(shape, templateShape(op.path)) + (op.method === verb ? 0 : 0.5);
+    const specSegments = segmentsOf(op.path);
+    let distance: number;
+    if (specSegments.length === docSegments.length) {
+      // Segment by segment: a spec parameter accepts any value, a literal costs its edit distance.
+      distance = specSegments.reduce((sum, segment, i) => sum + (segment.startsWith("{") ? 0 : levenshtein(segment, isDocPlaceholder(docSegments[i]!) ? "" : docSegments[i]!)), 0);
+    } else distance = levenshtein(templateShape(docPath), templateShape(op.path)) + 2 * Math.abs(specSegments.length - docSegments.length);
+    distance += op.method === verb ? 0 : 0.5;
     if (distance < nearestScore) {
       nearestScore = distance;
       nearest = { method: op.method.toUpperCase(), path: op.path };
     }
   }
-  const limit = Math.max(3, Math.floor(shape.length * 0.34));
+  const limit = Math.max(2, Math.floor(docSegments.filter((segment) => !isDocPlaceholder(segment)).join("/").length * 0.34));
   return { kind: "none", path: normalizePath(rawPath), nearest: nearestScore <= limit ? nearest : undefined };
 }
 
@@ -208,12 +216,45 @@ export interface ObjectView {
   closed: boolean;
 }
 
+/**
+ * Component schemas whose spec says `additionalProperties: true` or gives it a
+ * schema. The IR folds that into the same `additional: true` an unset keyword
+ * gets, so docs-check reads the raw document once to tell a declared map from
+ * a plain object. Keyed by the IR's schema table.
+ */
+const OPEN_SCHEMAS = new WeakMap<Record<string, Schema>, Set<string>>();
+
+export function markOpenSchemas(schemas: Record<string, Schema>, names: Iterable<string>): void {
+  OPEN_SCHEMAS.set(schemas, new Set(names));
+}
+
+/** Names of component schemas that declare additionalProperties (true or a schema), from the raw spec text. */
+export function declaredMapSchemas(specText: string): string[] {
+  let doc: unknown;
+  try {
+    doc = specText.trimStart().startsWith("{") ? JSON.parse(specText) : parseYaml(specText);
+  } catch {
+    return [];
+  }
+  const root = doc as { components?: { schemas?: Record<string, unknown> }; definitions?: Record<string, unknown> };
+  const table = root?.components?.schemas ?? root?.definitions ?? {};
+  const open = (node: unknown, depth = 0): boolean => {
+    if (!node || typeof node !== "object" || depth > 4) return false;
+    const record = node as Record<string, unknown>;
+    const extra = record.additionalProperties;
+    if (extra !== undefined && extra !== false) return true;
+    return ["allOf", "anyOf", "oneOf"].some((key) => Array.isArray(record[key]) && (record[key] as unknown[]).some((part) => open(part, depth + 1)));
+  };
+  return Object.entries(table).filter(([, node]) => open(node)).map(([name]) => name);
+}
+
 export function objectView(schema: Schema | undefined, schemas: Record<string, Schema>, value?: unknown, depth = 0): ObjectView | undefined {
   if (!schema || depth > 8) return undefined;
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "object") {
     const names = Object.keys(resolved.properties);
-    return { properties: resolved.properties, required: resolved.required, closed: names.length > 0 };
+    const declaredMap = Boolean(resolved.name && OPEN_SCHEMAS.get(schemas)?.has(resolved.name));
+    return { properties: resolved.properties, required: resolved.required, closed: names.length > 0 && !declaredMap };
   }
   if (resolved.kind === "union") {
     const disc = resolved.discriminator;

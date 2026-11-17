@@ -186,7 +186,7 @@ function parseParams(list: string): PyParam[] {
 }
 
 function functionalTypedDict(text: string, module: string, file: string, line: number): PyClass | undefined {
-  const match = /^(\w+)\s*=\s*(?:typing\.|typing_extensions\.)?TypedDict\(\s*["'](\w+)["']\s*,\s*\{(.*)\}\s*(?:,\s*total\s*=\s*(True|False))?\s*\)$/.exec(text);
+  const match = /^(\w+)\s*=\s*(?:typing\.|typing_extensions\.)?TypedDict\(\s*["'](\w+)["']\s*,\s*\{(.*)\}\s*,?\s*(?:total\s*=\s*(True|False)\s*,?\s*)?\)$/.exec(text);
   if (!match) return undefined;
   const total = match[4] !== "False";
   const cls = emptyClass(match[1]!, module, file, line);
@@ -549,6 +549,8 @@ function member(index: PySdkIndex, target: Target, name: string, typeContext = f
 function typedDictFields(index: PySdkIndex, cls: PyClass): Map<string, { annotation: string; required: boolean; owner: PyClass }> | undefined {
   const chain = basesOf(index, cls);
   if (!chain.some((c) => c.bases.some((base) => /TypedDict/.test(base)))) return undefined;
+  // A base we could not read may declare more keys; say nothing rather than guess.
+  if (chain.some((c) => unresolvedBase(index, c))) return undefined;
   const out = new Map<string, { annotation: string; required: boolean; owner: PyClass }>();
   for (const c of [...chain].reverse()) for (const [name, field] of c.fields) out.set(name, { ...field, owner: c });
   return out;

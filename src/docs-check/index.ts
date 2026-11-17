@@ -7,7 +7,7 @@ import { extractPage } from "./extract.js";
 import { pythonHttpCalls } from "./py-parse.js";
 import { checkPythonSdkCalls, readPythonScript, type PySdkIndex } from "./py-sdk.js";
 import { parseCliInvocations, parseCurlCalls, parseHttpBlock, type HttpCall } from "./shell.js";
-import { allFieldNames, buildSpecIndex, hostIsApi, matchRoute, nearestName, objectView, opLabel, type SpecIndex } from "./spec.js";
+import { allFieldNames, buildSpecIndex, hostIsApi, markOpenSchemas, matchRoute, nearestName, objectView, opLabel, type SpecIndex } from "./spec.js";
 import { crawlDocs, readLocalDocs, type CrawlOptions } from "./source.js";
 import { checkScriptExamples, type TsSdk } from "./ts-check.js";
 import type {
@@ -25,7 +25,8 @@ import type {
 export interface DocsCheckOptions {
   /** Folder, file, or http(s) URL of the docs. */
   source: string;
-  spec?: { path: string; ir: ApiIR };
+  /** `mapSchemas`: component names that declare additionalProperties, from `declaredMapSchemas(specText)`. */
+  spec?: { path: string; ir: ApiIR; mapSchemas?: string[] };
   tsSdks?: TsSdk[];
   pySdks?: PySdkIndex[];
   cli?: { name: string; index?: CliIndex };
@@ -124,6 +125,7 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
     } else pages = readLocalDocs(options.source);
   }
   const index: SpecIndex | undefined = options.spec ? buildSpecIndex(options.spec.ir, options.hosts) : undefined;
+  if (options.spec?.mapSchemas) markOpenSchemas(options.spec.ir.schemas, options.spec.mapSchemas);
   const tsSdks = options.tsSdks ?? [];
   const pySdks = options.pySdks ?? [];
   const cliName = options.cli?.name;
@@ -275,6 +277,10 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
       Object.assign(result, { status: "skipped", reason: "response sample is not JSON" });
       continue;
     }
+    if (looksLikeErrorBody(value)) {
+      Object.assign(result, { status: "skipped", reason: "error response sample" });
+      continue;
+    }
     result.operations.push(opLabel(op));
     result.checkedAgainst.push("spec");
     for (const miss of checkResponseValue(value, op.success, index.ir.schemas)) {
@@ -329,7 +335,7 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
       const distinct = [...new Set(context.ops)];
       for (const param of context.extracted.params) {
         const op = opForParam(index, param, distinct);
-        if (!op) continue;
+        if (!op || param.nested || param.location === "header" || sdkOnly(param)) continue;
         paramDocs += 1;
         const finding = checkParamDoc(index, op, param);
         if (finding) prose.push(finding);
@@ -400,6 +406,20 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
   };
 }
 
+/** `{"statusCode": 422, "message": ...}` and friends: an error sample, not the success shape. */
+function looksLikeErrorBody(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value as object).map((key) => key.toLowerCase());
+  const status = keys.some((key) => ["statuscode", "status_code", "code", "error", "errors", "error_code", "type"].includes(key));
+  const message = keys.some((key) => ["message", "detail", "error_description", "title"].includes(key));
+  return status && message && keys.length <= 5;
+}
+
+/** Fields the docs say exist only in one SDK (`react`, "Only available in the Node.js SDK") are not HTTP fields. */
+function sdkOnly(param: ParamDoc): boolean {
+  return /\bonly (available|supported|works) (in|with|for|on) the [\w. ]*sdk\b|\bsdk[- ]only\b/i.test(param.description ?? "");
+}
+
 function opForParam(index: SpecIndex, param: ParamDoc, pageOps: Operation[]): Operation | undefined {
   if (param.endpoint) {
     const url = /^https?:\/\//.test(param.endpoint.path) ? param.endpoint.path.replace(/^https?:\/\/[^/]+/, "") : param.endpoint.path;
@@ -421,7 +441,7 @@ function checkParamDoc(index: SpecIndex, op: Operation, param: ParamDoc): Findin
   const query = op.queryParams.map((p) => p.name);
   const path = op.pathParams.map((p) => p.name);
   const headers = op.headerParams.map((p) => p.name.toLowerCase());
-  if (param.location === "header") return undefined;
+  if (param.location === "header" || param.nested || sdkOnly(param)) return undefined;
   if (param.location === "response") {
     if (responseAll.has(leaf) || !objectView(op.success, schemas)?.closed && !responseAll.size) return undefined;
     if (!responseAll.size) return undefined;
@@ -429,8 +449,10 @@ function checkParamDoc(index: SpecIndex, op: Operation, param: ParamDoc): Findin
     return { ...base, kind: "unknown-response-field", severity: "error", message: `documented response field ${param.name} is not in the ${label} response schema${suggestion ? `; did you mean ${suggestion}?` : ""}`, found: param.name, expected: suggestion };
   }
   if (param.location === "path") {
-    if (path.includes(leaf) || !path.length) return undefined;
-    return { ...base, kind: "unknown-param", severity: "warning", message: `documented path parameter ${param.name} is named ${path.join(", ")} in the spec`, found: param.name, expected: path.join(", ") };
+    // Docs often rename path parameters (`id` for `email_id`) or document alternatives (`id` or `email`); only a
+    // path parameter on a route with none is drift.
+    if (path.length) return undefined;
+    return { ...base, kind: "unknown-param", severity: "warning", message: `documented path parameter ${param.name}, but ${label} has no path parameters`, found: param.name };
   }
   if (param.location === "query") {
     if (query.includes(leaf)) return requiredMismatch(base, param, op.queryParams.find((p) => p.name === leaf)!.required);

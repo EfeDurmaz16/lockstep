@@ -233,7 +233,10 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
   }
 
   const op = route.op;
-  const label = opLabel(op);
+  // A word sitting where the spec has an id (`/segments/metrics` read as `/segments/{id}`) usually means the docs
+  // name a route the spec lacks; say how the route was matched so the reader sees it.
+  const wordValues = Object.entries(route.pathValues).filter(([, value]) => /^[a-z][a-z_-]{2,}$/.test(value));
+  const label = wordValues.length ? `${opLabel(op)} (matched with ${wordValues.map(([name, value]) => `${name}=${value}`).join(", ")})` : opLabel(op);
   const schemas = index.ir.schemas;
 
   for (const param of op.pathParams) {
@@ -241,7 +244,7 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
     if (value === undefined || isValuePlaceholder(value) || /^[{:<$[]/.test(value)) continue;
     const allowed = enumValues(param.schema, schemas);
     if (allowed && !allowed.includes(value)) {
-      issues.push({ kind: "invalid-enum", severity: "error", message: `path parameter ${param.name} is "${value}"; the spec allows ${allowed.join(", ")}`, found: value, expected: allowed.join(", "), offset: urlSpan?.start, line: call.line, operation: label });
+      issues.push({ kind: "invalid-enum", severity: "error", message: `path parameter ${param.name} is "${value}"; the spec allows ${allowed.join(", ")}`, found: value, expected: allowed.join(", "), offset: urlSpan?.start, line: call.line, operation: opLabel(op) });
     }
   }
 
@@ -265,7 +268,7 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
         offset: urlSpan?.start,
         line: call.line,
         edits,
-        operation: label,
+        operation: opLabel(op),
       });
       continue;
     }
@@ -281,7 +284,7 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
         offset: urlSpan?.start,
         line: call.line,
         edits: urlSpan ? replaceInSpan(code, urlSpan, `${rawKey}=${value}`, `${rawKey}=${suggestion}`) : undefined,
-        operation: label,
+        operation: opLabel(op),
       });
     }
   }
@@ -291,17 +294,17 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
     if (renamed) continue;
     const example = paramExample(param, schemas);
     const edits = urlSpan ? appendQueryEdit(code, urlSpan, call, `${param.name}=${encodeURIComponent(example)}`) : undefined;
-    issues.push({ kind: "missing-required", severity: "error", message: `required query parameter ${param.name} is missing`, expected: param.name, offset: urlSpan?.start, line: call.line, edits, operation: label });
+    issues.push({ kind: "missing-required", severity: "error", message: `required query parameter ${param.name} is missing`, expected: param.name, offset: urlSpan?.start, line: call.line, edits, operation: opLabel(op) });
   }
 
   const body = call.body;
   const bodySpan = call.spans.body;
   if (!op.body && body && (body.kind === "json" || body.kind === "form") && ["GET", "DELETE", "HEAD"].includes(call.method) === false) {
     const keys = body.kind === "json" && body.value && typeof body.value === "object" ? Object.keys(body.value as object) : body.kind === "form" ? body.fields.map(([key]) => key) : [];
-    if (keys.length) issues.push({ kind: "unknown-field", severity: "warning", message: `${label} takes no request body, but the example sends ${keys.join(", ")}`, found: keys.join(", "), offset: bodySpan?.start, line: call.line, operation: label });
+    if (keys.length) issues.push({ kind: "unknown-field", severity: "warning", message: `${label} takes no request body, but the example sends ${keys.join(", ")}`, found: keys.join(", "), offset: bodySpan?.start, line: call.line, operation: opLabel(op) });
   }
   if (op.body && op.bodyRequired && !body) {
-    issues.push({ kind: "missing-required", severity: "error", message: `${label} requires a request body and the example sends none`, line: call.line, offset: urlSpan?.start, operation: label });
+    issues.push({ kind: "missing-required", severity: "error", message: `${label} requires a request body and the example sends none`, line: call.line, offset: urlSpan?.start, operation: opLabel(op) });
   }
   if (op.body && body?.kind === "json") {
     checkBodyValue(body.value, op.body, schemas, (issue) => {
@@ -317,7 +320,7 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
           offset: at?.start ?? bodySpan?.start,
           line: call.line,
           edits: issue.suggestion ? keyEdit(code, bodySpan, issue.name, issue.suggestion) : undefined,
-          operation: label,
+          operation: opLabel(op),
         });
       } else if (issue.kind === "missing-required") {
         const value = suggestValue(issue.fieldSchema, issue.name, schemas);
@@ -329,7 +332,7 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
           offset: bodySpan?.start,
           line: call.line,
           edits: insertFieldEdit(code, bodySpan, issue.name, value, objectStartFor(code, bodySpan, issue.path.slice(0, -1))),
-          operation: label,
+          operation: opLabel(op),
         });
       } else if (issue.kind === "invalid-enum") {
         const at = findValue(code, bodySpan, issue.found!);
@@ -342,10 +345,10 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
           offset: at?.start ?? bodySpan?.start,
           line: call.line,
           edits: at && issue.suggestion ? [{ start: at.start, end: at.end, text: code.slice(at.start, at.end).replace(issue.found!, issue.suggestion) }] : undefined,
-          operation: label,
+          operation: opLabel(op),
         });
       } else if (issue.kind === "invalid-type") {
-        issues.push({ kind: "invalid-type", severity: "error", message: `body field ${where || "(root)"} is ${issue.found}; the spec wants ${issue.expected}`, found: issue.found, expected: issue.expected, offset: findKey(code, bodySpan, issue.name)?.start ?? bodySpan?.start, line: call.line, operation: label });
+        issues.push({ kind: "invalid-type", severity: "error", message: `body field ${where || "(root)"} is ${issue.found}; the spec wants ${issue.expected}`, found: issue.found, expected: issue.expected, offset: findKey(code, bodySpan, issue.name)?.start ?? bodySpan?.start, line: call.line, operation: opLabel(op) });
       }
     });
   }
@@ -356,11 +359,11 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
       for (const key of sentFields) {
         if (key in view.properties) continue;
         const suggestion = nearestName(key, Object.keys(view.properties));
-        issues.push({ kind: "unknown-field", severity: "error", message: `form field ${key} is not in the ${label} request schema${suggestion ? `; did you mean ${suggestion}?` : ""}`, found: key, expected: suggestion, offset: bodySpan?.start, line: call.line, operation: label });
+        issues.push({ kind: "unknown-field", severity: "error", message: `form field ${key} is not in the ${label} request schema${suggestion ? `; did you mean ${suggestion}?` : ""}`, found: key, expected: suggestion, offset: bodySpan?.start, line: call.line, operation: opLabel(op) });
       }
       for (const name of view.required) {
         if (sentFields.has(name)) continue;
-        issues.push({ kind: "missing-required", severity: "error", message: `required form field ${name} is missing`, expected: name, offset: bodySpan?.start, line: call.line, operation: label });
+        issues.push({ kind: "missing-required", severity: "error", message: `required form field ${name} is missing`, expected: name, offset: bodySpan?.start, line: call.line, operation: opLabel(op) });
       }
     }
   }
@@ -368,7 +371,7 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
   for (const jq of call.responsePaths ?? []) {
     const missing = missingResponsePath(op.success, jq.path, schemas);
     if (missing) {
-      issues.push({ kind: "unknown-response-field", severity: "error", message: `response field ${jq.path.join(".")} is not in the ${label} response schema${missing.suggestion ? `; did you mean ${missing.suggestion}?` : ""}`, found: jq.path.join("."), expected: missing.suggestion, offset: jq.start, line: lineOfOffset(code, jq.start), operation: label });
+      issues.push({ kind: "unknown-response-field", severity: "error", message: `response field ${jq.path.join(".")} is not in the ${label} response schema${missing.suggestion ? `; did you mean ${missing.suggestion}?` : ""}`, found: jq.path.join("."), expected: missing.suggestion, offset: jq.start, line: lineOfOffset(code, jq.start), operation: opLabel(op) });
     }
   }
   return { op, matchedPath: route.path, issues };
@@ -436,6 +439,10 @@ function appendQueryEdit(code: string, span: Span, call: HttpCall, pair: string)
 function rebuildPath(docPath: string, template: string): string {
   const doc = docPath.split("/");
   const spec = template.split("/");
-  if (doc.length !== spec.length) return template;
-  return spec.map((segment, i) => (segment.startsWith("{") ? doc[i]! : segment)).join("/");
+  // The docs may carry the server base path (`/v2`) that spec paths leave out: keep it.
+  const prefix = doc.length > spec.length ? doc.slice(0, doc.length - spec.length + 1) : [""];
+  const rest = doc.length > spec.length ? ["", ...doc.slice(doc.length - spec.length + 1)] : doc;
+  if (rest.length !== spec.length) return template;
+  const rebuilt = spec.map((segment, i) => (segment.startsWith("{") ? rest[i]! : segment)).slice(1).join("/");
+  return `${prefix.join("/")}/${rebuilt}`;
 }

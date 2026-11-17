@@ -6,6 +6,7 @@ import { indexCommanderCli } from "./cli-source.js";
 import { runDocsCheck, type DocsCheckOptions } from "./index.js";
 import { indexPythonSdk, type PySdkIndex } from "./py-sdk.js";
 import { docsCheckExitCode, formatDocsCheck, reportJson } from "./report.js";
+import { declaredMapSchemas } from "./spec.js";
 import { resolveTsSdk, type TsSdk } from "./ts-check.js";
 import type { OutputFormat } from "./types.js";
 import { DOCS_CHECK_HELP } from "./help-text.js";
@@ -133,7 +134,7 @@ export async function docsCheckCommand(argv: string[]): Promise<void> {
   let spec: DocsCheckOptions["spec"];
   if (specRef) {
     const loaded = await loadSpec(specRef, cwd, invoked);
-    spec = { path: loaded.path, ir: parseOpenApi(loaded.path, loaded.text, project?.overlay) };
+    spec = { path: loaded.path, ir: parseOpenApi(loaded.path, loaded.text, project?.overlay), mapSchemas: declaredMapSchemas(loaded.text) };
   }
   const sdks = loadSdks(args.sdks, cwd, invoked);
   if (!spec && !sdks.ts.length && !sdks.py.length && !args.cliSource) fail("docs-check needs something to check against: --spec, --sdk, or --cli-source (or api.spec in lockstep.yaml).");

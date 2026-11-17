@@ -69,6 +69,8 @@ export interface ParamDoc {
   style: "table" | "component" | "bold" | "list";
   /** The endpoint of the nearest heading or the page frontmatter, if any. */
   endpoint?: EndpointRef;
+  /** First line of the row's prose, used to spot SDK-only fields. */
+  description?: string;
 }
 
 export interface ExtractedPage {
