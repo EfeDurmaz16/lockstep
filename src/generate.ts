@@ -7201,8 +7201,8 @@ function rankedExampleCandidates(api: ApiIR): ExampleCandidate[] {
   return ranked;
 }
 
-function pickExample(api: ApiIR): ExampleCandidate | undefined {
-  return rankedExampleCandidates(api)[0];
+function pickExample(api: ApiIR, canCall: (op: Operation) => boolean = () => true): ExampleCandidate | undefined {
+  return rankedExampleCandidates(api).find((candidate) => canCall(candidate.op));
 }
 
 /** The seed for one path parameter. A nested path can mix a string parent with a
@@ -7481,24 +7481,29 @@ function toKitCall(
   };
 }
 
-export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan(api)): KitCall[] {
+/**
+ * The representative calls claims 2 and 3 replay. `canCall` narrows the pick:
+ * check passes path arguments only, so it skips operations whose required
+ * query or header inputs it would leave out.
+ */
+export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan(api), canCall: (op: Operation) => boolean = () => true): KitCall[] {
   const calls: KitCall[] = [];
   for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
+    const get = resource.operations.find((op) => canCall(op) && op.kind === "get" && op.pathParams.length > 0 && !op.stream);
     if (get) {
       calls.push(toKitCall(api, resource, get, undefined, undefined, surfacePlan));
       break;
     }
   }
   for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const list = resource.operations.find((op) => canCall(op) && op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (list) {
       calls.push(toKitCall(api, resource, list, undefined, undefined, surfacePlan));
       break;
     }
   }
   if (!calls.length) {
-    const picked = pickExample(api);
+    const picked = pickExample(api, canCall);
     if (picked && !picked.op.stream && !picked.op.body) {
       calls.push(toKitCall(api, picked.resource, picked.op, undefined, undefined, surfacePlan));
     }
@@ -7511,7 +7516,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
       for (const resource of api.resources) {
         const write = resource.operations.find(
           (op) =>
-            op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
+            canCall(op) && op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
             Boolean(asObject(op.body, api.schemas)) &&
             encodedBodySurvives(op, api.schemas) &&
             (op.pathParams.length > 0) === withPathParams,

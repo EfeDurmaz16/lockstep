@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -109,7 +109,7 @@ paths:
     });
   });
 
-  it("fails every claim when all declared operations were omitted", async () => {
+  it("fails on the omission threshold when every declared operation was omitted", async () => {
     const ir = parseOpenApi(
       "omitted-only",
       `openapi: 3.0.3
@@ -133,10 +133,12 @@ paths:
     expect(report.ok).toBe(false);
     expect(report.claims).toHaveLength(4);
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
-    expect(report.claims.map((claim) => claim.detail).join("\n")).toContain("1 declared operation was omitted");
+    expect(report.coverage).toMatchObject({ declared: 1, modeled: 0, omitted: 1, percent: 0, withinThreshold: false });
+    expect(report.operationCoverage.map((row) => `${row.operation} ${row.status}`)).toEqual(["POST /uploads omitted"]);
+    expect(formatCheck(report)).toContain("100% of declared operations are omitted, above --max-omitted 10%");
   });
 
-  it("fails every claim when a modeled operation would hide an omitted 2XX range", async () => {
+  it("checks the modeled operation and never counts the omitted one as verified", async () => {
     const ir = parseOpenApi(
       "partial-2xx-range",
       `openapi: 3.1.0
@@ -165,26 +167,29 @@ paths:
 `,
     );
 
-    const before = readdirSync(tmpdir()).filter((name) => name.startsWith("lockstep-check-")).sort();
+    // One of two declared operations is omitted: above the default 10%, so the run fails.
     const report = await runLocalCheck(ir, { limit: 4 });
-    const after = readdirSync(tmpdir()).filter((name) => name.startsWith("lockstep-check-")).sort();
     const text = formatCheck(report);
-
-    expect(after).toEqual(before);
-    expect(report.scenarios).toBe(0);
-    expect(report.generated).toEqual([]);
-    expect(report.findings).toBe(0);
     expect(report.ok).toBe(false);
     expect(report.claims).toHaveLength(4);
-    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
-    expect(text).toContain("POST /jobs - success response range 2XX is not supported; exact success status required");
-    expect(text).toContain("not run because the IR is incomplete");
+    // The claims still ran on what is modeled; the old gate refused to.
+    expect(report.claims.find((claim) => claim.id === "1")).toMatchObject({ ok: true });
+    expect(report.generated.length).toBeGreaterThan(0);
+    expect(report.coverage).toMatchObject({ declared: 2, modeled: 1, omitted: 1, percent: 50, omittedPercent: 50, withinThreshold: false });
+    expect(text).toContain("- POST /jobs: success response range 2XX is not supported; exact success status required");
+    expect(text).toContain("above --max-omitted 10%");
     expect(text).toContain("Sampled checks");
-    expect(text).toContain("Check 1 generated SDKs match HTTP on proposed runnable scenarios");
-    expect(text).not.toContain("\nClaims\n");
-    expect(text).not.toContain("Claim 1 SDK equals HTTP");
     expect(text).toContain("Result: FAIL");
-  });
+
+    // A caller who accepts one omission gets a pass, and the pass still says what it does not cover.
+    const accepted = await runLocalCheck(ir, { limit: 4, maxOmitted: "1" });
+    expect(accepted.ok, formatCheck(accepted)).toBe(true);
+    expect(accepted.coverage.proven + accepted.coverage.swept).toBe(1);
+    expect(accepted.coverage.percent).toBe(50);
+    expect(accepted.operationCoverage.find((row) => row.operation === "POST /jobs")).toMatchObject({ status: "omitted", languages: [] });
+    expect(formatCheck(accepted)).toContain("1 declared operation was omitted and is not verified");
+    expect(accepted.summary).toContain("Omitted: 1 of 2 declared, not modeled and not verified");
+  }, 120_000);
 
   it("runs the claims when the overlay waives the omission and names it as waived", async () => {
     const ir = parseOpenApi(
@@ -210,15 +215,14 @@ paths:
     expect(report.waived).toEqual([
       "POST /jobs - success response range 2XX is not supported; exact success status required",
     ]);
-    expect(text).not.toContain("not run because the IR is incomplete");
+    expect(report.coverage).toMatchObject({ omitted: 0, waived: 1, withinThreshold: true });
     expect(text).toContain("1 spec operation omitted, waived by overlay waiveOmissions");
     expect(text).toContain("- waived POST /jobs - success response range 2XX is not supported");
 
-    // An omission the overlay does not name still refuses the run.
+    // An omission the overlay does not name counts against the threshold.
     const partial = await runLocalCheck(ir, { limit: 4, waiveOmissions: ["GET /nowhere"] });
     expect(partial.ok).toBe(false);
-    expect(partial.claims.every((claim) => !claim.ok)).toBe(true);
-    expect(formatCheck(partial)).toContain("not run because the IR is incomplete");
+    expect(partial.coverage).toMatchObject({ omitted: 1, waived: 0, withinThreshold: false });
   }, 120_000);
 
   it("checks nested lifecycles when operation ids collide", async () => {

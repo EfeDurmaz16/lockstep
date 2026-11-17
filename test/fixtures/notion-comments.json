@@ -1,0 +1,288 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Notion API",
+  "version": "2.0.0",
+  "description": "Notion API 2025-09-03 - Data Source Edition. Breaking change: Database endpoints replaced with data source endpoints.",
+  "license": {
+   "name": "MIT",
+   "url": "https://github.com/makenotion/notion-sdk-js/blob/main/LICENSE"
+  }
+ },
+ "servers": [
+  {
+   "url": "https://api.notion.com"
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   },
+   "basicAuth": {
+    "type": "http",
+    "scheme": "basic"
+   }
+  },
+  "parameters": {
+   "notionVersion": {
+    "name": "Notion-Version",
+    "in": "header",
+    "required": false,
+    "schema": {
+     "type": "string",
+     "default": "2025-09-03"
+    },
+    "description": "The Notion API version"
+   }
+  }
+ },
+ "security": [
+  {
+   "bearerAuth": []
+  }
+ ],
+ "paths": {
+  "/v1/blocks/{block_id}": {
+   "get": {
+    "summary": "Retrieve a block",
+    "description": "",
+    "operationId": "retrieve-a-block",
+    "parameters": [
+     {
+      "name": "block_id",
+      "in": "path",
+      "description": "Identifier for a Notion block",
+      "schema": {
+       "type": "string"
+      },
+      "required": true
+     },
+     {
+      "$ref": "#/components/parameters/notionVersion"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "object": {
+           "type": "string",
+           "example": "error"
+          },
+          "status": {
+           "type": "integer",
+           "example": 400
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "deprecated": false,
+    "security": []
+   }
+  },
+  "/v1/comments": {
+   "get": {
+    "summary": "Retrieve comments",
+    "description": "Retrieves a list of un-resolved [Comment objects](ref:comment-object) from a page or block.",
+    "operationId": "retrieve-a-comment",
+    "parameters": [
+     {
+      "name": "block_id",
+      "in": "query",
+      "description": "Identifier for a Notion block or page",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "start_cursor",
+      "in": "query",
+      "description": "If supplied, this endpoint will return a page of results starting after the cursor provided. If not supplied, this endpoint will return the first page of results.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "description": "The number of items from the full list desired in the response. Maximum: 100",
+      "schema": {
+       "type": "integer",
+       "format": "int32"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/notionVersion"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "200",
+      "content": {
+       "application/json": {
+        "examples": {
+         "OK": {
+          "value": {
+           "object": "list",
+           "results": [
+            {
+             "object": "comment",
+             "id": "94cc56ab-9f02-409d-9f99-1037e9fe502f",
+             "parent": {
+              "type": "page_id",
+              "page_id": "5c6a2821-6bb1-4a7e-b6e1-c50111515c3d"
+             },
+             "discussion_id": "f1407351-36f5-4c49-a13c-49f8ba11776d",
+             "created_time": "2022-07-15T16:52:00.000Z",
+             "last_edited_time": "2022-07-15T19:16:00.000Z",
+             "created_by": {
+              "object": "user",
+              "id": "9b15170a-9941-4297-8ee6-83fa7649a87a"
+             },
+             "rich_text": [
+              {
+               "type": "text",
+               "text": {
+                "content": "Single comment",
+                "link": null
+               },
+               "annotations": {
+                "bold": false,
+                "italic": false,
+                "strikethrough": false,
+                "underline": false,
+                "code": false,
+                "color": "default"
+               },
+               "plain_text": "Single comment",
+               "href": null
+              }
+             ]
+            }
+           ],
+           "next_cursor": null,
+           "has_more": false,
+           "type": "comment",
+           "comment": {}
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "object": {
+           "type": "string",
+           "example": "error"
+          },
+          "status": {
+           "type": "integer",
+           "example": 400
+          },
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "deprecated": false,
+    "security": []
+   }
+  },
+  "/v1/users": {
+   "get": {
+    "summary": "List all users",
+    "operationId": "get-users",
+    "parameters": [
+     {
+      "name": "start_cursor",
+      "in": "query",
+      "description": "If supplied, this endpoint will return a page of results starting after the cursor provided. If not supplied, this endpoint will return the first page of results.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "description": "The number of items from the full list desired in the response. Maximum: 100",
+      "schema": {
+       "type": "integer",
+       "default": 100
+      }
+     },
+     {
+      "$ref": "#/components/parameters/notionVersion"
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "400",
+      "content": {
+       "application/json": {
+        "examples": {
+         "Result": {
+          "value": {}
+         }
+        },
+        "schema": {
+         "type": "object",
+         "properties": {}
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Successful response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "deprecated": false
+   }
+  }
+ }
+}

@@ -1,0 +1,81 @@
+swagger: "2.0"
+info: { title: Notes, version: 1.0.0 }
+host: api.notes.test
+basePath: /v1
+schemes: [https]
+consumes: [application/json]
+produces: [application/json]
+securityDefinitions:
+  key: { type: apiKey, in: header, name: X-Api-Key }
+security: [{ key: [] }]
+definitions:
+  Note:
+    type: object
+    required: [id, title]
+    properties:
+      id: { type: string }
+      title: { type: string }
+      body: { type: string, x-nullable: true }
+      tags: { type: array, items: { type: string } }
+      status: { type: string, enum: [draft, published] }
+  NoteInput:
+    type: object
+    required: [title]
+    properties:
+      title: { type: string }
+      body: { type: string }
+      tags: { type: array, items: { type: string } }
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      parameters:
+        - { name: limit, in: query, type: integer }
+        - { name: tag, in: query, type: array, items: { type: string }, collectionFormat: multi }
+      responses:
+        "200": { description: ok, schema: { type: array, items: { $ref: "#/definitions/Note" } } }
+    post:
+      operationId: createNote
+      tags: [notes]
+      parameters:
+        - { name: note, in: body, required: true, schema: { $ref: "#/definitions/NoteInput" } }
+      responses:
+        "201": { description: created, schema: { $ref: "#/definitions/Note" } }
+  /notes/{id}:
+    parameters: [{ name: id, in: path, required: true, type: string }]
+    get:
+      operationId: getNote
+      tags: [notes]
+      responses:
+        "200": { description: ok, schema: { $ref: "#/definitions/Note" } }
+    patch:
+      operationId: updateNote
+      tags: [notes]
+      parameters:
+        - { name: note, in: body, schema: { $ref: "#/definitions/NoteInput" } }
+      responses:
+        "200": { description: ok, schema: { $ref: "#/definitions/Note" } }
+    delete:
+      operationId: deleteNote
+      tags: [notes]
+      responses: { "204": { description: gone } }
+  /notes/{id}/attachments:
+    parameters: [{ name: id, in: path, required: true, type: string }]
+    post:
+      operationId: uploadAttachment
+      tags: [notes]
+      consumes: [multipart/form-data]
+      parameters:
+        - { name: file, in: formData, type: file, required: true }
+      responses: { "201": { description: ok, schema: { type: object, properties: { url: { type: string } } } } }
+  /login:
+    post:
+      operationId: login
+      tags: [auth]
+      security: []
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - { name: username, in: formData, type: string, required: true }
+        - { name: password, in: formData, type: string, required: true }
+      responses: { "200": { description: ok, schema: { type: object, properties: { token: { type: string } } } } }

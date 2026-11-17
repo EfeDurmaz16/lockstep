@@ -38,7 +38,9 @@ import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
-import { formatCheck, runLocalCheck } from "./check.js";
+import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "./check.js";
+import { parseOmissionThreshold } from "./check-coverage.js";
+import { loadRawSpec } from "./raw-oracle.js";
 import { formatOracleCheck, runOracleCheck, withEmulator } from "./oracle-check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
@@ -160,6 +162,7 @@ const VALUE_FLAGS = new Set([
   "--validator",
   "--blind-bundle",
   "--source-root",
+  "--max-omitted",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -174,6 +177,8 @@ const BOOLEAN_FLAGS = new Set([
   "--update-lock",
   "--accept-removals",
   "--fetch-refs",
+  "--no-sweep",
+  "--require-oracle",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -744,6 +749,12 @@ async function main(): Promise<void> {
     const files = refused
       ? undefined
       : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
+    const conflict = localFlagConflict(argv);
+    if (conflict) {
+      process.stderr.write(`${conflict}\n`);
+      process.exitCode = 2;
+      return;
+    }
     if (against || emulate) {
       const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string, evidence?: import("./emulator-driver.js").EmulatorFixtureEvidence) => runOracleCheck(ir, url, {
@@ -760,9 +771,25 @@ async function main(): Promise<void> {
       process.exitCode = report.ok ? 0 : 1;
       return;
     }
-    const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
+    try {
+      parseOmissionThreshold(arg("--max-omitted", argv));
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 2;
+      return;
+    }
+    // The oracle reads the document itself, never the IR: see src/raw-oracle.ts.
+    const report = await runLocalCheck(ir, {
+      limit,
+      files: files ?? generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files,
+      waiveOmissions,
+      rawSpec: loadRawSpec(specFrom(argv, project), project?.overlay),
+      maxOmitted: arg("--max-omitted", argv),
+      sweep: !argv.includes("--no-sweep"),
+      requireOracle: argv.includes("--require-oracle"),
+    });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}), ...(report.reducedFidelity ? { reducedFidelity: report.reducedFidelity } : {}) }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify(checkJson(ir, report), null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }

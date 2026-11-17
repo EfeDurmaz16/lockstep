@@ -1495,7 +1495,7 @@ function safeUrlPair(left?: string, right?: string): [string | undefined, string
   }
 }
 
-function isRequestCause(cause: string): boolean {
+export function isRequestCause(cause: string): boolean {
   return /^(path|path encoding|query|body encoding|request body|authorization|content-type)/.test(cause);
 }
 

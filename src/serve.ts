@@ -13,6 +13,7 @@ import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey,
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
+import type { ObservedRequest } from "./raw-oracle.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
@@ -68,7 +69,12 @@ export interface ServeHandle {
   reset: () => void;
 }
 
+/** Bodies the observe hook already drained, so the handlers can still read them. */
+const observedBodies = new WeakMap<IncomingMessage, Buffer>();
+
 function readBody(req: IncomingMessage): Promise<string> {
+  const observed = observedBodies.get(req);
+  if (observed) return Promise.resolve(observed.toString("utf8"));
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     req.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
@@ -899,7 +905,12 @@ function matchOp(
 export async function startReferenceServer(
   ir: ApiIR,
   port = 0,
-  options?: { seed?: boolean; token?: string },
+  options?: {
+    seed?: boolean;
+    token?: string;
+    /** Sees every request before routing. Check hands the raw-spec oracle in here. */
+    observe?: (request: ObservedRequest) => void;
+  },
 ): Promise<ServeHandle> {
   const token = options?.token ?? REFERENCE_TOKEN;
   const stores = new Map<string, Map<string, Record<string, unknown>>>();
@@ -1066,6 +1077,13 @@ export async function startReferenceServer(
     };
 
     try {
+      if (options?.observe) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        const body = Buffer.concat(chunks);
+        observedBodies.set(req, body);
+        options.observe({ method: req.method ?? "GET", path: url.pathname, query: url.searchParams, headers: req.headers, body });
+      }
       if (graphql.size) return await serveGraphqlRequest(req, url, send);
       const hit = matchOp(ir, req.method ?? "GET", url.pathname, url.searchParams, req.headers);
       if (!hit) return send(404, { error: "no_route" });

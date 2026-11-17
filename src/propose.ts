@@ -959,6 +959,29 @@ function novelScore(candidate: ProposedScenario, covered: Set<string>): number {
   return novel / cost + core + lifecycle + auth + paging + error;
 }
 
+/**
+ * One single-step scenario per modeled operation, completed the way a proposal
+ * is. Check's coverage sweep runs these on the operations no sampled scenario
+ * reached, so "modeled" and "exercised" stop being different sets.
+ */
+export function operationProbes(ir: ApiIR): Array<{ resource: string; operation: Operation; scenario: ProposedScenario }> {
+  return ir.resources.flatMap((resource) =>
+    resource.operations.map((operation) => {
+      const ref = operationRef(ir, operation);
+      return {
+        resource: resource.name,
+        operation,
+        scenario: completeCandidate(ir, candidate({
+          name: `sweep ${operation.method.toUpperCase()} ${operation.path}`,
+          rank: 99,
+          needsHuman: [],
+          reason: "sweep",
+          steps: [{ operation: ref, name: `sweep ${ref}` }],
+        })),
+      };
+    }));
+}
+
 export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
   const remaining = candidatesFrom(ir).map((item) => completeCandidate(ir, item));
   const picked: ProposedScenario[] = [];

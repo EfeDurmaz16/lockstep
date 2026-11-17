@@ -173,7 +173,7 @@ export function resolveSteps(scenario: Scenario, bindings: Record<string, unknow
 
 /** Dispatch keys are part of the wire contract, not scenario input: every
  *  surface must send them or the server routes the call to a sibling op. */
-function applyDispatchDefaults(ir: ApiIR, step: Step): void {
+export function applyDispatchDefaults(ir: ApiIR, step: Step): void {
   let op: Operation;
   try {
     op = operationForRef(ir, step.operationId);
