@@ -102,12 +102,16 @@ export interface GoKit {
 }
 
 /** `https://github.com/acme/harbor-sdk.git` -> `github.com/acme/harbor-sdk/go`; else a placeholder the README tells the owner to change. */
-export function goModulePath(pkg: string, repository?: string): string {
+export function goModulePath(pkg: string, repository?: string, version = "0.1.0"): string {
+  // Go modules carry their major version in the path from v2 on: a v2.0.0 tag
+  // on a path without /v2 cannot be fetched with go get.
+  const major = Number(/^v?(\d+)\./.exec(version.trim())?.[1] ?? "0");
+  const suffix = major >= 2 ? `/v${major}` : "";
   if (repository) {
     const cleaned = repository.trim().replace(/^git\+/, "").replace(/^[a-z]+:\/\//i, "").replace(/^git@([^:]+):/, "$1/").replace(/\.git$/, "").replace(/\/+$/, "");
-    if (/^[a-z0-9.-]+\.[a-z]{2,}\/[A-Za-z0-9._~-]+\/[A-Za-z0-9._~-]+$/.test(cleaned)) return `${cleaned.toLowerCase()}/go`;
+    if (/^[a-z0-9.-]+\.[a-z]{2,}\/[A-Za-z0-9._~-]+\/[A-Za-z0-9._~-]+$/.test(cleaned)) return `${cleaned.toLowerCase()}/go${suffix}`;
   }
-  return `example.com/${pkg}`;
+  return `example.com/${pkg}${suffix}`;
 }
 
 interface Built {
@@ -119,7 +123,7 @@ interface Built {
 export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
   const pkg = goPackageName(options.product || api.name);
   const envPrefix = goEnvPrefix(pkg);
-  const module = goModulePath(pkg, options.repository);
+  const module = goModulePath(pkg, options.repository, options.version);
   const names = new GoNames([...GO_RUNTIME_NAMES, "Client"]);
   const ops = operationsOf(api);
   const graphql = ops.some((op) => op.graphql);

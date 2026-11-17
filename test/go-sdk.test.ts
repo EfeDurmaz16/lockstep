@@ -227,6 +227,9 @@ describe("Go names", () => {
     expect(goModulePath("harbor", "https://github.com/Acme/harbor-sdk.git")).toBe("github.com/acme/harbor-sdk/go");
     expect(goModulePath("harbor", "git@github.com:acme/harbor-sdk.git")).toBe("github.com/acme/harbor-sdk/go");
     expect(goModulePath("harbor")).toBe("example.com/harbor");
+    // From v2 on the major version is part of the path, or go get refuses the tag.
+    expect(goModulePath("harbor", "https://github.com/acme/harbor-sdk", "2.3.0")).toBe("github.com/acme/harbor-sdk/go/v2");
+    expect(goModulePath("harbor", undefined, "1.9.0")).toBe("example.com/harbor");
   });
 
   it("formats idempotently", () => {

@@ -523,14 +523,14 @@ func TestAPIErrorCarriesFieldsAndIsSafeToLog(t *testing.T) {
 	client, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Request-Id", "req_123")
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(${goString('{"error":{"code":"not_found","message":"no such customer","param":"id"}}')}))
+		_, _ = w.Write([]byte(${goString('{"error":{"code":"not_found","message":"no such customer","param":"id","documentation_url":"https://docs.example.com/errors#not_found"}}')}))
 	}, WithAPIKey("secret-token-value"))
 	err := client.Do(context.Background(), http.MethodGet, "/customers/someone@example.com", nil, nil)
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("err = %T, want *APIError", err)
 	}
-	if apiErr.StatusCode != 404 || apiErr.Code != "not_found" || apiErr.Message != "no such customer" || apiErr.Param != "id" || apiErr.RequestID != "req_123" {
+	if apiErr.StatusCode != 404 || apiErr.Code != "not_found" || apiErr.Message != "no such customer" || apiErr.Param != "id" || apiErr.RequestID != "req_123" || apiErr.DocURL != "https://docs.example.com/errors#not_found" {
 		t.Fatalf("fields = %+v", apiErr)
 	}
 	text := fmt.Sprintf("%v %s", err, apiErr.LogValue())

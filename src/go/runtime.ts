@@ -825,6 +825,9 @@ type APIError struct {
 	Message string
 	// Param names the offending parameter, when the body says.
 	Param string
+	// DocURL links the documentation for this error, when the body carries
+	// one (doc_url, documentation_url).
+	DocURL string
 	// RequestID is the server's request ID header, for support tickets.
 	RequestID string
 	// RetryAfter is the delay the server asked for (Retry-After or Retry-After-Ms).
@@ -984,6 +987,9 @@ func readErrorFields(e *APIError, body map[string]any) {
 	}
 	if e.Param == "" {
 		e.Param = text("param", "field", "parameter")
+	}
+	if e.DocURL == "" {
+		e.DocURL = text("doc_url", "documentation_url", "docs_url", "help_url")
 	}
 }
 
