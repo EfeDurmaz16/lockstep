@@ -580,6 +580,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
 
   const release: string[] = [
     "  build:",
+    "    if: github.event_name == 'pull_request' || github.event_name == 'push'",
     "    needs: verify",
     "    runs-on: ubuntu-latest",
     "    permissions:",

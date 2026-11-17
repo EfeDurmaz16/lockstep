@@ -111,7 +111,9 @@ describe("one workflow renderer", () => {
     expect(Object.keys(doc.on)).toEqual(["pull_request", "push", "schedule", "workflow_dispatch"]);
     expect(doc.jobs.verify?.steps[1]?.with).toEqual({ verify: "true", check: "true" });
     expect(doc.jobs.verify?.if).toBe("github.event_name != 'schedule'");
-    expect(doc.jobs.build).toMatchObject({ needs: "verify" });
+    // A manual dispatch runs verify and nightly, never the release build: the
+    // build's release-authority step has no previous ref outside a push or PR.
+    expect(doc.jobs.build).toMatchObject({ needs: "verify", if: "github.event_name == 'pull_request' || github.event_name == 'push'" });
     expect(doc.jobs.nightly?.steps.at(-1)?.run).toContain("lockstep trust");
   });
 
