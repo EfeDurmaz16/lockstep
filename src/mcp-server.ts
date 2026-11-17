@@ -650,13 +650,8 @@ export function buildMcpServerPlan(
             description: "Present only when the result was cut to fit the size budget.",
             properties: { reason: { type: "string" }, hint: { type: "string" }, returned_items: { type: "integer" }, total_items: { type: "integer" }, available_fields: { type: "array", items: { type: "string" } } },
           },
-          ...(fieldsControl ? {
-            notice: {
-              type: "object",
-              description: "Present only when fields named keys the result does not have.",
-              properties: { reason: { type: "string" }, unknown_fields: { type: "array", items: { type: "string" } }, hint: { type: "string" }, available_fields: { type: "array", items: { type: "string" } } },
-            },
-          } : {}),
+          // A notice (fields named keys the result lacks) may also appear. It is left out of
+          // the schema, which allows extra keys, to keep the per-tool list small.
         },
       },
       access,
