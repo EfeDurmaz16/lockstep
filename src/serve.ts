@@ -9,7 +9,7 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams, unionArraySchema } from "./schema.js";
+import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, isAfterParam, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams, unionArraySchema } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
@@ -664,8 +664,15 @@ export function referencePage(
   const limit = Number(query?.[op.pagination?.limitParam ?? "limit"] ?? 10);
   const size = Number.isFinite(limit) && limit > 0 ? limit : 10;
   const style = op.pagination?.style ?? "cursor";
-  const rawPage = Number(query?.[op.pagination?.param ?? "page"] ?? (style === "page" ? 1 : 0));
-  const start = style === "page" ? Math.max(0, (rawPage - 1) * size) : Math.max(0, rawPage);
+  const rawCursor = query?.[op.pagination?.param ?? "page"];
+  const rawPage = Number(rawCursor ?? (style === "page" ? 1 : 0));
+  let start = style === "page" ? Math.max(0, (rawPage - 1) * size) : Math.max(0, rawPage);
+  // An after-style cursor that is not this server's own offset token is a row id, the
+  // way Resend and Stripe continue a has_more page: the page starts after that row.
+  if (style === "cursor" && isAfterParam(op.pagination?.param) && typeof rawCursor === "string" && rawCursor !== "" && !Number.isFinite(rawPage)) {
+    const at = rows.findIndex((row) => String(row.id) === rawCursor);
+    start = at >= 0 ? at + 1 : rows.length;
+  }
   const hasMore = start + size < rows.length;
   return {
     rows: rows.slice(start, start + size),
@@ -732,6 +739,11 @@ function wrapList(
     if (value !== undefined) page[topCursorKey] = value;
   }
   if (hasProp(op.success, "count", schemas)) page.count = rows.length;
+  // A has_more flag says whether another page exists, so it is the wire truth, not an example.
+  for (const key of ["has_more", "hasMore"]) {
+    const flag = successShape?.properties[key];
+    if (flag && resolveSchema(flag, schemas).kind === "boolean") page[key] = next !== null;
+  }
   const nextSchema = successShape?.properties.next;
   if (nextSchema) {
     const value = cursorValue(next, nextSchema, schemas);

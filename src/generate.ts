@@ -6,7 +6,7 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, isAfterParam, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
@@ -2045,7 +2045,8 @@ ${bodyLimitRead}    for (;;) {
       const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
 ${progressCheck}      for (const row of rows) yield row;
-      const next: unknown = ${next};
+      let next: unknown = ${next};
+      if ((next == null || String(next) === "") && rows.length > 0) next = hasMoreNext(page, rows, ${isAfterParam(cursorKey)});
       if (next == null || String(next) === "" || rows.length === 0) break;
       const key = String(next);
       if (seenCursors.has(key)) break;
@@ -2154,6 +2155,7 @@ ${progressCheck}      for (const row of rows) yield row;
         next = linked[${JSON.stringify(cursorKey)}] as unknown as string | number | undefined;
 ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
       }
+      if ((next == null || String(next) === "") && rows.length > 0) next = hasMoreNext(page, rows, ${isAfterParam(cursorKey)});
       if (next == null || String(next) === "" || rows.length === 0) break;
       const cursorKey = String(next);
       if (seenCursors.has(cursorKey)) break;
@@ -2347,6 +2349,8 @@ ${bodyLimitRead}        while True:
             rows = ${rows}
 ${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+            if (nxt is None or nxt == "") and rows:
+                nxt = _has_more_next(page, rows, ${isAfterParam(cursorKey) ? "True" : "False"})
             if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
@@ -2503,6 +2507,8 @@ ${progressCheck}${yieldRows(12)}
                 q = linked_query
                 nxt = linked_query.get(${JSON.stringify(cursorKey)})
 ${pyLinkedLimit}
+            if (nxt is None or nxt == "") and rows:
+                nxt = _has_more_next(page, rows, ${isAfterParam(cursorKey) ? "True" : "False"})
             if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
@@ -3150,6 +3156,30 @@ function paginationPageKey(value: unknown): string {
       .join(",") + "}";
   }
   return JSON.stringify(value) ?? "undefined";
+}
+
+/**
+ * The continuation of a page that says \`has_more: true\` and carries no cursor field
+ * (Resend, Stripe, OpenAI lists): the last row's id, or a \`last_id\` beside the rows.
+ * Only an after-style parameter takes an id, which the generator decides. Ending the
+ * walk here would drop every remaining row without a word, so this throws instead.
+ */
+function hasMoreNext(page: unknown, rows: readonly unknown[], byLastId: boolean): string | number | undefined {
+  if (!page || typeof page !== "object" || Array.isArray(page)) return undefined;
+  const rec = page as Record<string, unknown>;
+  if (rec.has_more !== true && rec.hasMore !== true) return undefined;
+  if (byLastId) {
+    const last = rows[rows.length - 1];
+    const id = last && typeof last === "object" && !Array.isArray(last) ? (last as Record<string, unknown>).id : undefined;
+    if ((typeof id === "string" && id) || (typeof id === "number" && Number.isFinite(id))) return id;
+    for (const key of ["last_id", "lastId"]) {
+      const value = rec[key];
+      if (typeof value === "string" && value) return value;
+    }
+  }
+  throw new Error(byLastId
+    ? "pagination: the page says has_more but carries no cursor and its last row has no id to continue after"
+    : "pagination: the page says has_more but carries no cursor to continue with");
 }
 
 `
@@ -5660,6 +5690,24 @@ def _cursor_value(holder: dict, keys: list) -> object:
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             return value
     return None
+
+
+def _has_more_next(page: object, rows: list, by_last_id: bool) -> object:
+    """The continuation of a has_more page with no cursor field: the last row's id, or a
+    last_id beside the rows. Raises rather than ending the walk with rows left behind."""
+    if not isinstance(page, dict) or (page.get("has_more") is not True and page.get("hasMore") is not True):
+        return None
+    if by_last_id:
+        last = rows[-1] if rows else None
+        row_id = last.get("id") if isinstance(last, dict) else None
+        if (isinstance(row_id, str) and row_id) or (isinstance(row_id, (int, float)) and not isinstance(row_id, bool)):
+            return row_id
+        for key in ("last_id", "lastId"):
+            value = page.get(key)
+            if isinstance(value, str) and value:
+                return value
+        raise RuntimeError("pagination: the page says has_more but carries no cursor and its last row has no id to continue after")
+    raise RuntimeError("pagination: the page says has_more but carries no cursor to continue with")
 
 
 def _loose_cursor(page: dict) -> object:

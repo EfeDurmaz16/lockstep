@@ -88,6 +88,8 @@ for await (const page of client.orders.list({ status: "paid" }).pages()) {
 }
 ```
 
+A page that says `has_more: true` and carries no cursor field (Resend, Stripe, OpenAI lists) is continued from the last row's id, sent in the list's after-style parameter (`after`, `starting_after`). When nothing on such a page can continue the walk, iteration throws instead of ending early, because ending would drop the rows the server said were left.
+
 Each page is a `ListPage<Page, Item>`: `data` is the response body and `items` are its rows. The resource also carries the walker as a method (`client.orders.pages()`), next to `paginate()` and `listAll()`. To resume later, keep the cursor from `page.data` and pass it back as the list's cursor parameter.
 
 ## Credentials
