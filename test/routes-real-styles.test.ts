@@ -299,3 +299,14 @@ describe("routes: one module shipped in several builds is read once", () => {
     });
   });
 });
+
+describe("routes: Stainless path helpers", () => {
+  it("reads a path tagged template as the path (npm:openai files.ts, CommonJS build too)", () => {
+    const result = js(
+      "class Files { retrieve(fileID, options) { return this._client.get(path`/files/${fileID}`, options); } content(fileID) { return this._client.get((0, path_1.path)`/files/${fileID}/content`, { __binaryResponse: true }); } }",
+      "files.ts",
+    );
+    expect(shapes(result)).toEqual(["GET /files/{fileID} high", "GET /files/{fileID}/content high"]);
+    expect(result.unparsed).toEqual([]);
+  });
+});

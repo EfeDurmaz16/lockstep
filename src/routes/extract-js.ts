@@ -202,6 +202,9 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
     if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) return pathOf(node.expression, depth + 1);
     if (ts.isAwaitExpression(node)) return pathOf(node.expression, depth + 1);
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+    // Stainless SDKs build every path with a tag: path`/files/${fileID}`, or (0, path_1.path)`...`
+    // in CommonJS builds. The tag only encodes the holes; the template is the path.
+    if (ts.isTaggedTemplateExpression(node)) return pathOf(node.template, depth + 1);
     if (ts.isTemplateExpression(node)) {
       let out = node.head.text;
       for (const span of node.templateSpans) {
