@@ -134,6 +134,10 @@ export interface GateVerdict {
   regressions: GateChange[];
   improvements: GateChange[];
   notCompared: { id: string; reason: string }[];
+  /** Specs whose pinned bytes could not be materialized in this run. */
+  inputUnavailable?: string[];
+  /** Present when too many inputs were unavailable; that alone makes the verdict red. */
+  maxUnavailable?: number;
 }
 
 export interface GateTable {

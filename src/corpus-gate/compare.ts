@@ -2,17 +2,33 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { STAGES, type GateChange, type GateTable, type GateVerdict, type SpecResult, type StageName } from "./types.js";
 
+/** How many specs may be unavailable as input before the corpus itself counts as broken. */
+export const DEFAULT_MAX_UNAVAILABLE = 5;
+
 /**
  * Compare a fresh table with a baseline table, spec by spec.
  *
  * A spec is worse when a stage that passed now does not, when it keeps fewer operations,
  * when it omits more operations, or when its kit has more strict type errors. A stage
  * that is merely skipped behind an earlier regression is not counted again: a parse that
- * now fails does not also count four downstream stages. Specs whose pinned bytes differ are never compared,
- * because a different input is not a compiler change.
+ * now fails does not also count four downstream stages.
+ *
+ * Input events are not compiler changes. A spec whose pinned bytes differ from the
+ * baseline's, or whose pinned bytes could not be fetched (a vendor republished a
+ * content-pinned spec), is listed as not compared. More than `maxUnavailable` such inputs
+ * turn the run red anyway, so a rotting corpus cannot pass by shrinking.
  */
-export function compareTables(current: GateTable, baseline: GateTable | undefined, againstPath?: string): GateVerdict {
-  if (!baseline) return { verdict: "baseline", regressions: [], improvements: [], notCompared: [] };
+export function compareTables(
+  current: GateTable,
+  baseline: GateTable | undefined,
+  againstPath?: string,
+  maxUnavailable = DEFAULT_MAX_UNAVAILABLE,
+): GateVerdict {
+  const unavailable = current.results.filter((result) => result.stages.input.status === "fail");
+  const inputUnavailable = unavailable.map((result) => result.id);
+  const rotted = inputUnavailable.length > maxUnavailable;
+  const rot = rotted ? { inputUnavailable, maxUnavailable } : inputUnavailable.length ? { inputUnavailable } : {};
+  if (!baseline) return { verdict: rotted ? "red" : "baseline", regressions: [], improvements: [], notCompared: [], ...rot };
   const before = new Map(baseline.results.map((result) => [result.id, result]));
   const regressions: GateChange[] = [];
   const improvements: GateChange[] = [];
@@ -31,17 +47,22 @@ export function compareTables(current: GateTable, baseline: GateTable | undefine
       notCompared.push({ id: now.id, reason: "the baseline never measured this spec" });
       continue;
     }
+    if (now.stages.input.status === "fail") {
+      notCompared.push({ id: now.id, reason: `input unavailable (${now.stages.input.class ?? "input"}): ${now.stages.input.detail ?? ""}`.trim() });
+      continue;
+    }
     const { worse, better } = compareSpec(then, now);
     regressions.push(...worse);
     improvements.push(...better);
   }
   return {
-    verdict: regressions.length ? "red" : "green",
+    verdict: regressions.length || rotted ? "red" : "green",
     ...(againstPath ? { against: againstPath } : {}),
     ...(baseline.subject.gitCommit ? { againstCommit: baseline.subject.gitCommit } : {}),
     regressions,
     improvements,
     notCompared,
+    ...rot,
   };
 }
 

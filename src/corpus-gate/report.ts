@@ -49,10 +49,14 @@ export function renderMarkdown(table: GateTable, manifest?: GateManifest): strin
     const against = gate.against ? ` against \`${gate.against}\`${gate.againstCommit ? ` (${gate.againstCommit.slice(0, 12)})` : ""}` : "";
     const verdict =
       gate.verdict === "baseline"
-        ? "BASELINE: no earlier green table, so this table is the first bar."
+        ? gate.maxUnavailable !== undefined
+        ? `RED: ${gate.inputUnavailable?.length ?? 0} inputs unavailable, more than the ${gate.maxUnavailable} allowed.`
+        : "BASELINE: no earlier green table, so this table is the first bar."
         : gate.verdict === "green"
           ? `GREEN${against}: no spec got worse.`
-          : `RED${against}: ${gate.regressions.length} regressions.`;
+          : gate.maxUnavailable !== undefined
+            ? `RED${against}: ${gate.inputUnavailable?.length ?? 0} inputs unavailable, more than the ${gate.maxUnavailable} allowed; ${gate.regressions.length} regressions.`
+            : `RED${against}: ${gate.regressions.length} regressions.`;
     lines.push(`Verdict: ${verdict}`, "");
   }
   lines.push(
@@ -115,10 +119,13 @@ export function renderMarkdown(table: GateTable, manifest?: GateManifest): strin
 export function renderVerdict(table: GateTable): string {
   const gate = table.gate;
   if (!gate) return "no comparison ran\n";
+  const unavailable = gate.inputUnavailable?.length
+    ? `; ${gate.inputUnavailable.length} inputs unavailable${gate.maxUnavailable !== undefined ? `, more than the ${gate.maxUnavailable} allowed` : ""} (${gate.inputUnavailable.join(", ")})`
+    : "";
   const head =
     gate.verdict === "baseline"
-      ? "corpus gate: BASELINE (no earlier green table)"
-      : `corpus gate: ${gate.verdict.toUpperCase()} against ${gate.against ?? "baseline"}: ${gate.regressions.length} regressions, ${gate.improvements.length} improvements, ${gate.notCompared.length} not compared`;
+      ? `corpus gate: BASELINE (no earlier green table)${unavailable}`
+      : `corpus gate: ${gate.verdict.toUpperCase()} against ${gate.against ?? "baseline"}: ${gate.regressions.length} regressions, ${gate.improvements.length} improvements, ${gate.notCompared.length} not compared${unavailable}`;
   const rows = gate.regressions.map((row) => `  worse  ${row.id}: ${row.stage ? `${row.stage} ` : ""}${row.before} -> ${row.after}. ${row.detail}`);
   const better = gate.improvements.map((row) => `  better ${row.id}: ${row.stage ? `${row.stage} ` : ""}${row.before} -> ${row.after}`);
   return `${[head, ...rows, ...better].join("\n")}\n`;

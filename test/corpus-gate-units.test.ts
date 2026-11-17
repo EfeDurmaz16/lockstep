@@ -119,6 +119,17 @@ describe("corpus gate: comparison", () => {
     expect(verdict.notCompared.map((row) => row.id)).toEqual(["a", "b", "new"]);
   });
 
+  it("lists a republished content-pinned spec as not compared, and turns red when too many inputs vanish", () => {
+    const drifted: StageResult = { status: "fail", class: "input-hash", detail: "upstream bytes changed" };
+    const blocked: StageResult = { status: "skipped", class: "blocked" };
+    const vanished = (id: string) => spec(id, { input: drifted, parse: blocked, generate: blocked, typecheck: blocked, python: blocked, check: blocked });
+    const one = compareTables(table([vanished("vercel"), spec("a")]), table([spec("vercel"), spec("a")]));
+    expect(one.verdict).toBe("green");
+    expect(one.notCompared).toEqual([{ id: "vercel", reason: "input unavailable (input-hash): upstream bytes changed" }]);
+    const many = compareTables(table([vanished("a"), vanished("b")]), table([spec("a"), spec("b")]), undefined, 1);
+    expect(many).toMatchObject({ verdict: "red", inputUnavailable: ["a", "b"], maxUnavailable: 1, regressions: [] });
+  });
+
   it("counts a spec the run never reached as worse, so a short budget cannot hide a regression", () => {
     const missing: StageResult = { status: "skipped", class: "missing", detail: "no shard reported this spec" };
     const now = spec("a", { input: missing, parse: missing, generate: missing, typecheck: missing, python: missing, check: missing });
@@ -174,10 +185,12 @@ describe("corpus gate: manifest", () => {
     expect(at([good, good])).toThrow(/duplicate id/);
   });
 
-  it("keeps the committed corpus at 100 frozen specs with a 15-spec smoke subset", () => {
+  it("keeps the committed corpus at 100 frozen specs with a 15-spec smoke subset pinned by commit", () => {
     const { manifest } = loadManifest("corpus/gate/manifest.json");
     expect(manifest.specs).toHaveLength(100);
     expect(manifest.specs.filter((entry) => entry.smoke)).toHaveLength(15);
+    // A vendor republishing a content-pinned spec must never block an unrelated pull request.
+    expect(manifest.specs.filter((entry) => entry.smoke && entry.pin !== "commit").map((entry) => entry.id)).toEqual([]);
     // The smoke subset must hold a spec that each replayed regression commit breaks.
     const smoke = new Set(select(manifest, { smoke: true }).specs.map((entry) => entry.id));
     for (const id of ["pagerduty", "square", "box", "ably"]) expect(smoke.has(id)).toBe(true);

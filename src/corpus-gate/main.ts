@@ -5,8 +5,9 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compareTables, latestGreen, readTable } from "./compare.js";
+import { compareTables, DEFAULT_MAX_UNAVAILABLE, latestGreen, readTable } from "./compare.js";
 import { loadManifest, parseCandidates, parseManifest, parseShard, select } from "./manifest.js";
+import { materialize } from "./fetch.js";
 import { pinCandidates } from "./pin.js";
 import { renderMarkdown, renderVerdict, summarize } from "./report.js";
 import { DEFAULT_PYTHON, preflightPython, runCorpus, unmeasured, type Toolchain } from "./run.js";
@@ -17,9 +18,10 @@ const USAGE = `corpus gate: acceptance over frozen public OpenAPI specs
   run      [--smoke | --only a,b | --shard i/n] [--cli dist/src/cli.js] [--jobs N]
            [--budget-minutes M] [--check-limit N] [--timeout-scale X] [--heap-mb N]
            [--cache DIR] [--work DIR] [--keep] [--out PATH] [--baseline PATH|none]
-           [--subject-commit SHA] [--manifest PATH] [--python "cmd args"]
-  compare  TABLE.json [--baseline PATH] [--write]
+           [--subject-commit SHA] [--manifest PATH] [--python "cmd args"] [--max-unavailable N]
+  compare  TABLE.json [--baseline PATH] [--write] [--max-unavailable N]
   merge    SHARD.json... --out PATH [--baseline PATH|none] [--manifest PATH]
+  fetch    [--smoke | --only a,b] [--cache DIR]
   pin      [--candidates PATH] [--manifest PATH] [--version V] [--limit N] [--cache DIR]
 
 Exit 0 when green or baseline, 1 when a spec got worse, 2 on a usage or environment error.
@@ -45,6 +47,14 @@ function numberFlag(argv: string[], name: string, fallback: number): number {
   if (raw === undefined) return fallback;
   const value = Number(raw);
   if (!Number.isFinite(value) || value <= 0) throw new UsageError(`${name} must be a positive number`);
+  return value;
+}
+
+function numberFlagOrZero(argv: string[], name: string, fallback: number): number {
+  const raw = flag(argv, name);
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0) throw new UsageError(`${name} must be a whole number`);
   return value;
 }
 
@@ -118,7 +128,7 @@ function resolveBaseline(argv: string[]): { path: string; table: GateTable } | u
 
 function finishTable(table: GateTable, argv: string[], manifest: GateManifest, outBase: string): number {
   const baseline = resolveBaseline(argv);
-  table.gate = compareTables(table, baseline?.table, baseline?.path);
+  table.gate = compareTables(table, baseline?.table, baseline?.path, numberFlagOrZero(argv, "--max-unavailable", DEFAULT_MAX_UNAVAILABLE));
   writeOutputs(outBase, table, manifest);
   process.stdout.write(renderVerdict(table));
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
@@ -204,7 +214,7 @@ function commandCompare(argv: string[]): number {
   if (!path) throw new UsageError("compare needs a table path");
   const table = readTable(resolve(path));
   const baseline = resolveBaseline(argv);
-  table.gate = compareTables(table, baseline?.table, baseline?.path);
+  table.gate = compareTables(table, baseline?.table, baseline?.path, numberFlagOrZero(argv, "--max-unavailable", DEFAULT_MAX_UNAVAILABLE));
   if (argv.includes("--write")) {
     const manifest = loadManifest(resolve(DEFAULT_MANIFEST)).manifest;
     writeOutputs(resolve(path), table, manifest);
@@ -245,6 +255,40 @@ function commandMerge(argv: string[]): number {
   return finishTable(table, argv, manifest, out);
 }
 
+/**
+ * Put the selected specs into the cache without running anything. It reports every
+ * input it could not materialize and still exits 0, so CI can save a cache that holds
+ * everything that did fetch; the run then records the rest as input failures.
+ */
+async function commandFetch(argv: string[]): Promise<number> {
+  const { manifest } = loadManifest(resolve(flag(argv, "--manifest") ?? DEFAULT_MANIFEST));
+  const onlyRaw = flag(argv, "--only");
+  const { specs } = select(manifest, {
+    smoke: argv.includes("--smoke"),
+    ...(onlyRaw ? { only: onlyRaw.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
+  });
+  const cacheDir = resolve(flag(argv, "--cache") ?? defaultCache());
+  let cached = 0;
+  let fetched = 0;
+  const failed: string[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < specs.length) {
+      const entry = specs[next] as (typeof specs)[number];
+      next += 1;
+      const outcome = await materialize(entry, cacheDir);
+      if (!outcome.ok) {
+        failed.push(entry.id);
+        process.stderr.write(`not materialized: ${entry.id}: ${outcome.class}: ${outcome.detail}\n`);
+      } else if (outcome.cached) cached += 1;
+      else fetched += 1;
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  process.stdout.write(`${specs.length} specs: ${cached} already cached, ${fetched} fetched, ${failed.length} unavailable${failed.length ? ` (${failed.join(", ")})` : ""}\n`);
+  return 0;
+}
+
 async function commandPin(argv: string[]): Promise<number> {
   const candidatesPath = resolve(flag(argv, "--candidates") ?? DEFAULT_CANDIDATES);
   const manifestPath = resolve(flag(argv, "--manifest") ?? DEFAULT_MANIFEST);
@@ -272,6 +316,7 @@ export async function main(argv: string[]): Promise<number> {
     if (command === "compare") return commandCompare(rest);
     if (command === "merge") return commandMerge(rest);
     if (command === "pin") return await commandPin(rest);
+    if (command === "fetch") return await commandFetch(rest);
     process.stdout.write(USAGE);
     return command === undefined || command === "help" || command === "--help" ? 0 : 2;
   } catch (error) {
