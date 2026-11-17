@@ -12,6 +12,8 @@ NOISE = {"str", "int", "quote", "quote_plus", "urlencode", "format", "self", "cl
 QUERY_KW = {"params", "query", "query_params", "qs"}
 BODY_KW = {"data", "json", "body", "payload", "form", "files"}
 VERB_KW = {"method", "verb", "http_method", "http_verb"}
+# Only these keywords may carry the path. base_address="api" or api_mode="V1" (pypi:stripe) are not paths.
+PATH_KW_WORDS = ("path", "url", "uri", "endpoint", "route", "href")
 
 def hole(node):
     if isinstance(node, ast.Call):
@@ -230,6 +232,7 @@ def scan(path, rel):
             values = list(call.args) + [k.value for k in call.keywords]
             if not values:
                 continue
+            path_values = list(call.args) + [k.value for k in call.keywords if k.arg and any(w in k.arg.lower() for w in PATH_KW_WORDS)]
             verb, loose = None, False
             for value in call.args:
                 if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.upper() in VERBS:
@@ -238,7 +241,7 @@ def scan(path, rel):
                 if k.arg in VERB_KW and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and k.value.value.upper() in VERBS:
                     verb, loose = k.value.value.upper(), False
             raw, path_node, alts = None, None, []
-            for value in values:
+            for value in path_values:
                 if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.upper() in VERBS:
                     continue
                 if isinstance(value, (ast.Dict, ast.List, ast.Tuple)):

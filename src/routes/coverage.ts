@@ -45,6 +45,8 @@ export function computeCoverage(input: CoverageInput): MethodCoverage {
   }
   const counted = input.methods.filter((decl) => {
     if (!decl.hasCall) return false;
+    // internal/ (a Go rule, and the Stainless convention), _vendor/, _private/: not the public surface.
+    if (decl.file.split("/").slice(0, -1).some((segment) => segment === "internal" || segment.startsWith("_"))) return false;
     const name = last(decl.method);
     if (TRIVIAL.has(name.toLowerCase()) || name.startsWith("__")) return false;
     if (input.transportMethods.has(decl.method)) return false;

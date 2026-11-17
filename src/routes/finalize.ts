@@ -83,10 +83,13 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     if (isServerReceiver(candidate.receiver) || (candidate.handlerArg && !isTransportReceiver(candidate.receiver))) continue;
     if (!verb) {
       // A transport-named call with a real path and no readable verb is worth reporting.
-      if (cleaned !== undefined && !candidate.pathFromParam) {
-        // Kept when the callee is transport-named, or produced routes elsewhere (loops'
-        // _makeQuery({ path }) with no method: is a GET by default, which is not written here).
-        pending.push({ candidate, evident: isTransportName(candidate.callee) });
+      // A one-segment relative "path" with no verb is any string argument at all ("f", "anthropic.messages.create").
+      const pathShaped = cleaned !== undefined && (cleaned.kind === "absolute" || cleaned.path.split("/").filter(Boolean).length >= 2);
+      if (cleaned !== undefined && !candidate.pathFromParam && (pathShaped || !isBareVerb(candidate.callee))) {
+        // Kept when the callee says it sends a request and the path is path-shaped, or when the
+        // callee produced routes elsewhere (loops' _makeQuery({ path }) with no method: is a GET by
+        // default, which is not written at the call).
+        pending.push({ candidate, evident: pathShaped && isRequestName(candidate.callee) });
       } else if (candidate.rawPath === undefined && !candidate.pathFromParam && isRequestAction(candidate.callee) && isTransportReceiver(candidate.receiver)) {
         // $this->transporter->request($payload), c.httpClient.Do(req): the request was built elsewhere.
         requestObjects.push(candidate);

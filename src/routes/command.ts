@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { join } from "node:path";
 import { parseOpenApi } from "../parse.js";
 import { extractDocs } from "./docs.js";
-import { buildFleet, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
+import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
 import { fetchRelease, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
 import { asVerb } from "./normalize.js";
@@ -195,12 +195,16 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
       return { extraction, release };
     }),
   );
+  // Two SDKs with the same package name (jotform on npm and on PyPI) need distinct labels: every
+  // colliding label gets its language, and the source when the language does not tell them apart.
+  for (const label of distinctLabels(scanned.map((entry) => entry.extraction))) {
+    const entry = scanned[label.index]!;
+    entry.extraction.label = label.label;
+  }
   for (const { extraction, release } of scanned) {
     let id = `sdk:${extraction.label}`;
     for (let suffix = 2; seenIds.has(id); suffix += 1) id = `sdk:${extraction.label}#${suffix}`;
     seenIds.add(id);
-    // Two SDKs with the same package name (jotform on npm and on PyPI) need distinct labels.
-    if (scanned.filter((entry) => entry.extraction.label === extraction.label).length > 1 && extraction.languages.length) extraction.label = `${extraction.label} (${extraction.languages.join(", ")})`;
     extractions.push(extraction);
     inputs.push(surfaceFromExtraction(id, extraction, release));
     for (const note of extraction.notes) if (!notes.includes(note)) notes.push(note);
@@ -222,6 +226,19 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
   return { report, extractions };
 }
 
+/** Labels that differ: a colliding label gets its languages, then its source if they still collide. */
+export function distinctLabels(extractions: Pick<RouteExtraction, "label" | "languages" | "source">[]): { index: number; label: string }[] {
+  const count = (labels: string[], label: string): number => labels.filter((entry) => entry === label).length;
+  const base = extractions.map((extraction) => extraction.label);
+  const withLanguage = extractions.map((extraction, index) =>
+    count(base, extraction.label) > 1 && extraction.languages.length ? `${extraction.label} (${extraction.languages.join(", ")})` : base[index]!,
+  );
+  return extractions.map((extraction, index) => ({
+    index,
+    label: count(withLanguage, withLanguage[index]!) > 1 ? `${extraction.label} (${extraction.source})` : withLanguage[index]!,
+  }));
+}
+
 export function formatFleetText(report: FleetReport): string {
   const lines: string[] = [];
   lines.push(`${report.title}: ${report.summary.verdict === "drift" ? "DRIFT" : report.summary.verdict === "no-drift" ? "no drift" : "cannot judge"}. ${report.summary.reason}`);
@@ -240,7 +257,7 @@ export function formatFleetText(report: FleetReport): string {
     const labels = new Map(report.surfaces.map((surface) => [surface.id, surface.label]));
     for (const finding of report.findings.slice(0, 25)) {
       lines.push(`  ${finding.id} [${finding.severity}] ${finding.title}`);
-      for (const evidence of finding.evidence.slice(0, 3)) lines.push(`      ${labels.get(evidence.surface) ?? evidence.surface}: ${evidence.file}${evidence.line > 0 ? `:${evidence.line}` : ""}`);
+      for (const evidence of finding.evidence.slice(0, 3)) lines.push(`      ${labels.get(evidence.surface) ?? evidence.surface}: ${evidenceLocation(evidence)}`);
     }
     if (report.findings.length > 25) lines.push(`  and ${report.findings.length - 25} more in the report files`);
   }

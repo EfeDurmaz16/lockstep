@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fleetReport, runFleet } from "../src/routes/command.js";
+import { distinctLabels, fleetReport, runFleet } from "../src/routes/command.js";
 import { extractDocsText } from "../src/routes/docs.js";
-import { buildFleet, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
+import { buildFleet, evidenceLocation, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
 import { escapeGoModule, fetchRelease, registryUrl, type FetchLike } from "../src/routes/registry.js";
 import { renderHtml, renderMarkdown } from "../src/routes/render.js";
 
@@ -285,5 +285,108 @@ describe("fleet: a surface the reader could not read is not judged", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("fleet: the docs reader weighs where an endpoint was written", () => {
+  it("treats any number in a docs path as an example id, but not a version after api", () => {
+    const [deleted] = extractDocsText("curl https://api.x.test/v1/users/123 -X DELETE", "a.md");
+    expect(deleted!.shape).toBe("DELETE /v1/users/{}");
+    const [issue] = extractDocsText("GET /rest/api/2/issue", "a.md");
+    expect(issue!.shape).toBe("GET /rest/api/2/issue");
+  });
+
+  it("marks an endpoint in the middle of a sentence as prose, and samples, headings, tables and list items as not", () => {
+    const text = [
+      "## GET /teams",
+      "",
+      "We removed GET /legacy/users in March.",
+      "",
+      "- GET /users/{id}: one user",
+      "",
+      "Send `POST /users` to create one.",
+      "",
+      "| GET | /reports |",
+      "",
+      "```",
+      "PUT /users/{id}",
+      "```",
+      "",
+      "PATCH /users/{id}",
+    ].join("\n");
+    expect(extractDocsText(text, "a.md").map((endpoint) => `${endpoint.shape} ${endpoint.context}`)).toEqual([
+      "GET /teams heading",
+      "GET /legacy/users prose",
+      "GET /users/{} list",
+      "POST /users code",
+      "GET /reports table",
+      "PUT /users/{} code",
+      "PATCH /users/{} block",
+    ]);
+  });
+
+  it("reports a documented route that only appears in prose at low severity, a sample at high", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fleet-prose-"));
+    try {
+      writeFileSync(join(dir, "changelog.md"), "## Changes\n\nWe removed GET /legacy/users in March.\n\n```\nGET /teams\n```\n\n- GET /a\n");
+      const report = buildFleet(
+        [
+          sdk("one", [route("GET", "/a")]),
+          sdk("two", [route("GET", "/a")]),
+          { id: "docs", kind: "docs", label: "docs", source: dir, routes: extractDocsText(readFileSync(join(dir, "changelog.md"), "utf8"), "changelog.md").map((endpoint) => route(endpoint.verb, endpoint.path, { file: endpoint.file, line: endpoint.line, ...(endpoint.context === "prose" ? { prose: true } : {}) })) },
+        ],
+        { now: NOW },
+      );
+      const severity = (op: string): string | undefined => report.findings.find((finding) => finding.operations.includes(op))?.severity;
+      expect(severity("GET /legacy/users")).toBe("low");
+      expect(severity("GET /teams")).toBe("high");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("names the nearest heading or id in minified HTML instead of a line number", () => {
+    const html = '<!doctype html><html><body><h2 id="create-user">Create user</h2><p><code>POST /users</code></p><h2>Delete user</h2><div>DELETE /users/{id}</div><p>Old clients called GET /legacy/users here.</p></body></html>';
+    const endpoints = extractDocsText(html, "api.html");
+    expect(endpoints.map((endpoint) => `${endpoint.shape} ${endpoint.context} ${endpoint.anchor}`)).toEqual([
+      'DELETE /users/{} block "Delete user"',
+      'GET /legacy/users prose "Delete user"',
+      "POST /users code #create-user",
+    ]);
+    expect(evidenceLocation({ file: "api.html", line: 1, anchor: "#create-user" })).toBe("api.html #create-user");
+  });
+
+  it("never carries a credential from a docs sample into the report", () => {
+    const [endpoint] = extractDocsText(`curl -u key_ab12cd:pass99 -H 'Authorization: Bearer sk_live_51Habcdefgh' "https://api.x.test/things?api_key=abc123&limit=2"`, "a.md");
+    expect(endpoint!.shape).toBe("GET /things");
+    expect(endpoint!.snippet).not.toMatch(/sk_live_51Habcdefgh|abc123|key_ab12cd|pass99/);
+    expect(endpoint!.snippet).toContain("REDACTED");
+  });
+});
+
+describe("fleet: labels and finding text are checked facts", () => {
+  it("suffixes every colliding SDK label with its language, and with its source when that is not enough", () => {
+    const labels = distinctLabels([
+      { label: "jotform", languages: ["ts"], source: "npm:jotform" },
+      { label: "jotform", languages: ["python"], source: "pypi:jotform" },
+      { label: "acme", languages: ["go"], source: "github:acme/a" },
+      { label: "acme", languages: ["go"], source: "github:acme/b" },
+      { label: "solo", languages: ["php"], source: "solo" },
+    ]).map((entry) => entry.label);
+    expect(labels).toEqual(["jotform (ts)", "jotform (python)", "acme (github:acme/a)", "acme (github:acme/b)", "solo"]);
+  });
+
+  it("counts how many routes of the offender carry the prefix instead of asserting there are none", () => {
+    const report = buildFleet(
+      [
+        sdk("one", [route("GET", "/user/logout"), route("GET", "/a"), route("GET", "/b")]),
+        sdk("two", [route("GET", "/user/logout"), route("GET", "/a"), route("GET", "/b")]),
+        { id: "docs", kind: "docs", label: "docs", source: "docs", routes: [route("GET", "/v1/user/logout"), route("POST", "/v1/webhooks"), route("GET", "/a"), route("GET", "/b")] },
+      ],
+      { now: NOW },
+    );
+    const finding = report.findings.find((entry) => entry.kind === "prefix-drift")!;
+    expect(finding.detail).toContain("docs carries it on 2 route(s)");
+    expect(finding.detail).not.toContain("No other route");
   });
 });

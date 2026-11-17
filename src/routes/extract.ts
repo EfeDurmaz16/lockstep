@@ -86,12 +86,13 @@ const FORMAT_DIRS = new Set(["dist", "build", "out", "lib-cjs", "lib-esm", "esm"
  * extension and format infixes removed. src/resources/files.ts, resources/files.mjs,
  * dist/esm/resources/files.js and dist/index.esm.js all reduce to the same stem as their twins.
  */
-function sourceStem(rel: string): string {
+function sourceStem(rel: string, sourceRoot: string | undefined): string {
   const parts = rel.split("/");
   let start = 0;
   while (start < parts.length - 1 && FORMAT_DIRS.has(parts[start]!)) start += 1;
-  // One top-level src/ or lib/ holds the tree the builds mirror; src/lib/x stays distinct from src/x.
-  if (start === 0 && parts.length > 1 && (parts[0] === "src" || parts[0] === "lib")) start = 1;
+  // One top-level folder (src/, else lib/) holds the tree the builds mirror. Only that one is
+  // removed: npm:openai ships src/lib/polling.ts and its build lib/polling.mjs, which must meet.
+  if (start === 0 && parts.length > 1 && parts[0] === sourceRoot) start = 1;
   return parts.slice(start).join("/").replace(/\.(d\.)?[cm]?[jt]sx?$/, "").replace(/\.(esm|cjs|umd|min|es|es5|es6|module|browser|node|mjs|development|production)$/i, "");
 }
 
@@ -103,7 +104,11 @@ function sourceStem(rel: string): string {
  */
 function selectFiles(files: Listed[]): Listed[] {
   const jsLike = (file: Listed): boolean => file.language === "js" || file.language === "ts";
-  const hasSource = files.some((file) => jsLike(file) && !file.built);
+  // A small file at the package root (index.js: module.exports = require('./dist/client')) is an
+  // entry stub, not a source tree; it must not discard the build that holds the implementation.
+  const isEntryStub = (file: Listed): boolean => !file.rel.includes("/") && statSync(file.path).size < 1024;
+  const hasSource = files.some((file) => jsLike(file) && !file.built && !isEntryStub(file));
+  const sourceRoot = files.some((file) => jsLike(file) && file.rel.startsWith("src/")) ? "src" : files.some((file) => jsLike(file) && file.rel.startsWith("lib/")) ? "lib" : undefined;
   const kept = files.filter((file) => !jsLike(file) || !file.built || !hasSource);
   // TypeScript first, then .mjs/esm, then .js, then .cjs; source before build; shorter paths first.
   const rank = (file: Listed): number =>
@@ -115,7 +120,7 @@ function selectFiles(files: Listed[]): Listed[] {
       others.push(file);
       continue;
     }
-    const stem = sourceStem(file.rel);
+    const stem = sourceStem(file.rel, sourceRoot);
     const current = byStem.get(stem);
     if (!current || rank(file) < rank(current) || (rank(file) === rank(current) && file.rel.length < current.rel.length)) byStem.set(stem, file);
   }

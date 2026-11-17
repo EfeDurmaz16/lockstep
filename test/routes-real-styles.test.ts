@@ -143,6 +143,25 @@ describe("routes: call styles of a second vendor per language", () => {
     expect(shapes(result)).toEqual(["GET /emails/{email_id} high"]);
   });
 
+  it("does not take a keyword string that is not a path as the path (pypi:stripe base_address=\"api\")", () => {
+    const result = py(
+      [
+        "class ListObject:",
+        "    def list(self, **params):",
+        '        return self._request("get", self._get_url_for_list(), params=params, base_address="api")',
+        "",
+        "    def retrieve(self, id, **params):",
+        '        return self._request("get", "/v1/customers/%s" % id, params=params, base_address="api")',
+        "",
+        "    def search(self, **params):",
+        '        return self._request("get", url="/v1/customers/search", params=params, api_mode="V1")',
+        "",
+      ].join("\n"),
+    );
+    expect(shapes(result)).toEqual(["GET /v1/customers/{id} high", "GET /v1/customers/search high"]);
+    expect(result.unparsed.map((site) => `${site.reason} ${site.snippet}`)).toEqual(["dynamic-path self._get_url_for_list()"]);
+  });
+
   it("does not trust a lowercase verb string on a callee that is not a transport", () => {
     expect(shapes(js('class A { a() { return this.emitter.emit("delete", "/notes/all"); } }'))).toEqual([]);
   });
@@ -293,9 +312,65 @@ describe("routes: one module shipped in several builds is read once", () => {
     });
   });
 
+  it("reads src/lib/*.ts and not the compiled lib/*.mjs next to it (npm:openai helpers)", () => {
+    const helper = "export class Poller { poll(id) { return this._client.get(`/vector_stores/${id}/files`); } }";
+    withFiles({ "src/lib/polling.ts": helper, "lib/polling.mjs": helper, "lib/polling.js": helper, "src/resources/files.ts": client }, (dir) => {
+      const result = extractRoutes(dir);
+      expect([...new Set(result.callSites.map((site) => site.file))]).toEqual(["src/lib/polling.ts", "src/resources/files.ts"]);
+      expect(result.notes.join(" ")).not.toContain("lib/polling.mjs");
+    });
+  });
+
+  it("keeps a published package's dist/ when the only file outside it is an entry stub", () => {
+    withFiles({ "index.js": "module.exports = require('./dist/client');", "dist/client.js": "class C { list() { return this.client.get('/things'); } }" }, (dir) => {
+      expect(extractRoutes(dir).callSites.map((site) => `${site.file} ${site.shape}`)).toEqual(["dist/client.js GET /things"]);
+    });
+  });
+
   it("keeps two different modules that share a file name", () => {
     withFiles({ "src/index.ts": "export class A { a() { return this.http.get('/a/1'); } }", "src/lib/index.ts": "export class B { b() { return this.http.get('/b/1'); } }" }, (dir) => {
       expect(extractRoutes(dir).callSites.map((site) => site.path)).toEqual(["/a/1", "/b/1"]);
     });
+  });
+});
+
+describe("routes: Stainless path helpers", () => {
+  it("reads a path tagged template as the path (npm:openai files.ts, CommonJS build too)", () => {
+    const result = js(
+      "class Files { retrieve(fileID, options) { return this._client.get(path`/files/${fileID}`, options); } content(fileID) { return this._client.get((0, path_1.path)`/files/${fileID}/content`, { __binaryResponse: true }); } }",
+      "files.ts",
+    );
+    expect(shapes(result)).toEqual(["GET /files/{fileID} high", "GET /files/{fileID}/content high"]);
+    expect(result.unparsed).toEqual([]);
+  });
+
+  it("does not report a plain function called with a word-like string as an HTTP call (npm:openai lib/*.mjs)", () => {
+    const result = js(
+      [
+        "class Files { list() { return this._client.getAPIList(path`/files`, CursorPage); } }",
+        "class Stream {",
+        "  get current() { return __classPrivateFieldGet.call(this, 'snapshot'); }",
+        "  freeze(value) { return captureStructuredJSONSnapshot('value', value); }",
+        "}",
+      ].join("\n"),
+      "files.ts",
+    );
+    expect(shapes(result)).toEqual(["GET /files high"]);
+    expect(result.unparsed).toEqual([]);
+  });
+
+  it("does not count methods under internal/ or _private/ folders as the public surface (Stainless src/internal, Go internal)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "routes-internal-"));
+    try {
+      mkdirSync(join(dir, "src", "internal"), { recursive: true });
+      mkdirSync(join(dir, "src", "resources"), { recursive: true });
+      writeFileSync(join(dir, "src", "resources", "files.ts"), "export class Files { list() { return this._client.get('/files'); } }");
+      writeFileSync(join(dir, "src", "internal", "utils.ts"), "export function a(x) { return x.trim(); }\nexport function b(x) { return x.toLowerCase(); }\nexport function c(x) { return x + 1; }");
+      const result = extractRoutes(dir);
+      expect(result.coverage).toMatchObject({ publicMethods: 1, reached: 1 });
+      expect(result.confidence.level).toBe("high");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
