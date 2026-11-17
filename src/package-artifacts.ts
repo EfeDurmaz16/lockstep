@@ -150,9 +150,11 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
   if (modules) {
     // One file per module, so importing a single resource does not pull in the others.
-    exports["./modules"] = { types: "./dist/sdk/index.d.mts", import: "./dist/sdk/index.mjs" };
-    exports["./core"] = { types: "./dist/sdk/core/client.d.mts", import: "./dist/sdk/core/client.mjs" };
-    exports["./resources/*"] = { types: "./dist/sdk/resources/*.d.mts", import: "./dist/sdk/resources/*.mjs" };
+    // The condition is "default", not "import": the tree is ESM only, and Node 22 (the
+    // engines floor) loads it from require() too, so a CJS caller can take one resource.
+    exports["./modules"] = { types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" };
+    exports["./core"] = { types: "./dist/sdk/core/client.d.mts", default: "./dist/sdk/core/client.mjs" };
+    exports["./resources/*"] = { types: "./dist/sdk/resources/*.d.mts", default: "./dist/sdk/resources/*.mjs" };
   }
   return `${JSON.stringify({
     name: names.npm,

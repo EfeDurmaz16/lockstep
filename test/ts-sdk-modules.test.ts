@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -341,6 +342,33 @@ describe("writes, bytes and error identity", () => {
     expect(EsmApiError.isInstance(error)).toBe(true);
     expect(EsmNotFound.isInstance(error)).toBe(true);
     expect(EsmRateLimit.isInstance(error)).toBe(false);
+  });
+});
+
+describe("package subpaths", () => {
+  it("resolves the core and one resource by package name from an ESM and from a CJS caller", () => {
+    const name = (JSON.parse(files["package.json"] ?? "{}") as { name: string }).name;
+    const consumer = mkdtempSync(join(tmpdir(), "lockstep-ts-consumer-"));
+    try {
+      mkdirSync(join(consumer, "node_modules"));
+      symlinkSync(dir, join(consumer, "node_modules", name), "dir");
+      const probe = (source: string, flag: string): string =>
+        execFileSync(process.execPath, [flag, "-e", source], { cwd: consumer, encoding: "utf8" }).trim();
+      const esm = probe(
+        `import { VERSION } from "${name}"; import * as core from "${name}/core"; import * as items from "${name}/resources/items"; import * as tree from "${name}/modules";
+         console.log([VERSION, Object.keys(core).some((key) => key.endsWith("Core")), Object.keys(items).join(), typeof tree.ApiError].join(" "));`,
+        "--input-type=module",
+      );
+      expect(esm).toBe("2.1.0 true ItemsResource function");
+      const cjs = probe(
+        `const root = require("${name}"); const core = require("${name}/core"); const items = require("${name}/resources/items");
+         console.log([root.VERSION, Object.keys(core).some((key) => key.endsWith("Core")), Object.keys(items).join()].join(" "));`,
+        "--input-type=commonjs",
+      );
+      expect(cjs).toBe("2.1.0 true ItemsResource");
+    } finally {
+      rmSync(consumer, { recursive: true, force: true });
+    }
   });
 });
 
