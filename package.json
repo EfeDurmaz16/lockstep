@@ -31,6 +31,7 @@
   "files": [
     "bin/lockstep.mjs",
     "dist/src",
+    "src/data/precision.json",
     "LICENSE",
     "CHANGELOG.md",
     "dist/examples/widget/server.js",
