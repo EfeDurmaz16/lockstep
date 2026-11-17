@@ -349,10 +349,12 @@ paths:
   it("names claim 2 when CLI JSON is a lie", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;
-    files["cli.ts"] = (files["cli.ts"] ?? "").replace(
-      "process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + \"\\n\")",
-      "process.stdout.write(JSON.stringify(value) + \" \\n\")",
+    const honest = files["cli.ts"] ?? "";
+    files["cli.ts"] = honest.replace(
+      'out((shaped === undefined ? "null" : JSON.stringify(shaped)) + "\\n");',
+      'out((shaped === undefined ? "null" : JSON.stringify(shaped)) + " \\n");',
     );
+    expect(files["cli.ts"]).not.toBe(honest);
     const report = await runLocalCheck(ir, { limit: 4, files });
     expect(report.ok).toBe(false);
     const cli = report.claims.find((row) => row.id === "2");
