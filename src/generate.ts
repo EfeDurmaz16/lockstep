@@ -3480,6 +3480,11 @@ export interface RequestSpec {
 
 /** Build a request path. Each value fills exactly one segment: its slashes are encoded, so it cannot address another endpoint. */
 function urlPath(parts: TemplateStringsArray, ...values: Array<string | number | boolean>): string {
+  // An empty segment changes the route: get("") would read the collection, delete_("")
+  // would delete it. Refused before anything is sent, like a dot segment.
+  for (const value of values as unknown[]) {
+    if (value === undefined || value === null || value === "") throw new TypeError("path parameter cannot be empty, null or undefined");
+  }
   return parts.reduce((out, part, index) => out + part + (index < values.length ? encodeURIComponent(String(values[index])) : ""), "");
 }
 

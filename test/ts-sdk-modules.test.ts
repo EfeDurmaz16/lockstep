@@ -272,6 +272,15 @@ describe("one resource over the core, on the wire", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("refuses an empty, null or undefined path parameter before anything is sent", async () => {
+    const resource = await items();
+    for (const value of ["", null, undefined]) {
+      expect(() => resource.get(value), String(value)).toThrow(TypeError);
+    }
+    expect(() => resource.get("")).toThrow(/path parameter cannot be empty/);
+    expect(seen).toHaveLength(0);
+  });
+
   it("carries the request id from request-id, marks a 503 retryable, and obeys x-should-retry: false", async () => {
     handler = (_request, response) => json(response, 503, { error: { message: "down" } }, { "request-id": "req_9", "x-should-retry": "false" });
     const error = await (await items()).get("i1").then(() => undefined, (cause: unknown) => cause as Record<string, any>);

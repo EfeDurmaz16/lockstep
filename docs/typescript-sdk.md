@@ -124,7 +124,7 @@ An unsafe call (POST, PATCH) is retried only when the caller supplied an idempot
 
 ## Safety
 
-A path parameter equal to `.` or `..` is refused before anything is sent, so an id from user input cannot change the route. Credentials are redacted in errors and in `lastRequest`. A cross-origin redirect is refused for an authenticated call.
+A path parameter equal to `.` or `..`, or one that is empty, `null` or `undefined`, is refused before anything is sent, so an id from user input cannot change the route (`delete_("")` would otherwise address the collection). The empty case throws a `TypeError` from the call itself, the way Stainless's `path` helper does. Credentials are redacted in errors and in `lastRequest`. A cross-origin redirect is refused for an authenticated call.
 
 ## Limits
 
