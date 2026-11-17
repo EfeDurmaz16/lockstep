@@ -326,3 +326,41 @@ describe("a path parameter that swallows a route the spec lacks", () => {
     expect(report.prose.map((finding) => [finding.kind, finding.severity])).toEqual([["unknown-endpoint", "warning"]]);
   });
 });
+
+const TYPED = `
+openapi: 3.1.0
+info: { title: Typed, version: 1.0.0 }
+servers: [{ url: https://api.typed.test }]
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: ratio, in: query, schema: { type: number } }
+        - { name: archived, in: query, schema: { type: boolean } }
+        - { name: Typed-Version, in: header, required: true, schema: { type: string } }
+      responses: { '200': { description: OK } }
+`;
+
+describe("query value types and required headers", () => {
+  const typed = buildSpecIndex(parseOpenApi("typed.yaml", TYPED));
+  const typedCheck = (code: string) => {
+    const [call] = parseCurlCalls(code);
+    return checkHttpCall(typed, call!, code).issues.map((issue) => [issue.kind, issue.severity, issue.found]);
+  };
+
+  it("invalid-type for a query value that is not the declared integer, number or boolean", () => {
+    expect(typedCheck(`curl "https://api.typed.test/items?limit=abc&ratio=x1&archived=maybe" -H "Typed-Version: 2"`)).toEqual([
+      ["invalid-type", "error", "limit=abc"],
+      ["invalid-type", "error", "ratio=x1"],
+      ["invalid-type", "error", "archived=maybe"],
+    ]);
+    expect(typedCheck(`curl "https://api.typed.test/items?limit=10&ratio=0.5&archived=true" -H "Typed-Version: 2"`)).toEqual([]);
+    expect(typedCheck(`curl "https://api.typed.test/items?limit={LIMIT}" -H "Typed-Version: 2"`)).toEqual([]);
+  });
+
+  it("missing-required for a required header parameter the curl leaves out", () => {
+    expect(typedCheck(`curl https://api.typed.test/items`)).toEqual([["missing-required", "warning", undefined]]);
+  });
+});

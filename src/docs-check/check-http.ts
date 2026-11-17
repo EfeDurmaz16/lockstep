@@ -1,4 +1,5 @@
 import type { Operation, Schema } from "../ir.js";
+import { resolveSchema } from "../schema.js";
 import type { HttpCall, Quote, Span } from "./shell.js";
 import {
   acceptedKinds,
@@ -190,6 +191,17 @@ function authQueryNames(index: SpecIndex): Set<string> {
   return out;
 }
 
+/** The primitive a query value fails to be (`limit=abc` for an integer), or undefined when it fits or is a placeholder. */
+function queryTypeMismatch(schema: Schema, schemas: Record<string, Schema>, value: string): "integer" | "number" | "boolean" | undefined {
+  if (isValuePlaceholder(value) || /^[{:<$[%]/.test(value) || /^[A-Z][A-Z0-9_]{2,}$/.test(value)) return undefined;
+  const resolved = resolveSchema(schema, schemas);
+  const parts = value.split(",");
+  if (resolved.kind === "integer") return parts.every((part) => /^-?\d+$/.test(part)) ? undefined : "integer";
+  if (resolved.kind === "number") return parts.every((part) => part.trim() !== "" && Number.isFinite(Number(part))) ? undefined : "number";
+  if (resolved.kind === "boolean") return /^(true|false|1|0)$/i.test(value) ? undefined : "boolean";
+  return undefined;
+}
+
 /** Check one HTTP request from an example against the spec. */
 export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): HttpCheckResult {
   if (call.hostKind === "absolute" && !hostIsApi(index, call.host)) {
@@ -288,6 +300,11 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
       });
       continue;
     }
+    const wrongType = value ? queryTypeMismatch(param.schema, schemas, value) : undefined;
+    if (wrongType) {
+      issues.push({ kind: "invalid-type", severity: "error", message: `query parameter ${key}=${value} is not ${wrongType === "integer" ? "an integer" : `a ${wrongType}`}`, found: `${key}=${value}`, expected: wrongType, offset: urlSpan?.start, line: call.line, operation: opLabel(op) });
+      continue;
+    }
     const allowed = enumValues(param.schema, schemas);
     if (allowed && value && !isValuePlaceholder(value) && !value.split(",").every((part) => allowed.includes(part))) {
       const suggestion = nearestName(value, allowed) ?? allowed[0]!;
@@ -311,6 +328,16 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
     const example = paramExample(param, schemas);
     const edits = urlSpan ? appendQueryEdit(code, urlSpan, call, `${param.name}=${encodeURIComponent(example)}`) : undefined;
     issues.push({ kind: "missing-required", severity: "error", message: `required query parameter ${param.name} is missing`, expected: param.name, offset: urlSpan?.start, line: call.line, edits, operation: opLabel(op) });
+  }
+
+  // Only curl and raw HTTP carry every header literally; a script may build its headers at runtime.
+  if (call.via === "curl" || call.via === "http") {
+    const present = new Set(call.headers.map(([key]) => key.toLowerCase()));
+    for (const param of op.headerParams) {
+      const name = param.name.toLowerCase();
+      if (!param.required || present.has(name) || ["content-type", "accept", "user-agent", "authorization"].includes(name)) continue;
+      issues.push({ kind: "missing-required", severity: "warning", message: `required header ${param.name} is missing`, expected: param.name, offset: urlSpan?.start, line: call.line, operation: opLabel(op) });
+    }
   }
 
   const body = call.body;
