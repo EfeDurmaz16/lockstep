@@ -24,7 +24,7 @@ import { bodyKind, contentTypeFamily, isResponseRelevantHeader } from "./normali
  *
  * Every rule here is named, says which false positive it removes and which true
  * positive it must not hide, and records each time it fires. The report lists
- * every application, so nothing is waived in silence.
+ * every application. What the audit does not compare at all is NOT_COMPARED.
  */
 export type AuditRuleId =
   | "header.bodiless-content-type"
@@ -35,7 +35,6 @@ export type AuditRuleId =
   | "volatile.request-id"
   | "volatile.rate-limit"
   | "ordering.query"
-  | "ordering.object-keys"
   | "scenario.ignore";
 
 export interface AuditRule {
@@ -49,8 +48,6 @@ export interface AuditRule {
   keeps: string;
   /** Where the false positive was seen first. */
   evidence: string;
-  /** False when the rule cannot be observed per call (object key order is lost on JSON parse). */
-  counted: boolean;
 }
 
 export const AUDIT_RULES: readonly AuditRule[] = [
@@ -61,7 +58,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "A client that sends Content-Type: application/json on every GET while HTTP sends none.",
     keeps: "Any request with a body: a missing Content-Type, or JSON against form encoding, still fires.",
     evidence: "resend npm 6.38.1 sets Content-Type on every request. 3 of 4 cold-start findings and 6 of 8 published-SDK findings (2026-11-17).",
-    counted: true,
   },
   {
     id: "header.json-charset",
@@ -70,7 +66,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "A client that adds charset=utf-8 to a JSON body. JSON is UTF-8 by definition (RFC 8259).",
     keeps: "A different media type, or a charset other than UTF-8.",
     evidence: "Common in requests-based Python SDKs.",
-    counted: true,
   },
   {
     id: "header.transport-noise",
@@ -79,7 +74,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "Every SDK names itself in User-Agent; every response carries its own Date.",
     keeps: "An Accept of a different media family (text/html against JSON), and every request header HTTP sent that is not on this list.",
     evidence: "Every audit: lockstep/0.1 against resend-node:6.38.1.",
-    counted: true,
   },
   {
     id: "volatile.minted-id",
@@ -88,7 +82,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "HTTP and the client each POST, so the server mints email_8 for one and email_9 for the other.",
     keeps: "An id on any read, an id the request carried (echoed), an id the client nulled, dropped, retyped, reshaped (email_8 against order_9 or \"\") or set to 0, and every other id in a POST response: foreign keys (author_id), and ids inside arrays or nested objects. Those are reported at medium confidence.",
     evidence: "cold-start F01 on resend emails.send: \"id: expected string, observed string\".",
-    counted: true,
   },
   {
     id: "volatile.write-timestamp",
@@ -97,7 +90,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "created_at and updated_at differ by seconds because HTTP and the client wrote at different times.",
     keeps: "Any timestamp on a scenario with no earlier write, any timestamp the request carried, a format change (ISO to epoch, Z to an offset, seconds to milliseconds), a date-only value, a date-time under another field name, and two times further apart than the run (a timezone shift that keeps Z, another day).",
     evidence: "Every create on a live API that returns created_at.",
-    counted: true,
   },
   {
     id: "volatile.request-id",
@@ -106,7 +98,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "Every response carries a fresh request_id.",
     keeps: "A request id the client drops, nulls or retypes.",
     evidence: "Stripe, Twilio and OpenAI style bodies.",
-    counted: true,
   },
   {
     id: "volatile.rate-limit",
@@ -115,7 +106,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "ratelimit-remaining counts down between the HTTP run and the client run.",
     keeps: "A rate-limit header HTTP saw that the client response lacks, a format change, and every rate-limit limit header.",
     evidence: "Any live API with rate-limit headers.",
-    counted: true,
   },
   {
     id: "ordering.query",
@@ -124,16 +114,6 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "A client that writes ?limit=2&status=paid where HTTP wrote ?status=paid&limit=2.",
     keeps: "A missing, extra or changed parameter, repeated keys against one comma-joined value, and repeated values of one name in another order (sort=name&sort=created_at), reported at medium.",
     evidence: "Every SDK that builds query strings from a dict.",
-    counted: true,
-  },
-  {
-    id: "ordering.object-keys",
-    family: "ordering",
-    action: "Compare JSON objects by key, never by key order.",
-    removes: "Key order differences. JSON objects are unordered.",
-    keeps: "Every key and value. Array order is always compared.",
-    evidence: "Always on. Key order is lost when JSON is parsed, so it is not counted per call.",
-    counted: false,
   },
   {
     id: "scenario.ignore",
@@ -142,8 +122,18 @@ export const AUDIT_RULES: readonly AuditRule[] = [
     removes: "Fields the scenario author declared volatile for this API.",
     keeps: "Every field not listed. Each skipped difference is still recorded here.",
     evidence: "examples/harbor/scenarios/harbor.yaml lists id and created_at on creates.",
-    counted: true,
   },
+];
+
+/**
+ * Differences the audit never sees or never compares. They are not waivers: no
+ * rule fires, so they are listed here and in docs/audit.md instead of per call.
+ */
+export const NOT_COMPARED: readonly string[] = [
+  "JSON object key order. Parsing a JSON body loses it; JSON objects are unordered (RFC 8259). Array order is compared.",
+  "Percent-encoding of query values: %20 against + for the same value. Values are compared decoded.",
+  "Request headers set by the HTTP stack (Accept-Encoding, Content-Length, Host, Connection), and framing response headers (Connection, Keep-Alive, Content-Length, Transfer-Encoding).",
+  "Requests after the first one a client sends for a step (a token fetch, a retry). The first request is compared.",
 ];
 
 export function auditRule(id: AuditRuleId): AuditRule {
@@ -771,10 +761,10 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
   return { policy, applications, context, request, responseHeaders, values };
 }
 
-/** Per-rule counts for the report, in catalog order. Uncounted rules report undefined. */
-export function ruleCounts(applications: readonly NormalizationApplication[]): Array<{ rule: AuditRule; count: number | undefined }> {
+/** Per-rule counts for the report, in catalog order. */
+export function ruleCounts(applications: readonly NormalizationApplication[]): Array<{ rule: AuditRule; count: number }> {
   return AUDIT_RULES.map((rule) => ({
     rule,
-    count: rule.counted ? applications.filter((item) => item.rule === rule.id).length : undefined,
+    count: applications.filter((item) => item.rule === rule.id).length,
   }));
 }

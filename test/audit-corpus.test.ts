@@ -18,8 +18,11 @@ interface CorpusStep {
   client: Side;
 }
 
-/** A normalization rule, or "finding.lead": which difference leads a step with several. */
-type CorpusTopic = AuditRuleId | "finding.lead";
+/**
+ * A normalization rule, or a compare property no rule waives: "finding.lead" (which
+ * difference leads a step with several), "json.array-order" (array order is data).
+ */
+type CorpusTopic = AuditRuleId | "finding.lead" | "json.array-order";
 
 interface CorpusCase {
   id: string;
@@ -111,9 +114,8 @@ describe("audit noise corpus", () => {
       });
       const fired = new Set((report.normalization ?? []).map((row) => row.rule));
       for (const rule of item.expect.waived ?? []) expect([...fired], `${rule} should fire`).toContain(rule);
-      if (item.role === "removes" && AUDIT_RULES.find((rule) => rule.id === item.rule)?.counted) {
-        expect([...fired]).toContain(item.rule);
-      }
+      // A removed false positive must leave a row: deleting the rule's waive() call fails this.
+      if (item.role === "removes") expect([...fired]).toContain(item.rule);
     });
   }
 

@@ -1226,48 +1226,8 @@
       }
     },
     {
-      "id": "key-order",
-      "rule": "ordering.object-keys",
-      "role": "removes",
-      "strictFires": false,
-      "source": "JSON objects are unordered",
-      "steps": [
-        {
-          "method": "GET",
-          "url": "http://127.0.0.1:47920/v1/orders/ord_3",
-          "http": {
-            "headers": {
-              "accept": "application/json",
-              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
-              "user-agent": "lockstep/0.1"
-            },
-            "value": {
-              "id": "ord_3",
-              "status": "paid",
-              "total": 1200
-            }
-          },
-          "client": {
-            "headers": {
-              "accept": "application/json",
-              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
-              "user-agent": "lockstep/0.1"
-            },
-            "value": {
-              "total": 1200,
-              "status": "paid",
-              "id": "ord_3"
-            }
-          }
-        }
-      ],
-      "expect": {
-        "findings": []
-      }
-    },
-    {
       "id": "array-order",
-      "rule": "ordering.object-keys",
+      "rule": "json.array-order",
       "role": "keeps",
       "source": "array order is data: a client that reverses line items",
       "steps": [

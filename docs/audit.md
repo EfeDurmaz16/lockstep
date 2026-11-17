@@ -38,7 +38,6 @@ application; `report.json` has them under `normalization.applications`.
 | `volatile.request-id` | `request_id`, `trace_id`, `correlation_id` values in bodies. | A request id the client drops, nulls or retypes. |
 | `volatile.rate-limit` | Rate-limit remaining, reset and used counters, and Retry-After, when the format matches. | A rate-limit header the client response lacks, a format change, and every limit header. |
 | `ordering.query` | Different query parameter names in another order. | A missing, extra or changed parameter, repeated keys against a comma-joined value, and repeated values of one name in another order (`sort=name&sort=created_at`, medium). |
-| `ordering.object-keys` | JSON key order (always on, not counted: parsing loses it). | Every key and value. Array order is always compared. |
 | `scenario.ignore` | Fields the scenario lists under `ignore:`. | Every other field. Each skipped difference is still recorded. |
 
 Fixing a waived header no longer hides what comes after it. On main, a Content-Type
@@ -139,6 +138,20 @@ written to `EXPLAIN.md` in the audit folder.
 - Harbor (`examples/harbor`): the lying published Python SDK must still report its 5
   findings, and 0 after the fix.
 
+## Not compared
+
+These are not waivers: no rule fires on them, so they are not counted per call.
+`normalization.md` and `report.json` (`normalization.notCompared`) list them too.
+
+- JSON object key order. Parsing a JSON body loses it; JSON objects are unordered
+  (RFC 8259). Array order is always compared.
+- Percent-encoding of query values: `%20` against `+` for the same value. Values are
+  compared decoded.
+- Request headers set by the HTTP stack (Accept-Encoding, Content-Length, Host,
+  Connection), and framing response headers (Connection, Keep-Alive, Content-Length,
+  Transfer-Encoding).
+- Requests after the first one a client sends for a step (a token fetch, a retry).
+
 ## Limits
 
 - The write-timestamp window is the wall-clock time from the first HTTP request to the
@@ -152,13 +165,11 @@ written to `EXPLAIN.md` in the audit folder.
   reported at medium confidence: HTTP and the client each wrote, so a minted line-item
   id differs on every run. List such fields under `ignore:` in the scenario, or capture
   the id when a later step reads it.
-- Query values are compared after URL decoding: `%20` against `+`, or other percent
-  encoding of the same value, is not reported.
 - A missing request body is reported only when the client request was recorded on the
   wire and the wire saw no body length. A body the recorder could not decode is not a
   finding.
 - Only the first request a client sends for a step is compared. An SDK that first fetches
-  a token from another host is compared on that token request.
+  a token from another host is compared on that token request, and reported.
 - A list read after a write in the same scenario sees the client's extra row. That is
   reported, at medium confidence, not waived.
 - Normalization is audit only. `check` and the live oracle keep their strict compare.

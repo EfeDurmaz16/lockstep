@@ -1,5 +1,5 @@
 import { renderCause } from "./audit-difference.js";
-import { AUDIT_RULES, ruleCounts, type NormalizationApplication } from "./audit-normalize.js";
+import { AUDIT_RULES, NOT_COMPARED, ruleCounts, type NormalizationApplication } from "./audit-normalize.js";
 import { NORMALIZE_RULES } from "./normalize.js";
 import type { AuditFinding, AuditResult } from "./audit.js";
 
@@ -28,9 +28,10 @@ export function normalizationJson(rows: readonly AuditNormalizationRow[]): unkno
       action: rule.action,
       removes: rule.removes,
       keeps: rule.keeps,
-      applied: count ?? "always on, not counted",
+      applied: count,
     })),
     applications: rows,
+    notCompared: NOT_COMPARED,
   };
 }
 
@@ -50,14 +51,15 @@ export function renderNormalization(rows: readonly AuditNormalizationRow[], exam
     "HTTP is the oracle. A live API is not reset between the HTTP run and the client run,",
     "so some differences are noise. These rules name that noise. Each one says which false",
     "positive it removes and which true positive it must not hide. Every time a rule waived",
-    "a difference, it is listed below. Nothing is waived in silence.",
+    "a difference, it is listed below. What the audit does not compare at all is listed under",
+    "Not compared.",
     "",
     "## Rules",
     "",
     "| Rule | Applied | Does | Removes | Never hides |",
     "| --- | ---: | --- | --- | --- |",
     ...ruleCounts(rows).map(({ rule, count }) =>
-      `| ${rule.id} | ${count ?? "always"} | ${cell(rule.action)} | ${cell(rule.removes)} | ${cell(rule.keeps)} |`,
+      `| ${rule.id} | ${count} | ${cell(rule.action)} | ${cell(rule.removes)} | ${cell(rule.keeps)} |`,
     ),
     "",
   ];
@@ -78,6 +80,7 @@ export function renderNormalization(rows: readonly AuditNormalizationRow[], exam
       lines.push("");
     }
   }
+  lines.push("## Not compared", "", ...NOT_COMPARED.map((item) => `- ${item}`), "");
   lines.push(
     "## Strict comparisons",
     "",
