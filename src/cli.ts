@@ -44,7 +44,7 @@ import { loadEnv, polarToken } from "./env.js";
 import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatrix } from "./polar-live.js";
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
-import { formatHelp } from "./help.js";
+import { formatHelp, wantsHelp } from "./help.js";
 import { findProject, invocationCwd, isCompilerTree, packageRoot, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
 import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
@@ -612,7 +612,7 @@ async function main(): Promise<void> {
     process.stdout.write(formatHelp(topic, allHelp));
     return;
   }
-  if (argv.includes("--help") || argv.includes("-h")) {
+  if (wantsHelp(argv)) {
     process.stdout.write(formatHelp(command));
     return;
   }

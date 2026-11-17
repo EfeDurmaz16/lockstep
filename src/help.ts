@@ -414,6 +414,16 @@ No result can promote a generator change. Lab command.
 `,
 };
 
+/**
+ * True when lockstep's own arguments ask for help. Everything after "--" belongs to
+ * the command `lockstep record` runs, so `record -- node test.js --help` runs the test.
+ */
+export function wantsHelp(argv: readonly string[]): boolean {
+  const split = argv.indexOf("--");
+  const own = split === -1 ? argv : argv.slice(0, split);
+  return own.includes("--help") || own.includes("-h");
+}
+
 export function formatHelp(topic?: string, all = false): string {
   if (topic && topic !== "--all") {
     return COMMANDS[topic] ?? `unknown command ${topic}\n\n${PRODUCT}`;
