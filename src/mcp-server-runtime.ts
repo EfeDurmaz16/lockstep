@@ -568,18 +568,26 @@ export function shapeResult(row: OperationRow, value: unknown, args: Args, confi
   if (rows && rows.length > 1) {
     let low = 0;
     let high = rows.length;
-    const withRows = (count: number): Envelope => ({
-      result: Array.isArray(result) ? rows.slice(0, count) : { ...(result as Record<string, unknown>), [holder as string]: rows.slice(0, count) },
-      ...(notice ? { notice } : {}),
-      truncated: {
-        reason: "result_too_large",
-        returned_items: count,
-        total_items: rows.length,
-        hint: "Only the first " + count + " of " + rows.length + " rows fit the result budget; rows after that were dropped from this response."
-          + (row.pagination?.limitParam ? " Call again with " + row.pagination.limitParam + "=" + Math.max(1, count) + " and follow the cursor, so no row is skipped." : "")
-          + narrow,
-      },
-    });
+    // The API's own cursor points past the dropped rows: following it would skip them, so
+    // it leaves the result along with the page block.
+    const cursorPath = row.pagination?.cursorPath;
+    const withRows = (count: number): Envelope => {
+      const kept = Array.isArray(result) ? rows.slice(0, count) : { ...(result as Record<string, unknown>), [holder as string]: rows.slice(0, count) };
+      return {
+        result: cursorPath ? withPath(kept, cursorPath, undefined) : kept,
+        ...(notice ? { notice } : {}),
+        truncated: {
+          reason: "result_too_large",
+          returned_items: count,
+          total_items: rows.length,
+          hint: "Only the first " + count + " of " + rows.length + " rows fit the result budget; rows after that were dropped from this response."
+            + (row.pagination?.limitParam
+              ? " Call again with " + row.pagination.limitParam + "=" + Math.max(1, count) + " and the same other arguments; that response carries a page block to continue from."
+              : row.pagination ? " This response has no cursor that would not skip rows." : "")
+            + narrow,
+        },
+      };
+    };
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
       if (fits(withRows(mid))) low = mid;

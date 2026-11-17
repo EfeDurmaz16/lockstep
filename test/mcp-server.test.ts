@@ -442,13 +442,15 @@ describe("generated MCP server: result size and paging", () => {
       const text = cut.content[0]?.text ?? "";
       // The budget covers the whole tool result: the text copy and the structured copy.
       expect(JSON.stringify(cut).length).toBeLessThanOrEqual(1000 * 4);
-      const body = JSON.parse(text) as { result: { data: unknown[] }; truncated: { returned_items: number; total_items: number; hint: string }; page?: unknown };
+      const body = JSON.parse(text) as { result: { data: unknown[]; next_cursor?: string }; truncated: { returned_items: number; total_items: number; hint: string }; page?: unknown };
       expect(body.truncated.total_items).toBe(400);
       expect(body.result.data.length).toBe(body.truncated.returned_items);
       expect(body.truncated.returned_items).toBeGreaterThan(0);
       expect(body.truncated.hint).toContain(`limit=${body.truncated.returned_items}`);
-      // The cursor of a cut page is withheld: advancing it would skip the dropped rows.
+      // The cursor of a cut page is withheld, in the page block and in the API's own body: advancing it would skip the dropped rows.
       expect(body.page).toBeUndefined();
+      expect(body.result).not.toHaveProperty("next_cursor");
+      expect(body.truncated.hint).not.toContain("follow the cursor");
 
       const narrow = JSON.parse((await client.callTool("harbor_orders_list", { fields: ["id"] })).content[0]?.text ?? "{}") as { result: { data: Array<Record<string, unknown>> }; truncated?: { returned_items: number } };
       expect(Object.keys(narrow.result.data[0] ?? {})).toEqual(["id"]);
