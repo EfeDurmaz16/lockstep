@@ -54,7 +54,9 @@ describe("tracked SDK quality corpus", () => {
     expect(report.corpus).toMatchObject({ registry: 7, golden: 7, addedIds: [], removedIds: [] });
     expect(report.corpus.unchangedIds).toHaveLength(7);
     expect(report.kits.reduce((count, kit) => count + kit.operationCount, 0)).toBe(36);
-    // Five kits of 73 files and the two Harbor kits of 88: the sdk/ and dist/sdk/ module trees.
-    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(541);
+    // Five kits of 107 files and the two Harbor kits of 132: the #85 sdk/ and dist/sdk/ trees,
+    // the #92 package modules, the #91 go/ module, #93 CLI.md, the #78 MCP server and MCP.md,
+    // and the #95 reference pages, api.md, llms.txt and MAINTAINING.md.
+    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(799);
   }, 900_000);
 });
