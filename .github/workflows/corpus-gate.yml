@@ -1,0 +1,170 @@
+name: corpus-gate
+
+# Acceptance gate over 100 frozen public OpenAPI specs (docs/corpus.md).
+# Nightly and manual runs cover the whole corpus in four shards and compare the merged
+# table with the last committed green table. Pull requests run the 15-spec smoke subset.
+# A spec that gets worse than the committed table turns the run red.
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+    inputs:
+      selection:
+        description: Run the whole corpus or the smoke subset
+        type: choice
+        options: [full, smoke]
+        default: full
+  pull_request:
+    paths:
+      - "src/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.json"
+      - "tsconfig.build.json"
+      - "corpus/gate/**"
+      - ".github/workflows/corpus-gate.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corpus-gate-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.selection == 'smoke')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.7.0
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: uv python install 3.9
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: corepack enable
+      - run: test "$(pnpm --version)" = "11.9.0"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Restore only: a pull request never writes the shared spec cache.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .corpus-cache
+          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
+          restore-keys: corpus-gate-specs-
+      - name: smoke gate against the last committed green table
+        run: node dist/src/corpus-gate/main.js run --smoke --require-baseline --jobs 4 --budget-minutes 20 --cache .corpus-cache --out "$RUNNER_TEMP/corpus-gate/smoke"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: corpus-gate-smoke
+          path: ${{ runner.temp }}/corpus-gate
+          if-no-files-found: ignore
+
+  # Fetch every pinned spec once and save one cache, so the shards and later pull
+  # requests read the same bytes even after a vendor republishes a content-pinned spec.
+  fetch:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.selection == 'full')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.7.0
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .corpus-cache
+          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
+          restore-keys: corpus-gate-specs-
+      - run: node dist/src/corpus-gate/main.js fetch --cache .corpus-cache
+      - if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .corpus-cache
+          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
+
+  shard:
+    needs: fetch
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.7.0
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: uv python install 3.9
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: corepack enable
+      - run: test "$(pnpm --version)" = "11.9.0"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .corpus-cache
+          key: corpus-gate-specs-${{ hashFiles('corpus/gate/manifest.json') }}
+          restore-keys: corpus-gate-specs-
+      # A shard never judges itself: the merge job compares the whole table.
+      - name: run shard
+        run: node dist/src/corpus-gate/main.js run --shard "${{ matrix.shard }}/4" --jobs 4 --budget-minutes 90 --cache .corpus-cache --baseline none --out "$RUNNER_TEMP/corpus-gate/shard-${{ matrix.shard }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: corpus-gate-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/corpus-gate
+          if-no-files-found: ignore
+
+  gate:
+    needs: shard
+    if: always() && needs.shard.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.7.0
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: corpus-gate-shard-*
+          path: ${{ runner.temp }}/shards
+          merge-multiple: true
+      - name: merge shards and compare with the last committed green table
+        run: |
+          stem="$RUNNER_TEMP/corpus-gate/$(date -u +%F)-${GITHUB_SHA::7}"
+          node dist/src/corpus-gate/main.js merge "$RUNNER_TEMP"/shards/shard-*.json --require-baseline --out "$stem"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: corpus-gate-table
+          path: ${{ runner.temp }}/corpus-gate
+          if-no-files-found: ignore

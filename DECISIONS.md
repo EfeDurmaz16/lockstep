@@ -1161,3 +1161,82 @@ Measured before landing: 29 pagers across the example specs, both Catena
 specs, and Sardis. Two drop, both Sardis, both bare objects
 (`/ledger/entries`, `/agents/{agent_id}/activity`). Harbor, Whop, Jikan,
 the widget and customer fixtures, and Catena are unchanged.
+
+## The Python SDK is a package of modules, and sdk.py is its single-file build (2026-11-17). This narrows "Python import name is the distribution slug (2026-09-01)"
+
+The packaged module used to be a byte-equal copy of `sdk.py`. One file did not scale: a
+339-operation kit was a 117k-line module that took about 100 s to import, and a buyer could not
+read or own it. The emitter now writes tagged blocks, and one linker (`src/py-sdk/linker.ts`)
+turns the same blocks into two shapes:
+
+- `src/<import>/`: `_client`, `_base_client`, `_exceptions`, `_types`, `_utils`, `_constants`,
+  `_version`, `_streaming`, `_validation`, `types/`, `resources/<name>`, `_raw`, `py.typed`.
+  Each module gets the imports its own code uses. Modules are layered; a reference to a higher
+  layer (a resource naming its client type) is imported under `TYPE_CHECKING` only, so a runtime
+  upward reference is an import error the package tests catch.
+- `sdk.py`: every block in one file, for tools that load one module (adapters, the drift lab,
+  `generation-lab`). The wheel never contains it.
+
+`lockstep check` loads the package entry, sync and async, because the package is what ships. The
+publish gate checks that every class the package defines is in `sdk.py`, and the wheel gate
+hashes every package module instead of one file.
+
+The package carries the customer's identity: it reads `<PREFIX>_API_KEY` (or `api.tokenEnv`) and
+`<PREFIX>_BASE_URL`, sends `<Name>/Python <version>`, and never reads `LOCKSTEP_TOKEN`. Two kits in
+one process used to share that variable, so one vendor's key reached the other vendor's host.
+
+Responses stay plain dicts typed by TypedDict by default, with pydantic models only under
+`validate=True`. Model-first responses (`customer.email`) are a separate, breaking change: the
+TypeScript kit returns plain JSON too, and `check` compares the two.
+
+The package passes pyright strict, not only mypy --strict, and its `pyproject.toml` carries both
+configs so a buyer reruns them with bare `pyright` and `mypy`. Two rules are relaxed, the same two
+hand-maintained SDKs relax: `reportPrivateUsage` (modules share underscore helpers) and
+`reportImportCycles` (annotation-only references between resources and the client). Decoded JSON
+is narrowed with `TypeIs` guards in `_types` instead of bare `isinstance(x, dict)`, which leaves
+`dict[Unknown, Unknown]` behind. A module whose underscore helpers other modules import lists them
+in `__all__`, which is how a strict checker knows they are used.
+
+## Go executes in check (2026-11-17). This reverses the language freeze for Go only
+
+The product now promises an SDK, CLI, and MCP at the quality of the best hand-made ones, verified against HTTP. The freeze held Go back for one reason: there is no proof in a language we do not run. Go now runs. `generate` gates the `go/` module with `gofmt -l`, `go vet`, `go build`, and `go test` (runtime tests for retries, Retry-After, idempotency keys, cancellation and error fields, plus `Example` functions with checked output). `check` replays the claim 1 scenarios through the typed Go SDK against the reference server and puts the rows through the same `compare` as TypeScript and Python. Seeded mutations of the Go output (a wrong path, a misnamed JSON tag, a dropped query parameter, a pager that follows the wrong continuation, a file that does not compile) turn claim 1 red. A non-compiling `sdk.go` used to pass.
+
+Shape. The module is `go/` with a Go 1.24 floor (the `omitzero` tag and range-over-func iterators), a package named after the product, resources as services on one `Client` (`client.Orders.Get`, names from the same surface plan TypeScript and Python use), `context.Context` first, required path parameters positional, the body next, one params struct for query, header, and cookie parameters, then per-call options. Standard library only. Environment variables are the customer's (`HARBOR_API_KEY`, `HARBOR_BASE_URL`), never `LOCKSTEP_`.
+
+Round-trip rule. A response decoded into the generated types and encoded again is the JSON the server sent. Required fields are values, required nullable fields are pointers, optional fields are pointers with `omitempty`, optional nullable fields are `Nullable[T]` with `omitzero`, slices, maps, and raw JSON use `omitzero`, and every struct keeps undeclared members in `ExtraFields`. That rule is what makes a typed SDK comparable with HTTP, and it is what a caller needs to read a record and send it back.
+
+Idempotency differs from TypeScript on purpose. Both retry an unsafe write only when it carries an idempotency key. Go also mints a key when the operation declares an `Idempotency-Key` header parameter, because then the API itself says it dedupes on that key, and reuses it on every retry of the call. Not adopted: minting a key on every POST of every API. A key the server ignores dedupes nothing, so a retry could apply the write twice.
+
+Without a Go toolchain on PATH, `generate` skips the gate and `check` skips the Go column, and both say so. Neither reports a pass it did not run.
+
+Scale. The same emitter gates clean on GitHub REST (1278 operations, 37 s) and the Anthropic mock spec (164 operations). A response body that is not one JSON value is a decode error, never a silent prefix (a text log that starts `2026-` used to decode as `2026`). Credentials can come from a function called per attempt (`WithAPIKeyFunc`), and `WithLogger` writes one `log/slog` record per attempt without header or query values.
+
+Not done yet: a Go webhook verifier (the 2026-08 refusal stands until a customer receives webhooks in Go; its stated reason is gone), GraphQL operations in Go (`check` skips the Go column for a GraphQL API and names why), `io.Reader` uploads, `time.Time` for `date-time`, `Link` header pagination and typed `additionalProperties` maps (both need the IR to carry them first), an OpenTelemetry submodule, and running the README Go fence in claim 4.
+
+## The generated CLI owns its names, its env vars, and its output contract (2026-11-17)
+
+The customer's CLI was a thin JSON pass-through: SDK method names as verbs (`listItems`,
+`delete_`), every path param as a flag, a raw `--body`, and `LOCKSTEP_TOKEN` shared by every
+kit. The last one is a leak, not a style: two generated CLIs on one machine read the same
+variable, and each defaults to its own production URL, so a key exported for one vendor goes
+to the other. This reverses the 2026-08-28 house style for the CLI only. Founder review asked.
+
+First, names. The CLI uses the SDK's words in CLI casing (kebab-case), path params are
+positional in path order, and the SDK spelling still dispatches as a hidden alias so scripts
+written against the old CLI keep working. The surface plan's `cli` entry records the CLI
+spelling, so `surface-manifest.json`, skills, and `kitCalls` agree with the binary.
+
+Second, env vars. The CLI reads `<BIN>_API_KEY`, `<BIN>_BASE_URL`, `<BIN>_PROFILE`, and
+`<BIN>_CONFIG_DIR`, derived from the package bin, and never a `LOCKSTEP_` name. `check`
+passes the kit's own names to the CLI it spawns. Keys are never accepted as flags; `auth
+login` stores them in an owner-only profile file.
+
+Third, the output contract. On a terminal: tables and key-value views. Piped or `--json`:
+one JSON document that is exactly the SDK's return value, so check claim 2 still holds byte
+for byte. Paging flags (`--limit`, `--all`) are the one place the CLI owns the JSON shape,
+`{"data", "complete"}`, because the rows then come from several responses. Exit codes are
+0, 1 (API or network), 2 (usage, nothing sent), 4 (auth), 130 (interrupted).
+
+What would flip it: a buyer whose existing hand-written CLI already ships different env names
+can override them once an overlay field exists; the derivation stays the default.
+

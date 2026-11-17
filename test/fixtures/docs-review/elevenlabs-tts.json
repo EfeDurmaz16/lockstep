@@ -1,0 +1,777 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "ElevenLabs API Documentation",
+  "version": "1.0",
+  "description": "Trimmed from the ElevenLabs corpus snapshot, responses reduced. Two namespaces, text_to_speech and textToSpeech, whose reference pages slug to the same file name."
+ },
+ "paths": {
+  "/v1/text-to-speech/{voice_id}": {
+   "post": {
+    "tags": [
+     "text-to-speech"
+    ],
+    "summary": "Text To Speech",
+    "description": "Converts text into speech using a voice of your choice and returns audio.",
+    "operationId": "text_to_speech_full",
+    "parameters": [
+     {
+      "name": "voice_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Voice ID to be used, you can use https://api.elevenlabs.io/v1/voices to list all the available voices.",
+       "examples": [
+        "21m00Tcm4TlvDq8ikWAM"
+       ],
+       "title": "Voice Id"
+      },
+      "description": "Voice ID to be used, you can use https://api.elevenlabs.io/v1/voices to list all the available voices."
+     },
+     {
+      "name": "enable_logging",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "title": "Enable request logging.",
+       "description": "When enable_logging is set to false zero retention mode will be used for the request. This will mean history features are unavailable for this request, including request stitching. Zero retention mode may only be used by enterprise customers.",
+       "default": true
+      },
+      "description": "When enable_logging is set to false zero retention mode will be used for the request. This will mean history features are unavailable for this request, including request stitching. Zero retention mode may only be used by enterprise customers."
+     },
+     {
+      "name": "optimize_streaming_latency",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "DEPRECATED. How much we should optimize streaming request latency (time to first audio byte).",
+       "description": "You can turn on latency optimizations at some cost of quality. The best possible final latency varies by model. Possible values:\n0 - default mode (no latency optimizations)\n1 - normal latency optimizations (about 50% of possible latency improvement of option 3)\n2 - strong latency optimizations (about 75% of possible latency improvement of option 3)\n3 - max latency optimizations\n4 - max latency optimizations, but also with text normalizer turned off for even more latency savings (best latency, but can mispronounce eg numbers and dates).\n\nDefaults to None.\n",
+       "deprecated": true
+      },
+      "description": "You can turn on latency optimizations at some cost of quality. The best possible final latency varies by model. Possible values:\n0 - default mode (no latency optimizations)\n1 - normal latency optimizations (about 50% of possible latency improvement of option 3)\n2 - strong latency optimizations (about 75% of possible latency improvement of option 3)\n3 - max latency optimizations\n4 - max latency optimizations, but also with text normalizer turned off for even more latency savings (best latency, but can mispronounce eg numbers and dates).\n\nDefaults to None.\n",
+      "deprecated": true
+     },
+     {
+      "name": "output_format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "title": "Output format of the generated audio.",
+       "description": "Output format of the generated audio. Formatted as codec_sample_rate_bitrate. So an mp3 with 22.05kHz sample rate at 32kbs is represented as mp3_22050_32. MP3 with 192kbps bitrate requires you to be subscribed to Creator tier or above. PCM and WAV formats with 44.1kHz sample rate requires you to be subscribed to Pro tier or above. Note that the \u03bc-law format (sometimes written mu-law, often approximated as u-law) is commonly used for Twilio audio inputs.",
+       "enum": [
+        "alaw_8000",
+        "mp3_22050_32",
+        "mp3_24000_48",
+        "mp3_44100_128",
+        "mp3_44100_192",
+        "mp3_44100_32",
+        "mp3_44100_64",
+        "mp3_44100_96",
+        "opus_48000_128",
+        "opus_48000_192",
+        "opus_48000_32",
+        "opus_48000_64",
+        "opus_48000_96",
+        "pcm_16000",
+        "pcm_22050",
+        "pcm_24000",
+        "pcm_32000",
+        "pcm_44100",
+        "pcm_48000",
+        "pcm_8000",
+        "ulaw_8000",
+        "wav_16000",
+        "wav_22050",
+        "wav_24000",
+        "wav_32000",
+        "wav_44100",
+        "wav_48000",
+        "wav_8000"
+       ],
+       "default": "mp3_44100_128"
+      },
+      "description": "Output format of the generated audio. Formatted as codec_sample_rate_bitrate. So an mp3 with 22.05kHz sample rate at 32kbs is represented as mp3_22050_32. MP3 with 192kbps bitrate requires you to be subscribed to Creator tier or above. PCM and WAV formats with 44.1kHz sample rate requires you to be subscribed to Pro tier or above. Note that the \u03bc-law format (sometimes written mu-law, often approximated as u-law) is commonly used for Twilio audio inputs."
+     },
+     {
+      "name": "xi-api-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website.",
+       "title": "Xi-Api-Key"
+      },
+      "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_text_to_speech_full"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-fern-sdk-group-name": "text_to_speech",
+    "x-fern-sdk-method-name": "convert"
+   }
+  },
+  "/v1/text-to-speech/{voice_id}/with-timestamps": {
+   "post": {
+    "tags": [
+     "text-to-speech"
+    ],
+    "summary": "Text To Speech With Timestamps",
+    "description": "Generate speech from text with precise character-level timing information for audio-text synchronization.",
+    "operationId": "text_to_speech_full_with_timestamps",
+    "parameters": [
+     {
+      "name": "voice_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Voice ID to be used, you can use https://api.elevenlabs.io/v1/voices to list all the available voices.",
+       "examples": [
+        "21m00Tcm4TlvDq8ikWAM"
+       ],
+       "title": "Voice Id"
+      },
+      "description": "Voice ID to be used, you can use https://api.elevenlabs.io/v1/voices to list all the available voices."
+     },
+     {
+      "name": "enable_logging",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "title": "Enable request logging.",
+       "description": "When enable_logging is set to false zero retention mode will be used for the request. This will mean history features are unavailable for this request, including request stitching. Zero retention mode may only be used by enterprise customers.",
+       "default": true
+      },
+      "description": "When enable_logging is set to false zero retention mode will be used for the request. This will mean history features are unavailable for this request, including request stitching. Zero retention mode may only be used by enterprise customers."
+     },
+     {
+      "name": "optimize_streaming_latency",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "DEPRECATED. How much we should optimize streaming request latency (time to first audio byte).",
+       "description": "You can turn on latency optimizations at some cost of quality. The best possible final latency varies by model. Possible values:\n0 - default mode (no latency optimizations)\n1 - normal latency optimizations (about 50% of possible latency improvement of option 3)\n2 - strong latency optimizations (about 75% of possible latency improvement of option 3)\n3 - max latency optimizations\n4 - max latency optimizations, but also with text normalizer turned off for even more latency savings (best latency, but can mispronounce eg numbers and dates).\n\nDefaults to None.\n",
+       "deprecated": true
+      },
+      "description": "You can turn on latency optimizations at some cost of quality. The best possible final latency varies by model. Possible values:\n0 - default mode (no latency optimizations)\n1 - normal latency optimizations (about 50% of possible latency improvement of option 3)\n2 - strong latency optimizations (about 75% of possible latency improvement of option 3)\n3 - max latency optimizations\n4 - max latency optimizations, but also with text normalizer turned off for even more latency savings (best latency, but can mispronounce eg numbers and dates).\n\nDefaults to None.\n",
+      "deprecated": true
+     },
+     {
+      "name": "output_format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "title": "Output format of the generated audio.",
+       "description": "Output format of the generated audio. Formatted as codec_sample_rate_bitrate. So an mp3 with 22.05kHz sample rate at 32kbs is represented as mp3_22050_32. MP3 with 192kbps bitrate requires you to be subscribed to Creator tier or above. PCM and WAV formats with 44.1kHz sample rate requires you to be subscribed to Pro tier or above. Note that the \u03bc-law format (sometimes written mu-law, often approximated as u-law) is commonly used for Twilio audio inputs.",
+       "enum": [
+        "alaw_8000",
+        "mp3_22050_32",
+        "mp3_24000_48",
+        "mp3_44100_128",
+        "mp3_44100_192",
+        "mp3_44100_32",
+        "mp3_44100_64",
+        "mp3_44100_96",
+        "opus_48000_128",
+        "opus_48000_192",
+        "opus_48000_32",
+        "opus_48000_64",
+        "opus_48000_96",
+        "pcm_16000",
+        "pcm_22050",
+        "pcm_24000",
+        "pcm_32000",
+        "pcm_44100",
+        "pcm_48000",
+        "pcm_8000",
+        "ulaw_8000",
+        "wav_16000",
+        "wav_22050",
+        "wav_24000",
+        "wav_32000",
+        "wav_44100",
+        "wav_48000",
+        "wav_8000"
+       ],
+       "default": "mp3_44100_128"
+      },
+      "description": "Output format of the generated audio. Formatted as codec_sample_rate_bitrate. So an mp3 with 22.05kHz sample rate at 32kbs is represented as mp3_22050_32. MP3 with 192kbps bitrate requires you to be subscribed to Creator tier or above. PCM and WAV formats with 44.1kHz sample rate requires you to be subscribed to Pro tier or above. Note that the \u03bc-law format (sometimes written mu-law, often approximated as u-law) is commonly used for Twilio audio inputs."
+     },
+     {
+      "name": "xi-api-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website.",
+       "title": "Xi-Api-Key"
+      },
+      "description": "Your API key. This is required by most endpoints to access our API programmatically. You can view your xi-api-key using the 'Profile' tab on the website."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_text_to_speech_full_with_timestamps"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-fern-sdk-group-name": "text_to_speech",
+    "x-fern-sdk-method-name": "convert_with_timestamps"
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Body_text_to_speech_full": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "The text that will get converted into speech.",
+      "examples": [
+       "This is a test for the API of ElevenLabs."
+      ]
+     },
+     "model_id": {
+      "type": "string",
+      "title": "Model Id",
+      "description": "Identifier of the model that will be used, you can query them using GET /v1/models. The model needs to have support for text to speech, you can check this using the can_do_text_to_speech property.",
+      "default": "eleven_multilingual_v2"
+     },
+     "language_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language Code",
+      "description": "Language code (ISO 639-1) used to enforce a language for the model and text normalization. If the model does not support the provided language code, it will be ignored. This parameter is not supported for multilingual_v2 models."
+     },
+     "voice_settings": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VoiceSettingsResponseModel"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Voice settings overriding stored settings for the given voice. They are applied only on the given request."
+     },
+     "pronunciation_dictionary_locators": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/PronunciationDictionaryVersionLocatorRequestModel"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pronunciation Dictionary Locators",
+      "description": "A list of pronunciation dictionary locators (id, version_id) to be applied to the text. They will be applied in order. You may have up to 3 locators per request",
+      "examples": [
+       [
+        {
+         "pronunciation_dictionary_id": "test",
+         "version_id": "id2"
+        }
+       ]
+      ]
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed",
+      "description": "If specified, our system will make a best effort to sample deterministically, such that repeated requests with the same seed and parameters should return the same result. Determinism is not guaranteed. Must be integer between 0 and 4294967295.",
+      "examples": [
+       12345
+      ]
+     },
+     "previous_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Text",
+      "description": "The text that came before the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.",
+      "examples": [
+       "In the heart of a lush valley surrounded by towering mountains lies the quaint village of Willowbrook."
+      ]
+     },
+     "next_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Text",
+      "description": "The text that comes after the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.",
+      "examples": [
+       "The Willowbrook Festival, held every spring, celebrates the blossoming of the wild bluebells that carpet the nearby forest floors, creating a breathtaking sea of blue under the canopy of fresh green leaves."
+      ]
+     },
+     "previous_request_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Request Ids",
+      "description": "A list of request_id of the samples that were generated before this generation. Can be used to improve the speech's continuity when splitting up a large task into multiple requests. The results will be best when the same model is used across the generations. In case both previous_text and previous_request_ids is send, previous_text will be ignored. A maximum of 3 request_ids can be send.",
+      "examples": [
+       [
+        "09bOJkdYVjKy2oOiiVtR",
+        "0p2uKqOnZyce22SPZ9d5",
+        "1KYvY8WZAKmcjCJ1mvVB"
+       ]
+      ]
+     },
+     "next_request_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Request Ids",
+      "description": "A list of request_id of the samples that come after this generation. next_request_ids is especially useful for maintaining the speech's continuity when regenerating a sample that has had some audio quality issues. For example, if you have generated 3 speech clips, and you want to improve clip 2, passing the request id of clip 3 as a next_request_id (and that of clip 1 as a previous_request_id) will help maintain natural flow in the combined speech. The results will be best when the same model is used across the generations. In case both next_text and next_request_ids is send, next_text will be ignored. A maximum of 3 request_ids can be send.",
+      "examples": [
+       [
+        "3tPgBrD1UdW3snUkGw1K",
+        "4D1jAxiRFkolBNUGzXkU",
+        "4c8Z4aWliVR2oipYRXhj"
+       ]
+      ]
+     },
+     "use_pvc_as_ivc": {
+      "type": "boolean",
+      "title": "Use Pvc As Ivc",
+      "description": "If true, we won't use PVC version of the voice for the generation but the IVC version. This is a temporary workaround for higher latency in PVC versions.",
+      "default": false,
+      "deprecated": true,
+      "examples": [
+       true
+      ]
+     },
+     "apply_text_normalization": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "on",
+       "off"
+      ],
+      "title": "Apply Text Normalization",
+      "description": "This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.",
+      "default": "auto",
+      "examples": [
+       true
+      ]
+     },
+     "apply_language_text_normalization": {
+      "type": "boolean",
+      "title": "Apply Language Text Normalization",
+      "description": "This parameter controls language text normalization. This helps with proper pronunciation of text in some supported languages. WARNING: This parameter can heavily increase the latency of the request. Currently only supported for Japanese.",
+      "default": false,
+      "examples": [
+       true
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "Body_text_to_speech_full"
+   },
+   "Body_text_to_speech_full_with_timestamps": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "The text that will get converted into speech.",
+      "examples": [
+       "This is a test for the API of ElevenLabs."
+      ]
+     },
+     "model_id": {
+      "type": "string",
+      "title": "Model Id",
+      "description": "Identifier of the model that will be used, you can query them using GET /v1/models. The model needs to have support for text to speech, you can check this using the can_do_text_to_speech property.",
+      "default": "eleven_multilingual_v2"
+     },
+     "language_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language Code",
+      "description": "Language code (ISO 639-1) used to enforce a language for the model and text normalization. If the model does not support the provided language code, it will be ignored. This parameter is not supported for multilingual_v2 models."
+     },
+     "voice_settings": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VoiceSettingsResponseModel"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Voice settings overriding stored settings for the given voice. They are applied only on the given request."
+     },
+     "pronunciation_dictionary_locators": {
+      "items": {
+       "$ref": "#/components/schemas/PronunciationDictionaryVersionLocatorRequestModel"
+      },
+      "type": "array",
+      "title": "Pronunciation Dictionary Locators",
+      "description": "A list of pronunciation dictionary locators (id, version_id) to be applied to the text. They will be applied in order. You may have up to 3 locators per request",
+      "examples": [
+       [
+        {
+         "pronunciation_dictionary_id": "test",
+         "version_id": "id2"
+        }
+       ]
+      ]
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed",
+      "description": "If specified, our system will make a best effort to sample deterministically, such that repeated requests with the same seed and parameters should return the same result. Determinism is not guaranteed. Must be integer between 0 and 4294967295.",
+      "examples": [
+       12345
+      ]
+     },
+     "previous_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Text",
+      "description": "The text that came before the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.",
+      "examples": [
+       "In the heart of a lush valley surrounded by towering mountains lies the quaint village of Willowbrook."
+      ]
+     },
+     "next_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Text",
+      "description": "The text that comes after the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.",
+      "examples": [
+       "The Willowbrook Festival, held every spring, celebrates the blossoming of the wild bluebells that carpet the nearby forest floors, creating a breathtaking sea of blue under the canopy of fresh green leaves."
+      ]
+     },
+     "previous_request_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Previous Request Ids",
+      "description": "A list of request_id of the samples that were generated before this generation. Can be used to improve the speech's continuity when splitting up a large task into multiple requests. The results will be best when the same model is used across the generations. In case both previous_text and previous_request_ids is send, previous_text will be ignored. A maximum of 3 request_ids can be send.",
+      "examples": [
+       [
+        "09bOJkdYVjKy2oOiiVtR",
+        "0p2uKqOnZyce22SPZ9d5",
+        "1KYvY8WZAKmcjCJ1mvVB"
+       ]
+      ]
+     },
+     "next_request_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Next Request Ids",
+      "description": "A list of request_id of the samples that come after this generation. next_request_ids is especially useful for maintaining the speech's continuity when regenerating a sample that has had some audio quality issues. For example, if you have generated 3 speech clips, and you want to improve clip 2, passing the request id of clip 3 as a next_request_id (and that of clip 1 as a previous_request_id) will help maintain natural flow in the combined speech. The results will be best when the same model is used across the generations. In case both next_text and next_request_ids is send, next_text will be ignored. A maximum of 3 request_ids can be send.",
+      "examples": [
+       [
+        "3tPgBrD1UdW3snUkGw1K",
+        "4D1jAxiRFkolBNUGzXkU",
+        "4c8Z4aWliVR2oipYRXhj"
+       ]
+      ]
+     },
+     "use_pvc_as_ivc": {
+      "type": "boolean",
+      "title": "Use Pvc As Ivc",
+      "description": "If true, we won't use PVC version of the voice for the generation but the IVC version. This is a temporary workaround for higher latency in PVC versions.",
+      "default": false,
+      "deprecated": true,
+      "examples": [
+       true
+      ]
+     },
+     "apply_text_normalization": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "on",
+       "off"
+      ],
+      "title": "Apply Text Normalization",
+      "description": "This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.",
+      "default": "auto",
+      "examples": [
+       true
+      ]
+     },
+     "apply_language_text_normalization": {
+      "type": "boolean",
+      "title": "Apply Language Text Normalization",
+      "description": "This parameter controls language text normalization. This helps with proper pronunciation of text in some supported languages. WARNING: This parameter can heavily increase the latency of the request. Currently only supported for Japanese.",
+      "default": false,
+      "examples": [
+       true
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "Body_text_to_speech_full_with_timestamps"
+   },
+   "PronunciationDictionaryVersionLocatorRequestModel": {
+    "properties": {
+     "pronunciation_dictionary_id": {
+      "type": "string",
+      "title": "Pronunciation Dictionary Id",
+      "description": "The ID of the pronunciation dictionary."
+     },
+     "version_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version Id",
+      "description": "The ID of the version of the pronunciation dictionary. If not provided, the latest version will be used."
+     }
+    },
+    "type": "object",
+    "required": [
+     "pronunciation_dictionary_id"
+    ],
+    "title": "PronunciationDictionaryVersionLocatorRequestModel"
+   },
+   "VoiceSettingsResponseModel": {
+    "properties": {
+     "stability": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stability",
+      "description": "Determines how stable the voice is and the randomness between each generation. Lower values introduce broader emotional range for the voice. Higher values can result in a monotonous voice with limited emotion.",
+      "default": 0.5
+     },
+     "use_speaker_boost": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Use Speaker Boost",
+      "description": "This setting boosts the similarity to the original speaker. Using this setting requires a slightly higher computational load, which in turn increases latency.",
+      "default": true
+     },
+     "similarity_boost": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Similarity Boost",
+      "description": "Determines how closely the AI should adhere to the original voice when attempting to replicate it.",
+      "default": 0.75
+     },
+     "style": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Style",
+      "description": "Determines the style exaggeration of the voice. This setting attempts to amplify the style of the original speaker. It does consume additional computational resources and might increase latency if set to anything other than 0.",
+      "default": 0.0
+     },
+     "speed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speed",
+      "description": "Adjusts the speed of the voice. A value of 1.0 is the default speed, while values less than 1.0 slow down the speech, and values greater than 1.0 speed it up.",
+      "default": 1.0
+     }
+    },
+    "type": "object",
+    "title": "VoiceSettingsResponseModel",
+    "example": {
+     "similarity_boost": 1.0,
+     "speed": 1.0,
+     "stability": 1.0,
+     "style": 0.0,
+     "use_speaker_boost": true
+    }
+   }
+  }
+ }
+}

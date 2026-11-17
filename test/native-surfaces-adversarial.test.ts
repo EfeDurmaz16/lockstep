@@ -310,9 +310,17 @@ describe("adversarial native SDK surfaces", () => {
       bodySelector: { name: "body", accepts: ["object"] },
     });
     const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
-    expect(ts).toMatch(/sendNullableBody\(body: [^)]+\)/);
-    expect(ts).not.toMatch(/sendNullableBody\(body\?:/);
-    expect(ts).toMatch(/optionalNullableBody\(body\?:/);
+    // Operations live on their resource class under the semantic method name, so each
+    // signature is read inside its own class: method names repeat across resources.
+    const classBlock = (resourceClass: string): string => {
+      const start = ts.indexOf(`export class ${resourceClass} {`);
+      expect(start, resourceClass).toBeGreaterThanOrEqual(0);
+      return ts.slice(start, ts.indexOf("\n}\n", start));
+    };
+    const requiredBlock = classBlock(required.semantic.ts.resourceClass);
+    expect(requiredBlock).toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(body: [^)]+\\)`, "m"));
+    expect(requiredBlock).not.toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(body\\?:`, "m"));
+    expect(classBlock(optional.semantic.ts.resourceClass)).toMatch(new RegExp(`^  ${optional.semantic.ts.method}\\(body\\?:`, "m"));
     const file = join(mkdtempSync(join(tmpdir(), "lockstep-native-json-null-")), "sdk.py");
     writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
     const probe = [
@@ -440,7 +448,7 @@ describe("adversarial native SDK surfaces", () => {
       paths: {
         "/required": { post: { operationId: "required", requestBody: { required: true, content: { "application/json": { schema: { type: "string", nullable: true } } } }, responses: { "200": { description: "ok" } } } },
         "/default-optional": { post: { operationId: "optional", requestBody: { content: { "application/json": { schema: { type: "string", nullable: true } } } }, responses: { "200": { description: "ok" } } } },
-        "/get-body": { get: { operationId: "getBody", requestBody: { content: { "application/json": { schema: { type: "object" } } } }, responses: { "200": { description: "ok" } } } },
+        "/get-body": { get: { operationId: "getBody", requestBody: { required: true, content: { "application/json": { schema: { type: "object" } } } }, responses: { "200": { description: "ok" } } } },
         "/head-body": { head: { operationId: "headBody", requestBody: { content: { "application/json": { schema: { type: "object" } } } }, responses: { "200": { description: "ok" } } } },
       },
     }));
@@ -449,11 +457,11 @@ describe("adversarial native SDK surfaces", () => {
     expect(oasOps.find((op) => op.id === "optional")?.bodyRequired).toBe(false);
     expect(oasOps.some((op) => op.id === "getBody" || op.id === "headBody")).toBe(false);
     expect(openapi.omitted).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "get", path: "/get-body", reason: "GET request body is not supported by generated transports" }),
+      expect.objectContaining({ method: "get", path: "/get-body", reason: "GET requires a request body; generated transports cannot send a body on GET" }),
       expect.objectContaining({ method: "head", path: "/head-body", reason: "HEAD request body is not supported by generated transports" }),
     ]));
     const readme = generateSurfaces(openapi).files["README.md"] ?? "";
-    expect(readme).toContain("GET request body is not supported by generated transports");
+    expect(readme).toContain("GET requires a request body; generated transports cannot send a body on GET");
     expect(readme).toContain("HEAD request body is not supported by generated transports");
 
     const swagger = parseOpenApi("swagger", JSON.stringify({

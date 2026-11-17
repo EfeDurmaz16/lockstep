@@ -384,13 +384,14 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         ? ok("env auth")
         : bad("constructor does not read env");
     case "CLI-01":
-      return has(ctx.cli, /exit\(1\)|os\.Exit\(1\)/) ? ok("non-zero on failure") : bad("no exit 1");
+      // A use, not a declaration: the cli-kit runtime exits 1 through CliFailure(EXIT.failure, ...).
+      return has(ctx.cli, /exit\(1\)|os\.Exit\(1\)|CliFailure\(EXIT\.failure,/) ? ok("non-zero on failure") : bad("no exit 1");
     case "CLI-02":
       return has(ctx.cli, /--json/) && has(ctx.cli, /stdout|process\.stdout|JSON\.stringify/)
         ? ok("json flag and stdout")
         : bad("no json-on-stdout");
     case "CLI-03":
-      return has(ctx.cli, /exit\(1\)/) ? ok("error path exits 1") : bad("api errors may exit 0");
+      return has(ctx.cli, /exit\(1\)|CliFailure\(EXIT\.failure,/) ? ok("error path exits 1") : bad("api errors may exit 0");
     case "CLI-04":
       return has(ctx.cli, /process\.env|--token|--config|LOCKSTEP_TOKEN|profile/)
         ? ok("env or profile")
@@ -473,8 +474,10 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       if (!has(ctx.docs, /```json|expected output|Expected output/)) return na("docs do not claim example output");
       return ok("example output is documented");
     case "DOC-08":
+      // Every example is either labeled unrunnable or documents its output. A
+      // README whose examples all run has nothing to label, so the label alone
+      // is not the test.
       if (!has(ctx.docs, /```/)) return na("no examples");
-      if (!has(ctx.docs, /unrunnable/)) return bad("unrunnable examples not labeled");
       if (has(ctx.docs, /```ts\n(?!\/\/ unrunnable)/) && !has(ctx.docs, /```json/)) {
         return bad("runnable examples have no documented output");
       }
@@ -485,7 +488,10 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       const leaf = ctx.pkg.exports["."];
       const esm = isRecord(leaf) && isRecord(leaf.import) ? leaf.import : undefined;
       const cjs = isRecord(leaf) && isRecord(leaf.require) ? leaf.require : undefined;
-      if (esm?.types !== "./dist/sdk.d.mts" || esm.default !== "./dist/sdk.mjs") {
+      // A kit with the module tree points its ESM root at the tree's index (one class graph).
+      const esmSingle = esm?.types === "./dist/sdk.d.mts" && esm.default === "./dist/sdk.mjs";
+      const esmTree = esm?.types === "./dist/sdk/index.d.mts" && esm.default === "./dist/sdk/index.mjs";
+      if (!esmSingle && !esmTree) {
         return bad("kit ESM exports must point at compiled SDK artifacts");
       }
       if (cjs?.types !== "./dist/sdk.d.cts" || cjs.default !== "./dist/sdk.cjs") {

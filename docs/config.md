@@ -79,12 +79,14 @@ scenarios: ./scenarios/proposed.yaml
 | `name` | Project title. Also names GraphQL IR because SDL has no title field | unset |
 | `company` | Buyer or reference label | unset |
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
-| `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A positional input overrides it | required for those commands |
+| `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A path relative to this file, or an `http(s)` URL fetched without credentials. A URL here must be on a public host: loopback, private, and link-local addresses, and redirects to them, exit 2 unless `--allow-private-spec-url`, so a `lockstep.yaml` in a pull request cannot make CI read an internal service. A positional input overrides it | required for those commands |
+| `api.stub` | Set by `lockstep init` when it found no spec and wrote the placeholder. While `true`, `check`, `audit`, and `trust` on `api.spec` exit 2 unless `--allow-stub`. Delete it once `api.spec` names your real spec | unset |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
-| `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
+| `api.tokenEnv` | Environment variable that holds the token. The generated Python SDK reads it too, unless it is a `LOCKSTEP_` name: then the SDK reads `<PREFIX>_API_KEY`, where `<PREFIX>` is the Python import name in upper case | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date`. Every configured name is redacted by key on write, so a benign pin never becomes a global redaction needle | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
 | `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
+| `mcp` | Settings for the generated MCP server: `mode`, `searchThreshold`, `serverName`, `title`, `envPrefix`, `tokenEnv`, `allowDestructive`, `destructive`, `groups`, `authorization`, `maxResultTokens`, `auth` (`bearer`, `header:<Name>` or `none`: how to send the credential when the spec declares no security scheme), `websiteUrl`, `instructions`. An unknown key is an error. See [mcp-server.md](mcp-server.md) | `mode: auto`, destructive operations denied |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
@@ -113,16 +115,22 @@ scenarios: ./scenarios/proposed.yaml
 | `includeGenerated` | Compare generated clients to HTTP | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
 | `redactExtraKeys` | List of extra payload field names to blank on write. A list of strings; a scalar is refused. Names your API's fields, not Lockstep's report structure, and naming a stable-identity field such as `id`, `step`, or `class` is refused before the audit runs | unset |
+| `names.nesting` | `flat` (one resource per collection, `inboxes.listThreads`) or `nested` (`inboxes.threads.list`). See [naming](naming.md) | `flat` |
+| `names.maxDepth` | Nested only: deepest resource chain. Segments past it join into the last one | `4` |
+| `names.verbs` | House word for an inferred CRUD verb: `list`, `get`, `create`, `update`, `delete` to one word each | unset |
+| `names.operations` | Per operation name, keyed by operationId or `METHOD /path`. A string `resource.method` or bare `method`, or `{ resource, method }`. An unknown `names` key is refused | unset |
 | `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |
-| `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched. A rewritten path that leaves the spec directory is refused | unset |
-| `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `check`, `check --against`, `audit`, and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
+| `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched unless the command is run with `--fetch-refs`, and a mapped prefix is never fetched. A rewritten path that leaves the spec directory is refused | unset |
+| `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `check --against`, `audit`, and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. Only operation rows (`ir.omitted`) refuse; `degraded` and `info` rows never do. See `docs/omissions.md`. `check` runs either way: it verifies the modeled operations, lists every omission, and a waived one does not count against `--max-omitted`. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
 | `scenarios` | Audit scenario file or directory | unset |
 
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep trust` and `lockstep diff --observe --base-url` GET live hosts. They do not POST. `lockstep trust --registry` selects the adapter registry file. Without it, trust reads `experiments/adapt/registry.json`.
 
 `lockstep artifact-proof` checks the exact npm tarball, wheel, and sdist; fresh ESM, CommonJS, CLI, MCP, Python, and type consumers; quickstarts; generated smoke tests; version, tag, and changelog authority. Pass `--previous-manifest` to prove an IR change did not reuse a version. For the first release only, pass `--initial-release` explicitly. `lockstep publish` runs the same proof before any dry run or live upload.
+
+`lockstep publish` first checks Node 22 or newer, npm, python3, the Python `build` and `venv` modules, and `twine` when PyPI is a target, and names every missing one in one refusal. On the pinned release toolchain (Node 26.7.0, npm 11.19.0) the proved archives are byte-reproducible and land in the kit's immutable `release/` folder. On any other toolchain a dry run still proves every archive's contents, says the bytes are not reproducible, and checks the archives in a temp directory without writing `release/`. A `--live` upload refuses anything but the pinned toolchain.
 
 The generated CI also refuses to infer a first release. When Git history has no previous `release-manifest.json`, review and commit `.lockstep-initial-release.json` with `format: 1`, `initialRelease: true`, and the exact `version` and `irSha256` values from the generated release manifest. The generated README contains the complete JSON for its current IR. Once history contains a release manifest, CI uses that previous authority and ignores the attestation.
 

@@ -254,8 +254,9 @@ except sdk.AuthenticationError as error:
       expect(kit.files["cli.ts"]).toContain("binary multipart uploads are not accepted as JSON");
       expect(kit.files["mcp.ts"]).toContain('"binaryUpload": true');
       expect(kit.files["mcp.ts"]).toContain("the worker bridge forwards their bytes unchanged");
-      expect(kit.files["README.md"]).toContain("### TypeScript (unrunnable)");
-      expect(kit.files["README.md"]).toContain("### Python (unrunnable)");
+      // A binary upload has no output claim 4 can predict, so both fences carry the label.
+      expect(kit.files["README.md"]).toContain("```ts\n// unrunnable\n");
+      expect(kit.files["README.md"]).toContain("```python\n# unrunnable\n");
       const classicMcp = generateSurfaces(kit.ir, { sanitizeIds: true, mcpMode: "classic" }).files["mcp.ts"] ?? "";
       expect(classicMcp).toContain("binary multipart uploads require the direct TypeScript or Python SDK");
       expect(classicMcp).toContain("throw new Error");
@@ -280,7 +281,7 @@ client = sdk.BinaryClient(${JSON.stringify(server.url)}, headers={"content-type"
 tokens = iter(["collision", "safe"])
 sdk.secrets.token_hex = lambda _: next(tokens, "safe2")
 client.files.create(
-    inline_file=sdk.Upload(b"prefix----lockstep-collision-suffix" + bytes([0, 255, 1]), "inline.bin", "application/x-inline"),
+    inline_file=sdk.Upload(b"prefix----boundary-collision-suffix" + bytes([0, 255, 1]), "inline.bin", "application/x-inline"),
     referenced_file=sdk.Upload(bytes([2, 254, 3]), "ref.bin", "application/x-ref"),
     purpose="archive",
     auth_token="body-secret",
@@ -310,8 +311,8 @@ print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}
         expect(body.toString("latin1")).toContain("Content-Type: application/x-ref");
         expect(body.toString("latin1")).toContain("body-secret");
       }
-      expect(bodies[1]?.includes(Buffer.from("prefix----lockstep-collision-suffix"))).toBe(true);
-      expect(contentTypes[1]).toContain("boundary=----lockstep-safe");
+      expect(bodies[1]?.includes(Buffer.from("prefix----boundary-collision-suffix"))).toBe(true);
+      expect(contentTypes[1]).toContain("boundary=----boundary-safe");
       expect(contentTypes.every((value) => /^multipart\/form-data; boundary=/.test(value))).toBe(true);
     } finally {
       await server.close();

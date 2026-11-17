@@ -6,7 +6,11 @@ import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
+import { reportGoGate } from "./go/gate.js";
+import type { McpServerConfig } from "./mcp-server.js";
+import { formatMcpEval, mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "./mcp-eval.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
+import { buildNamesReport, formatNamesReport } from "./naming/report.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
 import { checkCorpusManifest, formatCorpusCheck } from "./corpus-check.js";
@@ -28,14 +32,20 @@ import { formatSummary, runCampaign } from "./campaign.js";
 import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
 import { formatSdkQualityReport, runSdkQualityGate } from "./sdk-quality-gate.js";
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
+import { parse as parseYaml } from "yaml";
+import { fetchRemoteRefs } from "./remote-refs.js";
+import { fidelityLines } from "./fidelity.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
-import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
+import { auditCheckedNothing, formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
+import { normalizationSummary, renderExplain } from "./audit-explain.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
-import { formatCheck, runLocalCheck } from "./check.js";
+import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "./check.js";
+import { parseOmissionThreshold } from "./check-coverage.js";
+import { loadRawSpec } from "./raw-oracle.js";
 import { formatOracleCheck, runOracleCheck, withEmulator } from "./oracle-check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
@@ -44,19 +54,28 @@ import { loadEnv, polarToken } from "./env.js";
 import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatrix } from "./polar-live.js";
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
-import { formatHelp } from "./help.js";
+import { formatHelp, wantsHelp } from "./help.js";
 import { findProject, invocationCwd, isCompilerTree, packageRoot, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
 import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
+import { readLockstepActionPin } from "./ci-workflow.js";
+import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit } from "./verify.js";
 import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
 import { formatDocsRun, runDocsSuite } from "./docs-run.js";
+import { docsCheckCommand } from "./docs-check/command.js";
 import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
 import { formatK14Report, runK14Prepare } from "./kit-panel.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
-import { formatTrust, runTrust, trustExitCode, writeTrustFolder } from "./trust.js";
+import { authRefusalFailure, formatTrust, runTrust, writeTrustFolder } from "./trust.js";
+import { assertReadableSpec } from "./spec-format.js";
+import { ALLOW_PRIVATE_SPEC_URL_FLAG, isSpecUrl, SpecSources, specUrlArgs, usesProjectSpec } from "./spec-source.js";
+import { ALLOW_STUB_FLAG, assertNotStub, detectStub, stubWarning } from "./stub.js";
+import { CannotJudgeError, EXIT, formatCannotJudge, judgeAdapt, judgeAudit, judgeCheckScope, judgeOracleCheck, judgeTrust, type Judgment } from "./exit-policy.js";
+import { harnessCouldNotDrive } from "./audit.js";
+import { formatServeBanner } from "./serve-banner.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
@@ -67,10 +86,16 @@ import {
   defaultRegistryPath,
   formatAdapt,
   guessLanguage,
+  mappedTarget,
   readAdaptSurface,
   refuseRemotePackage,
   upsertRegistry,
 } from "./adapt.js";
+import { runAdapt } from "./adapt/command.js";
+import { runRestore } from "./adapt/restore.js";
+
+import { carriedChangelog } from "./github/bump.js";
+import { GITHUB_BOOLEAN_FLAGS, GITHUB_COMMANDS, GITHUB_VALUE_FLAGS, runGithubCommand } from "./github/commands.js";
 
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
@@ -118,11 +143,15 @@ function strictFlagValue(name: string, argv: string[]): string | undefined {
 
 const VALUE_FLAGS = new Set([
   "--out",
+  "--mcp",
+  "--mode",
+  "--previous",
   "--config",
   "--base-url",
   "--ir",
   "--gen",
   "--limit",
+  "--tasks",
   "--only",
   "--port",
   "--scenarios",
@@ -157,6 +186,21 @@ const VALUE_FLAGS = new Set([
   "--validator",
   "--blind-bundle",
   "--source-root",
+  "--max-omitted",
+  "--type",
+  "--url",
+  "--docs",
+  "--stale-days",
+  "--title",
+  "--sdk",
+  "--har",
+  "--postman",
+  "--target",
+  "--env",
+  "--redact",
+  "--max-body",
+  "--report",
+  ...GITHUB_VALUE_FLAGS,
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -165,11 +209,20 @@ const BOOLEAN_FLAGS = new Set([
   "--accept-all", "--all", "--baseline", "--claims-max-ops", "--demo", "--fail-on-predicted",
   "--force", "--help", "--house", "--json", "--matrix", "--no-docker", "--no-generator",
   "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
-  "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
+  "--python-lie", "--review", "--sanitize", "--skip-runtime", ALLOW_STUB_FLAG, ALLOW_PRIVATE_SPEC_URL_FLAG,
   "--live", "--npm", "--pypi",
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--fetch-refs",
+  "--no-sweep",
+  "--require-oracle",
+  "--explain",
+  "--fresh", "--why", "--md", "--strict",
+  "--skip-go-gate",
+  "--no-registry",
+  "--fail-on-auth", "--require-live",
+  ...GITHUB_BOOLEAN_FLAGS,
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -212,9 +265,17 @@ function missingSpec(): never {
   usage();
 }
 
+/** Spec text by path or by a URL that main() prefetched. */
+const sources = new SpecSources();
+
+/** A spec argument: a URL stays a URL, a path resolves from where the user typed it. */
+function specRef(file: string): string {
+  return isSpecUrl(file) ? file : resolveUserPath(file, process.cwd(), invocationCwd());
+}
+
 function specFrom(argv: string[], project?: ProjectConfig): string {
   const file = positionals(argv)[0];
-  if (file) return resolveUserPath(file, process.cwd(), invocationCwd());
+  if (file) return specRef(file);
   if (project?.spec) return project.spec;
   missingSpec();
 }
@@ -240,16 +301,46 @@ function parseApiSource(
   text: string,
   options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string },
 ): ApiIR {
-  return isGraphqlSource(path)
-    ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
-    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature);
+  // Name a Postman, HAR, protobuf, HTML ... input before the parser misreads it.
+  const sniff = assertReadableSpec(path, text, { contentType: sources.contentType(path) });
+  try {
+    return isGraphqlSource(path) || sniff.format === "graphql-sdl"
+      ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
+      : parseOpenApi(path, text, options?.overlay, options?.webhookSignature, fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined);
+  } catch (error) {
+    // A fetched body of no known format: never echo it (it may be an internal page).
+    if (isSpecUrl(path) && sniff.format === "unknown") throw sources.describeUnparsed(path, sniff.label, error);
+    throw error;
+  }
+}
+
+/** Remote `$ref` documents read once by `--fetch-refs`, before any command parses. Unset means parsing stays offline. */
+let fetchedRemote: { docs: Record<string, unknown>; redirects: Record<string, string> } | undefined;
+
+async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const candidates = [...positionals(argv), project?.spec, project?.evolve?.before, project?.evolve?.after]
+    .filter((value): value is string => typeof value === "string" && /\.(json|ya?ml|spec)$/i.test(value))
+    .map((value) => resolve(value))
+    .filter((file) => existsSync(file));
+  fetchedRemote = { docs: {}, redirects: {} };
+  for (const file of new Set(candidates)) {
+    const text = readFileSync(file, "utf8");
+    let doc: unknown;
+    try {
+      doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    } catch {
+      continue;
+    }
+    const result = await fetchRemoteRefs(doc, { refs: project?.overlay?.refs });
+    Object.assign(fetchedRemote.docs, result.docs);
+    Object.assign(fetchedRemote.redirects, result.redirects);
+    for (const failure of result.failures) process.stderr.write(`remote $ref ${failure.url}: ${failure.reason}\n`);
+  }
 }
 
 function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
-  if (!existsSync(path)) {
-    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
-  }
-  return parseApiSource(path, readFileSync(path, "utf8"), options);
+  return parseApiSource(path, sources.read(path), options);
 }
 
 function loadProjectApi(argv: string[]): ApiIR {
@@ -259,6 +350,54 @@ function loadProjectApi(argv: string[]): ApiIR {
     webhookSignature: project?.webhookSignature,
     graphqlName: graphqlProjectName(argv, project),
   });
+}
+
+/** The spec a command would judge, and its text when readable. Never throws. */
+function stubInput(argv: string[], project?: ProjectConfig): { specPath: string; specText?: string; project?: { path: string; spec?: string } } | undefined {
+  const file = positionals(argv)[0];
+  const specPath = file ? specRef(file) : project?.spec;
+  if (!specPath) return undefined;
+  let specText: string | undefined;
+  try {
+    specText = sources.read(specPath);
+  } catch {
+    specText = undefined;
+  }
+  return { specPath, specText, project: project ? { path: project.path, spec: project.spec } : undefined };
+}
+
+/** check, audit, trust: no judgment on the init placeholder unless --allow-stub. */
+function refuseStub(command: string, argv: string[], project?: ProjectConfig): { stub: boolean } {
+  const input = stubInput(argv, project);
+  return input ? assertNotStub(command, input, argv.includes(ALLOW_STUB_FLAG), invocationCwd()) : { stub: false };
+}
+
+function refuseStubSpec(command: string, argv: string[], specPath: string, configPath: string): void {
+  let specText: string | undefined;
+  try {
+    specText = sources.read(specPath);
+  } catch {
+    specText = undefined;
+  }
+  assertNotStub(command, { specPath, specText, project: { path: configPath, spec: specPath } }, argv.includes(ALLOW_STUB_FLAG), invocationCwd());
+}
+
+/** inspect and generate still run on the placeholder, but say so. */
+function warnIfStub(argv: string[]): void {
+  let project: ProjectConfig | undefined;
+  try {
+    project = projectOf(argv);
+  } catch {
+    return;
+  }
+  const input = stubInput(argv, project);
+  if (input && detectStub(input).stub) process.stderr.write(stubWarning(input.specPath, invocationCwd()));
+}
+
+/** Print why a run could not judge, and return its exit code. */
+function reportJudgment(judgment: Judgment): number {
+  if (judgment.cannotJudge) process.stderr.write(formatCannotJudge(judgment.cannotJudge));
+  return judgment.exit;
 }
 
 function userFile(file: string): string {
@@ -275,6 +414,12 @@ function mcpModeOf(argv: string[], project?: ProjectConfig): McpMode {
   return flag ? parseMcpMode(flag) : (project?.mcpMode ?? "code");
 }
 
+/** The project's `mcp:` block, with `api.tokenEnv` as the credential name unless the block sets one. */
+function mcpServerOf(project?: ProjectConfig): McpServerConfig | undefined {
+  if (!project) return undefined;
+  return { ...project.mcp, tokenEnv: project.mcp?.tokenEnv ?? project.tokenEnv };
+}
+
 function generateOutOf(argv: string[], project?: ProjectConfig): string {
   const outFlag = arg("--out", argv);
   return outFlag ? userOut(outFlag) : (project?.generateOut ?? userOut("generated"));
@@ -286,10 +431,10 @@ function writeJson(path: string, value: unknown): void {
 }
 
 async function ingest(argv: string[]): Promise<void> {
-  const file = argv[0];
+  const file = positionals(argv)[0];
   const out = arg("--out", argv) ?? "ir.json";
   if (!file) usage();
-  const ir = loadOpenApi(resolve(file));
+  const ir = loadOpenApi(specRef(file));
   writeJson(resolve(out), ir);
   process.stdout.write(
     `${ir.name}: ${ir.source.operationCount} operations, ${ir.resources.length} resources → ${out}\n`,
@@ -300,10 +445,7 @@ async function generate(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
-  if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
-  }
-  const specText = readFileSync(file, "utf8");
+  const specText = sources.read(file);
   const ir = parseApiSource(file, specText, {
     overlay: project?.overlay,
     webhookSignature: project?.webhookSignature,
@@ -311,7 +453,20 @@ async function generate(argv: string[]): Promise<void> {
   });
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
+  // The kit's changelog is history: keep it, and add an entry when the previous spec is named.
+  const changelogPath = join(out, "CHANGELOG.md");
+  const changelogHistory = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
+  const previousPath = arg("--previous", argv);
+  if (previousPath && !existsSync(resolve(previousPath))) {
+    throw new Error(`${previousPath} not found. --previous takes the earlier OpenAPI or GraphQL file, for the changelog entry and migration guide.`);
+  }
+  const previousText = previousPath ? readFileSync(resolve(previousPath), "utf8") : undefined;
+  const previous = previousPath && previousText !== undefined
+    ? { api: parseApiSource(resolve(previousPath), previousText, { overlay: project?.overlay, webhookSignature: project?.webhookSignature, graphqlName: graphqlProjectName(argv, project) }), specText: previousText }
+    : undefined;
   const files = generateSurfaces(ir, {
+    ...(previous ? { previous } : {}),
+    ...(changelogHistory ? { changelogHistory } : {}),
     publish: project?.publish,
     pythonLie: argv.includes("--python-lie"),
     sanitizeIds: !argv.includes("--no-sanitize"),
@@ -321,10 +476,53 @@ async function generate(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile,
     mcpMode: mcpModeOf(argv, project),
+    tokenEnv: project?.tokenEnv,
+    mcpServer: mcpServerOf(project),
+    lockstepAction: readLockstepActionPin(out),
+    changelog: carriedChangelog(out),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
+  for (const line of fidelityLines(ir)) process.stdout.write(`${line}\n`);
+  for (const notice of files.notices ?? []) process.stderr.write(`${notice}\n`);
   reportKitCompile(out);
+  warnIfStub(argv);
+  if (!argv.includes("--skip-go-gate")) reportGoGate(out);
+}
+
+/** The drift gate: regenerate in memory and compare with the committed kit. */
+async function verify(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const file = specFrom(argv, project);
+  if (!existsSync(file)) {
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
+  }
+  const repeat: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i] ?? "";
+    if (value === "--json") continue;
+    if (value === "--report") { i += 1; continue; }
+    repeat.push(/^[A-Za-z0-9._/@:+=-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
+  }
+  const report = verifyKit({
+    spec: file,
+    out: generateOutOf(argv, project),
+    project,
+    graphqlName: graphqlProjectName(argv, project),
+    mcpMode: mcpModeOf(argv, project),
+    sanitizeIds: !argv.includes("--no-sanitize"),
+    cwd: invocationCwd(),
+    generateCommand: ["lockstep generate", ...repeat].join(" "),
+  });
+  const reportDir = arg("--report", argv);
+  if (reportDir) {
+    const dir = userOut(reportDir);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "verify.json"), `${JSON.stringify(report, null, 2)}\n`);
+    writeFileSync(join(dir, "verify.md"), formatVerifyMarkdown(report));
+  }
+  process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatVerify(report));
+  process.exitCode = verifyExitCode(report);
 }
 
 /**
@@ -341,7 +539,8 @@ export type KitCompile =
 
 /** Classify a written kit's strict-compile result. Pure of side effects so it is testable. */
 export function checkKitCompiles(out: string): KitCompile {
-  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts"]);
+  // The module tree is the same SDK in another layout, and it must compile on its own.
+  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts", ...(existsSync(join(out, "sdk/index.ts")) ? ["sdk/index.ts"] : [])]);
   if (errors === undefined) return { status: "skipped" };
   if (errors.length === 0) return { status: "clean" };
   const byCode = new Map<string, number>();
@@ -387,10 +586,7 @@ async function polish(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
-  if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
-  }
-  const specText = readFileSync(file, "utf8");
+  const specText = sources.read(file);
   const ir = parseApiSource(file, specText, {
     overlay: project?.overlay,
     webhookSignature: project?.webhookSignature,
@@ -421,6 +617,7 @@ async function polish(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile: result.lock,
     mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(formatPolishReview(result, argv.includes("--review") ? lockfile : undefined));
@@ -431,10 +628,7 @@ async function upgrade(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
-  if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
-  }
-  const specText = readFileSync(file, "utf8");
+  const specText = sources.read(file);
   const ir = parseApiSource(file, specText, {
     overlay: project?.overlay,
     webhookSignature: project?.webhookSignature,
@@ -458,6 +652,7 @@ async function upgrade(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile: result.lock,
     mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -498,7 +693,7 @@ async function check(argv: string[]): Promise<void> {
 }
 
 function stats(file: string, overlay?: SpecOverlay): void {
-  const text = readFileSync(resolve(file), "utf8");
+  const text = sources.read(file);
   const ir = file.endsWith(".json") && text.includes("\"resources\"")
     ? JSON.parse(text) as ApiIR
     : isGraphqlSource(file)
@@ -577,6 +772,26 @@ async function corpusStats(manifestPath: string): Promise<void> {
   }
 }
 
+/** Fetch every spec URL the command will read, so the synchronous loaders can. */
+async function prefetchSpecs(command: string, argv: string[]): Promise<void> {
+  const flagValue = (name: string) => arg(name, argv);
+  const urls = specUrlArgs(command, positionals(argv), flagValue);
+  let projectUrl: string | undefined;
+  if (usesProjectSpec(command, positionals(argv), flagValue)) {
+    // No spec argument: the project file may name a URL. A broken project file is the
+    // command's own error to report, not the prefetch's.
+    try {
+      const spec = projectOf(argv)?.spec;
+      if (isSpecUrl(spec)) projectUrl = spec;
+    } catch {
+      /* the command reports it */
+    }
+  }
+  await sources.prefetch(urls);
+  // A lockstep.yaml can arrive in a pull request: its URL may not reach this host's network.
+  if (projectUrl) await sources.prefetch([projectUrl], { origin: "project", publicHostsOnly: !argv.includes(ALLOW_PRIVATE_SPEC_URL_FLAG) });
+}
+
 function printProjectHint(project?: ProjectConfig): void {
   if (project) {
     process.stdout.write(`\nUsing ${project.path}\n`);
@@ -588,6 +803,13 @@ function printProjectHint(project?: ProjectConfig): void {
 }
 
 async function main(): Promise<void> {
+  // `lockstep inspect | head` closes the pipe early. Stop quietly instead of a stack
+  // trace; a verdict that was never fully written is not a pass, so the code is
+  // the one already set, else 2.
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EPIPE") throw error;
+    process.exit(typeof process.exitCode === "number" ? process.exitCode : EXIT.cannotJudge);
+  });
   loadEnv();
   const [command, ...argv] = process.argv.slice(2);
   if (!command) {
@@ -601,11 +823,83 @@ async function main(): Promise<void> {
     process.stdout.write(formatHelp(topic, allHelp));
     return;
   }
-  if (argv.includes("--help") || argv.includes("-h")) {
+  if (wantsHelp(argv)) {
     process.stdout.write(formatHelp(command));
     return;
   }
+  if (command === "import" || command === "recover" || command === "record") {
+    // record runs the customer's test command after "--"; its flags are not ours to check.
+    const split = argv.indexOf("--");
+    const own = split === -1 ? argv : argv.slice(0, split);
+    rejectUnknownFlags(command, own);
+    const { runImport, runRecover, runRecord } = await import("./recover/command.js");
+    const userPath = (file: string) => resolveUserPath(file, process.cwd(), invocationCwd());
+    const outPath = (file: string) => resolveInvocationOut(file, process.cwd(), invocationCwd());
+    const redact = { keys: argsAll("--redact", own) };
+    const rest = positionals(own);
+    const result =
+      command === "import"
+        ? await (rest[1] || rest[0] === "har" || rest[0] === "postman"
+          ? runImport({ format: rest[0] ?? "", file: userPath(rest[1] ?? ""), out: arg("--out", own) ? outPath(arg("--out", own)!) : undefined, title: arg("--title", own), baseUrl: arg("--base-url", own), force: own.includes("--force"), redact })
+          : Promise.resolve(usage(command)))
+        : command === "recover"
+          ? await runRecover({
+            sdks: argsAll("--sdk", own),
+            har: argsAll("--har", own).map(userPath),
+            postman: argsAll("--postman", own).map(userPath),
+            docs: argsAll("--docs", own).map((docs) => (/^https?:\/\//.test(docs) ? docs : userPath(docs))),
+            out: outPath(arg("--out", own) ?? "lockstep-recover"),
+            title: arg("--title", own),
+            baseUrl: arg("--base-url", own),
+            json: own.includes("--json"),
+            force: own.includes("--force"),
+            redact,
+          })
+          : await runRecord({
+            target: arg("--target", own) ?? rest[0] ?? usage(command),
+            out: outPath(arg("--out", own) ?? "traffic.har"),
+            port: positiveNumberFlag("--port", arg("--port", own), true),
+            env: arg("--env", own),
+            maxBody: positiveNumberFlag("--max-body", arg("--max-body", own), true),
+            command: split === -1 ? [] : argv.slice(split + 1),
+            redact,
+          });
+    process.stderr.write(result.stderr);
+    process.stdout.write(result.stdout);
+    process.exitCode = result.exitCode;
+    return;
+  }
+  // docs-check owns its flags (repeatable --sdk, --host) and its exit policy.
+  if (command === "docs-check") return docsCheckCommand(argv);
   rejectUnknownFlags(command, argv);
+  await prefetchSpecs(command, argv);
+  if (argv.includes("--fetch-refs")) await fetchRemoteDocsFor(argv);
+  if (command === "routes" || command === "fleet") {
+    const { runRoutes, runFleet } = await import("./routes/command.js");
+    const sources = positionals(argv);
+    if (sources.length === 0) usage(command);
+    const result =
+      command === "routes"
+        ? await runRoutes({ source: sources[0]!, json: argv.includes("--json"), out: arg("--out", argv), language: arg("--language", argv) })
+        : await runFleet({
+            sources,
+            json: argv.includes("--json"),
+            out: arg("--out", argv),
+            docs: arg("--docs", argv),
+            spec: arg("--spec", argv),
+            title: arg("--title", argv),
+            staleDays: arg("--stale-days", argv),
+            registry: !argv.includes("--no-registry"),
+          });
+    process.stderr.write(result.stderr);
+    process.stdout.write(result.stdout);
+    process.exitCode = result.exitCode;
+    return;
+  }
+  if ((GITHUB_COMMANDS as readonly string[]).includes(command)) {
+    process.exitCode = await runGithubCommand(command, argv, { project: projectOf(argv), cwd: invocationCwd() });
+    return;
+  }
   if (command === "regenerate") {
     const project = projectOf(argv);
     const files = positionals(argv);
@@ -618,13 +912,28 @@ async function main(): Promise<void> {
     const overlay = project?.overlay;
     const parseOptions = { overlay, graphqlName: files.length ? undefined : project?.name };
     process.stdout.write(formatRegen(diffGenerated(
-      loadOpenApi(resolve(beforePath), parseOptions),
-      loadOpenApi(resolve(afterPath), parseOptions),
+      loadOpenApi(specRef(beforePath), parseOptions),
+      loadOpenApi(specRef(afterPath), parseOptions),
     )));
     return;
   }
   if (command === "inspect") {
     process.stdout.write(formatInspect(loadProjectApi(argv)));
+    warnIfStub(argv);
+    return;
+  }
+  if (command === "names") {
+    const project = projectOf(argv);
+    const ir = loadProjectApi(argv);
+    // With --out (or generate.out), the report reads the kit's lockfile and so
+    // shows the names that kit keeps, pins included.
+    const out = arg("--out", argv) ?? (argv.includes("--fresh") ? undefined : project?.generateOut);
+    const lockPath = out ? join(userOut(out), LOCKFILE_NAME) : undefined;
+    const lockfile = lockPath && existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
+    const report = buildNamesReport(ir, { naming: project?.naming, lockfile });
+    const format = argv.includes("--json") ? "json" : argv.includes("--md") ? "markdown" : "text";
+    process.stdout.write(formatNamesReport(report, { format, why: argv.includes("--why") }));
+    if (argv.includes("--strict") && report.summary.fallbacks.length) process.exit(1);
     return;
   }
   if (command === "analyze") {
@@ -649,8 +958,8 @@ async function main(): Promise<void> {
       usage();
     }
     const parseOptions = { overlay: project?.overlay, graphqlName: files.length ? undefined : project?.name };
-    const before = loadOpenApi(resolve(beforePath), parseOptions);
-    const after = loadOpenApi(resolve(afterPath), parseOptions);
+    const before = loadOpenApi(specRef(beforePath), parseOptions);
+    const after = loadOpenApi(specRef(afterPath), parseOptions);
     const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
@@ -695,12 +1004,19 @@ async function main(): Promise<void> {
     if (!report.ok) process.exitCode = 1;
     return;
   }
+  if (command === "verify") return verify(argv);
   if (command === "polish") return polish(argv);
   if (command === "upgrade") return upgrade(argv);
   if (command === "check") {
     if (arg("--ir", argv)) return check(argv);
     const project = projectOf(argv);
+    const stub = refuseStub("check", argv, project);
     const ir = loadProjectApi(argv);
+    const scope = judgeCheckScope(ir);
+    if (scope) {
+      process.exitCode = reportJudgment(scope);
+      return;
+    }
     const limitRaw = arg("--limit", argv);
     const limit = positiveNumberFlag("--limit", limitRaw, true) ?? 20;
     const against = arg("--against", argv);
@@ -712,7 +1028,13 @@ async function main(): Promise<void> {
     const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
     const files = refused
       ? undefined
-      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
+      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), mcpServer: mcpServerOf(project), pythonFloor: project?.pythonFloor }).files;
+    const conflict = localFlagConflict(argv);
+    if (conflict) {
+      process.stderr.write(`${conflict}\n`);
+      process.exitCode = 2;
+      return;
+    }
     if (against || emulate) {
       const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string, evidence?: import("./emulator-driver.js").EmulatorFixtureEvidence) => runOracleCheck(ir, url, {
@@ -726,14 +1048,38 @@ async function main(): Promise<void> {
       // A refused IR never contacts the oracle, so do not stand an emulator up for it.
       const report = emulate && !refused ? await withEmulator(emulate, run) : await run(against ?? `emulator:${emulate}`);
       process.stdout.write(formatOracleCheck(report));
-      process.exitCode = report.ok ? 0 : 1;
+      if (stub.stub) process.stdout.write("Checked the init placeholder (--allow-stub). This result says nothing about your API.\n");
+      process.exitCode = reportJudgment(judgeOracleCheck(report, refused));
       return;
     }
-    const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
+    try {
+      parseOmissionThreshold(arg("--max-omitted", argv));
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 2;
+      return;
+    }
+    // The oracle reads the document itself, never the IR: see src/raw-oracle.ts.
+    const rawSpecPath = specFrom(argv, project);
+    const report = await runLocalCheck(ir, {
+      limit,
+      files: files ?? generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files,
+      waiveOmissions,
+      rawSpec: loadRawSpec(
+        rawSpecPath,
+        project?.overlay,
+        fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined,
+        isSpecUrl(rawSpecPath) && sources.has(rawSpecPath) ? sources.read(rawSpecPath) : undefined,
+      ),
+      maxOmitted: arg("--max-omitted", argv),
+      sweep: !argv.includes("--no-sweep"),
+      requireOracle: argv.includes("--require-oracle"),
+    });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify(checkJson(ir, report), null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
+      if (stub.stub) process.stdout.write("Checked the init placeholder (--allow-stub). This result says nothing about your API.\n");
     }
     process.exitCode = report.ok ? 0 : 1;
     return;
@@ -952,6 +1298,26 @@ async function main(): Promise<void> {
     process.stdout.write(`${out}\n`);
     return;
   }
+  if (command === "mcp-eval") {
+    const ir = loadProjectApi(argv);
+    const project = projectOf(argv);
+    const wanted = arg("--mode", argv) ?? "both";
+    if (wanted !== "tools" && wanted !== "search" && wanted !== "both") {
+      process.stderr.write(`--mode must be tools, search or both, got ${wanted}\n`);
+      process.exit(2);
+    }
+    const limitRaw = arg("--limit", argv);
+    const tasksFile = arg("--tasks", argv);
+    const tasks = tasksFile ? parseEvalTasks(JSON.parse(readFileSync(userFile(tasksFile), "utf8")), mcpEvalOperationIds(ir, mcpServerOf(project))) : undefined;
+    const reports = [];
+    for (const mode of wanted === "both" ? (["tools", "search"] as const) : ([wanted] as const)) {
+      reports.push(await runMcpEval(ir, { mode, config: mcpServerOf(project), limit: limitRaw ? Number(limitRaw) : undefined, ...(tasks ? { tasks } : {}) }));
+    }
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(reports, null, 2)}\n` : formatMcpEval(reports));
+    // Set the status and return: process.exit() can drop the tail of a piped report.
+    process.exitCode = reports.every((report) => report.passed === report.tasks.length) ? 0 : 1;
+    return;
+  }
   if (command === "mcp-bakeoff") {
     const harbor = await runMcpBakeoff({ out: arg("--out", argv) });
     const polar = await runPolarSliceBakeoff();
@@ -1044,31 +1410,65 @@ async function main(): Promise<void> {
     const ir = loadProjectApi(argv);
     const portRaw = arg("--port", argv);
     const server = await startReferenceServer(ir, portRaw ? Number(portRaw) : 0);
-    process.stdout.write(`${ir.name} reference server ${server.url}\n`);
-    process.stdout.write(`token env LOCKSTEP_TOKEN=${server.token}\n`);
-    process.stdout.write("Ctrl-C to stop.\n");
+    process.stdout.write(formatServeBanner(ir, server.url, server.token));
     await new Promise(() => {
       /* run until SIGINT */
     });
     return;
   }
+  if (command === "adapt" && argv.includes("--restore")) {
+    const project = projectOf(argv);
+    const result = runRestore({ configPath: project?.path ?? resolve(invocationCwd(), "lockstep.yaml") });
+    process.stdout.write(result.stdout);
+    process.stderr.write(result.stderr);
+    process.exit(result.exitCode);
+  }
   if (command === "adapt") {
     const pkg = positionals(argv)[0];
-    if (!pkg) usage();
-    refuseRemotePackage(pkg);
+    if (!pkg && !arg("--from-dir", argv)) usage();
+    if (pkg) refuseRemotePackage(pkg);
     const project = projectOf(argv);
-    const specPath = arg("--spec", argv) ? userFile(arg("--spec", argv)!) : project?.spec;
+    const specPath = arg("--spec", argv) ? specRef(arg("--spec", argv)!) : project?.spec;
     if (!specPath) missingSpec();
-    const language = guessLanguage(pkg, arg("--language", argv));
     const ir = loadOpenApi(specPath, {
       overlay: project?.overlay,
       graphqlName: arg("--spec", argv) ? undefined : project?.name,
     });
+    // v2 maps by the routes the SDK sends. --exports has no source to read, so it keeps the
+    // v1 name matcher, whose rows say so.
+    if (!arg("--exports", argv)) {
+      if (arg("--import", argv)) {
+        process.stderr.write("--import is a v1 flag that only works with --exports. adapt imports the package's own entry; pass --ctor <Class> to choose the client class.\n");
+        process.exit(2);
+      }
+      const fromDir = arg("--from-dir", argv);
+      const outFlag = arg("--out", argv);
+      const registryFlag = arg("--registry", argv);
+      const result = await runAdapt({
+        ir,
+        positionals: positionals(argv),
+        language: arg("--language", argv),
+        ...(fromDir ? { fromDir: userFile(fromDir) } : {}),
+        projectRoot: project ? dirname(project.path) : invocationCwd(),
+        ...(project ? { configPath: project.path } : {}),
+        ...(outFlag ? { out: userOut(outFlag) } : {}),
+        ...(registryFlag ? { registry: userOut(registryFlag) } : {}),
+        ...(arg("--sandbox", argv) ? { sandbox: userOut(arg("--sandbox", argv)!) } : {}),
+        ...(arg("--class", argv) ? { className: arg("--class", argv)! } : {}),
+        ...(arg("--ctor", argv) ? { exportName: arg("--ctor", argv)! } : {}),
+        ...(arg("--pkg-version", argv) ? { versionFlag: arg("--pkg-version", argv)! } : {}),
+        json: argv.includes("--json"),
+      });
+      process.stdout.write(result.stdout);
+      process.stderr.write(result.stderr);
+      process.exit(result.exitCode);
+    }
+    const language = guessLanguage(pkg!, arg("--language", argv));
     const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
     const surface = readAdaptSurface({
-      pkg,
+      pkg: pkg!,
       language,
       exportsFile: exportsPath ? userFile(exportsPath) : undefined,
       installDir: fromDir ? userFile(fromDir) : undefined,
@@ -1077,7 +1477,7 @@ async function main(): Promise<void> {
     });
     const result = adaptDraft({
       ir,
-      pkg,
+      pkg: pkg!,
       language,
       className,
       surface,
@@ -1088,14 +1488,23 @@ async function main(): Promise<void> {
     const out = userOut(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, result.source);
+    const judgment = judgeAdapt({
+      pkg: pkg!,
+      language,
+      languageExplicit: Boolean(arg("--language", argv)),
+      mapped: result.mappings.filter((row) => mappedTarget(row)).length,
+      total: result.mappings.length,
+    });
+    // Zero mapped is no evidence. Recording it would make trust and audit report a 0% client.
     const registryFlag = arg("--registry", argv);
-    upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
-    process.stdout.write(formatAdapt(pkg, result.mappings, out));
+    if (judgment.exit !== EXIT.cannotJudge) upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
+    process.stdout.write(formatAdapt(pkg!, result.mappings, out));
     if (!result.version) {
       process.stderr.write(
-        `${pkg}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
+        `${pkg!}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
       );
     }
+    process.exitCode = reportJudgment(judgment);
     return;
   }
   if (command === "init") {
@@ -1123,17 +1532,43 @@ async function main(): Promise<void> {
       usage();
     }
     const config = loadAuditConfig(resolve(configPath));
+    if (isSpecUrl(config.spec)) {
+      throw new CannotJudgeError({
+        command: "audit",
+        reason: "audit reads api.spec from a file, and api.spec is a URL",
+        next: ["download the spec next to lockstep.yaml and set api.spec to that path, then: lockstep audit"],
+      });
+    }
+    refuseStubSpec("audit", argv, config.spec, resolve(configPath));
+    const auditToken = process.env[config.tokenEnv ?? "LOCKSTEP_TOKEN"] || arg("--token", argv);
     const result = await runAudit(config, {
       baseUrl: arg("--base-url", argv),
-      token: process.env[config.tokenEnv ?? "LOCKSTEP_TOKEN"] || arg("--token", argv),
+      token: auditToken,
       headers: parseHeaders(argv),
       out: resolve(arg("--out", argv) ?? "lockstep-audit"),
     });
     process.stdout.write(formatAuditHeadline(result));
     for (const finding of result.findings) {
-      process.stdout.write(`  ${finding.severity} ${finding.id} ${finding.cause}\n`);
+      const confidence = finding.confidence === "high" ? "" : ` (confidence ${finding.confidence})`;
+      process.stdout.write(`  ${finding.severity} ${finding.id} ${finding.cause}${confidence}\n`);
     }
-    process.exit(result.findings.length ? 1 : 0);
+    const waived = normalizationSummary(result);
+    if (waived) process.stdout.write(`${waived}\n`);
+    if (argv.includes("--explain")) process.stdout.write(`\n${renderExplain(result)}`);
+    // --require-live (#86) asks for an audit that compared nothing to fail outright, exit 1
+    // with its reason, where the #89 exit table would say cannot judge (exit 2).
+    const nothing = argv.includes("--require-live") ? auditCheckedNothing(result, config) : undefined;
+    if (nothing) {
+      process.stderr.write(`${nothing}\n`);
+      process.exit(EXIT.finding);
+    }
+    process.exit(reportJudgment(judgeAudit({
+      result,
+      clients: (config.clients?.length ?? 0) + (result.generated ? 2 : 0),
+      harnessCouldNotDrive: harnessCouldNotDrive(result),
+      scenariosPath: config.scenarios,
+      tokenSet: Boolean(auditToken),
+    })));
   }
   if (command === "demo-evolve") {
     const fixtures = packageRoot();
@@ -1206,6 +1641,7 @@ async function main(): Promise<void> {
   }
   if (command === "trust") {
     const project = projectOf(argv);
+    refuseStub("trust", argv, project);
     const ir = loadOpenApi(specFrom(argv, project), {
       overlay: project?.overlay,
       webhookSignature: project?.webhookSignature,
@@ -1222,11 +1658,19 @@ async function main(): Promise<void> {
       limit,
       registry: arg("--registry", argv),
       waiveOmissions: project?.overlay?.waiveOmissions,
+      projectRoot: project ? dirname(project.path) : invocationCwd(),
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));
     process.stdout.write(`Wrote ${out}\n`);
-    process.exit(trustExitCode(report));
+    // --fail-on-auth (#86): a GET the API refused with 401 or 403 fails the run, exit 1,
+    // where the #89 exit table would call an all-refused run cannot judge (exit 2).
+    const refused = argv.includes("--fail-on-auth") ? authRefusalFailure(report) : undefined;
+    if (refused) {
+      process.stderr.write(`${refused}\n`);
+      process.exit(EXIT.finding);
+    }
+    process.exit(reportJudgment(judgeTrust(report, { baseUrl, tokenSet: Boolean(token) })));
   }
   if (command === "run") {
     if (!argv[0]) usage();
@@ -1242,19 +1686,11 @@ function looksLikeSpec(value: string): boolean {
 }
 
 async function runSpec(target: string): Promise<void> {
-  let text: string;
-  let source = target;
   if (target.startsWith("file:")) throw new Error("refusing file URLs");
-  if (/^https?:\/\//.test(target)) {
-    const response = await fetch(target, { headers: { "user-agent": "lockstep/0.1" } });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    text = await response.text();
-    source = target;
-  } else {
-    text = readFileSync(resolve(target), "utf8");
-    source = resolve(target);
-  }
-  const ir = parseOpenApi(source, text);
+  const source = isSpecUrl(target) ? target : resolve(target);
+  if (isSpecUrl(target)) await sources.prefetch([target]);
+  const text = sources.read(source);
+  const ir = parseApiSource(source, text);
   const files = generateSurfaces(ir, { sanitizeIds: true, specText: text });
   const out = resolve("lockstep-out");
   writeGenerated(out, files.files);
@@ -1274,7 +1710,8 @@ async function runSpec(target: string): Promise<void> {
   process.stdout.write(`\nwrote ${Object.keys(files.files).length} files to ${out}\n`);
 }
 
+// Exit 2 is "cannot judge": a thrown error is never a finding. See docs/cli.md.
 main().catch((error) => {
   process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
-  process.exit(1);
+  process.exit(error instanceof CannotJudgeError ? error.exitCode : EXIT.cannotJudge);
 });

@@ -1,0 +1,57 @@
+{
+  "action": "created",
+  "installation": {
+    "id": 5151,
+    "account": {
+      "login": "newco",
+      "id": 1000,
+      "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+      "gravatar_id": "",
+      "html_url": "https://github.com/newco",
+      "type": "Organization",
+      "site_admin": false
+    },
+    "repository_selection": "selected",
+    "html_url": "https://github.com/organizations/newco/settings/installations/5151",
+    "app_id": 123456,
+    "target_id": 21031067,
+    "target_type": "User",
+    "permissions": {
+      "actions": "write",
+      "checks": "write",
+      "contents": "read",
+      "metadata": "read",
+      "pull_requests": "read"
+    },
+    "events": [
+      "pull_request",
+      "push",
+      "release",
+      "workflow_run"
+    ],
+    "created_at": 1557933591,
+    "updated_at": 1557933591,
+    "single_file_name": null,
+    "suspended_at": null,
+    "suspended_by": null
+  },
+  "repositories": [
+    {
+      "id": 8001,
+      "node_id": "MDEwOlJlcG9zaXRvcnk4MDAx",
+      "name": "api",
+      "full_name": "newco/api",
+      "private": true
+    }
+  ],
+  "requester": null,
+  "sender": {
+    "login": "acme-dev",
+    "id": 2000,
+    "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+    "gravatar_id": "",
+    "html_url": "https://github.com/acme-dev",
+    "type": "User",
+    "site_admin": false
+  }
+}

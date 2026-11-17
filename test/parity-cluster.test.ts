@@ -63,25 +63,29 @@ describe("P3 cluster A surface", () => {
   const py = files["sdk.py"] ?? "";
   const mcp = files["mcp.ts"] ?? "";
 
-  it("names parameter objects, drops operationId from docs, and omits dummy examples", () => {
+  it("names parameter objects, drops operationId from docs, and documents real example calls", () => {
     expect(ts).not.toMatch(/^\s+\* operationId:/m);
     expect(py).not.toMatch(/operationId:/);
     expect(mcp).toContain("operationId");
-    expect(ts).toMatch(/list: \(query\?: KeysListParams/);
-    expect(ts).toMatch(/paginate: \(query\?: KeysListParams/);
-    expect(ts).toMatch(/listAll: \(query\?: KeysListParams/);
-    expect(ts).toMatch(/create: \(body: KeysCreateBody/);
+    expect(ts).toMatch(/^  list\(query\?: KeysListParams/m);
+    expect(ts).toMatch(/^  async \*paginate\(query\??: KeysListParams/m);
+    expect(ts).toMatch(/^  async listAll\(query\??: KeysListParams/m);
+    expect(ts).toMatch(/^  create\(body: KeysCreateBody/m);
     expect(ts).toMatch(/export (type|interface) KeysListParams/);
     expect(ts).toMatch(/export (type|interface) KeysCreateBody/);
     expect(ts).toContain("org?: string | Array<string>");
     expect(ts).not.toMatch(/org\?: string \| Array<string> \| unknown/);
-    expect(ts).not.toMatch(/name_1|key_1|keys_1/);
+    // The only `key_1` is the reference store's first seeded key, used as the
+    // documented path value; no identifier or body value carries a _1 suffix.
+    expect(ts.replaceAll('client.keys.get("key_1")', "")).not.toMatch(/name_1|key_1|keys_1/);
     expect(ts).toMatch(/@example\n\s+\* await client\.keys\.list\(\)/);
-    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.create\(\{ \.\.\. \}\)/);
-    const getAt = ts.indexOf("\n    get: (");
+    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.create\(\{ name: "Example key" \}\)/);
+    expect(ts).not.toContain("{ ... }");
+    // #85 emits resource members as class methods, two spaces in.
+    const getAt = ts.search(/^  get\(/m);
     const getDoc = ts.slice(ts.lastIndexOf("/**", getAt), getAt);
     expect(getDoc).toContain("Get a key");
-    expect(getDoc).not.toContain("@example");
+    expect(getDoc).toMatch(/@example\n\s+\* await client\.keys\.get\("key_1"\)/);
     const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
     expect(again).toBe(ts);
   });
@@ -129,7 +133,8 @@ describe("P5 leftover names", () => {
   it("names a query-stuck path as a domain verb", () => {
     const ir = parseOpenApi("ack", ACK);
     const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
-    expect(ts).toMatch(/\back:\s*\(/);
+    // The route ends in the verb; the work it acts on joins it: environments.ackWork.
+    expect(ts).toMatch(/^  ackWork\(/m);
     expect(ts).not.toContain("ackBetaTrue");
     const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
     expect(again).toBe(ts);

@@ -1,0 +1,70 @@
+/** Which suite each test file belongs to.
+ *
+ * `pnpm test` runs the default suite: every test file not named here. It must
+ * stay green on the documented runtime (Node 22, any npm, no Python `build`)
+ * in a fresh `git archive` export, and finish in a few minutes.
+ *
+ * `pnpm test:slow` runs SLOW_SUITE. These files each took 5 seconds or more in
+ * the 2026-11-17 Node 22 run (seconds in the comment). They start reference
+ * servers, generate and strict-compile whole kits, or spawn Python, and they
+ * run on any Node 22 machine.
+ *
+ * `pnpm test:release` runs RELEASE_SUITE. These files prove byte-reproducible
+ * release archives, so they need the pinned release toolchain (see
+ * `src/artifact-toolchain.ts`). The suite refuses to start on any other
+ * toolchain and says what is missing, instead of reporting 20 red tests.
+ *
+ * `pnpm test:all` runs all three. CI runs that on the pinned toolchain.
+ *
+ * A file belongs to exactly one suite. `test/suites.test.ts` fails when an
+ * entry names a file that does not exist or appears twice. */
+
+export const RELEASE_SUITE: readonly string[] = [
+  "test/artifact-proof.test.ts", // materializes npm, wheel, sdist archives
+  "test/pkg-metadata.test.ts", // npm pack --json shape of the pinned npm
+  "test/publish.test.ts", // runPublish over the full artifact proof
+  "test/release-artifacts.test.ts", // real npm, wheel, sdist members
+  "test/sdk-quality-corpus.test.ts", // golden proof evidence names the toolchain
+  "test/sdk-quality-gate.test.ts", // executes the artifact proof per kit
+];
+
+export const SLOW_SUITE: readonly string[] = [
+  "test/adapt.test.ts", // 7.5
+  "test/body-pagination-default-server.test.ts", // 9.4
+  "test/check-robustness.test.ts", // 7.8
+  "test/check.test.ts", // 139.3
+  "test/cold-start-probe.test.ts", // 8.6
+  "test/compare-tasks.test.ts", // 6.4
+  "test/corpus-aggregate.test.ts", // 23.5
+  "test/corpus-compile.test.ts", // 6.1
+  "test/corpus-launcher.test.ts", // 33.7
+  "test/customer-findings.test.ts", // 6.8
+  "test/dispatch-path.test.ts", // 7.0
+  "test/docs-run.test.ts", // 18.7
+  "test/envelope.test.ts", // 8.0
+  "test/graphql-kit.test.ts", // 13.0
+  "test/harbor-demo.test.ts", // 17.0
+  "test/harbor.test.ts", // 18.3
+  "test/idempotency.test.ts", // 21.0
+  "test/install.test.ts", // 55.9
+  "test/kit-benchmark.test.ts", // 16.2
+  "test/kit-deliverable.test.ts", // 12.3
+  "test/mcp-classic.test.ts", // 7.5
+  "test/mcp-sandbox.test.ts", // 5.2
+  "test/multipart-write.test.ts", // 13.9
+  "test/oracle-check.test.ts", // 14.6
+  "test/pager-coverage.test.ts", // 11.5
+  "test/paginate.test.ts", // 15.8
+  "test/parse-generate.test.ts", // 5.8
+  "test/post-only.test.ts", // 5.2
+  "test/python-transport.test.ts", // 8.5
+  "test/redact.test.ts", // 15.8
+  "test/runtime-correctness.test.ts", // 5.4
+  "test/sdk-py-behavior.test.ts", // 7.1
+  "test/sdk-quality-surface.test.ts", // 12.3
+  "test/semantic-conformance.test.ts", // 6.1
+  "test/sse-stream.test.ts", // 9.3
+  "test/transport-behavior.test.ts", // 7.4
+  "test/ts-typecheck.test.ts", // 42.2
+  "test/typeless-enum.test.ts", // 5.1
+];

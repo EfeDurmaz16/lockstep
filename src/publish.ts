@@ -1,10 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { formatArtifactProof, runArtifactProof, type ArtifactCommandRunner, type ArtifactProofReport } from "./artifact-proof.js";
+import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION } from "./artifact-toolchain.js";
+import { probePublishPrerequisites, toolchainMode, type ToolchainMode, type ToolchainProbe } from "./toolchain.js";
 import { declaredPythonPackages } from "./package-artifacts.js";
 import { requireLivePublishIdentity, type PublishConfig } from "./project.js";
+import { parseArtifactManifest } from "./release-artifacts.js";
 import { strictTypeErrors } from "./typecheck.js";
 
 export interface PublishOptions {
@@ -16,6 +20,11 @@ export interface PublishOptions {
   initialRelease?: boolean;
   /** Test seam for the artifact proof's subprocesses. */
   proofRunner?: ArtifactCommandRunner;
+  /** Test seam for the prerequisite and toolchain probes. Defaults to the
+   * proof runner when one is given, else the real machine. */
+  toolchainProbe?: ToolchainProbe;
+  /** Defaults to process.version. */
+  nodeVersion?: string;
 }
 
 export interface PublishTarget {
@@ -34,6 +43,8 @@ export interface PublishReport {
   targets: PublishTarget[];
   lines: string[];
   proof?: ArtifactProofReport;
+  /** pinned when the archives are byte-reproducible; absent when refused before the proof. */
+  toolchain?: ToolchainMode;
 }
 
 export function provedPublishCommand(
@@ -93,9 +104,7 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
     if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
   }
   if (problems.length) return problems;
-  if (readFileSync(join(dir, "sdk.py"), "utf8") !== readFileSync(join(dir, packageRoot, "__init__.py"), "utf8")) {
-    problems.push(`sdk.py and ${packageRoot}/__init__.py differ: regenerate before publishing`);
-  }
+  problems.push(...pythonPackageDrift(dir, packageRoot), ...pythonPackageByteDrift(dir, packageRoot));
   if (existsSync(join(dir, "COMPILE.md"))) {
     problems.push("COMPILE.md is present: the last generate did not strict-compile");
   }
@@ -133,6 +142,88 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
   return problems;
 }
 
+/** Package files under `root`, relative and `/`-separated, sorted. */
+function packageSourceFiles(root: string, prefix = ""): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(join(root, prefix), { withFileTypes: true }).flatMap((entry) => {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return entry.name === "__pycache__" ? [] : packageSourceFiles(root, rel);
+    return entry.name.endsWith(".py") || entry.name === "py.typed" ? [rel] : [];
+  }).sort();
+}
+
+/**
+ * Every file under `root` a wheel build would pack, relative and `/`-separated, sorted.
+ * Bytecode caches and Finder metadata are not source. Anything else counts: hatch packs
+ * the whole package directory, and a stray \`_client.pyi\` or an extension module named
+ * \`_constants.cpython-313-darwin.so\` changes what buyers import without touching a .py file.
+ */
+function packageTreeFiles(root: string, prefix = ""): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(join(root, prefix), { withFileTypes: true }).flatMap((entry) => {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return entry.name === "__pycache__" ? [] : packageTreeFiles(root, rel);
+    return entry.name === ".DS_Store" ? [] : [rel];
+  }).sort();
+}
+
+/**
+ * `sdk.py` is the single-file build of the package for tools that load one
+ * module. A kit whose two shapes disagree was edited by hand or half
+ * regenerated: every class the package defines must exist in `sdk.py`.
+ */
+export function pythonPackageDrift(dir: string, packageRoot: string): string[] {
+  const root = join(dir, packageRoot);
+  const single = readFileSync(join(dir, "sdk.py"), "utf8");
+  const files = packageSourceFiles(root).filter((file) => file.endsWith(".py"));
+  // A kit from before the package split ships the single file as __init__.py.
+  if (!files.includes("_client.py")) {
+    return readFileSync(join(root, "__init__.py"), "utf8") === single
+      ? []
+      : [`sdk.py and ${packageRoot}/__init__.py differ: regenerate before publishing`];
+  }
+  const missing = files.flatMap((file) => [...readFileSync(join(root, file), "utf8").matchAll(/^class ([A-Za-z_][A-Za-z0-9_]*)\b/gm)]
+    .map((match) => match[1] ?? "")
+    .filter((name) => !new RegExp(`^class ${name}\\b`, "m").test(single))
+    .map((name) => `${file}:${name}`));
+  return missing.length
+    ? [`sdk.py and ${packageRoot} differ (${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ", ..." : ""}): regenerate before publishing`]
+    : [];
+}
+
+/**
+ * The package `lockstep check` verified is the bytes `generate` wrote, and
+ * artifact-manifest.json records them. Any edit to a package module after
+ * generation, even a comment, is drift the wheel must not carry. A kit from
+ * before the package split is covered by the single-file comparison instead.
+ */
+export function pythonPackageByteDrift(dir: string, packageRoot: string): string[] {
+  const root = join(dir, packageRoot);
+  if (!existsSync(join(root, "_client.py"))) return [];
+  // Fail closed: without the record of what generate wrote, no package byte can be vouched for.
+  const manifestPath = join(dir, "artifact-manifest.json");
+  if (!existsSync(manifestPath)) return ["artifact-manifest.json is missing, so the package bytes cannot be verified: run lockstep generate first"];
+  let recorded: Map<string, string>;
+  try {
+    recorded = new Map(parseArtifactManifest(JSON.parse(readFileSync(manifestPath, "utf8"))).files.map((entry) => [entry.path, entry.sha256]));
+  } catch (error) {
+    return [`artifact-manifest.json is unreadable (${error instanceof Error ? error.message : String(error)}): run lockstep generate first`];
+  }
+  const onDisk = packageTreeFiles(root).map((file) => `${packageRoot}/${file}`);
+  const expected = [...recorded.keys()].filter((path) => path.startsWith(`${packageRoot}/`));
+  const problems = expected.filter((path) => !onDisk.includes(path)).map((path) => `${path} is missing; run lockstep generate first`);
+  for (const path of onDisk) {
+    const want = recorded.get(path);
+    if (want === undefined) {
+      problems.push(`${path} was not written by generate and would ship in the wheel: remove it before publishing`);
+      continue;
+    }
+    const actual = createHash("sha256").update(readFileSync(join(dir, path))).digest("hex");
+    if (want !== actual) problems.push(`${path} differs from the generated bytes in artifact-manifest.json: regenerate before publishing`);
+  }
+  return problems;
+}
+
 /** Inspect the artifact that twine will receive, not only the source tree that
  * produced it. The client bytes and PEP 561 marker must survive the build. */
 export function verifyPythonWheel(
@@ -150,17 +241,17 @@ export function verifyPythonWheel(
     "import hashlib, json, sys, zipfile",
     "with zipfile.ZipFile(sys.argv[1]) as wheel:",
     "    names = wheel.namelist()",
-    "    sdk = wheel.read(sys.argv[2]) if sys.argv[2] in names else b''",
-    "print(json.dumps({'names': names, 'sdk_sha256': hashlib.sha256(sdk).hexdigest()}))",
+    "    digests = {name: hashlib.sha256(wheel.read(name)).hexdigest() for name in names if name.startswith(sys.argv[2] + '/')}",
+    "print(json.dumps({'names': names, 'digests': digests}))",
   ].join("\n");
-  const result = spawnSync(runtime.command, [...runtime.args, "-c", script, wheelPath, `${importName}/__init__.py`], { encoding: "utf8" });
+  const result = spawnSync(runtime.command, [...runtime.args, "-c", script, wheelPath, importName], { encoding: "utf8" });
   if (result.status !== 0) {
     const output = `${result.stderr ?? ""}${result.stdout ?? ""}`.trim();
     return [
       `could not inspect ${wheelPath}: ${output || result.error?.message || `${runtime.command} exited ${result.status}`}`,
     ];
   }
-  let data: { names?: unknown; sdk_sha256?: unknown };
+  let data: { names?: unknown; digests?: unknown };
   try {
     data = JSON.parse(result.stdout) as typeof data;
   } catch {
@@ -175,9 +266,19 @@ export function verifyPythonWheel(
   if (existsSync(join(dir, "webhooks.py")) && !names.includes(`${importName}/webhooks.py`)) {
     problems.push(`${wheelPath} is missing ${importName}/webhooks.py`);
   }
-  const sourceHash = createHash("sha256").update(readFileSync(join(dir, "sdk.py"))).digest("hex");
-  if (data.sdk_sha256 !== sourceHash) {
-    problems.push(`${wheelPath} does not contain the verified sdk.py bytes`);
+  // Every source module of the package must reach the wheel byte for byte, and nothing else may.
+  const digests = data.digests && typeof data.digests === "object" ? data.digests as Record<string, unknown> : {};
+  const verified = new Set(packageSourceFiles(join(dir, packageRoot)).map((file) => `${importName}/${file}`));
+  for (const member of verified) {
+    const sourceHash = createHash("sha256").update(readFileSync(join(dir, packageRoot, member.slice(importName.length + 1)))).digest("hex");
+    if (digests[member] !== sourceHash) {
+      problems.push(`${wheelPath} does not contain the verified ${member} bytes`);
+    }
+  }
+  for (const member of names) {
+    if (member.startsWith(`${importName}/`) && !member.endsWith("/") && !verified.has(member)) {
+      problems.push(`${wheelPath} contains ${member}, which is not a verified package source file`);
+    }
   }
   return problems;
 }
@@ -211,6 +312,23 @@ export function runPublish(
     ...publishGate(dir, options.identity),
     ...(options.live ? requireLivePublishIdentity(options.identity, options) : []),
   ];
+  const probe: ToolchainProbe | undefined = options.toolchainProbe
+    ?? (options.proofRunner
+      ? (command, args) => options.proofRunner!(command, args, { cwd: dir, env: process.env })
+      : undefined);
+  // Every missing tool is named here, before anything is built, so a person
+  // installs all of them in one pass.
+  const prerequisites = probePublishPrerequisites({ pypi: options.pypi, ...(probe ? { probe } : {}), ...(options.nodeVersion ? { nodeVersion: options.nodeVersion } : {}) });
+  for (const row of prerequisites.requirements.filter((requirement) => !requirement.ok)) {
+    problems.push(`${row.needs}; found ${row.found ?? "nothing"}. Fix: ${row.fix}`);
+  }
+  const mode = toolchainMode({ ...(probe ? { probe } : {}), ...(options.nodeVersion ? { nodeVersion: options.nodeVersion } : {}) });
+  if (options.live && mode !== "pinned") {
+    problems.push(
+      `a live upload needs Node ${ARTIFACT_NODE_VERSION} and npm ${ARTIFACT_NPM_VERSION} so the uploaded bytes are reproducible; `
+        + "this machine has another toolchain. A dry run works here.",
+    );
+  }
   const pkg = existsSync(join(dir, "package.json"))
     ? (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string })
     : {};
@@ -246,19 +364,40 @@ export function runPublish(
     for (const problem of problems) lines.push(`  - ${problem}`);
     return { ok: false, live: options.live, targets, lines };
   }
+  // On a local toolchain the archives are proved in a temp directory, never
+  // in the kit's immutable release/ folder: a later pinned run must be free
+  // to write the reproducible bytes there.
+  const localRelease = mode === "local" ? mkdtempSync(join(tmpdir(), "lockstep-local-release-")) : undefined;
+  try {
+    return publishProved(dir, options, run, { targets, lines, mode, localRelease });
+  } finally {
+    if (localRelease) rmSync(localRelease, { recursive: true, force: true });
+  }
+}
+
+function publishProved(
+  dir: string,
+  options: PublishOptions,
+  run: PublishCommandRunner,
+  state: { targets: PublishTarget[]; lines: string[]; mode: ToolchainMode; localRelease: string | undefined },
+): PublishReport {
+  const { targets, lines, mode, localRelease } = state;
   const proof = runArtifactProof(dir, {
     publish: options.identity,
     previousManifestPath: options.previousManifestPath,
     initialRelease: options.initialRelease,
+    toolchain: mode,
+    ...(options.nodeVersion ? { nodeVersion: options.nodeVersion } : {}),
+    ...(localRelease ? { releaseDir: localRelease } : {}),
     ...(options.proofRunner ? { runner: options.proofRunner } : {}),
   });
   lines.push(formatArtifactProof(proof).trimEnd());
-  if (!proof.ok) return { ok: false, live: options.live, targets, lines, proof };
+  if (!proof.ok) return { ok: false, live: options.live, targets, lines, proof, toolchain: mode };
   if (!proof.artifacts) {
     lines.push("publish refused: artifact proof did not materialize immutable release bytes");
-    return { ok: false, live: options.live, targets, lines, proof };
+    return { ok: false, live: options.live, targets, lines, proof, toolchain: mode };
   }
-  const releaseDir = join(dir, "release");
+  const releaseDir = localRelease ?? join(dir, "release");
   let failed = false;
   for (const target of targets) {
     target.command = provedPublishCommand(target.registry, releaseDir, proof.artifacts, options);
@@ -278,8 +417,14 @@ export function runPublish(
     }
   }
   const ok = targets.every((target) => target.ok);
+  if (mode === "local") {
+    lines.push(
+      `local toolchain: archive contents proved, bytes not reproducible. The archives were checked in a temp dir and release/ was not written. `
+        + `A live upload needs Node ${ARTIFACT_NODE_VERSION} and npm ${ARTIFACT_NPM_VERSION}.`,
+    );
+  }
   if (ok && !options.live) lines.push("dry run complete. Re-run with --live to upload.");
-  return { ok, live: options.live, targets, lines, proof };
+  return { ok, live: options.live, targets, lines, proof, toolchain: mode };
 }
 
 export function formatPublish(report: PublishReport): string {

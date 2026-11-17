@@ -9,6 +9,7 @@ import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { operationForRef, operationRef } from "../src/ir.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 
@@ -106,8 +107,8 @@ paths:
 
     const http = await runHttp(ir, steps, server.url);
     const ts = await runTs(join(goodDir, "sdk.ts"), cls, ir, steps, server.url);
-    const pyGood = await runPython(join(goodDir, "sdk.py"), cls, ir, steps, server.url);
-    const pyBad = await runPython(join(lieDir, "sdk.py"), cls, ir, steps, server.url);
+    const pyGood = await runPython(pythonEntryInDir(goodDir), cls, ir, steps, server.url);
+    const pyBad = await runPython(pythonEntryInDir(lieDir), cls, ir, steps, server.url);
 
     const clean = compare(http, [...ts, ...pyGood], ir.schemas);
     const dirty = compare(http, [...ts, ...pyBad], ir.schemas);
@@ -249,7 +250,7 @@ paths:
     const steps: Step[] = [{ name: "get user", operationId: get.id, args: { id: created.id } }];
     const http = await runHttp(ir, steps, server.url);
     const ts = await runTs(join(dir, "sdk.ts"), "CustomerClient", ir, steps, server.url);
-    const py = await runPython(join(dir, "sdk.py"), "CustomerClient", ir, steps, server.url);
+    const py = await runPython(pythonEntryInDir(dir), "CustomerClient", ir, steps, server.url);
     await server.close();
     expect(compare(http, [...ts, ...py], ir.schemas).ok).toBe(true);
   });

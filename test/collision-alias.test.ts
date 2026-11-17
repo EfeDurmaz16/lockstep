@@ -5,8 +5,10 @@ import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 
 function nestedAliases(ts: string, resource: string): string[] {
-  const block = ts.match(new RegExp(`\\b${resource}: \\{[\\s\\S]*?\\n  \\};`))?.[0] ?? "";
-  return [...block.matchAll(/^\s{4}([A-Za-z_][A-Za-z0-9_]*): \(/gm)].map((row) => row[1] ?? "");
+  // The namespace is a resource class now: read its class name off the client, then its methods.
+  const classId = ts.match(new RegExp(`^  readonly ${resource}: (\\w+);$`, "m"))?.[1] ?? "";
+  const block = ts.match(new RegExp(`^export class ${classId} \\{[\\s\\S]*?\\n\\}\\n`, "m"))?.[0] ?? "";
+  return [...block.matchAll(/^  (?:async \*?)?([A-Za-z_][A-Za-z0-9_]*)\(/gm)].map((row) => row[1] ?? "").filter((name) => name !== "constructor");
 }
 
 describe("resource alias collisions", () => {
@@ -17,9 +19,11 @@ describe("resource alias collisions", () => {
     const py = files["sdk.py"] ?? "";
     const aliases = nestedAliases(ts, "widgets");
 
+    // PATCH is the update. The PUT beside it keeps the author's verb: replaceWidget is replace.
     expect(aliases).toContain("update");
-    // The sibling PATCH takes the author's own name over a bare HTTP method.
-    expect(aliases).toContain("patchWidget");
+    expect(aliases).toContain("replace");
+    expect(aliases).not.toContain("patch");
+    expect(aliases).not.toContain("put");
     expect(aliases).toContain("get");
     expect(aliases.some((name) => name === "getWidgetAlgorithm" || name === "getAlgorithm" || name === "algorithm")).toBe(true);
     expect(aliases.every((name) => !/_\d+$/.test(name))).toBe(true);
@@ -38,7 +42,9 @@ describe("resource alias collisions", () => {
     const py = files["sdk.py"] ?? "";
     const cli = files["cli.ts"] ?? "";
 
-    expect(py).toContain("list=self.exchanges_2");
+    // Operation methods live on client.raw; the exchanges resource binds list to the renamed one.
+    expect(py).toContain("list=self.raw.exchanges_2");
+    expect(py).toContain("_data = self._client.raw.exchanges_2(");
     expect(cli).toContain("client.exchanges_2(");
     expect(cli).not.toContain("client.exchanges(");
   });
@@ -58,7 +64,7 @@ describe("authored aliases keep each surface's house style", () => {
   it("camelizes on js and snake_cases on py", () => {
     const ir = parseOpenApi("s", AUTHORED_STYLE);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toMatch(/describe(Alpha|Beta): \(/);
+    expect(files["sdk.ts"]).toMatch(/^  describe(Alpha|Beta)\(/m);
     expect(files["sdk.py"]).toMatch(/describe_(alpha|beta)=/);
     expect(files["sdk.py"]).not.toMatch(/describe(Alpha|Beta)=/);
   });

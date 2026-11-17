@@ -12,6 +12,8 @@ import { operationsOf } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { cliProcessEnv, kebab } from "../src/cli-kit/model.js";
 
 const DROPPED_SPEC = `openapi: 3.1.0
 info: { title: Dropped, version: "1" }
@@ -72,7 +74,7 @@ describe("methods the compiler does not model", () => {
   it("records every path item operation it refuses", () => {
     const ir = parseOpenApi("dropped", DROPPED_SPEC);
     expect(operationsOf(ir).map((op) => op.id)).toEqual(["listWidgets"]);
-    expect(ir.omitted).toEqual([
+    expect(ir.omitted).toMatchObject([
       { method: "head", path: "/widgets", reason: "method not supported" },
       { method: "options", path: "/widgets", reason: "method not supported" },
       { method: "trace", path: "/widgets", reason: "method not supported" },
@@ -88,7 +90,7 @@ describe("methods the compiler does not model", () => {
 
   it("names the refused operations in the generated README", () => {
     const files = generateSurfaces(parseOpenApi("dropped", DROPPED_SPEC)).files;
-    expect(files["README.md"]).toContain("Omitted operations: 3");
+    expect(files["README.md"]).toContain("The spec declares 3 operations this package does not cover yet:");
     expect(files["README.md"]).toContain("HEAD /widgets");
   });
 
@@ -110,7 +112,8 @@ describe("HTTP QUERY", () => {
   it("agrees across HTTP, TypeScript, both Python clients, the CLI, and MCP execute", async () => {
     const ir = parseOpenApi("query", QUERY_SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-query-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    writeGenerated(dir, files);
     const server = await startReferenceServer(ir);
     const body = { filter: "blue" };
     const steps: Step[] = [{ name: "search widgets", operationId: "searchWidgets", args: {}, body }];
@@ -125,8 +128,8 @@ describe("HTTP QUERY", () => {
       expect((http[0]?.value as { filter?: string }).filter).toBe("blue");
 
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
-      const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, server.url);
+      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
+      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, server.url);
       expect(ts[0]?.error).toBeUndefined();
       expect(py[0]?.error).toBeUndefined();
       expect(pyAsync[0]?.error).toBeUndefined();
@@ -144,8 +147,8 @@ describe("HTTP QUERY", () => {
       // execFile, not spawnSync: the reference server shares this process's event loop.
       const cli = await promisify(execFile)(
         process.execPath,
-        [join(dir, "cli.ts"), entry.resource, entry.verb, "--body", JSON.stringify(body), "--json"],
-        { env: { ...process.env, LOCKSTEP_BASE_URL: server.url } },
+        [join(dir, "cli.ts"), kebab(entry.resource), kebab(entry.verb), "--data", JSON.stringify(body), "--json"],
+        { env: { ...process.env, ...cliProcessEnv(files, server.url) } },
       );
       expect(cli.stderr).toBe("");
       expect(JSON.parse(cli.stdout)).toEqual(http[0]?.value);

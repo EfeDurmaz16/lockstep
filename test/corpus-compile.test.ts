@@ -107,7 +107,7 @@ paths:
       policyPath: "policy.json",
     });
     const evidence = corpusCompileEvidence(report, RUNNER);
-    expect(report.results[0]?.omitted).toEqual([{ method: "trace", path: "/x", reason: "method not supported" }]);
+    expect(report.results[0]?.omitted).toMatchObject([{ method: "trace", path: "/x", reason: "method not supported" }]);
     expect(evidence.integrity.verdict).toBe("pass");
     expect(evidence.quality.reasons).toEqual(["spec: 1 omitted operations"]);
     expect(evidence.promotion.verdict).toBe("fail");

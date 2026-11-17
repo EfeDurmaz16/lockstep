@@ -1,0 +1,58 @@
+---
+title: Messages
+api: "GET /v1/messages"
+---
+
+List and read messages. Each message is also at `GET /v1/messages/{message_id}`.
+
+## Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer | no | Page size. |
+| `status` | string | no | One of `queued`, `sent`, `failed`. |
+
+<RequestExample>
+
+```http Raw HTTP
+GET /v1/messages?limit=10&status=sent HTTP/1.1
+Host: api.parcel.test
+Authorization: Bearer pk_test_123
+```
+
+```js fetch
+const response = await fetch("https://api.parcel.test/v1/messages/msg_123", {
+  headers: { Authorization: `Bearer ${process.env.PARCEL_API_KEY}` },
+});
+const message = await response.json();
+```
+
+```bash CLI
+parcel messages send --to ada@example.com --subject "Hello"
+```
+
+</RequestExample>
+
+## Older examples
+
+These were written for the first release.
+
+```bash
+curl https://api.parcel.test/v1/messages \
+  -H "Authorization: Bearer pk_test_123" \
+  -d '{"to": "ada@example.com", "subjct": "Hello", "priority": "urgent"}'
+```
+
+```ts
+import { Parcel } from "parcel-sdk";
+
+const parcel = new Parcel({ apiKey: "pk_test_123" });
+const page = await parcel.messages.list({ state: "sent", limit: 10 });
+```
+
+```python
+from parcel import Parcel
+
+client = Parcel(api_key="pk_test_123")
+message = client.messages.get(id="msg_123")
+```

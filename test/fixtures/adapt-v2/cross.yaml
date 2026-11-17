@@ -1,0 +1,55 @@
+openapi: 3.0.3
+info: { title: Cross, version: 1.0.0 }
+servers: [{ url: https://api.cross.test }]
+paths:
+  /emails:
+    get:
+      operationId: listEmails
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }
+  /emails/{id}:
+    get:
+      operationId: getEmail
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /emails/{id}/attachments:
+    get:
+      operationId: listAttachments
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+    delete:
+      operationId: deleteOrder
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "204": { description: deleted } }
+  /invoices/{id}:
+    get:
+      operationId: getInvoice
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+    delete:
+      operationId: deleteInvoice
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "204": { description: deleted } }
+  /invoices/{id}/void:
+    post:
+      operationId: voidInvoice
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /invoices/void:
+    post:
+      operationId: voidInvoices
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /contacts/{contact_id}/segments:
+    get:
+      operationId: listContactSegments
+      parameters: [{ name: contact_id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }
+  /segments/{segment_id}/contacts:
+    get:
+      operationId: listSegmentContacts
+      parameters: [{ name: segment_id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }

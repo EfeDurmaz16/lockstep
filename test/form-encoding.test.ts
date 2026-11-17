@@ -11,6 +11,8 @@ import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { withFetchTrace } from "../src/wire.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { cliProcessEnv } from "../src/cli-kit/model.js";
 
 const FORM_SPEC = `openapi: 3.0.0
 info: { title: Formy, version: "1" }
@@ -129,7 +131,7 @@ describe("form-urlencoded request bodies", () => {
     // A content-type the emitters cannot marshal is still dropped, never sent as JSON.
     const raw = parseOpenApi("raw", RAW_SPEC);
     expect(operationsOf(raw)).toHaveLength(0);
-    expect(raw.omitted).toEqual([
+    expect(raw.omitted).toMatchObject([
       { method: "post", path: "/raw", reason: "request body content-type application/octet-stream is not supported" },
     ]);
   });
@@ -137,7 +139,8 @@ describe("form-urlencoded request bodies", () => {
   it("agrees across HTTP, TypeScript, and both Python clients on the form wire", async () => {
     const ir = parseOpenApi("form", FORM_SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-form-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    writeGenerated(dir, files);
     const server = await startReferenceServer(ir);
     const body = { name: "gizmo", color: "blue" };
     const steps: Step[] = [{ name: "create widget", operationId: "createWidget", args: {}, body }];
@@ -152,8 +155,8 @@ describe("form-urlencoded request bodies", () => {
       expect((http[0]?.value as { name?: string }).name).toBe("gizmo");
 
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
-      const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, server.url);
+      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
+      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, server.url);
       expect(ts[0]?.error).toBeUndefined();
       expect(py[0]?.error).toBeUndefined();
       expect(pyAsync[0]?.error).toBeUndefined();
@@ -165,8 +168,8 @@ describe("form-urlencoded request bodies", () => {
       // The CLI drives the same SDK method, so it inherits the form wire.
       const cli = await promisify(execFile)(
         process.execPath,
-        [join(dir, "cli.ts"), "widgets", "create", "--body", JSON.stringify(body), "--json"],
-        { env: { ...process.env, LOCKSTEP_BASE_URL: server.url } },
+        [join(dir, "cli.ts"), "widgets", "create", "--data", JSON.stringify(body), "--json"],
+        { env: { ...process.env, ...cliProcessEnv(files, server.url) } },
       );
       expect(cli.stderr).toBe("");
       expect(JSON.parse(cli.stdout)).toEqual(http[0]?.value);
@@ -214,7 +217,7 @@ describe("multipart request bodies", () => {
       // The oracle leaves the header to fetch, then records what fetch produced.
       expect(http[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
+      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
       expect(py[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
       expect(compare(http, [...ts, ...py], ir.schemas).mismatches).toEqual([]);
     } finally {

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
 import { generateSurfaces } from "../src/generate.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 import { parseOpenApi } from "../src/parse.js";
 import { classify } from "../src/semantic-classify.js";
 import { nameOperation, scoreNamedPairs } from "../src/semantic-name.js";
@@ -111,11 +112,13 @@ describe("C4 shape pass", () => {
   it("emits client fields without mashed path junk", () => {
     expect(ts).toContain("this.productCatalog =");
     expect(ts).toContain("this.checkout =");
-    expect(ts).toMatch(/addToCart:\s*\(/);
-    expect(ts).toMatch(/\blist:\s*\(/);
-    expect(ts).toMatch(/\bget:\s*\(/);
-    expect(ts).toMatch(/\bsearch:\s*\(/);
-    expect(ts).toMatch(/\bstart:\s*\(/);
+    // Resource class methods, two spaces in.
+    expect(ts).toMatch(/^  addToCart\(/m);
+    expect(ts).toMatch(/^  list\(/m);
+    // The route and the operationId both say `read`; the surface keeps the author's verb.
+    expect(ts).toMatch(/^  read\(/m);
+    expect(ts).toMatch(/^  search\(/m);
+    expect(ts).toMatch(/^  start\(/m);
     expect(ts).not.toContain("grainResources");
     expect(ts).not.toContain("client.list.listAll");
     expect(ts).not.toContain("this.list =");
@@ -124,19 +127,17 @@ describe("C4 shape pass", () => {
   });
 
   it("keys CLI help on the client namespace for addToCart", () => {
-    expect(cli).toContain('"productCatalog"');
-    expect(cli).toMatch(/RESOURCE_HELP[\s\S]*productCatalog/);
-    expect(cli).toContain("addToCart");
+    // The CLI spells the client namespace in kebab-case and keeps the SDK name as a hidden alias.
+    const spec = readCliSpec(cli);
+    expect(spec?.resources.map((resource) => resource.name)).toContain("product-catalog");
+    // #84: the SDK's camelCase namespace still runs as a resource word.
+    expect(spec?.resources.find((resource) => resource.name === "product-catalog")?.aliases).toEqual(["productCatalog"]);
+    const add = spec?.commands.find((command) => command.resource === "product-catalog" && command.name === "add-to-cart");
+    expect(add?.aliases).toContain("addToCart");
     expect(cli).not.toContain("grainResources");
-    const helpBlock = cli.slice(cli.indexOf("const RESOURCE_HELP"), cli.indexOf("const ROOT_HELP"));
-    expect(helpBlock).toMatch(/"productCatalog":/);
-    expect(helpBlock).toContain("addToCart");
-    expect(helpBlock).not.toMatch(/"addtocart":/);
-    expect(helpBlock).not.toMatch(/"list":/);
-    const completion = cli.slice(cli.indexOf("const COMPLETION"), cli.indexOf("const BIN"));
-    expect(completion).toContain("productCatalog");
-    expect(completion).toContain("addToCart");
-    expect(completion).not.toMatch(/"addtocart":/);
+    // Help and completion read the same table, so one check covers both.
+    expect(spec?.resources.map((resource) => resource.name)).not.toContain("list");
+    expect(spec?.commands.some((command) => command.name === "addtocart")).toBe(false);
   });
 
   it("points pager JSDoc at the surface namespace", () => {
@@ -155,7 +156,7 @@ describe("C4 shape pass", () => {
     expect(files["pyproject.toml"]).toContain('name = "grain-generated-api-seed"');
     expect(files["pyproject.toml"]).toContain('packages = ["src/grain_generated_api_seed"]');
     expect(readme).toContain("from grain_generated_api_seed import");
-    expect(readme).toContain("The npm name is `grain-generated-api-seed`. The pip name is `grain-generated-api-seed`. The Python import is `grain_generated_api_seed`.");
+    expect(files["MAINTAINING.md"]).toContain("The npm name is `grain-generated-api-seed`. The pip name is `grain-generated-api-seed`. The Python import is `grain_generated_api_seed`.");
     expect(readme).not.toContain("from sdk import");
     expect(files["src/grain_generated_api_seed/py.typed"]).toBe("");
   });

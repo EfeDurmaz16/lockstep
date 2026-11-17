@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { formatInspect, invoke, routesFromIr } from "../src/adapter.js";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 describe("published client adapter", () => {
   const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
@@ -99,9 +100,10 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(files["adapter.ts"]).toContain("customers:list");
     expect(files["adapter.py"]).toContain("customers:get");
+    const spec = readCliSpec(files["cli.ts"] ?? "");
     expect(files["cli.ts"]).toContain("--help");
-    expect(files["cli.ts"]).toContain("customers list");
-    expect(files["cli.ts"]).toContain("--page");
+    expect(spec?.commands.map((command) => command.key)).toContain("customers list");
+    expect(spec?.commands.find((command) => command.key === "customers list")?.options.map((option) => option.flag)).toContain("page");
   });
 
   it("inspects Harbor as a table", () => {

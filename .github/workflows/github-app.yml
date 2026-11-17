@@ -1,0 +1,36 @@
+name: github-app
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/bot/**", ".github/workflows/github-app.yml"]
+  pull_request:
+    paths: ["apps/bot/**", ".github/workflows/github-app.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec tsc -p apps/bot/tsconfig.json
+      - run: pnpm exec vitest run --config apps/bot/vitest.config.ts
+      - run: pnpm exec tsc -p apps/bot/tsconfig.build.json
+      - name: Dev server answers a signed sample delivery
+        run: |
+          node apps/bot/dist/dev-server.js --port 8787 &
+          for _ in $(seq 1 50); do curl -fsS http://127.0.0.1:8787/healthz >/dev/null 2>&1 && break; sleep 0.1; done
+          out=$(node apps/bot/dist/sample.js push-spec)
+          echo "$out"
+          case "$out" in "202 "*'"status":"dispatched"'*) ;; *) exit 1 ;; esac

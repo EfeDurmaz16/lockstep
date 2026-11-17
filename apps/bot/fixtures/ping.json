@@ -1,0 +1,37 @@
+{
+  "zen": "Anything added dilutes everything else.",
+  "hook_id": 424242,
+  "hook": {
+    "type": "Repository",
+    "id": 424242,
+    "name": "web",
+    "active": true,
+    "events": [
+      "pull_request",
+      "push",
+      "release",
+      "workflow_run"
+    ],
+    "updated_at": "2019-05-15T15:20:49Z",
+    "created_at": "2019-05-15T15:20:49Z",
+    "last_response": {
+      "code": null,
+      "status": "unused",
+      "message": null
+    },
+    "app_id": 123456,
+    "config": {
+      "content_type": "json",
+      "insecure_ssl": "0"
+    }
+  },
+  "sender": {
+    "login": "acme-dev",
+    "id": 2000,
+    "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+    "gravatar_id": "",
+    "html_url": "https://github.com/acme-dev",
+    "type": "User",
+    "site_admin": false
+  }
+}

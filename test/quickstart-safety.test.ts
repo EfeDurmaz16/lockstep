@@ -68,8 +68,9 @@ describe("consumer quickstart safety", () => {
         "/z-safe": { get: { operationId: "listSafe", responses: LIST_RESPONSE } },
       }),
     );
-    const readme = generateSurfaces(ir).files["README.md"] ?? "";
-    expect(readme).toMatch(/client\.bQuery\.list\(\{"filter":"[^"]+"\}\)/);
+    const files = generateSurfaces(ir).files;
+    expect(files["README.md"]).toMatch(/client\.aPath\.get\("[^"]+"\)/);
+    expect(files["reference/b-query.md"]).toMatch(/client\.bQuery\.list\(\{ filter: "[^"]+" \}\)/);
   });
 
   it("does not seed a required query value the spec constrains by format", () => {
@@ -108,14 +109,14 @@ describe("consumer quickstart safety", () => {
     const readme = files["README.md"] ?? "";
     // The install instructions are the point of the section, so they stay. The
     // call ships labeled unrunnable rather than as a quickstart that 4xxes.
-    expect(readme).toContain("pnpm add /path/to/unsafe-only-kit");
-    expect(readme).toContain("### TypeScript (unrunnable)");
-    expect(readme).toContain("### Python (unrunnable)");
-    expect(readme).not.toContain("Expected output from the Lockstep reference server");
+    expect(readme).toContain("npm install /path/to/unsafe-only-kit");
+    expect(readme).toContain("```ts\n// unrunnable\n");
+    expect(readme).toContain("```python\n# unrunnable\n");
+    expect(readme).not.toContain("Output:");
     expect(files["mcp.ts"]).toContain("Example: async () => undefined");
   });
 
-  it("keeps read-first ranking when an earlier resource has only an unsafe read and a runnable write", () => {
+  it("leads with the runnable write and still skips the unsafe read", () => {
     const ir = parseOpenApi(
       "ranked-fallback",
       spec("Ranked Fallback", {
@@ -143,8 +144,11 @@ describe("consumer quickstart safety", () => {
     );
     const files = generateSurfaces(ir).files;
     const readme = files["README.md"] ?? "";
-    expect(readme).toContain("client.zSafe.list()");
-    expect(readme).not.toContain("client.aItems.create(");
+    // The README leads with the write a reader came for; the read beside it is
+    // the safe one, never the read that needs an undeclared header.
+    expect(readme.indexOf("client.aItems.create(")).toBeGreaterThan(-1);
+    expect(readme.indexOf("client.aItems.create(")).toBeLessThan(readme.indexOf("client.zSafe.list()"));
+    expect(readme).not.toContain("client.aItems.list(");
     expect(files["mcp.ts"]).toContain("Example: async () => client.zSafe.list()");
   });
 
@@ -169,10 +173,10 @@ describe("consumer quickstart safety", () => {
     );
     const files = generateSurfaces(ir).files;
     const readme = files["README.md"] ?? "";
-    expect(readme).toContain("### TypeScript (unrunnable)");
-    expect(readme).toContain("client.messages.create({ ... })");
-    expect(readme).not.toContain("client.messages.create({})");
-    expect(readme).not.toContain("Expected output from the Lockstep reference server");
+    expect(readme).toContain("```ts\n// unrunnable\n");
+    expect(readme).not.toContain("client.messages.create({");
+    expect(readme).not.toContain("{ ... }");
+    expect(readme).not.toContain("Output:");
     expect(files["mcp.ts"]).toContain("Example: async () => undefined");
   });
 
@@ -193,8 +197,8 @@ describe("consumer quickstart safety", () => {
       }),
     );
     const readme = generateSurfaces(ir).files["README.md"] ?? "";
-    expect(readme).toContain('client.flags.get(true, {"limit":1})');
-    expect(readme).toContain('client.flags.get(True, limit=1)');
+    expect(readme).toContain("client.flags.get(true, { limit: 1 })");
+    expect(readme).toContain("client.flags.get(True, limit=1)");
   });
 
   it("supplies declared required headers and cookies in both runnable examples", () => {
@@ -214,7 +218,7 @@ describe("consumer quickstart safety", () => {
       }),
     );
     const readme = generateSurfaces(ir).files["README.md"] ?? "";
-    expect(readme).toContain('client.items.list({"X-Tenant":"tenant_1"}, {"session":"session_1"})');
+    expect(readme).toContain('client.items.list({ "X-Tenant": "tenant_1" }, { session: "session_1" })');
     expect(readme).toContain('client.items.list(x_tenant="tenant_1", session="session_1")');
   });
 
@@ -232,7 +236,7 @@ describe("consumer quickstart safety", () => {
       }),
     );
     const files = generateSurfaces(ir).files;
-    expect(files["README.md"]).not.toContain("<!-- lockstep:examples:start -->");
+    expect(files["README.md"]).not.toContain("client.items.delete(");
     expect(files["mcp.ts"]).toContain("Example: async () => undefined");
     expect(files["mcp.ts"]).not.toMatch(/Example: async \(\) => client\.[^\n]*delete/);
   });
@@ -242,9 +246,11 @@ describe("consumer quickstart safety", () => {
     const files = generateSurfaces(ir).files;
     const pkg = JSON.parse(files["package.json"] ?? "{}") as { name?: string; engines?: { node?: string } };
     expect(pkg.name).toBe(`${title}-client`);
-    expect(pkg.engines?.node).toBe(">=22");
+    expect(pkg.engines?.node).toBe(">=22.12");
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(title)}`);
-    expect(files["README.md"]).toContain(`The npm name is \`${title}-client\`. The pip name is \`${title}\`.`);
+    expect(files["MAINTAINING.md"]).toContain(`The npm name is \`${title}-client\`. The pip name is \`${title}\`.`);
+    // No publish target is declared, so the install points at the folder, named by the package.
+    expect(files["README.md"]).toContain(`npm install /path/to/${title}-client-kit`);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(`${title}-client`)}`);
     expect(files["README.md"]).not.toContain(`from ${JSON.stringify(title)};`);
   });

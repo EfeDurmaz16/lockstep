@@ -5,8 +5,11 @@ import { parse as parseYaml } from "yaml";
 import { webhookSignatureFrom, type WebhookSignature } from "./ir.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import type { NamingOverlay } from "./semantic-name.js";
+import { parseNamesConfig } from "./naming/config.js";
+import type { NamesConfig } from "./naming/engine.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./generate.js";
+import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -30,6 +33,8 @@ export interface ProjectConfig {
   /** OpenAPI cannot describe how a delivery is signed, so the project file does. */
   webhookSignature?: WebhookSignature;
   mcpMode: McpMode;
+  /** The `mcp:` block: settings for the runnable MCP server. */
+  mcp?: McpServerConfig;
   publish?: PublishConfig;
 }
 
@@ -50,6 +55,8 @@ export interface PublishConfig {
   version?: string;
   license?: string;
   repository?: string;
+  /** Upper snake prefix for the SDK's env vars: `<PREFIX>_API_KEY`, `<PREFIX>_BASE_URL`. Derived from the API name when absent. */
+  envPrefix?: string;
   npm?: NpmPublishIdentity;
   pypi?: PypiPublishIdentity;
 }
@@ -66,8 +73,11 @@ type RawProject = {
   evolve?: { before?: string; after?: string; scenarios?: string };
   overlay?: unknown;
   naming?: NamingOverlay;
+  /** The naming engine's policy and per-operation overrides. See docs/naming.md. */
+  names?: unknown;
   webhooks?: { signature?: unknown };
   publish?: unknown;
+  mcp?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -143,7 +153,8 @@ export function loadProjectFile(path: string): ProjectConfig {
   return {
     path: resolved,
     name: raw.name,
-    spec: specRel ? resolve(root, specRel) : undefined,
+    // An http(s) api.spec stays a URL; the CLI fetches it like a URL argument.
+    spec: specRel ? (/^https?:\/\//i.test(specRel) ? specRel : resolve(root, specRel)) : undefined,
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     tokenEnv: raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN",
     generateOut: resolve(root, raw.generate?.out ?? "generated"),
@@ -159,7 +170,8 @@ export function loadProjectFile(path: string): ProjectConfig {
     overlay: overlayFromUnknown(raw.overlay),
     webhookSignature: webhookSignatureFrom(raw.webhooks?.signature),
     mcpMode: parseMcpMode(raw.generate?.mcp),
-    naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
+    mcp: parseMcpServerConfig(raw.mcp),
+    naming: namingFrom(raw.naming, parseNamesConfig(raw.names)),
     publish: parsePublishConfig(raw.publish),
     style: {
       fullDocs: raw.generate?.fullDocs,
@@ -199,12 +211,14 @@ export function parsePublishConfig(value: unknown): PublishConfig | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("publish must be an object");
   const rec = value as Record<string, unknown>;
-  rejectUnknown(rec, ["version", "license", "repository", "npm", "pypi"], "publish");
+  rejectUnknown(rec, ["version", "license", "repository", "envPrefix", "npm", "pypi"], "publish");
 
   const version = optionalString(rec, "version", "publish.version");
   if (version && !EXACT_SEMVER.test(version)) throw new Error("publish.version must be an exact semantic version");
   const license = optionalString(rec, "license", "publish.license");
   const repository = optionalString(rec, "repository", "publish.repository");
+  const envPrefix = optionalString(rec, "envPrefix", "publish.envPrefix");
+  if (envPrefix !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(envPrefix)) throw new Error("publish.envPrefix must be upper snake case, such as ACME");
   if (repository) {
     const normalized = repository.startsWith("git+") ? repository.slice(4) : repository;
     let parsed: URL;
@@ -251,6 +265,7 @@ export function parsePublishConfig(value: unknown): PublishConfig | undefined {
     ...(version ? { version } : {}),
     ...(license ? { license } : {}),
     ...(repository ? { repository } : {}),
+    ...(envPrefix ? { envPrefix } : {}),
     ...(npm ? { npm } : {}),
     ...(pypi ? { pypi } : {}),
   };
@@ -277,6 +292,13 @@ export function parseMcpMode(value: unknown): McpMode {
   if (value === undefined || value === null) return "code";
   if (value === "code" || value === "classic") return value;
   throw new Error(`generate.mcp must be code or classic, got ${JSON.stringify(value)}`);
+}
+
+/** One overlay for the emitters: the older `naming:` maps plus the `names:` policy. */
+function namingFrom(legacy: unknown, names: NamesConfig | undefined): NamingOverlay | undefined {
+  const base = isNamingOverlay(legacy) ? legacy : undefined;
+  if (!base && !names) return undefined;
+  return { ...base, ...(names ? { names } : {}) };
 }
 
 function isNamingOverlay(value: unknown): value is NamingOverlay {

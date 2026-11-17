@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { ApiIR } from "./ir.js";
 import type { PackageNames } from "./package-artifacts.js";
 import type { ReleaseManifest } from "./artifact-proof.js";
+import { parseGeneratorIdentity, type GeneratorIdentity } from "./generator-identity.js";
 
 export interface ArtifactManifestEntry {
   path: string;
@@ -14,6 +15,9 @@ export interface ArtifactManifest {
   irSha256: string;
   /** The manifest excludes itself so its digest graph is finite. */
   self: "excluded";
+  /** Which Lockstep generated the kit, and the action pin its CI runs.
+   * Absent in kits generated before Lockstep recorded it. */
+  generator?: GeneratorIdentity;
   files: ArtifactManifestEntry[];
 }
 
@@ -66,6 +70,8 @@ function npmFiles(files: Record<string, string>): string[] {
     .filter((path) =>
       path === "package.json"
       || path === "README.md"
+      || path === "CLI.md"
+      || path === "MCP.md"
       || path === "CHANGELOG.md"
       || path === "quickstart.mjs"
       || path === "tests/smoke.mjs"
@@ -159,11 +165,12 @@ export function renderReleaseManifest(
 
 /** Hash every generated file except this manifest. Excluding self is explicit
  * and deterministic; release-manifest.json still binds the sold archive sets. */
-export function renderArtifactManifest(api: ApiIR, files: Record<string, string>): string {
+export function renderArtifactManifest(api: ApiIR, files: Record<string, string>, generator?: GeneratorIdentity): string {
   const manifest: ArtifactManifest = {
     format: 1,
     irSha256: canonicalIrSha256(api),
     self: "excluded",
+    ...(generator ? { generator } : {}),
     files: Object.entries(files)
       .filter(([path]) => path !== "artifact-manifest.json")
       .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
@@ -193,5 +200,6 @@ export function parseArtifactManifest(raw: unknown): ArtifactManifest {
   const paths = files.map((entry) => entry.path);
   if (new Set(paths).size !== paths.length) throw new Error("artifact manifest contains duplicate paths");
   if (JSON.stringify(paths) !== JSON.stringify([...paths].sort())) throw new Error("artifact manifest paths must be sorted");
-  return { format: 1, irSha256: record.irSha256, self: "excluded", files };
+  const generator = parseGeneratorIdentity(record.generator);
+  return { format: 1, irSha256: record.irSha256, self: "excluded", ...(generator ? { generator } : {}), files };
 }

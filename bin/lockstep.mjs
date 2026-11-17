@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const cli = join(root, "dist/src/cli.js");
+// The package name is not final (src/product.ts), so read it, do not spell it.
+const packageName = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).name;
 
 function findTsc() {
   const candidates = [
     join(root, "node_modules/typescript/bin/tsc"),
     join(process.cwd(), "node_modules/typescript/bin/tsc"),
-    join(process.cwd(), "node_modules/lockstep/node_modules/typescript/bin/tsc"),
+    join(process.cwd(), "node_modules", packageName, "node_modules/typescript/bin/tsc"),
   ];
   return candidates.find((path) => existsSync(path));
 }

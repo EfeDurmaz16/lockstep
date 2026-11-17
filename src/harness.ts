@@ -2,7 +2,7 @@ import { isolatedPythonEnv, spawnPython } from "./python-floor.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import {
@@ -26,12 +26,15 @@ import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
 import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactValue as redactWireValue, withFetchTrace, type WireTrace } from "./wire.js";
+import type { ForeignWireExchange } from "./go/harness.js";
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
 import { GraphqlError, readGraphqlResponse } from "./graphql.js";
+import { confidenceFor, judge, renderCause, worstFirst, type Confidence, type Difference } from "./audit-difference.js";
+import type { AuditNormalizer, NormalizationApplication, StepContext } from "./audit-normalize.js";
 
-export type Surface = "http" | "ts" | "py" | "cli";
+export type Surface = "http" | "ts" | "py" | "go" | "cli";
 
 export type FindingClass = "client" | "spec" | "harness";
 
@@ -84,7 +87,9 @@ function pathInside(root: string, candidate: string): boolean {
 }
 
 function pythonImportRoots(sdkPath: string, options: RunOptions): string[] {
-  if (!options.pythonIsolated) return [dirname(sdkPath)];
+  // A package entry (`src/<pkg>/__init__.py`) imports from the directory above it:
+  // putting the package directory itself on sys.path would let its modules shadow others.
+  if (!options.pythonIsolated) return [basename(sdkPath) === "__init__.py" ? dirname(dirname(sdkPath)) : dirname(sdkPath)];
   if (!options.pythonPath) return [];
   const roots = [options.pythonPath];
   const adapterDir = dirname(sdkPath);
@@ -117,6 +122,12 @@ export interface Observation {
   status?: number;
   /** Fetch followed a redirect; the status belongs to the final URL, not the requested one. */
   redirected?: boolean;
+  /**
+   * The server answered with this status, but the harness could not read the response
+   * (a text 404 page where JSON was expected). `status` stays unset so comparison treats
+   * the step as a failed call; judges read this to say "404", not "no response".
+   */
+  unreadStatus?: number;
   value?: unknown;
   error?: string;
   /** Application-level failure that a matching HTTP status cannot make successful. */
@@ -152,6 +163,16 @@ export interface Mismatch {
   label?: string;
   clientId?: string;
   class: FindingClass;
+  /** Set when compare() ran with an audit normalizer: the first real difference, structured. */
+  difference?: Difference;
+  /** Every real value difference on this step, first one included. */
+  differences?: Difference[];
+  /** Buyer impact for the difference's kind. */
+  impact?: string;
+  /** Why this severity, from the severity table. */
+  severityReason?: string;
+  confidence?: Confidence;
+  confidenceReasons?: string[];
 }
 
 export interface ConformanceReport {
@@ -159,6 +180,8 @@ export interface ConformanceReport {
   oracle: Surface;
   observations: Observation[];
   mismatches: Mismatch[];
+  /** Every audit normalization rule application on this run. Absent without a normalizer. */
+  normalization?: NormalizationApplication[];
 }
 
 export function asRunOptions(baseUrlOrOptions: string | RunOptions): RunOptions {
@@ -225,6 +248,16 @@ async function walkGeneratedListAll(
     globalThis.fetch = originalFetch;
   }
   return { ids, pages, items: itemFingerprints(rows) };
+}
+
+/** A 2xx whose wire trace carried no bytes. */
+function wireBodyEmpty(wire: WireTrace | undefined): boolean {
+  if (!wire || wire.status === undefined || wire.status < 200 || wire.status > 299) return false;
+  // 204 and 205 are null-body statuses. The recorder marks such a reply "unbuffered" when
+  // it carries no content-length, but there is no body to buffer.
+  if (wire.status === 204 || wire.status === 205) return true;
+  const body = wire.responseBody;
+  return body === undefined || (typeof body === "object" && body !== null && (body as { bytes?: unknown }).bytes === 0);
 }
 
 function surfaceOperation(surfacePlan: SurfacePlan, op: Operation): SurfaceOperationPlan {
@@ -423,8 +456,10 @@ export async function runHttp(
         : undefined,
       body: canonicalBody,
     }, requestSecrets(options), op.path);
+    let answered: { status: number; redirected: boolean } | undefined;
     try {
       const response = await fetch(wireRequest);
+      answered = { status: response.status, redirected: response.redirected };
       const text = await response.text();
       // GraphQL query and mutation responses are envelopes even when a server
       // mislabels their content type. Treating that header as SSE would bypass
@@ -511,6 +546,7 @@ export async function runHttp(
         operationId: step.operationId,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
+        ...(answered ? { unreadStatus: answered.status, ...(answered.redirected ? { redirected: true } : {}) } : {}),
         request,
         expectFailure: step.expectFailure,
       });
@@ -569,6 +605,52 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
     headers,
     body: step.body,
   }, requestSecrets(options), op.path);
+}
+
+/**
+ * A wire exchange recorded by another process (the Go check harness), redacted
+ * and canonicalized with this process's comparison key, so its credential tags
+ * and body pairs compare with the oracle's the way an in-process trace does.
+ */
+export async function foreignWireTrace(exchange: ForeignWireExchange, options: RunOptions, pathTemplate?: string): Promise<WireTrace> {
+  const secrets = requestSecrets(options);
+  const headers = Object.fromEntries(Object.entries(exchange.requestHeaders).map(([key, value]) => [key.toLowerCase(), value]));
+  let requestBody: unknown;
+  const raw = exchange.requestBody ? Buffer.from(exchange.requestBody, "base64") : undefined;
+  if (raw?.length) {
+    try {
+      const contentType = headers["content-type"];
+      const parsed = await canonicalRequestBody(new Request("http://lockstep.invalid/", {
+        method: "POST",
+        headers: contentType ? { "content-type": contentType } : {},
+        body: raw,
+      }));
+      requestBody = redactWireValue(parsed, secrets, WIRE_COMPARISON_KEY);
+    } catch {
+      requestBody = undefined;
+    }
+  }
+  const responseRaw = exchange.responseBody ? Buffer.from(exchange.responseBody, "base64").toString("utf8") : "";
+  const responseType = Object.entries(exchange.responseHeaders).find(([key]) => key.toLowerCase() === "content-type")?.[1] ?? "";
+  let responseBody: unknown;
+  if (responseRaw && /json/i.test(responseType)) {
+    try {
+      responseBody = redactWireValue(JSON.parse(responseRaw), secrets, WIRE_COMPARISON_KEY);
+    } catch {
+      responseBody = undefined;
+    }
+  }
+  return {
+    method: exchange.method.toUpperCase(),
+    url: redactUrl(exchange.url, secrets, WIRE_COMPARISON_KEY, pathTemplate),
+    requestHeaders: redactHeaders(headers, secrets, WIRE_COMPARISON_KEY),
+    requestBody,
+    ...(exchange.status !== undefined ? { status: exchange.status } : {}),
+    responseHeaders: redactHeaders(Object.fromEntries(Object.entries(exchange.responseHeaders).map(([key, value]) => [key.toLowerCase(), value])), secrets, WIRE_COMPARISON_KEY),
+    ...(responseBody !== undefined ? { responseBody } : {}),
+    ms: exchange.ms,
+    ...(exchange.error ? { error: redactString(secrets.reduce((text, secret) => text.split(secret).join("<credential>"), exchange.error)) } : {}),
+  };
 }
 
 /** Every secret the run may put on the wire: the compatibility token plus named credentials. */
@@ -635,7 +717,7 @@ export async function runTs(
       const route = routeFor(api, op);
       // validateValue runs inside the traced region: a throw there is about a call that
       // really went out, and outside it the wire trace would be lost with the error.
-      const { value, traces } = await withFetchTrace(async () => {
+      const { value: returnedValue, traces } = await withFetchTrace(async () => {
         const returned = options.target === "generated-semantic"
           ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step)
           : route
@@ -647,11 +729,16 @@ export async function runTs(
                 ...(op.queryParams.length ? [step.query ?? {}] : []),
               ],
             );
-        if (!op.stream) validateValue(op.success, returned, step.name);
+        // undefined is the TypeScript SDK's "no body". It is compared below, against the wire.
+        if (!op.stream && returned !== undefined) validateValue(op.success, returned, step.name);
         return returned;
       }, { secrets: requestSecrets(options), comparisonKey: WIRE_COMPARISON_KEY, pathTemplate: op.path });
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
+      // The HTTP oracle and the Python SDK read an empty body as {}. The TypeScript SDK
+      // resolves it to undefined. Only an empty wire body maps to {}: an undefined over a
+      // real body stays undefined and fails the comparison.
+      const value = returnedValue === undefined && wireBodyEmpty(traces[traces.length - 1]) ? {} : returnedValue;
       let walk: PageWalk | undefined;
       let walkError: string | undefined;
       if (shouldWalk(api, op, step)) {
@@ -744,7 +831,7 @@ export async function runPython(
 import asyncio, importlib.util, inspect, json, os, sys
 ${[...importRoots].reverse().map((root) => `sys.path.insert(0, ${JSON.stringify(root)})`).join("\n")}
 ${PYTHON_WIRE_PRELUDE}
-_spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)})
+_spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)}${basename(sdkPath) === "__init__.py" ? `, submodule_search_locations=[${JSON.stringify(dirname(sdkPath))}]` : ""})
 if _spec is None or _spec.loader is None:
     raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})
 _mod = importlib.util.module_from_spec(_spec)
@@ -754,7 +841,8 @@ Client = getattr(_mod, ${JSON.stringify(className)}, None)
 if Client is None:
     if ${JSON.stringify(className)}.startswith("Async"):
         raise AttributeError("adapter does not define class ${className}")
-    _cands = [v for k, v in vars(_mod).items() if isinstance(v, type) and getattr(v, "__module__", "") == _mod.__name__ and not hasattr(v, "__required_keys__")]
+    # A package defines its classes in submodules and re-exports them from __init__.
+    _cands = [v for k, v in vars(_mod).items() if isinstance(v, type) and (getattr(v, "__module__", "") == _mod.__name__ or getattr(v, "__module__", "").startswith(_mod.__name__ + ".")) and not hasattr(v, "__required_keys__")]
     _client_like = [v for v in _cands if v.__name__.endswith("Client") or v.__name__.endswith("Published")]
     if _client_like:
         _cands = _client_like
@@ -1124,9 +1212,11 @@ export function compare(
   schemas: Record<string, Schema>,
   ignore: string[] = [],
   isVolatile?: (key: string) => boolean,
+  normalizer?: AuditNormalizer,
 ): ConformanceReport {
   const mismatches: Mismatch[] = [];
   const observations = [...oracle, ...others];
+  const oracleRequests = oracle.map((item) => ({ ...item.request, method: item.request?.method }));
   for (const observed of others) {
     const expected = oracle.find((item) =>
       observed.stepId && item.stepId
@@ -1134,6 +1224,21 @@ export function compare(
         : item.step === observed.step,
     );
     if (!expected) continue;
+    if (normalizer) {
+      // Audit mode: named normalization rules, structured differences, buyer severity.
+      const context = normalizer.context({
+        step: observed.step,
+        ...(observed.stepId ? { stepId: observed.stepId } : {}),
+        ...(observed.operationId ? { operationId: observed.operationId } : {}),
+        ...(observed.clientId ? { clientId: observed.clientId } : {}),
+        ...(observed.label ? { label: observed.label } : {}),
+      }, oracleRequests, oracle.indexOf(expected));
+      const deferred = new Set((expected.dispatchHeaders ?? []).map((name) => name.toLowerCase()));
+      for (const group of auditStepDifferences(expected, observed, { ...context, deferredHeaders: deferred }, normalizer)) {
+        mismatches.push(makeAuditMismatch(expected, observed, group, context));
+      }
+      continue;
+    }
     const requestCause = requestDiff(expected, observed, ignore);
     if (requestCause) {
       mismatches.push(makeMismatch(expected, observed, requestCause));
@@ -1280,6 +1385,150 @@ export function compare(
     oracle: "http",
     observations: observations.map(scrubPublicObservation),
     mismatches: mismatches.map(scrubPublicMismatch),
+    ...(normalizer ? { normalization: normalizer.applications.map((item) => scrubDiagnosticValue(item) as NormalizationApplication) } : {}),
+  };
+}
+
+interface DifferenceGroup {
+  difference: Difference;
+  related?: Difference[];
+}
+
+function firstLine(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const line = text.split("\n").map((item) => item.trim()).find(Boolean) ?? "";
+  return redactString(line.length > 200 ? `${line.slice(0, 200)}...` : line);
+}
+
+/** The audit-mode twin of compare()'s per-step flow. Same order of checks, structured output. */
+function auditStepDifferences(
+  expected: Observation,
+  observed: Observation,
+  context: StepContext,
+  normalizer: AuditNormalizer,
+): DifferenceGroup[] {
+  const wire = observed.wire?.[0];
+  const actual = wire?.url
+    ? { method: wire.method, url: wire.url, headers: wire.requestHeaders, body: wire.requestBody }
+    : observed.request;
+  const request = normalizer.request(context, expected.request, actual, wire?.url ? "wire" : "record");
+  if (request) {
+    return [{
+      difference: {
+        ...request,
+        clientOk: observed.ok,
+        ...(observed.status !== undefined ? { clientStatus: observed.status } : {}),
+      },
+    }];
+  }
+  if (clientDidNotRun(observed)) {
+    return [{ difference: { kind: "harness", path: "$", http: "ran", client: "did not run", detail: `published client did not execute: ${observed.error ?? "error"}` } }];
+  }
+  const droppedKey = (expected.dispatchHeaders ?? []).find((name) => {
+    const sent = (headers?: Record<string, string>) => Boolean(headers && Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase()));
+    return sent(expected.request?.headers) && !sent(observed.request?.headers);
+  });
+  if (droppedKey) {
+    return [{ difference: { kind: "request.header", path: `request.header.${droppedKey.toLowerCase()}`, http: "sent", client: "missing", detail: `missing dispatch header ${droppedKey}` } }];
+  }
+  const status = (http: number | string | undefined, client: number | string | undefined): DifferenceGroup => ({
+    difference: { kind: "outcome.status", path: "status", http: String(http ?? "none"), client: String(client ?? "none") },
+  });
+  const expectStatus = expected.expectStatus ?? observed.expectStatus;
+  if (expectStatus !== undefined) {
+    if (expected.status !== expectStatus) return [status(`${expected.status ?? "none"} (scenario expects ${expectStatus})`, observed.status)];
+    if (observed.status !== undefined && observed.status !== expectStatus) return [status(expected.status, observed.status)];
+    if (!observed.ok || observed.status === expectStatus) return [];
+  }
+  if (!expected.ok && !observed.ok) {
+    if (expected.status !== undefined && observed.status !== undefined && expected.status !== observed.status) {
+      return [status(expected.status, observed.status)];
+    }
+    return [];
+  }
+  if (expected.ok !== observed.ok) {
+    const detail = firstLine(expected.ok ? observed.error : expected.error);
+    return [{
+      difference: {
+        kind: expected.ok ? "outcome.client-failed" : "outcome.http-failed",
+        path: "outcome",
+        http: expected.ok ? String(expected.status ?? "ok") : String(expected.status ?? "error"),
+        client: expected.ok ? (observed.status !== undefined ? String(observed.status) : "error") : String(observed.status ?? "ok"),
+        ...(detail ? { detail } : {}),
+        clientOk: observed.ok,
+        ...(observed.status !== undefined ? { clientStatus: observed.status } : {}),
+      },
+    }];
+  }
+  if (expected.status !== undefined && observed.status !== undefined && expected.status !== observed.status) {
+    return [status(expected.status, observed.status)];
+  }
+  const header = normalizer.responseHeaders(context, expected.response?.headers, observed.response?.headers);
+  if (header) return [{ difference: header }];
+  const out: DifferenceGroup[] = [];
+  if (expected.stream && Array.isArray(expected.value) && Array.isArray(observed.value)) {
+    const streamCause = compareEvents(expected.value, observed.value);
+    if (streamCause) out.push({ difference: { kind: "stream", path: "$", http: "events", client: "events", detail: streamCause } });
+  } else {
+    // Worst first: the finding leads with its most severe difference, not the first key walked.
+    const found = worstFirst(normalizer.values(context, expected.value, observed.value));
+    if (found.length) {
+      const unwrap = envelopeUnwrapKey(expected.value, observed.value);
+      out.push(unwrap
+        ? { difference: { kind: "value.envelope", path: `$.${unwrap}`, http: "envelope", client: `HTTP.${unwrap}`, detail: describeCause(expected.value, observed.value) } }
+        : { difference: found[0]!, related: found });
+    }
+  }
+  const pagination = (detail: string): DifferenceGroup => ({ difference: { kind: "pagination", path: "$", http: "walk", client: "walk", detail } });
+  if (expected.walk && observed.walkError) {
+    out.push(pagination(`pagination: generated pager could not walk pages: ${observed.walkError}`));
+  } else if (expected.walk && !observed.walk) {
+    out.push(pagination("pagination: generated surface did not produce walk evidence"));
+  } else if (expected.walk && observed.walk) {
+    const walkCause = compareWalks(expected.walk, observed.walk);
+    if (walkCause) out.push(pagination(walkCause));
+  }
+  return out;
+}
+
+function makeAuditMismatch(expected: Observation, observed: Observation, group: DifferenceGroup, context: StepContext): Mismatch {
+  const { difference } = group;
+  const cause = redactString(renderCause(difference));
+  const values = difference.kind.startsWith("request.")
+    ? { expected: requestSummary(expected), observed: requestSummary(observed) }
+    : difference.kind === "pagination"
+      ? { expected: expected.walk?.ids, observed: observed.walk?.ids }
+      : { expected: expected.value, observed: observed.value ?? observed.error };
+  const safeExpected = redactValue(values.expected);
+  const safeObserved = redactValue(values.observed);
+  const findingClass = difference.kind === "harness" ? "harness" : classifyFindingClass(cause, safeObserved);
+  const judgement = judge(difference);
+  const confidence = confidenceFor(difference, {
+    clientRequest: observed.wire?.length ? "wire" : observed.ok ? "client-record" : "planned",
+    wroteBefore: context.wroteBefore,
+    wroteHere: context.writes,
+    harness: findingClass === "harness",
+  });
+  return {
+    step: observed.step,
+    stepId: observed.stepId,
+    operationId: observed.operationId,
+    surface: observed.surface,
+    expected: safeExpected,
+    observed: safeObserved,
+    cause,
+    severity: judgement.severity,
+    expectedStatus: expected.status,
+    observedStatus: observed.status,
+    label: observed.label,
+    clientId: observed.clientId,
+    class: findingClass,
+    difference,
+    ...(group.related && group.related.length > 1 ? { differences: group.related } : {}),
+    impact: judgement.impact,
+    severityReason: judgement.reason,
+    confidence: confidence.level,
+    confidenceReasons: confidence.reasons,
   };
 }
 
@@ -1324,7 +1573,7 @@ function scrubPublicObservation(observation: Observation): Observation {
 
 function scrubPublicMismatch(mismatch: Mismatch): Mismatch {
   const safe = scrubDiagnosticValue(mismatch) as Mismatch;
-  if (isRequestCause(mismatch.cause)) return safe;
+  if (isRequestCause(mismatch.cause) || mismatch.difference?.kind.startsWith("request.")) return safe;
   return {
     ...safe,
     expected: scrubResponseValue(mismatch.expected),
@@ -1495,7 +1744,7 @@ function safeUrlPair(left?: string, right?: string): [string | undefined, string
   }
 }
 
-function isRequestCause(cause: string): boolean {
+export function isRequestCause(cause: string): boolean {
   return /^(path|path encoding|query|body encoding|request body|authorization|content-type)/.test(cause);
 }
 

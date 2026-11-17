@@ -687,6 +687,21 @@ describe("generated TypeScript transport behavior", () => {
     }
   });
 
+  it("times out a transport that never settles and never reads the signal", async () => {
+    const runtime = await loadRuntime();
+    let sends = 0;
+    const client = new runtime.Client({
+      baseUrl: "http://127.0.0.1:1",
+      auth: { kind: "bearer", token: "x" },
+      timeout: 15,
+      maxRetries: 0,
+      transport: { send: () => { sends += 1; return new Promise<Response>(() => {}); } },
+    });
+    const error = await rejection(call(runtime, client, "getInherited"));
+    expect(error).toBeInstanceOf(runtime.errors.TimeoutError);
+    expect(sends).toBe(1);
+  });
+
   it.each([408, 409])("retries safe GET status %s through injected backoff and sleep", async (status) => {
     const runtime = await loadRuntime();
     let hits = 0;
@@ -917,8 +932,10 @@ describe("declared scheme named kind", () => {
     expect(files["sdk.ts"]).toContain('"x-kind"');
     expect(files["sdk.ts"]).toContain('"x-other"');
     expect(files["sdk.py"]).toContain('"x-other"');
-    // The code-mode skill (emitted for large APIs) names the env var for every
-    // required scheme instead of pointing every credential at LOCKSTEP_TOKEN.
+    // The code-mode skill (emitted for large APIs) sends every required scheme
+    // to its own env var instead of pointing every credential at LOCKSTEP_TOKEN.
+    // Kit docs carry no LOCKSTEP_ names, so the skill points at the AUTH_SCHEMES
+    // table in mcp.ts, and that table names one variable per scheme.
     const wideSpec = JSON.parse(spec) as { paths: Record<string, unknown> };
     for (let index = 1; index <= 17; index += 1) {
       wideSpec.paths[`/res${index}`] = {
@@ -926,9 +943,12 @@ describe("declared scheme named kind", () => {
       };
     }
     const wideFiles = generateSurfaces(parseOpenApi("kind-wide.json", JSON.stringify(wideSpec))).files;
-    const skill = wideFiles["skills/code-mode/SKILL.md"] ?? "";
-    expect(skill).toContain("LOCKSTEP_AUTH_KIND");
-    expect(skill).toContain("LOCKSTEP_AUTH_OTHER");
+    const skill = wideFiles["skills/kind-code-mode/SKILL.md"] ?? "";
+    expect(skill).toContain("environment variables named in the `AUTH_SCHEMES` table in `mcp.ts`");
+    expect(skill).not.toContain("LOCKSTEP_TOKEN");
+    const table = /^const AUTH_SCHEMES: [^=]+= (\{.*\});$/m.exec(wideFiles["mcp.ts"] ?? "")?.[1] ?? "{}";
+    const envs = Object.fromEntries(Object.entries(JSON.parse(table) as Record<string, { env: string }>).map(([name, row]) => [name, row.env]));
+    expect(envs).toEqual({ kind: "LOCKSTEP_AUTH_KIND", other: "LOCKSTEP_AUTH_OTHER" });
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-kind-"));
     writeGenerated(dir, files);

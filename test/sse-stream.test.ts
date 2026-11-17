@@ -9,6 +9,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { spawnPython } from "../src/python-floor.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const spec = JSON.stringify({
   openapi: "3.1.0",
@@ -38,18 +39,20 @@ it("keeps a declared nested SSE route on its established namespace across every 
 
   expect(stream.semantic.ts).toMatchObject({ resource: "ticksStream", method: "list" });
   expect(stream.semantic.py).toMatchObject({ resource: "ticks_stream", method: "list" });
-  expect(stream.cli).toEqual({ resource: "ticksStream", command: "list" });
+  expect(stream.cli).toEqual({ resource: "ticks-stream", command: "list" });
   expect(stream.mcp).toEqual({ resource: "ticksStream", verb: "list" });
   expect(stream.docs).toEqual({ resource: "ticksStream", method: "list" });
-  expect(files["sdk.ts"]).toContain("ticksStream: {");
-  expect(files["sdk.ts"]).toContain("readonly stream =");
-  expect(files["sdk.ts"]).toContain("readonly iterate =");
+  expect(files["sdk.ts"]).toContain("readonly ticksStream: ");
+  expect(files["sdk.ts"]).toContain("  async stream(");
+  expect(files["sdk.ts"]).toContain("  async *iterate(");
   expect(files["sdk.py"]).toContain("self.ticks_stream:");
-  expect(files["cli.ts"]).toContain('"ticksStream":["list"]');
+  expect(readCliSpec(files["cli.ts"] ?? "")?.commands.find((command) => command.key === "ticks-stream list")?.output).toBe("stream");
+  // The CLI shows the namespace in kebab-case; the camelCase spelling still runs (#84).
+  expect(readCliSpec(files["cli.ts"] ?? "")?.resources.find((resource) => resource.name === "ticks-stream")?.aliases).toEqual(["ticksStream"]);
   expect(files["mcp.ts"]).toContain('"resource": "ticksStream"');
   // The README quickstart only shows a safe, runnable non-stream call, so the
-  // stream namespace is pinned through its operation reference row instead.
-  expect(files["README.md"]).toContain("`ticksStream list` - `GET /ticks/stream`");
+  // stream namespace is pinned through its row in the API reference index instead.
+  expect(files["api.md"]).toContain("| [`list`](reference/ticks-stream.md#list) | `GET /ticks/stream` |");
   expect(JSON.parse(files["surface-manifest.json"] ?? "")).toEqual(plan);
 });
 
@@ -572,14 +575,19 @@ const getBodySpec = JSON.stringify({
 });
 
 describe("SSE request contracts", () => {
-  it("rejects a GET stream request body instead of silently dropping it", () => {
+  it("keeps a GET stream whose optional body cannot be sent, and names the dropped body", () => {
     const getBodyIr = parseOpenApi("get-body.json", getBodySpec);
-    expect(getBodyIr.resources).toEqual([]);
-    expect(getBodyIr.omitted).toEqual([
+    const [op] = getBodyIr.resources.flatMap((resource) => resource.operations);
+    expect(op?.id).toBe("streamTicks");
+    expect(op?.body).toBeUndefined();
+    expect(getBodyIr.omitted).toBeUndefined();
+    expect(getBodyIr.degraded).toMatchObject([
       {
         method: "get",
         path: "/ticks/stream",
-        reason: "GET request body is not supported by generated transports",
+        construct: "operation.getBody",
+        severity: "degraded",
+        pointer: "#/paths/~1ticks~1stream/get/requestBody",
       },
     ]);
   });

@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import ts from "typescript";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
+import { compileTsSdkModules } from "./ts-sdk-modules.js";
+import { bundleCli } from "./cli-kit/bundle.js";
 
 export interface PackageNames {
   npm: string;
@@ -15,9 +17,15 @@ export interface PackageArtifactSources {
   sdkTs: string;
   cliTs: string;
   mcpTs: string;
+  /** The runnable MCP server. Optional so callers that package older kits still compile. */
+  mcpServerTs?: string;
   sdkPy: string;
+  /** The Python package, file paths relative to the package root. Without it the single file becomes `__init__.py`. */
+  pyModules?: Record<string, string>;
   webhooksTs?: string;
   webhooksPy?: string;
+  /** The SDK module tree under `sdk/`. When present it is compiled per module so the package tree-shakes. */
+  sdkModules?: Record<string, string>;
 }
 
 export interface PackageArtifactOptions {
@@ -91,10 +99,10 @@ const compiledCache = new Map<string, Readonly<Record<string, string>>>();
  * is checked by the strict gate before packaging, while this pass only lowers
  * syntax and emits declarations.
  */
-export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "webhooksTs">): Record<string, string> {
+export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): Record<string, string> {
   const cacheKey = createHash("sha256")
     .update(sources.sdkTs).update("\0").update(sources.cliTs).update("\0").update(sources.mcpTs).update("\0")
-    .update(sources.webhooksTs ?? "")
+    .update(sources.webhooksTs ?? "").update("\0").update(sources.mcpServerTs ?? "")
     .digest("hex");
   const cached = compiledCache.get(cacheKey);
   if (cached) return { ...cached };
@@ -103,6 +111,7 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
     ["sdk", rewriteLocalTsImports(sources.sdkTs)],
     ["cli", rewriteLocalTsImports(sources.cliTs)],
     ["mcp", rewriteLocalTsImports(sources.mcpTs)],
+    ...(sources.mcpServerTs ? [["mcp-server", rewriteLocalTsImports(sources.mcpServerTs)] as const] : []),
     ...(sources.webhooksTs ? [["webhooks", rewriteLocalTsImports(sources.webhooksTs)] as const] : []),
   ]);
   const emitted: Record<string, string> = {};
@@ -132,19 +141,35 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
   return { ...emitted };
 }
 
-function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean): string {
+function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false, mcpServer = false): string {
   const publish = options.publish;
   const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
   const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
+  // With the module tree, the ESM root is the tree's index, so the root and every
+  // subpath share one copy of each class: an error thrown through a subpath resource is
+  // instanceof the class imported from the package root. CJS keeps its own build.
+  const esmRoot = modules
+    ? { types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" }
+    : { types: "./dist/sdk.d.mts", default: "./dist/sdk.mjs" };
   const exports: Record<string, unknown> = {
     ".": {
-      import: { types: "./dist/sdk.d.mts", default: "./dist/sdk.mjs" },
+      import: esmRoot,
       require: { types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" },
     },
     "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
     "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
   };
+  if (mcpServer) exports["./mcp-server"] = { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" };
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
+  if (modules) {
+    // One file per module, so importing a single resource does not pull in the others.
+    // The condition is "default", not "import": the tree is ESM only, and Node 22.12 (the
+    // engines floor) loads it from require() too, so a CJS caller can take one resource.
+    // Its types are .d.mts only: a CJS TypeScript caller needs module nodenext for them.
+    exports["./modules"] = { types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" };
+    exports["./core"] = { types: "./dist/sdk/core/index.d.mts", default: "./dist/sdk/core/index.mjs" };
+    exports["./resources/*"] = { types: "./dist/sdk/resources/*.d.mts", default: "./dist/sdk/resources/*.mjs" };
+  }
   return `${JSON.stringify({
     name: names.npm,
     version: options.version,
@@ -155,14 +180,19 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     type: "module",
     exports,
     main: "./dist/sdk.cjs",
-    module: "./dist/sdk.mjs",
-    types: "./dist/sdk.d.mts",
-    bin: { [names.npmBin]: `./bin/${names.npmBin}.mjs` },
+    module: esmRoot.default,
+    types: esmRoot.types,
+    bin: {
+      [names.npmBin]: `./bin/${names.npmBin}.mjs`,
+      ...(mcpServer ? { [`${names.npmBin}-mcp`]: `./bin/${names.npmBin}-mcp.mjs` } : {}),
+    },
     files: [
       "dist",
       "bin",
       "tests/smoke.mjs",
       "README.md",
+      "CLI.md",
+      ...(mcpServer ? ["MCP.md"] : []),
       "CHANGELOG.md",
       "quickstart.mjs",
       "artifact-manifest.json",
@@ -180,13 +210,31 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
       typescript: ts.version,
     },
     sideEffects: false,
-    engines: { node: ">=22" },
+    // The module-tree subpaths are ESM only. A CJS caller loads them through
+    // require(esm), which Node turned on without a flag in 22.12.
+    engines: { node: modules ? ">=22.12" : ">=22" },
     ...(publish?.npm?.access ? { publishConfig: { access: publish.npm.access } } : {}),
   }, null, 2)}\n`;
 }
 
+/** Trove classifiers for every CPython minor from the floor to the newest the kit is checked on. */
+function pythonClassifiers(requires: string): string[] {
+  const floor = Number(/>=3\.(\d+)/.exec(requires)?.[1] ?? "9");
+  const minors = Array.from({ length: Math.max(0, 14 - floor + 1) }, (_, index) => floor + index);
+  return [
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    ...minors.map((minor) => `Programming Language :: Python :: 3.${minor}`),
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+  ];
+}
+
 function pyproject(names: PackageNames, options: PackageArtifactOptions): string {
   const packageRoot = `src/${names.pythonPath.split("/")[0] ?? names.pythonPath}`;
+  const keywords = [...new Set([...names.pythonDistribution.split(/[-_.]+/).filter((part) => part && part !== "api"), "api", "sdk", "client"])];
+  const repository = options.publish?.repository?.replace(/^git\+/, "").replace(/\.git$/, "");
   return `[build-system]
 requires = ["hatchling==1.27.0"]
 build-backend = "hatchling.build"
@@ -196,14 +244,35 @@ name = ${JSON.stringify(names.pythonDistribution)}
 version = ${JSON.stringify(options.version)}${options.publish?.license ? `\nlicense = ${JSON.stringify(options.publish.license)}` : ""}
 ${options.description ? `description = ${JSON.stringify(options.description)}\n` : ""}readme = "README.md"
 requires-python = ${JSON.stringify(options.pythonRequires)}
+keywords = [${keywords.map((keyword) => JSON.stringify(keyword)).join(", ")}]
+classifiers = [
+${pythonClassifiers(options.pythonRequires).map((line) => `  ${JSON.stringify(line)},`).join("\n")}
+]
 dependencies = [
   "httpx>=0.27.0",
   "pydantic>=2.11,<2.14",
-  "typing-extensions>=4.1.0; python_version < '3.11'",
+  "typing-extensions>=4.10",
 ]
 
-[dependency-groups]
-dev = ["pyright==1.1.411"]
+${repository && /^https:\/\//.test(repository) ? `[project.urls]
+Repository = ${JSON.stringify(repository)}
+
+` : ""}[dependency-groups]
+dev = ["pyright==1.1.411", "mypy>=1.19"]
+
+# The package passes pyright strict and mypy --strict. Package modules share
+# underscore helpers, so private usage across them is not an error; these are
+# the two relaxations hand-maintained Python SDKs also make.
+[tool.pyright]
+include = [${JSON.stringify(packageRoot)}]
+typeCheckingMode = "strict"
+pythonVersion = ${JSON.stringify(/>=\s*(3\.\d+)/.exec(options.pythonRequires)?.[1] ?? "3.9")}
+reportPrivateUsage = false
+reportImportCycles = false
+
+[tool.mypy]
+strict = true
+files = [${JSON.stringify(packageRoot)}]
 
 [tool.hatch.build]
 reproducible = true
@@ -225,6 +294,8 @@ include = [
   "release-manifest.json",
   "surface-manifest.json",
 ]
+# go/ is the Go module; its README.md matches the unanchored include above.
+exclude = ["/go"]
 `;
 }
 
@@ -239,14 +310,18 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   }
   return {
     ...compiled,
-    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs)),
+    ...(sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
+    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)),
     "pyproject.toml": pyproject(names, options),
-    [`bin/${names.npmBin}.mjs`]: `#!/usr/bin/env node\nimport { main } from "../dist/cli.mjs";\n\nmain().catch((error) => {\n  const value = error && typeof error === "object" ? error : {};\n  process.stderr.write(JSON.stringify({ error: value.message ?? String(error), status: value.status }) + "\\n");\n  process.exit(1);\n});\n`,
+    // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
+    [`bin/${names.npmBin}.mjs`]: bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
     ...packageParents,
-    [`${packageDir}/__init__.py`]: sources.sdkPy,
+    ...(sources.pyModules
+      ? Object.fromEntries(Object.entries(sources.pyModules).map(([file, text]) => [`${packageDir}/${file}`, text]))
+      : { [`${packageDir}/__init__.py`]: sources.sdkPy }),
     [`${packageDir}/py.typed`]: "",
     ...(sources.webhooksPy
-      ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", "from . import ") }
+      ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", sources.pyModules ? "from .types import " : "from . import ") }
       : {}),
   };
 }

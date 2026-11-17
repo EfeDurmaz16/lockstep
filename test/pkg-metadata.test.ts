@@ -72,13 +72,14 @@ describe("artifact delivery metadata", () => {
     expect(pkg.name).toBeTruthy();
     expect(pkg.version).toBe("0.1.0");
     expect(pkg.type).toBe("module");
-    expect(pkg.exports?.["."]?.import).toEqual({ types: "./dist/sdk.d.mts", default: "./dist/sdk.mjs" });
+    // ESM resolves to the module tree's index, so the root and every subpath share one class graph.
+    expect(pkg.exports?.["."]?.import).toEqual({ types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" });
     expect(pkg.exports?.["."]?.require).toEqual({ types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" });
-    expect(pkg.types).toBe("./dist/sdk.d.mts");
+    expect(pkg.types).toBe("./dist/sdk/index.d.mts");
     expect(pkg.files).not.toContain("sdk.ts");
     expect(pkg.files).not.toContain("sdk.py");
     expect(pkg.sideEffects).toBe(false);
-    expect(pkg.engines?.node).toBe(">=22");
+    expect(pkg.engines?.node).toBe(">=22.12");
     expect(pkg.files).toContain("dist");
     expect(pkg.files).not.toContain("sdk");
     expect(pkg.devDependencies).toEqual({ "@types/node": "24.13.3", pyright: "1.1.411", typescript: ts.version });
@@ -93,16 +94,22 @@ describe("artifact delivery metadata", () => {
     const pythonImport = pythonImportOf(files);
     expect(files["py.typed"]).toBeUndefined();
     expect(files["sdk/__init__.py"]).toBeUndefined();
-    expect(files[`src/${pythonImport}/__init__.py`]).toBe(files["sdk.py"]);
+    // The package is split into modules; sdk.py is the single-file build of the same code.
+    expect(files[`src/${pythonImport}/__init__.py`]).toContain("from ._client import");
+    expect(files[`src/${pythonImport}/_client.py`]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
+    expect(files["sdk.py"]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
     expect(files[`src/${pythonImport}/py.typed`]).toBe("");
     expect(files["pyproject.toml"]).toContain(`packages = ["src/${pythonImport}"]`);
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
     expect(files["README.md"]).toContain(`from ${pythonImport} import`);
     expect(files["README.md"]).not.toContain("from sdk import");
-    expect(files["README.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`${pythonImport}\`.`);
+    expect(files["MAINTAINING.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`${pythonImport}\`.`);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(pkg.name)}`);
-    expect(files["README.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
-    expect(files["README.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
+    // No publish target is declared, so the README installs from this folder, never by a guessed registry name.
+    expect(files["README.md"]).toContain(`npm install /path/to/${pkg.name}-kit`);
+    expect(files["README.md"]).toContain(`pip install /path/to/${pkg.name}-kit`);
+    expect(files["MAINTAINING.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
+    expect(files["MAINTAINING.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
     expect(files["README.md"]).not.toMatch(/\btsx\b/i);
     expect(files["cli.ts"]).toContain('from "./sdk.ts"');
     // The contract is that every surface reaches the SDK by a relative path inside this
@@ -115,10 +122,10 @@ describe("artifact delivery metadata", () => {
     expect(files["quickstart.mjs"]).toContain(`from ${JSON.stringify(pkg.name)}`);
     expect(files["quickstart.py"]).toContain("with ");
     expect(files["quickstart_async.py"]).toContain("async with ");
-    expect(files["README.md"]).toContain("lockstep publish --npm --pypi --initial-release");
-    expect(files["README.md"]).toContain("lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json");
-    expect(files["README.md"]).toContain('"initialRelease": true');
-    expect(files["README.md"]).toContain(`"irSha256": "${canonicalIrSha256(ir)}"`);
+    expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --initial-release");
+    expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json");
+    expect(files["MAINTAINING.md"]).toContain('"initialRelease": true');
+    expect(files["MAINTAINING.md"]).toContain(`"irSha256": "${canonicalIrSha256(ir)}"`);
   });
 
   it("builds a wheel whose typed sdk package is the verified source", () => {
@@ -137,6 +144,21 @@ describe("artifact delivery metadata", () => {
     expect(verifyPythonWheel(root, wheel)).toEqual([]);
     expect(verifyPythonWheel(root, wheel, { command: "/definitely/missing/python", args: [] })).toEqual([
       expect.stringMatching(/could not inspect .*ENOENT/),
+    ]);
+    // A member the source gate never verified (an extension module that shadows _constants.py,
+    // a stub that changes the types buyers see) is refused even though every .py matches.
+    const tampered = join(dist, "tampered.whl");
+    const append = spawnSync("python3", ["-I", "-c", [
+      "import shutil, sys, zipfile",
+      "shutil.copy(sys.argv[1], sys.argv[2])",
+      "with zipfile.ZipFile(sys.argv[2], 'a') as wheel:",
+      "    wheel.writestr(sys.argv[3] + '/_constants.cpython-313-darwin.so', b'x')",
+      "    wheel.writestr(sys.argv[3] + '/_client.pyi', 'x: int')",
+    ].join("\n"), wheel, tampered, pythonImport], { encoding: "utf8" });
+    expect(append.status, append.stderr).toBe(0);
+    expect(verifyPythonWheel(root, tampered)).toEqual([
+      expect.stringMatching(new RegExp(`contains ${pythonImport}/_constants\\.cpython-313-darwin\\.so, which is not a verified package source file`)),
+      expect.stringMatching(new RegExp(`contains ${pythonImport}/_client\\.pyi, which is not a verified package source file`)),
     ]);
     const imported = spawnSync(
       "uv",

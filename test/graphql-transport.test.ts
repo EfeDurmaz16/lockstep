@@ -10,6 +10,7 @@ import { parseGraphql } from "../src/graphql.js";
 import { compare, runHttp, runPython, runTs } from "../src/harness.js";
 import { executeScenario } from "../src/scenario.js";
 import { writeGenerated } from "../src/write.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };
 type APIPromise<T = unknown> = Promise<T> & {
@@ -96,8 +97,8 @@ describe("generated TypeScript GraphQL transport", () => {
       const options = { baseUrl: server.url, token: "fixture-token" };
       const http = await runHttp(ir, steps, options);
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, options);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, options);
-      const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, options);
+      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, options);
+      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, options);
       expect([...http, ...ts, ...py, ...pyAsync]).toEqual([
         expect.objectContaining({ surface: "http", ok: false, status: 200, failureKind: "graphql" }),
         expect.objectContaining({ surface: "ts", ok: false, status: 200 }),

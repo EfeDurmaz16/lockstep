@@ -1,0 +1,8 @@
+syntax = "proto3";
+package notes.v1;
+import "google/api/annotations.proto";
+message Note { string id = 1; string title = 2; }
+message GetNoteRequest { string id = 1; }
+service NotesService {
+  rpc GetNote(GetNoteRequest) returns (Note) { option (google.api.http) = { get: "/v1/notes/{id}" }; }
+}

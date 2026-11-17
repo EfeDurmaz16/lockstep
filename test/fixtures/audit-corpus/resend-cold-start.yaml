@@ -1,0 +1,29 @@
+# Cold-start audit B12 (2026-11-17), resend npm 6.38.1, scenarios as written by the
+# stranger. On main this gave 4 findings, 3 high, all false:
+#   high F02-F04 content-type: expected absent, observed application/json
+#   medium F01 id: expected string, observed string
+name: Resend wired
+scenarios:
+  - name: send-then-get
+    steps:
+      - operation: emails/send
+        name: send
+        capture:
+          email_id: $.id
+        body:
+          from: a@b.co
+          to: c@d.co
+          subject: hi
+          html: "<p>x</p>"
+      - operation: emails/get
+        name: get sent
+        args:
+          email_id: $email_id
+  - name: list-api-keys
+    steps:
+      - operation: api-keys/list
+        name: list keys
+  - name: list-domains
+    steps:
+      - operation: domains/list
+        name: list domains

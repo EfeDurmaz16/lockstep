@@ -54,12 +54,13 @@ describe("generated public-surface DX", () => {
 
     expect(list.semantic.ts).toMatchObject({ resource: "orders", method: "listItems" });
     expect(list.semantic.py).toMatchObject({ resource: "orders", method: "list_items" });
-    expect(list.cli).toEqual({ resource: "orders", command: "listItems" });
+    // The CLI spells the same decision in kebab-case; the camel spelling still dispatches.
+    expect(list.cli).toEqual({ resource: "orders", command: "list-items" });
     expect(list.mcp).toEqual({ resource: "orders", verb: "listItems" });
     expect(list.docs).toEqual({ resource: "orders", method: "listItems" });
     expect(add.semantic.ts).toMatchObject({ resource: "orders", method: "addItem" });
     expect(add.semantic.py).toMatchObject({ resource: "orders", method: "add_item" });
-    expect(add.cli).toEqual({ resource: "orders", command: "addItem" });
+    expect(add.cli).toEqual({ resource: "orders", command: "add-item" });
     expect(add.mcp).toEqual({ resource: "orders", verb: "addItem" });
     expect(add.docs).toEqual({ resource: "orders", method: "addItem" });
 
@@ -88,7 +89,8 @@ describe("generated public-surface DX", () => {
       const pythonMethod = method!.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
       expect(operation.semantic.ts).toMatchObject({ resource: "projects", method });
       expect(operation.semantic.py).toMatchObject({ resource: "projects", method: pythonMethod });
-      expect(operation.cli).toEqual({ resource: "projects", command: method });
+      // Same word in CLI casing: getCategory is get-category.
+      expect(operation.cli).toEqual({ resource: "projects", command: method!.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`) });
       expect(operation.mcp).toEqual({ resource: "projects", verb: method });
       expect(operation.docs).toEqual({ resource: "projects", method });
     }
@@ -102,9 +104,11 @@ describe("generated public-surface DX", () => {
     expect(py).toContain("class OrdersListParams(TypedDict):");
     expect(py).toContain("cursor: NotRequired[str]");
     expect(py).toContain("limit: NotRequired[int]");
-    expect(rawDeclarations).toHaveLength(6);
+    // Sync and async raw operation mixins (RawAPI inherits them) and their with_raw_response wrappers.
+    expect(rawDeclarations).toHaveLength(4);
     expect(py.match(/def paginate\(self, query: Optional\[OrdersListParams\] = None, \*, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> (?:Async)?Iterator\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
-    expect(py.match(/def list_all\(self, query: Optional\[OrdersListParams\] = None, \*, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> list\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
+    // The resource class defines list(), so its annotations use the shadow-safe typing.List.
+    expect(py.match(/def list_all\(self, query: Optional\[OrdersListParams\] = None, \*, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> List\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
     expect(py).toMatch(/def list\(self, \*, cursor: Union\[str, _NotGiven\]/);
     expect(py).not.toMatch(/def listOrders\(self, query: Optional\[dict\[str, object\]\]/);
 

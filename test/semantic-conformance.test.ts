@@ -12,6 +12,8 @@ import {
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3",
@@ -175,8 +177,8 @@ describe("generated semantic conformance", () => {
     ];
     const options = { baseUrl, target: "generated-semantic" as const, surfacePlan: surfacePlanFromFiles(ir, files) };
     const oracle = await runHttp(ir, steps, options);
-    const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, options);
-    const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, options);
+    const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, options);
+    const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, options);
 
     expect(compare(oracle, [...py, ...pyAsync], ir.schemas).mismatches).toEqual([]);
     expect(bodies).toEqual([
@@ -273,7 +275,7 @@ describe("generated semantic conformance", () => {
     expect(manifest.semantic.ts.resource).toBe("purchases");
     expect(generated.files["README.md"]).toContain("client.purchases.list");
     expect(generated.files["README.md"]).not.toContain("client.orders.list");
-    expect(generated.files["cli.ts"]).toContain('const COMPLETION: Record<string, string[]> = {"purchases"');
+    expect(readCliSpec(generated.files["cli.ts"] ?? "")?.resources[0]?.name).toBe("purchases");
     expect(generated.files["mcp.ts"]).toContain('"resource": "purchases"');
     expect(generated.files["mcp.ts"]).toContain("client.purchases.list");
   });
@@ -289,9 +291,11 @@ describe("generated semantic conformance", () => {
     });
     const planned = generated.plan.operations.find((row) => row.operationId === "createOrder")!;
     const originalTs = generated.files["sdk.ts"] ?? "";
+    // The raw map binds the resource method when the client is built. Replacing the
+    // method on the resource afterwards breaks the semantic call and leaves raw intact.
     const tsBroken = originalTs.replace(
-      new RegExp(`return this\\.client\\.raw\\.${planned.raw.ts}\\([^\\n]+\\);`),
-      'return Promise.resolve({ id: "broken", "display-name": "broken" } as never);',
+      "    Object.assign(this, this.raw",
+      `    (this.${planned.semantic.ts.resource} as unknown as Record<string, unknown>)[${JSON.stringify(planned.semantic.ts.method)}] = () => Promise.resolve({ id: "broken", "display-name": "broken" } as never);\n    Object.assign(this, this.raw`,
     );
     expect(tsBroken).not.toBe(originalTs);
     const tsPath = join(generated.dir, "sdk-broken.ts");

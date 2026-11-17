@@ -1,32 +1,68 @@
-# Copy to .github/workflows/lockstep.yml
-# Requires lockstep.yaml in the repository root.
-# Set LOCKSTEP_TOKEN as a repository secret. Do not commit it.
+# Copy to .github/workflows/lockstep.yml in the API repository.
+# Needs lockstep.yaml at the repository root and the generated kit committed under generate.out.
+# Pull requests: lockstep verify fails when the committed kit is stale against the spec; lockstep check runs the sampled checks.
+# Nightly: lockstep trust against the live API; it fails when the API refuses the token. Set the LOCKSTEP_TOKEN
+# secret, and LOCKSTEP_BASE_URL when the API is not at the spec's server URL. Do not commit either value.
+# When lockstep.yaml declares mode: live, scenarios, and published clients, add a step that runs
+# lockstep audit --require-live after trust (see docs/ci.md).
 
 name: lockstep
+
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  api:
+  verify:
+    name: "Drift gate and sampled conformance"
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "22"
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm lockstep inspect
-      - run: pnpm lockstep generate
-      # Four claims: SDK=HTTP, CLI=SDK, MCP execute=SDK, docs run.
-      - run: pnpm lockstep check
-      - run: pnpm lockstep diff --observe
-      - run: pnpm lockstep audit --out lockstep-audit
+          persist-credentials: "false"
+      - name: "Install Lockstep, then lockstep verify and lockstep check"
+        uses: EfeDurmaz16/lockstep@66af559ab7dd981af7141da0b59c00ed5fe72378 # lockstep-action
+        with:
+          verify: "true"
+          check: "true"
+
+  nightly:
+    name: "Nightly spec vs live API"
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: "false"
+      - name: "Install Lockstep"
+        uses: EfeDurmaz16/lockstep@66af559ab7dd981af7141da0b59c00ed5fe72378 # lockstep-action
+        with:
+          verify: "false"
+          check: "false"
+      - name: "Require the API secrets"
         env:
           LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: lockstep-audit
-          path: lockstep-audit
+        run: |
+          : "${LOCKSTEP_TOKEN:?set GitHub secret LOCKSTEP_TOKEN}"
+      - name: "Compare the spec with the live API (GET only)"
+        env:
+          LOCKSTEP_BASE_URL: ${{ secrets.LOCKSTEP_BASE_URL }}
+          LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}
+        run: |
+          set -- --out "$RUNNER_TEMP/lockstep-trust" --fail-on-auth
+          if [ -n "${LOCKSTEP_BASE_URL:-}" ]; then set -- "$@" --base-url "$LOCKSTEP_BASE_URL"; fi
+          lockstep trust "$@"

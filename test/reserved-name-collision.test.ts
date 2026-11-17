@@ -197,5 +197,6 @@ describe("reserved-name collisions", () => {
     expect(sdk).toMatch(/AsyncIterableIteratorSchema/);
     expect(sdk).toMatch(/IteratorResultSchema/);
     expect(sdk).toMatch(/ExcludeSchema/);
+    expect(sdk).toMatch(/WeakSetSchema/);
   });
 });

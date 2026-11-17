@@ -1,0 +1,132 @@
+{
+  "ref": "refs/heads/main",
+  "before": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+  "after": "1f2e3d4c5b6a79881726354433221100ffeeddcc",
+  "created": false,
+  "deleted": false,
+  "forced": false,
+  "base_ref": null,
+  "compare": "https://github.com/acme/internal-tools/compare/x",
+  "commits": [
+    {
+      "id": "1f2e3d4c5b6a79881726354433221100ffeeddcc",
+      "tree_id": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+      "distinct": true,
+      "message": "Make customer email nullable and require tax_id",
+      "timestamp": "2026-11-17T08:59:30Z",
+      "url": "https://github.com/acme/internal-tools/commit/1f2e3d4c5b6a79881726354433221100ffeeddcc",
+      "author": {
+        "name": "Acme Dev",
+        "email": "dev@acme.example",
+        "username": "acme-dev"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "username": "web-flow"
+      },
+      "added": [],
+      "removed": [],
+      "modified": [
+        "openapi.yaml"
+      ]
+    }
+  ],
+  "head_commit": {
+    "id": "1f2e3d4c5b6a79881726354433221100ffeeddcc",
+    "tree_id": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+    "distinct": true,
+    "message": "Make customer email nullable and require tax_id",
+    "timestamp": "2026-11-17T08:59:30Z",
+    "url": "https://github.com/acme/internal-tools/commit/1f2e3d4c5b6a79881726354433221100ffeeddcc",
+    "author": {
+      "name": "Acme Dev",
+      "email": "dev@acme.example",
+      "username": "acme-dev"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "username": "web-flow"
+    },
+    "added": [],
+    "removed": [],
+    "modified": [
+      "openapi.yaml"
+    ]
+  },
+  "repository": {
+    "id": 5099,
+    "name": "internal-tools",
+    "full_name": "acme/internal-tools",
+    "private": false,
+    "owner": {
+      "login": "acme",
+      "id": 1000,
+      "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+      "gravatar_id": "",
+      "html_url": "https://github.com/acme",
+      "type": "Organization",
+      "site_admin": false
+    },
+    "html_url": "https://github.com/acme/internal-tools",
+    "description": null,
+    "fork": false,
+    "created_at": 1792314000,
+    "updated_at": "2019-05-15T15:20:41Z",
+    "pushed_at": 1794906000,
+    "homepage": null,
+    "size": 0,
+    "stargazers_count": 0,
+    "watchers_count": 0,
+    "language": "Ruby",
+    "has_issues": true,
+    "has_projects": true,
+    "has_downloads": true,
+    "has_wiki": true,
+    "has_pages": true,
+    "forks_count": 1,
+    "archived": false,
+    "disabled": false,
+    "open_issues_count": 2,
+    "license": null,
+    "forks": 1,
+    "open_issues": 2,
+    "watchers": 0,
+    "default_branch": "main",
+    "stargazers": 0,
+    "master_branch": "master",
+    "is_template": false,
+    "topics": [],
+    "visibility": "public",
+    "web_commit_signoff_required": false,
+    "custom_properties": {},
+    "node_id": "MDEwOlJlcG9zaXRvcnkx"
+  },
+  "pusher": {
+    "name": "acme-dev",
+    "email": "dev@acme.example"
+  },
+  "organization": {
+    "login": "acme",
+    "id": 1000,
+    "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+    "gravatar_id": "",
+    "html_url": "https://github.com/acme",
+    "type": "Organization",
+    "site_admin": false
+  },
+  "sender": {
+    "login": "acme-dev",
+    "id": 2000,
+    "node_id": "MDEyOk9yZ2FuaXphdGlvbjEwMDA=",
+    "gravatar_id": "",
+    "html_url": "https://github.com/acme-dev",
+    "type": "User",
+    "site_admin": false
+  },
+  "installation": {
+    "id": 4242,
+    "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNDI0Mg=="
+  }
+}

@@ -47,14 +47,14 @@ describe("shipped proof-scope documentation", () => {
     expect(verification).toContain("every probe returns no HTTP status");
     expect(verification).toContain("individual transport errors are gaps");
     expect(verification).toContain("reachable oracle with zero covered operations is inconclusive");
-    expect(cli).toContain("1 failed or inconclusive check");
+    expect(cli).toContain("the comparison is INCONCLUSIVE: no covered operation");
     expect(changeImpact).toContain("code-mode `mcp.ts` catalog entry or classic tool definition");
   });
 
   it("keeps generated kit guidance and command help inside the implemented scope", () => {
     const source = shippedText("examples/linear/schema.graphql");
     const generated = generateSurfaces(parseGraphql("examples/linear/schema.graphql", source), { specText: source }).files;
-    const generatedReadme = generated["README.md"] ?? "";
+    const generatedReadme = generated["MAINTAINING.md"] ?? "";
     const checkHelp = formatHelp("check");
     const generateHelp = formatHelp("generate");
 

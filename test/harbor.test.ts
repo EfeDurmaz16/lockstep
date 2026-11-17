@@ -21,8 +21,9 @@ describe("Harbor generator", () => {
     const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
     const ir = parseOpenApi("harbor", spec);
     const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(ts).toContain("undefined, query");
-    expect(ts).not.toMatch(/this\.request\("GET", `[^`]+`, query\)/);
+    // The list request names its query, and no GET request carries a body.
+    expect(ts).toContain('execute<OrderPage>({ method: "GET", path: "/v1/orders", query, ');
+    expect(ts).not.toMatch(/execute<[^>]+>\(\{ method: "GET", path: (?:urlPath`[^`]+`|"[^"]+"), body\b/);
   });
 });
 
@@ -60,9 +61,9 @@ describe("Harbor reference sandbox", () => {
 
     expect(before.runs).toHaveLength(13);
     expect(before.findings.length).toBeGreaterThanOrEqual(4);
-    expect(before.findings.some((finding) => /email: expected string, observed null/.test(finding.cause))).toBe(true);
-    expect(before.findings.some((finding) => /status renamed to state/.test(finding.cause))).toBe(true);
-    expect(before.findings.some((finding) => /path: expected \/v1\/shipments, observed \/v1\/shipment/.test(finding.cause))).toBe(true);
+    expect(before.findings.some((finding) => /^\$\.email: HTTP <string, \d+ chars>, client null$/.test(finding.cause))).toBe(true);
+    expect(before.findings.some((finding) => /^\$\.status renamed to \$\.state/.test(finding.cause))).toBe(true);
+    expect(before.findings.some((finding) => /^request path: HTTP \/v1\/shipments, client \/v1\/shipment/.test(finding.cause))).toBe(true);
     expect(before.findings.some((finding) => finding.step === "list page 2")).toBe(true);
     const publishedTs = before.findings.filter((finding) => finding.client.includes("TypeScript 0.1.0"));
     expect(publishedTs).toHaveLength(0);

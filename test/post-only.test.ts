@@ -23,7 +23,7 @@ describe("post-only specs stay verifiable", () => {
     const calls = kitCalls(ir);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.body).toBeTruthy();
-    expect(calls[0]?.cliArgs).toContain("--body");
+    expect(calls[0]?.cliArgs).toContain("--data");
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     expect(files["README.md"]).not.toContain("{ ... }");
     const report = await runLocalCheck(ir, { limit: 5, files });

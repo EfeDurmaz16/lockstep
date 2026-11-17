@@ -260,7 +260,7 @@ describe("generated TypeScript client behavior", () => {
     const source = generateSurfaces(ir).files["sdk.ts"] ?? "";
     expect(source).not.toMatch(/Parameters</);
     expect(source).not.toMatch(/ReturnType</);
-    expect(source).toMatch(/get: \(id: string, opts\?: RequestOptions\) => Promise</);
+    expect(source).toMatch(/^  get\(id: string, opts\?: RequestOptions\): APIPromise</m);
     expect(source).toContain("@example");
     expect(source).toContain("await client.customers.list()");
     expect(source).toContain('readonly type = "authentication_error"');

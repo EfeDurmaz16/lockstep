@@ -18,7 +18,8 @@ const NAMES = [
   /^\s*async\s+\*?\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
   /^\s*(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
   /^\s*func\s+\([^)]*\)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
-  /^\s*([A-Za-z_][A-Za-z0-9_]*)\([^;\n]*\):\s*APIPromise<[^\n]+>\s*\{/gm,
+  // TypeScript operations are named once, in the client's operation-id map: `listOrders: OrdersResource["list"];`.
+  /^\s*([A-Za-z_][A-Za-z0-9_]*): \w+\["[^"\n]+"\];$/gm,
 ] as const;
 
 function symbols(source: string): Set<string> {

@@ -31,6 +31,8 @@ export const TS_TYPE_RESERVED = new Set([
   "RequestInfo", "ReadableStream", "ReadableStreamDefaultReader", "Uint8Array",
   "TextDecoder", "TextEncoder", "DOMException", "PromiseLike",
   "AsyncIterable", "AsyncIterableIterator", "IteratorResult", "Exclude",
+  // redactBody annotates its `seen` parameter so the module declarations never say any.
+  "WeakSet",
 ]);
 
 export const PY_TYPE_RESERVED = new Set([

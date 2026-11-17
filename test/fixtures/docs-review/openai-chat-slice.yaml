@@ -1,0 +1,225 @@
+openapi: 3.0.0
+info:
+  title: OpenAI API
+  description: Trimmed from the OpenAI corpus snapshot. The discriminators declare no mapping, so the implicit tag is the schema name while the API accepts only the variant's own enum value.
+  version: 2.3.0
+servers:
+  - url: https://api.openai.com/v1
+security:
+  - ApiKeyAuth: []
+paths:
+  /chat/completions:
+    post:
+      operationId: createChatCompletion
+      tags: [Chat]
+      summary: Create chat completion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatCompletionRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateChatCompletionResponse"
+  /conversations/{conversation_id}/items:
+    post:
+      operationId: createConversationItems
+      tags: [Conversations]
+      summary: Create items
+      parameters:
+        - in: path
+          name: conversation_id
+          required: true
+          schema:
+            type: string
+            example: conv_123
+          description: The ID of the conversation to add the item to.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  description: The items to add to the conversation. You may add up to 20 items at a time.
+                  items:
+                    $ref: "#/components/schemas/InputItem"
+                  maxItems: 20
+              required:
+                - items
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum: [list]
+                required: [object]
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    CreateChatCompletionRequest:
+      type: object
+      properties:
+        messages:
+          description: A list of messages comprising the conversation so far.
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ChatCompletionRequestMessage"
+        model:
+          description: Model ID used to generate the response, like `gpt-4o` or `o3`.
+          type: string
+          example: gpt-4o
+      required:
+        - model
+        - messages
+    CreateChatCompletionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum: [chat.completion]
+      required: [id, object]
+    ChatCompletionRequestMessage:
+      oneOf:
+        - $ref: "#/components/schemas/ChatCompletionRequestDeveloperMessage"
+        - $ref: "#/components/schemas/ChatCompletionRequestSystemMessage"
+        - $ref: "#/components/schemas/ChatCompletionRequestUserMessage"
+      discriminator:
+        propertyName: role
+    ChatCompletionRequestDeveloperMessage:
+      type: object
+      title: Developer message
+      properties:
+        content:
+          description: The contents of the developer message.
+          oneOf:
+            - type: string
+              title: Text content
+            - type: array
+              title: Array of content parts
+              items:
+                $ref: "#/components/schemas/ChatCompletionRequestMessageContentPartText"
+              minItems: 1
+        role:
+          type: string
+          enum:
+            - developer
+          description: The role of the messages author, in this case `developer`.
+        name:
+          type: string
+      required:
+        - content
+        - role
+    ChatCompletionRequestSystemMessage:
+      type: object
+      title: System message
+      properties:
+        content:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                $ref: "#/components/schemas/ChatCompletionRequestMessageContentPartText"
+              minItems: 1
+        role:
+          type: string
+          enum:
+            - system
+      required:
+        - content
+        - role
+    ChatCompletionRequestUserMessage:
+      type: object
+      title: User message
+      properties:
+        content:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                $ref: "#/components/schemas/ChatCompletionRequestMessageContentPartText"
+              minItems: 1
+        role:
+          type: string
+          enum:
+            - user
+      required:
+        - content
+        - role
+    ChatCompletionRequestMessageContentPartText:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - text
+        text:
+          type: string
+      required:
+        - type
+        - text
+    InputItem:
+      oneOf:
+        - $ref: "#/components/schemas/EasyInputMessage"
+        - $ref: "#/components/schemas/ItemReferenceParam"
+      discriminator:
+        propertyName: type
+    EasyInputMessage:
+      type: object
+      title: Input message
+      properties:
+        role:
+          type: string
+          enum:
+            - user
+            - assistant
+            - system
+            - developer
+        content:
+          oneOf:
+            - type: string
+              title: Text input
+            - type: array
+              items:
+                $ref: "#/components/schemas/ChatCompletionRequestMessageContentPartText"
+        type:
+          type: string
+          description: The type of the message input. Always `message`.
+          enum:
+            - message
+      required:
+        - role
+        - content
+    ItemReferenceParam:
+      type: object
+      title: Item reference
+      properties:
+        type:
+          anyOf:
+            - type: string
+              enum:
+                - item_reference
+              default: item_reference
+            - type: "null"
+        id:
+          type: string
+      required:
+        - id

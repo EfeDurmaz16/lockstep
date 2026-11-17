@@ -9,10 +9,11 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams, unionArraySchema } from "./schema.js";
+import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, isAfterParam, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams, unionArraySchema } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
+import type { ObservedRequest } from "./raw-oracle.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
@@ -68,7 +69,12 @@ export interface ServeHandle {
   reset: () => void;
 }
 
+/** Bodies the observe hook already drained, so the handlers can still read them. */
+const observedBodies = new WeakMap<IncomingMessage, Buffer>();
+
 function readBody(req: IncomingMessage): Promise<string> {
+  const observed = observedBodies.get(req);
+  if (observed) return Promise.resolve(observed.toString("utf8"));
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     req.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
@@ -142,7 +148,7 @@ function firstError(op: Operation, fallback: number): number {
   return op.errorStatuses.find((status) => status >= 400 && status < 500) ?? fallback;
 }
 
-function notFoundStatus(op: Operation): number {
+export function notFoundStatus(op: Operation): number {
   if (op.errorStatuses.includes(404)) return 404;
   const clientError = op.errorStatuses.find((status) => status >= 400 && status < 500 && status !== 402);
   return clientError ?? 404;
@@ -601,14 +607,27 @@ export function encodedBodySurvives(op: Operation, schemas: Record<string, Schem
   return Object.values(exampleBody(op, schemas)).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
 }
 
-export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, query?: Record<string, string | number | boolean>): unknown | undefined {
+/** The same round-trip rule as encodedBodySurvives, for a body the caller chose. */
+export function bodySurvivesEncoding(op: Operation, body: Record<string, unknown>): boolean {
+  if (op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart") return true;
+  return Object.values(body).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
+}
+
+export function referenceExample(
+  ir: ApiIR,
+  resource: Resource,
+  op: Operation,
+  query?: Record<string, string | number | boolean>,
+  /** The body the documented call sends. Defaults to the shared exampleBody. */
+  sent?: Record<string, unknown>,
+): unknown | undefined {
   if (op.stream) return undefined;
-  if (op.kind === "create" && encodedBodySurvives(op, ir.schemas) && !op.graphql) {
+  if (op.kind === "create" && (sent ? bodySurvivesEncoding(op, sent) : encodedBodySurvives(op, ir.schemas)) && !op.graphql) {
     // Mirrors the live create handler exactly: same overlay recipe, counter at 1
     // (the docs claim resets the store first), same CLOCK stamp. A bodyless create
     // is just as predictable: exampleBody is {} and the overlay is the seeded id.
     const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
-    const body = exampleBody(op, ir.schemas);
+    const body = sent ?? exampleBody(op, ir.schemas);
     // The reset store seeds SEED_COUNT records per resource, so the first
     // create after a reset lands on SEED_COUNT + 1.
     const idValue = typedSeedId(itemType, resource, SEED_COUNT + 1, ir.schemas);
@@ -664,8 +683,15 @@ export function referencePage(
   const limit = Number(query?.[op.pagination?.limitParam ?? "limit"] ?? 10);
   const size = Number.isFinite(limit) && limit > 0 ? limit : 10;
   const style = op.pagination?.style ?? "cursor";
-  const rawPage = Number(query?.[op.pagination?.param ?? "page"] ?? (style === "page" ? 1 : 0));
-  const start = style === "page" ? Math.max(0, (rawPage - 1) * size) : Math.max(0, rawPage);
+  const rawCursor = query?.[op.pagination?.param ?? "page"];
+  const rawPage = Number(rawCursor ?? (style === "page" ? 1 : 0));
+  let start = style === "page" ? Math.max(0, (rawPage - 1) * size) : Math.max(0, rawPage);
+  // An after-style cursor that is not this server's own offset token is a row id, the
+  // way Resend and Stripe continue a has_more page: the page starts after that row.
+  if (style === "cursor" && isAfterParam(op.pagination?.param) && typeof rawCursor === "string" && rawCursor !== "" && !Number.isFinite(rawPage)) {
+    const at = rows.findIndex((row) => String(row.id) === rawCursor);
+    start = at >= 0 ? at + 1 : rows.length;
+  }
   const hasMore = start + size < rows.length;
   return {
     rows: rows.slice(start, start + size),
@@ -732,6 +758,11 @@ function wrapList(
     if (value !== undefined) page[topCursorKey] = value;
   }
   if (hasProp(op.success, "count", schemas)) page.count = rows.length;
+  // A has_more flag says whether another page exists, so it is the wire truth, not an example.
+  for (const key of ["has_more", "hasMore"]) {
+    const flag = successShape?.properties[key];
+    if (flag && resolveSchema(flag, schemas).kind === "boolean") page[key] = next !== null;
+  }
   const nextSchema = successShape?.properties.next;
   if (nextSchema) {
     const value = cursorValue(next, nextSchema, schemas);
@@ -899,7 +930,12 @@ function matchOp(
 export async function startReferenceServer(
   ir: ApiIR,
   port = 0,
-  options?: { seed?: boolean; token?: string },
+  options?: {
+    seed?: boolean;
+    token?: string;
+    /** Sees every request before routing. Check hands the raw-spec oracle in here. */
+    observe?: (request: ObservedRequest) => void;
+  },
 ): Promise<ServeHandle> {
   const token = options?.token ?? REFERENCE_TOKEN;
   const stores = new Map<string, Map<string, Record<string, unknown>>>();
@@ -1066,6 +1102,13 @@ export async function startReferenceServer(
     };
 
     try {
+      if (options?.observe) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        const body = Buffer.concat(chunks);
+        observedBodies.set(req, body);
+        options.observe({ method: req.method ?? "GET", path: url.pathname, query: url.searchParams, headers: req.headers, body });
+      }
       if (graphql.size) return await serveGraphqlRequest(req, url, send);
       const hit = matchOp(ir, req.method ?? "GET", url.pathname, url.searchParams, req.headers);
       if (!hit) return send(404, { error: "no_route" });

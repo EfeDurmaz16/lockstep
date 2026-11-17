@@ -27,29 +27,27 @@ import { classifyFindingClass, type FindingClass, type Mismatch } from "./harnes
 import { executeScenario, parseScenarioDoc, type ClientTarget, type Scenario, type ScenarioDoc, type ScenarioRun } from "./scenario.js";
 import { lookupNpm, lookupPypi, type PackageVersion } from "./packages.js";
 import { buyerImpact, type Severity } from "./severity.js";
-import { NORMALIZE_RULES } from "./normalize.js";
+import type { Difference } from "./audit-difference.js";
+import { auditNormalizationRows, normalizationJson, renderExplain, renderNormalization } from "./audit-explain.js";
 import { REDACTED, redactString, redactValue, secretsFrom } from "./redact.js";
 import {
-  defaultRegistryPath,
   formatSurfaceLag,
   lagLabel,
-  loadRegistry,
   registryEntriesFor,
   surfaceLag,
   type AdaptRegistry,
   type SurfaceLag,
 } from "./adapt.js";
-import { renderCi } from "./ci-workflow.js";
+import { renderAuditWorkflowBlocked } from "./ci-workflow.js";
+import { loadReviewedRegistry } from "./adapt/registry.js";
 import {
   captureRegressionInputs,
   createRegressionCandidates,
   regressionTracePaths,
+  renderAuditProjectCi,
   renderAuditRegressionCi,
-  renderAuditRegressionCiBlocked,
   type RegressionInputSnapshot,
 } from "./regression.js";
-
-export { renderCi };
 
 export type AuditMode = "static" | "replay" | "live";
 
@@ -102,6 +100,14 @@ export interface AuditFinding {
   impact: string;
   reproduce: string;
   confidence: "high" | "medium" | "low";
+  /** Why this confidence. Absent on findings built outside audit normalization. */
+  confidenceReasons?: string[];
+  /** Why this severity, from the severity table in docs/audit.md. */
+  severityReason?: string;
+  /** The first real difference, structured: kind, path, and both sides. */
+  difference?: Difference;
+  /** Every real value difference on this step, first one included, when there is more than one. */
+  differences?: Difference[];
 }
 
 export interface AuditResult {
@@ -161,7 +167,8 @@ export function configuredAuditSurfaceLag(
     const key = `${identity}\0${client.language}\0${client.version ?? "unversioned"}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (client.provenance?.ecosystem === "local") {
+    // A folder lockstep adapt installed from a registry is that release: bind it like one.
+    if (client.provenance?.ecosystem === "local" && !(client.provenance.installedFrom && client.package && client.version)) {
       // A vendored artifact has no ecosystem identity to bind a reviewed mapping to, even
       // when it names a package. Say so on a row instead of vanishing from the report.
       rows.push(unavailableSurfaceLag(
@@ -236,7 +243,8 @@ export function loadAuditConfig(path: string): AuditConfig {
   return {
     ...raw,
     sourcePath: resolve(path),
-    spec: resolve(root, spec),
+    // A URL api.spec stays a URL so the CLI can refuse it by name instead of a mangled path.
+    spec: /^https?:\/\//i.test(spec) ? spec : resolve(root, spec),
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     headers: raw.api?.headers ?? raw.headers,
     tokenEnv,
@@ -367,9 +375,13 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
         cause: mismatch.cause,
         expected: mismatch.expected,
         observed: mismatch.observed,
-        impact: buyerImpact(mismatch.severity),
+        impact: mismatch.impact ?? buyerImpact(mismatch.severity),
         reproduce: `lockstep audit --out ./lockstep-audit`,
-        confidence: "high",
+        confidence: mismatch.confidence ?? "high",
+        ...(mismatch.confidenceReasons ? { confidenceReasons: mismatch.confidenceReasons } : {}),
+        ...(mismatch.severityReason ? { severityReason: mismatch.severityReason } : {}),
+        ...(mismatch.difference ? { difference: mismatch.difference } : {}),
+        ...(mismatch.differences ? { differences: mismatch.differences } : {}),
       });
     }
   }
@@ -466,7 +478,19 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
     const doc = loadScenarios(config.scenarios);
     token ??= doc.token;
     for (const scenario of doc.scenarios) {
-      const run = await executeScenario(ir, scenario, { baseUrl, token, headers }, clients);
+      const run = await executeScenario(ir, scenario, {
+        baseUrl,
+        token,
+        headers,
+        // Audit normalization: named rules for live-API noise, every waiver recorded.
+        normalize: {
+          hiddenKeys: [
+            ...(config.redactExtraKeys ?? []),
+            ...Object.keys(config.headers ?? {}),
+            ...Object.keys(options?.headers ?? {}),
+          ],
+        },
+      }, clients);
       runs.push(run);
       if (timeToFirstFindingMs === undefined && run.report.mismatches.length) {
         timeToFirstFindingMs = Date.now() - startedAt;
@@ -476,7 +500,8 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
 
   const findings = findingsFrom(runs);
   const finishedAt = Date.now();
-  const surfaceLags = configuredAuditSurfaceLag(ir, config.clients ?? [], loadRegistry(defaultRegistryPath()));
+  // Reviewed mappings from the project (lockstep adapt) and the package copy, project first.
+  const surfaceLags = configuredAuditSurfaceLag(ir, config.clients ?? [], loadReviewedRegistry(config.sourcePath ? dirname(config.sourcePath) : undefined));
   const result: AuditResult = {
     name: config.name,
     company: config.company,
@@ -572,7 +597,8 @@ export function writeAuditFolder(
   writeFileSync(join(output, "reproduce.sh"), renderReproduce(config), { mode: 0o755 });
   const published = (config.clients ?? []).some((client) => client.kind === "published");
   writeFileSync(join(output, "ci", "lockstep.yml"), auditCiWorkflow(result, config, published, extras));
-  writeFileSync(join(output, "normalization.md"), renderNorms());
+  writeFileSync(join(output, "normalization.md"), renderNormalization(auditNormalizationRows(safe)));
+  writeFileSync(join(output, "EXPLAIN.md"), renderExplain(safe));
   for (const finding of safe.findings) {
     writeFileSync(join(output, "findings", `${finding.id.toLowerCase()}.md`), renderFinding(finding, safe));
   }
@@ -638,11 +664,10 @@ function auditCiWorkflow(
   published: boolean,
   extras: string[],
 ): string {
-  if (result.mode !== "live" || !published) return renderCi();
   try {
-    return renderAuditRegressionCi(config);
+    return result.mode !== "live" || !published ? renderAuditProjectCi(config) : renderAuditRegressionCi(config);
   } catch (error) {
-    return renderAuditRegressionCiBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
+    return renderAuditWorkflowBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
   }
 }
 
@@ -816,6 +841,7 @@ function toJson(result: AuditResult): unknown {
     pyCompile: result.pyCompile,
     packages: result.packages,
     findings: result.findings,
+    normalization: normalizationJson(auditNormalizationRows(result)),
     scenarios: result.runs.map((run) => ({
       name: run.scenario,
       ok: run.report.ok,
@@ -910,11 +936,23 @@ export function harnessCouldNotDrive(result: Pick<AuditResult, "findings" | "run
   return !publishedClientProducedWire(result.runs);
 }
 
+/** Why an audit checked nothing, for `audit --require-live`, or undefined
+ * when it ran at least one scenario against live HTTP with at least one client. */
+export function auditCheckedNothing(result: Pick<AuditResult, "mode" | "runs">, config: Pick<AuditConfig, "clients" | "includeGenerated" | "scenarios">): string | undefined {
+  const reasons: string[] = [];
+  if (result.mode !== "live") reasons.push(`mode is ${result.mode ?? "unset"}, not live`);
+  if (!config.scenarios) reasons.push("no scenarios are declared");
+  if (!(config.clients ?? []).length && !config.includeGenerated) reasons.push("no clients are declared");
+  if (!reasons.length && !result.runs.length) reasons.push("no scenario ran");
+  if (!reasons.length) return undefined;
+  return `audit checked nothing: ${reasons.join(", ")}. Declare mode: live, scenarios, and clients in lockstep.yaml, and pass --base-url, or drop --require-live.`;
+}
+
 export function formatAuditHeadline(result: Pick<AuditResult, "name" | "findings" | "runs" | "mode">): string {
   const lead = harnessCouldNotDrive(result)
     ? "harness could not drive this client"
     : `${result.findings.length} findings`;
-  return `${result.name}: ${lead}, ${result.runs.length} scenarios, mode ${result.mode}\n`;
+  return `${result.name}: ${lead}, ${result.runs.length} scenarios, mode ${result.mode ?? "not set"}\n`;
 }
 
 function renderReadme(result: AuditResult): string {
@@ -924,7 +962,9 @@ function renderReadme(result: AuditResult): string {
     "This folder is the deliverable. Start at `EXECUTIVE.md`.",
     "",
     "- `EXECUTIVE.md` is the two-minute story.",
-    "- `FINDINGS.md` is every mismatch, worst first.",
+    "- `FINDINGS.md` is every mismatch, worst first, with its confidence.",
+    "- `EXPLAIN.md` says why each finding has its severity and confidence, and lists every waived difference.",
+    "- `normalization.md` is every normalization rule, what it removes, what it never hides, and each time it fired.",
     "- `findings/` is one file per finding, with expected, observed, and impact.",
     "- `matrix.md` is scenario × surface.",
     "- `surface-lag.md` is published-client coverage of the current spec.",
@@ -971,7 +1011,7 @@ function findingEvidence(result: AuditResult, finding: AuditFinding): string {
     "",
     `Cause: ${finding.cause}`,
     "",
-    `Confidence: ${finding.confidence} (wire). Predicted spec diffs are not this table.`,
+    `Confidence: ${finding.confidence}${finding.confidenceReasons?.length ? `: ${finding.confidenceReasons.join("; ")}` : ""}. Predicted spec diffs are not this table.`,
     "",
   ];
   return lines.join("\n");
@@ -1055,6 +1095,7 @@ function renderFindings(result: AuditResult): string {
     lines.push(`Class: ${finding.class}`);
     lines.push(`Client: ${finding.client}`);
     lines.push(`Step: ${finding.step}`);
+    lines.push(`Confidence: ${finding.confidence}${finding.confidenceReasons?.length ? ` (${finding.confidenceReasons.join("; ")})` : ""}`);
     lines.push(`Cause: ${finding.cause}`);
     lines.push(`Impact: ${finding.impact}`);
     lines.push("");
@@ -1104,7 +1145,11 @@ function renderFinding(finding: AuditFinding, result: AuditResult): string {
     `| Client | ${finding.client} |`,
     `| Step | ${finding.step} |`,
     `| Confidence | ${finding.confidence} |`,
+    ...(finding.severityReason ? [`| Why this severity | ${finding.severityReason} |`] : []),
     "",
+    ...(finding.confidenceReasons?.length
+      ? ["## Confidence", "", ...finding.confidenceReasons.map((reason) => `- ${reason}`), ""]
+      : []),
     "## Cause",
     "",
     finding.cause,
@@ -1242,19 +1287,6 @@ function portableConfigHint(sourcePath?: string): string {
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
-}
-
-function renderNorms(): string {
-  return [
-    "# Normalization rules",
-    "",
-    "HTTP is the oracle. These rules decide what is a lie.",
-    "",
-    "| Id | Applies | We do | We fail when |",
-    "| --- | --- | --- | --- |",
-    ...NORMALIZE_RULES.map((rule) => `| ${rule.id} | ${rule.applies} | ${rule.action} | ${rule.fail_when} |`),
-    "",
-  ].join("\n");
 }
 
 export function renderHtml(result: AuditResult): string {

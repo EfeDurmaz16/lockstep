@@ -1000,15 +1000,20 @@ function generateOwnedKits(values, input, kitA, kitB, otherRoots, out) {
     }
   };
   runStep("build_generator", "node node_modules/typescript/bin/tsc -p tsconfig.build.json", [tsc, "-p", "tsconfig.build.json"]);
+  // The probe consumes TypeScript or Python only, and generationEnvironment()
+  // has no PATH or HOME. Go's gate would then run only where the default search
+  // path happens to hold a go binary (/usr/bin/go on Linux runners), and fail
+  // there for want of a build cache. Skip it so preparation is the same on
+  // every machine. The flag is in the recorded command, so the evidence says so.
   runStep(
     "generate_a",
-    "node bin/lockstep.mjs generate <SPEC> --config <CONFIG> --out <KIT_A>",
-    [cli, "generate", spec, "--config", config, "--out", kitA],
+    "node bin/lockstep.mjs generate <SPEC> --config <CONFIG> --out <KIT_A> --skip-go-gate",
+    [cli, "generate", spec, "--config", config, "--out", kitA, "--skip-go-gate"],
   );
   runStep(
     "generate_b",
-    "node bin/lockstep.mjs generate <SPEC> --config <CONFIG> --out <KIT_B>",
-    [cli, "generate", spec, "--config", config, "--out", kitB],
+    "node bin/lockstep.mjs generate <SPEC> --config <CONFIG> --out <KIT_B> --skip-go-gate",
+    [cli, "generate", spec, "--config", config, "--out", kitB, "--skip-go-gate"],
   );
   const unchanged =
     assertCleanGeneratorCheckout(generatorRoot) === commit &&

@@ -82,8 +82,10 @@ describe("scale-sweep findings stay fixed", () => {
   });
 
   it("dedupes Go method identifiers", () => {
-    const go = generateSurfaces(parseOpenApi("g", TWIN_GO_IDS), { sanitizeIds: true }).files["sdk.go"] ?? "";
-    const methods = [...go.matchAll(/func \(c \*\w+\) (\w+)\(/g)].map((m) => m[1]);
+    const files = generateSurfaces(parseOpenApi("g", TWIN_GO_IDS), { sanitizeIds: true }).files;
+    const go = Object.entries(files).filter(([name]) => name.startsWith("go/") && name.endsWith(".go")).map(([, text]) => text).join("\n");
+    const methods = [...go.matchAll(/func \(s \*(\w+)\) (\w+)\(/g)].map((m) => `${m[1]}.${m[2]}`);
+    expect(methods.length).toBe(2);
     expect(new Set(methods).size).toBe(methods.length);
   });
 });
@@ -112,14 +114,16 @@ describe("fable-review findings stay fixed", () => {
   it("keeps snake-folded Python pager defs distinct and paired with their own base method", () => {
     const py = generateSurfaces(parseOpenApi("s", SNAKE_FOLD), { sanitizeIds: true }).files["sdk.py"] ?? "";
     for (const cls of py.split(/\nclass /).slice(1)) {
-      const pagers = [...cls.matchAll(/def (paginate_\w+)\(([^)]*)\):[\s\S]*?self\.(\w+)\(/g)];
+      // Raw pagers are private (_paginate_*) and carry a return annotation.
+      const pagers = [...cls.matchAll(/def (_?paginate_\w+)\(([^)]*)\)[^:\n]*:[\s\S]*?self\.(\w+)\(/g)];
       if (!pagers.length) continue;
       const names = pagers.map((m) => m[1]);
       expect(new Set(names).size).toBe(names.length);
       const bases = pagers.map((m) => m[3]);
       expect(new Set(bases).size).toBe(bases.length);
     }
-    expect(py).toMatch(/def paginate_things\(/);
+    expect(py).toMatch(/def _paginate_things\([\s\S]*?self\.listThings\(/);
+    expect(py).toMatch(/def _paginate_things_2\([\s\S]*?self\.list_things\(/);
   });
 
   it("sends the declared non-JSON success media as the Python Accept header", () => {

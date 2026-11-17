@@ -1,0 +1,675 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Atlas Projects",
+  "version": "1.0.0",
+  "description": "Shaped like Vercel's project: a create whose response carries dozens of required fields and a large permissions object, so printing it whole floods the README."
+ },
+ "servers": [
+  {
+   "url": "https://api.atlas.test"
+  }
+ ],
+ "security": [
+  {
+   "bearer": []
+  }
+ ],
+ "paths": {
+  "/projects": {
+   "post": {
+    "operationId": "createProject",
+    "summary": "Create a new project",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/projects/{id}": {
+   "get": {
+    "operationId": "getProject",
+    "summary": "Find a project by id",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "ok",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Project"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "Project": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "accountId",
+     "createdAt",
+     "setting1",
+     "setting2",
+     "setting3",
+     "setting4",
+     "setting5",
+     "setting6",
+     "setting7",
+     "setting8",
+     "setting9",
+     "setting10",
+     "setting11",
+     "setting12",
+     "setting13",
+     "setting14",
+     "setting15",
+     "setting16",
+     "setting17",
+     "setting18",
+     "setting19",
+     "setting20",
+     "setting21",
+     "setting22",
+     "setting23",
+     "setting24",
+     "setting25",
+     "setting26",
+     "setting27",
+     "setting28",
+     "setting29",
+     "setting30",
+     "setting31",
+     "setting32",
+     "setting33",
+     "setting34",
+     "setting35",
+     "setting36",
+     "setting37",
+     "setting38",
+     "setting39",
+     "setting40",
+     "permissions"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "accountId": {
+      "type": "string"
+     },
+     "createdAt": {
+      "type": "number"
+     },
+     "setting1": {
+      "type": "string"
+     },
+     "setting2": {
+      "type": "string"
+     },
+     "setting3": {
+      "type": "string"
+     },
+     "setting4": {
+      "type": "string"
+     },
+     "setting5": {
+      "type": "string"
+     },
+     "setting6": {
+      "type": "string"
+     },
+     "setting7": {
+      "type": "string"
+     },
+     "setting8": {
+      "type": "string"
+     },
+     "setting9": {
+      "type": "string"
+     },
+     "setting10": {
+      "type": "string"
+     },
+     "setting11": {
+      "type": "string"
+     },
+     "setting12": {
+      "type": "string"
+     },
+     "setting13": {
+      "type": "string"
+     },
+     "setting14": {
+      "type": "string"
+     },
+     "setting15": {
+      "type": "string"
+     },
+     "setting16": {
+      "type": "string"
+     },
+     "setting17": {
+      "type": "string"
+     },
+     "setting18": {
+      "type": "string"
+     },
+     "setting19": {
+      "type": "string"
+     },
+     "setting20": {
+      "type": "string"
+     },
+     "setting21": {
+      "type": "string"
+     },
+     "setting22": {
+      "type": "string"
+     },
+     "setting23": {
+      "type": "string"
+     },
+     "setting24": {
+      "type": "string"
+     },
+     "setting25": {
+      "type": "string"
+     },
+     "setting26": {
+      "type": "string"
+     },
+     "setting27": {
+      "type": "string"
+     },
+     "setting28": {
+      "type": "string"
+     },
+     "setting29": {
+      "type": "string"
+     },
+     "setting30": {
+      "type": "string"
+     },
+     "setting31": {
+      "type": "string"
+     },
+     "setting32": {
+      "type": "string"
+     },
+     "setting33": {
+      "type": "string"
+     },
+     "setting34": {
+      "type": "string"
+     },
+     "setting35": {
+      "type": "string"
+     },
+     "setting36": {
+      "type": "string"
+     },
+     "setting37": {
+      "type": "string"
+     },
+     "setting38": {
+      "type": "string"
+     },
+     "setting39": {
+      "type": "string"
+     },
+     "setting40": {
+      "type": "string"
+     },
+     "permissions": {
+      "type": "object",
+      "required": [
+       "scope1",
+       "scope2",
+       "scope3",
+       "scope4",
+       "scope5",
+       "scope6",
+       "scope7",
+       "scope8",
+       "scope9",
+       "scope10",
+       "scope11",
+       "scope12",
+       "scope13",
+       "scope14",
+       "scope15",
+       "scope16",
+       "scope17",
+       "scope18",
+       "scope19",
+       "scope20",
+       "scope21",
+       "scope22",
+       "scope23",
+       "scope24",
+       "scope25",
+       "scope26",
+       "scope27",
+       "scope28",
+       "scope29",
+       "scope30"
+      ],
+      "properties": {
+       "scope1": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope2": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope3": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope4": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope5": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope6": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope7": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope8": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope9": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope10": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope11": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope12": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope13": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope14": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope15": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope16": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope17": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope18": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope19": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope20": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope21": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope22": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope23": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope24": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope25": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope26": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope27": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope28": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope29": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       },
+       "scope30": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "create",
+          "read",
+          "update",
+          "delete"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

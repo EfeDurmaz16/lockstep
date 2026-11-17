@@ -3,10 +3,20 @@
     {
       "spec": "harbor",
       "ok": true,
-      "runnable": 3,
-      "unrunnable": 1,
+      "runnable": 12,
+      "unrunnable": 0,
       "failed": 0,
       "examples": [
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
         {
           "lang": "ts",
           "status": "pass",
@@ -23,19 +33,59 @@
           "detail": "ok"
         },
         {
-          "lang": "go",
-          "status": "unrunnable",
-          "detail": "labeled unrunnable"
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "cli",
+          "status": "pass",
+          "detail": "ok"
         }
       ]
     },
     {
       "spec": "polar-slice",
       "ok": true,
-      "runnable": 3,
-      "unrunnable": 1,
+      "runnable": 12,
+      "unrunnable": 0,
       "failed": 0,
       "examples": [
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
         {
           "lang": "ts",
           "status": "pass",
@@ -52,17 +102,47 @@
           "detail": "ok"
         },
         {
-          "lang": "go",
-          "status": "unrunnable",
-          "detail": "labeled unrunnable"
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "cli",
+          "status": "pass",
+          "detail": "ok"
         }
       ]
     },
     {
       "spec": "pokeapi-slice",
       "ok": true,
-      "runnable": 3,
-      "unrunnable": 1,
+      "runnable": 10,
+      "unrunnable": 0,
       "failed": 0,
       "examples": [
         {
@@ -81,9 +161,39 @@
           "detail": "ok"
         },
         {
-          "lang": "go",
-          "status": "unrunnable",
-          "detail": "labeled unrunnable"
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "cli",
+          "status": "pass",
+          "detail": "ok"
         }
       ]
     }

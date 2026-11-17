@@ -11,7 +11,7 @@ Each rule has a checker. A poisoned snippet fails the checker. A generated Harbo
 | Id | Statement | Incidents |
 | --- | --- | --- |
 | IR-01 | Retries are bounded and read Retry-After or a rate-limit header. | wd-065 |
-| IR-02 | List helpers page from the server cursor, not last-id-as-after. | wd-050 wd-068 |
+| IR-02 | List helpers page from the server cursor, not last-id-as-after. The last id continues a walk only in the has_more fallback: no server cursor, `has_more: true`, an after-style parameter. | wd-050 wd-068 |
 | IR-03 | Enums serialize as values, not names, tuples, or bitwise unions. | wd-010 wd-021 wd-033 wd-079 |
 | IR-04 | Discriminated unions keep the tag. No first-match drop. | wd-024 wd-037 wd-060 wd-069 wd-073 wd-081 wd-085 |
 | IR-05 | Explicit null stays. Omit stays omit. Empty arrays stay arrays. | wd-034 wd-077 wd-088 wd-089 |

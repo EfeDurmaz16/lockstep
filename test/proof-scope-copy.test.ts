@@ -80,7 +80,7 @@ describe("generated-kit proof scope copy", () => {
       "",
     ].join("\n");
     const ir = parseOpenApi("sample", spec);
-    const readme = generateSurfaces(ir, { specText: spec }).files["README.md"] ?? "";
+    const readme = generateSurfaces(ir, { specText: spec }).files["MAINTAINING.md"] ?? "";
 
     expect(readme).toContain("four sampled checks");
     expect(readme).toContain("sampled evidence about a fresh temporary regeneration, not the exact files in this folder");
@@ -94,7 +94,7 @@ describe("generated-kit proof scope copy", () => {
     const sdl = "type Query { ping: String! }\n";
     const ir = parseGraphql("schema.graphql", sdl);
     const files = generateSurfaces(ir, { specText: sdl }).files;
-    const readme = files["README.md"] ?? "";
+    const readme = files["MAINTAINING.md"] ?? "";
     const agents = files["AGENTS.md"] ?? "";
     const project = files["lockstep.yaml"] ?? "";
     const workflow = files["ci/lockstep.yml"] ?? "";
@@ -107,9 +107,9 @@ describe("generated-kit proof scope copy", () => {
     expect(readme).toContain("`schema.graphql` is a copy of that input SDL");
     expect(readme).toContain("lockstep generate");
     expect(agents).toContain("update `schema.graphql`, regenerate, check");
-    expect(workflow).toContain("lockstep inspect");
-    expect(workflow).toContain("lockstep generate");
-    expect(workflow).toContain("lockstep check");
+    expect(workflow).toMatch(/uses: EfeDurmaz16\/lockstep@[0-9a-f]{40} # lockstep-action/);
+    expect(workflow).toContain('verify: "true"');
+    expect(workflow).toContain('check: "true"');
     // The preserved SDL lives in the kit folder; the npm package ships the compiled allowlist only.
     expect(packageJson.keywords).toContain("graphql");
     expect(readme).not.toContain("When generation starts from an OpenAPI file");

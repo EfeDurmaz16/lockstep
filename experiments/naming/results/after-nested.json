@@ -1,0 +1,5522 @@
+{
+ "label": "after-nested",
+ "dist": "dist",
+ "nesting": "nested",
+ "apis": [
+  {
+   "id": "resend",
+   "sdk": "resend 6.38.1",
+   "family": "handwritten",
+   "how": "dist/index.mjs: resource classes reached from the Resend client, each method's this.resend.<verb>() call is the route",
+   "operations": 142,
+   "sdkOperations": 135,
+   "joined": 123,
+   "exact": 112,
+   "words": 114,
+   "fallbacks": [],
+   "categories": {
+    "SDK is shorter: it drops a path segment or a tenant prefix we keep": 3,
+    "word order: same words, sub-resource is a method here and a namespace there (or the reverse)": 3,
+    "different words: the SDK's name is not derivable from the route or the operationId": 2,
+    "SDK is longer: it adds words the route and operationId do not carry": 1
+   },
+   "disagreements": [
+    {
+     "method": "GET",
+     "path": "/broadcasts/{id}/recipients",
+     "ours": "broadcasts.recipients.list",
+     "sdk": [
+      "broadcasts.recipients"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/broadcasts/{id}/clicked-links",
+     "ours": "broadcasts.clickedLinks.list",
+     "sdk": [
+      "broadcasts.clickedLinks"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/domains/claim",
+     "ours": "domains.claim.create",
+     "sdk": [
+      "domains.claims.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/domains/{domain_id}/claim",
+     "ours": "domains.claim.get",
+     "sdk": [
+      "domains.claims.get"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/domains/{domain_id}/claim/verify",
+     "ours": "domains.claim.verify",
+     "sdk": [
+      "domains.claims.verify"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/emails",
+     "ours": "emails.send",
+     "sdk": [
+      "emails.receiving.forwardPassthrough",
+      "emails.receiving.forwardWrapped",
+      "emails.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/emails/batch",
+     "ours": "emails.sendBatch",
+     "sdk": [
+      "batch.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/emails/metrics",
+     "ours": "emails.listMetrics",
+     "sdk": [
+      "emails.metrics"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/templates",
+     "ours": "templates.create",
+     "sdk": [
+      "templates.performCreate"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    }
+   ]
+  },
+  {
+   "id": "stripe",
+   "sdk": "stripe 22.5.0",
+   "family": "handwritten-style, generated in house",
+   "how": "cjs/resources/**: directory and file name are the resource chain, each method's _makeRequest call is the route",
+   "operations": 358,
+   "sdkOperations": 536,
+   "joined": 294,
+   "exact": 227,
+   "words": 230,
+   "fallbacks": [],
+   "categories": {
+    "verb vocabulary: same resource, the SDK prefers another word for the same verb": 18,
+    "different words: the SDK's name is not derivable from the route or the operationId": 15,
+    "word order: same words, sub-resource is a method here and a namespace there (or the reverse)": 21,
+    "SDK is longer: it adds words the route and operationId do not carry": 3,
+    "SDK is shorter: it drops a path segment or a tenant prefix we keep": 7
+   },
+   "disagreements": [
+    {
+     "method": "DELETE",
+     "path": "/v1/accounts/{account}",
+     "ours": "accounts.delete",
+     "sdk": [
+      "accounts.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/balance_settings",
+     "ours": "balanceSettings.create",
+     "sdk": [
+      "balanceSettings.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/balance_transactions",
+     "ours": "customers.balanceTransactions.create",
+     "sdk": [
+      "customers.createBalanceTransaction"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/balance_transactions/{transaction}",
+     "ours": "customers.balanceTransactions.update",
+     "sdk": [
+      "customers.updateBalanceTransaction"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/accounts/{account}/capabilities/{capability}",
+     "ours": "accounts.capabilities.update",
+     "sdk": [
+      "accounts.updateCapability"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/cash_balance",
+     "ours": "customers.cashBalance",
+     "sdk": [
+      "customers.updateCashBalance"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/terminal/configurations/{configuration}",
+     "ours": "terminal.configurations.delete",
+     "sdk": [
+      "terminal.configurations.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/coupons/{coupon}",
+     "ours": "coupons.delete",
+     "sdk": [
+      "coupons.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/customers/{customer}",
+     "ours": "customers.delete",
+     "sdk": [
+      "customers.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/issuing/cards/{card}/shipping/deliver",
+     "ours": "testHelpers.issuing.cards.shipping.deliver",
+     "sdk": [
+      "testHelpers.issuing.cards.deliverCard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/apple_pay/domains/{domain}",
+     "ours": "applePay.domains.delete",
+     "sdk": [
+      "applePayDomains.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/ephemeral_keys/{key}",
+     "ours": "ephemeralKeys.delete",
+     "sdk": [
+      "ephemeralKeys.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/accounts/{account}/external_accounts",
+     "ours": "accounts.externalAccounts.create",
+     "sdk": [
+      "accounts.createExternalAccount"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/accounts/{account}/external_accounts/{id}",
+     "ours": "accounts.externalAccounts.update",
+     "sdk": [
+      "accounts.updateExternalAccount"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/accounts/{account}/external_accounts/{id}",
+     "ours": "accounts.externalAccounts.delete",
+     "sdk": [
+      "accounts.deleteExternalAccount"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/issuing/cards/{card}/shipping/fail",
+     "ours": "testHelpers.issuing.cards.shipping.fail",
+     "sdk": [
+      "testHelpers.issuing.cards.failCard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/products/{product}/features",
+     "ours": "products.features.attach",
+     "sdk": [
+      "products.createFeature"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/products/{product}/features/{id}",
+     "ours": "products.features.remove",
+     "sdk": [
+      "products.deleteFeature"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/treasury/financial_accounts/{financial_account}/features",
+     "ours": "treasury.financialAccounts.features.create",
+     "sdk": [
+      "treasury.financialAccounts.updateFeatures"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/invoices/{invoice}/finalize",
+     "ours": "invoices.finalize",
+     "sdk": [
+      "invoices.finalizeInvoice"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/quotes/{quote}/finalize",
+     "ours": "quotes.finalize",
+     "sdk": [
+      "quotes.finalizeQuote"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/funding_instructions",
+     "ours": "customers.fundingInstructions.create",
+     "sdk": [
+      "customers.createFundingInstructions"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/invoiceitems/{invoiceitem}",
+     "ours": "invoiceitems.delete",
+     "sdk": [
+      "invoiceItems.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/invoices/{invoice}",
+     "ours": "invoices.delete",
+     "sdk": [
+      "invoices.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/invoices/{invoice}/lines/{line_item_id}",
+     "ours": "invoices.lines.update",
+     "sdk": [
+      "invoices.updateLineItem"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/terminal/locations/{location}",
+     "ours": "terminal.locations.delete",
+     "sdk": [
+      "terminal.locations.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/accounts/{account}/login_links",
+     "ours": "accounts.loginLinks.create",
+     "sdk": [
+      "accounts.createLoginLink"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/accounts/{account}/persons",
+     "ours": "accounts.persons.create",
+     "sdk": [
+      "accounts.createPerson"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/accounts/{account}/persons/{person}",
+     "ours": "accounts.persons.update",
+     "sdk": [
+      "accounts.updatePerson"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/accounts/{account}/persons/{person}",
+     "ours": "accounts.persons.delete",
+     "sdk": [
+      "accounts.deletePerson"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/plans/{plan}",
+     "ours": "plans.delete",
+     "sdk": [
+      "plans.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/products/{id}",
+     "ours": "products.delete",
+     "sdk": [
+      "products.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/terminal/readers/{reader}",
+     "ours": "terminal.readers.delete",
+     "sdk": [
+      "terminal.readers.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/application_fees/{fee}/refunds/{id}",
+     "ours": "applicationFees.refunds.update",
+     "sdk": [
+      "applicationFees.updateRefund"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/application_fees/{id}/refunds",
+     "ours": "applicationFees.refunds.create",
+     "sdk": [
+      "applicationFees.createRefund"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/payment_records/report_payment",
+     "ours": "paymentRecords.createReportPayment",
+     "sdk": [
+      "paymentRecords.reportPayment"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/issuing/authorizations/{authorization}/fraud_challenges/respond",
+     "ours": "testHelpers.issuing.authorizations.fraudChallenges.respond",
+     "sdk": [
+      "testHelpers.issuing.authorizations.respond"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/issuing/cards/{card}/shipping/return",
+     "ours": "testHelpers.issuing.cards.shipping.return",
+     "sdk": [
+      "testHelpers.issuing.cards.returnCard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/treasury/inbound_transfers/{id}/return",
+     "ours": "testHelpers.treasury.inboundTransfers.return",
+     "sdk": [
+      "testHelpers.treasury.inboundTransfers.returnInboundTransfer"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/treasury/outbound_payments/{id}/return",
+     "ours": "testHelpers.treasury.outboundPayments.return",
+     "sdk": [
+      "testHelpers.treasury.outboundPayments.returnOutboundPayment"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/treasury/outbound_transfers/{outbound_transfer}/return",
+     "ours": "testHelpers.treasury.outboundTransfers.return",
+     "sdk": [
+      "testHelpers.treasury.outboundTransfers.returnOutboundTransfer"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/transfers/{id}/reversals",
+     "ours": "transfers.reversals.create",
+     "sdk": [
+      "transfers.createReversal"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/transfers/{transfer}/reversals/{id}",
+     "ours": "transfers.reversals.update",
+     "sdk": [
+      "transfers.updateReversal"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/apps/secrets",
+     "ours": "apps.secrets.set",
+     "sdk": [
+      "apps.secrets.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/apps/secrets/delete",
+     "ours": "apps.secrets.delete",
+     "sdk": [
+      "apps.secrets.deleteWhere"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/invoices/{invoice}/send",
+     "ours": "invoices.send",
+     "sdk": [
+      "invoices.sendInvoice"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/tax/settings",
+     "ours": "tax.settings.create",
+     "sdk": [
+      "tax.settings.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/issuing/cards/{card}/shipping/ship",
+     "ours": "testHelpers.issuing.cards.shipping.ship",
+     "sdk": [
+      "testHelpers.issuing.cards.shipCard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/sources",
+     "ours": "customers.sources.create",
+     "sdk": [
+      "customers.createSource"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/sources/{id}",
+     "ours": "customers.sources.update",
+     "sdk": [
+      "customers.updateSource"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/customers/{customer}/sources/{id}",
+     "ours": "customers.sources.delete",
+     "sdk": [
+      "customers.deleteSource"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/test_helpers/issuing/cards/{card}/shipping/submit",
+     "ours": "testHelpers.issuing.cards.shipping.submit",
+     "sdk": [
+      "testHelpers.issuing.cards.submitCard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/subscription_items/{item}",
+     "ours": "subscriptionItems.delete",
+     "sdk": [
+      "subscriptionItems.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/tax_ids",
+     "ours": "customers.taxIds.create",
+     "sdk": [
+      "customers.createTaxId"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/customers/{customer}/tax_ids/{id}",
+     "ours": "customers.taxIds.delete",
+     "sdk": [
+      "customers.deleteTaxId"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/tax_ids/{id}",
+     "ours": "taxIds.delete",
+     "sdk": [
+      "taxIds.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/test_helpers/test_clocks/{test_clock}",
+     "ours": "testHelpers.testClocks.delete",
+     "sdk": [
+      "testHelpers.testClocks.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/radar/value_list_items/{item}",
+     "ours": "radar.valueListItems.delete",
+     "sdk": [
+      "radar.valueListItems.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/radar/value_lists/{value_list}",
+     "ours": "radar.valueLists.delete",
+     "sdk": [
+      "radar.valueLists.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/{customer}/sources/{id}/verify",
+     "ours": "customers.sources.verify",
+     "sdk": [
+      "customers.verifySource"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/billing/credit_grants/{id}/void",
+     "ours": "billing.creditGrants.void",
+     "sdk": [
+      "billing.creditGrants.voidGrant"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/credit_notes/{id}/void",
+     "ours": "creditNotes.void",
+     "sdk": [
+      "creditNotes.voidCreditNote"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/invoices/{invoice}/void",
+     "ours": "invoices.void",
+     "sdk": [
+      "invoices.voidInvoice"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/webhook_endpoints/{webhook_endpoint}",
+     "ours": "webhookEndpoints.delete",
+     "sdk": [
+      "webhookEndpoints.del"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    }
+   ]
+  },
+  {
+   "id": "openai",
+   "sdk": "openai 7.5.0",
+   "family": "stainless-generated",
+   "how": "resources/**: the directory is the resource chain, each method's this._client.<verb>() call is the route",
+   "operations": 274,
+   "sdkOperations": 281,
+   "joined": 260,
+   "exact": 83,
+   "words": 85,
+   "fallbacks": [],
+   "categories": {
+    "resource grouping: same method, the SDK files it under another resource": 3,
+    "different words: the SDK's name is not derivable from the route or the operationId": 49,
+    "SDK is longer: it adds words the route and operationId do not carry": 99,
+    "verb vocabulary: same resource, the SDK prefers another word for the same verb": 14,
+    "word order: same words, sub-resource is a method here and a namespace there (or the reverse)": 6,
+    "SDK is shorter: it drops a path segment or a tenant prefix we keep": 4
+   },
+   "disagreements": [
+    {
+     "method": "GET",
+     "path": "/organization/admin_api_keys",
+     "ours": "organization.adminApiKeys.list",
+     "sdk": [
+      "admin.organization.adminApiKeys.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/admin_api_keys",
+     "ours": "organization.adminApiKeys.create",
+     "sdk": [
+      "admin.organization.adminApiKeys.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/admin_api_keys/{key_id}",
+     "ours": "organization.adminApiKeys.get",
+     "sdk": [
+      "admin.organization.adminApiKeys.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/admin_api_keys/{key_id}",
+     "ours": "organization.adminApiKeys.delete",
+     "sdk": [
+      "admin.organization.adminApiKeys.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}/api_keys",
+     "ours": "organization.projects.serviceAccounts.apiKeys.create",
+     "sdk": [
+      "admin.organization.projects.serviceAccounts.apiKeys.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/assistants",
+     "ours": "assistants.list",
+     "sdk": [
+      "beta.assistants.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/assistants",
+     "ours": "assistants.create",
+     "sdk": [
+      "beta.assistants.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/assistants/{assistant_id}",
+     "ours": "assistants.get",
+     "sdk": [
+      "beta.assistants.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/assistants/{assistant_id}",
+     "ours": "assistants.modify",
+     "sdk": [
+      "beta.assistants.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/assistants/{assistant_id}",
+     "ours": "assistants.delete",
+     "sdk": [
+      "beta.assistants.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/threads",
+     "ours": "threads.create",
+     "sdk": [
+      "beta.threads.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/runs",
+     "ours": "threads.runs.create",
+     "sdk": [
+      "beta.threads.createAndRun"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/threads/{thread_id}",
+     "ours": "threads.get",
+     "sdk": [
+      "beta.threads.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/{thread_id}",
+     "ours": "threads.modify",
+     "sdk": [
+      "beta.threads.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/threads/{thread_id}",
+     "ours": "threads.delete",
+     "sdk": [
+      "beta.threads.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/threads/{thread_id}/messages",
+     "ours": "threads.messages.list",
+     "sdk": [
+      "beta.threads.messages.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/{thread_id}/messages",
+     "ours": "threads.messages.create",
+     "sdk": [
+      "beta.threads.messages.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/threads/{thread_id}/messages/{message_id}",
+     "ours": "threads.messages.get",
+     "sdk": [
+      "beta.threads.messages.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/{thread_id}/messages/{message_id}",
+     "ours": "threads.messages.modify",
+     "sdk": [
+      "beta.threads.messages.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/threads/{thread_id}/messages/{message_id}",
+     "ours": "threads.messages.delete",
+     "sdk": [
+      "beta.threads.messages.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/threads/{thread_id}/runs",
+     "ours": "threads.runs.list",
+     "sdk": [
+      "beta.threads.runs.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/{thread_id}/runs",
+     "ours": "threads.runs.createRun",
+     "sdk": [
+      "beta.threads.runs.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/threads/{thread_id}/runs/{run_id}",
+     "ours": "threads.runs.get",
+     "sdk": [
+      "beta.threads.runs.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/{thread_id}/runs/{run_id}",
+     "ours": "threads.runs.modify",
+     "sdk": [
+      "beta.threads.runs.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/{thread_id}/runs/{run_id}/cancel",
+     "ours": "threads.runs.cancel",
+     "sdk": [
+      "beta.threads.runs.cancel"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/threads/{thread_id}/runs/{run_id}/steps",
+     "ours": "threads.runs.steps.list",
+     "sdk": [
+      "beta.threads.runs.steps.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/threads/{thread_id}/runs/{run_id}/steps/{step_id}",
+     "ours": "threads.runs.steps.get",
+     "sdk": [
+      "beta.threads.runs.steps.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/{thread_id}/runs/{run_id}/submit_tool_outputs",
+     "ours": "threads.runs.submitToolOutputs",
+     "sdk": [
+      "beta.threads.runs.submitToolOutputs"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/audit_logs",
+     "ours": "organization.auditLogs.list",
+     "sdk": [
+      "admin.organization.auditLogs.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/chatkit/sessions/{session_id}/cancel",
+     "ours": "chatkit.sessions.cancel",
+     "sdk": [
+      "beta.chatkit.sessions.cancel"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/certificates",
+     "ours": "organization.certificates.list",
+     "sdk": [
+      "admin.organization.certificates.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/certificates",
+     "ours": "organization.certificates.upload",
+     "sdk": [
+      "admin.organization.certificates.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/certificates/{certificate_id}",
+     "ours": "organization.certificates.get",
+     "sdk": [
+      "admin.organization.certificates.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/certificates/{certificate_id}",
+     "ours": "organization.certificates.modify",
+     "sdk": [
+      "admin.organization.certificates.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/certificates/{certificate_id}",
+     "ours": "organization.certificates.delete",
+     "sdk": [
+      "admin.organization.certificates.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/certificates",
+     "ours": "organization.projects.certificates.list",
+     "sdk": [
+      "admin.organization.projects.certificates.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/chat/completions/{completion_id}",
+     "ours": "chat.completions.get",
+     "sdk": [
+      "chat.completions.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/containers/{container_id}/files/{file_id}/content",
+     "ours": "containers.files.retrieveContent",
+     "sdk": [
+      "containers.files.content.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/conversations/{conversation_id}/items/{item_id}",
+     "ours": "conversations.items.get",
+     "sdk": [
+      "conversations.items.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/conversations/{conversation_id}",
+     "ours": "conversations.get",
+     "sdk": [
+      "conversations.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/data_retention",
+     "ours": "organization.dataRetention.retrieve",
+     "sdk": [
+      "admin.organization.dataRetention.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/data_retention",
+     "ours": "organization.dataRetention.update",
+     "sdk": [
+      "admin.organization.dataRetention.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/data_retention",
+     "ours": "organization.projects.dataRetention.retrieve",
+     "sdk": [
+      "admin.organization.projects.dataRetention.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/data_retention",
+     "ours": "organization.projects.dataRetention.update",
+     "sdk": [
+      "admin.organization.projects.dataRetention.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/evals/{eval_id}",
+     "ours": "evals.get",
+     "sdk": [
+      "evals.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/evals/{eval_id}/runs/{run_id}",
+     "ours": "evals.runs.get",
+     "sdk": [
+      "evals.runs.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/evals/{eval_id}/runs/{run_id}/output_items/{output_item_id}",
+     "ours": "evals.runs.outputItems.get",
+     "sdk": [
+      "evals.runs.outputItems.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/files/{file_id}/content",
+     "ours": "files.downloadContent",
+     "sdk": [
+      "files.content"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/fine_tuning/jobs/{fine_tuning_job_id}/events",
+     "ours": "fineTuning.jobs.events.list",
+     "sdk": [
+      "fineTuning.jobs.listEvents"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/groups/{group_id}/roles",
+     "ours": "organization.groups.roles.list",
+     "sdk": [
+      "admin.organization.groups.roles.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/groups/{group_id}/roles",
+     "ours": "organization.groups.roles.assign",
+     "sdk": [
+      "admin.organization.groups.roles.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/groups/{group_id}/roles/{role_id}",
+     "ours": "organization.groups.roles.retrieve",
+     "sdk": [
+      "admin.organization.groups.roles.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/groups/{group_id}/roles/{role_id}",
+     "ours": "organization.groups.roles.unassign",
+     "sdk": [
+      "admin.organization.groups.roles.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/groups/{group_id}/users",
+     "ours": "organization.groups.users.list",
+     "sdk": [
+      "admin.organization.groups.users.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/groups/{group_id}/users",
+     "ours": "organization.groups.users.add",
+     "sdk": [
+      "admin.organization.groups.users.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/groups/{group_id}/users/{user_id}",
+     "ours": "organization.groups.users.retrieve",
+     "sdk": [
+      "admin.organization.groups.users.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/groups/{group_id}/users/{user_id}",
+     "ours": "organization.groups.users.remove",
+     "sdk": [
+      "admin.organization.groups.users.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/groups",
+     "ours": "organization.groups.list",
+     "sdk": [
+      "admin.organization.groups.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/groups",
+     "ours": "organization.groups.create",
+     "sdk": [
+      "admin.organization.groups.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/groups/{group_id}",
+     "ours": "organization.groups.retrieve",
+     "sdk": [
+      "admin.organization.groups.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/groups/{group_id}",
+     "ours": "organization.groups.update",
+     "sdk": [
+      "admin.organization.groups.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/groups/{group_id}",
+     "ours": "organization.groups.delete",
+     "sdk": [
+      "admin.organization.groups.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/hosted_tool_permissions",
+     "ours": "organization.projects.hostedToolPermissions.list",
+     "sdk": [
+      "admin.organization.projects.hostedToolPermissions.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/hosted_tool_permissions",
+     "ours": "organization.projects.hostedToolPermissions.update",
+     "sdk": [
+      "admin.organization.projects.hostedToolPermissions.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/images/edits",
+     "ours": "imagesEdits.create",
+     "sdk": [
+      "images.edit"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/images/generations",
+     "ours": "imagesGenerations.create",
+     "sdk": [
+      "images.generate"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/images/variations",
+     "ours": "images.variations.create",
+     "sdk": [
+      "images.createVariation"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/invites",
+     "ours": "organization.invites.list",
+     "sdk": [
+      "admin.organization.invites.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/invites",
+     "ours": "organization.invites.create",
+     "sdk": [
+      "admin.organization.invites.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/invites/{invite_id}",
+     "ours": "organization.invites.retrieve",
+     "sdk": [
+      "admin.organization.invites.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/invites/{invite_id}",
+     "ours": "organization.invites.delete",
+     "sdk": [
+      "admin.organization.invites.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/chatkit/threads/{thread_id}/items",
+     "ours": "chatkit.threads.items.list",
+     "sdk": [
+      "beta.chatkit.threads.listItems"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/projects/{project_id}/groups/{group_id}/roles",
+     "ours": "projects.groups.roles.list",
+     "sdk": [
+      "admin.organization.projects.groups.roles.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/projects/{project_id}/groups/{group_id}/roles",
+     "ours": "projects.groups.roles.assign",
+     "sdk": [
+      "admin.organization.projects.groups.roles.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/projects/{project_id}/groups/{group_id}/roles/{role_id}",
+     "ours": "projects.groups.roles.retrieve",
+     "sdk": [
+      "admin.organization.projects.groups.roles.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/projects/{project_id}/groups/{group_id}/roles/{role_id}",
+     "ours": "projects.groups.roles.unassign",
+     "sdk": [
+      "admin.organization.projects.groups.roles.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/groups",
+     "ours": "organization.projects.groups.list",
+     "sdk": [
+      "admin.organization.projects.groups.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/groups",
+     "ours": "organization.projects.groups.add",
+     "sdk": [
+      "admin.organization.projects.groups.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/groups/{group_id}",
+     "ours": "organization.projects.groups.retrieve",
+     "sdk": [
+      "admin.organization.projects.groups.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/projects/{project_id}/groups/{group_id}",
+     "ours": "organization.projects.groups.remove",
+     "sdk": [
+      "admin.organization.projects.groups.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/projects/{project_id}/users/{user_id}/roles",
+     "ours": "projects.users.roles.list",
+     "sdk": [
+      "admin.organization.projects.users.roles.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/projects/{project_id}/users/{user_id}/roles",
+     "ours": "projects.users.roles.assign",
+     "sdk": [
+      "admin.organization.projects.users.roles.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/projects/{project_id}/users/{user_id}/roles/{role_id}",
+     "ours": "projects.users.roles.retrieve",
+     "sdk": [
+      "admin.organization.projects.users.roles.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/projects/{project_id}/users/{user_id}/roles/{role_id}",
+     "ours": "projects.users.roles.unassign",
+     "sdk": [
+      "admin.organization.projects.users.roles.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects",
+     "ours": "organization.projects.list",
+     "sdk": [
+      "admin.organization.projects.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects",
+     "ours": "organization.projects.create",
+     "sdk": [
+      "admin.organization.projects.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}",
+     "ours": "organization.projects.retrieve",
+     "sdk": [
+      "admin.organization.projects.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}",
+     "ours": "organization.projects.modify",
+     "sdk": [
+      "admin.organization.projects.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/api_keys",
+     "ours": "organization.projects.apiKeys.list",
+     "sdk": [
+      "admin.organization.projects.apiKeys.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/api_keys/{api_key_id}",
+     "ours": "organization.projects.apiKeys.retrieve",
+     "sdk": [
+      "admin.organization.projects.apiKeys.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/projects/{project_id}/api_keys/{api_key_id}",
+     "ours": "organization.projects.apiKeys.delete",
+     "sdk": [
+      "admin.organization.projects.apiKeys.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/archive",
+     "ours": "organization.projects.archive",
+     "sdk": [
+      "admin.organization.projects.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/model_permissions",
+     "ours": "organization.projects.modelPermissions.list",
+     "sdk": [
+      "admin.organization.projects.modelPermissions.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/model_permissions",
+     "ours": "organization.projects.modelPermissions.update",
+     "sdk": [
+      "admin.organization.projects.modelPermissions.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/projects/{project_id}/model_permissions",
+     "ours": "organization.projects.modelPermissions.delete",
+     "sdk": [
+      "admin.organization.projects.modelPermissions.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/rate_limits",
+     "ours": "organization.projects.rateLimits.list",
+     "sdk": [
+      "admin.organization.projects.rateLimits.listRateLimits"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/rate_limits/{rate_limit_id}",
+     "ours": "organization.projects.rateLimits.update",
+     "sdk": [
+      "admin.organization.projects.rateLimits.updateRateLimit"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/service_accounts",
+     "ours": "organization.projects.serviceAccounts.list",
+     "sdk": [
+      "admin.organization.projects.serviceAccounts.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/service_accounts",
+     "ours": "organization.projects.serviceAccounts.create",
+     "sdk": [
+      "admin.organization.projects.serviceAccounts.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}",
+     "ours": "organization.projects.serviceAccounts.retrieve",
+     "sdk": [
+      "admin.organization.projects.serviceAccounts.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}",
+     "ours": "organization.projects.serviceAccounts.update",
+     "sdk": [
+      "admin.organization.projects.serviceAccounts.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}",
+     "ours": "organization.projects.serviceAccounts.delete",
+     "sdk": [
+      "admin.organization.projects.serviceAccounts.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/users",
+     "ours": "organization.projects.users.list",
+     "sdk": [
+      "admin.organization.projects.users.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/users",
+     "ours": "organization.projects.users.create",
+     "sdk": [
+      "admin.organization.projects.users.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/users/{user_id}",
+     "ours": "organization.projects.users.retrieve",
+     "sdk": [
+      "admin.organization.projects.users.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/users/{user_id}",
+     "ours": "organization.projects.users.modify",
+     "sdk": [
+      "admin.organization.projects.users.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/projects/{project_id}/users/{user_id}",
+     "ours": "organization.projects.users.delete",
+     "sdk": [
+      "admin.organization.projects.users.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/realtime/sessions",
+     "ours": "realtime.sessions.create",
+     "sdk": [
+      "beta.realtime.sessions.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/realtime/transcription_sessions",
+     "ours": "realtime.transcriptionSessions.create",
+     "sdk": [
+      "beta.realtime.transcriptionSessions.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/roles",
+     "ours": "organization.roles.list",
+     "sdk": [
+      "admin.organization.roles.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/roles",
+     "ours": "organization.roles.create",
+     "sdk": [
+      "admin.organization.roles.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/roles/{role_id}",
+     "ours": "organization.roles.retrieve",
+     "sdk": [
+      "admin.organization.roles.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/roles/{role_id}",
+     "ours": "organization.roles.update",
+     "sdk": [
+      "admin.organization.roles.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/roles/{role_id}",
+     "ours": "organization.roles.delete",
+     "sdk": [
+      "admin.organization.roles.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/projects/{project_id}/roles",
+     "ours": "projects.roles.list",
+     "sdk": [
+      "admin.organization.projects.roles.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/projects/{project_id}/roles",
+     "ours": "projects.roles.create",
+     "sdk": [
+      "admin.organization.projects.roles.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/projects/{project_id}/roles/{role_id}",
+     "ours": "projects.roles.retrieve",
+     "sdk": [
+      "admin.organization.projects.roles.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/projects/{project_id}/roles/{role_id}",
+     "ours": "projects.roles.update",
+     "sdk": [
+      "admin.organization.projects.roles.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/projects/{project_id}/roles/{role_id}",
+     "ours": "projects.roles.delete",
+     "sdk": [
+      "admin.organization.projects.roles.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/chatkit/sessions",
+     "ours": "chatkit.sessions.create",
+     "sdk": [
+      "beta.chatkit.sessions.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/skills/{skill_id}",
+     "ours": "skills.get",
+     "sdk": [
+      "skills.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/skills/{skill_id}/content",
+     "ours": "skills.getContent",
+     "sdk": [
+      "skills.content.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/skills/{skill_id}/versions/{version}",
+     "ours": "skills.versions.get",
+     "sdk": [
+      "skills.versions.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/skills/{skill_id}/versions/{version}/content",
+     "ours": "skills.versions.getContent",
+     "sdk": [
+      "skills.versions.content.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/spend_alerts",
+     "ours": "organization.projects.spendAlerts.list",
+     "sdk": [
+      "admin.organization.projects.spendAlerts.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/spend_alerts",
+     "ours": "organization.projects.spendAlerts.create",
+     "sdk": [
+      "admin.organization.projects.spendAlerts.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/spend_alerts/{alert_id}",
+     "ours": "organization.projects.spendAlerts.retrieve",
+     "sdk": [
+      "admin.organization.projects.spendAlerts.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/spend_alerts/{alert_id}",
+     "ours": "organization.projects.spendAlerts.update",
+     "sdk": [
+      "admin.organization.projects.spendAlerts.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/projects/{project_id}/spend_alerts/{alert_id}",
+     "ours": "organization.projects.spendAlerts.delete",
+     "sdk": [
+      "admin.organization.projects.spendAlerts.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/spend_alerts",
+     "ours": "organization.spendAlerts.list",
+     "sdk": [
+      "admin.organization.spendAlerts.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/spend_alerts",
+     "ours": "organization.spendAlerts.create",
+     "sdk": [
+      "admin.organization.spendAlerts.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/spend_alerts/{alert_id}",
+     "ours": "organization.spendAlerts.retrieve",
+     "sdk": [
+      "admin.organization.spendAlerts.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/spend_alerts/{alert_id}",
+     "ours": "organization.spendAlerts.update",
+     "sdk": [
+      "admin.organization.spendAlerts.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/spend_alerts/{alert_id}",
+     "ours": "organization.spendAlerts.delete",
+     "sdk": [
+      "admin.organization.spendAlerts.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/spend_limit",
+     "ours": "organization.spendLimit.get",
+     "sdk": [
+      "admin.organization.spendLimit.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/spend_limit",
+     "ours": "organization.spendLimit.update",
+     "sdk": [
+      "admin.organization.spendLimit.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/spend_limit",
+     "ours": "organization.spendLimit.delete",
+     "sdk": [
+      "admin.organization.spendLimit.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/projects/{project_id}/spend_limit",
+     "ours": "organization.projects.spendLimit.get",
+     "sdk": [
+      "admin.organization.projects.spendLimit.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/projects/{project_id}/spend_limit",
+     "ours": "organization.projects.spendLimit.update",
+     "sdk": [
+      "admin.organization.projects.spendLimit.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/projects/{project_id}/spend_limit",
+     "ours": "organization.projects.spendLimit.delete",
+     "sdk": [
+      "admin.organization.projects.spendLimit.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/chatkit/threads/{thread_id}",
+     "ours": "chatkit.threads.get",
+     "sdk": [
+      "beta.chatkit.threads.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/chatkit/threads/{thread_id}",
+     "ours": "chatkit.threads.delete",
+     "sdk": [
+      "beta.chatkit.threads.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/chatkit/threads",
+     "ours": "chatkit.threads.list",
+     "sdk": [
+      "beta.chatkit.threads.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/uploads/{upload_id}/parts",
+     "ours": "uploads.parts.add",
+     "sdk": [
+      "uploads.parts.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/costs",
+     "ours": "organization.costs.list",
+     "sdk": [
+      "admin.organization.usage.costs"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/audio_speeches",
+     "ours": "organization.usage.audioSpeeches.list",
+     "sdk": [
+      "admin.organization.usage.audioSpeeches"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/audio_transcriptions",
+     "ours": "organization.usage.audioTranscriptions.list",
+     "sdk": [
+      "admin.organization.usage.audioTranscriptions"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/code_interpreter_sessions",
+     "ours": "organization.usage.codeInterpreterSessions.list",
+     "sdk": [
+      "admin.organization.usage.codeInterpreterSessions"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/completions",
+     "ours": "organization.usage.completions.list",
+     "sdk": [
+      "admin.organization.usage.completions"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/embeddings",
+     "ours": "organization.usage.embeddings.list",
+     "sdk": [
+      "admin.organization.usage.embeddings"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/file_search_calls",
+     "ours": "organization.usage.fileSearchCalls.list",
+     "sdk": [
+      "admin.organization.usage.fileSearchCalls"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/images",
+     "ours": "organization.usage.images.list",
+     "sdk": [
+      "admin.organization.usage.images"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/moderations",
+     "ours": "organization.usage.moderations.list",
+     "sdk": [
+      "admin.organization.usage.moderations"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/vector_stores",
+     "ours": "organization.usage.vectorStores.list",
+     "sdk": [
+      "admin.organization.usage.vectorStores"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/usage/web_search_calls",
+     "ours": "organization.usage.webSearchCalls.list",
+     "sdk": [
+      "admin.organization.usage.webSearchCalls"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/users/{user_id}/roles",
+     "ours": "organization.users.roles.list",
+     "sdk": [
+      "admin.organization.users.roles.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/users/{user_id}/roles",
+     "ours": "organization.users.roles.assign",
+     "sdk": [
+      "admin.organization.users.roles.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/users/{user_id}/roles/{role_id}",
+     "ours": "organization.users.roles.retrieve",
+     "sdk": [
+      "admin.organization.users.roles.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/users/{user_id}/roles/{role_id}",
+     "ours": "organization.users.roles.unassign",
+     "sdk": [
+      "admin.organization.users.roles.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/users",
+     "ours": "organization.users.list",
+     "sdk": [
+      "admin.organization.users.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/organization/users/{user_id}",
+     "ours": "organization.users.retrieve",
+     "sdk": [
+      "admin.organization.users.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/organization/users/{user_id}",
+     "ours": "organization.users.modify",
+     "sdk": [
+      "admin.organization.users.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/organization/users/{user_id}",
+     "ours": "organization.users.delete",
+     "sdk": [
+      "admin.organization.users.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/vector_stores/{vector_store_id}",
+     "ours": "vectorStores.get",
+     "sdk": [
+      "vectorStores.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/vector_stores/{vector_store_id}",
+     "ours": "vectorStores.modify",
+     "sdk": [
+      "vectorStores.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/vector_stores/{vector_store_id}/file_batches/{batch_id}",
+     "ours": "vectorStores.fileBatches.get",
+     "sdk": [
+      "vectorStores.fileBatches.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/vector_stores/{vector_store_id}/file_batches/{batch_id}/files",
+     "ours": "vectorStores.fileBatches.files.list",
+     "sdk": [
+      "vectorStores.fileBatches.listFiles"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/vector_stores/{vector_store_id}/files/{file_id}",
+     "ours": "vectorStores.files.get",
+     "sdk": [
+      "vectorStores.files.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/vector_stores/{vector_store_id}/files/{file_id}/content",
+     "ours": "vectorStores.files.retrieveContent",
+     "sdk": [
+      "vectorStores.files.content"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/videos/characters",
+     "ours": "videos.characters.create",
+     "sdk": [
+      "videos.createCharacter"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/videos/characters/{character_id}",
+     "ours": "videos.characters.get",
+     "sdk": [
+      "videos.getCharacter"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/videos/edits",
+     "ours": "videos.edits.create",
+     "sdk": [
+      "videos.edit"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/videos/extensions",
+     "ours": "videos.extensions.create",
+     "sdk": [
+      "videos.extend"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/videos/{video_id}",
+     "ours": "videos.get",
+     "sdk": [
+      "videos.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/videos/{video_id}/content",
+     "ours": "videos.retrieveContent",
+     "sdk": [
+      "videos.downloadContent"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    }
+   ]
+  },
+  {
+   "id": "anthropic",
+   "sdk": "@anthropic-ai/sdk 0.120.0",
+   "family": "stainless-generated",
+   "how": "resources/**: the directory is the resource chain, each method's this._client.<verb>() call is the route",
+   "operations": 98,
+   "sdkOperations": 142,
+   "joined": 98,
+   "exact": 0,
+   "words": 0,
+   "fallbacks": [],
+   "categories": {
+    "SDK is longer: it adds words the route and operationId do not carry": 75,
+    "different words: the SDK's name is not derivable from the route or the operationId": 22,
+    "resource grouping: same method, the SDK files it under another resource": 1
+   },
+   "disagreements": [
+    {
+     "method": "POST",
+     "path": "/v1/environments/{environment_id}/work/{work_id}/ack",
+     "ours": "environments.work.ack",
+     "sdk": [
+      "beta.environments.work.ack"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/agents",
+     "ours": "agents.list",
+     "sdk": [
+      "beta.agents.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/agents",
+     "ours": "agents.create",
+     "sdk": [
+      "beta.agents.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/agents/{agent_id}",
+     "ours": "agents.get",
+     "sdk": [
+      "beta.agents.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/agents/{agent_id}",
+     "ours": "agents.update",
+     "sdk": [
+      "beta.agents.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/environments/{environment_id}/archive",
+     "ours": "environments.archive",
+     "sdk": [
+      "beta.environments.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/memory_stores/{memory_store_id}/archive",
+     "ours": "memoryStores.archive",
+     "sdk": [
+      "beta.memoryStores.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/tunnels/{tunnel_id}/archive",
+     "ours": "tunnels.archive",
+     "sdk": [
+      "beta.tunnels.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/tunnels/{tunnel_id}/certificates/{certificate_id}/archive",
+     "ours": "tunnels.certificates.archive",
+     "sdk": [
+      "beta.tunnels.certificates.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/dreams/{dream_id}/archive",
+     "ours": "dreams.archive",
+     "sdk": [
+      "beta.dreams.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/sessions/{session_id}/archive",
+     "ours": "sessions.archive",
+     "sdk": [
+      "beta.sessions.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/sessions/{session_id}/threads/{thread_id}/archive",
+     "ours": "sessions.threads.archive",
+     "sdk": [
+      "beta.sessions.threads.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/agents/{agent_id}/archive",
+     "ours": "agents.archive",
+     "sdk": [
+      "beta.agents.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/deployments/{deployment_id}/archive",
+     "ours": "deployments.archive",
+     "sdk": [
+      "beta.deployments.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/vaults/{vault_id}/archive",
+     "ours": "vaults.archive",
+     "sdk": [
+      "beta.vaults.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/vaults/{vault_id}/credentials/{credential_id}/archive",
+     "ours": "vaults.credentials.archive",
+     "sdk": [
+      "beta.vaults.credentials.archive"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/dreams/{dream_id}/cancel",
+     "ours": "dreams.cancel",
+     "sdk": [
+      "beta.dreams.cancel"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/tunnels/{tunnel_id}/certificates",
+     "ours": "tunnels.certificates.list",
+     "sdk": [
+      "beta.tunnels.certificates.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/tunnels/{tunnel_id}/certificates",
+     "ours": "tunnels.certificates.create",
+     "sdk": [
+      "beta.tunnels.certificates.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/tunnels/{tunnel_id}/certificates/{certificate_id}",
+     "ours": "tunnels.certificates.get",
+     "sdk": [
+      "beta.tunnels.certificates.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/complete",
+     "ours": "complete.create",
+     "sdk": [
+      "completions.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/skills/{skill_id}/versions/{version}/content",
+     "ours": "skills.versions.content.list",
+     "sdk": [
+      "beta.skills.versions.download"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/vaults/{vault_id}/credentials",
+     "ours": "vaults.credentials.list",
+     "sdk": [
+      "beta.vaults.credentials.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/vaults/{vault_id}/credentials",
+     "ours": "vaults.credentials.create",
+     "sdk": [
+      "beta.vaults.credentials.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/vaults/{vault_id}/credentials/{credential_id}",
+     "ours": "vaults.credentials.get",
+     "sdk": [
+      "beta.vaults.credentials.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/vaults/{vault_id}/credentials/{credential_id}",
+     "ours": "vaults.credentials.update",
+     "sdk": [
+      "beta.vaults.credentials.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/vaults/{vault_id}/credentials/{credential_id}",
+     "ours": "vaults.credentials.delete",
+     "sdk": [
+      "beta.vaults.credentials.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/deployment_runs",
+     "ours": "deploymentRuns.list",
+     "sdk": [
+      "beta.deploymentRuns.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/deployment_runs/{deployment_run_id}",
+     "ours": "deploymentRuns.get",
+     "sdk": [
+      "beta.deploymentRuns.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/deployments",
+     "ours": "deployments.list",
+     "sdk": [
+      "beta.deployments.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/deployments",
+     "ours": "deployments.create",
+     "sdk": [
+      "beta.deployments.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/deployments/{deployment_id}",
+     "ours": "deployments.get",
+     "sdk": [
+      "beta.deployments.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/deployments/{deployment_id}",
+     "ours": "deployments.update",
+     "sdk": [
+      "beta.deployments.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/dreams",
+     "ours": "dreams.list",
+     "sdk": [
+      "beta.dreams.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/dreams",
+     "ours": "dreams.create",
+     "sdk": [
+      "beta.dreams.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/dreams/{dream_id}",
+     "ours": "dreams.get",
+     "sdk": [
+      "beta.dreams.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/user_profiles/{user_profile_id}/enrollment_url",
+     "ours": "userProfiles.enrollmentUrl",
+     "sdk": [
+      "beta.userProfiles.createEnrollmentURL"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/environments",
+     "ours": "environments.list",
+     "sdk": [
+      "beta.environments.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/environments",
+     "ours": "environments.create",
+     "sdk": [
+      "beta.environments.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/environments/{environment_id}",
+     "ours": "environments.get",
+     "sdk": [
+      "beta.environments.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/environments/{environment_id}",
+     "ours": "environments.update",
+     "sdk": [
+      "beta.environments.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/environments/{environment_id}",
+     "ours": "environments.delete",
+     "sdk": [
+      "beta.environments.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/events",
+     "ours": "sessions.events.list",
+     "sdk": [
+      "beta.sessions.events.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/sessions/{session_id}/events",
+     "ours": "sessions.events.send",
+     "sdk": [
+      "beta.sessions.events.send"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/threads/{thread_id}/events",
+     "ours": "sessions.threads.events.list",
+     "sdk": [
+      "beta.sessions.threads.events.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/environments/{environment_id}/work/{work_id}/heartbeat",
+     "ours": "environments.work.heartbeat",
+     "sdk": [
+      "beta.environments.work.heartbeat"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/vaults/{vault_id}/credentials/{credential_id}/mcp_oauth_validate",
+     "ours": "vaults.credentials.mcpOauthValidate",
+     "sdk": [
+      "beta.vaults.credentials.mcpOAuthValidate"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/memory_stores/{memory_store_id}/memories",
+     "ours": "memoryStores.memories.list",
+     "sdk": [
+      "beta.memoryStores.memories.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/memory_stores/{memory_store_id}/memories",
+     "ours": "memoryStores.memories.create",
+     "sdk": [
+      "beta.memoryStores.memories.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/memory_stores/{memory_store_id}/memories/{memory_id}",
+     "ours": "memoryStores.memories.get",
+     "sdk": [
+      "beta.memoryStores.memories.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/memory_stores/{memory_store_id}/memories/{memory_id}",
+     "ours": "memoryStores.memories.update",
+     "sdk": [
+      "beta.memoryStores.memories.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/memory_stores/{memory_store_id}/memories/{memory_id}",
+     "ours": "memoryStores.memories.delete",
+     "sdk": [
+      "beta.memoryStores.memories.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/memory_stores",
+     "ours": "memoryStores.list",
+     "sdk": [
+      "beta.memoryStores.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/memory_stores",
+     "ours": "memoryStores.create",
+     "sdk": [
+      "beta.memoryStores.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/memory_stores/{memory_store_id}",
+     "ours": "memoryStores.get",
+     "sdk": [
+      "beta.memoryStores.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/memory_stores/{memory_store_id}",
+     "ours": "memoryStores.update",
+     "sdk": [
+      "beta.memoryStores.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/memory_stores/{memory_store_id}",
+     "ours": "memoryStores.delete",
+     "sdk": [
+      "beta.memoryStores.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/memory_stores/{memory_store_id}/memory_versions",
+     "ours": "memoryStores.memoryVersions.list",
+     "sdk": [
+      "beta.memoryStores.memoryVersions.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/memory_stores/{memory_store_id}/memory_versions/{memory_version_id}",
+     "ours": "memoryStores.memoryVersions.get",
+     "sdk": [
+      "beta.memoryStores.memoryVersions.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/deployments/{deployment_id}/pause",
+     "ours": "deployments.pause",
+     "sdk": [
+      "beta.deployments.pause"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/environments/{environment_id}/work/poll",
+     "ours": "environments.work.getPoll",
+     "sdk": [
+      "beta.environments.work.poll"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/memory_stores/{memory_store_id}/memory_versions/{memory_version_id}/redact",
+     "ours": "memoryStores.memoryVersions.redact",
+     "sdk": [
+      "beta.memoryStores.memoryVersions.redact"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/resources",
+     "ours": "sessions.resources.list",
+     "sdk": [
+      "beta.sessions.resources.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/sessions/{session_id}/resources",
+     "ours": "sessions.resources.add",
+     "sdk": [
+      "beta.sessions.resources.add"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/resources/{resource_id}",
+     "ours": "sessions.resources.get",
+     "sdk": [
+      "beta.sessions.resources.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/sessions/{session_id}/resources/{resource_id}",
+     "ours": "sessions.resources.update",
+     "sdk": [
+      "beta.sessions.resources.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/sessions/{session_id}/resources/{resource_id}",
+     "ours": "sessions.resources.delete",
+     "sdk": [
+      "beta.sessions.resources.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/tunnels/{tunnel_id}/reveal_token",
+     "ours": "tunnels.revealToken",
+     "sdk": [
+      "beta.tunnels.revealToken"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/tunnels/{tunnel_id}/rotate_token",
+     "ours": "tunnels.rotateToken",
+     "sdk": [
+      "beta.tunnels.rotateToken"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/deployments/{deployment_id}/run",
+     "ours": "deployments.run",
+     "sdk": [
+      "beta.deployments.run"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions",
+     "ours": "sessions.list",
+     "sdk": [
+      "beta.sessions.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/sessions",
+     "ours": "sessions.create",
+     "sdk": [
+      "beta.sessions.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}",
+     "ours": "sessions.get",
+     "sdk": [
+      "beta.sessions.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/sessions/{session_id}",
+     "ours": "sessions.update",
+     "sdk": [
+      "beta.sessions.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/sessions/{session_id}",
+     "ours": "sessions.delete",
+     "sdk": [
+      "beta.sessions.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/environments/{environment_id}/work/stats",
+     "ours": "environments.work.stats.list",
+     "sdk": [
+      "beta.environments.work.stats"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/environments/{environment_id}/work/{work_id}/stop",
+     "ours": "environments.work.stop",
+     "sdk": [
+      "beta.environments.work.stop"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/events/stream",
+     "ours": "sessions.events.listStream",
+     "sdk": [
+      "beta.sessions.events.stream"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/threads/{thread_id}/stream",
+     "ours": "sessions.threads.listStream",
+     "sdk": [
+      "beta.sessions.threads.events.stream"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/threads",
+     "ours": "sessions.threads.list",
+     "sdk": [
+      "beta.sessions.threads.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/sessions/{session_id}/threads/{thread_id}",
+     "ours": "sessions.threads.get",
+     "sdk": [
+      "beta.sessions.threads.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/tunnels",
+     "ours": "tunnels.list",
+     "sdk": [
+      "beta.tunnels.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/tunnels",
+     "ours": "tunnels.create",
+     "sdk": [
+      "beta.tunnels.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/tunnels/{tunnel_id}",
+     "ours": "tunnels.get",
+     "sdk": [
+      "beta.tunnels.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/deployments/{deployment_id}/unpause",
+     "ours": "deployments.unpause",
+     "sdk": [
+      "beta.deployments.unpause"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/user_profiles",
+     "ours": "userProfiles.list",
+     "sdk": [
+      "beta.userProfiles.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/user_profiles",
+     "ours": "userProfiles.create",
+     "sdk": [
+      "beta.userProfiles.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/user_profiles/{user_profile_id}",
+     "ours": "userProfiles.get",
+     "sdk": [
+      "beta.userProfiles.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/user_profiles/{user_profile_id}",
+     "ours": "userProfiles.update",
+     "sdk": [
+      "beta.userProfiles.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/vaults",
+     "ours": "vaults.list",
+     "sdk": [
+      "beta.vaults.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/vaults",
+     "ours": "vaults.create",
+     "sdk": [
+      "beta.vaults.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/vaults/{vault_id}",
+     "ours": "vaults.get",
+     "sdk": [
+      "beta.vaults.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/vaults/{vault_id}",
+     "ours": "vaults.update",
+     "sdk": [
+      "beta.vaults.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/vaults/{vault_id}",
+     "ours": "vaults.delete",
+     "sdk": [
+      "beta.vaults.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/agents/{agent_id}/versions",
+     "ours": "agents.versions.list",
+     "sdk": [
+      "beta.agents.versions.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/environments/{environment_id}/work/{work_id}",
+     "ours": "environments.work.get",
+     "sdk": [
+      "beta.environments.work.retrieve"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/environments/{environment_id}/work/{work_id}",
+     "ours": "environments.work.update",
+     "sdk": [
+      "beta.environments.work.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/environments/{environment_id}/work",
+     "ours": "environments.work.list",
+     "sdk": [
+      "beta.environments.work.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    }
+   ]
+  },
+  {
+   "id": "polar",
+   "sdk": "@polar-sh/sdk 0.49.0",
+   "family": "speakeasy-generated",
+   "how": "src/sdk/*.ts: getters are the resource chain, each method calls one src/funcs/*.ts, which carries the route",
+   "operations": 185,
+   "sdkOperations": 176,
+   "joined": 175,
+   "exact": 105,
+   "words": 105,
+   "fallbacks": [],
+   "categories": {
+    "SDK is shorter: it drops a path segment or a tenant prefix we keep": 18,
+    "word order: same words, sub-resource is a method here and a namespace there (or the reverse)": 19,
+    "resource grouping: same method, the SDK files it under another resource": 6,
+    "different words: the SDK's name is not derivable from the route or the operationId": 21,
+    "SDK is longer: it adds words the route and operationId do not carry": 6
+   },
+   "disagreements": [
+    {
+     "method": "GET",
+     "path": "/v1/benefits/{id}/grants",
+     "ours": "benefits.grants.list",
+     "sdk": [
+      "benefits.grants"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/checkouts/client/{client_secret}",
+     "ours": "checkouts.getClient",
+     "sdk": [
+      "checkouts.clientGet"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/checkouts/client/{client_secret}",
+     "ours": "checkouts.updateClient",
+     "sdk": [
+      "checkouts.clientUpdate"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/checkouts/client/{client_secret}/confirm",
+     "ours": "checkouts.confirmClient",
+     "sdk": [
+      "checkouts.clientConfirm"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/customers/me",
+     "ours": "customerPortal.customers.me.get",
+     "sdk": [
+      "customerPortal.customers.get"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/customer-portal/customers/me",
+     "ours": "customerPortal.customers.me.update",
+     "sdk": [
+      "customerPortal.customers.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/customers/me/payment-methods",
+     "ours": "customerPortal.customers.me.paymentMethods.list",
+     "sdk": [
+      "customerPortal.customers.listPaymentMethods"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-portal/customers/me/payment-methods",
+     "ours": "customerPortal.customers.me.paymentMethods.add",
+     "sdk": [
+      "customerPortal.customers.addPaymentMethod"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/meters/",
+     "ours": "customerPortal.meters.list",
+     "sdk": [
+      "customerPortal.customerMeters.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/meters/{id}",
+     "ours": "customerPortal.meters.get",
+     "sdk": [
+      "customerPortal.customerMeters.get"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/seats",
+     "ours": "customerPortal.seats.list",
+     "sdk": [
+      "customerPortal.seats.listSeats"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-portal/seats",
+     "ours": "customerPortal.seats.assign",
+     "sdk": [
+      "customerPortal.seats.assignSeat"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/customer-portal/seats/{seat_id}",
+     "ours": "customerPortal.seats.revoke",
+     "sdk": [
+      "customerPortal.seats.revokeSeat"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-portal/seats/{seat_id}/resend",
+     "ours": "customerPortal.seats.resend",
+     "sdk": [
+      "customerPortal.seats.resendInvitation"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/seats/subscriptions",
+     "ours": "customerPortal.seats.subscriptions.list",
+     "sdk": [
+      "customerPortal.seats.listClaimedSubscriptions"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/customer-session/introspect",
+     "ours": "customerPortal.customerSession.introspect.get",
+     "sdk": [
+      "customerPortal.customerSession.introspect"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/customer-session/user",
+     "ours": "customerPortal.customerSession.user.get",
+     "sdk": [
+      "customerPortal.customerSession.getAuthenticatedUser"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/members",
+     "ours": "customerPortal.members.list",
+     "sdk": [
+      "customerPortal.members.listMembers"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-portal/members",
+     "ours": "customerPortal.members.add",
+     "sdk": [
+      "customerPortal.members.addMember"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/customer-portal/members/{id}",
+     "ours": "customerPortal.members.update",
+     "sdk": [
+      "customerPortal.members.updateMember"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/customer-portal/members/{id}",
+     "ours": "customerPortal.members.remove",
+     "sdk": [
+      "customerPortal.members.removeMember"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/orders/{id}/invoice",
+     "ours": "customerPortal.orders.invoice.get",
+     "sdk": [
+      "customerPortal.orders.invoice"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-portal/orders/{id}/invoice",
+     "ours": "customerPortal.orders.invoice.generate",
+     "sdk": [
+      "customerPortal.orders.generateInvoice"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-portal/orders/{id}/receipt",
+     "ours": "customerPortal.orders.getReceipt",
+     "sdk": [
+      "customerPortal.orders.receipt"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-portal/orders/{id}/confirm-payment",
+     "ours": "customerPortal.orders.confirmPayment",
+     "sdk": [
+      "customerPortal.orders.confirmRetryPayment"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-seats",
+     "ours": "customerSeats.list",
+     "sdk": [
+      "customerSeats.listSeats"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-seats",
+     "ours": "customerSeats.assign",
+     "sdk": [
+      "customerSeats.assignSeat"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/customer-seats/{seat_id}",
+     "ours": "customerSeats.revoke",
+     "sdk": [
+      "customerSeats.revokeSeat"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-seats/{seat_id}/resend",
+     "ours": "customerSeats.resend",
+     "sdk": [
+      "customerSeats.resendInvitation"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customer-seats/claim/{invitation_token}",
+     "ours": "customerSeats.getClaim",
+     "sdk": [
+      "customerSeats.getClaimInfo"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customer-seats/claim",
+     "ours": "customerSeats.claim",
+     "sdk": [
+      "customerSeats.claimSeat"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customers/export",
+     "ours": "customers.listExport",
+     "sdk": [
+      "customers.export"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customers/external/{external_id}",
+     "ours": "customers.external.get",
+     "sdk": [
+      "customers.getExternal"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/customers/external/{external_id}",
+     "ours": "customers.external.update",
+     "sdk": [
+      "customers.updateExternal"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/customers/external/{external_id}",
+     "ours": "customers.external.delete",
+     "sdk": [
+      "customers.deleteExternal"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customers/external/{external_id}/state",
+     "ours": "customers.external.getState",
+     "sdk": [
+      "customers.getStateExternal"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/customers/{id}/payment-methods",
+     "ours": "customers.paymentMethods.list",
+     "sdk": [
+      "customers.listPaymentMethods"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/customers/external/{external_id}/members",
+     "ours": "customers.external.members.create",
+     "sdk": [
+      "customers.members.createExternal"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/events/names",
+     "ours": "events.names.list",
+     "sdk": [
+      "events.listNames"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/license-keys/{id}/activations/{activation_id}",
+     "ours": "licenseKeys.activations.get",
+     "sdk": [
+      "licenseKeys.getActivation"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/members/",
+     "ours": "members.list",
+     "sdk": [
+      "members.listMembers"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/meters/{id}/quantities",
+     "ours": "meters.quantities.list",
+     "sdk": [
+      "meters.quantities"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/metrics/export",
+     "ours": "metrics.listExport",
+     "sdk": [
+      "metrics.export"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/metrics/limits",
+     "ours": "metrics.limits.list",
+     "sdk": [
+      "metrics.limits"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/metrics/dashboards",
+     "ours": "metrics.dashboards.list",
+     "sdk": [
+      "metrics.listDashboards"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/metrics/dashboards",
+     "ours": "metrics.dashboards.create",
+     "sdk": [
+      "metrics.createDashboard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/metrics/dashboards/{id}",
+     "ours": "metrics.dashboards.get",
+     "sdk": [
+      "metrics.getDashboard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/metrics/dashboards/{id}",
+     "ours": "metrics.dashboards.update",
+     "sdk": [
+      "metrics.updateDashboard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/metrics/dashboards/{id}",
+     "ours": "metrics.dashboards.delete",
+     "sdk": [
+      "metrics.deleteDashboard"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth2/register",
+     "ours": "oauth2.register.create",
+     "sdk": [
+      "oauth2.clients.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/oauth2/register/{client_id}",
+     "ours": "oauth2.register.get",
+     "sdk": [
+      "oauth2.clients.get"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/oauth2/register/{client_id}",
+     "ours": "oauth2.register.update",
+     "sdk": [
+      "oauth2.clients.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/oauth2/register/{client_id}",
+     "ours": "oauth2.register.delete",
+     "sdk": [
+      "oauth2.clients.delete"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/oauth2/authorize",
+     "ours": "oauth2.listAuthorize",
+     "sdk": [
+      "oauth2.authorize"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/oauth2/userinfo",
+     "ours": "oauth2.getUserinfo",
+     "sdk": [
+      "oauth2.userinfo"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/orders/export",
+     "ours": "orders.listExport",
+     "sdk": [
+      "orders.export"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/orders/{id}/invoice",
+     "ours": "orders.invoice.get",
+     "sdk": [
+      "orders.invoice"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/orders/{id}/invoice",
+     "ours": "orders.invoice.generate",
+     "sdk": [
+      "orders.generateInvoice"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/orders/{id}/receipt",
+     "ours": "orders.getReceipt",
+     "sdk": [
+      "orders.receipt"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/organizations/",
+     "ours": "organizations.list",
+     "sdk": [
+      "organizations.listOrganizations"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/products/{id}/benefits",
+     "ours": "products.benefits.update",
+     "sdk": [
+      "products.updateBenefits"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/subscriptions/export",
+     "ours": "subscriptions.listExport",
+     "sdk": [
+      "subscriptions.export"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/webhooks/endpoints",
+     "ours": "webhooks.endpoints.list",
+     "sdk": [
+      "webhooks.listWebhookEndpoints"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/webhooks/endpoints",
+     "ours": "webhooks.endpoints.create",
+     "sdk": [
+      "webhooks.createWebhookEndpoint"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/webhooks/endpoints/{id}",
+     "ours": "webhooks.endpoints.get",
+     "sdk": [
+      "webhooks.getWebhookEndpoint"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/webhooks/endpoints/{id}",
+     "ours": "webhooks.endpoints.update",
+     "sdk": [
+      "webhooks.updateWebhookEndpoint"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/v1/webhooks/endpoints/{id}",
+     "ours": "webhooks.endpoints.delete",
+     "sdk": [
+      "webhooks.deleteWebhookEndpoint"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/webhooks/endpoints/{id}/secret",
+     "ours": "webhooks.endpoints.resetSecret",
+     "sdk": [
+      "webhooks.resetWebhookEndpointSecret"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/v1/webhooks/deliveries",
+     "ours": "webhooks.deliveries.list",
+     "sdk": [
+      "webhooks.listWebhookDeliveries"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/webhooks/events/{id}/redeliver",
+     "ours": "webhooks.events.redeliver",
+     "sdk": [
+      "webhooks.redeliverWebhookEvent"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    }
+   ]
+  },
+  {
+   "id": "twilio",
+   "sdk": "twilio 6.1.0",
+   "family": "handwritten-style, generated in house",
+   "how": "lib/rest/api/v2010/**: getters are the resource chain (the account is implied, as in client.calls), _uri is the route, fetch/update/remove/create/page are the methods",
+   "operations": 197,
+   "sdkOperations": 185,
+   "joined": 185,
+   "exact": 119,
+   "words": 119,
+   "fallbacks": [],
+   "categories": {
+    "verb vocabulary: same resource, the SDK prefers another word for the same verb": 25,
+    "word order: same words, sub-resource is a method here and a namespace there (or the reverse)": 14,
+    "SDK is shorter: it drops a path segment or a tenant prefix we keep": 16,
+    "different words: the SDK's name is not derivable from the route or the operationId": 6,
+    "SDK is longer: it adds words the route and operationId do not carry": 4,
+    "resource grouping: same method, the SDK files it under another resource": 1
+   },
+   "disagreements": [
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Recordings/{ReferenceSid}/AddOnResults/{Sid}.json",
+     "ours": "recordings.addOnResults.delete",
+     "sdk": [
+      "recordings.addOnResults.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Addresses/{Sid}.json",
+     "ours": "addresses.delete",
+     "sdk": [
+      "addresses.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/AllTime.json",
+     "ours": "usage.records.listAllTime",
+     "sdk": [
+      "usage.records.allTime.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Applications/{Sid}.json",
+     "ours": "applications.delete",
+     "sdk": [
+      "applications.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/IncomingPhoneNumbers/{ResourceSid}/AssignedAddOns/{Sid}.json",
+     "ours": "incomingPhoneNumbers.assignedAddOns.delete",
+     "sdk": [
+      "incomingPhoneNumbers.assignedAddOns.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{Sid}.json",
+     "ours": "calls.delete",
+     "sdk": [
+      "calls.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Notifications/{Sid}.json",
+     "ours": "calls.notifications.fetch",
+     "sdk": [
+      "notifications.fetch"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Notifications.json",
+     "ours": "calls.notifications.list",
+     "sdk": [
+      "notifications.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Recordings.json",
+     "ours": "calls.recordings.list",
+     "sdk": [
+      "recordings.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Recordings.json",
+     "ours": "calls.recordings.create",
+     "sdk": [
+      "recordings.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Recordings/{Sid}.json",
+     "ours": "calls.recordings.fetch",
+     "sdk": [
+      "recordings.fetch"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Recordings/{Sid}.json",
+     "ours": "calls.recordings.update",
+     "sdk": [
+      "recordings.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Recordings/{Sid}.json",
+     "ours": "calls.recordings.delete",
+     "sdk": [
+      "recordings.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Transcriptions.json",
+     "ours": "calls.transcriptions.create",
+     "sdk": [
+      "transcriptions.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Transcriptions/{Sid}.json",
+     "ours": "calls.transcriptions.update",
+     "sdk": [
+      "transcriptions.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Conferences/{ConferenceSid}/Recordings.json",
+     "ours": "conferences.recordings.list",
+     "sdk": [
+      "recordings.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Conferences/{ConferenceSid}/Recordings/{Sid}.json",
+     "ours": "conferences.recordings.fetch",
+     "sdk": [
+      "recordings.fetch"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Conferences/{ConferenceSid}/Recordings/{Sid}.json",
+     "ours": "conferences.recordings.update",
+     "sdk": [
+      "recordings.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Conferences/{ConferenceSid}/Recordings/{Sid}.json",
+     "ours": "conferences.recordings.delete",
+     "sdk": [
+      "recordings.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/ConnectApps/{Sid}.json",
+     "ours": "connectApps.delete",
+     "sdk": [
+      "connectApps.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SIP/CredentialLists/{CredentialListSid}/Credentials/{Sid}.json",
+     "ours": "sip.credentialLists.credentials.delete",
+     "sdk": [
+      "sip.credentialLists.credentials.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SIP/CredentialLists/{Sid}.json",
+     "ours": "sip.credentialLists.delete",
+     "sdk": [
+      "sip.credentialLists.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SIP/Domains/{DomainSid}/CredentialListMappings/{Sid}.json",
+     "ours": "sip.domains.credentialListMappings.delete",
+     "sdk": [
+      "sip.domains.credentialListMappings.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/Daily.json",
+     "ours": "usage.records.listDaily",
+     "sdk": [
+      "usage.records.daily.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Recordings/{ReferenceSid}/AddOnResults/{AddOnResultSid}/Payloads/{PayloadSid}/Data.json",
+     "ours": "recordings.addOnResults.payloads.fetchData",
+     "sdk": [
+      "recordings.addOnResults.payloads.data.fetch"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SIP/Domains/{Sid}.json",
+     "ours": "sip.domains.delete",
+     "sdk": [
+      "sip.domains.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Messages/{MessageSid}/Feedback.json",
+     "ours": "messages.feedback",
+     "sdk": [
+      "messages.feedback.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/IncomingPhoneNumbers/{Sid}.json",
+     "ours": "incomingPhoneNumbers.delete",
+     "sdk": [
+      "incomingPhoneNumbers.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SIP/IpAccessControlLists/{Sid}.json",
+     "ours": "sip.ipAccessControlLists.delete",
+     "sdk": [
+      "sip.ipAccessControlLists.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SIP/Domains/{DomainSid}/IpAccessControlListMappings/{Sid}.json",
+     "ours": "sip.domains.ipAccessControlListMappings.delete",
+     "sdk": [
+      "sip.domains.ipAccessControlListMappings.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Keys/{Sid}.json",
+     "ours": "keys.delete",
+     "sdk": [
+      "keys.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/LastMonth.json",
+     "ours": "usage.records.listLastMonth",
+     "sdk": [
+      "usage.records.lastMonth.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/AvailablePhoneNumbers/{CountryCode}/Local.json",
+     "ours": "availablePhoneNumbers.listLocal",
+     "sdk": [
+      "incomingPhoneNumbers.local.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/AvailablePhoneNumbers/{CountryCode}/MachineToMachine.json",
+     "ours": "availablePhoneNumbers.listMachineToMachine",
+     "sdk": [
+      "availablePhoneNumbers.machineToMachine.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Messages/{MessageSid}/Media/{Sid}.json",
+     "ours": "messages.media.delete",
+     "sdk": [
+      "messages.media.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Messages/{Sid}.json",
+     "ours": "messages.delete",
+     "sdk": [
+      "messages.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/AvailablePhoneNumbers/{CountryCode}/Mobile.json",
+     "ours": "availablePhoneNumbers.listMobile",
+     "sdk": [
+      "incomingPhoneNumbers.mobile.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/Monthly.json",
+     "ours": "usage.records.listMonthly",
+     "sdk": [
+      "usage.records.monthly.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/AvailablePhoneNumbers/{CountryCode}/National.json",
+     "ours": "availablePhoneNumbers.listNational",
+     "sdk": [
+      "availablePhoneNumbers.national.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Keys.json",
+     "ours": "keys.create",
+     "sdk": [
+      "newKeys.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SigningKeys.json",
+     "ours": "signingKeys.create",
+     "sdk": [
+      "newSigningKeys.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/OutgoingCallerIds/{Sid}.json",
+     "ours": "outgoingCallerIds.delete",
+     "sdk": [
+      "outgoingCallerIds.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Conferences/{ConferenceSid}/Participants/{CallSid}.json",
+     "ours": "conferences.participants.delete",
+     "sdk": [
+      "conferences.participants.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Recordings/{ReferenceSid}/AddOnResults/{AddOnResultSid}/Payloads/{Sid}.json",
+     "ours": "recordings.addOnResults.payloads.delete",
+     "sdk": [
+      "recordings.addOnResults.payloads.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Recordings/{Sid}.json",
+     "ours": "recordings.delete",
+     "sdk": [
+      "recordings.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Recordings/{RecordingSid}/Transcriptions/{Sid}.json",
+     "ours": "recordings.transcriptions.fetch",
+     "sdk": [
+      "transcriptions.fetch"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Recordings/{RecordingSid}/Transcriptions/{Sid}.json",
+     "ours": "recordings.transcriptions.delete",
+     "sdk": [
+      "transcriptions.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Recordings/{RecordingSid}/Transcriptions.json",
+     "ours": "recordings.transcriptions.list",
+     "sdk": [
+      "transcriptions.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/AvailablePhoneNumbers/{CountryCode}/SharedCost.json",
+     "ours": "availablePhoneNumbers.listSharedCost",
+     "sdk": [
+      "availablePhoneNumbers.sharedCost.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SMS/ShortCodes/{Sid}.json",
+     "ours": "sms.shortCodes.fetch",
+     "sdk": [
+      "shortCodes.fetch"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SMS/ShortCodes/{Sid}.json",
+     "ours": "sms.shortCodes.update",
+     "sdk": [
+      "shortCodes.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SMS/ShortCodes.json",
+     "ours": "sms.shortCodes.list",
+     "sdk": [
+      "shortCodes.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is shorter: it drops a path segment or a tenant prefix we keep"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SigningKeys/{Sid}.json",
+     "ours": "signingKeys.delete",
+     "sdk": [
+      "signingKeys.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/SIP/IpAccessControlLists/{IpAccessControlListSid}/IpAddresses/{Sid}.json",
+     "ours": "sip.ipAccessControlLists.ipAddresses.delete",
+     "sdk": [
+      "sip.ipAccessControlLists.ipAddresses.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Siprec.json",
+     "ours": "calls.siprec",
+     "sdk": [
+      "calls.siprec.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/Siprec/{Sid}.json",
+     "ours": "calls.updateSiprec",
+     "sdk": [
+      "calls.siprec.update"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/ThisMonth.json",
+     "ours": "usage.records.listThisMonth",
+     "sdk": [
+      "usage.records.thisMonth.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/Today.json",
+     "ours": "usage.records.listToday",
+     "sdk": [
+      "usage.records.today.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/AvailablePhoneNumbers/{CountryCode}/TollFree.json",
+     "ours": "availablePhoneNumbers.listTollFree",
+     "sdk": [
+      "incomingPhoneNumbers.tollFree.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "different words: the SDK's name is not derivable from the route or the operationId"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Transcriptions/{Sid}.json",
+     "ours": "transcriptions.delete",
+     "sdk": [
+      "transcriptions.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Triggers/{Sid}.json",
+     "ours": "usage.triggers.delete",
+     "sdk": [
+      "usage.triggers.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "DELETE",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Calls/{CallSid}/UserDefinedMessageSubscriptions/{Sid}.json",
+     "ours": "calls.userDefinedMessageSubscriptions.delete",
+     "sdk": [
+      "calls.userDefinedMessageSubscriptions.remove"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "verb vocabulary: same resource, the SDK prefers another word for the same verb"
+    },
+    {
+     "method": "POST",
+     "path": "/2010-04-01/Accounts/{AccountSid}/OutgoingCallerIds.json",
+     "ours": "outgoingCallerIds.create",
+     "sdk": [
+      "validationRequests.create"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "resource grouping: same method, the SDK files it under another resource"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/AvailablePhoneNumbers/{CountryCode}/Voip.json",
+     "ours": "availablePhoneNumbers.listVoip",
+     "sdk": [
+      "availablePhoneNumbers.voip.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/Yearly.json",
+     "ours": "usage.records.listYearly",
+     "sdk": [
+      "usage.records.yearly.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    },
+    {
+     "method": "GET",
+     "path": "/2010-04-01/Accounts/{AccountSid}/Usage/Records/Yesterday.json",
+     "ours": "usage.records.listYesterday",
+     "sdk": [
+      "usage.records.yesterday.list"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "word order: same words, sub-resource is a method here and a namespace there (or the reverse)"
+    }
+   ]
+  },
+  {
+   "id": "github",
+   "sdk": "@octokit/rest",
+   "family": "handwritten names, spec-derived",
+   "how": "operationId scope/name, the rule octokit generates its endpoint methods by",
+   "operations": 1217,
+   "sdkOperations": 1217,
+   "joined": 1217,
+   "exact": 1212,
+   "words": 1212,
+   "fallbacks": [],
+   "categories": {
+    "SDK is longer: it adds words the route and operationId do not carry": 5
+   },
+   "disagreements": [
+    {
+     "method": "GET",
+     "path": "/assignments/{assignment_id}",
+     "ours": "classroom.getAssignment",
+     "sdk": [
+      "classroom.getAnAssignment"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/assignments/{assignment_id}/accepted_assignments",
+     "ours": "classroom.listAcceptedAssignmentsForAssignment",
+     "sdk": [
+      "classroom.listAcceptedAssignmentsForAnAssignment"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/classrooms/{classroom_id}",
+     "ours": "classroom.getClassroom",
+     "sdk": [
+      "classroom.getAClassroom"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "GET",
+     "path": "/classrooms/{classroom_id}/assignments",
+     "ours": "classroom.listAssignmentsForClassroom",
+     "sdk": [
+      "classroom.listAssignmentsForAClassroom"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    },
+    {
+     "method": "DELETE",
+     "path": "/repos/{owner}/{repo}/environments/{environment_name}",
+     "ours": "repos.deleteEnvironment",
+     "sdk": [
+      "repos.deleteAnEnvironment"
+     ],
+     "exact": false,
+     "words": false,
+     "category": "SDK is longer: it adds words the route and operationId do not carry"
+    }
+   ]
+  },
+  {
+   "id": "slack",
+   "sdk": "@slack/web-api",
+   "family": "handwritten names, spec-derived",
+   "how": "the Web API method name in the route, which the SDK mirrors member for member",
+   "operations": 174,
+   "sdkOperations": 174,
+   "joined": 174,
+   "exact": 174,
+   "words": 174,
+   "fallbacks": [],
+   "categories": {},
+   "disagreements": []
+  }
+ ]
+}

@@ -1,34 +1,189 @@
 # CI
 
-Lockstep is meant to run on an OpenAPI pull request.
+Lockstep runs in your own GitHub Actions, with your own secrets. Nothing is hosted.
 
-```text
-spec change → inspect → generate → check → diff --observe → audit
+> **Read this first: the action repository is private today.** Every rendered workflow runs `uses: EfeDurmaz16/lockstep@<sha>`. GitHub only resolves an action from a private repository for workflows in that same repository (or, with access granted, in the same organization or enterprise). In any other repository the job fails at "Set up job" with "repository not found", before a step runs. Until the repository (or a public mirror named in `LOCKSTEP_ACTION_REPOSITORY`) is public, an outside repository has one working path: copy `action.yml` and `action/` into the repository, for example under `.github/actions/lockstep/`, reference it as `uses: ./.github/actions/lockstep`, and set the `tarball` input to a Lockstep npm tarball with its `tarball-sha256`. The vendored copy holds no Lockstep source, so the default install from the action checkout does not apply there. Change the `uses:` lines in your `.github/workflows/` copy only: `lockstep verify` reads the kit's `ci/lockstep.yml`, which keeps the official pin, and it would report an edit there.
+
+Two things used to break here, and they decide how the rest works:
+
+1. **A clean runner has no `lockstep`.** The old generated job called it and nothing installed it, so it exited 127. Every rendered workflow now installs Lockstep through the composite action at the root of this repository, pinned to a full commit SHA.
+2. **A green check did not mean the SDK was current.** A spec edit without regeneration passed CI while 19 generated files were stale, because `lockstep check` regenerates fresh temporary surfaces and never reads the committed kit. `lockstep verify` is the drift gate that does read it.
+
+## What runs when
+
+| Trigger | Job | Commands | Permissions | Secrets |
+| --- | --- | --- | --- | --- |
+| pull request, push to the default branch | `verify` | `lockstep verify`, then `lockstep check` | `contents: read` | none |
+| nightly (04:23 UTC) and manual dispatch | `nightly` | `lockstep trust --fail-on-auth` (GET only), or `lockstep audit --require-live` where the project declares clients and scenarios | `contents: read` | `LOCKSTEP_TOKEN`, optional `LOCKSTEP_BASE_URL` |
+| tag `v*` (kit only) | `build`, runtimes, publish | the release jobs described in [generate.md](generate.md) | build `contents: read`; publish adds `id-token: write` only | none, OIDC trusted publishing |
+
+Secrets are read only by scheduled jobs, never by a pull request job. Every action is pinned to a full commit SHA. No run script expands a `${{ }}` expression; values reach scripts through `env`.
+
+A nightly job runs while nobody watches, so it must not go green when it checked nothing. `--fail-on-auth` makes `lockstep trust` exit 1 when any GET is refused with 401 or 403 (a wrong or expired token used to exit 0 with "Live GET failed on 2 paths (401 auth)"). `--require-live` makes `lockstep audit` exit 1 unless it ran in live mode with scenarios and at least one client (an empty project used to print "0 findings, 0 scenarios" and exit 0). Without the flags the same runs still never pass: both commands exit 2 (cannot judge, see `docs/cli.md`) when nothing returned a readable 2xx or nothing was compared; the flags make that case a plain failure, exit 1, with the reason on one line. Every job that audits sets up uv itself, because the audit runs the Python clients, the generated one included, through uv; without uv Lockstep now stops with one line, `uv is not on PATH`, instead of an unhandled `spawn uv ENOENT`.
+
+## Set it up
+
+**The kit is its own repository** (what `lockstep generate` writes, `generate.out: .`): copy `ci/lockstep.yml` to `.github/workflows/lockstep.yml`.
+
+**The API repository holds `lockstep.yaml` and commits the kit under `generate.out`**: copy [`examples/github/lockstep.yml`](../examples/github/lockstep.yml) to `.github/workflows/lockstep.yml`, at the repository root. Do not use the kit's own `ci/lockstep.yml` here: inside the kit folder, `lockstep verify` compares the kit with the kit's own `openapi.yaml` copy, so an edit to the API's real spec stays green there. Run inside such a kit, verify prints a `note:` naming the parent `lockstep.yaml` and the real spec. The example's nightly job runs `lockstep trust` only; when `lockstep.yaml` declares `mode: live`, scenarios, and published clients, add a step after it that runs `lockstep audit --require-live`, after an `astral-sh/setup-uv` step. Or write the pull request step yourself:
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  with:
+    persist-credentials: false
+- uses: EfeDurmaz16/lockstep@<commit sha> # lockstep-action
+  with:
+    working-directory: .   # the folder that holds lockstep.yaml
 ```
 
-`check` regenerates fresh temporary surfaces from the resolved spec and runs four sampled checks against a local reference server. It compares up to 20 proposed runnable scenarios by default, selected CLI and direct `mcp.ts` dispatch calls, and runnable fences inside the temporary generated README examples block. It does not read the kit under `generate.out` or its lockfile. The dispatch module has no JSON-RPC transport or server entrypoint. This is not exhaustive operation coverage or a published-client audit.
+For the nightly job, add `LOCKSTEP_TOKEN` as a repository secret, and `LOCKSTEP_BASE_URL` when the API is not at the spec's server URL. Do not print them and do not put them in `lockstep.yaml`. When the spec declares auth, the nightly job fails with `set GitHub secret LOCKSTEP_TOKEN` until the secret exists.
 
-`diff` is predicted. It exits 0 so a large spec-ahead count does not fail the build.
+## `lockstep verify`
 
-`diff --observe` exits 1 when a probe fails on the v2 reference server.
+```text
+lockstep verify [spec] [--out dir] [--config file] [--json] [--report dir]
+```
 
-`diff --observe --base-url` GETs the live host. It exits 1 only when a predicted removal is gone on the wire. Spec-ahead stays green.
+It regenerates the kit in memory from the spec, `lockstep.yaml`, and the committed `lockstep.lock`, then compares every file byte for byte with the kit under `generate.out`. It writes nothing to the kit. On Harbor it takes under a second.
 
-`audit` compares published clients to live HTTP. It needs `LOCKSTEP_TOKEN` when the API requires auth.
+`artifact-manifest.json` is the generation record: the hash of every byte generation wrote. Comparing three things per file (committed bytes, the record, a fresh regeneration) tells the causes apart:
 
-Copy `examples/github/lockstep.yml` into `.github/workflows/lockstep.yml`.
+| State | Means | Cause column |
+| --- | --- | --- |
+| `stale` | committed bytes match the record, a fresh regeneration differs | the input that moved: `spec`, `project` (`lockstep.yaml`), `lockfile`, or `generator` when none moved |
+| `edited` | committed bytes differ from the record | `hand-edit`. Regenerating overwrites it, so move the change into the spec or `lockstep.yaml` (naming, overlay) first |
+| `missing` | generation writes it, it is not committed | the moved input |
+| `orphaned` | an earlier generation wrote it, generation no longer does | the moved input. The fix prints `git rm` |
+| `untracked` | under `dist/` or `src/<package>/`, which generation owns, but generation never wrote it. It would ship in the package | `hand-added`. The fix prints `git rm`. `__pycache__` and `.DS_Store` are ignored |
+| `unreadable` | a symlink or not a regular file. Never followed | `hand-edit` |
 
-`lockstep audit` also writes `ci/lockstep.yml` into the audit folder. That leftover file is the workflow this page means.
+Two more causes concern `ci/lockstep.yml`. `action-pin`: the Lockstep action pin changed since generation; `lockstep generate` records the new pin. `untrusted-action`: the pin names a repository other than `EfeDurmaz16/lockstep`. That workflow's nightly job holds `LOCKSTEP_TOKEN`, so such a pin is never kept: regeneration writes the Lockstep pin back, and verify lists the file with both pins.
 
-Executed 2026-08-21 on Harbor (reference environment, not a customer). Docker/`act` was not available. The leftover audit job ran in a scratch process against a local Harbor HTTP server.
+The record also names who generated the kit: `artifact-manifest.json` holds `generator: { name, version, action }`, the Lockstep package version and the action pin. On failure verify prints `generated by Lockstep 0.2.0 (action EfeDurmaz16/lockstep@66af559ab7dd), verified by Lockstep 0.2.0`.
+
+`generator` means the spec and the committed bytes match the record and this Lockstep still renders different bytes. When the record names another version, the kit came from that Lockstep: pin CI to it, or regenerate with the one CI runs. When it names the same version, either the kit came from a Lockstep build at another commit, or the files and `artifact-manifest.json` were edited together; the record is not signed, so verify cannot tell those apart and says so.
+
+Exit 1 on any drift, on a missing or unparseable `lockstep.lock`, and on a kit without `artifact-manifest.json`. The output ends with the command that fixes the kit, repeating the spec and `--out` you passed. `--report dir` writes `verify.json` and `verify.md` (the table as markdown, which the action appends to the job summary). Paths in reports are relative.
+
+The audit's E3 case, a Harbor kit whose spec gained a nullable `email` and a required `tax_id` without regeneration:
+
+```text
+$ lockstep verify
+verify: kit . is out of sync with openapi.yaml: 19 of 42 files drifted
+  spec      openapi.yaml changed since generation (8bb43dbf29ab -> 30d0ae290d3c)
+  lock      stale: regeneration rewrites lockstep.lock (stale, spec changed since generation)
+
+  FILE                    STATE       CAUSE
+  README.md               stale       spec changed since generation
+  artifact-manifest.json  stale       spec changed since generation
+  dist/mcp.d.mts          stale       spec changed since generation
+  ...
+  sdk.py                  stale       spec changed since generation
+  sdk.ts                  stale       spec changed since generation
+  src/harbor/__init__.py  stale       spec changed since generation
+  surface-manifest.json   stale       spec changed since generation
+
+fix:
+  lockstep generate
+$ echo $?
+1
+```
+
+In a kit that is its own project, `lockstep.yaml` is the input you edit, so verify does not compare it as output.
+
+## The action
+
+`action.yml` at the root of this repository. Composite, so it runs in your job on your runner.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `working-directory` | `.` | Folder that holds `lockstep.yaml` |
+| `config` | empty | Project file relative to `working-directory` |
+| `verify` | `true` | Run `lockstep verify`. Exactly `true` or `false`; any other value (`yes`, `True`, `1`) fails the job instead of skipping the gate |
+| `check` | `true` | Run `lockstep check`. Also sets up uv, which the Python checks need. Exactly `true` or `false` |
+| `node-version` | `22` | Node for Lockstep |
+| `tarball` | empty | Install this Lockstep npm tarball instead: a workspace path, or an https URL |
+| `tarball-sha256` | empty | Required for a tarball URL. Checked before install |
+| `upload-report` | `true` | Upload `verify.json`, `verify.md`, `check.txt`. Exactly `true` or `false` |
+| `report-name` | `lockstep-report` | Artifact name |
+
+Outputs: `version` (installed Lockstep) and `report-dir`.
+
+Install sources, in order:
+
+1. `tarball`, when set. npm resolves the package's four runtime dependencies from the registry at install time; a tarball carries no lockfile.
+2. Otherwise the action's own checkout: `pnpm install --frozen-lockfile --prod` with the exact pnpm from `packageManager`, then `tsc`. The commit you pin in `uses:` is the Lockstep that runs. About 20 seconds on a fresh checkout.
+
+The action never installs a package named `lockstep` from npm by name.
+
+`check` still runs when `verify` fails, so one run shows both results.
+
+## Pinning Lockstep
+
+The generated workflow carries `uses: EfeDurmaz16/lockstep@<sha> # lockstep-action`. Like `lockstep.lock`, that pin belongs to you once it is committed: `lockstep generate`, `lockstep verify`, and `lockstep artifact-proof` read it back from `ci/lockstep.yml`, so a kit never drifts because the generator's default pin moved. To move to a newer Lockstep, edit the SHA on every `lockstep-action` line, then run `lockstep generate` with that Lockstep. A tag or branch is not accepted as a pin, and only a pin into `EfeDurmaz16/lockstep` (`LOCKSTEP_ACTION_REPOSITORY`) is kept: a pin to any other repository is reported as `untrusted-action` and replaced on regeneration.
+
+A kit generated without a committed workflow takes the default, `LOCKSTEP_ACTION_SHA` in `src/ci-workflow.ts`. That commit is the Lockstep every new kit's first CI run installs, so it must render the same bytes as the generator at HEAD. A commit cannot name its own SHA, so a generator change lands first and a follow-up commit that changes nothing else bumps the constant to it.
+
+Lockstep's own CI enforces this. The `action-pin` job runs `scripts/action-pin-parity.mjs`: it unpacks the pinned commit with `git archive`, installs it through its own `action/install.sh`, generates five fixture kits (Harbor, Widget, Customer, Jikan, and the Linear GraphQL schema) with HEAD, and runs the pinned `lockstep verify` on each. A generator change without a pin bump fails that job:
+
+```text
+$ node scripts/action-pin-parity.mjs   # generator changed, pin still 408203f
+  examples/harbor/openapi.yaml       DRIFT (exit 1)
+  ...
+action-pin-parity: 5 of 5 kits generated by this tree fail verify under the pinned Lockstep 408203f36ccc.
+$ node scripts/action-pin-parity.mjs   # after the pin bump
+  examples/harbor/openapi.yaml       in sync
+  ...
+all 5 kits generated by this tree verify under the pinned Lockstep
+```
+
+## Audit folders
+
+`lockstep audit` writes `ci/lockstep.yml` into its output folder, from the same renderer.
+
+- A live audit of published clients gets the regression workflow: nightly and on dispatch, uv, then `lockstep audit --require-live` and `lockstep trust --fail-on-auth` against `LOCKSTEP_BASE_URL` with the token secret, and metadata-only failure evidence. Without a `regressionCi` block it is filled from `lockstep.yaml`: Lockstep from the action, `tokenEnv` from the config, Python from the clients' `pythonRuntime`. With `regressionCi` it uses your repository's own frozen install and Lockstep command, exactly as configured. A malformed `regressionCi` renders the error instead of guessing.
+- Any other audit gets the API-repository workflow with `lockstep check` on pull requests and a nightly `lockstep audit --require-live` (after uv) when its `lockstep.yaml` declares scenarios and clients, or a nightly `lockstep trust --fail-on-auth` when it does not.
+
+`lockstep ci-proof` re-runs the Harbor lie and fix through `lockstep audit` and records the leftover workflow at [experiments/ci/lockstep.yml](../experiments/ci/lockstep.yml):
 
 | Run | Output | Exit |
 | --- | --- | ---: |
 | Injected Python 0.1.0 lie | [experiments/ci/lie.txt](../experiments/ci/lie.txt) | 1 |
 | Fixed Python 0.1.1 | [experiments/ci/pass.txt](../experiments/ci/pass.txt) | 0 |
 
-The leftover YAML is [experiments/ci/lockstep.yml](../experiments/ci/lockstep.yml). Same bytes `lockstep audit` writes to `ci/lockstep.yml`. Re-run with `pnpm lockstep ci-proof` after `pnpm build`.
+## Proof
 
-Set `LOCKSTEP_TOKEN` as a repository secret. Do not print it. Do not put it in `lockstep.yaml`.
+`test/ci-action-run.test.ts` executes the rendered jobs, not their text. Each step, and each step of the composite action, runs under `env -i` with only the system PATH plus what earlier steps appended to `$GITHUB_PATH`, the way a hosted runner starts. Checkout, setup-node, setup-uv, and upload-artifact are simulated by their documented effect; every `run:` step is real.
 
-To fail CI on predicted breaks, add `--fail-on-predicted`. Do not do that for GitHub-sized dated pairs until you have reviewed the unprobed rows.
+| Case | Result |
+| --- | --- |
+| `lockstep verify` with nothing installed | exit 127, the audit's E1 |
+| kit `verify` job on a pristine Harbor kit | install, verify, and check pass |
+| same job after the E3 spec edit | verify exits 1 with the stale table in the job summary, check still runs |
+| kit `nightly` job without `LOCKSTEP_TOKEN` | fails at the secret check |
+| kit `nightly` job against a live Harbor server | `lockstep trust` passes, the token is not printed |
+| `examples/github` job, kit under `generated/` | passes, then fails after a spec edit |
+| kit `verify` job with `verify: "yes"` or `check: "True"` | fails at install with `must be exactly true or false` |
+
+`test/ci-nightly-run.test.ts` executes the nightly jobs the same way, against a live Harbor server:
+
+| Case | Result |
+| --- | --- |
+| audit folder nightly (`experiments/ci/lockstep.yml` shape) | uv set up, `Harbor: 0 findings, 13 scenarios, mode live` |
+| default regression plan, only the generated client is Python | uv set up, the live-http job passes |
+| kit nightly with a rejected token | `lockstep trust` exits 1: `GET probes were refused (401/403)` |
+| `examples/github` nightly on a project with no clients or scenarios | no step passes on `0 scenarios` |
+| `lockstep audit` with node but no uv on PATH | exit 2 (cannot judge), `uv is not on PATH`, no unhandled error event |
+| `lockstep audit --require-live` on an empty project | exit 1, `audit checked nothing` |
+
+`test/action-install.test.ts` runs `action/install.sh` from `git archive HEAD` (the tree GitHub downloads for a pinned action, no `dist/`) and through the tarball input: a non-https URL, a URL without its SHA-256, a malformed SHA-256, a SHA-256 mismatch, and a tarball without the lockstep package all fail before anything lands on PATH.
+
+Removing the PATH export from `action/install.sh` turns the E1 case red with exit 127. `test/ci-workflow.test.ts` checks every rendered workflow and `action.yml` for full-SHA pins, no expressions inside run scripts, `contents: read` by default, and secrets only in scheduled jobs. The rendered workflows pass `actionlint`.
+
+## Limits
+
+- Not yet run on a hosted GitHub runner. The proof above is the same steps in a clean local environment. The action repository is private (see the top of this page), so only a workflow in that repository could run it today.
+- Lockstep is not published to npm. The default install builds from the pinned action checkout.
+- The kit workflow assumes the kit is the repository root. A kit under `generated/` uses the API-repository workflow instead.
+- `lockstep check` is a sampled check against a reference server generated from the same spec. `verify` is the gate that catches a stale kit; `check` does not.
+- To fail CI on predicted breaking changes, add a `lockstep diff --fail-on-predicted` step. Review the unprobed rows before you do that for large dated spec pairs.

@@ -1,0 +1,88 @@
+# Example workflow for the spec repository. Copy it to
+# .github/workflows/lockstep-pr.yml and name it in the App's installation
+# config (workflows.pullRequest).
+#
+# The App starts it from the spec branch (never from the pull request head)
+# when a pull request against the spec branch opens or changes, and shows the
+# result as the "Lockstep" check on the pull request. Fork pull requests are
+# denied by the App unless the installation config allows them.
+#
+# The App starts it for every such pull request, because a pull_request
+# webhook carries no file list. The impact step passes at once when the pull
+# request does not touch a spec path, so a spec that lives in your main
+# backend repository costs one short run per pull request push.
+name: lockstep-pr
+run-name: lockstep ${{ fromJSON(inputs.lockstep_event).trigger }} ${{ fromJSON(inputs.lockstep_event).dispatch_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      lockstep_event:
+        description: Lockstep App event (JSON, schema v1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Read the event
+        id: event
+        env:
+          LOCKSTEP_EVENT: ${{ inputs.lockstep_event }}
+        run: |
+          set -euo pipefail
+          head=$(jq -r '.pull_request.head_sha' <<<"$LOCKSTEP_EVENT")
+          base=$(jq -r '.pull_request.base_sha' <<<"$LOCKSTEP_EVENT")
+          path=$(jq -r '.spec.paths[0] // "openapi.yaml"' <<<"$LOCKSTEP_EVENT")
+          paths=$(jq -r '(.spec.paths // []) | join(" ")' <<<"$LOCKSTEP_EVENT")
+          [[ "$head" =~ ^[0-9a-f]{40}$ && "$base" =~ ^[0-9a-f]{40}$ ]] || { echo "bad sha"; exit 1; }
+          for p in $path $paths; do
+            [[ "$p" =~ ^[A-Za-z0-9._/-]+$ && "$p" != *..* ]] || { echo "bad spec path"; exit 1; }
+          done
+          { echo "head=$head"; echo "base=$base"; echo "path=$path"; echo "paths=$paths"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.event.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+
+      - name: Install Lockstep
+        env:
+          LOCKSTEP_PACKAGE: ${{ vars.LOCKSTEP_PACKAGE }}
+        run: npm install --global --ignore-scripts "$LOCKSTEP_PACKAGE"
+
+      # Predicted impact, then the breaking changes observed on a reference
+      # server built from the pull request's spec. Exit 1 on an observed break.
+      # The base is the merge base, not the base branch tip, so spec changes
+      # that landed on the base branch after this branch was cut are not
+      # reported as this pull request's changes. The base is checked out as a
+      # whole tree, so a split spec's relative $refs resolve and the file keeps
+      # its name and extension (a GraphQL schema stays .graphql).
+      - name: What does this spec change break?
+        env:
+          BASE: ${{ steps.event.outputs.base }}
+          HEAD: ${{ steps.event.outputs.head }}
+          SPEC_PATH: ${{ steps.event.outputs.path }}
+          SPEC_PATHS: ${{ steps.event.outputs.paths }}
+        run: |
+          set -euo pipefail
+          merge_base=$(git merge-base "$BASE" "$HEAD")
+          read -ra spec_paths <<<"$SPEC_PATHS"
+          if (( ${#spec_paths[@]} > 0 )) && git diff --quiet "$merge_base" "$HEAD" -- "${spec_paths[@]}"; then
+            echo "This pull request does not change the spec (${spec_paths[*]}). Nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git worktree add --quiet --detach "$RUNNER_TEMP/lockstep-base" "$merge_base"
+          base_spec="$RUNNER_TEMP/lockstep-base/$SPEC_PATH"
+          lockstep diff "$base_spec" "$SPEC_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
+          lockstep diff "$base_spec" "$SPEC_PATH" --observe

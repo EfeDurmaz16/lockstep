@@ -4,6 +4,9 @@ import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
 import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
+import { createAuditNormalizer } from "./audit-normalize.js";
+import { runGo } from "./go/harness.js";
+import type { GoKitPlan } from "./go/emit.js";
 
 const UNAUTHORIZED_PROBE_CREDENTIAL = "lockstep-invalid-credential";
 
@@ -50,7 +53,8 @@ export interface ClientTarget {
   callStyle?: "lockstep" | "kwargs";
   pythonRuntime?: string;
   provenance?:
-    | { ecosystem: "local"; artifact: string }
+    /** installedFrom: an exact registry release lockstep adapt installed into this folder. */
+    | { ecosystem: "local"; artifact: string; installedFrom?: "pypi" | "npm" }
     | {
         ecosystem: "npm" | "pypi";
         lockfile: string;
@@ -58,6 +62,16 @@ export interface ClientTarget {
         metadata: string;
         integrity: string;
       };
+}
+
+/** A generated Go module: `path` is the kit's go/ folder, `goPlan` its method plan. */
+export interface GoClientTarget {
+  id: string;
+  label: string;
+  language: "go";
+  path: string;
+  goPlan: GoKitPlan;
+  kind: "generated";
 }
 
 export interface ScenarioRun {
@@ -173,7 +187,7 @@ export function resolveSteps(scenario: Scenario, bindings: Record<string, unknow
 
 /** Dispatch keys are part of the wire contract, not scenario input: every
  *  surface must send them or the server routes the call to a sibling op. */
-function applyDispatchDefaults(ir: ApiIR, step: Step): void {
+export function applyDispatchDefaults(ir: ApiIR, step: Step): void {
   let op: Operation;
   try {
     op = operationForRef(ir, step.operationId);
@@ -192,23 +206,36 @@ function applyDispatchDefaults(ir: ApiIR, step: Step): void {
   }
 }
 
+/** Turns on audit normalization for a live run. `check` leaves it off: it resets its
+ *  reference server between surfaces, so every value must match exactly. */
+export interface AuditNormalizeOption {
+  /** Field names whose values are never printed in cause lines. */
+  hiddenKeys?: string[];
+}
+
 export async function executeScenario(
   ir: ApiIR,
   scenario: Scenario,
-  options: RunOptions & { reset?: () => void | Promise<void> },
-  clients: ClientTarget[],
+  options: RunOptions & { reset?: () => void | Promise<void>; normalize?: AuditNormalizeOption },
+  clients: Array<ClientTarget | GoClientTarget>,
 ): Promise<ScenarioRun> {
   const bindings: Record<string, unknown> = {};
   const resolved: Step[] = [];
   const http: Observation[] = [];
 
   await options.reset?.();
+  // Write timestamps from HTTP and a client can be at most this run apart.
+  const startedAt = Date.now();
+  const runSpanMs: Record<string, number> = {};
+  // A path the scenario captures from a step is the id of the resource that step made.
+  const capturePaths: Record<string, string[]> = {};
   for (const step of scenario.steps) {
     const token = step.auth === false || scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
     if (!concrete) continue;
     applyDispatchDefaults(ir, concrete);
     resolved.push(concrete);
+    if (step.capture) capturePaths[concrete.id ?? concrete.name] = Object.values(step.capture);
     const observed = await runHttp(ir, [concrete], { ...options, token });
     http.push(...observed);
     const value = observed[0]?.value;
@@ -223,6 +250,13 @@ export async function executeScenario(
   const others: Observation[] = [];
   for (const client of clients) {
     await options.reset?.();
+    if (client.language === "go") {
+      const token = scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
+      for (const row of await runGo(client.path, client.goPlan, ir, resolved, { ...options, token })) {
+        others.push({ ...row, label: client.label, clientId: client.id });
+      }
+      continue;
+    }
     // A generated SDK intentionally rejects missing required auth before touching the
     // network. Unauthorized conformance scenarios instead send the same deterministic
     // invalid credential from every surface, so they still compare the oracle's 401 wire
@@ -256,14 +290,24 @@ export async function executeScenario(
             error: `published Python client ${client.id} did not execute: explicit dependency provenance required`,
           }))
         : await runPython(client.path, client.className, ir, resolved, runOpts);
+    runSpanMs[client.id] = Date.now() - startedAt;
     for (const row of observed) {
       others.push({ ...row, label: client.label, clientId: client.id });
     }
   }
+  const normalizer = options.normalize
+    ? createAuditNormalizer({
+        ignore: scenario.ignore ?? [],
+        hiddenKeys: options.normalize.hiddenKeys ?? [],
+        secrets: [options.token, ...Object.values(options.credentials ?? {})],
+        runSpanMs,
+        capturePaths,
+      })
+    : undefined;
   return {
     scenarioId: scenario.id,
     scenario: scenario.name,
     steps: resolved,
-    report: compare(http, others, ir.schemas, scenario.ignore ?? []),
+    report: compare(http, others, ir.schemas, scenario.ignore ?? [], undefined, normalizer),
   };
 }

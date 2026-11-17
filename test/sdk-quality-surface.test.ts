@@ -17,6 +17,15 @@ const harborPath = resolve("examples/harbor/openapi.yaml");
 const whopPath = resolve("examples/whop/openapi.yaml");
 const supermemoryContainerTagsPath = resolve("test/fixtures/supermemory-container-tags.yaml");
 
+/** The package module whose source contains `needle`: the Python SDK is split across modules. */
+function pythonModuleWith(files: Record<string, string>, needle: string | RegExp): string {
+  const found = Object.keys(files)
+    .filter((path) => /^src\/.+\.py$/.test(path))
+    .find((path) => typeof needle === "string" ? files[path]!.includes(needle) : needle.test(files[path]!));
+  if (!found) throw new Error(`no package module contains ${String(needle)}`);
+  return found;
+}
+
 function harbor() {
   const api = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
   return { api, files: generateSurfaces(api).files };
@@ -337,13 +346,13 @@ describe("public SDK quality surface", () => {
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
     const declaration = files["dist/sdk.d.mts"]!;
-    const classStart = declaration.indexOf("export declare class HarborClient");
+    const classStart = declaration.indexOf(`export declare class ${target.semantic.ts.resourceClass}`);
     const classEnd = declaration.indexOf("\n}", classStart);
     expect(classStart).toBeGreaterThanOrEqual(0);
     const block = declaration.slice(classStart, classEnd);
     const changed = block.replace(
-      `        ${target.semantic.ts.method}: (id: string, opts?: RequestOptions)`,
-      `        ${target.semantic.ts.method}Broken: (id: string, opts?: RequestOptions)`,
+      `    ${target.semantic.ts.method}(id: string, opts?: RequestOptions)`,
+      `    ${target.semantic.ts.method}Broken(id: string, opts?: RequestOptions)`,
     );
     expect(changed).not.toBe(block);
     const tampered = {
@@ -383,7 +392,7 @@ describe("public SDK quality surface", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.asyncResourceClass}:`);
     const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
@@ -422,11 +431,11 @@ describe("public SDK quality surface", () => {
     }));
     const structuredFiles = generateSurfaces(structured).files;
     const declaration = structuredFiles["dist/sdk.d.mts"]!;
-    const method = declaration.match(/        list: \(opts\?: RequestOptions\) => [^;]+;/)?.[0];
+    const method = declaration.match(/^    list\(opts\?: RequestOptions\): [^;]+;/m)?.[0];
     expect(method).toBeTruthy();
     const structuredGate = gatePublicSdkSurface(structured, {
       ...structuredFiles,
-      "dist/sdk.d.mts": declaration.replace(method!, "        list: (opts?: RequestOptions) => unknown;"),
+      "dist/sdk.d.mts": declaration.replace(method!, "    list(opts?: RequestOptions): unknown;"),
     });
     expect(structuredGate.mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ language: "typescript", operationRef: "listWidgets", code: "primary.type-escapes" }),
@@ -444,7 +453,11 @@ describe("public SDK quality surface", () => {
   });
 
   it("flags redundant names while nested path operations stay on their stable parent", () => {
-    const api = parseOpenApi("ergonomic.json", ergonomicSpec());
+    // The naming engine reads POST /connections/{id} as connections.update, so
+    // the stutter the gate exists to catch has to be asked for by name.
+    const stutter = JSON.parse(ergonomicSpec()) as { paths: Record<string, Record<string, Record<string, unknown>>> };
+    stutter.paths["/connections/{connection_id}"]!.post!["x-lockstep-name"] = "connections";
+    const api = parseOpenApi("ergonomic.json", JSON.stringify(stutter));
     const files = generateSurfaces(api).files;
     const gate = gatePublicSdkSurface(api, files);
     const plan = buildSurfacePlan(api);
@@ -523,7 +536,7 @@ describe("public SDK quality surface", () => {
       code: "primary.documentation.parameters",
     }));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/__init__.py"))!;
+    const artifact = pythonModuleWith(files, "            class_: Membership class.");
     const tampered = {
       ...files,
       [artifact]: files[artifact]!.replaceAll("            class_: Membership class.", "            class: Membership class."),
@@ -562,12 +575,17 @@ describe("public SDK quality surface", () => {
       operationRef: "createWidget",
       code: "primary.positional-request-parameters",
     }));
-    const current = "        create: (body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
-    const replacement = "        create: (request: { body: WidgetsCreateBody; query?: WidgetsCreateParams }, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
+    const current = "    create(body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions): APIPromise<WidgetsCreateResponse>;";
+    const replacement = "    create(request: { body: WidgetsCreateBody; query?: WidgetsCreateParams }, opts?: RequestOptions): APIPromise<WidgetsCreateResponse>;";
     expect(declaration).toContain(current);
+    // The raw surface is typed by reference to the resource method, so pin it to its
+    // wire signature first: this case changes the primary call only.
+    const rawCurrent = "    createWidget: WidgetsResource[\"create\"];";
+    const rawPinned = "    createWidget: (body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions) => APIPromise<WidgetsCreateResponse>;";
+    expect(declaration).toContain(rawCurrent);
     const manifest = inspectTypeScriptPublicSurface(api, {
       ...files,
-      "dist/sdk.d.mts": declaration.replace(current, replacement),
+      "dist/sdk.d.mts": declaration.replace(rawCurrent, rawPinned).replace(current, replacement),
     });
 
     expect(manifest.operations[0]?.primary.parameters).toEqual([
@@ -589,8 +607,8 @@ describe("public SDK quality surface", () => {
     }
 
     const declaration = files["dist/sdk.d.mts"]!;
-    const current = "        list: (query?: OrdersListParams, opts?: RequestOptions) => Promise<OrderPage> & APIPromise<OrderPage>;";
-    const changed = "        list: (query?: unknown, opts?: RequestOptions) => Promise<OrderPage> & APIPromise<OrderPage>;";
+    const current = "    list(query?: OrdersListParams, opts?: RequestOptions): PagePromise<OrderPage, Order>;";
+    const changed = "    list(query?: unknown, opts?: RequestOptions): PagePromise<OrderPage, Order>;";
     expect(declaration).toContain(current);
     const loose = inspectTypeScriptPublicSurface(api, {
       ...files,
@@ -640,13 +658,49 @@ describe("public SDK quality surface", () => {
     }
   });
 
+  it("requires a TypeScript void return when the spec promises no body", () => {
+    const cases = [
+      { name: "no-content", status: "204", operationId: "deleteWidget", method: "delete" },
+      { name: "empty-write", status: "200", operationId: "touchWidget", method: "post" },
+    ] as const;
+    for (const item of cases) {
+      const spec = JSON.stringify({
+        openapi: "3.0.3",
+        info: { title: `${item.name} probe`, version: "1" },
+        paths: {
+          "/widgets/{id}": {
+            [item.method]: {
+              operationId: item.operationId,
+              summary: item.name,
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { [item.status]: { description: item.name } },
+            },
+          },
+        },
+      });
+      const api = parseOpenApi(`${item.name}.json`, spec);
+      const files = generateSurfaces(api).files;
+      const declaration = files["dist/sdk.d.mts"]!;
+      expect(declaration).toContain("APIPromise<void>;");
+      const returnFindings = (gate: ReturnType<typeof gatePublicSdkSurface>) =>
+        gate.mismatches.filter((finding) => finding.operationRef === item.operationId && finding.code.endsWith("return-type"));
+      const accepted = gatePublicSdkSurface(api, files);
+      expect(returnFindings(accepted), JSON.stringify(returnFindings(accepted))).toEqual([]);
+      const drifted = gatePublicSdkSurface(api, {
+        ...files,
+        "dist/sdk.d.mts": declaration.replaceAll("APIPromise<void>;", "APIPromise<Record<string, unknown>>;"),
+      });
+      expect(returnFindings(drifted)).toContainEqual(expect.objectContaining({ language: "typescript", code: "primary.return-type" }));
+    }
+  });
+
   it("rejects concrete type drift in TypeScript and Python annotations", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
     const declaration = files["dist/sdk.d.mts"]!;
-    const tsCurrent = "        get: (id: string, opts?: RequestOptions) => Promise<Customer> & APIPromise<Customer>;";
-    const tsChanged = "        get: (id: number, opts?: RequestOptions) => Promise<boolean> & APIPromise<boolean>;";
+    const tsCurrent = "    get(id: string, opts?: RequestOptions): APIPromise<Customer>;";
+    const tsChanged = "    get(id: number, opts?: RequestOptions): APIPromise<boolean>;";
     expect(declaration).toContain(tsCurrent);
     const tsManifest = inspectTypeScriptPublicSurface(api, {
       ...files,
@@ -657,7 +711,7 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.resourceClass}:`);
     const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
@@ -680,8 +734,8 @@ describe("public SDK quality surface", () => {
   it("rejects undeclared union branches and accepts only IR-authorized branches", () => {
     const { api, files } = harbor();
     const declaration = files["dist/sdk.d.mts"]!;
-    const tsCurrent = "        get: (id: string, opts?: RequestOptions) => Promise<Customer> & APIPromise<Customer>;";
-    const tsWidened = "        get: (id: string | number, opts?: RequestOptions) => Promise<Customer | number> & APIPromise<Customer | number>;";
+    const tsCurrent = "    get(id: string, opts?: RequestOptions): APIPromise<Customer>;";
+    const tsWidened = "    get(id: string | number, opts?: RequestOptions): APIPromise<Customer | number>;";
     expect(declaration).toContain(tsCurrent);
     const tsManifest = inspectTypeScriptPublicSurface(api, {
       ...files,
@@ -692,10 +746,10 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ language: "typescript", operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
-    const source = files[artifact]!;
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.resourceClass}:`);
+    const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
     const block = source.slice(classStart, classEnd);
@@ -724,17 +778,19 @@ describe("public SDK quality surface", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
-    const source = files[artifact]!;
+    const clientModule = pythonModuleWith(files, `self.${target.semantic.py.resource}: ${target.semantic.py.resourceClass} = `);
+    const clientSource = files[clientModule]!;
     const assignment = [
       `        self.${target.semantic.py.resource}: ${target.semantic.py.resourceClass} = ${target.semantic.py.resourceClass}(self)\n`,
       `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`,
-    ].find((candidate) => source.includes(candidate));
+    ].find((candidate) => clientSource.includes(candidate));
     expect(assignment).toBeTruthy();
-    const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment!, "") }, plan);
+    const unwired = inspectPythonPublicSurface(api, { ...files, [clientModule]: clientSource.replace(assignment!, "") }, plan);
     const unwiredGet = unwired.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(unwiredGet.primary.completion).toMatchObject({ client: false, resource: true, operation: true });
 
+    const artifact = pythonModuleWith(files, `class ${target.semantic.py.asyncResourceClass}:`);
+    const source = files[artifact]!;
     const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
     const classEnd = source.indexOf("\nclass ", classStart + 1);
     const block = source.slice(classStart, classEnd);
@@ -757,11 +813,11 @@ describe("public SDK quality surface", () => {
   it("requires TypeScript pagination helpers to match parameters and yielded item types", () => {
     const { api, files } = harbor();
     const declaration = files["dist/sdk.d.mts"]!;
-    const helper = declaration.match(/^        paginate: .*;$/m)?.[0];
+    const helper = declaration.match(/^    paginate\(.*;$/m)?.[0];
     expect(helper).toBeTruthy();
     const manifest = inspectTypeScriptPublicSurface(api, {
       ...files,
-      "dist/sdk.d.mts": declaration.replace(helper!, "        paginate: (wrong: number) => AsyncGenerator<string>;"),
+      "dist/sdk.d.mts": declaration.replace(helper!, "    paginate(wrong: number): AsyncGenerator<string>;"),
     });
     const list = manifest.operations.find((operation) => operation.operationRef === "listOrders")!;
     expect(list.capabilities.pagination.present).toBe(false);
@@ -773,7 +829,7 @@ describe("public SDK quality surface", () => {
 
   it("requires Python sync and async pagination helpers to match their full contracts", () => {
     const { api, files } = harbor();
-    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const artifact = pythonModuleWith(files, /^    (?:async )?def paginate\(self, /m);
     const source = files[artifact]!;
     const signatures = [...source.matchAll(/^    (?:async )?def paginate\(self, [^\n]+\) -> (?:Async)?Iterator\[[^\]]+\]:$/gm)]
       .map((match) => match[0]);
@@ -796,17 +852,17 @@ describe("public SDK quality surface", () => {
     const api = parseOpenApi("stream-contract.json", simpleSpec({ type: "string" }, "text/event-stream"));
     const files = generateSurfaces(api).files;
     const declaration = files["dist/sdk.d.mts"]!;
-    const typedDeclaration = declaration
-      .replace(/^(        stream: \([^\n]+\) => Promise<SSEStream)<unknown>/m, "$1<string>")
-      .replace(/^(        iterate: \([^\n]+\) => AsyncIterable)<unknown>/m, "$1<string>");
-    expect(typedDeclaration).not.toBe(declaration);
+    // The emitter types the events from the spec's SSE schema; nothing is hand-typed here.
+    const typedDeclaration = declaration;
+    expect(typedDeclaration).toMatch(/^    stream\([^\n]+\): Promise<SSEStream<string>>;$/m);
+    expect(typedDeclaration).toMatch(/^    iterate\([^\n]+\): AsyncIterable<string>;$/m);
     const typedTs = inspectTypeScriptPublicSurface(api, { ...files, "dist/sdk.d.mts": typedDeclaration });
     expect(typedTs.operations[0]?.capabilities.stream.present).toBe(true);
     const brokenTs = inspectTypeScriptPublicSurface(api, {
       ...files,
       "dist/sdk.d.mts": typedDeclaration.replace(
-        /^        iterate: .*;$/m,
-        "        iterate: (wrong: number) => AsyncGenerator<number>;",
+        /^    iterate\(.*;$/m,
+        "    iterate(wrong: number): AsyncGenerator<number>;",
       ),
     });
     expect(brokenTs.operations[0]?.capabilities.stream.present).toBe(false);
@@ -816,7 +872,7 @@ describe("public SDK quality surface", () => {
       code: "stream",
     }));
 
-    const artifact = Object.keys(files).find((path) => path.endsWith("/__init__.py"))!;
+    const artifact = pythonModuleWith(files, /def iterate\(/);
     const source = files[artifact]!;
     const typedPython = source
       .replace(/(def iterate\([^\n]+\) -> Iterator)\[object\]/g, "$1[str]")

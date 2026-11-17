@@ -1,0 +1,12 @@
+Polar API 2026-04
+185 operations · 27 resources · 1010 schemas · bearer auth
+base https://api.polar.sh
+
+| Resource | Op | Kind | Method | Path | Page |
+| --- | --- | --- | --- | --- | --- |
+| benefit-grants | benefit-grants:list | list | GET | /v1/benefit-grants/ | page:page |
+| benefits | benefits:list | list | GET | /v1/benefits/ | page:page |
+| ... | ... | ... | ... | ... | ... |
+
+1 spec operations omitted
+- POST /v1/oauth2/token - form body is not a named-field object; nothing to bracket-encode against

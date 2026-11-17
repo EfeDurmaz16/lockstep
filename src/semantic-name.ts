@@ -2,11 +2,20 @@ import type { Operation } from "./ir.js";
 import { authoredMethodField, authoredResourceField } from "./shape.js";
 import { classify, staticPathSegments, type ClosedRole } from "./semantic-classify.js";
 import { namesAgree, type SemanticPair } from "./semantic.js";
+import { operationKey, type NamePlan, type NamesConfig } from "./naming/engine.js";
 
 export interface NamingOverlay {
   resources?: Record<string, string>;
   methods?: Record<string, string>;
   errors?: Record<string, string>;
+  /** The `names:` section of lockstep.yaml, carried to the naming engine. */
+  names?: NamesConfig;
+  /**
+   * The naming engine's verdict for one API. When present it is the only
+   * authority: every surface reads the resource and method from here, and the
+   * path heuristics below are not consulted.
+   */
+  plan?: NamePlan;
 }
 
 export interface NamedOperation {
@@ -14,6 +23,8 @@ export interface NamedOperation {
   method: string;
   role: ClosedRole;
   operationId: string;
+  /** Method spellings to try when an emitter owns the chosen word. Only set by the naming engine. */
+  fallbacks?: readonly string[];
 }
 
 const ROLE_LEAF: Record<Exclude<ClosedRole, "action">, string> = {
@@ -136,6 +147,16 @@ export function nameSurfaceOperation(
   op: Pick<Operation, "method" | "path" | "kind" | "id" | "stream">,
   overlay?: NamingOverlay,
 ): NamedOperation {
+  const planned = overlay?.plan?.byKey.get(operationKey(op));
+  if (planned) {
+    return {
+      resource: planned.resource,
+      method: planned.method,
+      role: planned.role,
+      operationId: op.id,
+      fallbacks: planned.fallbacks,
+    };
+  }
   const row = classify(op);
   const nested = nestedCollectionName(row, op);
   if (!nested) return nameOperation(op, overlay);

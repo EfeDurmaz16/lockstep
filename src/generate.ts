@@ -1,25 +1,45 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
 import { kitValidationTables, pyValidationSource, qualifiesForValidation, tsValidationSource } from "./kit-validate.js";
-import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationsOf } from "./ir.js";
+import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationForRef, operationsOf } from "./ir.js";
 import { FORM_MARSHAL_TS } from "./formbody.js";
-import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
+import { jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
+import { generateGoKit } from "./go/emit.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
-import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
+import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, isAfterParam, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
-import { renderReleaseWorkflow } from "./ci-workflow.js";
+import { parseLockstepActionPin, renderReleaseWorkflow } from "./ci-workflow.js";
+import { generatorIdentity } from "./generator-identity.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
-import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
+import { pythonBrand } from "./py-sdk/brand.js";
+import { linkPythonSdk, relativeFrom, type PyBlock } from "./py-sdk/linker.js";
+import { pyModuleName } from "./py-sdk/names.js";
+import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "./py-sdk/runtime.js";
+import { emitCli } from "./cli-kit/emit.js";
+import { buildCliModel, cliEnvNames, cliNames, pathParamsInPathOrder, type CliOperationInput } from "./cli-kit/model.js";
+import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "./mcp-server.js";
+import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "./release-artifacts.js";
+import { renderKitDocs } from "./kit-docs.js";
+import { kitBrand } from "./kit-brand.js";
+import { exampleHintsFromText } from "./example-hints.js";
+import type { ExampleHints } from "./example-synth.js";
+import { buildDocCall } from "./doc-calls.js";
+import { tsLiteral } from "./example-synth.js";
+import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "./kit-changelog.js";
+import { diffIr } from "./impact.js";
 import type { PublishConfig } from "./project.js";
+import { tsSdkModuleFiles } from "./ts-sdk-modules.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
+import { tsMemberIdent } from "./naming/words.js";
 import {
   buildLockfile,
   formatLockfile,
   LOCKFILE_NAME,
   lookupUnit,
   namingFromLock,
+  namingUnit,
   operationSourceHash,
   operationUnitKey,
   type LockDocs,
@@ -28,11 +48,9 @@ import {
 } from "./lockfile.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
-const COMPACT_DOCS_OPS = 80;
 
 /** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
 const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
-const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
 /**
@@ -49,7 +67,7 @@ const GENERATED_ERROR_TYPES = [
 const GENERATED_TS_RUNTIME_TYPES = [
   "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
   "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
-  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream",
+  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream", "PagePromise", "ListPage",
   "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
 ];
 const GENERATED_PY_RUNTIME_TYPES = [
@@ -59,19 +77,19 @@ const GENERATED_PY_RUNTIME_TYPES = [
 ];
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
-const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close"]);
-/** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
-const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
-const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
+const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator"]);
+/**
+ * Instance members the emitted Python client owns (the request method is `_request`, so it is safe).
+ * A resource named like one takes a suffix: an instance attribute would shadow the method.
+ */
+const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
+const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
   "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
 ]);
 const PYDANTIC_MODEL_RESERVED = new Set([
   "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
 ]);
-// The Go client's struct fields and transport method; an operation named after one
-// (an OAuth "Token" endpoint) must not shadow them.
-const GO_CLIENT_MEMBERS = new Set(["BaseURL", "Token", "HTTP", "request"]);
 
 /** Deterministic suffix so a resource accessor never collides with a built-in client member. */
 function reserveClientMember(name: string, reserved: Set<string>): string {
@@ -117,15 +135,6 @@ function authOf(api: ApiIR): AuthScheme {
   return api.authScheme ?? { kind: api.auth };
 }
 
-function authLabel(api: ApiIR): string {
-  const auth = authOf(api);
-  if (auth.kind === "apiKey") {
-    return `apiKey in ${auth.in ?? "header"} ${auth.name ?? "X-API-Key"}`;
-  }
-  if (auth.kind === "basic") return "basic (LOCKSTEP_TOKEN is the key; empty password)";
-  return auth.kind;
-}
-
 function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
   const headers = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
   const query = new Set<string>();
@@ -138,26 +147,6 @@ function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
     }
   }
   return { headers: [...headers].sort(), query: [...query].sort() };
-}
-
-function goApplyAuth(api: ApiIR): string {
-  const auth = authOf(api);
-  if (auth.kind === "none") {
-    return `\tif c.Token != "" {\n\t\treq.Header.Set("Authorization", "Bearer "+c.Token)\n\t}`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    return `\tif c.Token != "" {\n\t\tq := req.URL.Query()\n\t\tq.Set(${JSON.stringify(auth.name)}, c.Token)\n\t\treq.URL.RawQuery = q.Encode()\n\t}`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    return `\tif c.Token != "" {\n\t\treq.AddCookie(&http.Cookie{Name: ${JSON.stringify(auth.name)}, Value: c.Token})\n\t}`;
-  }
-  if (auth.kind === "apiKey" && auth.name) {
-    return `\tif c.Token != "" {\n\t\treq.Header.Set(${JSON.stringify(auth.name)}, c.Token)\n\t}`;
-  }
-  if (auth.kind === "basic") {
-    return `\tif c.Token != "" {\n\t\traw := c.Token\n\t\tif !strings.Contains(raw, ":") {\n\t\t\traw = raw + ":"\n\t\t}\n\t\treq.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(raw)))\n\t}`;
-  }
-  return `\tif c.Token != "" {\n\t\treq.Header.Set("Authorization", "Bearer "+c.Token)\n\t}`;
 }
 
 export interface GenerateStyle {
@@ -192,6 +181,26 @@ export interface GenerateOptions {
   lockfile?: Lockfile;
   /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
+  /** `api.tokenEnv` from lockstep.yaml: the variable the generated Python SDK reads its credential from. */
+  tokenEnv?: string;
+  /** Settings for the runnable MCP server (`mcp-server.ts`), from the project's `mcp:` block. */
+  mcpServer?: McpServerConfig;
+  /** Spec examples for documented values. Read from `specText` when absent. */
+  exampleHints?: ExampleHints;
+  /** The previous spec: CHANGELOG.md gets a diff entry and MIGRATION.md a guide. */
+  previous?: { api: ApiIR; specText?: string; version?: string };
+  /** The kit's existing CHANGELOG.md, kept below the new entry. */
+  changelogHistory?: string;
+  /**
+   * Registries the project declared. Absent, it is read from `publish.npm.name`
+   * and `publish.pypi.distribution`. A regeneration that fills `publish` from a
+   * release manifest passes the kit's own declaration here instead.
+   */
+  registries?: { npm: boolean; pypi: boolean };
+  /** Lockstep action pin committed in the kit's ci/lockstep.yml. Kept like lockstep.lock. */
+  lockstepAction?: string;
+  /** Full CHANGELOG.md text. A changelog is history, which the IR cannot derive; `lockstep bump` writes it and generate carries it. */
+  changelog?: string;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -715,26 +724,23 @@ export function asyncClientClassName(api: ApiIR): string {
 
 const TITLE_NOISE = new Set(["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi", "platform", "service", "web"]);
 
-export function clientClassName(api: ApiIR): string {
-  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
-  // Drop the boilerplate words and version tokens; keep what identifies the API.
+/** The words of info.title that name the API: boilerplate words and version tokens dropped. */
+function apiNameParts(api: ApiIR): string[] {
   const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " "))
     .split(" ")
     .filter(Boolean)
     .filter((part) => !/^v?\d[\d.]*$/.test(part));
   while (parts.length > 1 && TITLE_NOISE.has(parts.at(-1)?.toLowerCase() ?? "")) parts.pop();
+  return parts;
+}
+
+export function clientClassName(api: ApiIR): string {
+  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
+  // Drop the boilerplate words and version tokens; keep what identifies the API.
+  const parts = apiNameParts(api);
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
   const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
   return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
-}
-
-function interpolatePath(path: string, names: Map<string, string>, sanitize: boolean): string {
-  return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    const key = names.get(name) ?? (sanitize ? jsIdent(name) : name);
-    // A path parameter fills one segment. Keep its slashes encoded so a value like
-    // "x/../../other" cannot escape the segment and address a different endpoint.
-    return `\${encodeURIComponent(String(params.${key}))}`;
-  });
 }
 
 function resourceAlias(
@@ -763,11 +769,41 @@ function compactPathIdent(path: string): string {
 }
 
 function aliasIdent(raw: string, lang: "js" | "py"): string {
-  return lang === "py" ? pyIdent(camelToSnake(raw)) : jsIdent(raw);
+  // A method is a class member. TypeScript reserves no word in member position
+  // (`client.items.delete()` is legal), so nothing gets a trailing underscore.
+  return lang === "py" ? pyIdent(camelToSnake(raw)) : tsMemberIdent(raw);
+}
+
+/** The client property a resource chain is stored under, per language. */
+function nsIdentOf(resource: string, lang: "js" | "py"): string {
+  return lang === "py"
+    ? reserveClientMember(pyIdent(camelToSnake(resource)), PY_CLIENT_MEMBERS)
+    : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
+}
+
+/** The member a parent resource exposes for one child namespace. */
+function accessorIdent(segment: string, lang: "js" | "py"): string {
+  const ident = aliasIdent(segment, lang);
+  // The emitted resource classes keep their client under these names.
+  return ident === (lang === "py" ? "_client" : "client") ? `${ident}_` : ident;
 }
 
 /** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
-function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py"): string {
+function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py", fallbacks?: readonly string[]): string {
+  // The naming engine already settled every twin inside a namespace. What is
+  // left is a word the emitter itself owns there (a pager, a stream helper, a
+  // child accessor), and the engine supplied the spellings to step to. No raw
+  // operationId and no bare HTTP verb is ever a candidate on this path.
+  if (fallbacks) {
+    for (const raw of [preferred, ...fallbacks]) {
+      const name = raw === preferred ? preferred : aliasIdent(raw, lang);
+      if (name && !used.has(name)) {
+        used.add(name);
+        return name;
+      }
+    }
+    return uniqueIdent(aliasIdent(`${fallbacks.at(-1) ?? preferred}${compactPathIdent(op.path)}`, lang), used);
+  }
   const hint = lastPathHint(op);
   // When the preferred verb is taken, the author's own operationId names the
   // sibling better than a bare HTTP method ever does: a two-op dispatch family
@@ -891,9 +927,26 @@ export interface PythonSemanticInputPlan {
   readonly cookies: readonly PythonSemanticFieldPlan[];
 }
 
+/**
+ * One namespace of the resource tree. `client.inboxes.threads.emails` is three
+ * of these: each parent exposes its children as accessors, and a namespace
+ * that only holds children (`terminal` in `terminal.readers`) still gets a class.
+ */
+export interface SurfaceNamespacePlan {
+  /** camelCase chain from the client down. */
+  readonly path: readonly string[];
+  readonly hasOperations: boolean;
+  readonly ts: { readonly resource: string; readonly accessor: string; readonly resourceClass: string };
+  readonly py: { readonly resource: string; readonly accessor: string; readonly resourceClass: string; readonly asyncResourceClass: string };
+  /** Children, by their `ts.resource`. */
+  readonly children: readonly string[];
+}
+
 export interface SurfacePlan {
   readonly version: 1;
   readonly operations: readonly SurfaceOperationPlan[];
+  /** Present when at least one resource nests under another. */
+  readonly namespaces?: readonly SurfaceNamespacePlan[];
 }
 
 function freezeSurfaceValue<T>(value: T): T {
@@ -997,18 +1050,52 @@ function pythonSemanticInputs(api: ApiIR, op: Operation, sanitize: boolean): Pyt
 export function buildSurfacePlan(
   api: ApiIR,
   sanitize = true,
-  naming?: NamingOverlay,
+  namingInput?: NamingOverlay,
 ): SurfacePlan {
+  // Every caller gets the naming engine's plan, whether or not it threaded one.
+  const naming = namingInput?.plan ? namingInput : namingFromLock(api, lockForAliases.get(api), namingInput);
   const tsIds = methodIds(api, "js", sanitize, naming);
   const pyIds = methodIds(api, "py", sanitize, naming);
   const tsAliases = resourceAliasMaps(api, "js", sanitize, tsIds, naming);
   const pyAliases = resourceAliasMaps(api, "py", sanitize, pyIds, naming);
   const tsResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "js", naming, resource.name))))];
   const pyResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "py", naming, resource.name))))];
-  const tsClasses = surfaceResourceClassNames(api, tsResources, "js");
-  const pyClasses = surfaceResourceClassNames(api, pyResources, "py");
+  const nodes = [...(naming.plan?.nodes.values() ?? [])];
+  const nested = nodes.some((node) => node.children.length > 0);
+  const extra = (lang: "js" | "py", have: string[]): string[] =>
+    nested ? [...new Set(nodes.map((node) => nsIdentOf(node.resource, lang)))].filter((name) => !have.includes(name)) : [];
+  const tsClasses = surfaceResourceClassNames(api, [...tsResources, ...extra("js", tsResources)], "js");
+  const pyClasses = surfaceResourceClassNames(api, [...pyResources, ...extra("py", pyResources)], "py");
+  const namespaces = nested
+    ? nodes.map((node): SurfaceNamespacePlan => {
+        const tsResource = nsIdentOf(node.resource, "js");
+        const pyResource = nsIdentOf(node.resource, "py");
+        return Object.freeze({
+          path: Object.freeze([...node.path]),
+          hasOperations: tsResources.includes(tsResource),
+          ts: Object.freeze({
+            resource: tsResource,
+            accessor: accessorIdent(node.segment, "js"),
+            resourceClass: tsClasses.get(tsResource)?.sync ?? "ApiResource",
+          }),
+          py: Object.freeze({
+            resource: pyResource,
+            accessor: accessorIdent(node.segment, "py"),
+            resourceClass: pyClasses.get(pyResource)?.sync ?? "ApiResource",
+            asyncResourceClass: pyClasses.get(pyResource)?.async ?? "AsyncApiResource",
+          }),
+          children: Object.freeze(node.children.map((child) => nsIdentOf(child, "js"))),
+        });
+      })
+    : undefined;
+  const cliSpelling = cliNames(api.resources.flatMap((resource) => resource.operations.map((op) => ({
+    resource: surfaceNs(op, "js", naming, resource.name),
+    method: tsAliases.get(opKey(resource, op)) ?? resourceAlias(op, "js", naming),
+  }))));
+  let cliIndex = 0;
   const operations = api.resources.flatMap((resource) => resource.operations.map((op): SurfaceOperationPlan => {
     const key = opKey(resource, op);
+    const cli = cliSpelling[cliIndex++]!;
     const tsResource = surfaceNs(op, "js", naming, resource.name);
     const pyResource = surfaceNs(op, "py", naming, resource.name);
     const tsMethod = tsAliases.get(key) ?? resourceAlias(op, "js", naming);
@@ -1037,7 +1124,7 @@ export function buildSurfacePlan(
           inputs: pythonSemanticInputs(api, op, sanitize),
         }),
       }),
-      cli: Object.freeze({ resource: tsResource, command: tsMethod }),
+      cli: Object.freeze({ resource: cli.resource, command: cli.command }),
       mcp: Object.freeze({ resource: tsResource, verb: tsMethod }),
       docs: Object.freeze({ resource: tsResource, method: tsMethod }),
     });
@@ -1045,6 +1132,7 @@ export function buildSurfacePlan(
   const plan: SurfacePlan = Object.freeze({
     version: 1,
     operations: Object.freeze(operations),
+    ...(namespaces ? { namespaces: Object.freeze(namespaces) } : {}),
   });
   return plan;
 }
@@ -1060,10 +1148,8 @@ export function setLockForAliases(api: ApiIR, lock?: Lockfile): void {
 }
 
 function pinnedAlias(api: ApiIR, op: Operation, lang: "js" | "py"): string | undefined {
-  const lock = lockForAliases.get(api);
-  if (!lock) return undefined;
-  const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
-  return unit?.alias?.[lang];
+  // Hash-independent, like the frozen name: a doc edit must not move a shipped alias.
+  return namingUnit(lockForAliases.get(api), op)?.alias?.[lang];
 }
 
 function resourceAliasMaps(
@@ -1091,7 +1177,7 @@ function resourceAliasMaps(
     // A hand-edited or corrupt lock must not smuggle a non-identifier or a
     // reserved member onto the surface; a pin the sanitizer would rewrite is
     // ignored and the ladder re-derives.
-    if (aliasIdent(pinned, lang) !== pinned) continue;
+    if (aliasIdent(pinned, lang) !== pinned && (lang !== "js" || jsIdent(pinned) !== pinned)) continue;
     if (pinned === PAGER_PRIMARY[lang] || pinned === PAGER_DEPRECATED[lang]) continue;
     // The TS resource class backing field; a pin may not shadow it either.
     if (lang === "js" && pinned === "client") continue;
@@ -1124,12 +1210,22 @@ function resourceAliasMaps(
       if (lang === "py") nsRows.add("stream");
     }
   }
+  // A child namespace is a member of its parent's class.
+  for (const node of naming?.plan?.nodes.values() ?? []) {
+    const used = usedByNs.get(nsIdentOf(node.resource, lang));
+    if (!used) continue;
+    for (const child of node.children) {
+      const segment = naming?.plan?.nodes.get(child)?.segment;
+      if (segment) used.add(accessorIdent(segment, lang));
+    }
+  }
   for (const { resource, op, ns } of rows) {
     if (out.has(opKey(resource, op))) continue;
     const used = usedByNs.get(ns) ?? new Set<string>();
     let preferred = resourceAlias(op, lang, naming);
     if (lang === "py") preferred = pyIdent(preferred);
-    out.set(opKey(resource, op), takeResourceAlias(op, preferred, used, lang));
+    const fallbacks = op.graphql ? undefined : nameSurfaceOperation(op, naming).fallbacks;
+    out.set(opKey(resource, op), takeResourceAlias(op, preferred, used, lang, fallbacks));
   }
   return out;
 }
@@ -1144,9 +1240,7 @@ function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay, gql
   // A GraphQL op's route is always POST /graphql, so the path classifier cannot
   // name it; the SDL front end already grouped ops by the type graph.
   const resource = op.graphql && gqlResource ? gqlResource : nameSurfaceOperation(op, naming).resource;
-  return lang === "py"
-    ? reserveClientMember(pyIdent(camelToSnake(resource)), PY_CLIENT_MEMBERS)
-    : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
+  return nsIdentOf(resource, lang);
 }
 
 function groupSurfaceEntries(
@@ -1397,7 +1491,36 @@ function pyDoc(
   });
   if (documented.length) parts.push("", "Args:", ...documented);
   parts.push("", `Returns: ${escapePyDoc(ret)}`);
-  return `        """${parts.join("\n        ")}\n        """\n`;
+  // Blank docstring lines stay empty: no trailing whitespace in the generated source.
+  return `        """${parts.map((part, index) => (index === 0 || !part ? part : `        ${part}`)).join("\n")}\n        """\n`;
+}
+
+/** The exception class `_error_from_status` raises for a status, or undefined for the base class. */
+function pyStatusErrorClass(status: number): string | undefined {
+  if (status >= 500) return "InternalServerError";
+  return ({ 400: "BadRequestError", 401: "AuthenticationError", 403: "ForbiddenError", 404: "NotFoundError", 409: "ConflictError", 422: "UnprocessableEntityError", 429: "RateLimitError" } as Record<number, string>)[status];
+}
+
+/**
+ * The `Raises:` lines of a resource method: one per exception class the declared
+ * error statuses map to, then the base classes every call can raise.
+ */
+function pyRaisesLines(op: Operation): string[] {
+  const byClass = new Map<string, number[]>();
+  for (const status of [...new Set(op.errorStatuses)].sort((left, right) => left - right)) {
+    const name = pyStatusErrorClass(status);
+    if (!name) continue;
+    byClass.set(name, [...(byClass.get(name) ?? []), status]);
+  }
+  const answered = (statuses: number[]) => statuses.length === 1 ? String(statuses[0]) : `${statuses.slice(0, -1).join(", ")} or ${statuses[statuses.length - 1]}`;
+  return [
+    ...[...byClass].map(([name, statuses]) => `${name}: the server answered ${answered(statuses)}.`),
+    ...(op.graphql ? ["GraphqlError: the response carried GraphQL errors or omitted the selected field."] : []),
+    byClass.size
+      ? "ApiError: any other error status. .status_code, .message and .request_id say which."
+      : "ApiError: an error status, raised as its subclass (NotFoundError for 404). .status_code, .message and .request_id say which.",
+    "ApiConnectionError: no response arrived. ApiTimeoutError when the timeout passed.",
+  ];
 }
 
 function groupedPythonDescription(params: readonly { name: string; description?: string }[]): string | undefined {
@@ -1542,16 +1665,86 @@ function tsOpContract(
     names,
     pathNames,
     pathNameMap,
-    ret: op.stream ? "unknown[]" : named?.response ?? tsType(op.success, typeAliases),
+    ret: tsContractReturn(op, typeAliases, named?.response),
   };
 }
 
+function tsContractReturn(op: Operation, typeAliases: Map<string, string>, named?: string): string {
+  const kind = tsResponseKind(op);
+  if (kind === "sse") return `Array<${tsSseItemType(op, typeAliases)}>`;
+  // Bytes are never decoded as text. The caller gets the Response and picks
+  // arrayBuffer(), blob() or the body stream.
+  if (kind === "binary") return "Response";
+  if (kind === "text") return "string";
+  // The spec promises no body (a 204, or a success entry with no content): the call resolves to nothing.
+  if (tsReturnsNothing(op)) return "void";
+  return named ?? tsType(op.success, typeAliases);
+}
+
+/**
+ * Split a row pager into a page walker and a row pager over it. The walker is the
+ * generator tsListAll wrote with one change: where it yielded each row it yields the
+ * page. The row pager then reads rows off the walker, so both see the same requests.
+ */
+function tsPagesWalker(text: string, primary: string, pages: string, pageType: string, item: string): string {
+  const head = new RegExp(`^  async \\*${primary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\((.*)\\): AsyncGenerator<.*> \\{$`, "m").exec(text);
+  if (!head) return text;
+  const bodyStart = head.index + head[0].length;
+  const bodyEnd = text.indexOf("\n  }\n", bodyStart);
+  const body = text.slice(bodyStart, bodyEnd);
+  const rowLoop = "for (const row of rows) yield row;";
+  if (bodyEnd < 0 || !body.includes(rowLoop)) return text;
+  const params = head[1] ?? "";
+  // Parameter names in declaration order: `query: T = {}, opts?: RequestOptions` gives `query, opts`.
+  const names = [...params.matchAll(/(?:^|, )([A-Za-z_$][\w$]*)\??:/g)].map((match) => match[1]).join(", ");
+  const walker = `  /** The same walk as ${primary}, one page at a time: the response body and the rows read from it. */
+  async *${pages}(${params}): AsyncGenerator<ListPage<${pageType}, ${item}>> {${body.replace(rowLoop, "yield { data: page, items: rows };")}
+  }`;
+  const rowPager = `  async *${primary}(${params}): AsyncGenerator<${item}> {
+    for await (const page of this${/^[A-Za-z_$][\w$]*$/.test(pages) ? `.${pages}` : `[${JSON.stringify(pages)}]`}(${names})) yield* page.items;
+  }`;
+  return `${text.slice(0, head.index)}${rowPager}${text.slice(bodyEnd + "\n  }".length)}\n\n${walker}\n`;
+}
+
+/**
+ * The call resolves to nothing: a 204 or 205, or a write whose success declares no
+ * content. A GET with no declared content is a read whose body the spec did not
+ * describe, so it stays `unknown` and the caller can still read what comes back.
+ */
+function tsReturnsNothing(op: Operation): boolean {
+  return op.successStatus === 204 || op.successStatus === 205 || (op.successEmpty === true && op.method !== "get");
+}
+
+/**
+ * What a TSDoc example needs to be a real call: the spec's example hints (so the
+ * hover shows the call the reference page shows) and the names the client really
+ * exposes, from the surface plan rather than the raw resource name.
+ */
+interface TsExampleContext {
+  readonly api: ApiIR;
+  readonly resource: Resource;
+  readonly hints?: ExampleHints;
+  /** `client.<namespace>.<method>` for an operation. */
+  readonly names: (resource: Resource, op: Operation) => { readonly resource: string; readonly method: string };
+  /** The pager members on the client for a pageable list, relative to `client.`. */
+  readonly pager: (op: Operation) => { readonly primary: string; readonly deprecated: string } | undefined;
+}
+
 /** The example a caller copies, so an operation with required headers is shown with them. */
-function tsSurfaceExample(resourceName: string, alias: string, op: Operation): string | undefined {
+function tsSurfaceExample(resourceName: string, alias: string, op: Operation, schemas?: Record<string, Schema>, docs?: TsExampleContext): string | undefined {
   const member = tsMember(resourceName, alias);
   if (alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js) {
     return `for await (const row of client.${member}()) {}`;
   }
+  if (docs) {
+    // Real values from the shared synthesizer, so the hover example is the
+    // call the README and the reference page show.
+    const call = buildDocCall(docs.api, docs.resource, op, { ts: docs.names(docs.resource, op) }, { hints: docs.hints, idempotencyKey: '"your-stable-request-id"' });
+    return `await ${call.ts}`;
+  }
+  // With the schemas in hand every method gets a call that compiles: real required
+  // fields with values of the right type, never a `{ ... }` placeholder.
+  if (schemas) return tsCompilingExample(member, op, schemas);
   if (op.pathParams.length) return undefined;
   const required = op.headerParams.filter((param) => param.required);
   if (!required.length) {
@@ -1563,6 +1756,58 @@ function tsSurfaceExample(resourceName: string, alias: string, op: Operation): s
   if (op.queryParams.length) args.push("undefined");
   args.push(`{ ${required.map((param) => `${JSON.stringify(param.name)}: ${exampleHeaderValue(param.name)}`).join(", ")} }`);
   return `await client.${member}(${args.join(", ")})`;
+}
+
+/** A literal of the schema's type built from its required fields. Named values read like the thing they stand for. */
+function tsExampleLiteral(schema: Schema, schemas: Record<string, Schema>, name = "", depth = 0): string {
+  const resolved = resolveSchema(schema, schemas);
+  const field = name.toLowerCase();
+  if (resolved.kind === "string") {
+    if (resolved.enum?.length) return JSON.stringify(resolved.enum[0]);
+    if (resolved.format === "date-time") return '"2026-01-01T00:00:00Z"';
+    if (resolved.format === "date") return '"2026-01-01"';
+    if (resolved.format === "uuid") return '"3fa85f64-5717-4562-b3fc-2c963f66afa6"';
+    if (resolved.format === "binary") return 'new Blob(["..."])';
+    if (resolved.format === "email" || field.includes("email")) return '"ada@example.com"';
+    if (resolved.format === "uri" || field.endsWith("url") || field.endsWith("uri")) return '"https://example.com"';
+    if (field === "id" || field.endsWith("_id") || field.endsWith("id")) return JSON.stringify(`${(name.replace(/_?id$/i, "") || "item").replace(/[^A-Za-z0-9]+/g, "_").toLowerCase()}_123`);
+    if (field.includes("name")) return '"Ada Lovelace"';
+    if (field.includes("currency")) return '"usd"';
+    return JSON.stringify(name ? name.replace(/[^A-Za-z0-9]+/g, " ").trim().toLowerCase() || "text" : "text");
+  }
+  if (resolved.kind === "integer" || resolved.kind === "number") return field.includes("limit") ? "20" : "1";
+  if (resolved.kind === "boolean") return "true";
+  if (resolved.kind === "array") return depth > 2 ? "[]" : `[${tsExampleLiteral(resolved.items, schemas, name.replace(/s$/, ""), depth + 1)}]`;
+  if (resolved.kind === "union") return resolved.variants[0] ? tsExampleLiteral(resolved.variants[0], schemas, name, depth + 1) : "{}";
+  if (resolved.kind === "object") {
+    if (depth > 3) return "{}";
+    const fields = resolved.required.flatMap((key) => {
+      const value = resolved.properties[key];
+      return value ? [`${tsPropertyKey(key)}: ${tsExampleLiteral(value, schemas, key, depth + 1)}`] : [];
+    });
+    return fields.length ? `{ ${fields.join(", ")} }` : "{}";
+  }
+  return "{}";
+}
+
+function tsCompilingExample(member: string, op: Operation, schemas: Record<string, Schema>): string {
+  const args: string[] = op.pathParams.map((param) => tsExampleLiteral(param.schema, schemas, param.example === undefined ? param.name : "", 0));
+  op.pathParams.forEach((param, index) => { if (param.example !== undefined) args[index] = JSON.stringify(param.example); });
+  const requiredQuery = op.queryParams.filter((param) => param.required);
+  const requiredHeaders = op.headerParams.filter((param) => param.required);
+  const tail: string[] = [];
+  if (op.body) tail.push(op.bodyRequired || requiredQuery.length || requiredHeaders.length ? tsExampleLiteral(op.body, schemas, "", 0) : "");
+  if (op.queryParams.length) {
+    tail.push(requiredQuery.length
+      ? `{ ${requiredQuery.map((param) => `${tsPropertyKey(param.name)}: ${param.example !== undefined ? JSON.stringify(param.example) : tsExampleLiteral(param.schema, schemas, param.name, 1)}`).join(", ")} }`
+      : requiredHeaders.length ? "undefined" : "");
+  }
+  if (requiredHeaders.length) tail.push(`{ ${requiredHeaders.map((param) => `${JSON.stringify(param.name)}: ${exampleHeaderValue(param.name)}`).join(", ")} }`);
+  while (tail.length && tail[tail.length - 1] === "") tail.pop();
+  const call = `client.${member}(${[...args, ...tail.map((arg) => arg || "undefined")].join(", ")})`;
+  const kind = tsResponseKind(op);
+  if (kind === "binary") return `const response = await ${call};\n * const bytes = new Uint8Array(await response.arrayBuffer());`;
+  return `const result = await ${call};`;
 }
 
 function tsExampleValue(schema: Schema): string {
@@ -1580,8 +1825,21 @@ function tsExampleValue(schema: Schema): string {
   return "undefined as never";
 }
 
-function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean): string {
+function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean, docs?: TsExampleContext): string {
   const member = tsMember(resourceName, alias);
+  const pager = docs?.pager(op);
+  if (docs && pager) {
+    // The pager the client exposes (`client.audit_logs` is not an accessor;
+    // `client.auditLogs.paginate` is), called with the documented call's values.
+    const call = buildDocCall(docs.api, docs.resource, op, { ts: docs.names(docs.resource, op) }, { hints: docs.hints });
+    const queryRequired = op.queryParams.some((param) => param.required);
+    const query = tsLiteral(call.args.query);
+    const args = op.pagination?.location === "body"
+      ? [...(asObject(op.body ?? { kind: "any" }, docs.api.schemas)?.required.length || queryRequired ? [tsLiteral(call.args.body ?? {})] : []), ...(queryRequired ? [query] : [])]
+      : queryRequired ? [query] : [];
+    const target = `client.${deprecated ? pager.deprecated : pager.primary}(${args.join(", ")})`;
+    return deprecated ? `const rows = await ${target};` : `for await (const row of ${target}) {}`;
+  }
   const args: string[] = [];
   const queryRequired = op.queryParams.some((param) => param.required);
   if (op.pagination?.location === "body") {
@@ -1616,6 +1874,8 @@ function tsSurfaceDoc(
   style?: GenerateStyle,
   lockDocs?: LockDocs,
   errorType?: string,
+  schemas?: Record<string, Schema>,
+  docs?: TsExampleContext,
 ): string {
   const summary = docText(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
@@ -1628,9 +1888,9 @@ function tsSurfaceDoc(
     const locked = lockDocs?.params?.[param.name];
     const desc = locked
       ? docText(locked)
-      : style?.fullDocs && param.description
+      : (style?.fullDocs || schemas) && param.description
         ? docText(param.description)
-        : "Path parameter.";
+        : schemas ? `The ${param.name.replace(/[_-]+/g, " ")} in the path.` : "Path parameter.";
     lines.push(`${indent} * @param ${jsIdent(param.name)} ${desc}`);
   }
   if (op.body && op.method !== "get") {
@@ -1656,10 +1916,22 @@ function tsSurfaceDoc(
   }
   if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
   const ns = surfaceNs(op, "js", undefined, resource.name) || resource.name;
-  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
-  if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
+  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op, schemas, docs ? { ...docs, resource } : undefined);
+  // A compiling example from #85 spans lines joined by " * "; docCommentLines adds the gutter itself.
+  if (example) lines.push(`${indent} * @example`, ...docCommentLines(example.replace(/\n \* /g, "\n"), indent));
+  if (op.deprecated && schemas) lines.push(`${indent} * @deprecated The API marks this operation deprecated.`);
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Example code inside a block comment. A spec value may contain the comment
+ * terminator, which would end the comment and turn the rest into live code, so it
+ * is written `*\/` (the same string once a reader copies it into a JS string).
+ * Every line of a multi-line example keeps the ` * ` gutter.
+ */
+export function docCommentLines(example: string, indent: string): string[] {
+  return example.replace(/\*\//g, "*\\/").split("\n").map((line) => `${indent} *${line ? ` ${line}` : ""}`);
 }
 
 function tsPagerDoc(
@@ -1669,12 +1941,13 @@ function tsPagerDoc(
   deprecated = false,
   style?: GenerateStyle,
   lockDocs?: LockDocs,
+  docs?: TsExampleContext,
 ): string {
   const summary = op.summary ? `${op.summary} (all pages)` : "Walk every page";
   const pagerDocs: LockDocs = {
     ...lockDocs,
     summary,
-    example: lockDocs?.example ?? tsPagerExample(resourceName, alias, op, deprecated),
+    example: lockDocs?.example ?? tsPagerExample(resourceName, alias, op, deprecated, docs),
   };
   const body = tsSurfaceDoc(
     { name: resourceName, singular: resourceName, operations: [op] },
@@ -1779,6 +2052,7 @@ function tsListAll(
   generateStyle?: GenerateStyle,
   lock?: Lockfile,
   hoist?: Hoist,
+  exampleContext?: Omit<TsExampleContext, "resource">,
 ): string {
   const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
@@ -1842,8 +2116,10 @@ function tsListAll(
       lastPageKey = pageKey;
 `;
   const docs = lockDocsFor(op, lock, generateStyle);
-  const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
-  const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
+  const owner = api.resources.find((resource) => resource.operations.includes(op));
+  const exampleDocs = owner && exampleContext ? { ...exampleContext, resource: owner } : undefined;
+  const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs, exampleDocs);
+  const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs, exampleDocs);
   // No `= {}` default when a parameter is required: an empty object is not assignable to a required-member type.
   const queryRequired = op.queryParams.some((param) => param.required);
   const paramsDefault = queryRequired ? "" : " = {}";
@@ -1951,11 +2227,12 @@ ${pageWrap}`;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
     let lastPageKey: string | undefined;
 ${bodyLimitRead}    for (;;) {
-      const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${bodyLimitArg} };
+      const requestBody = { ...template, ...(cursor == null ? {} : { ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, false)} })${bodyLimitArg} };
       const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
 ${progressCheck}      for (const row of rows) yield row;
-      const next: unknown = ${next};
+      let next: unknown = ${next};
+      if ((next == null || String(next) === "") && rows.length > 0) next = hasMoreNext(page, rows, ${isAfterParam(cursorKey)});
       if (next == null || String(next) === "" || rows.length === 0) break;
       const key = String(next);
       if (seenCursors.has(key)) break;
@@ -2052,7 +2329,7 @@ ${pageWrap}`;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
     let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
-      const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} };
+      const requestQuery = { ...q, ...(cursor == null ? {} : { ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, false)} })${limitArg} };
       const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
 ${progressCheck}      for (const row of rows) yield row;
@@ -2064,6 +2341,12 @@ ${progressCheck}      for (const row of rows) yield row;
         next = linked[${JSON.stringify(cursorKey)}] as unknown as string | number | undefined;
 ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
       }
+${named ? "" : `      // No declared cursor: has_more: false ends the walk, as the Python pager and the check oracle do.
+      if (page && typeof page === "object" && !Array.isArray(page) && (page as { has_more?: unknown }).has_more === false) break;
+`}      // A has_more page that names no cursor continues after its last row's id when the
+      // parameter takes one: an after-style parameter, or any cursor parameter when the spec
+      // declares no cursor path. Stopping here would return page one as the whole list.
+      if ((next == null || String(next) === "") && !linked && rows.length > 0) next = hasMoreNext(page, rows, ${isAfterParam(cursorKey) || !named});
       if (next == null || String(next) === "" || rows.length === 0) break;
       const cursorKey = String(next);
       if (seenCursors.has(cursorKey)) break;
@@ -2116,7 +2399,7 @@ function pyListAllFn(
   const pyShortPageStop = limitKey
     ? `
             try:
-                _size = int(limit)  # type: ignore[arg-type]
+                _size = int(cast(Any, limit))
             except (TypeError, ValueError):
                 _size = 0
             if _size > 0 and len(rows) < _size:
@@ -2129,12 +2412,28 @@ function pyListAllFn(
   // in raises instead of silently ending the walk with zero rows.
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
-    : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
+    : `(${pyPathRead(items)} or []) if _is_page(page) else []`;
   const progressCheck = `            page_key = _pagination_page_key(rows)
             if page_key == last_page_key:
-                raise RuntimeError("pagination made no progress: repeated page")
+                raise PaginationError("pagination made no progress: repeated page")
             last_page_key = page_key
 `;
+  // No declared cursor: a \`has_more\` page (Stripe, Resend, OpenAI) continues after its last
+  // row's id, through the cursor parameter the operation declares. Ending the walk there would
+  // return page one as the whole list with no error, so a page that says there is more and
+  // offers no way to reach it raises instead. An explicit has_more of false ends the walk.
+  // One rule with the TypeScript pager and the check oracle: the id continues the walk only
+  // through an after-style parameter, or through any cursor parameter when the spec declares
+  // no cursor path; otherwise a has_more page with no cursor raises.
+  const pyByLastId = isAfterParam(cursorKey) || !op.pagination?.cursorPath;
+  const pyHasMore = (indent: string, linked: boolean) => `${op.pagination?.cursorPath ? "" : `${indent}if _is_page(page) and page.get("has_more") is False:
+${indent}    break
+`}${indent}if (nxt is None or nxt == "")${linked ? " and linked_query is None" : ""} and rows and _is_page(page) and (page.get("has_more") is True or page.get("hasMore") is True):
+${pyByLastId ? `${indent}    nxt = _has_more_next(page, rows)
+${indent}    if nxt is None:
+${indent}        raise PaginationError("the page says has_more but names no cursor, and its last row has no id")
+` : `${indent}    raise PaginationError("the page says has_more but carries no cursor to continue with")
+`}`;
   const queryRequired = op.queryParams.some((param) => param.required);
   const queryType = queryTypeName ?? "dict[str, object]";
   const queryArg = queryRequired ? `query: ${queryType}` : `query: ${pyOptional(queryType, pep604)} = None`;
@@ -2196,7 +2495,7 @@ function pyListAllFn(
       : "";
     if (style === "page") {
       const advance = op.pagination.cursorPath
-        ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+        ? `            nxt = (${pyNextCursor}) if _is_page(page) else None
             if not rows or nxt is None:
                 break
             try:
@@ -2210,54 +2509,54 @@ function pyListAllFn(
                 break
             page_no += 1`;
       return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
-        template = dict(body or {})
+        template: dict[str, Any] = dict(body or {})
 ${bodyOptionalCleanup}        try:
-            page_no = int(template.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
+            page_no = int(template.get(${JSON.stringify(cursorKey)}, 1))
         except (TypeError, ValueError):
             page_no = 1
         if page_no < 1:
             page_no = 1
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${bodyLimitRead}        while True:
             request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
 ${pyTerminal}${advance}${wrap}`;
     }
     if (style === "offset") {
       return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
-        template = dict(body or {})
+        template: dict[str, Any] = dict(body or {})
 ${bodyOptionalCleanup}        try:
-            offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
+            offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)
         except (TypeError, ValueError):
             offset = 0
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${bodyLimitRead}        while True:
             request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
-            if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
+            if _is_page(page) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
             if not rows:
                 break${pyShortPageStop}
             offset += len(rows)${wrap}`;
     }
     return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
-        template = dict(body or {})
+        template: dict[str, Any] = dict(body or {})
 ${bodyOptionalCleanup}        cursor = template.get(${JSON.stringify(cursorKey)})
         if cursor is not None:
             cursor = ${pyCoerce("cursor", cursorKind)}
-        seen_cursors = set() if cursor is None else {str(cursor)}
-        last_page_key = None
+        seen_cursors: set[str] = set() if cursor is None else {str(cursor)}
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${bodyLimitRead}        while True:
             request_body = {**template, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_body)${callQuery}${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
-            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
-            if nxt is None or nxt == "" or not rows:
+            nxt = (${pyNextCursor}) if _is_page(page) else None
+${pyHasMore("            ", false)}            if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
             if cursor_key in seen_cursors:
@@ -2297,19 +2596,19 @@ ${progressCheck}${yieldRows(12)}
     if (!op.queryParams.length) {
       return `    ${def} ${id}(self, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        page = ${awaitList}self.${list}(max_retries=max_retries, timeout=timeout)
-        rows = ${rows}
+        page: Any = ${awaitList}self.${list}(max_retries=max_retries, timeout=timeout)
+        rows: list[Any] = ${rows}
 ${yieldRows(8)}${wrap}`;
     }
     return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        page = ${awaitList}self.${list}(query, max_retries=max_retries, timeout=timeout)
-        rows = ${rows}
+        page: Any = ${awaitList}self.${list}(query, max_retries=max_retries, timeout=timeout)
+        rows: list[Any] = ${rows}
 ${yieldRows(8)}${wrap}`;
   }
   if (style === "page") {
     const advance = op.pagination?.cursorPath
-      ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+      ? `            nxt = (${pyNextCursor}) if _is_page(page) else None
             if nxt is None:
                 break
             try:
@@ -2323,24 +2622,24 @@ ${yieldRows(8)}${wrap}`;
       : `            page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        q = dict(query or {})
+        q: dict[str, Any] = dict(query or {})
         try:
-            page_no = int(q.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
+            page_no = int(q.get(${JSON.stringify(cursorKey)}, 1))
         except (TypeError, ValueError):
             page_no = 1
         if page_no < 1:
             page_no = 1
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_q)${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             # An empty page ends the walk even when the body still carries a continuation.
             # Following a next link past the end is an unbounded GET flood of a live API.
             if not rows:
                 break
-            linked_next = page.get("next") if isinstance(page, dict) else None
+            linked_next = page.get("next") if _is_page(page) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
                 try:
@@ -2361,25 +2660,25 @@ ${pyTerminal}${advance}${wrap}`;
     // the request carried a limit.
     return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        q = dict(query or {})
+        q: dict[str, Any] = dict(query or {})
         try:
-            offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
+            offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)
         except (TypeError, ValueError):
             offset = 0
-        last_page_key = None
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_q)${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
             # An empty page ends the walk even when the body still carries a continuation.
             # Following a next link past the end is an unbounded GET flood of a live API.
             if not rows:
                 break
             # An explicit next of None (or "") is the wire saying done. Absence says nothing.
-            if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
+            if _is_page(page) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
-            linked_query = _continuation_query(page.get("next") if isinstance(page, dict) else None, self.base_url, ${JSON.stringify(op.path)}, request_q)
+            linked_query = _continuation_query(page.get("next") if _is_page(page) else None, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
                 try:
                     linked_offset = int(linked_query.get(${JSON.stringify(cursorKey)}, ""))
@@ -2395,25 +2694,25 @@ ${pyLinkedLimit}
   }
   return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        q = dict(query or {})
+        q: dict[str, Any] = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         if cursor is not None:
             cursor = ${pyCoerce("cursor", cursorKind)}
-        seen_cursors = set() if cursor is None else {str(cursor)}
-        last_page_key = None
+        seen_cursors: set[str] = set() if cursor is None else {str(cursor)}
+        last_page_key: ${pyOptional("str", pep604)} = None
 ${pyLimitRead}        while True:
             request_q = {**q, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q${callControls})
-            rows = ${rows}
+            page: Any = ${awaitList}self.${list}(cast(Any, request_q)${callControls})
+            rows: list[Any] = ${rows}
 ${progressCheck}${yieldRows(12)}
-            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
-            linked_next = page.get("next") if isinstance(page, dict) else None
+            nxt = (${pyNextCursor}) if _is_page(page) else None
+            linked_next = page.get("next") if _is_page(page) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
                 q = linked_query
                 nxt = linked_query.get(${JSON.stringify(cursorKey)})
 ${pyLinkedLimit}
-            if nxt is None or nxt == "" or not rows:
+${pyHasMore("            ", true)}            if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
             if cursor_key in seen_cursors:
@@ -2470,7 +2769,57 @@ function hasStreamOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.stream));
 }
 
-function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+/** Marks where one emitted module ends and the next begins. Stripped from the single-file form. */
+const TS_MODULE_MARK = "//@@module ";
+
+/** The names a kit carries so the SDK reads as the API owner's, never as the generator's. */
+export interface TsSdkBrand {
+  /** npm package name. Sent in the user agent and used to brand error identity. */
+  packageName: string;
+  version: string;
+  /** Upper snake prefix for `<PREFIX>_API_KEY` and `<PREFIX>_BASE_URL`. */
+  envPrefix: string;
+}
+
+/**
+ * Upper snake case of the title's words. A word is never split on its inner capitals:
+ * the owner writes OPENAI_API_KEY and ELEVENLABS_API_KEY, not OPEN_AI or ELEVEN_LABS.
+ */
+export function tsEnvPrefix(api: ApiIR): string {
+  const prefix = apiNameParts(api).join("_").replace(/^[^A-Za-z]+/, "").toUpperCase();
+  return prefix || "API";
+}
+
+export function tsSdkBrand(api: ApiIR, publish?: PublishConfig): TsSdkBrand {
+  return {
+    packageName: packageNames(api, publish).npm,
+    version: kitVersion(api, publish?.version),
+    envPrefix: publish?.envPrefix ?? tsEnvPrefix(api),
+  };
+}
+
+/** How the success body reaches the caller. Read by the signature and by the request call. */
+function tsResponseKind(op: Operation): "json" | "sse" | "binary" | "text" {
+  if (op.stream) return "sse";
+  const media = (op.successMediaType ?? "").split(";")[0]!.trim().toLowerCase();
+  if (!media || /json/.test(media)) return "json";
+  if (media.startsWith("text/") || media === "application/xml" || media.endsWith("+xml")) return "text";
+  return "binary";
+}
+
+/**
+ * One event of the stream. Read from the `text/event-stream` schema, never from
+ * `success`: on an operation that also answers JSON, `success` is the JSON body.
+ */
+function tsSseItemType(op: Operation, typeAliases: Map<string, string>): string {
+  return op.streamEvent ? tsType(op.streamEvent, typeAliases) : "unknown";
+}
+
+function stripTsModuleMarks(marked: string): string {
+  return marked.split("\n").filter((line) => !line.startsWith(TS_MODULE_MARK)).join("\n");
+}
+
+function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverlay | undefined, style: GenerateStyle | undefined, lock: Lockfile | undefined, brand: TsSdkBrand, hints?: ExampleHints): string {
   const resolved = resolveStyle(style);
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   const className = clientClassName(api);
@@ -2575,185 +2924,262 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     if (!errorNames.has(key)) errorNames.set(key, namedError(op, alias));
     return errorNames.get(key);
   };
-  const methods = api.resources.flatMap((resource) =>
-    orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
-      const id = methodId(op, "js", sanitize, ids, resource.name);
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
-      const bodyArg = op.body ? "body" : "undefined";
-      const wire = tsWireArgs(op);
-      const queryArg = wire.query;
-      const headerArg = wire.headers;
-      const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
-      const paramFields = contract.pathNames.join(", ");
-      const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
-      // Trailing args carry per-op transport hints; trim any that holds its default.
-      const tail = [
-        op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
-        op.stream ? JSON.stringify("text/event-stream") : op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
-        disc ? JSON.stringify(disc) : "undefined",
-        op.graphql ? `{ query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }` : "undefined",
-        JSON.stringify(authRequirementsFor(op)),
-      ];
-      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${tail.length ? ", " + tail.join(", ") : ""})`;
-      const bodyLines = op.stream
-        ? `    return ${call}.map(async (response) => {
-      const events: unknown[] = [];
-      for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
-      return events;
-    });`
-        : qualifiesForValidation(op)
-          ? `    return ${call}.map((value) => {
-      if (this.options.validate) validateResponse(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value);
-      return value;
-    });`
-          : `    return ${call};`;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  ${id}(${contract.params}): APIPromise<${contract.ret}> {
-    const params = { ${paramFields} } as Record<string, string | number | boolean>;
-${bodyLines}
-  }`;
-    }),
-  );
-  const listAll = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => isPageable(op, api.schemas))
-      .map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), namedBody(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
-      }),
-  );
-  const streamIterators = api.resources.flatMap((resource) =>
-    resource.operations.filter((op) => op.stream).map((op) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
-      const bodyArg = op.body ? "body" : "undefined";
-      const wire = tsWireArgs(op);
-      const queryArg = wire.query;
-      const headerArg = wire.headers;
-      const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
-      return `  async ${streamManagerIds.get(op)!}(${contract.params}): Promise<SSEStream<unknown>> {
-    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
-    const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")}, ${JSON.stringify(op.successMediaType ?? "text/event-stream")}, undefined, undefined, ${JSON.stringify(authRequirementsFor(op))}, true);
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.toLowerCase().includes("text/event-stream")) {
-      await response.body?.cancel().catch(() => {});
-      throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, Object.fromEntries(response.headers.entries()), response.headers.get("x-request-id") ?? undefined);
-    }
-    return new SSEStream(response, (id) => { this.lastEventId = id; }, opts?.signal, opts?.timeout ?? this.options.timeout ?? 80_000);
-  }
-
-  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
-    const stream = await this.${streamManagerIds.get(op)!}(${contract.names.join(", ")});
-    try { yield* stream; } finally { await stream.close(); }
-  }`;
-    }),
-  );
-
+  const coreName = takeTypeName(reg, `${className.replace(/Client$/, "") || className}Core`);
+  const operationsName = takeTypeName(reg, `${className}Operations`);
+  const helpersName = takeTypeName(reg, `${className}Helpers`);
+  const memberAccess = (name: string): string => /^[A-Za-z_$][\w$]*$/.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`;
+  const escapeRe = (raw: string): string => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const defaultAuthJson = JSON.stringify(api.authRequirements ?? (Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []));
+  const requestCall = (op: Operation, contract: ReturnType<typeof tsOpContract>, generic: string, owned: boolean): string => {
+    // Each value fills one segment: the tag encodes it, so "x/../other" cannot leave the segment.
+    const pathExpr = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `\${${contract.pathNameMap.get(name) ?? (sanitize ? jsIdent(name) : name)}}`);
+    const wire = tsWireArgs(op);
+    const auth = JSON.stringify(authRequirementsFor(op));
+    const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
+    const accept = op.stream ? (owned ? op.successMediaType ?? "text/event-stream" : "text/event-stream") : op.successMediaType;
+    // Only what differs from the default is written, so a resource file reads as the request it sends.
+    const fields = [
+      `method: ${JSON.stringify(op.method.toUpperCase())}`,
+      contract.pathNames.length ? `path: urlPath\`${pathExpr}\`` : `path: ${JSON.stringify(op.path)}`,
+      ...(op.body ? ["body"] : []),
+      ...(wire.query === "undefined" ? [] : [wire.query === "query" ? "query" : `query: ${wire.query}`]),
+      ...(wire.headers === "undefined" ? [] : [wire.headers === "headers" ? "headers" : `headers: ${wire.headers}`]),
+      ...(op.cookieParams.length ? ["cookies"] : []),
+      ...(op.idempotent ? ["idempotent: true"] : []),
+      ...(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? [`bodyEncoding: ${JSON.stringify(op.bodyEncoding)}`] : []),
+      ...(accept ? [`accept: ${JSON.stringify(accept)}`] : []),
+      ...(disc && !owned ? [`logicalError: ${JSON.stringify(disc)}`] : []),
+      ...(op.graphql ? [`graphql: { query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }`] : []),
+      // Written only when the operation departs from the API's default requirement.
+      ...(auth === defaultAuthJson ? [] : [`auth: ${auth}`]),
+      ...(owned ? ["raw: true"] : []),
+      ...(!owned && tsResponseKind(op) === "json" && qualifiesForValidation(op) ? [`check: ${JSON.stringify(op.id)}`] : []),
+      "opts",
+    ];
+    return `this._client.execute<${generic}>({ ${fields.join(", ")} })`;
+  };
+  /** The flat operation-id names the client keeps for the CLI, the MCP module and older callers. */
+  const compat: Array<{ name: string; type: string; bind: string }> = [];
+  /** Pagers and stream helpers under their flat names. On the client only, never under raw. */
+  const helpers: Array<{ name: string; type: string; bind: string }> = [];
   const surfaceGroups = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder);
-  const resourceFields = surfaceGroups.map(([ns, rows]) => {
-    const memberGap = resolved.blankLineRhythm ? "\n\n" : "\n";
-    const fields = rows.map(({ resource, op }) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
-    });
+  // The pager members each namespace exposes, named exactly as the resource modules
+  // below name them, so a pager's TSDoc example calls a member that exists (#95).
+  const pagerMembers = new Map<Operation, { primary: string; deprecated: string }>();
+  for (const [ns, rows] of surfaceGroups) {
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
-    const usedPagers = new Set<string>();
+    const used = new Set<string>();
     for (const list of lists) {
-      const alias = aliasName(aliasesMap, list.resource, list.op);
-      const queryType = namedQuery(list.resource, list.op, alias);
-      const bodyType = namedBody(list.resource, list.op, alias);
-      const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
-      const bodyQueryRequired = list.op.queryParams.some((param) => param.required);
-      const optional = list.op.pagination?.location === "body"
-        ? (bodyObject?.required.length || bodyQueryRequired ? "" : "?")
-        : (list.op.queryParams.some((param) => param.required) ? "" : "?");
-      const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, alias, "Response"));
-      const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagers);
-      const pagerArgs = list.op.pagination?.location === "body"
-        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${bodyQueryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
-        : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions";
-      fields.push(`    ${primary}: (${pagerArgs}) => AsyncGenerator<${item}>;`);
-      if (single) fields.push(`    ${PAGER_DEPRECATED.js}: (${pagerArgs}) => Promise<Array<${item}>>;`);
+      const primary = uniqueIdent(nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), single), used);
+      pagerMembers.set(list.op, {
+        primary: `${jsIdent(ns)}.${primary}`,
+        // Only a namespace with one list keeps the buffered form; otherwise it is the client method.
+        deprecated: single ? `${jsIdent(ns)}.${PAGER_DEPRECATED.js}` : pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated"),
+      });
     }
-    const streams = rows.filter(({ op }) => op.stream);
-    for (const streamRow of streams) {
-      const alias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
-      const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
-      const streamName = streams.length === 1 ? "stream" : `${alias}Stream`;
-      const iterateName = streams.length === 1 ? "iterate" : `${alias}Iterate`;
-      fields.push(`    ${tsProp(streamName)}: (${contract.params}) => Promise<SSEStream<unknown>>;`);
-      fields.push(`    ${tsProp(iterateName)}: (${contract.params}) => AsyncIterable<unknown>;`);
-    }
-    return `  ${jsIdent(ns)}: {\n${fields.join(memberGap)}\n  };`;
-  }).join("\n");
-  const rawFields = api.resources.flatMap((resource) => resource.operations.map((op) => {
-    const alias = aliasName(aliasesMap, resource, op);
-    const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-    return `    ${tsProp(planFor(resource, op).raw.ts)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
-  }));
-  const rawBindings = api.resources.flatMap((resource) => resource.operations.map((op) => {
-    const raw = planFor(resource, op).raw.ts;
-    return `      ${tsProp(raw)}: ${className}.prototype.${raw}.bind(this),`;
-  }));
-  const resourceClassDefs = surfaceGroups.map(([_ns, rows]) => {
+  }
+  const exampleContext: Omit<TsExampleContext, "resource"> = {
+    api,
+    ...(hints ? { hints } : {}),
+    names: (resource, op) => planFor(resource, op).semantic.ts,
+    pager: (op) => pagerMembers.get(op),
+  };
+  const docsFor = (resource: Resource): TsExampleContext => ({ ...exampleContext, resource });
+  const namespacePlans = surfacePlan.namespaces ?? [];
+  const namespaceByResource = new Map(namespacePlans.map((row) => [row.ts.resource, row]));
+  const childNamespaces = (ns: string): SurfaceNamespacePlan[] =>
+    (namespaceByResource.get(jsIdent(ns))?.children ?? []).flatMap((child) => namespaceByResource.get(child) ?? []);
+  // Namespaces that hold children and no operation of their own.
+  const holderNamespaces = namespacePlans.filter((row) => !row.hasOperations);
+  // A child namespace is its own resource module. The parent holds an instance over the
+  // same core, set in the constructor: a prototype getter would run under bindMethods, and
+  // a resource module that imported the client class would pull every resource into a bundle.
+  const tsChildFields = (ns: string): string[] =>
+    childNamespaces(ns).map((child) => `  /** \`${child.path.join(".")}\` operations. */\n  readonly ${tsProp(child.ts.accessor)}: ${child.ts.resourceClass};`);
+  const tsChildInits = (ns: string): string =>
+    childNamespaces(ns).map((child) => `this${memberAccess(child.ts.accessor)} = new ${child.ts.resourceClass}(client); `).join("");
+  const resourceFiles = new Set<string>();
+  const moduleFile = (nsId: string): string => {
+    let file = nsId.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "resource";
+    for (let n = 2; resourceFiles.has(file); n += 1) file = `${file.replace(/-\d+$/, "")}-${n}`;
+    resourceFiles.add(file);
+    return file;
+  };
+  const resourceModules: Array<{ ns: string; classId: string; file: string; source: string }> = surfaceGroups.map(([ns, rows]) => {
     const classId = planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass;
-    const members = rows.map(({ resource, op }) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      const raw = planFor(resource, op).raw.ts;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  readonly ${tsProp(alias)} = (${contract.params}): APIPromise<${contract.ret}> => {
-    return this.client.raw.${raw}(${contract.names.join(", ")});
-  };`;
-    });
+    const nsId = jsIdent(ns);
+    const handle = `this.${nsId}`;
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
     const usedPagerNames = new Set<string>();
+    const pagers = new Map<Operation, { primary: string; all: string; pages: string; args: string; names: string; item: string }>();
+    // The page walker is a new member, so it may not take a name an operation already has.
+    const memberNames = new Set(rows.map((row) => aliasName(aliasesMap, row.resource, row.op)));
     for (const list of lists) {
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const queryType = namedQuery(list.resource, list.op, alias);
       const bodyType = namedBody(list.resource, list.op, alias);
-      const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
-      const bodyQueryRequired = list.op.queryParams.some((param) => param.required);
-      const optional = list.op.pagination?.location === "body"
-        ? (bodyObject?.required.length || bodyQueryRequired ? "" : "?")
-        : (list.op.queryParams.some((param) => param.required) ? "" : "?");
+      const inBody = list.op.pagination?.location === "body";
+      const bodyObject = inBody ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
+      const queryRequired = list.op.queryParams.some((param) => param.required);
+      const optional = inBody ? (bodyObject?.required.length || queryRequired ? "" : "?") : (queryRequired ? "" : "?");
       const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagerNames);
-      const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
-      const pagerArgs = list.op.pagination?.location === "body"
-        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${bodyQueryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
-        : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions";
-      const pagerNames = list.op.pagination?.location === "body"
-        ? `body${queryType ? ", query" : ""}, opts`
-        : queryType ? "query, opts" : "opts";
-      members.push(`  readonly ${primary} = (${pagerArgs}) => this.client.${rawPrimary}(${pagerNames});`);
-      if (single) {
-        const rawDeprecated = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
-        members.push(`  readonly ${PAGER_DEPRECATED.js} = (${pagerArgs}) => this.client.${rawDeprecated}(${pagerNames});`);
-      }
+      const all = single ? PAGER_DEPRECATED.js : uniqueIdent(`${primary}All`, usedPagerNames);
+      let pagesName = single ? "pages" : `${primary}Pages`;
+      while (memberNames.has(pagesName) || usedPagerNames.has(pagesName)) pagesName = `${pagesName}_`;
+      usedPagerNames.add(pagesName);
+      pagers.set(list.op, {
+        primary,
+        all,
+        pages: pagesName,
+        args: inBody
+          ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${queryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
+          : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions",
+        names: inBody ? `body${queryType ? ", query" : ""}, opts` : queryType ? "query, opts" : "opts",
+        item: tsListItemType(list.op, api, typeAliases, hoistFor(list.op, alias, "Response")),
+      });
     }
     const streams = rows.filter(({ op }) => op.stream);
+    const members: string[] = [];
+    for (const { resource, op } of rows) {
+      const id = methodId(op, "js", sanitize, ids, resource.name);
+      const alias = aliasName(aliasesMap, resource, op);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+      const kind = tsResponseKind(op);
+      const pager = pagers.get(op);
+      // A list call that takes headers or cookies cannot be replayed by the pager, which
+      // carries query and body only, so it stays a plain promise.
+      const iterable = pager !== undefined && contract.names.join(", ") === pager.names;
+      const ret = iterable ? `PagePromise<${contract.ret}, ${pager.item}>` : `APIPromise<${contract.ret}>`;
+      const call = requestCall(op, contract, kind === "sse" || kind === "binary" ? "Response" : contract.ret, kind === "binary");
+      const expr = kind === "sse"
+        ? `${call}.map(async (response) => {
+      const events: ${contract.ret} = [];
+      for await (const event of readSseStream(response, (id) => { this._client.lastEventId = id; })) events.push(event as ${tsSseItemType(op, typeAliases)});
+      return events;
+    })`
+        : call;
+      const body = iterable
+        ? `    return pagedPromise(
+      () => ${expr},
+      () => this${memberAccess(pager.primary)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}),
+      () => this${memberAccess(pager.pages)}(${pager.names.replace(/\b(body|query)\b/g, "$1!")}),
+    );`
+        : `    return ${expr};`;
+      members.push(`${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api.schemas, docsFor(resource))}  ${tsProp(alias)}(${contract.params}): ${ret} {
+${body}
+  }`);
+      compat.push({ name: id, type: `${classId}[${JSON.stringify(alias)}]`, bind: `${handle}${memberAccess(alias)}.bind(${handle})` });
+    }
+    for (const list of lists) {
+      const pager = pagers.get(list.op)!;
+      const alias = aliasName(aliasesMap, list.resource, list.op);
+      const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
+      const rawAll = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
+      const listId = methodId(list.op, "js", sanitize, ids, list.resource.name);
+      let text = tsListAll(list.op, api, sanitize, typeAliases, ids, list.resource.name, namedQuery(list.resource, list.op, alias), namedBody(list.resource, list.op, alias), resolved, lock, hoistFor(list.op, alias, "Response"), exampleContext)
+        .replace(new RegExp(`\\b${escapeRe(rawAll)}\\(`, "g"), `${pager.all}(`)
+        .replace(new RegExp(`\\b${escapeRe(rawPrimary)}\\(`, "g"), `${pager.primary}(`)
+        .replace(new RegExp(`this\\.${escapeRe(listId)}\\(`, "g"), `this${memberAccess(alias)}(`)
+        .replaceAll("this.options.", "this._client.options.")
+        // The examples must name the namespace and the helper this class really carries.
+        .replace(/client\.[A-Za-z_$][\w$]*\.paginate\(/g, `client.${nsId}${memberAccess(pager.primary)}(`)
+        .replace(/client\.[A-Za-z_$][\w$]*\.listAll\(/g, `client.${nsId}${memberAccess(pager.all)}(`);
+      // The collect-all helper is emitted last. A namespace with several lists exposes
+      // only the iterators, as before, so the collector is cut rather than renamed.
+      const collector = single ? -1 : text.lastIndexOf("  /**", text.indexOf(`  async ${pager.all}(`));
+      if (collector >= 0) text = text.slice(0, collector);
+      members.push(tsPagesWalker(text, pager.primary, pager.pages, tsContractReturn(list.op, typeAliases, namedResponse(list.op, alias)), pager.item).replace(/\s+$/, ""));
+      helpers.push({ name: rawPrimary, type: `${classId}[${JSON.stringify(pager.primary)}]`, bind: `${handle}${memberAccess(pager.primary)}.bind(${handle})` });
+      if (single) helpers.push({ name: rawAll, type: `${classId}[${JSON.stringify(pager.all)}]`, bind: `${handle}${memberAccess(pager.all)}.bind(${handle})` });
+    }
     for (const streamRow of streams) {
-      const alias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
-      const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
+      const op = streamRow.op;
+      const alias = aliasName(aliasesMap, streamRow.resource, op);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(streamRow.resource, op, alias));
       const streamName = streams.length === 1 ? "stream" : `${alias}Stream`;
       const iterateName = streams.length === 1 ? "iterate" : `${alias}Iterate`;
-      members.push(`  readonly ${tsProp(streamName)} = (${contract.params}): Promise<SSEStream<unknown>> => this.client.${streamManagerIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
-      members.push(`  readonly ${tsProp(iterateName)} = (${contract.params}): AsyncIterable<unknown> => this.client.${streamIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
+      const item = tsSseItemType(op, typeAliases);
+      members.push(`  /** Open the event stream. The caller owns it: iterate it, then close() or break. */
+  async ${tsProp(streamName)}(${contract.params}): Promise<SSEStream<${item}>> {
+    const response = await ${requestCall(op, contract, "Response", true)};
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("text/event-stream")) {
+      void response.body?.cancel().catch(() => {});
+      throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, Object.fromEntries(response.headers.entries()), requestIdFrom(response.headers));
     }
-    return `export class ${classId} {
-  private readonly client: ${className};
-  constructor(client: ${className}) { this.client = client; }
+    return new SSEStream<${item}>(response, (id) => { this._client.lastEventId = id; }, opts?.signal, opts?.timeout ?? this._client.options.timeout ?? 80_000);
+  }
+
+  /** Iterate the events of one call. The stream closes when the loop ends or breaks. */
+  async *${tsProp(iterateName)}(${contract.params}): AsyncIterable<${item}> {
+    const stream = await this${memberAccess(streamName)}(${contract.names.join(", ")});
+    try { yield* stream; } finally { await stream.close(); }
+  }`);
+      helpers.push({ name: streamManagerIds.get(op)!, type: `${classId}[${JSON.stringify(streamName)}]`, bind: `${handle}${memberAccess(streamName)}.bind(${handle})` });
+      helpers.push({ name: streamIds.get(op)!, type: `${classId}[${JSON.stringify(iterateName)}]`, bind: `${handle}${memberAccess(iterateName)}.bind(${handle})` });
+    }
+    const childFields = tsChildFields(ns);
+    return {
+      ns: nsId,
+      classId,
+      file: moduleFile(nsId),
+      source: `/** \`client.${nsId}\`: ${rows.length} operation${rows.length === 1 ? "" : "s"}. */
+export class ${classId} {
+  private readonly _client: ${coreName};
+${childFields.length ? `${childFields.join("\n")}\n` : ""}  constructor(client: ${coreName}) { this._client = client; ${tsChildInits(ns)}bindMethods(this); }
 
 ${members.join("\n\n")}
-}`;
-  }).join("\n\n");
-  const aliases = surfaceGroups.map(([ns, rows]) =>
-    `    this.${jsIdent(ns)} = new ${planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass}(this);`,
-  );
+}
+
+`,
+    };
+  }).concat(holderNamespaces.map((holder) => ({
+    ns: holder.ts.resource,
+    classId: holder.ts.resourceClass,
+    file: moduleFile(holder.ts.resource),
+    // Holds child namespaces and no operation of its own, so it keeps no core either.
+    source: `/** \`client.${holder.ts.resource}\`: groups ${childNamespaces(holder.ts.resource).map((child) => child.path.join(".")).join(", ")}. */
+export class ${holder.ts.resourceClass} {
+${tsChildFields(holder.ts.resource).join("\n")}
+  constructor(client: ${coreName}) { ${tsChildInits(holder.ts.resource)}}
+}
+
+`,
+  })));
+  const resourceClassDefs = resourceModules.map((row) => `${TS_MODULE_MARK}resources/${row.file}.ts\n${row.source}`).join("");
+  const validationTables = kitValidationTables(api);
+  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
+  const clientClassDef = `/** Every operation under its operation id. \`client.raw\` and the client itself both carry these. */
+export interface ${operationsName} {
+${compat.map((row) => `  ${tsProp(row.name)}: ${row.type};`).join("\n")}
+}
+
+${helpers.length ? `/** Pagers and stream helpers under their operation-id names. */
+export interface ${helpersName} {
+${helpers.map((row) => `  ${tsProp(row.name)}: ${row.type};`).join("\n")}
+}
+
+` : ""}export interface ${className} extends ${operationsName}${helpers.length ? `, ${helpersName}` : ""} {}
+
+/** The ${api.name} client: one field per resource, over ${coreName}. */
+export class ${className} extends ${coreName} {
+${resourceModules.map((row) => `  readonly ${row.ns}: ${row.classId};`).join("\n")}
+  /** Operations by their exact operation id, for wire-level integrations. */
+  readonly raw: ${operationsName};
+  constructor(options: ClientOptions = {}) {
+    super(options);
+${validationHelper ? "    this.responseValidator = validateOperationResponse;\n" : ""}${resourceModules.map((row) => `    this.${row.ns} = new ${row.classId}(this);`).join("\n")}
+    this.raw = {
+${compat.map((row) => `      ${tsProp(row.name)}: ${row.bind},`).join("\n")}
+    };
+    Object.assign(this, this.raw${helpers.length ? `, {
+${helpers.map((row) => `      ${tsProp(row.name)}: ${row.bind},`).join("\n")}
+    }` : ""});
+  }
+}
+`;
 
   const sseHelper = stream
     ? `async function* readSseStream(response: Response, onId: (id: string) => void, onReader?: (reader: ReadableStreamDefaultReader<Uint8Array>) => void): AsyncGenerator<unknown> {
@@ -2805,8 +3231,10 @@ ${members.join("\n\n")}
   }
 }
 
+export interface SSEStream<T = unknown> extends AsyncIterable<T> {}
+
 /** A live SSE response owned by one call. Breaks and aborts close the body. */
-export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
+export class SSEStream<T = unknown> {
   readonly response: Response;
   lastEventId?: string;
   private reader?: ReadableStreamDefaultReader<Uint8Array>;
@@ -2826,8 +3254,9 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
     };
     if (signal?.aborted) this.onAbort();
     else signal?.addEventListener("abort", this.onAbort, { once: true });
+    // Defined here, and typed by the interface above, so the emitted declaration names the iterator once.
+    Object.defineProperty(this, Symbol.asyncIterator, { value: () => this });
   }
-  [Symbol.asyncIterator](): AsyncIterableIterator<T> { return this; }
   async next(): Promise<IteratorResult<T>> {
     if (this.signal?.aborted) throw new RequestAbortedError(this.signal.reason);
     if (this.closed) return { done: true, value: undefined as T };
@@ -2849,7 +3278,7 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
       if (cause instanceof ApiError) throw cause;
       if (this.signal?.aborted) throw new RequestAbortedError(this.signal.reason ?? cause);
       if (cause instanceof SyntaxError) {
-        throw new ResponseDecodeError(this.response.status, { error: "invalid SSE event data" }, Object.fromEntries(this.response.headers.entries()), this.response.headers.get("x-request-id") ?? undefined, cause);
+        throw new ResponseDecodeError(this.response.status, { error: "invalid SSE event data" }, Object.fromEntries(this.response.headers.entries()), requestIdFrom(this.response.headers), cause);
       }
       throw new ApiConnectionError(cause);
     } finally {
@@ -2876,7 +3305,11 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
   // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
   // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
   // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
-  const logicalReturn = `        const okData = await response.json();
+  // The body is read as text first. An empty 2xx body is no body: it resolves to
+  // undefined, never to a decode error raised after the server has done the work.
+  const logicalReturn = `        const okText = await response.text();
+        if (!graphql && okText.trim() === "") return finish(undefined as T);
+        const okData = JSON.parse(okText) as unknown;
         if (graphql) {
           const envelope = okData && typeof okData === "object" && !Array.isArray(okData)
             ? okData as { data?: Record<string, unknown> | null; errors?: unknown[] }
@@ -2905,20 +3338,20 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
           throw new LogicalError(response.status, okData, Object.fromEntries(response.headers.entries()), requestId);
         }
         return finish(okData as T);`;
-  const okBody = stream
+  const okBody = stream || operationsOf(api).some((op) => tsResponseKind(op) === "binary")
     ? `        const ctype = response.headers.get("content-type") ?? "";
         if (ownedStream) return finish(response as T);
         if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204 || response.status === 205) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish(undefined as T);
         if (ctype.includes("text/event-stream")) return finish(response as T);
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`
     : `        if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204 || response.status === 205) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish(undefined as T);
         const ctype = response.headers.get("content-type") ?? "";
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
@@ -2988,6 +3421,30 @@ function paginationPageKey(value: unknown): string {
   return JSON.stringify(value) ?? "undefined";
 }
 
+/**
+ * The continuation of a page that says \`has_more: true\` and carries no cursor field
+ * (Resend, Stripe, OpenAI lists): the last row's id, or a \`last_id\` beside the rows.
+ * Only an after-style parameter takes an id, which the generator decides. Ending the
+ * walk here would drop every remaining row without a word, so this throws instead.
+ */
+function hasMoreNext(page: unknown, rows: readonly unknown[], byLastId: boolean): string | number | undefined {
+  if (!page || typeof page !== "object" || Array.isArray(page)) return undefined;
+  const rec = page as Record<string, unknown>;
+  if (rec.has_more !== true && rec.hasMore !== true) return undefined;
+  if (byLastId) {
+    const last = rows[rows.length - 1];
+    const id = last && typeof last === "object" && !Array.isArray(last) ? (last as Record<string, unknown>).id : undefined;
+    if ((typeof id === "string" && id) || (typeof id === "number" && Number.isFinite(id))) return id;
+    for (const key of ["last_id", "lastId"]) {
+      const value = rec[key];
+      if (typeof value === "string" && value) return value;
+    }
+  }
+  throw new Error(byLastId
+    ? "pagination: the page says has_more but carries no cursor and its last row has no id to continue after"
+    : "pagination: the page says has_more but carries no cursor to continue with");
+}
+
 `
     : "";
 
@@ -3026,9 +3483,14 @@ function paginationPageKey(value: unknown): string {
     ? `const GRAPHQL_DOCUMENTS: Record<string, string> = ${JSON.stringify(Object.fromEntries(gqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)};\n\n`
     : "";
 
-  const validationTables = kitValidationTables(api);
-  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${rowsHelper}${validationHelper}export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  const mark = (module: string, source: string): string => source ? `${TS_MODULE_MARK}${module}\n${source}` : "";
+  return `${mark("types.ts", `${schemaTypes}${emitParamTypes(paramTypes)}`)}${mark("core/sse.ts", sseHelper)}${mark("core/form.ts", formHelper)}${mark("core/graphql.ts", gqlDocs)}${mark("core/pagination.ts", `${cursorHelper}${rowsHelper}`)}${mark("core/validation.ts", validationHelper ? `${validationHelper}/** Check one operation's decoded response against its schema. The full client installs this. */
+function validateOperationResponse(operationId: string, value: unknown): void {
+  validateResponse(RESPONSE_SCHEMAS[operationId] ?? { kind: "any" }, value);
+}
+
+` : "")}${TS_MODULE_MARK}core/options.ts
+export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 export interface TransportContext {
   /** Zero-based attempt number. A transport may use this for tracing, never for replay policy. */
@@ -3050,14 +3512,25 @@ export type AuthRequirementSpec = { schemes: Array<{ name: string; scopes: strin
 
 const AUTH_SCHEMES: Record<string, AuthSchemeSpec> = ${JSON.stringify(compiledAuthSchemes)};
 const LEGACY_AUTH_SCHEME = ${JSON.stringify(api.authRequirements?.[0]?.schemes[0]?.name ?? Object.keys(compiledAuthSchemes).sort()[0] ?? "")};
-const AUTH_QUERY_NAMES = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
+const AUTH_QUERY_NAMES: Set<string> = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
     .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
     .map((scheme) => scheme.name as string))});
 const DEFAULT_BASE_URL = ${JSON.stringify(api.baseUrl)};
+const DEFAULT_AUTH_REQUIREMENTS: AuthRequirementSpec[] = ${JSON.stringify(api.authRequirements ?? (Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []))};
+
+/** The version of this package. */
+export const VERSION = ${JSON.stringify(brand.version)};
+const USER_AGENT = ${JSON.stringify(`${brand.packageName}/${brand.version}`)};
+const API_KEY_ENV = ${JSON.stringify(`${brand.envPrefix}_API_KEY`)};
+const BASE_URL_ENV = ${JSON.stringify(`${brand.envPrefix}_BASE_URL`)};
+
+function envValue(name: string): string | undefined {
+  const runtime = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  return runtime?.env?.[name] || undefined;
+}
 
 function defaultBaseUrl(): string {
-  const runtime = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
-  return runtime?.env?.LOCKSTEP_BASE_URL ?? DEFAULT_BASE_URL;
+  return envValue(BASE_URL_ENV) ?? DEFAULT_BASE_URL;
 }
 
 export interface RetryContext {
@@ -3077,21 +3550,27 @@ export interface RetryPolicy {
 }
 
 export interface ClientOptions {
-  /** Explicit override. Defaults to LOCKSTEP_BASE_URL, then the first OpenAPI server URL. */
+  /** Explicit override. Defaults to ${brand.envPrefix}_BASE_URL, then the first server URL the API declares. */
   baseUrl?: string;
-  /** Compatibility credential mapped to the operation's compiled default auth scheme. */
+  /** The API credential. Defaults to ${brand.envPrefix}_API_KEY. Sent the way the API's default auth scheme asks. */
+  apiKey?: string;
+  /** Same credential as apiKey, kept for callers that already pass token. */
   token?: string;
   /** One provider for a single-scheme API, or providers keyed by OpenAPI security scheme name. */
   auth?: AuthProvider | Record<string, AuthProvider>;
   maxRetries?: number;
   timeout?: number;
   validate?: boolean;
+  /** Headers sent on every request. A per-request header of the same name wins. */
   headers?: Record<string, string>;
+  /** Query parameters sent on every request. A per-request value of the same name wins. */
+  defaultQuery?: Record<string, string | number | boolean | undefined>;
   fetch?: Fetch;
   transport?: Transport;
   retryPolicy?: RetryPolicy;
 }
 
+${TS_MODULE_MARK}core/api-promise.ts
 export interface APIResponse<T> {
   readonly data: T;
   /** Untouched clone of the final response. */
@@ -3141,6 +3620,10 @@ export class APIPromise<T> extends Promise<T> {
   finally(onfinally?: (() => void) | null): Promise<T> {
     return this.then((value) => value).finally(onfinally ?? undefined);
   }
+  /** The pending transport result. Used by list calls to defer the first request. */
+  _handle(): Promise<APIResponseHandle<T>> {
+    return this.handlePromise;
+  }
   withResponse(): Promise<APIResponse<T>> {
     const result = this.result().then((value) => Object.freeze({ ...value, response: value.response.clone() }));
     // withResponse() is the observed branch. Mark the Promise subclass branch as
@@ -3167,7 +3650,123 @@ export class APIPromise<T> extends Promise<T> {
 
 Object.defineProperty(APIPromise, Symbol.species, { configurable: true, value: Promise });
 
-export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string; maxElapsedTime?: number };
+/** One page of a list call: the response body as the API sent it, and the rows read from it. */
+export interface ListPage<T, Item> {
+  /** The whole response body, so a cursor or a total the API sends is still in reach. */
+  readonly data: T;
+  /** The rows of this page. */
+  readonly items: Item[];
+}
+
+/**
+ * A list call. Await it for the first page, iterate it with for await for every row
+ * across pages, or walk it one page at a time with pages(). Nothing is sent until one of
+ * those happens, and iterating never fetches a page twice.
+ */
+export class PagePromise<T, Item> extends APIPromise<T> {
+  private readonly iteratePages: () => AsyncIterable<ListPage<T, Item>>;
+  constructor(handlePromise: Promise<APIResponseHandle<T>>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>) {
+    super(handlePromise);
+    this.iteratePages = pages;
+    // Defined here, and typed by the interface below, so the emitted declaration names the iterator once.
+    Object.defineProperty(this, Symbol.asyncIterator, { value: () => iterate()[Symbol.asyncIterator]() });
+  }
+
+  /** Every page, one request each, fetched as the loop asks for it. Break to stop paying for pages. */
+  pages(): AsyncIterable<ListPage<T, Item>> {
+    return this.iteratePages();
+  }
+}
+
+export interface PagePromise<T, Item> extends AsyncIterable<Item> {}
+
+function pagedPromise<T, Item>(start: () => APIPromise<T>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>): PagePromise<T, Item> {
+  let started: Promise<APIResponseHandle<T>> | undefined;
+  const run = (): Promise<APIResponseHandle<T>> => (started ??= start()._handle());
+  const lazy = {
+    then: (ok?: ((value: APIResponseHandle<T>) => unknown) | null, fail?: ((reason: unknown) => unknown) | null) => run().then(ok, fail),
+    catch: (fail?: ((reason: unknown) => unknown) | null) => run().catch(fail),
+    finally: (done?: (() => void) | null) => run().finally(done),
+    [Symbol.toStringTag]: "Promise",
+  };
+  return new PagePromise<T, Item>(lazy as unknown as Promise<APIResponseHandle<T>>, iterate, pages);
+}
+
+${TS_MODULE_MARK}core/options.ts
+export interface RequestOptions {
+  maxRetries?: number;
+  /** Milliseconds for one attempt, body read included. */
+  timeout?: number;
+  signal?: AbortSignal;
+  /** Sent as the idempotency key on an unsafe call, and reused on every retry of it. */
+  idempotencyKey?: string;
+  lastEventId?: string;
+  maxElapsedTime?: number;
+  /** Extra headers for this request. undefined removes a default header. */
+  headers?: Record<string, string | undefined>;
+  /** Extra query parameters for this request. */
+  query?: Record<string, string | number | boolean | undefined>;
+}
+
+/** One request, as a generated resource method describes it. */
+export interface RequestSpec {
+  method: string;
+  path: string;
+  body?: unknown;
+  query?: object;
+  headers?: Record<string, string | number | boolean | undefined>;
+  cookies?: Record<string, string | number | boolean | undefined>;
+  /** The API says a repeat is safe, so a failure may be retried without an idempotency key. */
+  idempotent?: boolean;
+  bodyEncoding?: "form" | "multipart";
+  accept?: string;
+  /** Field of a 200 envelope that reports failure when false. */
+  logicalError?: string;
+  graphql?: { query: string; field: string };
+  /** Security alternatives the operation accepts. Absent means the API's default; empty means no credential is needed. */
+  auth?: AuthRequirementSpec[];
+  /** Operation id whose response schema the decoded value is checked against when validate is on. */
+  check?: string;
+  /** Hand the Response to the caller untouched: binary bodies and event streams. */
+  raw?: boolean;
+  opts?: RequestOptions;
+}
+
+/** Build a request path. Each value fills exactly one segment: its slashes are encoded, so it cannot address another endpoint. */
+function urlPath(parts: TemplateStringsArray, ...values: Array<string | number | boolean>): string {
+  // An empty segment changes the route: get("") would read the collection, delete_("")
+  // would delete it. Refused before anything is sent, like a dot segment.
+  for (const value of values as unknown[]) {
+    if (value === undefined || value === null || value === "") throw new TypeError("path parameter cannot be empty, null or undefined");
+  }
+  return parts.reduce((out, part, index) => out + part + (index < values.length ? encodeURIComponent(String(values[index])) : ""), "");
+}
+
+/** Methods keep working when pulled off the resource, as in const { list } = client.items. */
+function bindMethods(target: object): void {
+  const proto = Object.getPrototypeOf(target) as Record<string, unknown>;
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    const member = proto[name];
+    if (name !== "constructor" && typeof member === "function") {
+      Object.defineProperty(target, name, { value: (member as (...args: unknown[]) => unknown).bind(target), writable: true, configurable: true });
+    }
+  }
+}
+
+${TS_MODULE_MARK}core/errors.ts
+/** Response headers that carry a request id, in the order they are tried. */
+const REQUEST_ID_HEADERS = ["x-request-id", "request-id", "x-amzn-requestid", "x-amz-request-id", "x-correlation-id", "cf-ray"];
+
+function requestIdFrom(headers: Headers): string | undefined {
+  for (const name of REQUEST_ID_HEADERS) {
+    const value = headers.get(name);
+    if (value) return value;
+  }
+  return undefined;
+}
+
+/** Shared by every copy of this package, so an error from the CJS build is still recognised by the ESM one. */
+const ERROR_BRAND = Symbol.for(${JSON.stringify(`${brand.packageName}.error`)});
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -3185,9 +3784,9 @@ function errorParam(body: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-const SENSITIVE_HEADER_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
-const SENSITIVE_QUERY_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).query)});
-const ALWAYS_SENSITIVE_HEADER_NAMES = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
+const SENSITIVE_HEADER_NAMES: Set<string> = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
+const SENSITIVE_QUERY_NAMES: Set<string> = new Set<string>(${JSON.stringify(credentialNames(api).query)});
+const ALWAYS_SENSITIVE_HEADER_NAMES: Set<string> = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
 
 function credentialLike(name: string): boolean {
   const compact = name.toLowerCase().replace(/[-_]/g, "");
@@ -3226,7 +3825,7 @@ function redactUrl(url: URL, pathTemplate?: string): string {
   return copy.toString();
 }
 
-function redactBody(value: unknown, seen = new WeakSet<object>()): unknown {
+function redactBody(value: unknown, seen: WeakSet<object> = new WeakSet<object>()): unknown {
   if (value === null || typeof value !== "object") return value;
   if (value instanceof Blob || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return "[BINARY]";
   if (seen.has(value)) return "[CIRCULAR]";
@@ -3272,6 +3871,32 @@ export class ApiError extends Error {
     super(apiErrorMessage(status, redactBody(body), requestId));
     Object.assign(this, { name: "ApiError", status, body: redactBody(body), headers: redactHeaders(headers), requestId, code: code ?? errorCode(body), type });
     if (cause !== undefined) (this as Error & { cause?: unknown }).cause = cause;
+    const lineage: string[] = [];
+    for (let proto = Object.getPrototypeOf(this) as { constructor: { name: string } } | null; proto && proto !== Error.prototype; proto = Object.getPrototypeOf(proto) as typeof proto) lineage.push(proto.constructor.name);
+    Object.defineProperty(this, ERROR_BRAND, { value: lineage });
+  }
+  /**
+   * True when sending the same call again could succeed: connection failure, timeout, 408,
+   * 409, 429 or 5xx. A server that answered \`x-should-retry\` decides, as it did for the retry.
+   */
+  get retryable(): boolean {
+    const advice = this.headers?.["x-should-retry"];
+    if (advice === "true") return true;
+    if (advice === "false") return false;
+    if (this.status === 0) return this.type === "timeout" || this.type === "connection_error";
+    return this.status === 408 || this.status === 409 || this.status === 429 || this.status >= 500;
+  }
+  /**
+   * Like instanceof, but also true for an error thrown by another copy of this package
+   * (the CJS build next to the ESM one, or two installed versions).
+   */
+  static isInstance<T>(this: { readonly prototype: T; readonly name: string }, value: unknown): value is T {
+    if (value instanceof (this as unknown as abstract new () => object)) return true;
+    const lineage = value && typeof value === "object" ? (value as Record<symbol, unknown>)[ERROR_BRAND] : undefined;
+    return Array.isArray(lineage) && lineage.includes(this.name);
+  }
+  toJSON(): { name: string; message: string; status: number; code?: string; type?: string; requestId?: string; retryable: boolean; body: unknown } {
+    return { name: this.name, message: this.message, status: this.status, code: this.code, type: this.type, requestId: this.requestId, retryable: this.retryable, body: this.body };
   }
 }
 
@@ -3422,31 +4047,87 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
   return new ApiError(status, body, headers, requestId);
 }
 
-${resourceClassDefs}
-
-export class ${className} {
+${TS_MODULE_MARK}core/client.ts
+/**
+ * The transport every resource sends through: auth, retries, timeouts and errors.
+ * It knows no operation, so a bundle that imports one resource carries only this and that resource.
+ */
+export class ${coreName} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string; graphqlErrors?: unknown[] };
-${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
-  raw: {
-${rawFields.join("\n")}
-  };
-  private options: ClientOptions & { baseUrl: string };
+  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */
+  lastEventId?: string;
+  readonly options: ClientOptions & { baseUrl: string };
+  /**
+   * Checks a decoded response against the API's schemas. The full client sets it. A core
+   * used on its own leaves it unset, so a bundle of one resource does not carry every schema.
+   */
+  responseValidator?: (operationId: string, value: unknown) => void;
   constructor(options: ClientOptions = {}) {
     if (options.maxRetries !== undefined && (!Number.isInteger(options.maxRetries) || options.maxRetries < 0)) throw new TypeError("maxRetries must be a non-negative integer");
     if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new TypeError("timeout must be a positive number");
     if (options.fetch && options.transport) throw new TypeError("provide fetch or transport, not both");
-    this.options = { ...options, baseUrl: options.baseUrl ?? defaultBaseUrl() };
-    this.raw = {
-${rawBindings.join("\n")}
-    };
-${aliases.join("\n")}
+    // An explicit credential always wins. The environment is read only when the caller passed none.
+    const token = options.token ?? options.apiKey ?? (options.auth === undefined ? envValue(API_KEY_ENV) : undefined);
+    this.options = { ...options, ...(token === undefined ? {} : { token }), baseUrl: options.baseUrl ?? defaultBaseUrl() };
   }
 
   /** Release client-owned resources. The fetch transport owns no persistent handle. */
   close(): void {}
 
-  private request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
+  /** Run response validation for one operation when the validate option is on. */
+  checkResponse(operationId: string, value: unknown): void {
+    if (!this.options.validate) return;
+    if (!this.responseValidator) throw new TypeError("validate is on but no response schemas are loaded: use the full client, or set responseValidator");
+    this.responseValidator(operationId, value);
+  }
+
+  /**
+   * A copy of this client with some options replaced. The original is not changed.
+   *
+   * @example
+   * const result = await client.withOptions({ timeout: 10_000 }).call("GET", "/");
+   */
+  withOptions(options: ClientOptions): this {
+    const Self = this.constructor as new (options: ClientOptions) => this;
+    const merged: ClientOptions = { ...this.options, ...options };
+    // The stored token is the resolved credential, so a new apiKey must replace it.
+    if (options.apiKey !== undefined && options.token === undefined) merged.token = options.apiKey;
+    // Headers add to the client's own; a header set to undefined is dropped.
+    if (options.headers) merged.headers = { ...this.options.headers, ...options.headers };
+    // fetch and transport are one choice: setting one replaces the other.
+    if (options.transport) delete merged.fetch;
+    if (options.fetch) delete merged.transport;
+    const next = new Self(merged);
+    next.responseValidator ??= this.responseValidator;
+    return next;
+  }
+
+  /**
+   * Call a path the SDK has no method for yet. Auth, retries, timeouts and typed errors all apply.
+   *
+   * @example
+   * const result = await client.call<{ id: string }>("POST", "/v1/new-thing", { body: { name: "a" } });
+   */
+  call<T = unknown>(method: string, path: string, params: RequestOptions & { body?: unknown } = {}): APIPromise<T> {
+    const { body, ...opts } = params;
+    const verb = method.toUpperCase();
+    return this.request<T>(verb, path, body, undefined, verb === "GET" || verb === "HEAD", undefined, undefined, opts, "", undefined, undefined, undefined, DEFAULT_AUTH_REQUIREMENTS);
+  }
+
+  /** Send one request described by name. The generated resources call this. */
+  execute<T>(spec: RequestSpec): APIPromise<T> {
+    const sent = this.request<T>(spec.method, spec.path, spec.body, spec.query, spec.idempotent ?? false, spec.headers, spec.cookies, spec.opts, spec.bodyEncoding ?? "", spec.accept, spec.logicalError, spec.graphql, spec.auth ?? DEFAULT_AUTH_REQUIREMENTS, spec.raw ?? false);
+    const operationId = spec.check;
+    if (operationId === undefined) return sent;
+    return sent.map((value) => {
+      this.checkResponse(operationId, value);
+      return value;
+    });
+  }
+
+  /** The positional request primitive under execute(). Prefer a resource method, or call() for an undeclared path. */
+  request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
     return new APIPromise(this.requestResult<T>(method, path, body, query, retry, extraHeaders, extraCookies, opts, bodyEncoding, accept, logicalError, graphql, authRequirements, ownedStream));
   }
 
@@ -3536,7 +4217,7 @@ ${aliases.join("\n")}
       return;
     }
     if (anonymousAllowed) return;
-    throw new AuthProviderError("authentication required; provide auth for one declared security alternative");
+    throw new AuthProviderError(\`authentication required; provide auth for one declared security alternative. Pass apiKey to the client or set \${API_KEY_ENV}.\`);
   }
 
   private async send(url: URL, init: RequestInit, attempt: number): Promise<Response> {
@@ -3544,9 +4225,9 @@ ${aliases.join("\n")}
     let currentInit = init;
     for (let redirects = 0; redirects <= 5; redirects += 1) {
       const request = new Request(current, { ...currentInit, redirect: "manual" });
-      const response = this.options.transport
-        ? await this.options.transport.send(request, { attempt })
-        : await (this.options.fetch ?? globalThis.fetch)(request);
+      const response = await this.settleOnAbort(this.options.transport
+        ? this.options.transport.send(request, { attempt })
+        : (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);
       if (![301, 302, 303, 307, 308].includes(response.status)) return response;
       const location = response.headers.get("location");
       if (!location) return response;
@@ -3569,6 +4250,31 @@ ${aliases.join("\n")}
     throw new ApiConnectionError(new Error("too many redirects"));
   }
 
+  /**
+   * Settles when the signal aborts, whatever the fetch or transport does. A Request follows
+   * the SDK's signal only through a weak reference, so after a garbage collection a custom
+   * fetch that waits on request.signal never hears the timeout, and a transport may ignore
+   * the signal outright. A response that arrives after the abort has its body cancelled.
+   */
+  private settleOnAbort(pending: Promise<Response>, signal: AbortSignal | null | undefined): Promise<Response> {
+    if (!signal) return pending;
+    return new Promise<Response>((resolve, reject) => {
+      const abort = () => {
+        reject(signal.reason ?? new Error("request aborted"));
+        void pending.then((late) => late.body?.cancel().catch(() => {}), () => {});
+      };
+      if (signal.aborted) {
+        abort();
+        return;
+      }
+      signal.addEventListener("abort", abort, { once: true });
+      pending.then(
+        (response) => { signal.removeEventListener("abort", abort); resolve(response); },
+        (error: unknown) => { signal.removeEventListener("abort", abort); reject(error); },
+      );
+    });
+  }
+
   private async sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
     if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new TypeError("retry delay must be a non-negative number");
     if (this.options.retryPolicy?.sleep) return this.options.retryPolicy.sleep(milliseconds, signal);
@@ -3582,10 +4288,16 @@ ${aliases.join("\n")}
   }
 
   private async requestResult<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): Promise<APIResponseHandle<T>> {
+    // A path parameter must never change the route: "." and ".." segments are refused before anything is sent.
+    for (const segment of path.split("?")[0]!.split("/")) {
+      const plain = segment.replace(/%2e/gi, ".");
+      if (plain === "." || plain === "..") throw new TypeError("path parameter cannot be a dot segment");
+    }
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const baseUrl = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
-    if (query) {
-      for (const [key, value] of Object.entries(query)) {
+    const mergedQuery = this.options.defaultQuery || opts?.query ? { ...this.options.defaultQuery, ...query, ...opts?.query } : query;
+    if (mergedQuery) {
+      for (const [key, value] of Object.entries(mergedQuery)) {
         // Omit undefined and null (never serialize the literal "null").
         if (value === undefined || value === null) continue;
         if (Array.isArray(value)) {
@@ -3598,7 +4310,7 @@ ${aliases.join("\n")}
         }
       }
     }
-    const baseHeaders: Record<string, string> = { accept: accept ?? "application/json", "user-agent": "lockstep-generated/0.1" };
+    const baseHeaders: Record<string, string> = { accept: accept ?? "application/json", "user-agent": USER_AGENT };
     const bodyValue = method === "GET" || method === "HEAD" ? undefined : body;
     // A GraphQL request is a document; the caller's body is the variables.
     const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
@@ -3620,6 +4332,16 @@ ${aliases.join("\n")}
     }
     if (opts?.lastEventId !== undefined && !Object.keys(baseHeaders).some((key) => key.toLowerCase() === "last-event-id")) {
       baseHeaders["Last-Event-ID"] = opts.lastEventId;
+    }
+    // A header the caller set to undefined is removed, including one auth would add.
+    const droppedHeaders = new Set<string>();
+    if (opts?.headers) {
+      for (const [key, value] of Object.entries(opts.headers)) {
+        if (value === undefined) {
+          delete baseHeaders[key.toLowerCase()];
+          droppedHeaders.add(key.toLowerCase());
+        } else baseHeaders[key.toLowerCase()] = value;
+      }
     }
     if (extraCookies) {
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${encodeURIComponent(key)}=\${encodeURIComponent(String(value))}\`);
@@ -3648,6 +4370,8 @@ ${aliases.join("\n")}
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       const url = new URL(baseUrl);
       const headers = { ...baseHeaders };
+      // Lets the API owner tell a retry from new traffic.
+      if (attempt > 0) headers["x-retry-count"] = String(attempt);
       const controller = new AbortController();
       let timedOut = false;
       const attemptDeadline = Date.now() + timeoutMs;
@@ -3662,6 +4386,7 @@ ${aliases.join("\n")}
       }
       try {
         await this.applyAuth(url, headers, authRequirements, { attempt, signal: controller.signal }, () => timedOut);
+        for (const key of Object.keys(headers)) if (droppedHeaders.has(key.toLowerCase())) delete headers[key];
       } catch (cause) {
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);
@@ -3691,11 +4416,12 @@ ${aliases.join("\n")}
         continue;
       }
       const responseHeaders = Object.fromEntries(response.headers.entries());
-      const requestId = response.headers.get("x-request-id") ?? undefined;
+      const requestId = requestIdFrom(response.headers);
       if (response.ok && accept === "text/event-stream" && !(response.headers.get("content-type") ?? "").toLowerCase().includes("text/event-stream")) {
         this.lastResponse = { status: response.status, headers: redactHeaders(responseHeaders), requestId };
         const bodyStream = response.body;
-        if (bodyStream) await bodyStream.cancel().catch(() => {});
+        // Not awaited: a cloned body never settles its cancel, and the call must still fail.
+        if (bodyStream) void bodyStream.cancel().catch(() => {});
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);
         throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, responseHeaders, requestId);
@@ -3784,7 +4510,9 @@ ${okBody}
       }
       last = errorFromStatus(response.status, parsed, requestId, responseHeaders);
       const replayable = retry || !unsafe || baseHeaders[${IDEMPOTENCY_HEADER_JSON}] !== undefined;
-      const retryableStatus = response.status === 408 || response.status === 409 || response.status === 429 || response.status >= 500;
+      // The server's own verdict wins over the status table.
+      const verdict = (responseHeaders["x-should-retry"] ?? "").toLowerCase();
+      const retryableStatus = verdict === "true" ? true : verdict === "false" ? false : response.status === 408 || response.status === 409 || response.status === 429 || response.status >= 500;
       if (!replayable || !retryableStatus || attempt >= maxRetries) break;
       const retryAfter = parseRetryAfter(responseHeaders);
       const baseDelay = Math.min(1000 * 2 ** attempt, 8000);
@@ -3796,16 +4524,101 @@ ${okBody}
     throw last ?? new ApiError(0, undefined);
   }
 
-${methods.join("\n\n")}
-
-${listAll.join("\n\n")}
-
-${streamIterators.join("\n\n")}
-}
-`;
 }
 
-function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+${resourceClassDefs}${TS_MODULE_MARK}client.ts
+${clientClassDef}`;
+}
+
+
+/** Names the Python runtime defines. Generated schema and hoisted types must not take them. */
+const PY_RUNTIME_NAMES = [
+  "List", "Dict", "Set", "Tuple", "Mapping", "Iterable", "Iterator", "AsyncIterator", "AsyncGenerator", "Callable",
+  "Awaitable", "Generic", "TypeVar", "NamedTuple", "TYPE_CHECKING", "cast", "SplitResult", "ContextVar",
+  "SyncAPIClient", "AsyncAPIClient", "ApiTimeoutError", "Upload", "ApiResponse", "RetryContext", "PaginationError",
+];
+
+/** A minimal value a docstring example can pass for a required input. */
+function pyExampleValue(schema: Schema, schemas: Record<string, Schema>, depth = 0): unknown {
+  const resolved = resolveSchema(schema, schemas);
+  switch (resolved.kind) {
+    case "string":
+      if (resolved.enum?.length) return resolved.enum[0];
+      if (resolved.format === "email") return "user@example.com";
+      if (resolved.format === "date-time") return "2026-01-01T00:00:00Z";
+      if (resolved.format === "date") return "2026-01-01";
+      if (resolved.format === "uuid") return "00000000-0000-0000-0000-000000000000";
+      if (resolved.format === "uri" || resolved.format === "url") return "https://example.com";
+      return "example";
+    case "integer":
+    case "number":
+      return 1;
+    case "boolean":
+      return true;
+    case "array":
+      return [];
+    case "object":
+      if (depth > 2) return {};
+      return Object.fromEntries(resolved.required.flatMap((name) => {
+        const field = resolved.properties[name];
+        return field ? [[name, pyExampleValue(field, schemas, depth + 1)]] : [];
+      }));
+    case "union":
+      return resolved.variants[0] ? pyExampleValue(resolved.variants[0], schemas, depth + 1) : "example";
+    default:
+      return "example";
+  }
+}
+
+/** Package modules, lowest layer first. A module imports at runtime only from earlier ones. */
+const PY_MODULE_LAYERS = ["_version", "_constants", "_types", "_utils", "_exceptions", "_validation", "_streaming", "types/__init__", "_base_client", "resources/*", "_raw", "_client"];
+
+const PY_MODULE_DOCS: Record<string, string> = {
+  _version: "Package version.",
+  _constants: "API constants: environment variable names, auth schemes, defaults.",
+  _types: "Sentinels, credentials, and the response wrapper shared by every module.",
+  _utils: "Internal helpers: redaction, encoding, pagination cursors, credentials.",
+  _exceptions: "The error hierarchy. Every failed request raises a subclass of ApiError.",
+  _validation: "Opt-in response validation against the schema the kit was generated from.",
+  _streaming: "Server-Sent Events decoding.",
+  "types/__init__": "Request and response types generated from the API schema.",
+  _base_client: "The shared request core and the sync and async transports.",
+  _raw: "The operation-level surface: one method per operation, wire-shaped arguments.",
+  _client: "The synchronous and asynchronous clients.",
+};
+
+/** Builtins a generated method can shadow inside its class body, and the typing alias that cannot be shadowed. */
+const PY_SHADOWABLE_GENERICS: Record<string, string> = { list: "List", dict: "Dict" };
+
+/** Inside a class that defines a method named `list`, the annotation `list[...]` names that method. */
+function pyShadowSafeClass(classText: string): string {
+  let out = classText;
+  for (const [builtin, alias] of Object.entries(PY_SHADOWABLE_GENERICS)) {
+    if (new RegExp(`^    (?:async )?def ${builtin}\\(`, "m").test(out)) {
+      out = out.replace(new RegExp(`(?<![A-Za-z0-9_.])${builtin}\\[`, "g"), `${alias}[`);
+    }
+  }
+  return out;
+}
+
+const PY_BINARY_MEDIA = /^(application\/(octet-stream|pdf|zip|gzip|x-tar|x-protobuf|protobuf|msgpack|x-msgpack)|audio\/|video\/|image\/|font\/)/i;
+
+/** A success media type the client hands back as `bytes`. JSON, text, XML, forms and event streams decode. */
+function pyBinarySuccess(op: Operation): boolean {
+  const media = op.successMediaType?.toLowerCase();
+  if (!media || op.stream) return false;
+  if (media.includes("json") || media.startsWith("text/") || media.includes("xml") || media.includes("x-www-form-urlencoded")) return false;
+  return PY_BINARY_MEDIA.test(media) || media === "*/*";
+}
+
+export interface PySdkOutput {
+  /** Every module in one file, for tools that load a single file. */
+  singleFile: string;
+  /** Package files relative to the package root. */
+  modules: Record<string, string>;
+}
+
+function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile, brandInput?: { distribution: string; importName: string; version: string; tokenEnv?: string }): PySdkOutput {
   const declaredAuthSchemes = api.authSchemes ?? {};
   const compatibilityScheme = authOf(api);
   const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
@@ -3828,112 +4641,38 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     return found;
   };
   const pyGqlOps = operationsOf(api).filter((op) => op.graphql);
-  const pyGqlDocs = pyGqlOps.length
-    ? `_GRAPHQL_DOCUMENTS = ${JSON.stringify(Object.fromEntries(pyGqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)}\n\n\n`
-    : "";
   const resolved = resolveStyle(style);
   const floor = parsePythonFloor(pythonFloor);
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
-  // One transport policy behind two classes, so _prepare is emitted once.
-  const pyPrepare = `    def _prepare(self, method: str, path: str, body: object = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None):
-        """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
-        if body is NOT_GIVEN:
-            body = None
-        url = self.base_url + path
-        if query:
-            def wire_query(value):
-                if isinstance(value, bool):
-                    return "true" if value else "false"
-                if isinstance(value, (list, tuple)):
-                    return [wire_query(item) for item in value]
-                return value
-            encoded = urlencode({key: wire_query(value) for key, value in query.items() if value is not None}, doseq=True)
-            if encoded:
-                url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
-        for key, value in self._default_headers.items():
-            headers[key.lower()] = str(value)
-        data = None
-        wire_body = body
-        if graphql_query is not None:
-            headers["content-type"] = "application/json"
-            variables = None if body is JSON_NULL else (body if body is not None else {})
-            wire_body = {"query": graphql_query, "variables": variables}
-            data = json.dumps(wire_body).encode()
-        elif body is JSON_NULL or (method not in ("GET", "HEAD") and body is not None):
-            if body is JSON_NULL:
-                headers["content-type"] = "application/json"
-                wire_body = None
-                data = b"null"
-            elif multipart:
-                pairs = _multipart_pairs(body)
-                boundary = _multipart_boundary(pairs)
-                segments = []
-                for key, value in pairs:
-                    safe_key = _safe_multipart_metadata(key, "field name")
-                    if isinstance(value, Upload):
-                        safe_name = _safe_multipart_metadata(value.filename, "filename")
-                        safe_type = _safe_multipart_metadata(value.content_type, "content type")
-                        head = f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"; filename="{safe_name}"\\r\\nContent-Type: {safe_type}\\r\\n\\r\\n'
-                        segments.extend((head.encode(), value.data, b"\\r\\n"))
-                    elif isinstance(value, (bytes, bytearray, memoryview)):
-                        head = f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"; filename="blob"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n'
-                        segments.extend((head.encode(), bytes(value), b"\\r\\n"))
-                    else:
-                        segments.append(f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"\\r\\n\\r\\n{value}\\r\\n'.encode())
-                segments.append(f"--{boundary}--\\r\\n".encode())
-                headers["content-type"] = f"multipart/form-data; boundary={boundary}"
-                data = b"".join(segments)
-            elif form:
-                headers["content-type"] = "application/x-www-form-urlencoded"
-                data = urlencode(_form_pairs(body)).encode()
-            else:
-                headers["content-type"] = "application/json"
-                data = json.dumps(body).encode()
-        if extra_headers:
-            for key, value in extra_headers.items():
-                if value is not None:
-                    headers[str(key)] = str(value)
-        if multipart and data is not None:
-            for key in list(headers):
-                if key.lower() == "content-type":
-                    del headers[key]
-            headers["content-type"] = f"multipart/form-data; boundary={boundary}"
-        if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
-            headers["Last-Event-ID"] = str(last_event_id)
-        if extra_cookies:
-            cookie = "; ".join(f"{_path_seg(key)}={_path_seg(value)}" for key, value in extra_cookies.items() if value is not None)
-            if cookie:
-                headers["cookie"] = "; ".join(part for part in (headers.get("cookie"), cookie) if part)
-        if ${PY_UNSAFE_EXPR}:
-            existing = next((key for key in headers if key.lower() == ${IDEMPOTENCY_HEADER_JSON}), None)
-            supplied = idempotency_key if idempotency_key is not None else (headers[existing] if existing is not None else None)
-            if existing is not None:
-                del headers[existing]
-            if supplied is not None:
-                headers[${IDEMPOTENCY_HEADER_JSON}] = str(supplied)
-        self.last_request = {"method": method, "url": _redact_url(url, path), "headers": _redact_headers(headers), "body": _redact_body(wire_body)}
-        return url, headers, data`;
-  // Retries are decided after _prepare: whether a replay is safe depends on the key.
-  const pySetup = (acceptExpr: string) => `        unsafe = ${PY_UNSAFE_EXPR}
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${acceptExpr}, last_event_id, form, multipart, graphql_query)
-        requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
-        if not isinstance(requested, int) or isinstance(requested, bool) or requested < 0:
-            raise TypeError("max_retries must be a non-negative integer")
-        # The key is a ceiling on the budget, not a default the caller can raise past.
-        retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
   const className = clientClassName(api);
+  const asyncClassName = `Async${className}`;
+  // An API titled "API ..." is APIClient, whose async class would be the runtime's own
+  // AsyncAPIClient base. The base classes then take private names, in the package and in sdk.py.
+  const baseClash = [className, asyncClassName].some((name) => name === "SyncAPIClient" || name === "AsyncAPIClient");
+  const runtimeBase = baseClash ? { sync: "_SyncRuntimeClient", async: "_AsyncRuntimeClient" } : { sync: "SyncAPIClient", async: "AsyncAPIClient" };
+  const renameRuntimeBase = (code: string): string => baseClash
+    ? code.replace(/\bSyncAPIClient\b/g, runtimeBase.sync).replace(/\bAsyncAPIClient\b/g, runtimeBase.async)
+    : code;
+  const names = packageNames(api);
+  const brand = pythonBrand({
+    importName: brandInput?.importName ?? names.pythonImport,
+    distribution: brandInput?.distribution ?? names.pythonDistribution,
+    version: brandInput?.version ?? kitVersion(api),
+    defaultBaseUrl: api.baseUrl,
+    clientClassName: className,
+    tokenEnv: brandInput?.tokenEnv,
+  });
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
   const pyValidationTables = kitValidationTables(api);
-  const pyValidationHelper = pyValidationTables ? pyValidationSource(pyValidationTables) : "";
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
   const reg = newTypeRegistry(new Set([
     ...typeAliases.values(),
     ...surfacePlan.operations.flatMap((row) => [row.semantic.py.resourceClass, row.semantic.py.asyncResourceClass]),
     ...PY_TYPE_RESERVED,
-    "ApiError", className, `Async${className}`, "RawAPI", "AsyncRawAPI", "JsonNull",
+    ...PY_RUNTIME_NAMES,
+    "ApiError", className, asyncClassName, "RawAPI", "AsyncRawAPI", "JsonNull",
   ]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
@@ -3994,6 +4733,13 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     reg.types.set(ident, `${ident} = ${pyUnion([...new Set(rendered)], pep604)}`);
     return ident;
   };
+  // The decoded value a raw method returns: bytes for a binary media type, a list of events for
+  // SSE. An operation that answers JSON beside its stream returns the JSON; \`.stream()\` streams.
+  const pyReturnType = (op: Operation, alias: string): string => op.stream && !op.streamJson
+    ? "list[object]"
+    : pyBinarySuccess(op)
+      ? "bytes"
+      : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
   const stream = hasStreamOps(api);
   const streamUsed = new Set(ids.values());
   const pyStreamIds = new Map<Operation, { stream: string; iterate: string }>();
@@ -4007,171 +4753,157 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
       });
     }
   }
-  const emitOps = (asyncMode: boolean) =>
-    api.resources.flatMap((resource) =>
-      orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
-        const id = methodId(op, "py", sanitize, ids, resource.name);
-        const opAlias = aliasName(aliasesMap, resource, op);
-        const queryType = op.queryParams.length ? pyWireQueryType(op, opAlias) : undefined;
-        const pathNames = sanitize
-          ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-          : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-        const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
-        const args = [
-          "self",
-          ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyBodyType(op, opAlias)}${pyBodyDefault(op)}`] : []),
-          ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-          ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-          ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-        ];
-        const path = op.path
-          .replace(/</g, "%3C")
-          .replace(/>/g, "%3E")
-          .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
-        const lie = buggyEmail && op.kind === "get"
-          ? `
-        if isinstance(data, dict) and "email" in data:
-            data = dict(data)
-            data["email"] = None
-`
-          : "";
-        const bodyArg = op.body ? "body" : "None";
-        const pyWire = pyWireArgs(op);
-        const queryArg = pyWire.query;
-        args.push(
-          `max_retries: ${opt("int")} = None`,
-          `timeout: ${opt("float")} = None`,
-          `idempotency_key: ${opt("str")} = None`,
-          ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
-        );
-        const extraArgs = `, ${pyWire.headers}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
-        const def = asyncMode ? "async def" : "def";
-        const call = asyncMode ? "await self._arequest" : "self._request";
-        const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
-        const bodyGuard = op.bodyRequired
-          ? `        if body is NOT_GIVEN or body is None:\n            raise TypeError("body is required")\n`
-          : op.body
-            ? `        if body is None:\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
-            : "";
-        pyErrorType(op, opAlias);
-        return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
-${qualifiesForValidation(op) ? `        if self._validate:
-            _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
-` : ""}${lie}        return data`;
-      }),
-    );
-  const methods = emitOps(false);
-  const asyncMethods = emitOps(true);
-  const pyListAll = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => isPageable(op, api.schemas))
-      .map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        return pyListAllFn(
-          op,
-          api,
-          typeAliases,
-          sanitize,
-          ids,
-          resource.name,
-          pep604,
-          op.body ? pyWireBodyType(op, alias) : undefined,
-          op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
-          false,
-          pyHoist(op, alias, "Response"),
-        );
-      }),
-  );
-  const asyncListAll = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => isPageable(op, api.schemas))
-      .map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        return pyListAllFn(
-          op,
-          api,
-          typeAliases,
-          sanitize,
-          ids,
-          resource.name,
-          pep604,
-          op.body ? pyWireBodyType(op, alias) : undefined,
-          op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
-          true,
-          pyHoist(op, alias, "Response"),
-        );
-      }),
-  );
-  const pyStreamHelpers = (asyncMode: boolean) =>
-    api.resources.flatMap((resource) =>
-      resource.operations.filter((op) => op.stream).map((op) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
-        const pathNames = sanitize
-          ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-          : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-        const args = [
-          "self",
-          ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-          ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-          ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-          ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-          `max_retries: ${opt("int")} = None`,
-          `timeout: ${opt("float")} = None`,
-          `idempotency_key: ${opt("str")} = None`,
-          `last_event_id: ${opt("str")} = None`,
-        ];
-        const names = [
-          ...pathNames,
-          ...(op.body ? ["body"] : []),
-          ...(op.queryParams.length ? ["query"] : []),
-          ...(op.headerParams.length ? ["headers"] : []),
-          ...(op.cookieParams.length ? ["cookies"] : []),
-          "max_retries",
-          "timeout",
-          "idempotency_key",
-          "last_event_id",
-        ];
-        const helper = pyStreamIds.get(op)!;
-        const streamPathMap = new Map(op.pathParams.map((param, index) => [param.name, pathNames[index] ?? param.name]));
-        const streamPath = op.path
-          .replace(/</g, "%3C")
-          .replace(/>/g, "%3E")
-          .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${streamPathMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
-        const streamMethod = JSON.stringify(op.method.toUpperCase());
-        const streamQuery = op.queryParams.length ? "query" : "None";
-        const streamHeaders = op.headerParams.length ? "headers" : "None";
-        const streamBody = op.body ? "body" : "None";
-        const streamCookies = op.cookieParams.length ? "cookies" : "None";
-        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(authRequirementsFor(op))})`;
-        if (asyncMode) {
-          return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
-        """Open the Server-Sent Events stream for this operation."""
-        return _AsyncSseStream(${open}, self._set_last_event_id)
 
-    async def ${helper.iterate}(${args.join(", ")}) -> AsyncIterator[object]:
+  // One module per semantic namespace. Raw operations live with the namespace
+  // their semantic method belongs to, so a resource's code sits in one file.
+  const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
+  const moduleNames = new Map<string, string>();
+  const takenModules = new Set(["__init__", "_raw", "_client", "types"]);
+  {
+    const taken = takenModules;
+    for (const [ns] of pyGroups) {
+      // The file name follows the client attribute's keyword rule: `client.import_` lives in `resources/import_.py`.
+      const file = uniqueIdent(pyModuleName(camelToSnake(pyIdent(ns))), taken);
+      moduleNames.set(ns, file);
+    }
+  }
+  const pathNamesFor = (op: Operation): string[] => sanitize
+    ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
+    : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
+  const wirePath = (op: Operation, pathNames: string[]): string => {
+    const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
+    return op.path
+      .replace(/</g, "%3C")
+      .replace(/>/g, "%3E")
+      .replace(/\{([^}]+)\}/g, (_, name: string) => {
+        const local = pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name);
+        // Single quotes: the call sits inside an f"..." string, and Python 3.9 forbids reusing its quote.
+        return `{_path_param(${local}, '${local}')}`;
+      });
+  };
+  const rawArgs = (op: Operation, alias: string, pathNames: string[]): string[] => {
+    const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
+    return [
+      "self",
+      ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
+      ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
+      ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
+      ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
+      ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
+      `max_retries: ${opt("int")} = None`,
+      `timeout: ${opt("float")} = None`,
+      `idempotency_key: ${opt("str")} = None`,
+      ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
+    ];
+  };
+  const rawNames = (op: Operation, pathNames: string[]): string[] => [
+    ...pathNames,
+    ...(op.body ? ["body"] : []),
+    ...(op.queryParams.length ? ["query"] : []),
+    ...(op.headerParams.length ? ["headers"] : []),
+    ...(op.cookieParams.length ? ["cookies"] : []),
+    "max_retries", "timeout", "idempotency_key",
+    ...(op.stream ? ["last_event_id"] : []),
+  ];
+
+  const emitOp = (resource: Resource, op: Operation, asyncMode: boolean): string => {
+    const id = methodId(op, "py", sanitize, ids, resource.name);
+    const opAlias = aliasName(aliasesMap, resource, op);
+    const pathNames = pathNamesFor(op);
+    const args = rawArgs(op, opAlias, pathNames);
+    const path = wirePath(op, pathNames);
+    // The response local is underscored: a public parameter never starts with one, so none can shadow it.
+    const lie = buggyEmail && op.kind === "get"
+      ? `
+        if isinstance(_data, dict) and "email" in _data:
+            _data = cast(Any, dict(_data))
+            _data["email"] = None
+`
+      : "";
+    const bodyArg = op.body ? "body" : "None";
+    const pyWire = pyWireArgs(op);
+    const extraArgs = `, ${pyWire.headers}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
+    const def = asyncMode ? "async def" : "def";
+    const call = asyncMode ? "await self._client._arequest" : "self._client._request";
+    const pyRet = pyReturnType(op, opAlias);
+    const bodyGuard = op.bodyRequired
+      ? `        if isinstance(body, _NotGiven) or body is None:  # pyright: ignore[reportUnnecessaryIsInstance, reportUnnecessaryComparison]\n            raise TypeError("body is required")\n`
+      : op.body
+        ? `        if body is None:  # pyright: ignore[reportUnnecessaryComparison]\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
+        : "";
+    pyErrorType(op, opAlias);
+    const media = (op.stream && !op.streamJson ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : "")
+      // The declared media type decides `-> bytes`, so it decides the decode too, not the response label.
+      + (pyBinarySuccess(op) ? ", binary=True" : "");
+    const encoding = op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : "";
+    const graphql = op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : "";
+    return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        _data: ${pyRet} = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${pyWire.query}, ${op.idempotent ? "True" : "False"}${extraArgs}${encoding}${graphql}${media}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
+${qualifiesForValidation(op) ? `        if self._client._validate:
+            _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], _data)
+` : ""}${lie}        return _data`;
+  };
+
+  const emitPager = (resource: Resource, op: Operation, asyncMode: boolean): string => {
+    const alias = aliasName(aliasesMap, resource, op);
+    const text = pyListAllFn(
+      op,
+      api,
+      typeAliases,
+      sanitize,
+      ids,
+      resource.name,
+      pep604,
+      op.body ? pyWireBodyType(op, alias) : undefined,
+      op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
+      asyncMode,
+      pyHoist(op, alias, "Response"),
+    ).replaceAll("self.base_url", "self._client.base_url");
+    // The raw pagers are plumbing for the resource pagers, not planned surface: private on client.raw.
+    const primary = pagerMethodId(op, "py", sanitize, ids, resource.name, "primary");
+    const deprecated = pagerMethodId(op, "py", sanitize, ids, resource.name, "deprecated");
+    let out = text;
+    for (const name of [primary, deprecated]) {
+      out = out.replace(new RegExp(`(def |self\\.)${name}\\(`, "g"), `$1_${name}(`);
+    }
+    return out;
+  };
+
+  const emitStreamHelpers = (resource: Resource, op: Operation, asyncMode: boolean): string => {
+    const alias = aliasName(aliasesMap, resource, op);
+    const pathNames = pathNamesFor(op);
+    const args = rawArgs(op, alias, pathNames);
+    const callNames = rawNames(op, pathNames);
+    const helper = pyStreamIds.get(op)!;
+    const streamPath = wirePath(op, pathNames);
+    const streamMethod = JSON.stringify(op.method.toUpperCase());
+    const streamQuery = op.queryParams.length ? "query" : "None";
+    const streamHeaders = op.headerParams.length ? "headers" : "None";
+    const streamBody = op.body ? "body" : "None";
+    const streamCookies = op.cookieParams.length ? "cookies" : "None";
+    const open = `lambda: self._client._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(authRequirementsFor(op))})`;
+    // Plumbing for the resource stream helpers: private on client.raw, like the raw pagers.
+    if (asyncMode) {
+      return `    def _${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
+        """Open the Server-Sent Events stream for this operation."""
+        return _AsyncSseStream(${open}, self._client._set_last_event_id)
+
+    async def _${helper.iterate}(${args.join(", ")}) -> AsyncIterator[object]:
         """Iterate decoded events and close the stream on exit."""
-        async with self.${helper.stream}(${names.join(", ")}) as stream:
+        async with self._${helper.stream}(${callNames.join(", ")}) as stream:
             async for event in stream:
                 yield event`;
-        }
-        return `    def ${helper.stream}(${args.join(", ")}) -> _SseStream:
+    }
+    return `    def _${helper.stream}(${args.join(", ")}) -> _SseStream:
         """Open the Server-Sent Events stream for this operation."""
-        return _SseStream(${open}, self._set_last_event_id)
+        return _SseStream(${open}, self._client._set_last_event_id)
 
-    def ${helper.iterate}(${args.join(", ")}) -> Iterator[object]:
+    def _${helper.iterate}(${args.join(", ")}) -> Iterator[object]:
         """Iterate decoded events and close the stream on exit."""
-        with self.${helper.stream}(${names.join(", ")}) as stream:
+        with self._${helper.stream}(${callNames.join(", ")}) as stream:
             yield from stream`;
-      }),
-    );
-  const syncStreamHelpers = pyStreamHelpers(false);
-  const asyncStreamHelpers = pyStreamHelpers(true);
+  };
 
-  const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
   const responseModels = new Map<string, { name: string; nullable: boolean; array: boolean; itemNullable: boolean }>();
   const modelNames = reg.used;
   const pyModelDefs = api.resources.flatMap((resource) => resource.operations.flatMap((op) => {
@@ -4230,18 +4962,21 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       ? `
     @_field_validator(${rejectExplicitNull.map((field) => JSON.stringify(field)).join(", ")}, mode="before")
     @classmethod
-    def ${uniqueIdent("_reject_explicit_null", usedFields)}(cls, value: object) -> object:
+    def ${uniqueIdent("_reject_explicit_null", usedFields)}(cls, value: _builtins.object) -> _builtins.object:
         if value is None:
             raise ValueError("field may be omitted but may not be null")
         return value`
       : "";
-    return [`class ${model}(_BaseModel):
+    // defer_build: a schema is compiled on first validation, not at import. A
+    // several-hundred-operation kit otherwise spends minutes importing.
+    return [pyShadowSafeClass(`class ${model}(_BaseModel):
     """Validated semantic response. Unknown server fields are preserved."""
-    model_config: _ConfigDict = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)
+
+    model_config: ClassVar[_ConfigDict] = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True, defer_build=True)
 ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
 
-    def __getitem__(self, key: str) -> object:
-        return self.model_dump(by_alias=True)[key]`];
+    def __getitem__(self, key: _builtins.str) -> _builtins.object:
+        return self.model_dump(by_alias=True)[key]`)];
   }));
 
   const pySemanticContract = (resource: Resource, op: Operation, alias: string) => {
@@ -4254,12 +4989,15 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     const used = new Set([...pathNames, "self", "max_retries", "timeout", "idempotency_key", "last_event_id"]);
     const setup: string[] = [];
     const callArgs = [...pathNames];
+    const optionalInputs: string[] = [];
+    let requiredInputs = 0;
     const bag = (
       label: string,
       params: Array<{ name: string; schema: Schema; required: boolean }>,
       planned: readonly PythonSemanticFieldPlan[],
       fieldType: (param: { name: string; schema: Schema; required: boolean }) => string,
       initial = "{}",
+      bagType = "dict[str, Any]",
     ): string | undefined => {
       if (!params.length) return undefined;
       const entries = params.map((param, index) => {
@@ -4268,12 +5006,21 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
         args.push(param.required
           ? `${name}: ${rendered}`
           : `${name}: ${pyUnion([rendered, "_NotGiven"], pep604)} = NOT_GIVEN`);
-        return { wire: param.name, name };
+        return { wire: param.name, name, required: param.required };
       });
       const local = `_${label}`;
-      setup.push(`        ${local} = ${initial}`);
+      setup.push(`        ${local}: ${bagType} = ${initial}`);
       for (const entry of entries) {
-        setup.push(`        if ${entry.name} is not NOT_GIVEN: ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`);
+        // A required input cannot be omitted, so it is always sent.
+        setup.push(entry.required
+          ? `        ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`
+          : `        if not isinstance(${entry.name}, _NotGiven): ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`);
+      }
+      if (label === "body") {
+        for (const entry of entries) {
+          if (entry.required) requiredInputs += 1;
+          else optionalInputs.push(entry.name);
+        }
       }
       return local;
     };
@@ -4303,46 +5050,51 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
           undefined,
           pyHoist(op, alias, `Body${pascalTypeName(param.name)}`),
           op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined,
-        ), extraBody ? `({} if ${extraBody} is NOT_GIVEN else dict(${extraBody}))` : "{}") ?? "{}";
-        if (extraBody) args.push(`${extraBody}: ${pyUnion(["dict[str, object]", "_NotGiven"], pep604)} = NOT_GIVEN`);
-        const bodyFieldInputs = plannedBody?.fields.map((field) => field.name) ?? [];
-        const objectBranchInputs = [
-          ...bodyFieldInputs.map((name) => `${name} is not NOT_GIVEN`),
-          ...(extraBody ? [`${extraBody} is not NOT_GIVEN`] : []),
-        ];
+        ), extraBody ? `({} if isinstance(${extraBody}, _NotGiven) else dict(${extraBody}))` : "{}", bodySchema.nullable && bodySelector ? "Any" : "dict[str, Any]") ?? "{}";
+        if (extraBody) {
+          args.push(`${extraBody}: ${pyUnion(["dict[str, object]", "_NotGiven"], pep604)} = NOT_GIVEN`);
+          optionalInputs.push(extraBody);
+        }
+        const objectBranchInputs = optionalInputs.map((name) => `not isinstance(${name}, _NotGiven)`);
         const objectBranchSelected = objectBranchInputs.length ? objectBranchInputs.join(" or ") : "False";
         if (bodySelector) {
           if (!op.stream) {
             args.push(`${bodySelector}: ${pyUnion(["dict[str, object]", ...(bodySchema.nullable ? ["JsonNull"] : []), "_NotGiven"], pep604)} = NOT_GIVEN`);
           }
           if (bodySchema.nullable) {
-            setup.push(`        if ${bodySelector} is JSON_NULL:`);
+            setup.push(`        if isinstance(${bodySelector}, JsonNull):`);
             setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
             setup.push(`            ${bodyBag} = JSON_NULL`);
-            setup.push(`        elif ${bodySelector} is not NOT_GIVEN:`);
+            setup.push(`        elif not isinstance(${bodySelector}, _NotGiven):`);
           } else {
-            setup.push(`        if ${bodySelector} is not NOT_GIVEN:`);
+            setup.push(`        if not isinstance(${bodySelector}, _NotGiven):`);
           }
           setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
-          setup.push(`            if not isinstance(${bodySelector}, dict): raise TypeError("body must be a dict${bodySchema.nullable ? ", JSON_NULL" : ""}, or NOT_GIVEN")`);
+          setup.push(`            if not isinstance(${bodySelector}, dict): raise TypeError("body must be a dict${bodySchema.nullable ? ", JSON_NULL" : ""}, or NOT_GIVEN")  # pyright: ignore[reportUnnecessaryIsInstance]`);
           setup.push(`            ${bodyBag} = dict(${bodySelector})`);
         }
         const bodyPresent = "_body_present";
-        const bodyPresenceInputs = [
+        // A required body field means the body is always sent: no presence flag to compute.
+        const bodyPresenceInputs = requiredInputs ? [] : [
           ...objectBranchInputs,
-          ...(bodySelector ? [`${bodySelector} is not NOT_GIVEN`] : []),
+          ...(bodySelector ? [`not isinstance(${bodySelector}, _NotGiven)`] : []),
         ];
-        setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
         // Presence is the only client-side body gate, mirroring the TypeScript signature that
         // makes a required body a compile error. A partial body (a PATCH with one nullable
         // field) is sent as given, because HTTP and the TypeScript surface accept it.
         const requiredObjectFields = plannedBody?.fields.filter((field) => field.required) ?? [];
-        if (!optionalBody && requiredObjectFields.length) {
+        const presenceGate = !optionalBody && requiredObjectFields.length > 0 && !requiredInputs;
+        const presenceChoosesBody = optionalBody && !requiredInputs;
+        // Computed only where read: a dead flag is a strict-checker finding in the customer's code.
+        if (presenceGate || presenceChoosesBody) setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
+        if (presenceGate) {
           setup.push(`        if not ${bodyPresent}: raise TypeError("body is required")`);
         }
-        callArgs.push(optionalBody
-          ? `${bodyBag} if ${bodyPresent} else NOT_GIVEN`
-          : bodyBag);
+        // A bag already typed Any (a nullable body that may hold JSON_NULL) needs no cast.
+        const wireBody = bodySchema.nullable && bodySelector ? bodyBag : `cast(Any, ${bodyBag})`;
+        callArgs.push(presenceChoosesBody
+          ? `${wireBody} if ${bodyPresent} else NOT_GIVEN`
+          : wireBody);
       } else {
         args.push(`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`);
         callArgs.push("body");
@@ -4350,7 +5102,7 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     }
     if (!args.includes("*")) args.push("*");
     const query = bag("query", op.queryParams, inputs.query, (param) => pyType(param.schema, typeAliases, false, pep604));
-    if (query) callArgs.push(query);
+    if (query) callArgs.push(`cast(Any, ${query})`);
     const semanticHeaders = op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER);
     const headers = bag("headers", semanticHeaders, inputs.headers, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (headers) callArgs.push(headers);
@@ -4370,59 +5122,129 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     return { args, callArgs, setup };
   };
 
-  const pyRawApiDefs = [false, true].map((asyncMode) => {
-    const apiClass = asyncMode ? "AsyncRawAPI" : "RawAPI";
-    const clientType = asyncMode ? `Async${className}` : className;
-    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const raw = planFor(resource, op).raw.py;
-      const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
-      const pathNames = sanitize
-        ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-        : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-      const args = [
-        "self",
-        ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-        ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-        `max_retries: ${opt("int")} = None`,
-        `timeout: ${opt("float")} = None`,
-        `idempotency_key: ${opt("str")} = None`,
-        ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
-      ];
-      const names = [
-        ...pathNames,
-        ...(op.body ? ["body"] : []),
-        ...(op.queryParams.length ? ["query"] : []),
-        ...(op.headerParams.length ? ["headers"] : []),
-        ...(op.cookieParams.length ? ["cookies"] : []),
-        "max_retries", "timeout", "idempotency_key",
-        ...(op.stream ? ["last_event_id"] : []),
-      ];
-      const ret = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
-      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ${ret}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        return ${asyncMode ? "await " : ""}self._client.${raw}(${names.join(", ")})`;
-    }));
-    return `class ${apiClass}:
-    """Exact operation-level compatibility surface."""
-    def __init__(self, client: ${clientType}) -> None:
-        self._client = client
+  // A runnable example for a semantic method's docstring: required inputs filled from the spec.
+  const pyExampleCall = (resource: Resource, op: Operation, ns: string, method: string, asyncMode: boolean): string | undefined => {
+    const inputs = planFor(resource, op).semantic.py.inputs;
+    const values: string[] = [];
+    for (const [index, param] of op.pathParams.entries()) {
+      values.push(pyLiteral(seedArg(api, resource, param)));
+      void index;
+    }
+    const body = op.body ? resolveSchema(op.body, api.schemas) : undefined;
+    if (inputs.body?.kind === "fields" && body?.kind === "object") {
+      for (const field of inputs.body.fields) {
+        if (!field.required) continue;
+        const schema = body.properties[field.wire];
+        if (!schema) return undefined;
+        // A multipart file field takes an Upload, not the string a JSON example would pass.
+        const resolvedField = resolveSchema(schema, api.schemas);
+        if (op.bodyEncoding === "multipart" && resolvedField.kind === "string" && resolvedField.format === "binary") {
+          values.push(`${field.name}=Upload(b"example", "example.bin")`);
+          continue;
+        }
+        if (op.bodyEncoding === "multipart" && schemaContainsBinary(schema, api.schemas)) return undefined;
+        values.push(`${field.name}=${pyLiteral(pyExampleValue(schema, api.schemas))}`);
+      }
+    } else if (inputs.body?.kind === "value" && op.bodyRequired) {
+      return undefined;
+    }
+    for (const [index, param] of op.queryParams.entries()) {
+      if (!param.required) continue;
+      const name = inputs.query[index]?.name ?? param.name;
+      values.push(`${name}=${pyLiteral(pyExampleValue(param.schema, api.schemas))}`);
+    }
+    if (op.headerParams.some((param) => param.required) || op.cookieParams.some((param) => param.required)) return undefined;
+    const receiver = asyncMode ? "await client" : "client";
+    return `${receiver}.${ns}.${method}(${values.join(", ")})`;
+  };
+  const withExample = (doc: string, example: string | undefined, asyncMode: boolean): string => {
+    if (!example) return doc;
+    const constructor = asyncMode ? asyncClassName : className;
+    const imported = example.includes("Upload(") ? `${constructor}, Upload` : constructor;
+    // An await is not valid at the top of a doctest or a script, so the async example runs a coroutine.
+    const lines = asyncMode
+      ? [
+          "",
+          "        Example:",
+          "            >>> import asyncio",
+          `            >>> from ${brand.importName} import ${imported}`,
+          "            >>> async def main() -> None:",
+          `            ...     client = ${constructor}()`,
+          `            ...     ${example}`,
+          "            >>> asyncio.run(main())",
+        ]
+      : [
+          "",
+          "        Example:",
+          `            >>> from ${brand.importName} import ${imported}`,
+          `            >>> client = ${constructor}()`,
+          `            >>> ${example}`,
+        ];
+    const closing = doc.lastIndexOf('"""');
+    const single = /^\s*"""[^\n]*"""\n$/.test(doc);
+    if (single) {
+      const text = doc.trim().slice(3, -3);
+      return `        """${text}\n${lines.join("\n")}\n        """\n`;
+    }
+    return `${doc.slice(0, closing).replace(/\s+$/, "")}\n${lines.join("\n")}\n        """\n`;
+  };
+  const withRaises = (doc: string, op: Operation): string => {
+    const lines = ["", "        Raises:", ...pyRaisesLines(op).map((line) => `            ${line}`)];
+    if (/^\s*"""[^\n]*"""\n$/.test(doc)) {
+      return `        """${doc.trim().slice(3, -3)}\n${lines.join("\n")}\n        """\n`;
+    }
+    return `${doc.slice(0, doc.lastIndexOf('"""')).replace(/\s+$/, "")}\n${lines.join("\n")}\n        """\n`;
+  };
 
-${members.join("\n\n")}`;
-  });
+  // Per-module blocks: raw operation mixins, semantic resources, raw-response wrappers.
+  const rawMixinNames = new Map<string, { sync: string; async: string }>();
+  {
+    const used = new Set<string>(reg.used);
+    for (const [ns, rows] of pyGroups) {
+      const first = planFor(rows[0]!.resource, rows[0]!.op).semantic.py.resourceClass.replace(/Resource$/, "");
+      const sync = uniqueIdent(`_${first}Operations`, used);
+      const asyncName = uniqueIdent(`_Async${first}Operations`, used);
+      rawMixinNames.set(ns, { sync, async: asyncName });
+    }
+  }
 
-  const pyResourceDefs = pyGroups.flatMap(([_ns, rows]) => [false, true].map((asyncMode) => {
+  const pyNamespacePlans = surfacePlan.namespaces ?? [];
+  const pyNamespaceByResource = new Map(pyNamespacePlans.map((row) => [row.py.resource, row]));
+  const pyNamespaceByTs = new Map(pyNamespacePlans.map((row) => [row.ts.resource, row]));
+  const pyHolderNamespaces = pyNamespacePlans.filter((row) => !row.hasOperations);
+  const pyChildProperties = (ns: string, asyncMode: boolean): string[] =>
+    (pyNamespaceByResource.get(pyIdent(ns))?.children ?? []).flatMap((child) => {
+      const row = pyNamespaceByTs.get(child);
+      if (!row) return [];
+      const cls = asyncMode ? row.py.asyncResourceClass : row.py.resourceClass;
+      // Unquoted, so the package linker imports the child class for the annotation.
+      return [`    @property
+    def ${row.py.accessor}(self) -> ${cls}:
+        """\`${row.path.join(".")}\` operations."""
+        return self._client.${row.py.resource}`];
+    });
+  const rawMixin = (ns: string, rows: Array<{ resource: Resource; op: Operation }>, asyncMode: boolean): string => {
+    const names = rawMixinNames.get(ns)!;
+    const members: string[] = [];
+    for (const { resource, op } of rows) members.push(emitOp(resource, op, asyncMode));
+    for (const { resource, op } of rows) if (isPageable(op, api.schemas)) members.push(emitPager(resource, op, asyncMode));
+    for (const { resource, op } of rows) if (op.stream) members.push(emitStreamHelpers(resource, op, asyncMode));
+    return pyShadowSafeClass(`class ${asyncMode ? names.async : names.sync}(${asyncMode ? "_AsyncRawBase" : "_SyncRawBase"}):
+    """Operation-level methods for this resource. Reached through \`client.raw\`."""
+
+${members.join("\n\n")}`);
+  };
+
+  const resourceClass = (ns: string, rows: Array<{ resource: Resource; op: Operation }>, asyncMode: boolean): string => {
     const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
-    const resourceClass = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
-    const clientType = asyncMode ? `Async${className}` : className;
+    const cls = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
+    const clientType = asyncMode ? asyncClassName : className;
     const members = rows.map(({ resource, op }) => {
       const planned = planFor(resource, op);
       const alias = aliasName(aliasesMap, resource, op);
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
-      const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      const rawReturn = pyReturnType(op, alias);
       const modelType = model
         ? model.array
           ? `list[${model.itemNullable ? opt(model.name) : model.name}]`
@@ -4434,8 +5256,8 @@ ${members.join("\n\n")}`;
       const call = asyncMode ? `await ${invoke}` : invoke;
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       const validated = model?.array
-        ? `[${model.itemNullable ? `None if item is None else ` : ""}${model.name}.model_validate(item, strict=self._client._strict_response_validation) for item in data]`
-        : `${model?.name}.model_validate(data, strict=self._client._strict_response_validation)`;
+        ? `[${model.itemNullable ? `None if item is None else ` : ""}${model.name}.model_validate(item, strict=self._client._strict_response_validation) for item in _data]`
+        : `${model?.name}.model_validate(_data, strict=self._client._strict_response_validation)`;
       // With validation off, hand back the raw decoded body exactly like the
       // TypeScript surface: no lax Pydantic coercion, no foreign exception
       // type. Models materialize only when the caller opted into validation,
@@ -4445,10 +5267,15 @@ ${members.join("\n\n")}`;
         except _PydanticValidationError as error:
             raise ValidationError("$", "$: response does not match the declared schema") from error`;
       const body = model
-        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return data\n${modelReturn}`
+        ? `${setup}        _data = ${call}\n${model.nullable ? "        if _data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return _data\n${modelReturn}`
         : `${setup}        return ${call}`;
+      const doc = withExample(
+        withRaises(pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs)), op),
+        op.stream && !op.streamJson ? undefined : pyExampleCall(resource, op, pyIdent(ns), planned.semantic.py.method, asyncMode),
+        asyncMode,
+      );
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}${body}`;
+${doc}${body}`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
@@ -4470,18 +5297,37 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDo
       const args = list.op.pagination?.location === "body"
         ? (queryArg ? `${bodyArg}, ${queryArg}, *, ${controls}` : `${bodyArg}, *, ${controls}`)
         : `${queryArg ?? `query: ${opt("dict[str, object]")} = None`}, *, ${controls}`;
-      const names = list.op.pagination?.location === "body"
+      const callNames = list.op.pagination?.location === "body"
         ? `body${list.op.queryParams.length ? ", query=query" : ""}, max_retries=max_retries, timeout=timeout`
-        : "query, max_retries=max_retries, timeout=timeout";
+        : `${list.op.pagination || list.op.queryParams.length ? "query, " : ""}max_retries=max_retries, timeout=timeout`;
       const item = pyListItemType(list.op, api, typeAliases, pep604, pyHoist(list.op, alias, "Response"));
+      const pagerExample = asyncMode
+        ? `            >>> import asyncio
+            >>> from ${brand.importName} import ${asyncClassName}
+            >>> async def main() -> None:
+            ...     client = ${asyncClassName}()
+            ...     async for item in client.${pyIdent(ns)}.${primary}():
+            ...         print(item)
+            >>> asyncio.run(main())`
+        : `            >>> from ${brand.importName} import ${className}
+            >>> client = ${className}()
+            >>> for item in client.${pyIdent(ns)}.${primary}():
+            ...     print(item)`;
+      const pagerDoc = !queryRequired && !bodyRequired
+        ? `        """Iterate through every item returned by this resource, fetching pages as needed.
+
+        Example:
+${pagerExample}
+        """`
+        : `        """Iterate through every item returned by this resource, fetching pages as needed."""`;
       members.push(`    def ${primary}(self, ${args}) -> ${asyncMode ? `AsyncIterator[${item}]` : `Iterator[${item}]`}:
-        """Iterate through every item returned by this resource."""
-        return self._client.${rawPrimary}(${names})`);
+${pagerDoc}
+        return self._client.raw._${rawPrimary}(${callNames})`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
         members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, ${args}) -> list[${item}]:
         """Collect every item from the generated paginator."""
-        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(${names})`);
+        return ${asyncMode ? "await " : ""}self._client.raw._${rawDeprecated}(${callNames})`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
@@ -4493,138 +5339,293 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDo
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       members.push(`    def stream(${contract.args.join(", ")}) -> ${asyncMode ? "_AsyncSseStream" : "_SseStream"}:
         """Open the Server-Sent Events stream for this resource."""
-${setup}        return self._client.${helper.stream}(${contract.callArgs.join(", ")})`);
+${setup}        return self._client.raw._${helper.stream}(${contract.callArgs.join(", ")})`);
       members.push(`    def iterate(${contract.args.join(", ")}) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
         """Iterate decoded events for this resource."""
-${setup}        return self._client.${helper.iterate}(${contract.callArgs.join(", ")})`);
+${setup}        return self._client.raw._${helper.iterate}(${contract.callArgs.join(", ")})`);
     }
-    return `class ${resourceClass}:
-    """Typed operations for this API resource."""
+    members.push(...pyChildProperties(ns, asyncMode));
+    return pyShadowSafeClass(`class ${cls}:
+    """Typed operations for this API resource. Reached as \`client.${pyIdent(ns)}\`."""
 
     def __init__(self, client: ${clientType}) -> None:
         self._client = client
 
-${members.join("\n\n")}`;
-  }));
+${members.join("\n\n")}`);
+  };
 
-  const pyWithRawApiDefs = [false, true].map((asyncMode) => {
-    const apiClass = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
-    const wrappedType = asyncMode ? "AsyncRawAPI" : "RawAPI";
-    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const raw = planFor(resource, op).raw.py;
-      const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
-      const pathNames = sanitize
-        ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-        : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-      const args = [
-        "self",
-        ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-        ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
-        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-        `max_retries: ${opt("int")} = None`,
-        `timeout: ${opt("float")} = None`,
-        `idempotency_key: ${opt("str")} = None`,
-        ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
-      ];
-      const names = [
-        ...pathNames,
-        ...(op.body ? ["body"] : []),
-        ...(op.queryParams.length ? ["query"] : []),
-        ...(op.headerParams.length ? ["headers"] : []),
-        ...(op.cookieParams.length ? ["cookies"] : []),
-        "max_retries", "timeout", "idempotency_key",
-        ...(op.stream ? ["last_event_id"] : []),
-      ];
-      const resultType = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
-      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        token = _CAPTURED_RESPONSE.set(None)
-        try:
-            data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${names.join(", ")})
-            return _captured_with_data(data)
-        finally:
-            _CAPTURED_RESPONSE.reset(token)`;
-    }));
-    return `class ${apiClass}:
-    """Operation-level results paired with their underlying HTTP response."""
-
-    def __init__(self, wrapped: ${wrappedType}) -> None:
-        self._wrapped = wrapped
-
-${members.join("\n\n")}`;
-  });
-
-  const pyWithRawResourceDefs = pyGroups.flatMap(([_ns, rows]) => [false, true].map((asyncMode) => {
+  const withRawResourceClass = (_ns: string, rows: Array<{ resource: Resource; op: Operation }>, asyncMode: boolean): string => {
     const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
-    const resourceClass = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
-    const wrapperClass = `_WithRaw${resourceClass}`;
+    const cls = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
+    const wrapperClass = `_WithRaw${cls}`;
     const members = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const planned = planFor(resource, op);
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
-      const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      const rawReturn = pyReturnType(op, alias);
       const modelType = model
         ? model.array
           ? `list[${model.itemNullable ? opt(model.name) : model.name}]`
           : model.name
         : undefined;
-      const resultType = model && modelType ? (model.nullable ? opt(modelType) : modelType) : rawReturn;
+      const resultType = model && modelType ? pyUnion([rawReturn, model.nullable ? opt(modelType) : modelType], pep604) : rawReturn;
       const publicNames = contract.args.slice(1).filter((arg) => arg !== "*").map((arg) => (arg.split(":", 1)[0] ?? "").trim());
       const positional = publicNames.slice(0, op.pathParams.length);
       const keyword = publicNames.slice(op.pathParams.length).map((name) => `${name}=${name}`);
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ApiResponse[${resultType}]:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}        token = _CAPTURED_RESPONSE.set(None)
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}        _token = _CAPTURED_RESPONSE.set(None)
         try:
-            data = ${asyncMode ? "await " : ""}self._wrapped.${planned.semantic.py.method}(${[...positional, ...keyword].join(", ")})
-            return _captured_with_data(data)
+            _data = ${asyncMode ? "await " : ""}self._wrapped.${planned.semantic.py.method}(${[...positional, ...keyword].join(", ")})
+            return _captured_with_data(_data)
         finally:
-            _CAPTURED_RESPONSE.reset(token)`;
+            _CAPTURED_RESPONSE.reset(_token)`;
     });
-    return `class ${wrapperClass}:
+    // Mixed resource naming that already emitted a model union also needs a shadow-safe List.
+    return pyShadowSafeClass(`class ${wrapperClass}:
     """Operation results paired with their underlying HTTP response."""
 
-    def __init__(self, wrapped: ${resourceClass}) -> None:
+    def __init__(self, wrapped: ${cls}) -> None:
         self._wrapped = wrapped
 
-${members.join("\n\n")}`;
-  }));
+${members.join("\n\n")}`);
+  };
 
-  const pyWithRawContainer = (asyncMode: boolean) => {
+  const withRawRawApi = (asyncMode: boolean): string => {
+    const apiClass = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
+    const wrappedType = asyncMode ? "AsyncRawAPI" : "RawAPI";
+    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
+      const alias = aliasName(aliasesMap, resource, op);
+      const raw = planFor(resource, op).raw.py;
+      const pathNames = pathNamesFor(op);
+      const args = rawArgs(op, alias, pathNames);
+      const callNames = rawNames(op, pathNames);
+      const resultType = pyReturnType(op, alias);
+      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        _token = _CAPTURED_RESPONSE.set(None)
+        try:
+            _data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${callNames.join(", ")})
+            return _captured_with_data(_data)
+        finally:
+            _CAPTURED_RESPONSE.reset(_token)`;
+    }));
+    return pyShadowSafeClass(`class ${apiClass}:
+    """Operation-level results paired with their underlying HTTP response."""
+
+    def __init__(self, wrapped: ${wrappedType}) -> None:
+        self._wrapped = wrapped
+${members.length ? `\n${members.join("\n\n")}` : ""}`);
+  };
+
+  const rawApi = (asyncMode: boolean): string => {
+    const mixins = pyGroups.map(([ns]) => (asyncMode ? rawMixinNames.get(ns)!.async : rawMixinNames.get(ns)!.sync));
+    const base = mixins.length ? mixins.join(", ") : asyncMode ? "_AsyncRawBase" : "_SyncRawBase";
+    return `class ${asyncMode ? "AsyncRawAPI" : "RawAPI"}(${base}):
+    """Exact operation-level compatibility surface: one method per operation, wire-shaped arguments.
+
+    Prefer the resource methods (\`client.<resource>.<verb>\`). This surface exists for
+    callers that need the spec's own operation names.
+    """`;
+  };
+
+  const withRawContainer = (asyncMode: boolean): string => {
     const cls = asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse";
-    const clientType = asyncMode ? `Async${className}` : className;
+    const clientType = asyncMode ? asyncClassName : className;
     const rawWrapper = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
     const aliases = pyGroups.map(([ns, rows]) => {
       const planned = planFor(rows[0]!.resource, rows[0]!.op);
-      const resourceClass = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
-      return `        self.${pyIdent(ns)}: _WithRaw${resourceClass} = _WithRaw${resourceClass}(client.${pyIdent(ns)})`;
+      const resourceCls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
+      return `        self.${pyIdent(ns)}: _WithRaw${resourceCls} = _WithRaw${resourceCls}(client.${pyIdent(ns)})`;
     });
     return `class ${cls}:
-    """Raw-response accessors for one generated client."""
+    """Raw-response accessors: every method returns ApiResponse(data, response, request_id)."""
 
     def __init__(self, client: ${clientType}) -> None:
         self.raw: ${rawWrapper} = ${rawWrapper}(client.raw)
 ${aliases.join("\n")}`;
   };
 
-  const pyAliases = (asyncMode: boolean) => pyGroups.map(([ns, rows]) => {
+  const resourceAttributes = (asyncMode: boolean) => pyGroups.map(([ns, rows]) => {
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
     const cls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
-    const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasName(aliasesMap, resource, op)}=self.${planFor(resource, op).raw.py}`);
+    const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasName(aliasesMap, resource, op)}=self.raw.${planFor(resource, op).raw.py}`);
     return `        self.${pyIdent(ns)}: ${cls} = ${cls}(self)\n${compatibility.join("\n")}`;
-  });
+  }).concat(pyHolderNamespaces.map((holder) => {
+    const cls = asyncMode ? holder.py.asyncResourceClass : holder.py.resourceClass;
+    return `        self.${holder.py.resource}: ${cls} = ${cls}(self)`;
+  }));
 
+  const clientExample = (() => {
+    for (const [ns, rows] of pyGroups) {
+      for (const { resource, op } of rows) {
+        if (op.method !== "get" || op.stream) continue;
+        const call = pyExampleCall(resource, op, pyIdent(ns), planFor(resource, op).semantic.py.method, false);
+        if (call) return call;
+      }
+    }
+    return undefined;
+  })();
+
+  const clientClass = (asyncMode: boolean): string => {
+    const cls = asyncMode ? asyncClassName : className;
+    const base = asyncMode ? runtimeBase.async : runtimeBase.sync;
+    const authType = asyncMode ? "AsyncAuthConfig" : "AuthConfig";
+    const httpType = asyncMode ? "httpx.AsyncClient" : "httpx.Client";
+    const backoffType = asyncMode ? "AsyncBackoff" : "Backoff";
+    const sleepType = asyncMode ? "AsyncSleep" : "Sleep";
+    const example = clientExample
+      ? asyncMode
+        ? `
+
+    Example:
+        >>> import asyncio
+        >>> from ${brand.importName} import ${cls}
+        >>> async def main() -> None:
+        ...     async with ${cls}() as client:
+        ...         ${clientExample.replace(/^client/, "await client")}
+        >>> asyncio.run(main())`
+        : `
+
+    Example:
+        >>> from ${brand.importName} import ${cls}
+        >>> with ${cls}() as client:
+        ...     ${clientExample}`
+      : "";
+    return `class ${cls}(${base}):
+    """${asyncMode ? "Asynchronous" : "Synchronous"} client for ${escapePyDoc(api.name)}.
+
+    Credentials come from \`token\` (or \`api_key\`), else the ${brand.tokenEnv} environment
+    variable. The base URL comes from \`base_url\`, else ${brand.baseUrlEnv}, else
+    ${escapePyDoc(api.baseUrl || "the URL in the spec")}. Retries, timeouts and redirects apply to every call.${example}
+    """
+
+    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: Union[float, httpx.Timeout, None] = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt(authType)} = None, http_client: ${opt(httpType)} = None, backoff: ${opt(backoffType)} = None, sleep: ${opt(sleepType)} = None, max_elapsed_time: ${opt("float")} = None, *, api_key: ${opt("str")} = None) -> None:
+        if api_key is not None and token is not None and api_key != token:
+            raise TypeError("pass token or api_key, not both")
+        super().__init__(base_url=base_url, token=token if token is not None else api_key, max_retries=max_retries, timeout=timeout, validate=validate, strict_response_validation=strict_response_validation, headers=headers, max_elapsed_time=max_elapsed_time, auth=auth, http_client=http_client, backoff=backoff, sleep=sleep)
+        self.raw: ${asyncMode ? "AsyncRawAPI" : "RawAPI"} = ${asyncMode ? "AsyncRawAPI" : "RawAPI"}(self)
+${resourceAttributes(asyncMode).join("\n")}
+        self.with_raw_response: ${asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse"} = ${asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse"}(self)
+
+    def with_options(self, *, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: Union[float, httpx.Timeout, None] = None, headers: ${opt("dict[str, str]")} = None) -> ${cls}:
+        """A new client with the given settings changed and the rest kept.
+
+        The copy shares this client's connection pool and does not close it.
+
+        Example:
+            >>> from ${brand.importName} import ${cls}
+            >>> client = ${cls}()
+            >>> quick = client.with_options(timeout=5.0, max_retries=0)
+        """
+        return type(self)(
+            base_url=self.base_url if base_url is None else base_url,
+            token=(self._token or "") if token is None else token,
+            max_retries=self.max_retries if max_retries is None else max_retries,
+            timeout=self.timeout if timeout is None else timeout,
+            validate=self._validate,
+            strict_response_validation=self._strict_response_validation,
+            headers={**self._default_headers, **(headers or {})},
+            auth=self._auth,
+            http_client=self._http,
+            backoff=self._backoff,
+            sleep=self._sleep,
+            max_elapsed_time=None if math.isinf(self._max_elapsed_time) else self._max_elapsed_time,
+        )
+
+    copy = with_options
+
+    if not TYPE_CHECKING:
+        def __getattr__(self, name: str) -> Any:
+            # Operation-level methods moved to client.raw. Old direct calls keep working
+            # at runtime; type checkers see only the documented surface.
+            raw = self.__dict__.get("raw")
+            if raw is not None and not name.startswith("_"):
+                for candidate in (name, "_" + name):
+                    try:
+                        return getattr(raw, candidate)
+                    except AttributeError:
+                        pass
+            raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")`;
+  };
+
+  const ctx: PyRuntimeContext = {
+    opt,
+    stream,
+    authSchemes: compiledAuthSchemes as Record<string, unknown>,
+    legacyAuthScheme,
+    sensitiveHeaders: credentialNames(api).headers,
+    sensitiveQuery: credentialNames(api).query,
+    cursorKeys: CURSOR_KEYS,
+    nestedCursorKeys: NESTED_CURSOR_KEYS,
+    cursorEnvelopes: CURSOR_ENVELOPES,
+    looseRowKeys: LOOSE_ROW_KEYS,
+    envelopeSkip: [...ENVELOPE_SKIP],
+    idempotencyHeader: IDEMPOTENCY_HEADER,
+    safeMethods: SAFE_METHODS,
+    ...(pyGqlOps.length ? { graphqlDocuments: Object.fromEntries(pyGqlOps.map((op) => [op.id, op.graphql?.document ?? ""])) } : {}),
+    brand,
+  };
+
+  // Resource blocks are emitted before the types block is read: emission registers hoisted shapes.
+  const resourceBlocks: PyBlock[] = pyGroups.flatMap(([ns, rows]) => {
+    const module = `resources/${moduleNames.get(ns)}`;
+    return [
+      { module, code: rawMixin(ns, rows, false) },
+      { module, code: rawMixin(ns, rows, true) },
+      { module, code: resourceClass(ns, rows, false) },
+      { module, code: resourceClass(ns, rows, true) },
+      { module, code: withRawResourceClass(ns, rows, false) },
+      { module, code: withRawResourceClass(ns, rows, true) },
+    ];
+  });
+  // A namespace that only holds child namespaces (`oauth` over `oauth.grants`) gets its own module.
+  for (const holder of pyHolderNamespaces) moduleNames.set(holder.py.resource, uniqueIdent(pyModuleName(holder.py.resource), takenModules));
+  resourceBlocks.push(...pyHolderNamespaces.flatMap((holder) => [false, true].map((asyncMode): PyBlock => ({
+    module: `resources/${moduleNames.get(holder.py.resource)}`,
+    code: pyShadowSafeClass(`class ${asyncMode ? holder.py.asyncResourceClass : holder.py.resourceClass}:
+    """Namespace for \`${holder.path.join(".")}\` resources. Reached as \`client.${holder.py.resource}\`."""
+
+    def __init__(self, client: ${asyncMode ? asyncClassName : className}) -> None:
+        self._client = client
+
+${pyChildProperties(holder.py.resource, asyncMode).join("\n\n")}`),
+  }))));
+  const rawBlocks: PyBlock[] = [
+    { module: "_raw", code: rawApi(false) },
+    { module: "_raw", code: rawApi(true) },
+    { module: "_raw", code: withRawRawApi(false) },
+    { module: "_raw", code: withRawRawApi(true) },
+  ];
+  const clientBlocks: PyBlock[] = [
+    { module: "_client", code: withRawContainer(false) },
+    { module: "_client", code: withRawContainer(true) },
+    { module: "_client", code: clientClass(false) },
+    { module: "_client", code: clientClass(true) },
+  ];
   // Hoisted shapes come after the component types. Nothing here is order sensitive: a
   // class body annotation is a string, and the functional form quotes what it names.
   const hoisted = [...reg.types.values()];
-  const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}${pyModelDefs.length ? `${pyModelDefs.join("\n\n")}\n\n` : ""}`;
+  const typeBlocks = [schemaTypes.trim(), ...hoisted, ...pyModelDefs].filter(Boolean);
+  const validationSource = pyValidationTables ? pyValidationSource(pyValidationTables).trim() : "";
+  const blocks: PyBlock[] = [
+    { module: "_version", code: versionModule(brand) },
+    { module: "_constants", code: constantsModule(ctx) },
+    { module: "_types", code: typesModule(ctx) },
+    { module: "_utils", code: utilsModule(ctx) },
+    { module: "_exceptions", code: exceptionsModule(ctx) },
+    ...(validationSource ? [{ module: "_validation", code: validationSource }] : []),
+    { module: "_streaming", code: streamingModule(ctx) },
+    ...typeBlocks.map((code) => ({ module: "types/__init__", code })),
+    { module: "_base_client", code: renameRuntimeBase(baseClientModule(ctx)) },
+    ...resourceBlocks,
+    ...rawBlocks,
+    ...clientBlocks,
+  ];
+
   const resourceTypes = pyGroups.flatMap(([_ns, rows]) => {
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
     return [planned.semantic.py.resourceClass, planned.semantic.py.asyncResourceClass];
-  });
-  const asyncClassName = `Async${className}`;
+  }).concat(pyHolderNamespaces.flatMap((holder) => [holder.py.resourceClass, holder.py.asyncResourceClass]));
   const publicNames = [...new Set([
     "NOT_GIVEN", "JsonNull", "JSON_NULL", "BearerAuth", "ApiKeyAuth", "BasicAuth", "ApiResponse",
     "AuthCredential", "AuthProvider", "AsyncAuthProvider", "AuthConfig", "AsyncAuthConfig", "RetryContext",
@@ -4632,1889 +5633,152 @@ ${aliases.join("\n")}`;
     ...typeAliases.values(), ...reg.types.keys(), ...[...responseModels.values()].map((model) => model.name),
     ...(pyValidationTables ? ["ValidationError"] : []),
     "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError", "BadRequestError",
-    "UnprocessableEntityError", "TimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
-    "ResponseDecodeError", "InternalServerError", "NotFoundError", "ConflictError", "GraphqlError",
+    "UnprocessableEntityError", "ApiTimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
+    "ResponseDecodeError", "InternalServerError", "NotFoundError", "ConflictError", "GraphqlError", "PaginationError",
     "RawAPI", "AsyncRawAPI", className, asyncClassName, ...resourceTypes,
   ])].sort();
-  const extras = ["Any", "AsyncIterator", "Awaitable", "Callable", "Generic", "Iterator", "Mapping", "TypeVar", "Union"];
-  if (!pep604) extras.push("Optional");
-  if (types.includes("Literal[")) extras.push("Literal");
-  const typing = types.includes("TypedDict")
-    ? `from typing import ${extras.join(", ")}
-
-from typing_extensions import NotRequired, TypedDict`
-    : `from typing import ${extras.join(", ")}
-
-from typing_extensions import TypedDict`;
-  return `from __future__ import annotations
-
-# This package ships a sync client and an async client. Sync is the default import.
-import asyncio
-import base64
-import inspect
-import json
-import math
-import os
-import random
-import secrets
-import socket
-import time
-from contextvars import ContextVar
-from email.utils import parsedate_to_datetime
-from typing import NamedTuple
-from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
-import httpx
-${typing}
-from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field, ValidationError as _PydanticValidationError, field_validator as _field_validator
-
-__doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
-__all__ = ${JSON.stringify(publicNames, null, 4)}
-
-class _NotGiven:
-    """Sentinel type for an omitted optional request value."""
-
-    __slots__ = ()
-
-
-NOT_GIVEN = _NotGiven()
-
-class JsonNull:
-    """Explicit JSON null request body. Distinct from an omitted body."""
-    __slots__ = ()
-
-
-JSON_NULL = JsonNull()
-
-
-class BearerAuth(NamedTuple):
-    """Bearer credential supplied to a declared authentication scheme."""
-
-    token: str
-    kind: str = "bearer"
-
-
-class ApiKeyAuth(NamedTuple):
-    """API key credential supplied to a declared authentication scheme."""
-
-    value: str
-    kind: str = "apiKey"
-
-
-class BasicAuth(NamedTuple):
-    """Basic authentication credential."""
-
-    username: str
-    password: str = ""
-    kind: str = "basic"
-
-
-_ResponseT = TypeVar("_ResponseT")
-
-
-class ApiResponse(tuple[_ResponseT, httpx.Response, ${opt("str")}], Generic[_ResponseT]):
-    """Call-scoped result. The default SDK methods continue to return data directly."""
-    __slots__ = ()
-
-    def __new__(cls, data: _ResponseT, response: httpx.Response, request_id: ${opt("str")} = None) -> ApiResponse[_ResponseT]:
-        return tuple.__new__(cls, (data, response, request_id))
-
-    @property
-    def data(self) -> _ResponseT:
-        return self[0]
-
-    @property
-    def response(self) -> httpx.Response:
-        return self[1]
-
-    @property
-    def request_id(self) -> ${opt("str")}:
-        return self[2]
-
-
-AuthCredential = Union[BearerAuth, ApiKeyAuth, BasicAuth]
-AuthProvider = Union[AuthCredential, Callable[[], AuthCredential]]
-AsyncAuthProvider = Union[AuthCredential, Callable[[], Union[AuthCredential, Awaitable[AuthCredential]]]]
-AuthConfig = Union[AuthProvider, Mapping[str, AuthProvider]]
-AsyncAuthConfig = Union[AsyncAuthProvider, Mapping[str, AsyncAuthProvider]]
-
-
-class RetryContext(TypedDict, total=False):
-    """Inputs supplied to a caller-provided retry backoff function."""
-
-    attempt: int
-    response: httpx.Response
-    error: object
-    retry_after: float
-
-
-Backoff = Callable[[RetryContext], float]
-AsyncBackoff = Callable[[RetryContext], Union[float, Awaitable[float]]]
-Sleep = Callable[[float], None]
-AsyncSleep = Callable[[float], Union[None, Awaitable[None]]]
-
-
-_CAPTURED_RESPONSE: ContextVar[${opt("ApiResponse[Any]")}] = ContextVar("lockstep_captured_response", default=None)
-_AUTH_SCHEMES = ${JSON.stringify(compiledAuthSchemes, null, 2)}
-_LEGACY_AUTH_SCHEME = ${JSON.stringify(legacyAuthScheme)}
-
-def _path_seg(value: object) -> str:
-    return _urlquote(str(value), safe="-_.!~*'()")
-
-
-_SENSITIVE_HEADER_NAMES = set(${JSON.stringify(credentialNames(api).headers)})
-_SENSITIVE_QUERY_NAMES = set(${JSON.stringify(credentialNames(api).query)})
-
-
-def _credential_like(name: object) -> bool:
-    compact = str(name).lower().replace("-", "").replace("_", "")
-    return compact == "password" or compact == "privatekey" or compact.endswith("secret") or compact.endswith("key") or "token" in compact or "credential" in compact or compact.endswith("signature")
-
-
-def _body_credential_like(name: object) -> bool:
-    compact = str(name).lower().replace("-", "").replace("_", "")
-    return _credential_like(name) or compact == "password" or compact.endswith("secret") or compact == "privatekey"
-
-
-def _redact_headers(headers: object) -> dict[str, str]:
-    items = headers.items() if hasattr(headers, "items") else []
-    return {
-        str(key): "[REDACTED]" if str(key).lower() in _SENSITIVE_HEADER_NAMES or _credential_like(key) else str(value)
-        for key, value in items
-    }
-
-
-def _redact_url(url: str, path_template: str = "") -> str:
-    parsed = urlsplit(url)
-    path = parsed.path
-    if path_template:
-        actual = path.split("/")
-        template = path_template.split("/")
-        start = len(actual) - len(template)
-        for index, segment in enumerate(template):
-            if segment.startswith("{") and segment.endswith("}") and _credential_like(segment[1:-1]):
-                actual_index = start + index
-                if actual_index >= 0:
-                    actual[actual_index] = "%5BREDACTED%5D"
-        path = "/".join(actual)
-    query = [
-        (key, "[REDACTED]" if key.lower() in _SENSITIVE_QUERY_NAMES or _credential_like(key) else value)
-        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-    ]
-    return urlunsplit((parsed.scheme, parsed.netloc, path, urlencode(query, doseq=True), parsed.fragment))
-
-
-${types}class Upload:
-    """A binary multipart part with explicit wire metadata."""
-    def __init__(self, data: bytes, filename: str, content_type: str = "application/octet-stream") -> None:
-        self.data: bytes = bytes(data)
-        self.filename: str = filename
-        self.content_type: str = content_type
-
-
-def _redact_body(value: object, seen=None) -> object:
-    if isinstance(value, (Upload, bytes, bytearray, memoryview)):
-        if isinstance(value, Upload):
-            return {"data": "[BINARY]", "filename": value.filename, "content_type": value.content_type}
-        return "[BINARY]"
-    if not isinstance(value, (dict, list, tuple)):
-        return value
-    seen = set() if seen is None else seen
-    marker = id(value)
-    if marker in seen:
-        return "[CIRCULAR]"
-    seen.add(marker)
-    if isinstance(value, dict):
-        return {
-            key: "[REDACTED]" if _body_credential_like(key) else _redact_body(item, seen)
-            for key, item in value.items()
-        }
-    return [_redact_body(item, seen) for item in value]
-
-
-def _form_pairs(body):
-    """Flatten a form/multipart body to wire pairs (style=form, explode=true), mirroring the TS client."""
-    out = []
-
-    def walk(prefix, value):
-        if value is None:
-            return
-        if isinstance(value, (list, tuple)):
-            for item in value:
-                walk(prefix, item)
-        elif isinstance(value, dict):
-            for key, inner in value.items():
-                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
-        else:
-            out.append((prefix, str(value)))
-
-    if isinstance(body, dict):
-        for key, value in body.items():
-            walk(str(key), value)
-    return out
-
-
-def _multipart_pairs(body):
-    """Flatten multipart values while preserving Upload and raw byte values."""
-    out = []
-
-    def walk(prefix, value):
-        if value is None:
-            return
-        if isinstance(value, (Upload, bytes, bytearray, memoryview)):
-            out.append((prefix, value))
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                walk(prefix, item)
-        elif isinstance(value, dict):
-            for key, inner in value.items():
-                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
-        else:
-            out.append((prefix, str(value)))
-
-    if isinstance(body, dict):
-        for key, value in body.items():
-            walk(str(key), value)
-    return out
-
-
-def _multipart_boundary(pairs):
-    """Choose a runtime boundary that cannot occur in any part payload."""
-    payloads = []
-    for _, value in pairs:
-        if isinstance(value, Upload):
-            payloads.append(value.data)
-        elif isinstance(value, (bytes, bytearray, memoryview)):
-            payloads.append(bytes(value))
-        else:
-            payloads.append(str(value).encode())
-    while True:
-        boundary = "----lockstep-" + secrets.token_hex(16)
-        marker = boundary.encode()
-        if all(marker not in payload for payload in payloads):
-            return boundary
-
-
-def _safe_multipart_metadata(value, label):
-    text = str(value)
-    if "\\r" in text or "\\n" in text:
-        raise ValueError(f"multipart {label} must not contain CR or LF")
-    return text.replace('"', "%22")
-
-
-${stream
-    ? `def _sse_value(payload: str) -> object:
-    try:
-        return json.loads(payload)
-    except Exception:
-        return payload
-
-
-def _sse_frames(lines, on_id):
-    data = []
-    event_id = None
-    for raw in lines:
-        line = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
-        line = line.rstrip("\\r\\n")
-        if line == "":
-            payload = "\\n".join(data)
-            data = []
-            if payload and payload != "[DONE]":
-                # Committed at dispatch, as EventSource does, so a resume asks for what comes after.
-                if event_id is not None:
-                    on_id(event_id)
-                yield _sse_value(payload)
-            event_id = None
-        elif line.startswith("data:"):
-            value = line[5:]
-            data.append(value[1:] if value.startswith(" ") else value)
-        elif line.startswith("id:"):
-            event_id = line[3:].strip()
-    payload = "\\n".join(data)
-    if payload and payload != "[DONE]":
-        if event_id is not None:
-            on_id(event_id)
-        yield _sse_value(payload)
-
-
-async def _asse_frames(lines, on_id):
-    data = []
-    event_id = None
-    async for raw in lines:
-        line = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
-        line = line.rstrip("\\r\\n")
-        if line == "":
-            payload = "\\n".join(data)
-            data = []
-            if payload and payload != "[DONE]":
-                if event_id is not None:
-                    on_id(event_id)
-                yield _sse_value(payload)
-            event_id = None
-        elif line.startswith("data:"):
-            value = line[5:]
-            data.append(value[1:] if value.startswith(" ") else value)
-        elif line.startswith("id:"):
-            event_id = line[3:].strip()
-    payload = "\\n".join(data)
-    if payload and payload != "[DONE]":
-        if event_id is not None:
-            on_id(event_id)
-        yield _sse_value(payload)
-
-
-def _parse_sse(text: str) -> list[object]:
-    return list(_sse_frames(text.splitlines(), lambda _event_id: None))
-
-
-
-class _SseStream:
-    def __init__(self, open_response, on_id) -> None:
-        self._open_response = open_response
-        self._on_id = on_id
-        self._response = None
-        self._events = None
-        self.last_event_id = None
-
-    def _record_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-        self._on_id(event_id)
-
-    def __enter__(self):
-        self._response = self._open_response()
-        self._events = _sse_frames(self._response.iter_lines(), self._record_id)
-        return self
-
-    def __iter__(self):
-        if self._events is None:
-            raise RuntimeError("use stream inside with")
-        return self
-
-    def __next__(self):
-        if self._events is None:
-            raise RuntimeError("use stream inside with")
-        try:
-            return next(self._events)
-        except httpx.TimeoutException as cause:
-            self.close()
-            raise TimeoutError(cause) from cause
-        except httpx.TransportError as cause:
-            self.close()
-            raise ApiConnectionError(cause) from cause
-
-    def close(self) -> None:
-        response, self._response = self._response, None
-        self._events = None
-        if response is not None:
-            response.close()
-
-    def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
-
-
-class _AsyncSseStream:
-    def __init__(self, open_response, on_id) -> None:
-        self._open_response = open_response
-        self._on_id = on_id
-        self._response = None
-        self._events = None
-        self.last_event_id = None
-
-    def _record_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-        self._on_id(event_id)
-
-    async def __aenter__(self):
-        response = await self._open_response()
-        self._response = response
-        self._events = _asse_frames(response.aiter_lines(), self._record_id)
-        return self
-
-    def __aiter__(self):
-        return self
-
-    async def __anext__(self):
-        if self._events is None:
-            raise RuntimeError("use stream inside async with")
-        try:
-            return await self._events.__anext__()
-        except asyncio.CancelledError:
-            await self.aclose()
-            raise
-        except httpx.TimeoutException as cause:
-            await self.aclose()
-            raise TimeoutError(cause) from cause
-        except httpx.TransportError as cause:
-            await self.aclose()
-            raise ApiConnectionError(cause) from cause
-
-    async def aclose(self) -> None:
-        events, self._events = self._events, None
-        response, self._response = self._response, None
-        if events is not None:
-            await events.aclose()
-        if response is not None:
-            await response.aclose()
-
-    async def __aexit__(self, exc_type, exc, traceback) -> None:
-        await self.aclose()
-
-
-`
-    : ""}_BuiltinTimeoutError = TimeoutError
-
-
-${pyGqlDocs}def _error_code(body: object) -> ${opt("str")}:
-    if not isinstance(body, dict):
-        return None
-    nested = body.get("error") if isinstance(body.get("error"), dict) else body
-    value = nested.get("code") if isinstance(nested, dict) else None
-    return value if isinstance(value, str) else None
-
-
-def _error_param(body: object) -> ${opt("str")}:
-    if not isinstance(body, dict):
-        return None
-    nested = body.get("error") if isinstance(body.get("error"), dict) else body
-    value = nested.get("param") if isinstance(nested, dict) else None
-    return value if isinstance(value, str) else None
-
-
-def _retry_after_ms(headers: object) -> ${opt("float")}:
-    get = getattr(headers, "get", None)
-    if not callable(get):
-        return None
-    raw_ms = get("Retry-After-Ms")
-    if raw_ms is None:
-        raw_ms = get("retry-after-ms")
-    if raw_ms is not None:
-        try:
-            value = float(raw_ms)
-            if math.isfinite(value) and value >= 0:
-                return value
-        except (TypeError, ValueError):
-            pass
-    raw = get("Retry-After")
-    if raw is None:
-        raw = get("retry-after")
-    if raw is None:
-        return None
-    try:
-        seconds = float(raw)
-        return seconds * 1000.0 if math.isfinite(seconds) and seconds >= 0 else None
-    except (TypeError, ValueError):
-        try:
-            return max(0.0, (parsedate_to_datetime(str(raw)).timestamp() - time.time()) * 1000.0)
-        except (TypeError, ValueError, OverflowError):
-            return None
-
-
-${pyValidationHelper}class ApiError(RuntimeError):
-    """Base error raised for an API or transport failure."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None, cause: object = None) -> None:
-        self.status: int = status
-        self.body: object = _redact_body(body)
-        self.request_id: ${opt("str")} = request_id
-        self.headers: dict[str, str] = _redact_headers(headers or {})
-        self.code: ${opt("str")} = code if code is not None else _error_code(body)
-        self.type: ${opt("str")} = type
-        self.__cause__: ${opt("BaseException")}
-        if cause is not None:
-            self.__cause__ = cause if isinstance(cause, BaseException) else RuntimeError(str(cause))
-        super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
-
-
-class AuthenticationError(ApiError):
-    """The server rejected the supplied authentication."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "authentication_error")
-
-
-class ForbiddenError(ApiError):
-    """The authenticated caller lacks permission."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "permission_error")
-
-
-class RateLimitError(ApiError):
-    """The server rate limited the request."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, retry_after: ${opt("float")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "rate_limit_error")
-        self.retry_after: ${opt("float")} = retry_after if retry_after is not None else _retry_after_ms(headers or {})
-
-
-class BadRequestError(ApiError):
-    """The server rejected the request as invalid."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "invalid_request")
-        self.param: ${opt("str")} = _error_param(body)
-
-
-class UnprocessableEntityError(BadRequestError):
-    """The request was well formed but could not be processed."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers)
-        self.type: ${opt("str")} = "unprocessable_entity"
-
-
-class TimeoutError(ApiError):
-    """The request exceeded its configured timeout."""
-
-    def __init__(self, cause: object = None) -> None:
-        super().__init__(0, {"error": "timeout"}, None, None, None, "timeout", cause)
-        self.aborted: bool = False
-
-
-class RequestAbortedError(ApiError):
-    """The caller cancelled or aborted the request."""
-
-    def __init__(self, cause: object = None) -> None:
-        super().__init__(0, {"error": "request aborted"}, None, None, None, "request_aborted", cause)
-        self.aborted: bool = True
-
-
-class ApiConnectionError(ApiError):
-    """The transport could not complete the request."""
-
-    def __init__(self, cause: object = None) -> None:
-        super().__init__(0, {"error": "connection failed"}, None, None, None, "connection_error", cause)
-
-
-class AuthProviderError(ApiError):
-    """A caller-provided authentication provider failed."""
-
-    def __init__(self, message: str, cause: object = None) -> None:
-        super().__init__(0, {"error": message}, None, None, None, "auth_provider_error", cause)
-
-
-class ResponseDecodeError(ApiError):
-    """A successful response could not be decoded as declared."""
-
-    def __init__(self, status: int, headers: object, request_id: ${opt("str")} = None, cause: object = None) -> None:
-        super().__init__(status, {"error": "invalid response body"}, request_id, dict(headers.items()) if hasattr(headers, "items") else {}, None, "response_decode_error", cause)
-
-
-class InternalServerError(ApiError):
-    """The server returned an internal failure."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "server_error")
-
-
-class NotFoundError(ApiError):
-    """The requested resource was not found."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "not_found")
-
-
-class ConflictError(ApiError):
-    """The request conflicted with current server state."""
-
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, body, request_id, headers, _error_code(body), "conflict")
-
-
-class GraphqlError(ApiError):
-    """A GraphQL response carried errors or omitted the selected field."""
-
-    def __init__(self, status: int, errors: object = None, partial_data: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
-        super().__init__(status, {"errors": errors}, request_id, headers, None, "graphql_error")
-        self.errors: object = _redact_body(errors)
-        self.partial_data: object = _redact_body(partial_data)
-
-
-def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
-    """A GraphQL error or missing selected field fails and preserves partial data."""
-    data = payload.get("data") if isinstance(payload, dict) else None
-    errors = payload.get("errors") if isinstance(payload, dict) else None
-    status = int(last_response.get("status", 200)) if isinstance(last_response, dict) else 200
-    request_id = last_response.get("request_id") if isinstance(last_response, dict) else None
-    headers = last_response.get("headers", {}) if isinstance(last_response, dict) else {}
-    if errors:
-        if isinstance(last_response, dict):
-            last_response["graphql_errors"] = _redact_body(errors)
-        raise GraphqlError(status, errors, data, request_id, headers)
-    if not isinstance(data, dict) or field not in data:
-        raise GraphqlError(status, [{"message": f'GraphQL response carried neither data for "{field}" nor an error'}], data, request_id, headers)
-    return data[field]
-
-
-def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
-    hdrs = dict(headers.items()) if headers is not None and hasattr(headers, "items") else {}
-    if status == 401:
-        return AuthenticationError(status, body, request_id, hdrs)
-    if status == 403:
-        return ForbiddenError(status, body, request_id, hdrs)
-    if status == 429:
-        return RateLimitError(status, body, request_id, hdrs)
-    if status == 400:
-        return BadRequestError(status, body, request_id, hdrs)
-    if status == 422:
-        return UnprocessableEntityError(status, body, request_id, hdrs)
-    if status == 404:
-        return NotFoundError(status, body, request_id, hdrs)
-    if status == 409:
-        return ConflictError(status, body, request_id, hdrs)
-    if status >= 500:
-        return InternalServerError(status, body, request_id, hdrs)
-    return ApiError(status, body, request_id, hdrs)
-
-
-def _cursor_value(holder: dict, keys: list) -> object:
-    for key in keys:
-        value = holder.get(key)
-        if isinstance(value, str) and value:
-            return value
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return value
-    return None
-
-
-def _loose_cursor(page: dict) -> object:
-    """Read the next cursor from the one shared list of names and envelopes."""
-    top = _cursor_value(page, ${JSON.stringify(CURSOR_KEYS)})
-    if top is not None:
-        return top
-    # A nested next is a cursor. A top-level next is usually a link.
-    for envelope in ${JSON.stringify(CURSOR_ENVELOPES)}:
-        holder = page if not envelope else page.get(envelope)
-        if not isinstance(holder, dict):
-            continue
-        block = holder.get("pagination")
-        if not isinstance(block, dict):
-            continue
-        nested = _cursor_value(block, ${JSON.stringify(NESTED_CURSOR_KEYS)})
-        if nested is not None:
-            return nested
-    return None
-
-
-def _wire_origin(parts) -> tuple:
-    """URL.origin, which the TypeScript pager compares: host casing and a default port carry no meaning."""
-    default = {"http": 80, "https": 443}.get(parts.scheme.lower())
-    return (parts.scheme.lower(), (parts.hostname or "").lower(), parts.port or default)
-
-
-def _continuation_query(next_value: object, base_url: str, path: str, current_query: dict) -> object:
-    if not isinstance(next_value, str) or not next_value:
-        return None
-    lower = next_value.lower()
-    if not (lower.startswith("http://") or lower.startswith("https://") or next_value.startswith(("/", "?", "./", "../")) or "?" in next_value or "/" in next_value):
-        return None
-    root = base_url[:-1] if base_url.endswith("/") else base_url
-    expected_url = root + (path if path.startswith("/") else "/" + path)
-    current_url = expected_url + (("?" + urlencode(current_query, doseq=True)) if current_query else "")
-    expected = urlsplit(expected_url)
-    linked = urlsplit(urljoin(current_url, next_value))
-    if (_wire_origin(linked), linked.path) != (_wire_origin(expected), expected.path):
-        return None
-    out = {}
-    for key, value in parse_qsl(linked.query, keep_blank_values=True):
-        if key not in out:
-            out[key] = value
-        elif isinstance(out[key], list):
-            out[key].append(value)
-        else:
-            out[key] = [out[key], value]
-    return out
-
-
-def _loose_rows(page: object, strict: bool = False) -> list:
-    """Rows for an undeclared itemsPath: the same keys the harness reads."""
-    if isinstance(page, list):
-        return page
-    if not isinstance(page, dict):
-        return []
-    for key in ${JSON.stringify(LOOSE_ROW_KEYS)}:
-        rows = page.get(key)
-        if isinstance(rows, list):
-            return rows
-    # One array-valued field outside the error/meta envelope keys is unambiguously the rows.
-    skip = ${JSON.stringify([...ENVELOPE_SKIP])}
-    arrays = [value for key, value in page.items() if key not in skip and isinstance(value, list)]
-    if len(arrays) == 1:
-        return arrays[0]
-    # A paginated page whose rows cannot be located must not read as an empty API.
-    if strict:
-        raise RuntimeError("cannot locate rows in page; keys were [" + ", ".join(page.keys()) + "]")
-    return []
-
-
-def _pagination_page_key(rows: list) -> str:
-    """Canonical row content used to reject a replayed page before yielding it twice."""
-    return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def _retry_delay(attempt: int, headers: object) -> float:
-    retry_after_ms = _retry_after_ms(headers)
-    if retry_after_ms is not None:
-        return min(60.0, retry_after_ms / 1000.0)
-    base = min(1.0 * (2 ** attempt), 8.0)
-    jitter = random.random() * 0.2 * base
-    return max(0.0, base - jitter)
-
-
-def _is_credential(value: object) -> bool:
-    if isinstance(value, (BearerAuth, ApiKeyAuth, BasicAuth)):
-        return True
-    return isinstance(value, dict) and value.get("kind") in ("bearer", "apiKey", "basic")
-
-
-def _origin(url: str) -> tuple:
-    """Effective HTTP origin: scheme and host case-insensitive, default ports explicit.
-    http://API.example.com:80 and http://api.example.com are the same origin."""
-    parts = urlsplit(url)
-    scheme = (parts.scheme or "").lower()
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
-    if port is None:
-        port = {"http": 80, "https": 443}.get(scheme)
-    return (scheme, (parts.hostname or "").lower(), port)
-
-
-def _credential_kind(value: object) -> object:
-    return value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
-
-
-def _credential_value(value: object, name: str, default: object = None) -> object:
-    return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
-
-
-def _legacy_credential(token: ${opt("str")}, scheme: dict) -> object:
-    if not token:
-        return None
-    kind = scheme.get("kind")
-    if kind == "basic":
-        username, separator, password = token.partition(":")
-        return BasicAuth(username, password if separator else "")
-    if kind == "apiKey":
-        return ApiKeyAuth(token)
-    return BearerAuth(token)
-
-
-def _provider_for(configured: object, scheme_name: str, alternative_size: int) -> object:
-    if isinstance(configured, dict) and not _is_credential(configured):
-        return configured.get(scheme_name)
-    return configured if alternative_size == 1 else None
-
-
-def _has_explicit_auth(url: str, headers: dict, scheme: dict) -> bool:
-    lowered = {str(key).lower(): str(value) for key, value in headers.items()}
-    kind = scheme.get("kind")
-    if kind in ("bearer", "basic"):
-        return "authorization" in lowered
-    if kind != "apiKey" or not scheme.get("name"):
-        return False
-    wire_name = str(scheme.get("name"))
-    if scheme.get("in") == "query":
-        return any(key == wire_name for key, _value in parse_qsl(urlsplit(url).query, keep_blank_values=True))
-    if scheme.get("in") == "cookie":
-        return any(part.strip().startswith(wire_name + "=") for part in lowered.get("cookie", "").split(";") if part.strip())
-    return wire_name.lower() in lowered
-
-
-def _apply_credentials(url: str, headers: dict, resolved: list) -> tuple:
-    parsed = urlsplit(url)
-    query = list(parse_qsl(parsed.query, keep_blank_values=True))
-    query_names = {key for key, _ in query}
-    for scheme, credential in resolved:
-        kind = scheme.get("kind")
-        if kind == "bearer" and "authorization" not in {key.lower() for key in headers}:
-            raw = str(_credential_value(credential, "token", ""))
-            headers["authorization"] = raw if " " in raw else "Bearer " + raw
-        elif kind == "basic" and "authorization" not in {key.lower() for key in headers}:
-            raw = str(_credential_value(credential, "username", "")) + ":" + str(_credential_value(credential, "password", ""))
-            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()
-        elif kind == "apiKey":
-            wire_name = scheme.get("name")
-            value = str(_credential_value(credential, "value", ""))
-            if scheme.get("in") == "query" and wire_name and wire_name not in query_names:
-                query.append((wire_name, value))
-                query_names.add(wire_name)
-            elif scheme.get("in") == "cookie" and wire_name:
-                current = headers.get("cookie", "")
-                present = any(part.strip().startswith(str(wire_name) + "=") for part in current.split(";") if part.strip())
-                if not present:
-                    headers["cookie"] = "; ".join(part for part in (current, str(wire_name) + "=" + value) if part)
-            elif wire_name and str(wire_name).lower() not in {key.lower() for key in headers}:
-                headers[str(wire_name).lower()] = value
-    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query, doseq=True), parsed.fragment)), headers
-
-
-def _response_result(response: httpx.Response, data: _ResponseT) -> ApiResponse[_ResponseT]:
-    result = ApiResponse(data=data, response=response, request_id=response.headers.get("x-request-id"))
-    _CAPTURED_RESPONSE.set(result)
-    return result
-
-
-def _captured_with_data(data: _ResponseT) -> ApiResponse[_ResponseT]:
-    captured = _CAPTURED_RESPONSE.get()
-    if captured is None:
-        raise RuntimeError("no response was captured for this call")
-    return ApiResponse(data=data, response=captured.response, request_id=captured.request_id)
-
-
-${pyRawApiDefs.join("\n\n")}
-
-
-${pyResourceDefs.join("\n\n")}
-
-
-${pyWithRawApiDefs.join("\n\n")}
-
-
-${pyWithRawResourceDefs.join("\n\n")}
-
-
-${pyWithRawContainer(false)}
-
-
-${pyWithRawContainer(true)}
-
-
-class ${className}:
-    """Synchronous generated client for ${escapePyDoc(api.name)}."""
-
-    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AuthConfig")} = None, http_client: ${opt("httpx.Client")} = None, backoff: ${opt("Backoff")} = None, sleep: ${opt("Sleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
-        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
-            raise TypeError("max_retries must be a non-negative integer")
-        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
-            raise TypeError("timeout must be a positive number")
-        if max_elapsed_time is not None and (not math.isfinite(max_elapsed_time) or max_elapsed_time <= 0):
-            raise TypeError("max_elapsed_time must be a positive number")
-        self._validate = validate
-        self._strict_response_validation = strict_response_validation
-        self._default_headers = headers or {}
-        self.base_url: str = (base_url if base_url is not None else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}).rstrip("/")
-        self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
-        self._auth = auth
-        self._http = http_client if http_client is not None else httpx.Client(follow_redirects=False)
-        self._owns_http = http_client is None
-        self._closed = False
-        self._backoff = backoff
-        self._sleep = sleep or time.sleep
-        self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
-        self.max_retries: ${opt("int")} = max_retries
-        self.timeout: float = 80.0 if timeout is None else timeout
-        self.last_request: ${opt("dict[str, object]")} = None
-        self.last_response: ${opt("dict[str, object]")} = None
-${stream ? `        self.last_event_id: ${opt("str")} = None\n` : ""}
-        self.raw: RawAPI = RawAPI(self)
-${pyAliases(false).join("\n")}
-        self.with_raw_response: _WithRawResponse = _WithRawResponse(self)
-
-    def close(self) -> None:
-        """Close the owned synchronous HTTP transport."""
-        if self._closed:
-            return
-        self._closed = True
-        if self._owns_http:
-            self._http.close()
-
-    def __enter__(self) -> ${className}:
-        if self._closed:
-            raise RuntimeError("client is closed")
-        return self
-
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
-        self.close()
-
-    def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements:
-            return url, headers
-        # An anonymous alternative permits the call without credentials, but must not
-        # discard auth the caller explicitly configured: authenticated alternatives run first.
-        anonymous_allowed = False
-        for alternative in requirements:
-            required_schemes = alternative.get("schemes", [])
-            if not required_schemes:
-                anonymous_allowed = True
-                continue
-            resolved = []
-            complete = True
-            for required in required_schemes:
-                scheme_name = required.get("name")
-                scheme = _AUTH_SCHEMES.get(scheme_name)
-                if not isinstance(scheme, dict) or scheme.get("kind") == "none":
-                    complete = False
-                    break
-                if _has_explicit_auth(url, headers, scheme):
-                    continue
-                provider = _provider_for(self._auth, scheme_name, len(required_schemes))
-                credential = None
-                if provider is not None:
-                    try:
-                        credential = provider() if callable(provider) else provider
-                    except BaseException as cause:
-                        raise AuthProviderError("authentication provider failed", cause) from cause
-                    if inspect.isawaitable(credential):
-                        close = getattr(credential, "close", None)
-                        if callable(close):
-                            close()
-                        raise AuthProviderError("async authentication provider requires the async client")
-                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
-                    credential = _legacy_credential(self._token, scheme)
-                if credential is None or _credential_kind(credential) != scheme.get("kind"):
-                    complete = False
-                    break
-                resolved.append((scheme, credential))
-            if complete:
-                return _apply_credentials(url, headers, resolved)
-        if anonymous_allowed:
-            return url, headers
-        raise AuthProviderError("authentication required; provide auth for one declared security alternative")
-
-    def _send(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
-        current_url = url
-        current_method = method
-        current_data = data
-        auth_query_names = {str(scheme.get("name")) for scheme in _AUTH_SCHEMES.values() if scheme.get("kind") == "apiKey" and scheme.get("in") == "query" and scheme.get("name")}
-        for redirects in range(6):
-            request = self._http.build_request(current_method, current_url, content=current_data, headers=headers, timeout=timeout)
-            response = self._http.send(request, stream=stream, follow_redirects=False)
-            if response.status_code not in (301, 302, 303, 307, 308) or not response.headers.get("location"):
-                return response
-            if redirects == 5:
-                response.close()
-                raise ApiConnectionError(ValueError("too many redirects"))
-            next_url = urljoin(current_url, response.headers["location"])
-            if _origin(next_url) != _origin(current_url):
-                response.close()
-                raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
-            previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
-            next_parts = urlsplit(next_url)
-            next_query = list(parse_qsl(next_parts.query, keep_blank_values=True))
-            next_names = {key for key, _value in next_query}
-            for name in auth_query_names:
-                if name in previous_query and name not in next_names:
-                    next_query.append((name, previous_query[name]))
-            next_url = urlunsplit((next_parts.scheme, next_parts.netloc, next_parts.path, urlencode(next_query, doseq=True), next_parts.fragment))
-            response.close()
-            if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
-                current_method = "GET"
-                current_data = None
-            current_url = next_url
-        raise ApiConnectionError(ValueError("too many redirects"))
-
-    def _wait_before_retry(self, attempt: int, response: object = None, error: object = None, started: float = 0.0) -> bool:
-        retry_after = _retry_after_ms(response.headers) / 1000.0 if response is not None and _retry_after_ms(response.headers) is not None else None
-        if self._backoff is not None:
-            delay = self._backoff({"attempt": attempt, "response": response, "error": error, "retry_after": retry_after})
-        else:
-            delay = retry_after if retry_after is not None else _retry_delay(attempt, {})
-        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:
-            raise TypeError("retry delay must be a non-negative finite number")
-        if time.monotonic() - started + delay > self._max_elapsed_time:
-            return False
-        self._sleep(delay)
-        return True
-
-${stream
-    ? `    def _set_last_event_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, auth_requirements: list = None):
-        """Open a Server-Sent Events response and hand back the live stream, unread."""
-${pySetup('"text/event-stream"')}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        timeout_s = self.timeout if timeout is None else timeout
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
-            try:
-                response = self._send(method, attempt_url, data, attempt_headers, timeout_s, stream=True)
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": response.headers.get("x-request-id")}
-            if response.status_code >= 400:
-                raw_error = response.read()
-                response.close()
-                try:
-                    parsed = json.loads(raw_error.decode()) if raw_error else None
-                except Exception:
-                    parsed = raw_error.decode(errors="replace") if raw_error else None
-                last = _error_from_status(response.status_code, parsed, response.headers.get("x-request-id"), response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if "text/event-stream" not in (response.headers.get("content-type") or "").lower():
-                status = response.status_code
-                response.close()
-                raise ResponseDecodeError(status, response.headers, response.headers.get("x-request-id"), ValueError("expected text/event-stream"))
-            return response
-        raise last if last else ApiError(0)
-
-`
-    : ""}${pyPrepare}
-
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json", auth_requirements: list = None) -> Any:
-${pySetup("accept")}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        timeout_s = self.timeout if timeout is None else timeout
-        if not math.isfinite(timeout_s) or timeout_s <= 0:
-            raise TypeError("timeout must be a positive number")
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
-            self.last_request = {"method": method, "url": _redact_url(attempt_url, path), "headers": _redact_headers(attempt_headers), "body": self.last_request.get("body") if isinstance(self.last_request, dict) else None}
-            try:
-                response = self._send(method, attempt_url, data, attempt_headers, timeout_s)
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            request_id = response.headers.get("x-request-id")
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
-            raw = response.content
-            ctype = (response.headers.get("content-type") or "").lower()
-            if response.status_code < 400 and accept == "text/event-stream" and "text/event-stream" not in ctype:
-                raise ResponseDecodeError(response.status_code, response.headers, request_id, ValueError("expected text/event-stream"))
-            parsed: object = None
-            if raw:
-                try:
-                    if ctype and "json" not in ctype and "text/event-stream" not in ctype:
-                        parsed = raw.decode()
-                    elif "text/event-stream" in ctype:
-                        parsed = _parse_sse(raw.decode())
-                    else:
-                        parsed = json.loads(raw.decode())
-                except Exception as cause:
-                    if response.status_code >= 400:
-                        parsed = raw.decode(errors="replace")
-                    else:
-                        raise ResponseDecodeError(response.status_code, response.headers, request_id, cause) from cause
-            else:
-                parsed = {}
-            if graphql_field is not None and isinstance(parsed, dict) and parsed.get("errors"):
-                _graphql_unwrap(parsed, graphql_field, self.last_response)
-            if response.status_code >= 400:
-                last = _error_from_status(response.status_code, parsed, request_id, response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if graphql_field is not None:
-                parsed = _graphql_unwrap(parsed, graphql_field, self.last_response)
-            return _response_result(response, parsed).data
-        raise last if last else ApiError(0)
-
-${methods.join("\n\n")}
-
-${pyListAll.join("\n\n")}
-
-${syncStreamHelpers.join("\n\n")}
-
-
-class ${asyncClassName}:
-    """Asynchronous generated client for ${escapePyDoc(api.name)}."""
-
-    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AsyncAuthConfig")} = None, http_client: ${opt("httpx.AsyncClient")} = None, backoff: ${opt("AsyncBackoff")} = None, sleep: ${opt("AsyncSleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
-        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
-            raise TypeError("max_retries must be a non-negative integer")
-        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
-            raise TypeError("timeout must be a positive number")
-        if max_elapsed_time is not None and (not math.isfinite(max_elapsed_time) or max_elapsed_time <= 0):
-            raise TypeError("max_elapsed_time must be a positive number")
-        self._validate = validate
-        self._strict_response_validation = strict_response_validation
-        self._default_headers = headers or {}
-        self.base_url: str = (base_url if base_url is not None else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}).rstrip("/")
-        self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
-        self._auth = auth
-        self._http = http_client if http_client is not None else httpx.AsyncClient(follow_redirects=False)
-        self._owns_http = http_client is None
-        self._http_loop = None
-        self._closed = False
-        self._backoff = backoff
-        self._sleep = sleep or asyncio.sleep
-        self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
-        self.max_retries: ${opt("int")} = max_retries
-        self.timeout: float = 80.0 if timeout is None else timeout
-        self.last_request: ${opt("dict[str, object]")} = None
-        self.last_response: ${opt("dict[str, object]")} = None
-${stream ? `        self.last_event_id: ${opt("str")} = None\n` : ""}
-        self.raw: AsyncRawAPI = AsyncRawAPI(self)
-${pyAliases(true).join("\n")}
-        self.with_raw_response: _AsyncWithRawResponse = _AsyncWithRawResponse(self)
-
-    async def aclose(self) -> None:
-        """Close the owned asynchronous HTTP transport."""
-        if self._closed:
-            return
-        self._closed = True
-        if self._owns_http:
-            if self._http_loop is None or not self._http_loop.is_closed():
-                await self._http.aclose()
-
-    async def __aenter__(self) -> ${asyncClassName}:
-        if self._closed:
-            raise RuntimeError("client is closed")
-        return self
-
-    async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> None:
-        await self.aclose()
-
-    async def _ensure_http_client(self) -> None:
-        """Keep one owned pool per event loop; injected clients remain exactly caller-owned."""
-        if not self._owns_http:
-            return
-        loop = asyncio.get_running_loop()
-        if self._http_loop is None:
-            self._http_loop = loop
-            return
-        if self._http_loop is loop:
-            return
-        if not self._http_loop.is_closed():
-            raise RuntimeError("async client cannot be shared across active event loops")
-        try:
-            await self._http.aclose()
-        except RuntimeError as cause:
-            # httpx marks the pool closed before an asyncio transport tries to
-            # schedule its final callback on the already-closed owner loop.
-            if "event loop is closed" not in str(cause).lower():
-                raise
-        self._http = httpx.AsyncClient(follow_redirects=False)
-        self._http_loop = loop
-
-    async def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements:
-            return url, headers
-        # An anonymous alternative permits the call without credentials, but must not
-        # discard auth the caller explicitly configured: authenticated alternatives run first.
-        anonymous_allowed = False
-        for alternative in requirements:
-            required_schemes = alternative.get("schemes", [])
-            if not required_schemes:
-                anonymous_allowed = True
-                continue
-            resolved = []
-            complete = True
-            for required in required_schemes:
-                scheme_name = required.get("name")
-                scheme = _AUTH_SCHEMES.get(scheme_name)
-                if not isinstance(scheme, dict) or scheme.get("kind") == "none":
-                    complete = False
-                    break
-                if _has_explicit_auth(url, headers, scheme):
-                    continue
-                provider = _provider_for(self._auth, scheme_name, len(required_schemes))
-                credential = None
-                if provider is not None:
-                    try:
-                        credential = provider() if callable(provider) else provider
-                        if inspect.isawaitable(credential):
-                            credential = await credential
-                    except asyncio.CancelledError:
-                        raise
-                    except BaseException as cause:
-                        raise AuthProviderError("authentication provider failed", cause) from cause
-                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
-                    credential = _legacy_credential(self._token, scheme)
-                if credential is None or _credential_kind(credential) != scheme.get("kind"):
-                    complete = False
-                    break
-                resolved.append((scheme, credential))
-            if complete:
-                return _apply_credentials(url, headers, resolved)
-        if anonymous_allowed:
-            return url, headers
-        raise AuthProviderError("authentication required; provide auth for one declared security alternative")
-
-    async def _asend(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
-        current_url = url
-        current_method = method
-        current_data = data
-        auth_query_names = {str(scheme.get("name")) for scheme in _AUTH_SCHEMES.values() if scheme.get("kind") == "apiKey" and scheme.get("in") == "query" and scheme.get("name")}
-        for redirects in range(6):
-            request = self._http.build_request(current_method, current_url, content=current_data, headers=headers, timeout=timeout)
-            response = await self._http.send(request, stream=stream, follow_redirects=False)
-            if response.status_code not in (301, 302, 303, 307, 308) or not response.headers.get("location"):
-                return response
-            if redirects == 5:
-                await response.aclose()
-                raise ApiConnectionError(ValueError("too many redirects"))
-            next_url = urljoin(current_url, response.headers["location"])
-            if _origin(next_url) != _origin(current_url):
-                await response.aclose()
-                raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
-            previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
-            next_parts = urlsplit(next_url)
-            next_query = list(parse_qsl(next_parts.query, keep_blank_values=True))
-            next_names = {key for key, _value in next_query}
-            for name in auth_query_names:
-                if name in previous_query and name not in next_names:
-                    next_query.append((name, previous_query[name]))
-            next_url = urlunsplit((next_parts.scheme, next_parts.netloc, next_parts.path, urlencode(next_query, doseq=True), next_parts.fragment))
-            await response.aclose()
-            if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
-                current_method = "GET"
-                current_data = None
-            current_url = next_url
-        raise ApiConnectionError(ValueError("too many redirects"))
-
-    async def _wait_before_retry(self, attempt: int, response: object = None, error: object = None, started: float = 0.0) -> bool:
-        retry_after = _retry_after_ms(response.headers) / 1000.0 if response is not None and _retry_after_ms(response.headers) is not None else None
-        if self._backoff is not None:
-            delay = self._backoff({"attempt": attempt, "response": response, "error": error, "retry_after": retry_after})
-            if inspect.isawaitable(delay):
-                delay = await delay
-        else:
-            delay = retry_after if retry_after is not None else _retry_delay(attempt, {})
-        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:
-            raise TypeError("retry delay must be a non-negative finite number")
-        if time.monotonic() - started + delay > self._max_elapsed_time:
-            return False
-        try:
-            waited = self._sleep(delay)
-            if inspect.isawaitable(waited):
-                await waited
-        except asyncio.CancelledError as cause:
-            raise RequestAbortedError(cause) from cause
-        return True
-
-${stream
-    ? `    def _set_last_event_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, auth_requirements: list = None):
-        """Open a Server-Sent Events response from the pooled client, unread."""
-${pySetup('"text/event-stream"')}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        await self._ensure_http_client()
-        timeout_s = self.timeout if timeout is None else timeout
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = await self._apply_auth(url, dict(headers), auth_requirements or [])
-            try:
-                response = await self._asend(method, attempt_url, data, attempt_headers, timeout_s, stream=True)
-            except asyncio.CancelledError as cause:
-                raise RequestAbortedError(cause) from cause
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            if response.status_code >= 400:
-                raw_error = await response.aread()
-                await response.aclose()
-                try:
-                    parsed = json.loads(raw_error.decode()) if raw_error else None
-                except Exception:
-                    parsed = raw_error.decode(errors="replace") if raw_error else None
-                last = _error_from_status(response.status_code, parsed, response.headers.get("X-Request-Id"), response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not await self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": response.headers.get("X-Request-Id")}
-            if "text/event-stream" not in (response.headers.get("content-type") or "").lower():
-                status = response.status_code
-                await response.aclose()
-                raise ResponseDecodeError(status, response.headers, response.headers.get("x-request-id"), ValueError("expected text/event-stream"))
-            return response
-        raise last if last else ApiError(0)
-
-`
-    : ""}${pyPrepare}
-
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json", auth_requirements: list = None) -> Any:
-${pySetup("accept")}
-        if self._closed:
-            raise RuntimeError("client is closed")
-        await self._ensure_http_client()
-        timeout_s = self.timeout if timeout is None else timeout
-        if not math.isfinite(timeout_s) or timeout_s <= 0:
-            raise TypeError("timeout must be a positive number")
-        last: ${opt("ApiError")} = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = await self._apply_auth(url, dict(headers), auth_requirements or [])
-            self.last_request = {"method": method, "url": _redact_url(attempt_url, path), "headers": _redact_headers(attempt_headers), "body": self.last_request.get("body") if isinstance(self.last_request, dict) else None}
-            try:
-                response = await self._asend(method, attempt_url, data, attempt_headers, timeout_s)
-            except asyncio.CancelledError as cause:
-                raise RequestAbortedError(cause) from cause
-            except httpx.TimeoutException as cause:
-                last = TimeoutError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            request_id = response.headers.get("x-request-id")
-            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
-            raw = response.content
-            ctype = (response.headers.get("content-type") or "").lower()
-            if response.status_code < 400 and accept == "text/event-stream" and "text/event-stream" not in ctype:
-                raise ResponseDecodeError(response.status_code, response.headers, request_id, ValueError("expected text/event-stream"))
-            parsed: object = None
-            if raw:
-                try:
-                    if ctype and "json" not in ctype and "text/event-stream" not in ctype:
-                        parsed = raw.decode()
-                    elif "text/event-stream" in ctype:
-                        parsed = _parse_sse(raw.decode())
-                    else:
-                        parsed = json.loads(raw.decode())
-                except Exception as cause:
-                    if response.status_code >= 400:
-                        parsed = raw.decode(errors="replace")
-                    else:
-                        raise ResponseDecodeError(response.status_code, response.headers, request_id, cause) from cause
-            else:
-                parsed = {}
-            if graphql_field is not None and isinstance(parsed, dict) and parsed.get("errors"):
-                _graphql_unwrap(parsed, graphql_field, self.last_response)
-            if response.status_code >= 400:
-                last = _error_from_status(response.status_code, parsed, request_id, response.headers)
-                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
-                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
-                if not replayable or not retryable_status or attempt >= retries or not await self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if graphql_field is not None:
-                parsed = _graphql_unwrap(parsed, graphql_field, self.last_response)
-            return _response_result(response, parsed).data
-        raise last if last else ApiError(0)
-
-${asyncMethods.join("\n\n")}
-
-${asyncListAll.join("\n\n")}
-
-${asyncStreamHelpers.join("\n\n")}
+  const resourceExports = pyGroups.map(([ns, rows]) => {
+    const planned = planFor(rows[0]!.resource, rows[0]!.op);
+    return { file: moduleNames.get(ns)!, names: [planned.semantic.py.asyncResourceClass, planned.semantic.py.resourceClass].sort() };
+  }).concat(pyHolderNamespaces.map((holder) => ({ file: moduleNames.get(holder.py.resource)!, names: [holder.py.asyncResourceClass, holder.py.resourceClass].sort() })));
+
+  const probe = linkPythonSdk(blocks, { layers: PY_MODULE_LAYERS, docs: PY_MODULE_DOCS });
+  const byModule = new Map<string, string[]>();
+  for (const name of [...publicNames, "TimeoutError", "__title__", "__version__"]) {
+    const home = probe.definedIn.get(name);
+    if (!home) continue;
+    const list = byModule.get(home) ?? [];
+    list.push(name);
+    byModule.set(home, list);
+  }
+  const order = (module: string) => PY_MODULE_LAYERS.findIndex((layer) => layer === module || (layer.endsWith("/*") && module.startsWith(layer.slice(0, -1))));
+  const initImports = [...byModule.entries()]
+    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
+    .map(([module, list]) => {
+      const sorted = [...list].sort();
+      const target = relativeFrom("__init__", module);
+      const rendered = sorted.map((name) => `${name} as ${name}`);
+      return rendered.join(", ").length > 70
+        ? `from ${target} import (\n${rendered.map((name) => `    ${name},`).join("\n")}\n)`
+        : `from ${target} import ${rendered.join(", ")}`;
+    });
+  const quickstart = clientExample
+    ? `
+
+Example:
+    >>> from ${brand.importName} import ${className}
+    >>> client = ${className}()  # reads ${brand.tokenEnv}
+    >>> ${clientExample}`
+    : "";
+  const initDoc = `"""Python SDK for ${escapePyDoc(api.name)}.
+
+${className} is the synchronous client and ${asyncClassName} the asynchronous one. Both
+share these types and errors. Credentials come from the ${brand.tokenEnv} environment
+variable unless the constructor is given \`token\` or \`api_key\`.${quickstart}
+"""`;
+  const initModule = `${initDoc}
+
+from __future__ import annotations
+
+${initImports.join("\n")}
+
+__all__ = ${JSON.stringify([...publicNames, "__version__"].sort(), null, 4).replace(/\n]$/, ",\n]")}
 `;
+  const resourcesInit = `"""Resource classes, one module per API resource."""
+
+from __future__ import annotations
+
+${resourceExports.map(({ file, names }) => `from .${file} import ${names.map((name) => `${name} as ${name}`).join(", ")}`).join("\n")}
+
+__all__ = ${JSON.stringify(resourceExports.flatMap(({ names }) => names).sort(), null, 4).replace(/\n]$/, ",\n]")}
+`;
+  const linked = linkPythonSdk(blocks, {
+    layers: PY_MODULE_LAYERS,
+    docs: PY_MODULE_DOCS,
+    singleFileDoc: `Single-file build of the ${brand.importName} package for tools that load one module. The package under src/ is what ships.`,
+    verbatim: { __init__: initModule, ...(resourceExports.length ? { "resources/__init__": resourcesInit } : {}) },
+  });
+  const allLine = `__all__ = ${JSON.stringify(publicNames, null, 4)}`;
+  const singleDoc = `__doc__ = "Generated HTTP client for ${escapePyDoc(api.name).replace(/"/g, '\\"')}. Sync is the default import. ${asyncClassName} is the async client. Both share these types."`;
+  const single = linked.singleFile.replace("\n\n\n", `\n\n${singleDoc}\n${allLine}\n\n\n`);
+  return { singleFile: single, modules: linked.modules };
 }
 
-function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
-  return [
-    ...op.pathParams.map((p) => `--${p.name} <${p.name}>`),
-    ...op.queryParams.map((p) => `--${p.name} <${p.name}>`),
-    ...op.headerParams.map((p) => `--${p.name} <${p.name}>`),
-    ...op.cookieParams.map((p) => `--${p.name} <${p.name}>`),
-    ...(op.body ? [op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, schemas) ? "[binary upload: SDK only]" : "--body <json>"] : []),
-  ].join(" ");
-}
-
-function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
-  const ns = namespace;
-  const lines = [ns, ""];
-  for (const { resource, op } of rows) {
-    const verb = aliasName(aliasesMap, resource, op);
-    const flags = cliFlags(op, schemas);
-    lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
-  }
-  const list = rows.find(({ op }) => op.kind === "list");
-  const get = rows.find(({ op }) => op.kind === "get" && op.pathParams[0]);
-  lines.push("", "Examples");
-  if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, list.resource, list.op)} --json`);
-  if (get && get.op.pathParams[0]) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
-  }
-  const first = rows[0];
-  if (!list && !get && first) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, first.resource, first.op)} --json`);
-  }
-  return lines.join("\n");
-}
-
-function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
-  const lines = [
-    `${api.name} CLI`,
-    "",
-    "Usage",
-    "  <resource> <command> [flags] [--json|--jsonl]",
-    "  <resource> --help",
-    "  completion <bash|zsh|fish|powershell>",
-    "",
-    "Env",
-    `  LOCKSTEP_BASE_URL${authOf(api).kind === "none" ? "" : "  LOCKSTEP_TOKEN"}`,
-    "",
-    "Exit",
-    "  0 ok",
-    "  1 API error",
-    "  2 usage",
-    "",
-    "Resources",
-  ];
-  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
-    const verbs = [...new Set(rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op)))];
-    lines.push(`  ${ns.padEnd(16)} ${verbs.join(", ")}`);
-  }
-  return lines.join("\n");
-}
-
-/** A path param declared as a number or a boolean cannot be handed over as the raw flag string. */
-const CLI_COERCERS = { integer: "cliInteger", number: "cliNumber", boolean: "cliBoolean", string: "" } as const;
-
-function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
-  const className = clientClassName(api);
+/** Everything the CLI emitter needs per operation that the IR alone does not carry. */
+function cliOperationInputs(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): CliOperationInput[] {
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
-  const commands = api.resources.flatMap((resource) =>
-    resource.operations.map((op) => {
-      const verb = aliasName(aliasesMap, resource, op);
+  // Pager members mirror the TS SDK namespace members, so the CLI walks pages with the SDK's own pager.
+  const pagers = new Map<Operation, { namespace: string; member: string }>();
+  const streams = new Map<Operation, { namespace: string; member: string }>();
+  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
+    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
+    const used = new Set<string>();
+    for (const list of lists) {
+      const member = uniqueIdent(nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), lists.length === 1), used);
+      pagers.set(list.op, { namespace: jsIdent(ns), member });
+    }
+    // Same names as the namespace's `iterate` members, so the CLI prints events as they arrive.
+    const streamRows = rows.filter(({ op }) => op.stream);
+    for (const row of streamRows) {
+      const alias = aliasName(aliasesMap, row.resource, row.op);
+      streams.set(row.op, { namespace: jsIdent(ns), member: streamRows.length === 1 ? "iterate" : `${alias}Iterate` });
+    }
+  }
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op): CliOperationInput => {
+      const pager = pagers.get(op);
+      const stream = streams.get(op);
+      let example: Record<string, unknown> | undefined;
+      try {
+        example = op.body && asObject(op.body, api.schemas) ? exampleBody(op, api.schemas) : undefined;
+      } catch {
+        example = undefined;
+      }
       return {
+        op,
         resource: surfaceNs(op, "js", naming, resource.name),
-        verb,
-        id: methodId(op, "js", sanitize, ids, resource.name),
-        pathParams: op.pathParams.map((p) => {
-          const resolved = resolveSchema(p.schema, api.schemas);
-          const enumValues = resolved.kind === "string" && resolved.enum?.length ? resolved.enum : undefined;
-          return { name: p.name, kind: scalarKind(p.schema, api.schemas), enumValues };
-        }),
-        queryParams: op.queryParams.map((p) => p.name),
-        headerParams: op.headerParams.map((p) => p.name),
-        cookieParams: op.cookieParams.map((p) => p.name),
-        hasBody: Boolean(op.body),
-        bodyRequired: op.bodyRequired,
+        method: aliasName(aliasesMap, resource, op),
+        singular: resource.singular,
+        seeds: Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
+        ...(example ? { exampleBody: example } : {}),
+        pageable: Boolean(pager),
         binaryBody: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
+        sdkMethod: methodId(op, "js", sanitize, ids, resource.name),
+        ...(pager ? { pager } : {}),
+        ...(stream ? { stream } : {}),
       };
     }),
   );
-  const resourceHelp = Object.fromEntries(
-    groupSurfaceEntries(api, "js", naming).map(([namespace, rows]) => [
-      namespace,
-      cliResourceHelp(namespace, rows, aliasesMap, api.schemas),
-    ]),
-  );
-  const rootHelp = cliRootHelp(api, aliasesMap, naming);
+}
 
-  const switchCases = commands.map((cmd) => {
-    const args = cmd.pathParams
-      .map((p) =>
-        p.enumValues
-          ? `cliEnum(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}], ${JSON.stringify(p.enumValues)} as const)`
-          : p.kind === "string"
-            ? `flags[${JSON.stringify(p.name)}]`
-            : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
-      )
-      .join(", ");
-    const body = cmd.hasBody
-      ? `${args ? ", " : ""}${cmd.bodyRequired ? "JSON.parse(String(flags.body ?? \"{}\"))" : "flags.body === undefined ? undefined : JSON.parse(flags.body)"}`
-      : "";
-    const query = cmd.queryParams.length
-      ? `${args || cmd.hasBody ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.queryParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
-      : "";
-    const headers = cmd.headerParams.length
-      ? `${args || cmd.hasBody || cmd.queryParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.headerParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
-      : "";
-    const cookies = cmd.cookieParams.length
-      ? `${args || cmd.hasBody || cmd.queryParams.length || cmd.headerParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.cookieParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
-      : "";
-    return `  if (verb === ${JSON.stringify(cmd.verb)}) {
-${cmd.binaryBody ? "      process.stderr.write(\"binary multipart uploads are not accepted as JSON; use the TypeScript or Python SDK\\n\");\n      process.exit(2);\n" : ""}
-      const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
-      print(result, jsonl, json);
-      return true;
-    }`;
+function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, bin?: string, version?: string): { cliTs: string; reference: string } {
+  const emitted = emitCli({
+    api,
+    bin: bin ?? packageNames(api).npmBin,
+    version: version ?? kitVersion(api),
+    operations: cliOperationInputs(api, sanitize, naming),
+    className: clientClassName(api),
+    source: kitSourceName(api),
   });
-
-  // One runner per resource keeps every emitted function small: a single flat
-  // dispatch on a large spec grows past what tsc will flow-analyze (TS2563),
-  // which then degrades inference elsewhere in the file.
-  const runnerName = new Map<string, string>();
-  commands.forEach((cmd) => {
-    if (!runnerName.has(cmd.resource)) runnerName.set(cmd.resource, `run_${runnerName.size}`);
-  });
-  const runnerBodies = new Map<string, string[]>();
-  commands.forEach((cmd, index) => {
-    const list = runnerBodies.get(cmd.resource) ?? [];
-    list.push(switchCases[index] ?? "");
-    runnerBodies.set(cmd.resource, list);
-  });
-  const runnerFns = [...runnerBodies.entries()].map(
-    ([resource, cases]) => `async function ${runnerName.get(resource)}(verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}): Promise<boolean> {
-${cases.join("\n")}
-  return false;
-}`,
-  );
-  const runnerMap = `const RESOURCE_RUNNERS: Record<string, (verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}) => Promise<boolean>> = {
-${[...runnerName.entries()].map(([resource, fn]) => `  ${JSON.stringify(resource)}: ${fn},`).join("\n")}
-};`;
-
-  const usedKinds = new Set(commands.flatMap((cmd) => cmd.pathParams.map((p) => p.kind)));
-  const cliCoercionHelpers = [
-    usedKinds.has("integer") ? `function cliInteger(name: string, value: string | undefined): number {
-  const parsed = Number(value);
-  if (value === undefined || value.trim() === "" || !Number.isInteger(parsed)) {
-    process.stderr.write(\`--\${name} must be an integer\\n\`);
-    process.exit(2);
-  }
-  return parsed;
-}` : "",
-    usedKinds.has("number") ? `function cliNumber(name: string, value: string | undefined): number {
-  const parsed = Number(value);
-  if (value === undefined || value.trim() === "" || !Number.isFinite(parsed)) {
-    process.stderr.write(\`--\${name} must be a number\\n\`);
-    process.exit(2);
-  }
-  return parsed;
-}` : "",
-    usedKinds.has("boolean") ? `function cliBoolean(name: string, value: string | undefined): boolean {
-  if (value === undefined) {
-    process.stderr.write(\`--\${name} must be true or false\\n\`);
-    process.exit(2);
-  }
-  if (value === "true" || value === "1") return true;
-  if (value === "false" || value === "0") return false;
-  process.stderr.write(\`--\${name} must be true or false\\n\`);
-  process.exit(2);
-}` : "",
-    commands.some((cmd) => cmd.pathParams.some((p) => p.enumValues)) ? `function cliEnum<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T {
-  if (value === undefined || !(allowed as readonly string[]).includes(value)) {
-    process.stderr.write(\`--\${name} must be one of \${allowed.join(", ")}\\n\`);
-    process.exit(2);
-  }
-  return value as T;
-}` : "",
-  ].filter(Boolean).map((block) => `${block}\n\n`).join("");
-
-  return `#!/usr/bin/env node
-import { realpathSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { ${className} } from "./sdk.ts";
-
-${cliCoercionHelpers}function print(value: unknown, jsonl: boolean, compact: boolean) {
-  if (jsonl) {
-    const rows = Array.isArray(value) ? value : value && typeof value === "object" ? (value as { data?: unknown[]; items?: unknown[] }).data ?? (value as { items?: unknown[] }).items : undefined;
-    if (Array.isArray(rows)) {
-      for (const item of rows) process.stdout.write(JSON.stringify(item) + "\\n");
-      return;
-    }
-  }
-  process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + "\\n");
+  return { cliTs: emitted.cliTs, reference: emitted.reference };
 }
 
-function parseArgs(argv: string[]) {
-  const flags: Record<string, string> = {};
-  const rest: string[] = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === "--json" || arg === "--jsonl" || arg === "--help" || arg === "-h") continue;
-    if (arg?.startsWith("--")) {
-      flags[arg.slice(2)] = argv[i + 1] ?? "";
-      i += 1;
-      continue;
-    }
-    if (arg) rest.push(arg);
-  }
-  return { flags, rest, json: argv.includes("--json"), jsonl: argv.includes("--jsonl"), help: argv.includes("--help") || argv.includes("-h") };
+/**
+ * The Go name each operation gets in the generated go/ module, as `Service.Method`. Read
+ * off the module's own plan, so `lockstep names` reports what the Go SDK really carries.
+ * A GraphQL operation has no Go method and no entry.
+ */
+export function goMethodNames(api: ApiIR, surface: SurfacePlan = buildSurfacePlan(api)): Map<Operation, string> {
+  const plan = generateGoKit(api, {
+    surface: surface.operations,
+    version: kitVersion(api),
+    product: clientClassName(api).replace(/Client$/, "") || api.name,
+    isPageable: (op) => isPageable(op, api.schemas),
+  }).plan;
+  const ops = operationsOf(api);
+  return new Map(plan.operations.flatMap((row) => (ops[row.index] ? [[ops[row.index]!, `${row.service}.${row.method}`] as const] : [])));
 }
-
-const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, null, 2)};
-const ROOT_HELP = ${JSON.stringify(rootHelp)};
-const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(
-    [...new Set(commands.map((command) => command.resource))].map((resource) => [
-      resource,
-      commands.filter((command) => command.resource === resource).map((command) => command.verb),
-    ]),
-  ))};
-const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
-
-function writeCompletion(shell: string) {
-  const resources = Object.keys(COMPLETION);
-  const resourceWords = resources.join(" ");
-  if (shell === "bash") {
-    const cases = resources.map((name) => \`      \${name}) COMPREPLY=($(compgen -W "\${(COMPLETION[name] ?? []).join(" ")}" -- "$cur"));;\`).join("\\n");
-    process.stdout.write(\`_\${BIN}() {
-  local cur prev
-  cur=\\\${COMP_WORDS[COMP_CWORD]}
-  prev=\\\${COMP_WORDS[COMP_CWORD-1]}
-  if [ \\\$COMP_CWORD -eq 1 ]; then
-    COMPREPLY=($(compgen -W "\${resourceWords} completion" -- "$cur"))
-  elif [ \\\$COMP_CWORD -eq 2 ]; then
-    case "$prev" in
-\${cases}
-    esac
-  fi
-}
-complete -F _\${BIN} \${BIN}
-\`);
-    return;
-  }
-  if (shell === "zsh") {
-    const cases = resources.map((name) => \`        \${name}) _values verb \${(COMPLETION[name] ?? []).join(" ")} ;;\`).join("\\n");
-    process.stdout.write(\`#compdef \${BIN}
-_\${BIN}() {
-  _arguments '1:resource:(\${resourceWords})' '2:verb:->verbs'
-  case \$state in
-    verbs)
-      case \$words[2] in
-\${cases}
-      esac
-      ;;
-  esac
-}
-\`);
-    return;
-  }
-  if (shell === "fish") {
-    const lines = [\`complete -c \${BIN} -n "__fish_use_subcommand" -a "\${resourceWords}"\`];
-    for (const name of resources) {
-      lines.push(\`complete -c \${BIN} -n "__fish_seen_subcommand_from \${name}" -a "\${(COMPLETION[name] ?? []).join(" ")}"\`);
-    }
-    process.stdout.write(lines.join("\\n") + "\\n");
-    return;
-  }
-  if (shell === "powershell") {
-    process.stdout.write(\`Register-ArgumentCompleter -Native -CommandName \${BIN} -ScriptBlock {
-  param(\$wordToComplete, \$commandAst, \$cursorPosition)
-  @('\${resources.join("', '")}') | Where-Object { \$_ -like "\$wordToComplete*" }
-}
-\`);
-    return;
-  }
-  process.stderr.write("usage: completion <bash|zsh|fish|powershell>\\n");
-  process.exit(2);
-}
-
-${runnerFns.join("\n\n")}
-
-${runnerMap}
-
-export async function main(argv: string[] = process.argv.slice(2)) {
-  const { flags, rest, json, jsonl, help } = parseArgs(argv);
-  const [resource, verb] = rest;
-  if (resource === "completion") {
-    writeCompletion(verb ?? "");
-    return;
-  }
-  if (help && resource && RESOURCE_HELP[resource]) {
-    process.stdout.write(RESOURCE_HELP[resource] + "\\n");
-    process.exit(0);
-  }
-  if (help || !resource) {
-    process.stdout.write(ROOT_HELP + "\\n");
-    process.exit(help ? 0 : 2);
-  }
-  if (!verb) {
-    process.stdout.write((RESOURCE_HELP[resource] ?? ROOT_HELP) + "\\n");
-    process.exit(2);
-  }
-  const client = new ${className}({
-    baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
-    token: flags.token || process.env.LOCKSTEP_TOKEN,
-  });
-  const runner = Object.hasOwn(RESOURCE_RUNNERS, resource) ? RESOURCE_RUNNERS[resource] : undefined;
-  if (runner && (await runner(verb, flags, json, jsonl, client))) return;
-  process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
-  process.exit(2);
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  main().catch((error) => {
-    const err = error as { status?: number; message?: string };
-    process.stderr.write(JSON.stringify({ error: err.message ?? String(error), status: err.status }) + "\\n");
-    process.exit(1);
-  });
-}
-`;
-}
-
-function generateGoSdk(api: ApiIR): string {
-  const className = clientClassName(api);
-  // Two operationIds can sanitize to one Go identifier (delete-webhook and
-  // delete_webhook); Go rejects the duplicate method, so ids are deduped here.
-  const usedGoIds = new Set(GO_CLIENT_MEMBERS);
-  const methods = api.resources.flatMap((resource) =>
-    resource.operations.map((op) => {
-      const id = uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds);
-      const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
-      const extra: string[] = [];
-      if (op.body) extra.push("body any");
-      const args = [params, ...extra].filter(Boolean).join(", ");
-      let path = op.path;
-      for (const param of op.pathParams) {
-        path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
-      }
-      const bodyArg = op.body ? "body" : "nil";
-      return `func (c *${className}) ${id}(${args}) (any, error) {
-	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")})
-}`;
-    }),
-  );
-
-  const auth = authOf(api);
-  const needsB64 = auth.kind === "basic";
-  return `package lockstep
-
-import (
-	"bytes"${needsB64 ? `\n	"encoding/base64"` : ""}
-	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
-	"net/url"
-	"sort"
-	"strings"
-)
-
-type ${className} struct {
-	BaseURL string
-	Token   string
-	HTTP    *http.Client
-}
-
-// formPairs flattens a form/multipart body to wire pairs (style=form, explode=true), keys sorted for a deterministic wire.
-func formPairs(body any) [][2]string {
-	out := [][2]string{}
-	var walk func(prefix string, value any)
-	walk = func(prefix string, value any) {
-		if value == nil {
-			return
-		}
-		switch v := value.(type) {
-		case []any:
-			for _, item := range v {
-				walk(prefix, item)
-			}
-		case map[string]any:
-			keys := make([]string, 0, len(v))
-			for k := range v {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				key := k
-				if prefix != "" {
-					key = prefix + "[" + k + "]"
-				}
-				walk(key, v[k])
-			}
-		default:
-			out = append(out, [2]string{prefix, fmt.Sprint(v)})
-		}
-	}
-	if m, ok := body.(map[string]any); ok {
-		keys := make([]string, 0, len(m))
-		for k := range m {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			walk(k, m[k])
-		}
-	}
-	return out
-}
-
-func (c *${className}) request(method, path string, body any, enc string) (any, error) {
-	client := c.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
-	var reader io.Reader
-	contentType := ""
-	if body != nil {
-		switch enc {
-		case "form":
-			vals := url.Values{}
-			for _, p := range formPairs(body) {
-				vals.Add(p[0], p[1])
-			}
-			reader = strings.NewReader(vals.Encode())
-			contentType = "application/x-www-form-urlencoded"
-		case "multipart":
-			// text parts only; a binary file (format: binary) is stringified, not streamed.
-			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
-			var mb strings.Builder
-			for _, p := range formPairs(body) {
-				mb.WriteString("--" + boundary + "\\r\\n")
-				mb.WriteString("Content-Disposition: form-data; name=\\"" + p[0] + "\\"\\r\\n\\r\\n")
-				mb.WriteString(p[1] + "\\r\\n")
-			}
-			mb.WriteString("--" + boundary + "--\\r\\n")
-			reader = strings.NewReader(mb.String())
-			contentType = "multipart/form-data; boundary=" + boundary
-		default:
-			raw, err := json.Marshal(body)
-			if err != nil {
-				return nil, err
-			}
-			reader = bytes.NewReader(raw)
-			contentType = "application/json"
-		}
-	}
-	req, err := http.NewRequest(method, strings.TrimRight(c.BaseURL, "/")+path, reader)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "lockstep-generated/0.1")
-${goApplyAuth(api)}
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode >= 300 {
-		return nil, fmt.Errorf("%s %s failed: %d", method, path, res.StatusCode)
-	}
-	if res.StatusCode == 204 || res.StatusCode == 205 {
-		return map[string]any{}, nil
-	}
-	var out any
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-${methods.join("\n\n")}
-`;
-}
-
 function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): string[] {
   if (!op.body) return [];
   const object = asObject(op.body, schemas);
@@ -6903,7 +6167,7 @@ export async function callTool(name: string, args: { code?: string }): Promise<T
   }
   try {
     const value = name === "search" ? await search(args.code) : await execute(args.code);
-    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+    return { content: [{ type: "text", text: JSON.stringify(value ?? null) }] };
   } catch (error) {
     const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
     const message = error instanceof Error ? error.message : String(error);
@@ -7017,6 +6281,58 @@ function classicRows(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): { t
   );
 }
 
+/** What the MCP server emitter needs from the naming and call machinery in this file:
+ *  one row per modeled operation, with the namespace and verb every other surface
+ *  uses and the exact SDK call expression. `a` is the tool arguments object and `o`
+ *  the SDK request options; `arg` and `pick` are defined by the server runtime. */
+export interface McpOperationSeed {
+  resource: Resource;
+  op: Operation;
+  ns: string;
+  verb: string;
+  call: string;
+  /** The SDK method the call invokes, `client.orders.list`, for a caller that builds its own argument list. */
+  target: string;
+  binaryUpload: boolean;
+  pageable: boolean;
+}
+
+/** The security schemes operations require, by authored name, for the MCP server's env contract. */
+export function mcpServerAuthSchemes(api: ApiIR): Array<{ name: string; kind: string }> {
+  return mcpRequiredAuth(api).entries.map(({ name, scheme }) => ({ name, kind: scheme.kind }));
+}
+
+export function mcpOperationSeeds(api: ApiIR, sanitize = true, namingInput?: NamingOverlay): McpOperationSeed[] {
+  // The naming engine's plan, as buildSurfacePlan takes it: a caller that threads no
+  // overlay (mcp-eval) must name the same tools the generated server carries.
+  const naming = namingInput?.plan ? namingInput : namingFromLock(api, lockForAliases.get(api), namingInput);
+  const ids = methodIds(api, "js", sanitize, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
+      const args = [
+        ...op.pathParams.map((param) => `arg(a, ${JSON.stringify(param.name)})`),
+        ...(op.body ? [`arg(a, "body")`] : []),
+        ...(op.queryParams.length ? [`pick(a, ${names(op.queryParams)})`] : []),
+        ...(op.headerParams.length ? [`pick(a, ${names(op.headerParams)})`] : []),
+        ...(op.cookieParams.length ? [`pick(a, ${names(op.cookieParams)})`] : []),
+        "o",
+      ].join(", ");
+      return {
+        resource,
+        op,
+        ns: surfaceNs(op, "js", naming, gqlResourceOf(api, op)),
+        verb: aliasName(aliasesMap, resource, op),
+        call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
+        target: `client.${methodId(op, "js", sanitize, ids, resource.name)}`,
+        binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
+        pageable: isPageable(op, api.schemas),
+      };
+    }),
+  );
+}
+
 function generateClassicMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
   const className = clientClassName(api);
   const rows = classicRows(api, sanitize, naming);
@@ -7064,7 +6380,7 @@ ${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}
   const call = plan(client, name, args ?? {});
   try {
     const value = await call();
-    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+    return { content: [{ type: "text", text: JSON.stringify(value ?? null) }] };
   } catch (error) {
     const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
     const message = error instanceof Error ? error.message : String(error);
@@ -7077,7 +6393,7 @@ ${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}
 /** One line per namespace: the whole callable surface, cheap enough to sit in
  *  a model's context. This is what lets an agent find products.get without
  *  grepping half a megabyte of sdk source. */
-function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string[] {
+export function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string[] {
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const lines: string[] = [];
@@ -7121,41 +6437,6 @@ function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
   return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
 }
 
-function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
-  const pagination = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)))
-    ? `
-## Pagination
-
-\`${PAGER_PRIMARY.js}(query, opts)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }, { signal }))\`. \`opts\` applies timeout, retries, and abort to every request in the walk. \`await client.x.${PAGER_DEPRECATED.js}(query, opts)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
-`
-    : "";
-  const sourceName = kitSourceName(api);
-  return `# Agent notes
-
-This folder is a generated Lockstep kit for ${api.name}.
-
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. The catalog lives in process, not in the model context.`} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
-
-The customer owns this folder. Nothing here calls a Lockstep server.
-
-## Commands
-
-- Test: \`lockstep check\`
-- Regenerate: \`lockstep generate\`
-- Accept a naming bump: \`lockstep upgrade\`
-- Inspect: \`lockstep inspect\`
-- Drift: \`lockstep diff --observe\`
-- Published clients: \`lockstep audit\`
-
-On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
-${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
-
-## Surface
-
-TypeScript members below; Python mirrors them in snake_case on the same namespaces.
-
-${agentSurfaceLines(api, sanitize, naming).join("\n")}${pagination}`;
-}
 
 interface ExampleCandidate {
   resource: Resource;
@@ -7188,8 +6469,8 @@ function rankedExampleCandidates(api: ApiIR): ExampleCandidate[] {
   return ranked;
 }
 
-function pickExample(api: ApiIR): ExampleCandidate | undefined {
-  return rankedExampleCandidates(api)[0];
+function pickExample(api: ApiIR, canCall: (op: Operation) => boolean = () => true): ExampleCandidate | undefined {
+  return rankedExampleCandidates(api).find((candidate) => canCall(candidate.op));
 }
 
 /** The seed for one path parameter. A nested path can mix a string parent with a
@@ -7449,7 +6730,8 @@ function toKitCall(
     ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
     ...tail.map((value) => (value === undefined ? "undefined" : JSON.stringify(value))),
   ].join(", ");
-  const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
+  // The documented CLI grammar: path params are positional, in the order the path names them.
+  const positionals = pathParamsInPathOrder(op).map((param) => String(seedArg(api, resource, param)));
   return {
     resource: ns,
     verb,
@@ -7457,7 +6739,7 @@ function toKitCall(
     pathCount: op.pathParams.length,
     pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), "--json"],
+    cliArgs: [planned.cli.resource, planned.cli.command, ...positionals, ...(body ? ["--data", JSON.stringify(body)] : []), "--json"],
     toolName: classicToolName(ns, verb, new Set()),
     toolArgs: {
       ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
@@ -7468,24 +6750,29 @@ function toKitCall(
   };
 }
 
-export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan(api)): KitCall[] {
+/**
+ * The representative calls claims 2 and 3 replay. `canCall` narrows the pick:
+ * check passes path arguments only, so it skips operations whose required
+ * query or header inputs it would leave out.
+ */
+export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan(api), canCall: (op: Operation) => boolean = () => true): KitCall[] {
   const calls: KitCall[] = [];
   for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
+    const get = resource.operations.find((op) => canCall(op) && op.kind === "get" && op.pathParams.length > 0 && !op.stream);
     if (get) {
       calls.push(toKitCall(api, resource, get, undefined, undefined, surfacePlan));
       break;
     }
   }
   for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const list = resource.operations.find((op) => canCall(op) && op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (list) {
       calls.push(toKitCall(api, resource, list, undefined, undefined, surfacePlan));
       break;
     }
   }
   if (!calls.length) {
-    const picked = pickExample(api);
+    const picked = pickExample(api, canCall);
     if (picked && !picked.op.stream && !picked.op.body) {
       calls.push(toKitCall(api, picked.resource, picked.op, undefined, undefined, surfacePlan));
     }
@@ -7498,7 +6785,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
       for (const resource of api.resources) {
         const write = resource.operations.find(
           (op) =>
-            op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
+            canCall(op) && op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
             Boolean(asObject(op.body, api.schemas)) &&
             encodedBodySurvives(op, api.schemas) &&
             (op.pathParams.length > 0) === withPathParams,
@@ -7512,418 +6799,8 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
   return calls;
 }
 
-/** The README section a caller reads before their first write. */
-function idempotencyDocs(api: ApiIR, pythonImport: string, naming?: NamingOverlay): string[] {
-  const rows = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER))
-      .map((op) => ({ resource, op })),
-  );
-  if (!rows.length) return [];
-  const writes = api.resources.flatMap((resource) => resource.operations).filter((op) => !SAFE_METHODS.includes(op.method.toUpperCase() as (typeof SAFE_METHODS)[number]));
-  const lines = [
-    "## Idempotency",
-    "",
-    "A write is only safe to repeat when the server can recognize the repeat. This client sends the key you pass and never invents one, because a key it invented would not survive the crash that makes you retry. With no key, the request goes out once and its failure comes back to you.",
-    "",
-    `\`Idempotency-Key\` is required on ${rows.length} of the ${writes.length} write operations in this spec. Derive the value from something stable in your own system, an order id, not from a value that dies with the process.`,
-    "",
-  ];
-  const picked = rows.find(({ op }) => !op.pathParams.length);
-  if (picked) {
-    const planned = buildSurfacePlan(api, true, naming).operations.find((row) =>
-      row.sourceResource === picked.resource.name && row.operationId === picked.op.id && row.method === picked.op.method.toUpperCase() && row.path === picked.op.path,
-    );
-    if (!planned) return lines;
-    const ns = planned.semantic.ts.resource;
-    const pyNs = planned.semantic.py.resource;
-    const verb = planned.semantic.ts.method;
-    const pyVerb = planned.semantic.py.method;
-    const body = picked.op.body ? "{ ... }, " : "";
-    const query = picked.op.queryParams.length ? "undefined, " : "";
-    const pythonExample = exampleFor(api, picked.resource, picked.op, naming, { keySupplied: true });
-    const pythonCall = (() => {
-      if (!pythonExample?.runnable) return undefined;
-      const beforeClose = pythonExample.py.endsWith(")") ? pythonExample.py.slice(0, -1) : pythonExample.py;
-      return `${beforeClose}${beforeClose.endsWith("(") ? "" : ", "}idempotency_key=order_id)`;
-    })();
-    lines.push(
-      "```ts",
-      "// unrunnable",
-      `await client.${tsMember(ns, verb)}(${body}${query}{ "Idempotency-Key": orderId });`,
-      "```",
-      "",
-      ...(pythonCall
-        ? [
-            "```python",
-            "import os",
-            `from ${pythonImport} import ${clientClassName(api)}`,
-            "",
-            `client = ${clientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${authOf(api).kind !== "none" ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
-            'order_id = "order-42"',
-            pythonCall,
-            "```",
-            "",
-          ]
-        : [
-            "```python",
-            "# unrunnable",
-            `client.${pyIdent(pyNs)}.${pyVerb}(idempotency_key=order_id)`,
-            "```",
-            "",
-          ]),
-    );
-  }
-  return lines;
-}
-
-/** The README section a caller reads before their first failed call. Generic on
- *  purpose (only the stable `ApiError` base is named) so the error taxonomy can be
- *  renamed without the docs drifting. */
-function errorDocs(packageName: string): string[] {
-  return [
-    "## Errors",
-    "",
-    "Every failed call throws. Catch `ApiError` for any failure, or narrow to a typed subclass by status.",
-    "",
-    "```",
-    `import { ApiError } from ${JSON.stringify(packageName)};`,
-    "",
-    "try {",
-    "  // ... a client call",
-    "} catch (err) {",
-    "  if (err instanceof ApiError) {",
-    "    console.error(err.status, err.code, err.requestId, err.body);",
-    "  }",
-    "}",
-    "```",
-    "",
-    "`err.status` is the HTTP status, `err.body` the parsed error payload, `err.code` the API error code, and `err.requestId` the request id when the API returns one. Subclasses by status (auth, rate limit, not found, and so on) let you branch without reading the number.",
-    "",
-  ];
-}
-
-function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): string {
-  const className = clientClassName(api);
-  const names = packageNames(api, publish);
-  const packageName = names.npm;
-  const pythonImport = names.pythonImport;
-  const example = exampleCall(api, naming);
-  const auth = authOf(api).kind !== "none";
-  const ids = methodIds(api, "js", true, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", true, ids, naming);
-  const sourceName = kitSourceName(api);
-  const graphqlSource = sourceName === "schema.graphql";
-  const releaseVersion = kitVersion(api, publish?.version);
-  const initialReleaseAttestation = JSON.stringify({
-    format: 1,
-    initialRelease: true,
-    version: releaseVersion,
-    irSha256: canonicalIrSha256(api),
-  }, null, 2);
-  const lines = [
-    `# ${api.name}`,
-    "",
-    api.description ?? "Generated by Lockstep.",
-    "",
-    `- Version: ${api.version}`,
-    `- Base URL: ${api.baseUrl}`,
-    `- Auth: ${authLabel(api)}`,
-    `- Operations: ${api.source.operationCount}`,
-    ...(api.omitted?.length
-      ? [
-          `- Omitted operations: ${api.omitted.length}`,
-          "",
-          "These are declared in the spec and are not in this kit:",
-          "",
-          ...api.omitted.map((row) => `- ${omissionLine(row)}`),
-        ]
-      : []),
-    "",
-    `The npm name is \`${packageName}\`. The pip name is \`${names.pythonDistribution}\`. The Python import is \`${pythonImport}\`.`,
-    "",
-  ];
-  if (example) {
-    const fallback = `process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)}`;
-    lines.push(
-      "## Use",
-      "",
-      auth
-        ? "From a consumer project, install this kit path for TypeScript or Python. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
-        : "From a consumer project, install this kit path for TypeScript or Python. This API does not declare authentication.",
-      "",
-      "TypeScript:",
-      "",
-      "```bash",
-      `pnpm add /path/to/${packageName}-kit`,
-      "```",
-      "",
-      "Python:",
-      "",
-      "```bash",
-      `python -m pip install /path/to/${names.pythonDistribution}-kit`,
-      "```",
-      "",
-      "<!-- lockstep:examples:start -->",
-      "",
-    );
-    if (example.runnable && example.expected !== undefined) {
-      const json = JSON.stringify(example.expected, null, 2);
-      lines.push(
-        "### TypeScript",
-        "",
-        "```ts",
-        `import { ${className} } from ${JSON.stringify(packageName)};`,
-        "",
-        `const client = new ${className}({`,
-        `  baseUrl: ${fallback},`,
-        ...(auth ? ["  token: process.env.LOCKSTEP_TOKEN,"] : []),
-        "});",
-        example.ts,
-        "console.log(JSON.stringify(row, null, 2));",
-        "```",
-        "",
-        "Expected output from the Lockstep reference server:",
-        "",
-        "```json",
-        json,
-        "```",
-        "",
-        "### Python",
-        "",
-        "```python",
-        "import json",
-        "import os",
-        `from ${pythonImport} import ${className}`,
-        "",
-        `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
-        example.py,
-        "print(json.dumps(row, indent=2))",
-        "```",
-        "",
-        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types. A fresh temporary generation represents both in \`lockstep check\`; that command does not read this kit.`,
-        "",
-        "Expected output from the Lockstep reference server:",
-        "",
-        "```json",
-        json,
-        "```",
-        "",
-        "### Python async",
-        "",
-        "```python",
-        "import asyncio",
-        "import json",
-        "import os",
-        `from ${pythonImport} import ${asyncClientClassName(api)}`,
-        "",
-        "async def main():",
-        `    async with ${asyncClientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:`,
-        `        ${example.py.replace(/^row = /, "row = await ")}`,
-        "        print(json.dumps(row, indent=2))",
-        "",
-        "asyncio.run(main())",
-        "```",
-        "",
-        "Expected output from the Lockstep reference server:",
-        "",
-        "```json",
-        json,
-        "```",
-        "",
-      );
-    } else {
-      lines.push(
-        "### TypeScript (unrunnable)",
-        "",
-        "```ts",
-        "// unrunnable",
-        `import { ${className} } from ${JSON.stringify(packageName)};`,
-        example.ts,
-        "```",
-        "",
-        "### Python (unrunnable)",
-        "",
-        "```python",
-        "# unrunnable",
-        "import os",
-        `from ${pythonImport} import ${className}`,
-        example.py,
-        "```",
-        "",
-      );
-    }
-    lines.push(
-      "### Go (unrunnable)",
-      "",
-      "Generated Go is outside the conformance guarantee.",
-      "",
-      "```go",
-      "// unrunnable",
-      `package main`,
-      `// ${className} is generated in sdk.go. This example is not executed.`,
-      "```",
-      "",
-      "<!-- lockstep:examples:end -->",
-      "",
-    );
-  }
-  lines.push(...errorDocs(packageName));
-  lines.push(
-    "## Native and raw surfaces",
-    "",
-    "Resource methods are the primary autocomplete surface. TypeScript exports each resource class. Python exports matching sync and async resource classes with keyword-first snake_case methods. Positional body and query bags are a breaking change on resource methods; `client.raw` keeps the exact positional operation surface.",
-    "",
-    "`client.raw` keeps the generated operation methods available for compatibility and exact wire-level integration. CLI, MCP, docs, and both SDKs use the names recorded in `surface-manifest.json`.",
-    "",
-    "By default Python resource methods hand back the decoded JSON body exactly like TypeScript. Pass `validate=True` or `strict_response_validation=True` and responses parse into exported Pydantic v2 models; unknown response fields are preserved, and `strict_response_validation=True` rejects coercion. Raw methods always return decoded JSON.",
-    "",
-  );
-  if (kitValidationTables(api)) {
-    lines.push(
-      "## Validation",
-      "",
-      "Off by default: the typed surface already says what the server promised. Pass `validate: true` (TypeScript) or `validate=True` (Python) to the constructor and every JSON response is checked against the spec's success schema; a missing required field or a retyped value throws `ValidationError` naming the path. Unknown extra fields pass. Streams, GraphQL, and responses with a vendor-specific success media type are not validated.",
-      "",
-    );
-  }
-  lines.push(...idempotencyDocs(api, pythonImport, naming));
-  lines.push(
-    "## Ownership",
-    "",
-    auth
-      ? "You own this folder. Nothing here requires calling Lockstep. Token is `LOCKSTEP_TOKEN`. Do not commit it."
-      : "You own this folder. Nothing here requires calling Lockstep. This API does not declare authentication.",
-    "",
-    "## Regenerate",
-    "",
-    `Keep \`${sourceName}\` and \`lockstep.yaml\` in this folder.`,
-    graphqlSource
-      ? "When generation starts from a GraphQL file, `schema.graphql` is a copy of that input SDL, with a final newline added when needed. It is not emitted from the IR."
-      : "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input text, with a final newline added when needed. It is not emitted from the IR.",
-    "",
-    "```bash",
-    "lockstep generate",
-    "```",
-    "",
-    "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
-    "",
-    "## Publish",
-    "",
-    "First release:",
-    "",
-    "```bash",
-    "lockstep publish --npm --pypi --initial-release",
-    "```",
-    "",
-    "Later releases must pass the previous reviewed manifest:",
-    "",
-    "```bash",
-    "lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json",
-    "```",
-    "",
-    "Dry run by default: it proves the kit strict-compiles, builds the artifacts, and shows what would upload. Add `--live` to publish the same proved bytes with your own npm and twine credentials. The version comes from the spec when it is semver, else from `publish.version` in `lockstep.yaml`.",
-    "",
-    "For the first CI release, review and commit `.lockstep-initial-release.json` with these exact contents:",
-    "",
-    "```json",
-    initialReleaseAttestation,
-    "```",
-    "",
-    "The attestation binds the first release to this version and IR hash. Later CI runs read the previous `release-manifest.json` from Git history and ignore the attestation.",
-    "",
-    "## Maintenance",
-    "",
-    "On every spec change:",
-    "",
-    `1. Update \`${sourceName}\`.`,
-    "2. `lockstep generate`",
-    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
-    "4. `lockstep diff --observe` records predicted drift.",
-    "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
-    "",
-    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
-    "",
-    "## Limits",
-    "",
-    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
-    "",
-  );
-  const webhooks = api.webhooks;
-  if (webhooks?.events.length) {
-    const signature = webhooks.signature;
-    lines.push(
-      "## Webhooks",
-      "",
-      `Inbound. Your server receives these: ${webhooks.events.map((event) => `\`${event.name}\``).join(", ")}.`,
-      "",
-    );
-    if (signature) {
-      lines.push(
-        `Deliveries are signed with ${signature.algorithm} over \`${signature.signedPayload}\`. The secret comes from \`${signature.secretEnv}\`. Do not commit it.`,
-        "",
-        "Pass the raw request body. A re-serialized object is not the bytes that were signed. Every failure throws or raises; there is no return value that means unverified.",
-        "",
-        "```ts",
-        "// unrunnable",
-        `import { verifyWebhook, WebhookVerificationError } from ${JSON.stringify(`${packageName}/webhooks`)};`,
-        "",
-        "try {",
-        "  const event = verifyWebhook(rawBody, request.headers);",
-        "} catch (error) {",
-        "  if (error instanceof WebhookVerificationError) return new Response(null, { status: 400 });",
-        "  throw error;",
-        "}",
-        "```",
-        "",
-        "```python",
-        "# unrunnable",
-        `from ${pythonImport}.webhooks import WebhookVerificationError, verify_webhook`,
-        "",
-        "try:",
-        "    event = verify_webhook(raw_body, request.headers)",
-        "except WebhookVerificationError:",
-        "    return Response(status_code=400)",
-        "```",
-        "",
-        "Go is generated only and gets no verifier. A signature check we do not execute is not proof.",
-        "",
-      );
-    } else {
-      lines.push(
-        "No signature scheme is declared, so this kit ships payload types and no verifier. Add `webhooks.signature` to `lockstep.yaml` and regenerate. Lockstep does not guess a vendor scheme.",
-        "",
-      );
-    }
-  }
-  lines.push("## Resources", "");
-  const compact = api.source.operationCount > COMPACT_DOCS_OPS;
-  for (const [namespace, rows] of groupSurfaceEntries(api, "js", naming)) {
-    lines.push(`### ${namespace}`, "");
-    if (compact) {
-      const verbs = rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op));
-      lines.push(`${rows.length} operations: ${verbs.slice(0, 24).join(", ")}${verbs.length > 24 ? ", …" : ""}`);
-      lines.push("");
-      continue;
-    }
-    for (const { resource, op } of rows) {
-      const verb = aliasName(aliasesMap, resource, op);
-      const extras = [
-        ...op.headerParams.map((param) => `header ${param.name}`),
-        ...op.cookieParams.map((param) => `cookie ${param.name}`),
-      ];
-      const label = op.summary ?? `${namespace} ${verb}`;
-      lines.push(`- \`${namespace} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}${extras.length ? ` (${extras.join(", ")})` : ""}`);
-    }
-    lines.push("");
-  }
-  if (compact) {
-    lines.push("## Agents", "", `Generated \`mcp.ts\` is a code-mode dispatch module with two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.`, "");
-  }
-  return `${lines.join("\n")}\n`;
-}
-
 function generateQuickstarts(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): Record<string, string> {
+  const brand = kitBrand(api);
   const names = packageNames(api, publish);
   const className = clientClassName(api);
   const asyncClass = asyncClientClassName(api);
@@ -8056,10 +6933,10 @@ if (server) await new Promise((resolve, reject) => {
 const address = server?.address();
 const baseUrl = address && typeof address === "object"
   ? "http://127.0.0.1:" + address.port
-  : process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)};
+  : process.env.${brand.baseUrlEnv} ?? ${JSON.stringify(api.baseUrl)};
 const client = new ${className}({
   baseUrl,
-${auth ? '  token: checking ? (Object.keys(checkAuth).length ? undefined : "lockstep-check") : process.env.LOCKSTEP_TOKEN,\n  auth: checking && Object.keys(checkAuth).length ? checkAuth : undefined,\n' : ""}});
+${auth ? `  token: checking ? (Object.keys(checkAuth).length ? undefined : "lockstep-check") : process.env.${brand.apiKeyEnv},\n  auth: checking && Object.keys(checkAuth).length ? checkAuth : undefined,\n` : ""}});
 try {
   ${runnableTs}
   const actualJson = JSON.stringify(stableJson(row));
@@ -8093,9 +6970,9 @@ def json_value(value):
 
 CHECK_AUTH = ${checkAuthPy}
 server, thread = start_check_server()
-base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("${brand.baseUrlEnv}") or ${JSON.stringify(api.baseUrl)}
 try:
-    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("${brand.apiKeyEnv}")' : ""}) as client:
         ${runnablePy}
         actual = json_value(row)
         if CHECKING and actual != EXPECTED:
@@ -8132,9 +7009,9 @@ def json_value(value):
 async def main():
     CHECK_AUTH = ${checkAuthPy}
     server, thread = start_check_server()
-    base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+    base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("${brand.baseUrlEnv}") or ${JSON.stringify(api.baseUrl)}
     try:
-        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("${brand.apiKeyEnv}")' : ""}) as client:
             ${runnableAsyncPy}
             actual = json_value(row)
             if CHECKING and actual != EXPECTED:
@@ -8152,67 +7029,10 @@ asyncio.run(main())
   };
 }
 
-function generateSkill(resource: Resource, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
-  // The advertised command must match the dispatcher, overlay renames included.
-  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name;
-  const ops = resource.operations
-    .map((op) => {
-      const verb = aliasName(aliasesMap, resource, op);
-      const headers = op.headerParams.map((param) => param.name).join(", ");
-      return `- \`${ns} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
-    })
-    .join("\n");
-  return `# ${ns}
-
-Use this command family when the task is about ${resource.singular} records.
-
-${ops}
-
-Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
-Do not invent identifiers. If a required path parameter is missing, ask.
-`;
-}
-
-function generateCodeModeSkill(api: ApiIR, naming?: NamingOverlay): string {
-  const names = api.resources.map((resource) =>
-    resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name,
-  );
-  const shown = names.slice(0, 40).join(", ");
-  const more = names.length > 40 ? `, and ${names.length - 40} more` : "";
-  const requiredAuth = mcpRequiredAuth(api);
-  const singleLegacy = requiredAuth.entries.length === 1 && requiredAuth.entries[0]!.name === requiredAuth.legacy;
-  const authNote = !requiredAuth.entries.length
-    ? " This API does not declare authentication."
-    : singleLegacy
-      ? " Token is `LOCKSTEP_TOKEN`."
-      : ` Credentials come from the environment, one variable per scheme: ${requiredAuth.entries
-          .map(({ name, env }) => `\`${env}\` fills ${name}${name === requiredAuth.legacy ? " (or set `LOCKSTEP_TOKEN`)" : ""}`)
-          .join("; ")}. Never write them into this folder.`;
-  return `# ${api.name} code mode
-
-Do not load every endpoint into context. This API has ${api.source.operationCount} operations on ${api.resources.length} resources.
-
-## MCP
-
-Two tools.${authNote}
-
-1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
-2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
-
-Example search: \`async () => spec.filter((op) => op.resource === "customers")\`
-Example execute: \`${executeExample(api)}\`
-
-## CLI
-
-\`<resource> <verb> --json\`. Resources include ${shown}${more}.
-
-Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
-Do not invent identifiers. If a required path parameter is missing, ask.
-`;
-}
-
 export interface GenerateResult {
   files: Record<string, string>;
+  /** Things the operator should know about the generated kit, printed by `generate`. */
+  notices?: string[];
 }
 
 function applyErrorNames(source: string, errors: Record<string, string>): string {
@@ -8245,7 +7065,35 @@ ${rows.join("\n")}
 `;
 }
 
-function generateKitProject(api: ApiIR, floor: string, mode: McpMode): string {
+/** Which registries the project declared: explicit, else an explicit registry name in `publish`. */
+function declaredRegistries(options: GenerateOptions | undefined): { npm: boolean; pypi: boolean } {
+  return options?.registries ?? { npm: Boolean(options?.publish?.npm?.name), pypi: Boolean(options?.publish?.pypi?.distribution) };
+}
+
+/** The declared registry names only: a name the release manifest fills in for a regeneration is not a declaration. */
+function declaredPublish(options: GenerateOptions | undefined): PublishConfig | undefined {
+  const registries = declaredRegistries(options);
+  const publish = options?.publish;
+  return {
+    ...(registries.npm && publish?.npm?.name ? { npm: { name: publish.npm.name } } : {}),
+    ...(registries.pypi && publish?.pypi?.distribution ? { pypi: { distribution: publish.pypi.distribution } } : {}),
+  };
+}
+
+/** The registry names a project declared, so the kit's own lockstep.yaml keeps them and a regeneration reads them back. */
+function kitPublishBlock(publish: PublishConfig | undefined): string {
+  const npm = publish?.npm?.name;
+  const pypi = publish?.pypi?.distribution;
+  if (!npm && !pypi) return "";
+  return [
+    "publish:",
+    ...(npm ? ["  npm:", `    name: ${JSON.stringify(npm)}`] : []),
+    ...(pypi ? ["  pypi:", `    distribution: ${JSON.stringify(pypi)}`] : []),
+    "",
+  ].join("\n");
+}
+
+function generateKitProject(api: ApiIR, floor: string, mode: McpMode, publish?: PublishConfig): string {
   const auth = authOf(api).kind !== "none";
   const sourceName = kitSourceName(api);
   return `# ${api.name} kit. You own this folder.
@@ -8255,14 +7103,14 @@ name: ${JSON.stringify(api.name)}
 
 api:
   spec: ./${sourceName}
-${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
+${auth ? `  tokenEnv: ${kitBrand(api).apiKeyEnv}\n` : ""}
 
 generate:
   out: .
 ${mode === "classic" ? "  mcp: classic\n" : ""}
 python:
   floor: ${JSON.stringify(floor)}
-${kitWebhooksBlock(api)}
+${kitPublishBlock(publish)}${kitWebhooksBlock(api)}
 # Names are yours. The generator reads only this file.
 # naming:
 #   resources:
@@ -8312,7 +7160,7 @@ function generateTsConfig(): string {
         lib: ["ES2022", "DOM", "DOM.Iterable"],
         skipLibCheck: true,
       },
-      include: ["*.ts"],
+      include: ["*.ts", "sdk/**/*.ts"],
     },
     null,
     2,
@@ -8473,10 +7321,16 @@ function generateWebhooksPy(api: ApiIR, pythonFloor: string): string {
     pep604,
   );
   const signature = webhooks.signature;
+  // Import only what the aliases name: nested schema types stay in the types module,
+  // and a strict type checker reports an import nothing reads.
+  const aliasText = `${payloads.join("\n")}\n${union}`;
+  const named = (name: string) => new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`).test(aliasText);
+  const typing = pep604 ? [] : [...(signature ? ["Optional"] : []), "Union"].filter((name) => name === "Optional" || named(name));
+  const used = imported.filter(named);
   const imports = [
     ...(signature ? ["import hashlib", "import hmac", "import json", "import os", "import time"] : []),
-    ...(pep604 ? [] : ["from typing import Optional, Union"]),
-    ...(imported.length ? [`from sdk import ${imported.join(", ")}`] : []),
+    ...(typing.length ? [`from typing import ${typing.join(", ")}`] : []),
+    ...(used.length ? [`from sdk import ${used.join(", ")}`] : []),
   ];
   const head = `"""Inbound. Your server receives these; it does not call them.
 
@@ -8493,8 +7347,8 @@ WebhookEvent = ${union}
 `;
   if (!signature) {
     return `${head}
-# No signature scheme is declared. Add \`webhooks.signature\` to lockstep.yaml
-# and regenerate to get a verifier. Lockstep does not guess a vendor scheme.
+# No signature scheme is declared for these webhooks, so this module ships the
+# payload types and no verifier. A verifier is never guessed from the vendor.
 `;
   }
   const digest = WEBHOOK_DIGESTS[signature.algorithm];
@@ -8599,19 +7453,42 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
   }
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
-  let sdkTs = generateTsSdk(api, sanitize, naming, options?.style, lock);
-  let sdkPy = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock);
+  // Read the spec text once: the TSDoc examples and the docs share these hints.
+  const hints = options?.exampleHints ?? exampleHintsFromText(options?.specText);
+  let sdkMarked = generateTsSdkMarked(api, sanitize, naming, options?.style, lock, tsSdkBrand(api, options?.publish), hints);
+  const pyNames = packageNames(api, options?.publish);
+  const pyOut = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock, {
+    distribution: pyNames.pythonDistribution,
+    importName: pyNames.pythonImport,
+    version: kitVersion(api, options?.publish?.version),
+    tokenEnv: options?.tokenEnv,
+  });
+  let sdkPy = pyOut.singleFile;
+  let pyModules = pyOut.modules;
   if (naming.errors) {
-    sdkTs = applyErrorNames(sdkTs, naming.errors);
-    sdkPy = applyErrorNames(sdkPy, naming.errors);
+    const errors = naming.errors;
+    sdkMarked = applyErrorNames(sdkMarked, errors);
+    sdkPy = applyErrorNames(sdkPy, errors);
+    pyModules = Object.fromEntries(Object.entries(pyModules).map(([file, text]) => [file, applyErrorNames(text, errors)]));
   }
-  const cliTs = generateCli(api, sanitize, naming);
+  // One emitter, two layouts: sdk.ts is the modules joined, sdk/ is the modules apart.
+  const sdkTs = stripTsModuleMarks(sdkMarked);
+  const sdkModules = tsSdkModuleFiles(sdkMarked, TS_MODULE_MARK);
+  const cli = generateCli(api, sanitize, naming, packageNames(api, options?.publish).npmBin, kitVersion(api, options?.publish?.version));
+  const cliTs = cli.cliTs;
   const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
+  const mcpPlan = buildMcpServerPlan(api, mcpOperationSeeds(api, sanitize, naming), {
+    config: options?.mcpServer,
+    version: kitVersion(api, options?.publish?.version),
+    authSchemes: mcpServerAuthSchemes(api),
+    bin: mcpServerBinName(packageNames(api, options?.publish).npmBin),
+  });
+  const mcpServerTs = generateMcpServer(mcpPlan, clientClassName(api));
   const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;
   const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
   const artifacts = packageArtifactFiles(
     api,
-    { sdkTs, sdkPy, cliTs, mcpTs, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
+    { sdkTs, sdkPy, pyModules, cliTs, mcpTs, mcpServerTs, sdkModules, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
     {
       publish: options?.publish,
       version: kitVersion(api, options?.publish?.version),
@@ -8623,35 +7500,45 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const version = kitVersion(api, options?.publish?.version);
   const files: Record<string, string> = {
     "sdk.ts": sdkTs,
+    ...sdkModules,
     "sdk.py": sdkPy,
     "tsconfig.json": generateTsConfig(),
-    "sdk.go": generateGoSdk(api),
+    ...generateGoKit(api, {
+      surface: surfacePlan.operations,
+      version,
+      product: clientClassName(api).replace(/Client$/, "") || api.name,
+      repository: options?.publish?.repository,
+      isPageable: (op) => isPageable(op, api.schemas),
+    }).files,
     "cli.ts": cliTs,
+    "CLI.md": cli.reference,
     "mcp.ts": mcpTs,
+    "mcp-server.ts": mcpServerTs,
+    [`bin/${mcpServerBinName(resolvedNames.npmBin)}.mjs`]: generateMcpServerBin(),
+    "MCP.md": generateMcpDoc(mcpPlan, { npm: resolvedNames.npm, bin: mcpServerBinName(resolvedNames.npmBin) }),
     ...(api.webhooks?.events.length
       ? { "webhooks.ts": webhooksTs ?? "", "webhooks.py": webhooksPy ?? "" }
       : {}),
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
-    "README.md": generateDocs(api, options?.publish, naming),
-    "CHANGELOG.md": renderChangelog(api, version),
     ...generateQuickstarts(api, options?.publish, naming),
     ...artifacts,
-    "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations }, null, 2)}\n`,
-    "AGENTS.md": generateAgentsMd(api, mode, sanitize, naming),
+    "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
     "ci/lockstep.yml": renderReleaseWorkflow({
       publish: options?.publish ?? {},
       names: resolvedNames,
       version,
       pythonFloor,
       source: kitSourceName(api),
+      lockstepAction: options?.lockstepAction,
+      auth: authOf(api).kind !== "none",
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
     files[kitSourceName(api)] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
-    files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
+    files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode, declaredPublish(options));
   }
   try {
     const irJson = JSON.stringify(api, null, 2);
@@ -8660,22 +7547,117 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   } catch (error) {
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
-  const skillIds = methodIds(api, "js", sanitize);
-  const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds, naming);
-  if (api.resources.length > SKILL_PER_RESOURCE_MAX) {
-    files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api, naming);
-  } else {
-    for (const resource of api.resources) {
-      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases, naming);
-    }
-  }
+  Object.assign(files, kitDocFiles(api, { surfacePlan, sanitize, naming, mode, names: resolvedNames, version, pythonFloor, options: hints ? { ...options, exampleHints: hints } : options }));
   // The release manifest binds exact archive paths. The artifact manifest then
   // binds every generated byte except itself, avoiding a recursive hash.
   files["artifact-manifest.json"] = "";
   files["release-manifest.json"] = "";
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
-  files["artifact-manifest.json"] = renderArtifactManifest(api, files);
-  return { files };
+  files["artifact-manifest.json"] = renderArtifactManifest(api, files, generatorIdentity(parseLockstepActionPin(files["ci/lockstep.yml"] ?? "")));
+  return { files, ...(mcpPlan.notices.length ? { notices: mcpPlan.notices } : {}) };
+}
+
+/** README, MAINTAINING, reference, llms, AGENTS, skills, CHANGELOG and MIGRATION. */
+function kitDocFiles(
+  api: ApiIR,
+  ctx: {
+    surfacePlan: SurfacePlan;
+    sanitize: boolean;
+    naming: NamingOverlay;
+    mode: McpMode;
+    names: ReturnType<typeof packageNames>;
+    version: string;
+    pythonFloor: string;
+    options?: GenerateOptions;
+  },
+): Record<string, string> {
+  const hints = ctx.options?.exampleHints ?? exampleHintsFromText(ctx.options?.specText);
+  const notes = releaseNotesFor(api, ctx.version, ctx.surfacePlan, ctx.options, hints);
+  // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
+  // says which path ids are positional and what each parameter's flag is.
+  const cliModel = buildCliModel({ api, bin: ctx.names.npmBin, version: ctx.version, operations: cliOperationInputs(api, ctx.sanitize, ctx.naming) });
+  const cliCommands = new Map(cliModel.commands.map((command) => [`${command.resource} ${command.name}`, command]));
+  const cliEnv = cliEnvNames(ctx.names.npmBin);
+  return renderKitDocs({
+    api,
+    plan: ctx.surfacePlan,
+    names: ctx.names,
+    // Only an explicit registry name counts; a title-derived name may be someone else's package.
+    registries: declaredRegistries(ctx.options),
+    className: clientClassName(api),
+    asyncClassName: asyncClientClassName(api),
+    version: ctx.version,
+    pythonFloor: ctx.pythonFloor,
+    nodeFloor: "22",
+    mode: ctx.mode,
+    mcpCap: MCP_CLASSIC_MAX,
+    ...(hints ? { hints } : {}),
+    ...(ctx.naming.errors ? { errorNames: ctx.naming.errors } : {}),
+    agentSurface: agentSurfaceLines(api, ctx.sanitize, ctx.naming),
+    isPageable: (op) => isPageable(op, api.schemas),
+    pagerName: { js: PAGER_PRIMARY.js, py: PAGER_PRIMARY.py, jsDeprecated: PAGER_DEPRECATED.js },
+    changelog: notes.changelog,
+    ...(notes.migration ? { migration: notes.migration } : {}),
+    cliShape: (plan) => {
+      const command = cliCommands.get(`${plan.cli.resource} ${plan.cli.command}`);
+      if (!command) return undefined;
+      return {
+        positional: command.options.filter((option) => option.positional).map((option) => option.wire),
+        flags: Object.fromEntries(command.options.filter((option) => !option.positional && option.in !== "body").map((option) => [`${option.in}:${option.wire}`, option.flag])),
+      };
+    },
+    cliEnv: { apiKey: cliEnv.apiKey, baseUrl: cliEnv.baseUrl },
+  }, SKILL_PER_RESOURCE_MAX).files;
+}
+
+function changeSide(api: ApiIR, version: string, plan: SurfacePlan, hints: ExampleHints | undefined): ChangeSide {
+  const rowFor = (ref: string) => {
+    let op: Operation | undefined;
+    try {
+      op = operationForRef(api, ref);
+    } catch {
+      return undefined;
+    }
+    const resource = api.resources.find((item) => item.operations.includes(op!));
+    const row = plan.operations.find((item) => item.operationId === op!.id && item.method === op!.method.toUpperCase() && item.path === op!.path);
+    return resource && row ? { op, resource, row } : undefined;
+  };
+  return {
+    api,
+    version,
+    nameOf: (ref) => {
+      const found = rowFor(ref);
+      return found ? `${found.row.semantic.ts.resource}.${found.row.semantic.ts.method}` : undefined;
+    },
+    callOf: (ref) => {
+      const found = rowFor(ref);
+      return found ? buildDocCall(api, found.resource, found.op, { ts: found.row.semantic.ts, py: found.row.semantic.py, cli: found.row.cli }, { hints }) : undefined;
+    },
+  };
+}
+
+function releaseNotesFor(
+  api: ApiIR,
+  version: string,
+  plan: SurfacePlan,
+  options: GenerateOptions | undefined,
+  hints: ExampleHints | undefined,
+): { changelog: string; migration?: string } {
+  // A CHANGELOG.md that lockstep bump (#81) wrote is history the IR cannot derive; it is
+  // carried like the kit's existing changelog (#95).
+  const history = options?.changelogHistory ?? options?.changelog;
+  const previous = options?.previous;
+  if (!previous) {
+    return { changelog: history?.trim() ? `${history.trimEnd()}\n` : mergeChangelog(renderInitialChangelogEntry(api, version)) };
+  }
+  const previousVersion = previous.version ?? /^## \[([^\]]+)\]/m.exec(history ?? "")?.[1] ?? kitVersion(previous.api);
+  const input = {
+    before: changeSide(previous.api, previousVersion, buildSurfacePlan(previous.api, true), exampleHintsFromText(previous.specText)),
+    after: changeSide(api, version, plan, hints),
+    report: diffIr(previous.api, api),
+  };
+  const migration = renderMigrationGuide(input);
+  return { changelog: mergeChangelog(renderChangelogEntry(input), history), ...(migration ? { migration } : {}) };
 }
 
 export function operationByKind(resource: Resource, kind: Operation["kind"]): Operation | undefined {

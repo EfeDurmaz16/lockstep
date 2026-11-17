@@ -235,7 +235,7 @@ paths:
     expect(report.verdict).toContain("No live GET evidence ran");
     expect(report.verdict).toContain("Do not treat this report as a verified claim");
     expect(report.verdict).not.toContain("Required fields held");
-    expect(trustExitCode(report)).toBe(1);
+    expect(trustExitCode(report)).toBe(2);
   });
 
   it("fails closed when the spec exposes no probeable GET at all", async () => {
@@ -261,7 +261,7 @@ paths:
     expect(report.verdict).toContain("No live GET evidence ran");
     expect(report.verdict).toContain("The spec exposed no automatically probeable GET operations.");
     expect(report.verdict).not.toContain("All 0 probeable");
-    expect(trustExitCode(report)).toBe(1);
+    expect(trustExitCode(report)).toBe(2);
   });
 
   it("fails closed when a selected GET receives no HTTP status", async () => {
@@ -292,7 +292,7 @@ paths:
       { operationId: "listWidgets", method: "GET", path: "/widgets", status: undefined, ok: false },
     ]);
     expect(report.verdict).toContain("Live GET failed on 1 path (failed)");
-    expect(trustExitCode(report)).toBe(1);
+    expect(trustExitCode(report)).toBe(2);
   });
 
   it("keeps live evidence when one probe fails before HTTP and another answers", () => {
@@ -301,7 +301,7 @@ paths:
     const coverage = { probeable: 2, probed: 2, skipped: 0, limit: 8 };
 
     expect(trustExitCode({ findings: [], coverage, probed: [answered, unreachable] })).toBe(0);
-    expect(trustExitCode({ findings: [], coverage, probed: [unreachable, unreachable] })).toBe(1);
+    expect(trustExitCode({ findings: [], coverage, probed: [unreachable, unreachable] })).toBe(2);
   });
 
   it("counts only GETs that need no invented identifier or required input", () => {
@@ -682,7 +682,8 @@ paths:
       expect(report.findings).toEqual([]);
       expect(report.authClasses).toHaveLength(1);
       expect(report.authClasses[0]).toMatchObject({ state: "uniform" });
-      expect(trustExitCode(report)).toBe(0);
+      // Every probe refused: auth is uniform, but no response was compared with the spec.
+      expect(trustExitCode(report)).toBe(2);
     } finally {
       await server.close();
     }

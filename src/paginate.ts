@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Pagination } from "./ir.js";
-import { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
+import { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, isAfterParam, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
 
 export interface PageWalk {
   ids: string[];
@@ -119,6 +119,32 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
   return undefined;
 }
 
+/**
+ * The continuation of a page that says `has_more: true` (or `hasMore`) and carries no
+ * cursor field: Resend and Stripe continue from the last row's id, OpenAI and Anthropic
+ * also write it beside the rows as `last_id`. An after-style parameter takes the id; so
+ * does any cursor parameter when the spec declares no cursor path (`anyParam`), which is
+ * the rule the generated TypeScript and Python pagers share.
+ * Undefined when the page does not say there is more or nothing on it continues the
+ * walk; the generated pagers throw in that second case, and the walk comparison reports it.
+ */
+export function hasMoreContinuation(body: unknown, itemsPath: string | undefined, param: string | undefined, anyParam = false): string | undefined {
+  if (!isRecord(body) || (body.has_more !== true && body.hasMore !== true) || !(anyParam || isAfterParam(param))) return undefined;
+  const last = itemsFromPage(body, itemsPath ?? "$").at(-1);
+  const id = isRecord(last) ? last.id : undefined;
+  if ((typeof id === "string" && id) || (typeof id === "number" && Number.isFinite(id))) return String(id);
+  for (const key of ["last_id", "lastId"]) {
+    const value = body[key];
+    if (typeof value === "string" && value) return value;
+  }
+  return undefined;
+}
+
+/** A cursor pager with no declared cursor path: any cursor parameter takes a has_more id. */
+function undeclaredCursor(pagination: Pagination | undefined): boolean {
+  return Boolean(pagination) && (pagination?.style ?? "cursor") === "cursor" && !pagination?.cursorPath;
+}
+
 function nextLink(body: unknown, pagination?: Pagination): string | undefined {
   if (!isRecord(body) || typeof body.next !== "string" || !body.next) return undefined;
   // A bare token ("2", an opaque cursor) is not fetchable. Absolute and common
@@ -148,7 +174,11 @@ export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, 
   const items = itemsFromPage(body, itemsPath);
   if (items.length === 0) return true;
   if (nextLink(body, pagination)) return false;
-  if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath);
+  // With no declared cursor path, has_more: false ends the walk, as both generated pagers do.
+  if (undeclaredCursor(pagination) && isRecord(body) && body.has_more === false) return true;
+  if ((pagination?.style ?? "cursor") === "cursor") {
+    return !cursorFromPage(body, pagination?.cursorPath) && !hasMoreContinuation(body, itemsPath ?? pagination?.itemsPath, pagination?.param, undeclaredCursor(pagination));
+  }
   // An offset page that carries an explicit `next: null` (or "") is the wire saying
   // done. Absence says nothing: the arithmetic walk continues, so a page that omits
   // the field cannot end the walk early. Mirrored by the emitted offset pagers.
@@ -164,7 +194,7 @@ export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, 
   return false;
 }
 
-export function nextPageUrl(body: unknown, pagination?: Pagination, current?: URL): string | undefined {
+export function nextPageUrl(body: unknown, pagination?: Pagination, current?: URL, itemsPath = pagination?.itemsPath): string | undefined {
   const link = nextLink(body, pagination);
   if (link && current) return new URL(link, current).toString();
   if (link) return link;
@@ -173,6 +203,12 @@ export function nextPageUrl(body: unknown, pagination?: Pagination, current?: UR
   if (cursor && current) {
     const next = new URL(current.href);
     next.searchParams.set(pagination?.param ?? "cursor", cursor);
+    return next.toString();
+  }
+  const after = (pagination?.style ?? "cursor") === "cursor" ? hasMoreContinuation(body, itemsPath, pagination?.param, undeclaredCursor(pagination)) : undefined;
+  if (after && current && pagination?.param) {
+    const next = new URL(current.href);
+    next.searchParams.set(pagination.param, after);
     return next.toString();
   }
   if (pagination?.style === "page" && current) {
@@ -216,7 +252,7 @@ export async function walkPagesFrom(
   while (pages.length < maxPages) {
     const last = pages[pages.length - 1];
     if (pageExhausted(last, options?.itemsPath, current, options?.pagination)) break;
-    const next = nextPageUrl(last, options?.pagination, current);
+    const next = nextPageUrl(last, options?.pagination, current, options?.itemsPath);
     if (!next || seen.has(next)) break;
     const nextUrl = new URL(next);
     if (nextUrl.origin !== current.origin || nextUrl.pathname !== current.pathname) break;

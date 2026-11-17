@@ -330,7 +330,17 @@ function takeNamedBlocks(sdk: string, ident: string): string {
   return parts.join("\n\n");
 }
 
+/** The resource class behind `client.<ident>`, when the SDK is laid out as one class per resource. */
+function takeResourceClass(sdk: string, ident?: string): string {
+  const field = new RegExp(`^  readonly ${ident ?? "[A-Za-z_]\\w*"}: (\\w+Resource);`, "m").exec(sdk);
+  if (!field) return "";
+  const start = new RegExp(`^export class ${field[1]} \\{`, "m").exec(sdk);
+  return start?.index != null ? takeBalanced(sdk, start.index) : "";
+}
+
 export function excerptGeneratedResource(sdk: string, resource: string): string {
+  const classBlock = takeResourceClass(sdk, jsIdent(resource)) || takeResourceClass(sdk);
+  if (classBlock) return classBlock;
   const preferred = takeNamedBlocks(sdk, jsIdent(resource));
   if (preferred) return preferred;
   const client = clientHeader(sdk);

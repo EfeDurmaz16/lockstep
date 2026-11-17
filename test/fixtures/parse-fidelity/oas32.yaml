@@ -1,0 +1,39 @@
+openapi: 3.2.0
+info: { title: Notes32, version: 1.0.0 }
+servers: [{ url: https://api.notes.test/v1 }]
+paths:
+  /notes/search:
+    query:
+      operationId: searchNotes
+      requestBody: { content: { application/json: { schema: { type: object, properties: { q: { type: string } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object, properties: { id: { type: string } } } } } } } }
+  /notes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: getNote
+      responses: { "200": { description: ok } }
+    additionalOperations:
+      PURGE:
+        operationId: purgeNote
+        responses: { "204": { description: gone } }
+      COPY:
+        operationId: copyNote
+        responses: { "201": { description: copied } }
+  /events:
+    get:
+      operationId: streamEvents
+      responses:
+        "200":
+          description: stream
+          content:
+            text/event-stream:
+              itemSchema: { type: object, required: [data], properties: { data: { type: string }, id: { type: string } } }
+  /export:
+    get:
+      operationId: exportNotes
+      responses:
+        "200":
+          description: lines
+          content:
+            application/jsonl:
+              itemSchema: { type: object, properties: { id: { type: string } } }

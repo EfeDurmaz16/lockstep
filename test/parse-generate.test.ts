@@ -5,6 +5,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces, validateValue } from "../src/generate.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 
@@ -54,7 +55,7 @@ describe("parse widget OpenAPI", () => {
     expect(get.success.required).toEqual(["id", "name"]);
     expect(get.errorStatuses).toContain(404);
     const files = generateSurfaces(multifile).files;
-    expect(files["sdk.ts"]).toContain("getWidget(");
+    expect(files["sdk.ts"]).toContain("getWidget: ");
     expect(files["sdk.ts"]).not.toMatch(/widget\.yaml/);
   });
 
@@ -94,15 +95,21 @@ describe("generate", () => {
     expect(files["sdk.ts"]).toContain("class ApiError");
     expect(files["sdk.ts"]).toContain("this.users =");
     expect(files["sdk.ts"]).toContain("lastRequest");
-    expect(files["sdk.ts"]).toContain("lockstep-generated/0.1");
+    // The SDK names its own package in the user agent, never the generator.
+    expect(files["sdk.ts"]).toMatch(/const USER_AGENT = "[a-z0-9@/._-]+\/\d[^"]*";/);
+    expect(files["sdk.ts"]).not.toContain("lockstep-generated");
     // Path params keep their slashes encoded (no %2F un-escaping) so a value cannot
     // escape its segment and address a different endpoint.
     expect(files["sdk.ts"]).not.toContain('.replace(/%2F/gi, "/")');
-    expect(files["sdk.ts"]).toContain("encodeURIComponent(String(params.");
+    expect(files["sdk.ts"]).toContain("encodeURIComponent(String(values[index]))");
+    expect(files["sdk.ts"]).toMatch(/path: urlPath`\/[^`]*\$\{\w+\}/);
+    expect(files["sdk.ts"]).not.toMatch(/path: `/);
     expect(files["sdk.ts"]).toContain("endsWith(\"/\")");
     expect(files["sdk.ts"]).not.toContain("replace(//$");
-    expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
-    expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
+    // The Python SDK names its own package in the user agent, never the generator.
+    expect(files["sdk.py"]).toMatch(/_USER_AGENT = "[A-Za-z0-9_.-]+\/Python " \+ __version__/);
+    expect(files["sdk.py"]).not.toContain("lockstep-generated");
+    expect(files["go/client.go"]).toMatch(/var userAgent = "Widget\/Go \d/);
     expect(files["sdk.py"]).toContain("def _path_seg");
     expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()\")");
     expect(files["sdk.py"]).toContain("def getUser");
@@ -110,52 +117,54 @@ describe("generate", () => {
     expect(files["sdk.py"]).not.toContain("def list_all_users");
     expect(files["sdk.py"]).toContain("class ApiError");
     expect(files["sdk.py"]).toContain("last_request");
-    expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
+    expect(files["go/client.go"]).toContain("type Client struct");
     expect(files["cli.ts"]).toContain("users");
     expect(files["cli.ts"]).toContain("--help");
     expect(files["cli.ts"]).toContain("Resources");
     expect(files["cli.ts"]).toContain("Examples");
-    expect(files["cli.ts"]).toContain("RESOURCE_HELP");
+    expect(readCliSpec(files["cli.ts"] ?? "")?.resources.map((resource) => resource.name)).toEqual(["users"]);
+    expect(files["CLI.md"]).toContain("### users");
     expect(files["adapter.ts"]).toContain("listUsers");
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');
     expect(files["mcp.ts"]).toContain("getUser");
     expect(files["mcp.ts"]).toContain('"operationId": "getUser"');
     expect(files["mcp.ts"]).not.toContain("list_resources");
-    expect(files["skills/users/SKILL.md"]).toContain("users get");
+    expect(files["skills/widget-users/SKILL.md"]).toContain("users get");
+    expect(files["skills/widget-users/SKILL.md"]).toMatch(/^---\nname: widget-users\ndescription: /);
     expect(files["README.md"]).toContain("import { WidgetClient }");
-    expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
+    expect(files["README.md"]).not.toContain("LOCKSTEP_");
     expect(files["README.md"]).toContain("new WidgetClient");
-    expect(files["README.md"]).toContain("client.users.list()");
+    expect(files["README.md"]).toContain('client.users.create({ email: "ada@example.com", name: "Ada Lovelace" })');
     expect(files["README.md"]).toContain("```json");
-    expect(files["README.md"]).toContain("// unrunnable");
     expect(files["README.md"]).not.toContain("—");
+    expect(files["reference/users.md"]).toContain("## list");
   });
 
   it("types generated TypeScript request and resource namespaces", () => {
     const files = generateSurfaces(ir).files;
     const ts = files["sdk.ts"] ?? "";
-    expect(ts).toContain("private request<T>");
+    expect(ts).toContain("  request<T>(");
     expect(ts).toContain("Promise<T>");
     expect(ts).not.toContain("Promise<any>");
-    expect(ts).toContain("users: {");
+    expect(ts).toContain("readonly users: UsersResource;");
     expect(ts).not.toContain("AsyncGenerator<User>");
     expect(ts).toContain("id: string");
     expect(ts).not.toContain('"id": string');
     const harbor = generateSurfaces(parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"))).files["sdk.ts"] ?? "";
-    expect(harbor).toContain("this.request<Customer>");
+    expect(harbor).toContain("this._client.execute<Customer>");
     expect(harbor).toContain("AsyncGenerator<Order>");
-    expect(harbor).toContain("customers: {");
+    expect(harbor).toContain("readonly customers: CustomersResource;");
   });
 
   it("sanitizes Polar colon operation ids into valid Python and TypeScript", () => {
     const polar = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const files = generateSurfaces(polar).files;
     expect(files["sdk.py"]).toContain("def customers_list");
-    expect(files["sdk.py"]).toContain("list=self.customers_list");
+    expect(files["sdk.py"]).toContain("list=self.raw.customers_list");
     expect(files["sdk.py"]).not.toContain("organizations:list");
-    expect(files["sdk.ts"]).toContain("customers_list(");
-    expect(files["sdk.ts"]).toContain(".prototype.health_2.bind(this)");
+    expect(files["sdk.ts"]).toContain("customers_list: ");
+    expect(files["sdk.ts"]).toMatch(/^      health_2: this\.[^\n]+\.bind\(this\.\w+\),$/m);
     expect(files["sdk.ts"]).not.toMatch(/customers:list\(/);
     const raw = generateSurfaces(polar, { sanitizeIds: false }).files;
     expect(raw["sdk.py"]).toContain("def customers:list");
@@ -297,7 +306,7 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(clientClassName(ir)).toBe("Api1PasswordConnectClient");
     expect(files["sdk.ts"]).toContain("export class Api1PasswordConnectClient");
-    expect(files["sdk.py"]).toContain("class Api1PasswordConnectClient:");
+    expect(files["sdk.py"]).toContain("class Api1PasswordConnectClient(SyncAPIClient):");
     expect(files["sdk.ts"]).not.toMatch(/export class 1Password/);
     expect(files["sdk.py"]).not.toMatch(/class 1Password/);
   });
@@ -307,11 +316,12 @@ paths:
     const ir = parseOpenApi("alias-collision", spec);
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
     const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(py).toContain("get=self.getPool");
-    expect(py).toContain("health=self.getPoolHealth");
+    expect(py).toContain("get=self.raw.getPool");
+    // The operationId says getPoolHealth, so the method keeps its verb: pools.getHealth.
+    expect(py).toContain("get_health=self.raw.getPoolHealth");
     expect(py).not.toMatch(/SimpleNamespace\(\s*get=self\.getPool,\s*get=self\.getPoolHealth/);
-    expect(ts).toMatch(/get: \(id:/);
-    expect(ts).toMatch(/health: \(id:/);
+    expect(ts).toMatch(/^  get\(id:/m);
+    expect(ts).toMatch(/^  getHealth\(id:/m);
   });
 
   it("keeps header and cookie parameters in IR and generated clients", () => {
@@ -335,8 +345,9 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("export interface User");
     expect(files["sdk.ts"]).toContain("export interface NewUser");
-    expect(files["sdk.ts"]).toContain("getUser(id: string, opts?: RequestOptions): APIPromise<User>");
-    expect(files["sdk.ts"]).toContain("createUser(body: NewUser, opts?: RequestOptions): APIPromise<User>");
+    expect(files["sdk.ts"]).toContain("getUser: UsersResource[");
+    expect(files["sdk.ts"]).toMatch(/^  \w+\(id: string, opts\?: RequestOptions\): APIPromise<User> \{$/m);
+    expect(files["sdk.ts"]).toMatch(/^  \w+\(body: NewUser, opts\?: RequestOptions\): APIPromise<User> \{$/m);
     expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
     expect(files["sdk.py"]).toContain("class UserType(TypedDict)");
     expect(files["sdk.py"]).toContain("class NewUserType(TypedDict)");
@@ -375,7 +386,7 @@ paths:
     const ts = generateSurfaces(tree).files["sdk.ts"] ?? "";
     expect(ts).toContain("export interface Node");
     expect(ts).toContain("child?: Node");
-    expect(ts).toContain("getNode(id: string, opts?: RequestOptions): APIPromise<Node>");
+    expect(ts).toMatch(/^  \w+\(id: string, opts\?: RequestOptions\): APIPromise<Node> \{$/m);
     const py = generateSurfaces(tree).files["sdk.py"] ?? "";
     expect(py).toContain("class NodeType(TypedDict)");
     expect(py).toMatch(/child: NotRequired\[NodeType\]/);
@@ -393,14 +404,19 @@ paths:
     );
     const files = generateSurfaces(harbor).files;
     expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
-    expect(files["cli.ts"]).toContain("health get --json");
-    expect(files["sdk.ts"]).toContain("readonly listItems");
-    expect(files["sdk.ts"]).toContain("readonly addItem");
+    const cli = readCliSpec(files["cli.ts"] ?? "");
+    const healthExamples = cli?.commands.find((command) => command.key === "health get")?.examples ?? [];
+    expect(healthExamples[0]).toBe("health get");
+    expect(healthExamples.some((example) => example.startsWith("health get --json"))).toBe(true);
+    expect(files["sdk.ts"]).toContain("  listItems(");
+    expect(files["sdk.ts"]).toContain("  addItem(");
     expect(files["sdk.ts"]).not.toContain("ordersItems:");
     expect(files["mcp.ts"]).toContain('"resource": "orders"');
     expect(files["mcp.ts"]).toContain('"verb": "listItems"');
     expect(files["mcp.ts"]).toContain('"verb": "addItem"');
-    expect(files["cli.ts"]).toContain('verb === "get"');
+    // Short verbs, in CLI casing: the SDK's listItems is list-items, positional id first.
+    expect(cli?.commands.filter((command) => command.resource === "orders").map((command) => command.name)).toEqual(["list", "create", "get", "list-items", "add-item"]);
+    expect(cli?.commands.find((command) => command.key === "orders get")?.options[0]).toMatchObject({ flag: "id", positional: true, required: true });
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');
     expect(files["mcp.ts"]).toContain("isError: true");
@@ -410,8 +426,8 @@ paths:
     expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
     expect(files["AGENTS.md"]).toContain("lockstep check");
     expect(files["AGENTS.md"]).toContain("lockstep generate");
-    expect(files["sdk.py"]).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)');
-    expect(files["sdk.py"]).not.toContain("self._token = token if token is not None else os.environ.get(\"LOCKSTEP_TOKEN\")");
+    expect(files["sdk.py"]).toContain("os.environ.get(_TOKEN_ENV) if token is None else (token or None)");
+    expect(files["sdk.py"]).not.toContain("LOCKSTEP_TOKEN");
   });
 
   it("python lie nulls email on get", () => {
@@ -480,7 +496,7 @@ paths:
       readFileSync(resolve("test/fixtures/token-resource.yaml"), "utf8"),
     );
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
-    expect(py).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN")');
+    expect(py).toContain("os.environ.get(_TOKEN_ENV) if token is None else (token or None)");
     expect(py).toContain('_LEGACY_AUTH_SCHEME = "token"');
     expect(py).toContain('"name": "access_token"');
     expect(py).toContain("self.token: TokenResource = TokenResource(self)");
@@ -495,7 +511,8 @@ paths:
     expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
     expect(files["AGENTS.md"]).not.toContain("LOCKSTEP_TOKEN");
     expect(files["lockstep.yaml"]).not.toContain("tokenEnv:");
-    expect(files["cli.ts"]).not.toContain("LOCKSTEP_BASE_URL  LOCKSTEP_TOKEN");
+    expect(files["cli.ts"]).not.toContain("LOCKSTEP_");
+    expect(readCliSpec(files["cli.ts"] ?? "")?.auth).toBe("none");
   });
 
   it("falls back to a dictionary for unresolved Python type names", () => {
@@ -527,7 +544,7 @@ paths:
     const files = generateSurfaces(escaped).files;
     const sdk = files["sdk.ts"] ?? "";
     expect(strictSdkErrors(sdk)).toEqual([]);
-    expect(sdk).toContain("getX(opts?: RequestOptions): APIPromise<Record<string, unknown>>");
+    expect(sdk).toMatch(/^  \w+\(opts\?: RequestOptions\): APIPromise<Record<string, unknown>> \{$/m);
     expect(files["sdk.py"]).toContain("idempotency_key: Optional[str] = None) -> dict[str, object]:");
   });
 
@@ -541,7 +558,7 @@ paths:
     expect(files["sdk.ts"]).not.toContain("Bearer ${this.options.token}");
     expect(files["sdk.py"]).toContain('"name": "X-API-Key"');
     expect(files["sdk.py"]).not.toContain('headers["authorization"] = f"Bearer');
-    expect(files["README.md"]).toContain("apiKey in header X-API-Key");
+    expect(files["README.md"]).toContain("It is sent in the `X-API-Key` header.");
   });
 
   it("replaces the default Python user-agent when it is the api key header", () => {
