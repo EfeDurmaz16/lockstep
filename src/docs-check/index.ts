@@ -7,7 +7,7 @@ import { extractPage } from "./extract.js";
 import { pythonHttpCalls } from "./py-parse.js";
 import { checkPythonSdkCalls, readPythonScript, type PySdkIndex } from "./py-sdk.js";
 import { parseCliInvocations, parseCurlCalls, parseHttpBlock, type HttpCall } from "./shell.js";
-import { allFieldNames, buildSpecIndex, hostIsApi, markOpenSchemas, matchRoute, nearestName, objectView, opLabel, type SpecIndex } from "./spec.js";
+import { allFieldNames, buildSpecIndex, hostIsApi, markDeclaredOpenObjects, matchRoute, nearestName, objectView, opLabel, type SpecIndex } from "./spec.js";
 import { crawlDocs, readLocalDocs, type CrawlOptions } from "./source.js";
 import { checkScriptExamples, type TsSdk } from "./ts-check.js";
 import type {
@@ -25,8 +25,8 @@ import type {
 export interface DocsCheckOptions {
   /** Folder, file, or http(s) URL of the docs. */
   source: string;
-  /** `mapSchemas`: component names that declare additionalProperties, from `declaredMapSchemas(specText)`. */
-  spec?: { path: string; ir: ApiIR; mapSchemas?: string[] };
+  /** `text`: the raw spec, read once to tell objects that declare additionalProperties from closed ones. */
+  spec?: { path: string; ir: ApiIR; text?: string };
   tsSdks?: TsSdk[];
   pySdks?: PySdkIndex[];
   cli?: { name: string; index?: CliIndex };
@@ -125,7 +125,7 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
     } else pages = readLocalDocs(options.source);
   }
   const index: SpecIndex | undefined = options.spec ? buildSpecIndex(options.spec.ir, options.hosts) : undefined;
-  if (options.spec?.mapSchemas) markOpenSchemas(options.spec.ir.schemas, options.spec.mapSchemas);
+  if (options.spec?.text) markDeclaredOpenObjects(options.spec.ir.schemas, options.spec.text);
   const tsSdks = options.tsSdks ?? [];
   const pySdks = options.pySdks ?? [];
   const cliName = options.cli?.name;

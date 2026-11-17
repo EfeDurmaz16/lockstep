@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { checkHttpCall } from "../src/docs-check/check-http.js";
-import { applyEdits } from "../src/docs-check/index.js";
+import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
 import { parseCurlCalls, parseHttpBlock, parseShell } from "../src/docs-check/shell.js";
-import { buildSpecIndex, declaredMapSchemas, markOpenSchemas, matchRoute } from "../src/docs-check/spec.js";
+import { buildSpecIndex, declaredOpenShapes, markDeclaredOpenObjects, matchRoute } from "../src/docs-check/spec.js";
 
 const SPEC = `
 openapi: 3.1.0
@@ -146,10 +146,73 @@ describe("each failure kind against the spec", () => {
 
   it("treats a schema with declared additionalProperties as a map, not a closed object", () => {
     const local = parseOpenApi("shop.yaml", SPEC);
-    markOpenSchemas(local.schemas, declaredMapSchemas(SPEC));
+    markDeclaredOpenObjects(local.schemas, SPEC);
     const code = "curl https://api.shop.test/v2/metrics | jq '.sent'";
     const [call] = parseCurlCalls(code);
     expect(checkHttpCall(buildSpecIndex(local), call!, code).issues).toEqual([]);
-    expect(declaredMapSchemas(SPEC)).toEqual(["Metrics"]);
+    expect([...declaredOpenShapes(SPEC)]).toEqual(["period"]);
+  });
+});
+
+const EVENTS_SPEC = `
+openapi: 3.1.0
+info: { title: Acme, version: 1.0.0 }
+servers: [{ url: https://api.acme.com }]
+paths:
+  /events:
+    post:
+      operationId: track
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [name]
+              properties:
+                name: { type: string }
+                props:
+                  type: object
+                  additionalProperties: true
+                  properties:
+                    source: { type: string }
+                context:
+                  type: object
+                  properties:
+                    ip: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                properties:
+                  id: { type: string }
+`;
+
+const EVENTS_PAGE = [
+  "# Track an event",
+  "",
+  "```bash",
+  `curl -X POST https://api.acme.com/events -d '{"name":"signup","plan":"pro","props":{"source":"web","campaign":"x"},"context":{"ipp":"1.2.3.4"}}'`,
+  "```",
+  "",
+  "```json Response",
+  `{"id":"1","received_at":"now"}`,
+  "```",
+  "",
+].join("\n");
+
+describe("objects that declare additionalProperties inline or nested", () => {
+  it("accepts extra keys on inline and nested open objects and still flags a closed nested one", async () => {
+    const report = await runDocsCheck({
+      source: "events.md",
+      pages: [{ file: "events.md", text: EVENTS_PAGE, format: "markdown" }],
+      spec: { path: "events.yaml", ir: parseOpenApi("events.yaml", EVENTS_SPEC), text: EVENTS_SPEC },
+    });
+    const findings = report.examples.flatMap((example) => example.findings.map((finding) => [finding.kind, finding.found]));
+    expect(findings).toEqual([["unknown-field", "context.ipp"]]);
   });
 });

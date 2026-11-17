@@ -217,35 +217,84 @@ export interface ObjectView {
 }
 
 /**
- * Component schemas whose spec says `additionalProperties: true` or gives it a
- * schema. The IR folds that into the same `additional: true` an unset keyword
- * gets, so docs-check reads the raw document once to tell a declared map from
- * a plain object. Keyed by the IR's schema table.
+ * Object shapes (sorted property names) whose spec says `additionalProperties: true`
+ * or gives it a schema. The IR folds that into the same `additional: true` an unset
+ * keyword gets, and it copies inline and `$ref` objects as it builds operations, so
+ * neither a component name nor node identity survives. The property set does.
+ * Keyed by the IR's schema table, which every objectView call carries.
+ *
+ * Trade-off: a closed object whose property set equals an open one elsewhere in the
+ * spec is read as open. That can hide a finding; it never invents one.
  */
-const OPEN_SCHEMAS = new WeakMap<Record<string, Schema>, Set<string>>();
+const OPEN_SHAPES = new WeakMap<Record<string, Schema>, Set<string>>();
 
-export function markOpenSchemas(schemas: Record<string, Schema>, names: Iterable<string>): void {
-  OPEN_SCHEMAS.set(schemas, new Set(names));
+function shapeKey(names: Iterable<string>): string {
+  return [...names].sort().join("\u0000");
 }
 
-/** Names of component schemas that declare additionalProperties (true or a schema), from the raw spec text. */
-export function declaredMapSchemas(specText: string): string[] {
+/**
+ * Every object in the raw spec that declares additionalProperties (true or a
+ * schema): components, inline request and response schemas, nested properties,
+ * array items, and `allOf` merges, which take the union of their parts' names.
+ */
+export function declaredOpenShapes(specText: string): Set<string> {
   let doc: unknown;
   try {
     doc = specText.trimStart().startsWith("{") ? JSON.parse(specText) : parseYaml(specText);
   } catch {
-    return [];
+    return new Set();
   }
-  const root = doc as { components?: { schemas?: Record<string, unknown> }; definitions?: Record<string, unknown> };
-  const table = root?.components?.schemas ?? root?.definitions ?? {};
-  const open = (node: unknown, depth = 0): boolean => {
-    if (!node || typeof node !== "object" || depth > 4) return false;
-    const record = node as Record<string, unknown>;
-    const extra = record.additionalProperties;
-    if (extra !== undefined && extra !== false) return true;
-    return ["allOf", "anyOf", "oneOf"].some((key) => Array.isArray(record[key]) && (record[key] as unknown[]).some((part) => open(part, depth + 1)));
+  const isRecord = (node: unknown): node is Record<string, unknown> => Boolean(node) && typeof node === "object" && !Array.isArray(node);
+  const resolve = (node: unknown, depth = 0): unknown => {
+    if (!isRecord(node) || typeof node.$ref !== "string" || !node.$ref.startsWith("#/") || depth > 8) return node;
+    let target: unknown = doc;
+    for (const raw of node.$ref.slice(2).split("/")) {
+      const key = raw.replace(/~1/g, "/").replace(/~0/g, "~");
+      target = isRecord(target) ? target[key] : undefined;
+    }
+    return target === undefined ? node : resolve(target, depth + 1);
   };
-  return Object.entries(table).filter(([, node]) => open(node)).map(([name]) => name);
+  const shape = (node: unknown, depth = 0): { names: Set<string>; open: boolean } => {
+    const out = { names: new Set<string>(), open: false };
+    const record = resolve(node);
+    if (!isRecord(record) || depth > 8) return out;
+    if (isRecord(record.properties)) for (const name of Object.keys(record.properties)) out.names.add(name);
+    const extra = record.additionalProperties;
+    if (extra !== undefined && extra !== false) out.open = true;
+    if (Array.isArray(record.allOf)) {
+      for (const part of record.allOf) {
+        const inner = shape(part, depth + 1);
+        for (const name of inner.names) out.names.add(name);
+        out.open ||= inner.open;
+      }
+    }
+    return out;
+  };
+  const shapes = new Set<string>();
+  const seen = new Set<object>();
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== "object" || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    const record = node as Record<string, unknown>;
+    if (isRecord(record.properties) || Array.isArray(record.allOf) || record.additionalProperties !== undefined) {
+      const found = shape(record);
+      if (found.open && found.names.size) shapes.add(shapeKey(found.names));
+    }
+    for (const value of Object.values(record)) walk(value);
+  };
+  walk(doc);
+  return shapes;
+}
+
+/** Read the raw spec once so objectView knows which objects the spec declares open. Returns how many shapes are open. */
+export function markDeclaredOpenObjects(schemas: Record<string, Schema>, specText: string): number {
+  const shapes = declaredOpenShapes(specText);
+  OPEN_SHAPES.set(schemas, shapes);
+  return shapes.size;
 }
 
 export function objectView(schema: Schema | undefined, schemas: Record<string, Schema>, value?: unknown, depth = 0): ObjectView | undefined {
@@ -253,8 +302,8 @@ export function objectView(schema: Schema | undefined, schemas: Record<string, S
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "object") {
     const names = Object.keys(resolved.properties);
-    const declaredMap = Boolean(resolved.name && OPEN_SCHEMAS.get(schemas)?.has(resolved.name));
-    return { properties: resolved.properties, required: resolved.required, closed: names.length > 0 && !declaredMap };
+    const declaredOpen = names.length > 0 && Boolean(OPEN_SHAPES.get(schemas)?.has(shapeKey(names)));
+    return { properties: resolved.properties, required: resolved.required, closed: names.length > 0 && !declaredOpen };
   }
   if (resolved.kind === "union") {
     const disc = resolved.discriminator;
