@@ -19,17 +19,13 @@ UNDERSTAND → GENERATE → VERIFY → EVOLVE
 
 ## Install
 
-Node 22 or newer.
-
-```bash
-npx lockstep init
-```
-
-That is the start once Lockstep is on npm. It is not published yet and the npm name is not ours yet, so today run the same start from a tarball with nothing installed first:
+Node 22 or newer. Lockstep is not on npm yet, so start from a tarball (`docs/install.md` says how to make one), with nothing installed first:
 
 ```bash
 npx --yes --package ./lockstep-0.2.0.tgz lockstep init
 ```
+
+After the first npm release this becomes `npx lockstep init`. Do not run that yet: the npm name `lockstep` belongs to an unrelated package today.
 
 To keep it in an API repository, install the tarball (pnpm via Corepack):
 

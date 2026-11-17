@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { BIN_NAME, BIN_PATH, PACKAGE_NAME, startCommand } from "./product.js";
+import { BIN_NAME, BIN_PATH, leadStartCommand, PACKAGE_NAME } from "./product.js";
 import { parseSpdx, spdxSatisfies } from "./spdx.js";
+import { checkStartDocs, productIdentity } from "./start-docs.js";
 
 /** ok passes; warn passes and is printed; failed stops the release. */
 export type ReleaseCheckStatus = "ok" | "warn" | "failed";
@@ -172,10 +173,10 @@ export function checkManifest(root: string, pkg: ReleaseManifestFields = readMan
   if (!repo) repository.push("repository.url is missing; npm provenance and trusted publishing need it to match the GitHub repository");
   checks.push(check("manifest.repository", repository, repo ?? ""));
 
-  const docs: string[] = [];
-  const install = existsSync(join(root, "docs/install.md")) ? readFileSync(join(root, "docs/install.md"), "utf8") : "";
-  if (!install.includes(startCommand())) docs.push(`docs/install.md does not show ${startCommand()}`);
-  checks.push(check("manifest.docs", docs, `docs/install.md leads with ${startCommand()}`));
+  const page = (path: string): string | undefined => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined);
+  const start = productIdentity(String(pkg.version));
+  const docs = checkStartDocs({ readme: page("README.md"), install: page("docs/install.md") }, start);
+  checks.push(check("manifest.docs", docs, `README.md Install and docs/install.md lead with ${leadStartCommand(start.version, start)}`));
 
   return checks;
 }

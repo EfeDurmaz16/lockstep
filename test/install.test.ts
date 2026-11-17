@@ -2,7 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BIN_NAME, leadStartCommand, startCommand, tarballName } from "../src/product.js";
 import { packLockstep, rootTarballs, run } from "./helpers/pack.js";
+
+const VERSION = (JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string }).version;
 
 describe("tarball install", () => {
   it("documents every campaign lockstep.yaml knob with its default", () => {
@@ -49,11 +52,13 @@ describe("tarball install", () => {
 
   it("reaches lockstep check green from docs/install.md only", async () => {
     const install = readFileSync(resolve("docs/install.md"), "utf8");
-    expect(install.indexOf("npx lockstep init")).toBeLessThan(install.indexOf("npx --yes --package ./lockstep-0.2.0.tgz lockstep init"));
+    const lead = leadStartCommand(VERSION);
+    expect(install.indexOf(lead)).toBeGreaterThan(0);
+    if (lead !== startCommand()) expect(install.indexOf(lead)).toBeLessThan(install.indexOf(startCommand()));
     expect(install).toContain("pnpm pack");
-    expect(install).toContain("pnpm add -D ./lockstep-0.2.0.tgz");
-    expect(install).toContain("pnpm exec lockstep init");
-    expect(install).toContain("pnpm exec lockstep check");
+    expect(install).toContain(`pnpm add -D ./${tarballName(VERSION)}`);
+    expect(install).toContain(`pnpm exec ${BIN_NAME} init`);
+    expect(install).toContain(`pnpm exec ${BIN_NAME} check`);
 
     const tarball = await packLockstep();
     expect(existsSync(tarball)).toBe(true);

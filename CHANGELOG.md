@@ -6,9 +6,8 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 
 ### Start in one line
 
-- `npx lockstep init` is the documented start once the package is on npm. The npm name `lockstep` belongs to an unrelated package today, so the line stays a promise until a release note says the name is ours.
-- The same start works now from a tarball: `npx --yes --package ./lockstep-0.2.0.tgz lockstep init`, then `generate` and `check`, with nothing installed first.
-- `docs/install.md` leads with that line and lists every prerequisite in one table.
+- The start works now from a tarball: `npx --yes --package ./lockstep-0.2.0.tgz lockstep init`, then `generate` and `check`, with nothing installed first. README and `docs/install.md` lead with that line, and `docs/install.md` lists every prerequisite in one table.
+- `npx lockstep init` becomes the start after the first npm release. The npm name `lockstep` belongs to an unrelated package today, so the docs mention that line second and say not to run it. `REGISTRY_START_LIVE` in `src/product.ts` flips the order once the name is ours, and the release dry run fails when a page leads with anything else or starts another package.
 
 ### Package
 

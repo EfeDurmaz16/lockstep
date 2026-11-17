@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { leadStartCommand } from "../src/product.js";
 import { registryCheck, runReleaseDryRun, type ReleaseCommandResult, type ReleaseRunner } from "../src/release-dry-run.js";
 import { REQUIRED_PACKED_FILES } from "../src/release-package.js";
 
@@ -23,7 +24,9 @@ function fixtureRoot(): string {
   }
   mkdirSync(join(root, "dist/src"), { recursive: true });
   writeFileSync(join(root, "dist/src/cli.js"), "");
-  writeFileSync(join(root, "docs/install.md"), "npx lockstep init\n");
+  const lead = leadStartCommand(pkg.version);
+  writeFileSync(join(root, "docs/install.md"), `# Install\n\n\`\`\`bash\n${lead}\n\`\`\`\n`);
+  writeFileSync(join(root, "README.md"), `# Lockstep\n\n## Install\n\n\`\`\`bash\n${lead}\n\`\`\`\n`);
   writeFileSync(join(root, "CHANGELOG.md"), `# Changelog\n\n## [${pkg.version}]\n`);
   return root;
 }

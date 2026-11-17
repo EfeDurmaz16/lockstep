@@ -1,14 +1,6 @@
 # Install
 
-In your API repository, with or without an OpenAPI file:
-
-```bash
-npx lockstep init
-```
-
-That is the whole start once Lockstep is on npm. It is not published yet, and today the npm name `lockstep` belongs to an unrelated package, so do not run that line until a release note says the name is ours. The package name and command live in one place (`src/product.ts`) and may still change.
-
-Until then the same start works from a tarball, with nothing installed first:
+In your API repository, with or without an OpenAPI file, start from a Lockstep tarball with nothing installed first (see "Make a tarball" below):
 
 ```bash
 npx --yes --package ./lockstep-0.2.0.tgz lockstep init
@@ -17,6 +9,8 @@ npx --yes --package ./lockstep-0.2.0.tgz lockstep check
 ```
 
 `pnpm release:dry-run` runs those three lines from a fresh tarball in a clean directory with an empty npm cache and prints the seconds each took.
+
+After the first npm release the start becomes one line, `npx lockstep init`. Do not run it yet. Lockstep is not on npm, and today the npm name `lockstep` belongs to an unrelated package: the line fails now, and would run that package's code if it ever adds a `lockstep` command. The package name and command live in one place (`src/product.ts`) and may still change; Once the name is ours, set `REGISTRY_START_LIVE` there to true and the release dry run requires this page and the README to lead with the registry line.
 
 ## Prerequisites
 

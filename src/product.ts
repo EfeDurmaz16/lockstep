@@ -14,3 +14,30 @@ export const BIN_PATH = "./bin/lockstep.mjs";
 export function startCommand(packageName: string = PACKAGE_NAME, binName: string = BIN_NAME): string {
   return packageName === binName ? `npx ${packageName} init` : `npx --package ${packageName} ${binName} init`;
 }
+
+/** False until the npm name above is ours and a release is on the registry.
+ * While false, README and docs/install.md lead with the tarball start, which
+ * works today, and mention the registry line second. Flip it in the commit
+ * that ships the first release; the release dry run then requires the
+ * registry line first. */
+export const REGISTRY_START_LIVE = false;
+
+/** The file name npm pack gives a version: "@acme/kit" packs to acme-kit-1.0.0.tgz. */
+export function tarballName(version: string, packageName: string = PACKAGE_NAME): string {
+  return `${packageName.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
+}
+
+/** The start from a tarball in the current directory, with nothing installed first. */
+export function tarballStartCommand(version: string, packageName: string = PACKAGE_NAME, binName: string = BIN_NAME): string {
+  return `npx --yes --package ./${tarballName(version, packageName)} ${binName} init`;
+}
+
+/** The line the install docs lead with. */
+export function leadStartCommand(
+  version: string,
+  options: { packageName?: string; binName?: string; registryLive?: boolean } = {},
+): string {
+  const packageName = options.packageName ?? PACKAGE_NAME;
+  const binName = options.binName ?? BIN_NAME;
+  return (options.registryLive ?? REGISTRY_START_LIVE) ? startCommand(packageName, binName) : tarballStartCommand(version, packageName, binName);
+}
