@@ -10,6 +10,7 @@ import { parseNpmPackJson } from "./npm-pack.js";
 import type { ToolchainMode } from "./toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateSurfaces, type GenerateOptions } from "./generate.js";
+import { carriedChangelog } from "./github/bump.js";
 import { parseLockfile } from "./lockfile.js";
 import type { PublishConfig } from "./project.js";
 import { redactString } from "./redact.js";
@@ -308,6 +309,9 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: A
     // docs install from a registry follows what the kit's lockstep.yaml declares.
     registries: declaredRegistries(project),
     lockstepAction: readLockstepActionPin(dir),
+    // A changelog written by lockstep bump is history, not IR output: it is an
+    // input to regeneration. Any other CHANGELOG.md is still regenerated and hashed.
+    changelog: carriedChangelog(dir),
   };
 }
 

@@ -54,7 +54,8 @@
     "docs/ci.md",
     "docs/security.md",
     "docs/limitations.md",
-    "docs/change-impact.md"
+    "docs/change-impact.md",
+    "docs/github.md"
   ],
   "scripts": {
     "lockstep": "node dist/src/cli.js",

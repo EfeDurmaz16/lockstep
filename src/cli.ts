@@ -94,6 +94,9 @@ import {
 import { runAdapt } from "./adapt/command.js";
 import { runRestore } from "./adapt/restore.js";
 
+import { carriedChangelog } from "./github/bump.js";
+import { GITHUB_BOOLEAN_FLAGS, GITHUB_COMMANDS, GITHUB_VALUE_FLAGS, runGithubCommand } from "./github/commands.js";
+
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
   process.exit(2);
@@ -197,6 +200,7 @@ const VALUE_FLAGS = new Set([
   "--redact",
   "--max-body",
   "--report",
+  ...GITHUB_VALUE_FLAGS,
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -218,6 +222,7 @@ const BOOLEAN_FLAGS = new Set([
   "--skip-go-gate",
   "--no-registry",
   "--fail-on-auth", "--require-live",
+  ...GITHUB_BOOLEAN_FLAGS,
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -474,6 +479,7 @@ async function generate(argv: string[]): Promise<void> {
     tokenEnv: project?.tokenEnv,
     mcpServer: mcpServerOf(project),
     lockstepAction: readLockstepActionPin(out),
+    changelog: carriedChangelog(out),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -888,6 +894,10 @@ async function main(): Promise<void> {
     process.stderr.write(result.stderr);
     process.stdout.write(result.stdout);
     process.exitCode = result.exitCode;
+    return;
+  }
+  if ((GITHUB_COMMANDS as readonly string[]).includes(command)) {
+    process.exitCode = await runGithubCommand(command, argv, { project: projectOf(argv), cwd: invocationCwd() });
     return;
   }
   if (command === "regenerate") {

@@ -29,6 +29,9 @@ pnpm lockstep help --all
 | `diff --observe` | Executed impact on the v2 reference API |
 | `diff --observe --base-url` | Live GET probes. Exit 1 only if a predicted removal is gone |
 | `regenerate` | Which generated files change |
+| `pr-check --base <ref>` | Spec pull request: breaking changes, methods and files per SDK, docs lines affected. Posts one comment and a check run with `--write`. See [github.md](github.md) |
+| `bump --base <ref>` | Semver bump per SDK and a changelog entry from the diff. `--write` sets `publish.version` and `CHANGELOG.md` |
+| `sync` | One fix pull request per generated SDK repository, one issue per hand-written one. Dry run unless `--write` |
 | `audit` | Published clients vs live HTTP. Named normalization rules, buyer severity, confidence ([audit.md](audit.md)) |
 | `audit --explain` | Also print why each finding has its severity and confidence, and every waived difference |
 | `audit --demo` | Harbor before/after folders and `harbor-demo.html` |

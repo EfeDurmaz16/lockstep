@@ -20,6 +20,9 @@ Provider loop
   serve [spec] [--port N]                   reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
   regenerate [old] [new]                    which generated files change
+  pr-check [spec] --base <ref> [--write]    spec pull request: impact comment and check
+  bump [spec] --base <ref> [--write]        semver bump and changelog from the diff
+  sync [spec] [--fleet file] [--write]      fix pull request per SDK repo; dry run unless --write
   audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
   adapt <package> [--spec file]             map a published SDK by route, write its adapter
   docs-check <docs-dir|url> [--spec f] [--sdk dir]  docs examples vs spec, SDKs and CLI
@@ -259,6 +262,44 @@ Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omi
 
 Show which generated files and symbols change.
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
+`,
+  "pr-check": `lockstep pr-check [spec] --base <git-ref> | --base-spec <file> [--observe] [--scenarios file] [--docs dir] [--fleet file] [--fail-on breaking|observed|never] [--allow-breaking] [--repo owner/name] [--pr N] [--out dir] [--sarif file] [--json] [--write] [--verbose]
+
+For a pull request that edits the spec. Compares the spec to its base and reports:
+breaking changes with the spec line, which SDK methods and files change in each
+language, the version bump each SDK needs, and which docs examples call a changed
+operation. Prints the pull request comment. Exit 1 when the verdict is failing.
+--base reads the spec at the merge base with that ref. In a pull_request workflow
+it defaults to the event's base commit.
+--fail-on breaking (default) fails on any breaking change unless the pull request
+has the label lockstep:breaking-ok or --allow-breaking is passed.
+--observe probes a reference server built from the new spec, as diff --observe does.
+--write posts the comment (one per spec file, edited in place) and a check run.
+Without it nothing is sent to GitHub. Token: LOCKSTEP_GITHUB_TOKEN, else GITHUB_TOKEN.
+In GitHub Actions it also writes annotations and the job summary.
+`,
+  bump: `lockstep bump [spec] --base <git-ref> | --base-spec <file> [--kit dir] [--json] [--write]
+
+Semver bump per SDK and a changelog entry, from the spec diff.
+Breaking is major, additive is minor, anything else that changes code is patch.
+Below 1.0.0: breaking is minor, everything else is patch.
+The current version is read from release-manifest.json in the kit, else publish.version.
+--write sets publish.version in lockstep.yaml and updates CHANGELOG.md in the kit.
+Run lockstep generate after it; generate keeps the changelog.
+`,
+  sync: `lockstep sync [spec] [--fleet file] [--base <git-ref> | --base-spec <file>] [--only id[,id]] [--out dir] [--spec-url url] [--force-branch] [--json] [--write] [--verbose]
+
+For each SDK repository in the fleet file (.lockstep/fleet.yml):
+generated   regenerate the kit, bump the version, write the changelog, and open
+            or update one pull request on branch lockstep/sync-<id>.
+handwritten open or update one issue listing missing, changed and removed
+            operations with file and line. It never edits hand-written code.
+Dry run by default: prints the plan and writes <id>.patch, <id>.pr.md,
+<id>.issue.md and plan.json to --out (default .lockstep/sync). No write is sent.
+--write sends. A rerun updates the same pull request and issue, or does nothing.
+With a token the SDK repository itself is the baseline. Without one the plan is
+built from --base. Token: LOCKSTEP_GITHUB_TOKEN, else GITHUB_TOKEN.
+The default GITHUB_TOKEN cannot write to other repositories. See docs/github.md.
 `,
   trust: `lockstep trust [spec] [--base-url url] [--out dir] [--limit N] [--registry file] [--fail-on-auth]
 

@@ -199,6 +199,8 @@ export interface GenerateOptions {
   registries?: { npm: boolean; pypi: boolean };
   /** Lockstep action pin committed in the kit's ci/lockstep.yml. Kept like lockstep.lock. */
   lockstepAction?: string;
+  /** Full CHANGELOG.md text. A changelog is history, which the IR cannot derive; `lockstep bump` writes it and generate carries it. */
+  changelog?: string;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -7641,7 +7643,9 @@ function releaseNotesFor(
   options: GenerateOptions | undefined,
   hints: ExampleHints | undefined,
 ): { changelog: string; migration?: string } {
-  const history = options?.changelogHistory;
+  // A CHANGELOG.md that lockstep bump (#81) wrote is history the IR cannot derive; it is
+  // carried like the kit's existing changelog (#95).
+  const history = options?.changelogHistory ?? options?.changelog;
   const previous = options?.previous;
   if (!previous) {
     return { changelog: history?.trim() ? `${history.trimEnd()}\n` : mergeChangelog(renderInitialChangelogEntry(api, version)) };

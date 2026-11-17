@@ -1,0 +1,17 @@
+# Fleet file for the GitHub integration demo (docs/github.md).
+# acme/* are placeholder repositories. A dry run with no token reads none of
+# them; it plans offline and writes its output under --out.
+sdks:
+  - id: kit
+    repo: acme/harbor-sdk
+    kind: generated
+  - id: python
+    repo: acme/harbor-python
+    kind: handwritten
+    language: python
+    checkout: clients/python
+  - id: typescript
+    repo: acme/harbor-node
+    kind: handwritten
+    language: typescript
+    checkout: clients/typescript
