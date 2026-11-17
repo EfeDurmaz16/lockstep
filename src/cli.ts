@@ -51,6 +51,7 @@ import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
 import { readLockstepActionPin } from "./ci-workflow.js";
+import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit } from "./verify.js";
 import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
 import { formatDocsRun, runDocsSuite } from "./docs-run.js";
 import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
@@ -158,6 +159,7 @@ const VALUE_FLAGS = new Set([
   "--validator",
   "--blind-bundle",
   "--source-root",
+  "--report",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -327,6 +329,41 @@ async function generate(argv: string[]): Promise<void> {
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
   reportKitCompile(out);
+}
+
+/** The drift gate: regenerate in memory and compare with the committed kit. */
+async function verify(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const file = specFrom(argv, project);
+  if (!existsSync(file)) {
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
+  }
+  const repeat: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i] ?? "";
+    if (value === "--json") continue;
+    if (value === "--report") { i += 1; continue; }
+    repeat.push(/^[A-Za-z0-9._/@:+=-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
+  }
+  const report = verifyKit({
+    spec: file,
+    out: generateOutOf(argv, project),
+    project,
+    graphqlName: graphqlProjectName(argv, project),
+    mcpMode: mcpModeOf(argv, project),
+    sanitizeIds: !argv.includes("--no-sanitize"),
+    cwd: invocationCwd(),
+    generateCommand: ["lockstep generate", ...repeat].join(" "),
+  });
+  const reportDir = arg("--report", argv);
+  if (reportDir) {
+    const dir = userOut(reportDir);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "verify.json"), `${JSON.stringify(report, null, 2)}\n`);
+    writeFileSync(join(dir, "verify.md"), formatVerifyMarkdown(report));
+  }
+  process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatVerify(report));
+  process.exitCode = verifyExitCode(report);
 }
 
 /**
@@ -697,6 +734,7 @@ async function main(): Promise<void> {
     if (!report.ok) process.exitCode = 1;
     return;
   }
+  if (command === "verify") return verify(argv);
   if (command === "polish") return polish(argv);
   if (command === "upgrade") return upgrade(argv);
   if (command === "check") {

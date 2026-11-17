@@ -8,6 +8,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 Provider loop
   inspect [spec]                            read the model
   generate [spec] [--out dir]               kit: SDKs, CLI, mcp.ts, docs, CI, project file
+  verify [spec] [--out dir] [--report dir]  drift gate: fail when the committed kit is stale
   publish [dir] [--npm|--pypi] [--live]     prove then upload; dry run unless --live
   polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
   upgrade [spec] [--out dir] [--accept key] apply a frozen naming bump
@@ -93,6 +94,27 @@ callTool, and refuses a spec with more than 15 modeled operations.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
 A generated kit can run lockstep generate again from that folder.
+`,
+  verify: `lockstep verify [spec] [--out dir] [--config file] [--json] [--report dir]
+
+The drift gate. Regenerate the kit in memory from the spec, lockstep.yaml,
+and the committed lockstep.lock, then compare every file byte for byte with
+the kit under generate.out. Nothing is written to the kit.
+
+Each drifted file gets a state and a cause:
+  stale     generation would write different bytes; the cause names the
+            input that moved: the spec, lockstep.yaml, lockstep.lock, or,
+            when none moved, the Lockstep version (generator)
+  edited    the bytes differ from artifact-manifest.json, the record of what
+            generation wrote, so someone edited the file by hand
+  missing   generation writes it and it is not committed
+  orphaned  an earlier generation wrote it and generation no longer does
+
+Exits 1 on any drift, an unreadable or missing lockstep.lock, or a kit with
+no artifact-manifest.json, and prints the command that fixes it.
+--report dir writes verify.json and verify.md (a job summary table).
+--json prints the report. Paths in the report are relative.
+Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   polish: `lockstep polish [spec] [--out dir] [--review] [--proposals file]
 
