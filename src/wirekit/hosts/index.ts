@@ -54,7 +54,11 @@ export async function hostFor(target: WorkerTarget, spec: LoadSpec, scratch: str
       return pythonHost(spec, scratch);
     case "go":
       return goHost(spec, scratch, options.cacheDir);
+    case "cli":
+      return nodeHost("cli", scratch);
+    case "mcp":
+      return nodeHost("mcp", scratch);
     default:
-      throw new WirekitError("start-failed", `no wirekit host for target ${target}`);
+      throw new WirekitError("start-failed", `no wirekit host for target ${String(target)}`);
   }
 }
