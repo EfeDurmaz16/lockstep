@@ -481,6 +481,42 @@ describe("event streams", () => {
   });
 });
 
+function fixtureKit(path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string>; bin: string; names: ReturnType<typeof cliEnvNames> } {
+  const ir = parseOpenApi(path, readFileSync(resolve(path), "utf8"));
+  const files = generateSurfaces(ir).files;
+  const name = Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] ?? "";
+  return { ir, files, bin: join(kitDir(files), "bin", `${name}.mjs`), names: cliEnvNames(name) };
+}
+
+describe("credentials the SDK checks itself", () => {
+  it("dry-runs with no key: the plan shows a masked placeholder and says a key is needed", async () => {
+    const polar = fixtureKit("test/fixtures/polar-slice.yaml");
+    const vars = { [polar.names.configDir]: mkdtempSync(join(tmpdir(), "cfg-")) };
+    const result = await run(polar.bin, ["checkouts", "list", "--dry-run", "--json"], vars);
+    expect(result.status, result.stderr).toBe(0);
+    const plan = JSON.parse(result.stdout) as { outcome: string; headers: Record<string, string>; note: string };
+    expect(plan).toMatchObject({ outcome: "planned", headers: { authorization: "Bearer ****" } });
+    expect(plan.note).toContain(polar.names.apiKey);
+    const query = fixtureKit("test/fixtures/token-resource.yaml");
+    const queryPlan = await run(query.bin, ["token", "get", "--dry-run", "--json"], { [query.names.configDir]: mkdtempSync(join(tmpdir(), "cfg-")) });
+    expect(queryPlan.status, queryPlan.stderr).toBe(0);
+    expect((JSON.parse(queryPlan.stdout) as { url: string }).url).toContain("access_token=****");
+  });
+
+  it("reports an SDK auth refusal as exit 4, never as could-not-reach", async () => {
+    const twoKey = fixtureKit("test/fixtures/cli-two-scheme-auth.yaml");
+    const listener = await countingServer();
+    try {
+      const result = await run(twoKey.bin, ["reports", "list", "--json"], { [twoKey.names.apiKey]: "key_000000000000", [twoKey.names.baseUrl]: listener.url });
+      expect(result.status, result.stderr).toBe(4);
+      expect(JSON.parse(result.stderr)).toMatchObject({ reason: "missing_credential", exit_code: 4, retryable: false });
+      expect(listener.count()).toBe(0);
+    } finally {
+      await listener.close();
+    }
+  });
+});
+
 describe("path arguments", () => {
   const orderIr = parseOpenApi("test/fixtures/cli-path-order.yaml", readFileSync(resolve("test/fixtures/cli-path-order.yaml"), "utf8"));
   const orderFiles = generateSurfaces(orderIr).files;

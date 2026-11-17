@@ -158,6 +158,8 @@ interface RunState {
   verbose: boolean;
   dryRun: boolean;
   planned?: PlannedRequest;
+  /** Said with a dry-run plan, e.g. that the credential in it is a placeholder. */
+  planNote?: string;
   interrupted: boolean;
   command?: CliCommand;
   rowsFetched?: number;
@@ -979,6 +981,12 @@ function toFailure(error: unknown, state: RunState, input?: CallInput, baseUrl?:
   const fromApi = apiMessage(error.body);
   const label = status + " " + (STATUS_TEXT[status] ?? "error") + " on " + route + (fromApi ? ": " + fromApi : "");
   const helpLine = command ? SPEC.bin + " " + command.key + " --help" : SPEC.bin + " --help";
+  if (error.type === "auth_provider_error") {
+    // The SDK refused before any fetch: no credential satisfies the operation's security, or the
+    // credential provider threw. Nothing went over the network, so this is never "could not reach".
+    const missing = /required/i.test(error.message ?? "");
+    return new CliFailure(EXIT.auth, missing ? "missing_credential" : "auth_failed", (missing ? "no credential for " : "could not get a credential for ") + route + (error.message ? ": " + error.message : ""), { retryable: false, hint: "set " + SPEC.env.apiKey + " or run " + SPEC.bin + " auth login", next: [SPEC.bin + " auth login", SPEC.bin + " auth status"] });
+  }
   if (status === 0) {
     if (error.type === "timeout") {
       return new CliFailure(EXIT.failure, "timeout", "no answer from " + (baseUrl ?? "the API") + " within the timeout on " + route, { ...base, retryable: !write, hint: write ? "the write may have happened; check before retrying" : "retry, or raise --timeout", next: [] });
@@ -1537,10 +1545,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (command.auth && !target.key && !state.dryRun) {
       throw new CliFailure(EXIT.auth, "missing_credential", "no API key for " + command.key, { hint: "set " + SPEC.env.apiKey + " or run " + SPEC.bin + " auth login", next: [SPEC.bin + " auth login", SPEC.bin + " auth status"] });
     }
+    // A dry run with no key still shows the whole request: the SDK gets a placeholder (printed as ****)
+    // so it does not refuse before the plan, and the plan says the real call needs a key.
+    const placeholder = command.auth && !target.key && state.dryRun;
+    if (placeholder) state.planNote = "no API key is set; the credential shown is a placeholder. The real call needs " + SPEC.env.apiKey + " or " + SPEC.bin + " auth login.";
     const agent = detectAgent();
     const init: ClientInit = {
       baseUrl: target.baseUrl,
-      ...(target.key ? { token: target.key } : {}),
+      ...(target.key ? { token: target.key } : placeholder ? { token: "placeholder" } : {}),
       ...(timeout !== undefined ? { timeout: Math.round(timeout * 1000) } : {}),
       ...(state.dryRun ? { maxRetries: 0 } : maxRetries !== undefined ? { maxRetries } : {}),
       headers: { "user-agent": SPEC.bin + "-cli/" + SPEC.version + " node/" + process.versions.node + (agent ? " agent/" + agent : "") },
@@ -1605,8 +1617,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
           out(state.planned.method + " " + state.planned.url + "\n");
           for (const [name, value] of Object.entries(state.planned.headers)) out(name + ": " + value + "\n");
           if (state.planned.body !== undefined) out("\n" + (typeof state.planned.body === "string" ? state.planned.body : JSON.stringify(state.planned.body, null, 2)) + "\n");
+          if (state.planNote) err("note: " + state.planNote + "\n");
           err("Dry run: nothing was sent.\n");
-        } else out(JSON.stringify(state.planned) + "\n");
+        } else out(JSON.stringify(state.planNote ? { ...state.planned, note: state.planNote } : state.planned) + "\n");
         return EXIT.ok;
       }
     }

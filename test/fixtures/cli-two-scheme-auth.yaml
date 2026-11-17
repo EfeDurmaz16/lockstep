@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Two Key
+  version: "1"
+servers:
+  - url: http://127.0.0.1
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    tenant:
+      type: apiKey
+      in: header
+      name: X-Tenant-Key
+# Both credentials at once: the CLI's one key fills the bearer scheme only, so the SDK refuses before fetch.
+security:
+  - bearer: []
+    tenant: []
+paths:
+  /reports:
+    get:
+      tags: [reports]
+      operationId: listReports
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
