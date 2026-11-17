@@ -1,0 +1,786 @@
+{
+  "mode": "observed",
+  "from": {
+    "name": "Acme",
+    "version": "1.0.0",
+    "operations": 11
+  },
+  "to": {
+    "name": "Acme",
+    "version": "2.0.0",
+    "operations": 11
+  },
+  "breaking": 13,
+  "warning": 5,
+  "safe": 5,
+  "observedFailures": 9,
+  "observedGone": 0,
+  "specAhead": 0,
+  "changes": [
+    {
+      "id": "C28",
+      "kind": "breaking",
+      "category": "path-change",
+      "operationId": "getReport",
+      "path": "getReport",
+      "before": "/v1/reports",
+      "after": "/v1/analytics/reports",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "getReport"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "getReport"
+        },
+        {
+          "surface": "go",
+          "name": "AnalyticsReports.List"
+        },
+        {
+          "surface": "cli",
+          "name": "reports list"
+        },
+        {
+          "surface": "mcp",
+          "name": "getReport"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/analytics/reports"
+        },
+        {
+          "surface": "skills",
+          "name": "reports"
+        }
+      ],
+      "observed": false,
+      "specAhead": false
+    },
+    {
+      "id": "C27",
+      "kind": "breaking",
+      "category": "removed-operation",
+      "operationId": "exportLegacy",
+      "path": "POST /v1/legacy/export",
+      "before": "exportLegacy",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "exportLegacy"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "exportLegacy"
+        },
+        {
+          "surface": "go",
+          "name": "Legacy.Export"
+        },
+        {
+          "surface": "cli",
+          "name": "legacy create"
+        },
+        {
+          "surface": "mcp",
+          "name": "exportLegacy"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/legacy/export"
+        },
+        {
+          "surface": "skills",
+          "name": "legacy"
+        }
+      ],
+      "observed": false,
+      "specAhead": false
+    },
+    {
+      "id": "C19",
+      "kind": "breaking",
+      "category": "enum-removed",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.color",
+      "before": "green",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": true,
+      "specAhead": false
+    },
+    {
+      "id": "C24",
+      "kind": "breaking",
+      "category": "required-added",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.owner_id",
+      "after": "owner_id",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": true,
+      "specAhead": false
+    },
+    {
+      "id": "C21",
+      "kind": "breaking",
+      "category": "field-removed",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.size",
+      "before": "size",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": true,
+      "specAhead": false
+    },
+    {
+      "id": "C22",
+      "kind": "breaking",
+      "category": "type-change",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.tags[]",
+      "before": "string",
+      "after": "integer",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": true,
+      "specAhead": false
+    },
+    {
+      "id": "C01",
+      "kind": "breaking",
+      "category": "nullable",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].description",
+      "before": false,
+      "after": true,
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "listWidgets"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "listWidgets"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.List"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets list"
+        },
+        {
+          "surface": "mcp",
+          "name": "listWidgets"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "getWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "getWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Get"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets get"
+        },
+        {
+          "surface": "mcp",
+          "name": "getWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/widgets/{id}"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "updateWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "updateWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Update"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets update"
+        },
+        {
+          "surface": "mcp",
+          "name": "updateWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "PATCH /v1/widgets/{id}"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "getUser"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "getUser"
+        },
+        {
+          "surface": "go",
+          "name": "Users.Get"
+        },
+        {
+          "surface": "cli",
+          "name": "users get"
+        },
+        {
+          "surface": "mcp",
+          "name": "getUser"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/users/{id}"
+        },
+        {
+          "surface": "skills",
+          "name": "users"
+        }
+      ],
+      "observed": false,
+      "specAhead": false
+    },
+    {
+      "id": "C41",
+      "kind": "warning",
+      "category": "status-change",
+      "operationId": "createWidget",
+      "path": "createWidget",
+      "before": 201,
+      "after": 200,
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": true,
+      "specAhead": false
+    },
+    {
+      "id": "C74",
+      "kind": "warning",
+      "category": "deprecated",
+      "operationId": "deleteWidget",
+      "path": "deleteWidget",
+      "after": true,
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "deleteWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "deleteWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Delete"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets delete"
+        },
+        {
+          "surface": "mcp",
+          "name": "deleteWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "DELETE /v1/widgets/{id}"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": false,
+      "specAhead": false
+    },
+    {
+      "id": "C56",
+      "kind": "warning",
+      "category": "error-status-removed",
+      "operationId": "getWidget",
+      "path": "getWidget",
+      "before": 404,
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "getWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "getWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Get"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets get"
+        },
+        {
+          "surface": "mcp",
+          "name": "getWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/widgets/{id}"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": false,
+      "specAhead": false
+    },
+    {
+      "id": "C23",
+      "kind": "warning",
+      "category": "required-removed",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.name",
+      "before": "name",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": true,
+      "specAhead": false
+    },
+    {
+      "id": "C75",
+      "kind": "safe",
+      "category": "added-operation",
+      "operationId": "listTeams",
+      "path": "GET /v1/teams",
+      "after": "listTeams",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "listTeams"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "listTeams"
+        },
+        {
+          "surface": "go",
+          "name": "Teams.List"
+        },
+        {
+          "surface": "cli",
+          "name": "teams list"
+        },
+        {
+          "surface": "mcp",
+          "name": "listTeams"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/teams"
+        },
+        {
+          "surface": "skills",
+          "name": "teams"
+        }
+      ],
+      "observed": false,
+      "specAhead": false
+    },
+    {
+      "id": "C20",
+      "kind": "safe",
+      "category": "enum-added",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.color",
+      "after": "yellow",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        }
+      ],
+      "observed": true,
+      "specAhead": false
+    },
+    {
+      "id": "C06",
+      "kind": "safe",
+      "category": "field-added",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].updated_at",
+      "after": "updated_at",
+      "surfaces": [
+        {
+          "surface": "sdk.ts",
+          "name": "listWidgets"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "listWidgets"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.List"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets list"
+        },
+        {
+          "surface": "mcp",
+          "name": "listWidgets"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/widgets"
+        },
+        {
+          "surface": "skills",
+          "name": "widgets"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "createWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "createWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Create"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets create"
+        },
+        {
+          "surface": "mcp",
+          "name": "createWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "POST /v1/widgets"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "getWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "getWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Get"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets get"
+        },
+        {
+          "surface": "mcp",
+          "name": "getWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/widgets/{id}"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "updateWidget"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "updateWidget"
+        },
+        {
+          "surface": "go",
+          "name": "Widgets.Update"
+        },
+        {
+          "surface": "cli",
+          "name": "widgets update"
+        },
+        {
+          "surface": "mcp",
+          "name": "updateWidget"
+        },
+        {
+          "surface": "docs",
+          "name": "PATCH /v1/widgets/{id}"
+        },
+        {
+          "surface": "sdk.ts",
+          "name": "getUser"
+        },
+        {
+          "surface": "sdk.py",
+          "name": "getUser"
+        },
+        {
+          "surface": "go",
+          "name": "Users.Get"
+        },
+        {
+          "surface": "cli",
+          "name": "users get"
+        },
+        {
+          "surface": "mcp",
+          "name": "getUser"
+        },
+        {
+          "surface": "docs",
+          "name": "GET /v1/users/{id}"
+        },
+        {
+          "surface": "skills",
+          "name": "users"
+        }
+      ],
+      "observed": false,
+      "specAhead": false
+    }
+  ],
+  "observeTarget": "reference"
+}

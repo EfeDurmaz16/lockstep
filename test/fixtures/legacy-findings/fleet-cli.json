@@ -1,0 +1,616 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "title": "SDK fleet drift",
+  "generatedAt": "2026-11-17T15:58:33.738Z",
+  "reference": "spec",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "kind": "sdk",
+      "label": "node",
+      "source": "hand/ts/node_modules/harbor-node",
+      "languages": [
+        "js"
+      ],
+      "operations": 7,
+      "basePath": "/v1",
+      "package": {
+        "registry": "npm",
+        "name": "harbor-node",
+        "declaredVersion": "2.3.1",
+        "manifest": "package.json"
+      },
+      "confidence": {
+        "ratio": 1,
+        "level": "high",
+        "extracted": 7,
+        "unparsed": 0,
+        "readRatio": 1,
+        "methodRatio": 1,
+        "basis": "7 of 7 public methods reach a call site, and 7 of 7 calls were read."
+      },
+      "judged": true
+    },
+    {
+      "id": "sdk:python",
+      "kind": "sdk",
+      "label": "python",
+      "source": "hand/py/harbor_py",
+      "languages": [
+        "python"
+      ],
+      "operations": 8,
+      "basePath": "/v1",
+      "confidence": {
+        "ratio": 1,
+        "level": "high",
+        "extracted": 8,
+        "unparsed": 0,
+        "readRatio": 1,
+        "methodRatio": 1,
+        "basis": "8 of 8 public methods reach a call site, and 8 of 8 calls were read."
+      },
+      "judged": true
+    },
+    {
+      "id": "sdk:cli",
+      "kind": "sdk",
+      "label": "cli",
+      "source": "handcli",
+      "languages": [
+        "js"
+      ],
+      "operations": 3,
+      "basePath": "/v1",
+      "package": {
+        "registry": "npm",
+        "name": "harbor-cli",
+        "declaredVersion": "0.4.0",
+        "manifest": "package.json"
+      },
+      "confidence": {
+        "ratio": 1,
+        "level": "high",
+        "extracted": 3,
+        "unparsed": 0,
+        "readRatio": 1,
+        "basis": "3 of 3 calls were read; no public method declarations were found to check against."
+      },
+      "judged": true
+    },
+    {
+      "id": "spec",
+      "kind": "spec",
+      "label": "spec",
+      "source": "harbor/openapi.yaml",
+      "languages": [],
+      "operations": 12,
+      "basePath": "/v1",
+      "judged": true
+    }
+  ],
+  "matrix": [
+    {
+      "verb": "GET",
+      "path": "/customer/{id}",
+      "shape": "GET /customer/{}",
+      "cells": {
+        "sdk:node": {
+          "present": false,
+          "evidence": [],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "sdk:python": {
+          "present": false,
+          "evidence": [],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "sdk:cli": {
+          "present": true,
+          "path": "/customer/{id}",
+          "evidence": [
+            {
+              "surface": "sdk:cli",
+              "file": "src/index.js",
+              "line": 8,
+              "where": "getCustomer"
+            }
+          ],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "spec": {
+          "present": false,
+          "evidence": [],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        }
+      },
+      "presentIn": [
+        "sdk:cli"
+      ],
+      "missingIn": [
+        "sdk:node",
+        "sdk:python",
+        "spec"
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/customers",
+      "shape": "GET /customers",
+      "cells": {
+        "sdk:node": {
+          "present": true,
+          "path": "/customers",
+          "evidence": [
+            {
+              "surface": "sdk:node",
+              "file": "index.js",
+              "line": 15,
+              "where": "Customers.list"
+            }
+          ],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "sdk:python": {
+          "present": true,
+          "path": "/customers",
+          "evidence": [
+            {
+              "surface": "sdk:python",
+              "file": "__init__.py",
+              "line": 36,
+              "where": "Customers.list"
+            }
+          ],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "sdk:cli": {
+          "present": true,
+          "path": "/customers",
+          "evidence": [
+            {
+              "surface": "sdk:cli",
+              "file": "src/index.js",
+              "line": 12,
+              "where": "listCustomers"
+            }
+          ],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "spec": {
+          "present": true,
+          "path": "/customers",
+          "evidence": [
+            {
+              "surface": "spec",
+              "file": "harbor/openapi.yaml",
+              "line": 0,
+              "where": "listCustomers"
+            }
+          ],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        }
+      },
+      "presentIn": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:cli",
+        "spec"
+      ],
+      "missingIn": []
+    },
+    {
+      "verb": "POST",
+      "path": "/customers",
+      "shape": "POST /customers",
+      "cells": {
+        "sdk:node": {
+          "present": true,
+          "path": "/customers",
+          "evidence": [
+            {
+              "surface": "sdk:node",
+              "file": "index.js",
+              "line": 17,
+              "where": "Customers.create"
+            }
+          ],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "sdk:python": {
+          "present": true,
+          "path": "/customers",
+          "evidence": [
+            {
+              "surface": "sdk:python",
+              "file": "__init__.py",
+              "line": 44,
+              "where": "Customers.create"
+            }
+          ],
+          "query": [],
+          "body": [
+            "email",
+            "name",
+            "phone"
+          ],
+          "paramsKnown": true
+        },
+        "sdk:cli": {
+          "present": false,
+          "evidence": [],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        },
+        "spec": {
+          "present": true,
+          "path": "/customers",
+          "evidence": [
+            {
+              "surface": "spec",
+              "file": "harbor/openapi.yaml",
+              "line": 0,
+              "where": "createCustomer"
+            }
+          ],
+          "query": [],
+          "body": [],
+          "paramsKnown": false
+        }
+      },
+      "presentIn": [
+        "sdk:node",
+        "sdk:python",
+        "spec"
+      ],
+      "missingIn": [
+        "sdk:cli"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/customers/{id}: python and spec send GET and PATCH, node sends GET and PUT",
+      "detail": "Surfaces disagree on the HTTP verb for /customers/{}. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "PATCH /customers/{}",
+        "PUT /customers/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "__init__.py",
+          "line": 47,
+          "where": "Customers.update"
+        },
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "updateCustomer"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "index.js",
+          "line": 18,
+          "where": "Customers.update"
+        }
+      ],
+      "rank": 3503
+    },
+    {
+      "id": "F02",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/orders: 2 operations in the spec, missing in every SDK",
+      "detail": "The spec declare these operations and no SDK can call them. Users of every SDK have to write raw HTTP.",
+      "operations": [
+        "GET /orders/{}/items",
+        "POST /orders/{}/items"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "listOrderItems"
+        },
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "addOrderItem"
+        }
+      ],
+      "rank": 3405
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/shipments: 2 operations in the spec, missing in every SDK",
+      "detail": "The spec declare these operations and no SDK can call them. Users of every SDK have to write raw HTTP.",
+      "operations": [
+        "POST /shipments",
+        "GET /shipments/{}"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "createShipment"
+        },
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "getShipment"
+        }
+      ],
+      "rank": 3405
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /health in the spec, missing in every SDK",
+      "detail": "The spec declare this operation and no SDK can call it. Users of every SDK have to write raw HTTP.",
+      "operations": [
+        "GET /health"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "getHealth"
+        }
+      ],
+      "rank": 3404
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/customers: 2 operations in the spec, missing in cli",
+      "detail": "cli has no call site for these operations, which the spec declare.",
+      "operations": [
+        "POST /customers",
+        "GET /customers/{}"
+      ],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "index.js",
+          "line": 17,
+          "where": "Customers.create"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "__init__.py",
+          "line": 44,
+          "where": "Customers.create"
+        },
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "createCustomer"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "index.js",
+          "line": 16,
+          "where": "Customers.retrieve"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "__init__.py",
+          "line": 39,
+          "where": "Customers.get"
+        },
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "getCustomer"
+        }
+      ],
+      "rank": 2403
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/orders: 2 operations in the spec, missing in cli",
+      "detail": "cli has no call site for these operations, which the spec declare.",
+      "operations": [
+        "POST /orders",
+        "GET /orders/{}"
+      ],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "index.js",
+          "line": 23,
+          "where": "Orders.create"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "__init__.py",
+          "line": 61,
+          "where": "Orders.create"
+        },
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "createOrder"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "index.js",
+          "line": 22,
+          "where": "Orders.retrieve"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "__init__.py",
+          "line": 58,
+          "where": "Orders.get"
+        },
+        {
+          "surface": "spec",
+          "file": "harbor/openapi.yaml",
+          "line": 0,
+          "where": "getOrder"
+        }
+      ],
+      "rank": 2403
+    },
+    {
+      "id": "F07",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "GET /orders: parameter names differ between node, python and cli",
+      "detail": "Parameters sent by some SDKs and not others: limit (not in cli); page (not in python and cli); status (not in python and cli); cursor (not in node).",
+      "operations": [
+        "GET /orders"
+      ],
+      "surfaces": [
+        "sdk:cli",
+        "sdk:python",
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "index.js",
+          "line": 21,
+          "where": "Orders.list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "__init__.py",
+          "line": 55,
+          "where": "Orders.list"
+        },
+        {
+          "surface": "sdk:cli",
+          "file": "src/index.js",
+          "line": 16,
+          "where": "listOrders"
+        }
+      ],
+      "rank": 2304
+    },
+    {
+      "id": "F08",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "GET /customer/{id} only in cli",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /customer/{}"
+      ],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:cli",
+          "file": "src/index.js",
+          "line": 8,
+          "where": "getCustomer"
+        }
+      ],
+      "rank": 1102
+    },
+    {
+      "id": "F09",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "POST /shipment only in python",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "POST /shipment"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "__init__.py",
+          "line": 69,
+          "where": "Shipments.create"
+        }
+      ],
+      "rank": 1102
+    }
+  ],
+  "summary": {
+    "verdict": "drift",
+    "reason": "9 drift finding(s): 4 high, 3 medium, 2 low.",
+    "operations": 15,
+    "inEverySurface": 2,
+    "findings": {
+      "high": 4,
+      "medium": 3,
+      "low": 2,
+      "info": 0
+    }
+  },
+  "notes": [
+    "python: no package manifest was found, so there is no registry version or release date for it.",
+    "Registry lookups were skipped (--no-registry), so release dates and release lag are not reported.",
+    "Which side of a disagreement is right is not decided here: that takes one live request per finding. The report shows where the surfaces differ and where to look."
+  ]
+}

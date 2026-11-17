@@ -1,0 +1,334 @@
+{
+  "name": "Harbor",
+  "mode": "live",
+  "date": "2026-11-17",
+  "operations": 12,
+  "resources": 4,
+  "auth": "bearer",
+  "tsCompile": true,
+  "pyCompile": true,
+  "packages": [],
+  "findings": [
+    {
+      "id": "F15",
+      "title": "harbor_py local (published, adapted) disagrees on create shipment",
+      "severity": "critical",
+      "class": "client",
+      "client": "harbor_py local (published, adapted)",
+      "clientId": "harbor-py",
+      "scenario": "shipment-lifecycle",
+      "step": "create shipment",
+      "operationId": "createShipment",
+      "cause": "request path: HTTP /v1/shipments, client /v1/shipment; client got 404",
+      "expected": {
+        "method": "POST",
+        "path": "/v1/shipments",
+        "status": 201,
+        "ok": true
+      },
+      "observed": {
+        "method": "POST",
+        "path": "/v1/shipment",
+        "status": 404,
+        "ok": false,
+        "error": "HTTP Error 404: Not Found"
+      },
+      "impact": "The client calls an endpoint the API does not serve for this operation. The call fails for every user.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high",
+      "confidenceReasons": [
+        "both requests were recorded on the wire"
+      ],
+      "severityReason": "different path and the client call failed",
+      "difference": {
+        "kind": "request.path",
+        "path": "request.path",
+        "http": "/v1/shipments",
+        "client": "/v1/shipment",
+        "clientOk": false,
+        "clientStatus": 404
+      }
+    },
+    {
+      "id": "F01",
+      "title": "harbor-node local 2.3.1 (published, adapted) disagrees on create customer",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor-node local 2.3.1 (published, adapted)",
+      "clientId": "harbor-node-ts",
+      "scenario": "customer-lifecycle",
+      "step": "create customer",
+      "operationId": "createCustomer",
+      "cause": "client failed while HTTP succeeded (HTTP 201, client error): Cannot read properties of undefined (reading 'baseUrl')",
+      "expected": {
+        "id": "<string>",
+        "email": "<string>",
+        "name": "<string>",
+        "phone": null,
+        "created_at": "<string>"
+      },
+      "observed": "<string>",
+      "impact": "The client throws on a call HTTP accepts. Users see an error the API did not return.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high",
+      "confidenceReasons": [
+        "direct observation on both sides"
+      ],
+      "severityReason": "call blocked: client error",
+      "difference": {
+        "kind": "outcome.client-failed",
+        "path": "outcome",
+        "http": "201",
+        "client": "error",
+        "detail": "Cannot read properties of undefined (reading 'baseUrl')",
+        "clientOk": false
+      }
+    },
+    {
+      "id": "F02",
+      "title": "harbor-node local 2.3.1 (published, adapted) disagrees on get created customer",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor-node local 2.3.1 (published, adapted)",
+      "clientId": "harbor-node-ts",
+      "scenario": "customer-lifecycle",
+      "step": "get created customer",
+      "operationId": "getCustomer",
+      "cause": "client failed while HTTP succeeded (HTTP 200, client error): Cannot read properties of undefined (reading 'baseUrl')",
+      "expected": {
+        "id": "<string>",
+        "email": "<string>",
+        "name": "<string>",
+        "phone": null,
+        "created_at": "<string>"
+      },
+      "observed": "<string>",
+      "impact": "The client throws on a call HTTP accepts. Users see an error the API did not return.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high",
+      "confidenceReasons": [
+        "direct observation on both sides"
+      ],
+      "severityReason": "call blocked: client error",
+      "difference": {
+        "kind": "outcome.client-failed",
+        "path": "outcome",
+        "http": "200",
+        "client": "error",
+        "detail": "Cannot read properties of undefined (reading 'baseUrl')",
+        "clientOk": false
+      }
+    },
+    {
+      "id": "F03",
+      "title": "harbor-node local 2.3.1 (published, adapted) disagrees on update customer",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor-node local 2.3.1 (published, adapted)",
+      "clientId": "harbor-node-ts",
+      "scenario": "customer-lifecycle",
+      "step": "update customer",
+      "operationId": "updateCustomer",
+      "cause": "client failed while HTTP succeeded (HTTP 200, client error): Cannot read properties of undefined (reading 'baseUrl')",
+      "expected": {
+        "id": "<string>",
+        "email": "<string>",
+        "name": "<string>",
+        "phone": null,
+        "created_at": "<string>"
+      },
+      "observed": "<string>",
+      "impact": "The client throws on a call HTTP accepts. Users see an error the API did not return.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high",
+      "confidenceReasons": [
+        "direct observation on both sides"
+      ],
+      "severityReason": "call blocked: client error",
+      "difference": {
+        "kind": "outcome.client-failed",
+        "path": "outcome",
+        "http": "200",
+        "client": "error",
+        "detail": "Cannot read properties of undefined (reading 'baseUrl')",
+        "clientOk": false
+      }
+    },
+    {
+      "id": "F04",
+      "title": "harbor-node local 2.3.1 (published, adapted) disagrees on get updated customer",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor-node local 2.3.1 (published, adapted)",
+      "clientId": "harbor-node-ts",
+      "scenario": "customer-lifecycle",
+      "step": "get updated customer",
+      "operationId": "getCustomer",
+      "cause": "client failed while HTTP succeeded (HTTP 200, client error): Cannot read properties of undefined (reading 'baseUrl')",
+      "expected": {
+        "id": "<string>",
+        "email": "<string>",
+        "name": "<string>",
+        "phone": null,
+        "created_at": "<string>"
+      },
+      "observed": "<string>",
+      "impact": "The client throws on a call HTTP accepts. Users see an error the API did not return.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high",
+      "confidenceReasons": [
+        "direct observation on both sides"
+      ],
+      "severityReason": "call blocked: client error",
+      "difference": {
+        "kind": "outcome.client-failed",
+        "path": "outcome",
+        "http": "200",
+        "client": "error",
+        "detail": "Cannot read properties of undefined (reading 'baseUrl')",
+        "clientOk": false
+      }
+    },
+    {
+      "id": "F05",
+      "title": "harbor_py local (published, adapted) disagrees on create customer",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor_py local (published, adapted)",
+      "clientId": "harbor-py",
+      "scenario": "customer-lifecycle",
+      "step": "create customer",
+      "operationId": "createCustomer",
+      "cause": "request body $.phone: HTTP missing, client null",
+      "expected": {
+        "method": "POST",
+        "path": "/v1/customers",
+        "status": 201,
+        "ok": true
+      },
+      "observed": {
+        "method": "POST",
+        "path": "/v1/customers",
+        "status": 201,
+        "ok": true
+      },
+      "impact": "The client writes a different request body. The API stores a wrong or missing value.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high",
+      "confidenceReasons": [
+        "both requests were recorded on the wire"
+      ],
+      "severityReason": "wrong value written",
+      "difference": {
+        "kind": "request.body",
+        "path": "request.body.phone",
+        "http": "missing",
+        "client": "null",
+        "clientOk": true,
+        "clientStatus": 201
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "unauthorized-list",
+      "ok": true,
+      "mismatches": 0
+    },
+    {
+      "name": "customer-lifecycle",
+      "ok": false,
+      "mismatches": 8
+    },
+    {
+      "name": "list-orders-page-2",
+      "ok": false,
+      "mismatches": 2
+    },
+    {
+      "name": "order-lifecycle",
+      "ok": false,
+      "mismatches": 2
+    },
+    {
+      "name": "shipment-lifecycle",
+      "ok": false,
+      "mismatches": 4
+    },
+    {
+      "name": "list-customers",
+      "ok": false,
+      "mismatches": 1
+    },
+    {
+      "name": "list-orders",
+      "ok": false,
+      "mismatches": 1
+    },
+    {
+      "name": "get-customer-from-list",
+      "ok": false,
+      "mismatches": 3
+    },
+    {
+      "name": "filter-orders",
+      "ok": false,
+      "mismatches": 2
+    },
+    {
+      "name": "get-order-from-list",
+      "ok": false,
+      "mismatches": 2
+    }
+  ],
+  "timeToFirstFindingMs": 1937,
+  "surfaceLag": [
+    {
+      "package": "harbor-node",
+      "language": "ts",
+      "version": "2.3.1",
+      "mapping": "available",
+      "covered": 6,
+      "total": 12,
+      "uncovered": [
+        {
+          "operationId": "updateCustomer",
+          "method": "PATCH",
+          "path": "/v1/customers/{id}"
+        },
+        {
+          "operationId": "getHealth",
+          "method": "GET",
+          "path": "/v1/health"
+        },
+        {
+          "operationId": "listOrderItems",
+          "method": "GET",
+          "path": "/v1/orders/{id}/items"
+        },
+        {
+          "operationId": "addOrderItem",
+          "method": "POST",
+          "path": "/v1/orders/{id}/items"
+        },
+        {
+          "operationId": "createShipment",
+          "method": "POST",
+          "path": "/v1/shipments"
+        },
+        {
+          "operationId": "getShipment",
+          "method": "GET",
+          "path": "/v1/shipments/{id}"
+        }
+      ]
+    },
+    {
+      "package": "harbor_py",
+      "language": "py",
+      "mapping": "unavailable",
+      "reason": "audit client is a local artifact with no registry-attributable package"
+    }
+  ],
+  "durationMs": 3592
+}

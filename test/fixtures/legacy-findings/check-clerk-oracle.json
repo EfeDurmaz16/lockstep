@@ -1,0 +1,108 @@
+{
+  "schema": "lockstep.check/v2",
+  "ok": false,
+  "result": "FAIL",
+  "summary": "Proven: 26 operations in 3 languages over 26 runnable of 44 proposed scenarios. Swept: 207 operations in TypeScript only. Failed: 1 operation. Sampled: CLI and MCP on 2 selected calls, README examples. Skipped: 30 modeled operations not exercised. Omitted: 0 of 264 declared, not modeled and not verified. Oracle: 1042 requests checked against the raw spec, 1 violation.",
+  "coverage": {
+    "declared": 264,
+    "modeled": 264,
+    "proven": 26,
+    "swept": 207,
+    "failed": 1,
+    "skipped": 30,
+    "omitted": 0,
+    "waived": 0,
+    "percent": 88.3,
+    "omittedPercent": 0,
+    "threshold": "10%",
+    "withinThreshold": true
+  },
+  "claims": [
+    {
+      "id": "1",
+      "title": "generated SDKs match HTTP on proposed runnable scenarios",
+      "ok": false,
+      "detail": "1 findings\n  raw-spec oracle / POST /saml_connections: required field domain or domains missing from the request body (sent by HTTP harness, generated client)"
+    },
+    {
+      "id": "2",
+      "title": "selected CLI JSON calls match the SDK",
+      "ok": true,
+      "detail": "2 CLI --json calls matched JSON.stringify of the SDK, strict typecheck clean"
+    },
+    {
+      "id": "3",
+      "title": "selected direct mcp.ts execute calls match the SDK",
+      "ok": true,
+      "detail": "2 execute calls matched the SDK, strict typecheck clean"
+    },
+    {
+      "id": "4",
+      "title": "generated README examples match documented JSON",
+      "ok": true,
+      "detail": "12 examples matched documented JSON"
+    }
+  ],
+  "oracle": {
+    "status": "fail",
+    "dialect": "openapi",
+    "requests": 1042,
+    "operationsObserved": 261,
+    "violations": [
+      {
+        "operation": "POST /saml_connections",
+        "operationId": "CreateSAMLConnection",
+        "kind": "body-field",
+        "message": "required field domain or domains missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      }
+    ]
+  },
+  "operations": [
+    {
+      "operation": "POST /saml_connections",
+      "operationId": "CreateSAMLConnection",
+      "resource": "saml-connections",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required field domain or domains missing from the request body"
+      ]
+    }
+  ],
+  "omissions": [],
+  "reducedFidelity": {
+    "degraded": 20,
+    "reach": [],
+    "byConstruct": [
+      {
+        "construct": "schema.additionalPropertiesType",
+        "count": 7
+      },
+      {
+        "construct": "schema.constValue",
+        "count": 7
+      },
+      {
+        "construct": "schema.constraintUnion",
+        "count": 4
+      },
+      {
+        "construct": "parameter.arrayFormat",
+        "count": 1
+      },
+      {
+        "construct": "parameter.style",
+        "count": 1
+      }
+    ]
+  }
+}
