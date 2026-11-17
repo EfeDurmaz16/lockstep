@@ -86,6 +86,13 @@ function repoKey(repo: string): string {
 // Typed keys over the port. Keys hold ids and repo names only, never tokens
 // or payload content.
 export class BotStore {
+  // Keys being claimed right now in this isolate. Checked and set before the
+  // first await, so two concurrent copies of one delivery in the same isolate
+  // cannot both pass the get-then-put below. Copies landing in two isolates
+  // at once can still both pass (KV has no compare-and-set); see the README
+  // threat model.
+  readonly #claiming = new Set<string>();
+
   constructor(readonly kv: KeyValueStore) {}
 
   // Replay protection. Two keys per delivery: the delivery id GitHub sends
@@ -93,16 +100,20 @@ export class BotStore {
   // a fresh delivery id still hits the body key.
   async claimDelivery(deliveryId: string, bodySha256: string, ttlSeconds: number): Promise<"claimed" | "duplicate"> {
     const ttl = Math.max(ttlSeconds, MIN_TTL_SECONDS);
-    const [byId, byBody] = await Promise.all([
-      this.kv.get(`delivery:${deliveryId}`),
-      this.kv.get(`body:${bodySha256}`),
-    ]);
-    if (byId !== null || byBody !== null) return "duplicate";
-    await Promise.all([
-      this.kv.put(`delivery:${deliveryId}`, bodySha256, { expirationTtl: ttl }),
-      this.kv.put(`body:${bodySha256}`, deliveryId, { expirationTtl: ttl }),
-    ]);
-    return "claimed";
+    const keys = [`delivery:${deliveryId}`, `body:${bodySha256}`] as const;
+    if (keys.some((key) => this.#claiming.has(key))) return "duplicate";
+    for (const key of keys) this.#claiming.add(key);
+    try {
+      const [byId, byBody] = await Promise.all(keys.map((key) => this.kv.get(key)));
+      if (byId !== null || byBody !== null) return "duplicate";
+      await Promise.all([
+        this.kv.put(keys[0], bodySha256, { expirationTtl: ttl }),
+        this.kv.put(keys[1], deliveryId, { expirationTtl: ttl }),
+      ]);
+      return "claimed";
+    } finally {
+      for (const key of keys) this.#claiming.delete(key);
+    }
   }
 
   // Called when processing failed so an operator redelivery can retry. Per

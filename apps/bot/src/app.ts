@@ -99,6 +99,19 @@ export function createApp(deps: AppDeps): BotApp {
   };
   const replayTtl = settings.maxEventAgeSeconds + REPLAY_TTL_MARGIN_SECONDS;
 
+  // Single flight per dispatch id within this isolate: two different
+  // deliveries that map to the same dispatch (a spec push and the cron tick
+  // never do, but a redelivery racing its original can) share one execution
+  // instead of both reading "not dispatched yet" for every target.
+  const inflight = new Map<string, Promise<DispatchOutcome>>();
+  function execute(plan: Parameters<typeof executePlan>[0]): Promise<DispatchOutcome> {
+    const running = inflight.get(plan.dispatchId);
+    if (running !== undefined) return running;
+    const started = executePlan(plan, dispatcher).finally(() => inflight.delete(plan.dispatchId));
+    inflight.set(plan.dispatchId, started);
+    return started;
+  }
+
   async function handleInstallation(decision: Extract<Decision, { kind: "installation" }>, delivery: string): Promise<Response> {
     const known = settings.installations.installations.some((item) => item.installationId === decision.installationId);
     if (decision.action === "deleted") {
@@ -124,7 +137,7 @@ export function createApp(deps: AppDeps): BotApp {
     release: () => Promise<void>,
   ): Promise<Record<string, unknown>> {
     if (decision.kind === "dispatch") {
-      const outcome = await executePlan(decision.plan, dispatcher);
+      const outcome = await execute(decision.plan);
       if (outcome.retryable) {
         await release();
         logger.log("warn", "a target failed with a retryable error; redeliver to retry it (dispatched targets are skipped)", { dispatchId: outcome.dispatchId });
@@ -288,7 +301,7 @@ export function createApp(deps: AppDeps): BotApp {
       const outcomes: DispatchOutcome[] = [];
       for (const plan of plans) {
         try {
-          outcomes.push(await executePlan(plan, dispatcher));
+          outcomes.push(await execute(plan));
         } catch (error) {
           logger.log("error", "scheduled dispatch failed", { dispatchId: plan.dispatchId, installation: plan.installationId, detail: error instanceof Error ? error.message : "unknown" });
         }

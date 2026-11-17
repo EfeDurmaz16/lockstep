@@ -31,7 +31,6 @@ export interface Logger {
 const MAX_FIELD = 200;
 
 export function cleanLogText(value: string): string {
-  // eslint-disable-next-line no-control-regex
   const stripped = value.replace(/[\u0000-\u001f\u007f]/g, " ");
   return stripped.length > MAX_FIELD ? `${stripped.slice(0, MAX_FIELD)}...` : stripped;
 }

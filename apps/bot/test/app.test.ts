@@ -196,6 +196,39 @@ describe("replay protection", () => {
     expect(h.fake.runs.size).toBe(3);
   });
 
+  it("lets exactly one of ten concurrent copies of a delivery through, even when store reads interleave", async () => {
+    const h = harness();
+    // Hold every replay-key and target-record read until all ten requests
+    // have issued theirs, so each one sees the store as it was before any of
+    // them wrote. A get-then-put claim lets all ten through here.
+    const read = h.kv.get.bind(h.kv);
+    const gates = new Map<string, { waiting: number; open: Promise<void>; release: () => void }>();
+    h.kv.get = async (key: string) => {
+      const value = await read(key);
+      if (key.startsWith("body:") || key.startsWith("target:")) {
+        let gate = gates.get(key);
+        if (gate === undefined) {
+          let release = () => undefined as void;
+          const open = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          gate = { waiting: 0, open, release };
+          gates.set(key, gate);
+        }
+        gate.waiting += 1;
+        if (gate.waiting === 10) gate.release();
+        await Promise.race([gate.open, new Promise((resolve) => setTimeout(resolve, 200))]);
+      }
+      return value;
+    };
+    const requests = await Promise.all(Array.from({ length: 10 }, () => webhookRequest("push", fixture("push-spec"))));
+    const statuses = (await Promise.all(requests.map((request) => h.app.fetch(request)))).map((response) => response.status);
+    expect(statuses.filter((status) => status === 202)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 409)).toHaveLength(9);
+    expect(h.fake.runs.size).toBe(3);
+    expect(h.fake.checkRuns.size).toBe(1);
+  });
+
   it("rejects a valid delivery whose signed timestamp is older than the window", async () => {
     const h = harness();
     h.clock.now = FIXTURE_TIME + 3 * 24 * 60 * 60 + 1;
