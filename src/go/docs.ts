@@ -300,6 +300,31 @@ func TestMissingCredentialSendsNothing(t *testing.T) {
 		t.Fatalf("sent %d requests without a credential", requests)
 	}
 }
+
+func TestCredentialFuncRunsPerAttempt(t *testing.T) {
+	var seen []string
+	client, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, fmt.Sprint(r.Header.Get("Authorization"), r.Header, r.URL.RawQuery))
+		if len(seen) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	})
+	calls := 0
+	rotate := WithAPIKeyFunc(func(ctx context.Context) (string, error) {
+		calls++
+		return fmt.Sprintf("rotated-%d", calls), nil
+	})
+	if err := client.Do(context.Background(), http.MethodGet, "/anything", nil, nil, rotate); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || len(seen) != 2 || seen[0] == seen[1] {
+		t.Fatalf("calls = %d, attempts = %q; want a fresh credential on each attempt", calls, seen)
+	}
+	failing := WithAPIKeyFunc(func(ctx context.Context) (string, error) { return "", errors.New("vault sealed") })
+	if err := client.Do(context.Background(), http.MethodGet, "/anything", nil, nil, failing); err == nil || len(seen) != 2 {
+		t.Fatalf("err = %v after %d attempts; want the source error and no request", err, len(seen))
+	}
+}
 `
     : "";
   const pager = pagination
@@ -350,10 +375,12 @@ func TestPagerIsLazy(t *testing.T) {
 package ${pkg}
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -581,6 +608,33 @@ func TestUnknownMembersSurviveARoundTrip(t *testing.T) {
 	}
 }
 
+func TestLoggerKeepsValuesOut(t *testing.T) {
+	attempts := 0
+	client, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		w.Header().Set("X-Request-Id", "req_log")
+		if attempts == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	})
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	err := client.Do(context.Background(), http.MethodGet, "/anything", nil, nil,
+		WithLogger(logger), WithAPIKey("s3cret-key"), WithHeader("X-Secret", "s3cret-header"), WithQueryParam("token", "s3cret-query"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	for _, want := range []string{"route=/anything", "attempt=0", "status=503", "retry_in=", "attempt=1", "status=200", "request_id=req_log"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("log lacks %q:\\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "s3cret") {
+		t.Fatalf("log carries a credential:\\n%s", text)
+	}
+}
+
 func TestATextBodyIsNotDecodedAsItsLeadingNumber(t *testing.T) {
 	var out json.RawMessage
 	if err := decodeJSON([]byte(${goString("2026-11-17T00:00:00Z step 1 ok\n")}), &out); err == nil {
@@ -671,6 +725,8 @@ func main() {
 | \`WithMaxRetries(n)\`, \`WithTimeout(d)\` | Retry budget and per-attempt timeout (default 2 and 80s). |
 | \`WithIdempotencyKey(key)\` | Key for one write, which also lets the client retry it. |
 | \`WithResponseInto(&res)\` | The final \`*http.Response\`, for headers. |
+| \`WithAPIKeyFunc(fn)\` | Asks \`fn\` for the credential before every attempt, for rotated or refreshed tokens. |
+| \`WithLogger(logger)\` | One \`log/slog\` debug record per attempt: method, route, status, attempt, duration, request ID. Never header or query values. |
 
 Every option works in \`NewClient\` and on a single call.
 
