@@ -21,12 +21,12 @@ HTTP is the oracle. Compile success is not conformance.
 | `proven` | A sampled scenario exercised it. Generated TypeScript, Python and async Python each matched HTTP, and the raw-spec oracle accepted the requests |
 | `swept` | No scenario reached it. One synthesized call through the generated TypeScript SDK matched HTTP and passed the oracle. Python is not run in the sweep |
 | `failed` | A client disagreed with HTTP, or the oracle rejected a request the spec would not accept |
-| `skipped` | Modeled and generated, not exercised. The cause is printed: an input the proposer could not synthesize, a streaming operation, a synthesized call the reference server answered with an error, or an answer that did not satisfy the response schema |
+| `skipped` | Modeled and generated, not exercised. The cause is printed: an input the proposer could not synthesize, a streaming or GraphQL operation, a synthesized call the reference server answered with an error, or an answer that did not satisfy the response schema |
 | `omitted` | Declared by the spec, not modeled by the compiler. Never verified, never counted in the coverage percent |
 
 The coverage percent is `(proven + swept) / declared`. Omitted operations are always listed. They fail the run only when the unwaived ones exceed `--max-omitted`, which takes a count (`3`) or a share of declared operations (`10%`, the default). `--max-omitted 0` is the old strict gate. Operations named in `overlay.waiveOmissions` are listed as waived and do not count against the threshold. `--no-sweep` turns the sweep off; unsampled operations are then reported as skipped.
 
-A pass therefore means: the four claims held on what was exercised, the oracle saw no violation, and omissions are within the threshold. It does not mean every declared operation was verified; the `Coverage` block and the summary line say how many were.
+A pass therefore means: the four sampled checks held on what was exercised, the oracle saw no violation, and omissions are within the threshold. It does not mean every declared operation was verified; the `Coverage` block and the summary line say how many were.
 
 ## The raw-spec oracle
 

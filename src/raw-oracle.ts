@@ -307,7 +307,10 @@ export function missingRequired(doc: Json, schema: unknown, value: unknown, path
     if (!branches.length) continue;
     const results = branches.map((branch) => missingRequired(doc, branch, value, path, depth + 1));
     if (results.every((result) => result.length > 0)) {
-      missing.push(...results.reduce((best, next) => (next.length < best.length ? next : best)));
+      // Name every way out when each is short ("file_ids or files"); otherwise the nearest branch.
+      const distinct = [...new Set(results.map((result) => result.join(" and ")))];
+      if (distinct.length <= 4 && results.every((result) => result.length <= 2)) missing.push(distinct.join(" or "));
+      else missing.push(...results.reduce((best, next) => (next.length < best.length ? next : best)));
     }
   }
   if (!isRecord(value)) return missing;
@@ -331,7 +334,32 @@ export function missingRequired(doc: Json, schema: unknown, value: unknown, path
   return [...new Set(missing)];
 }
 
-/** Required top-level fields when the wire carries flat keys (form, multipart). */
+function isNullable(node: Json | undefined): boolean {
+  if (!node) return false;
+  if (node.nullable === true || node["x-nullable"] === true) return true;
+  if (Array.isArray(node.type) && node.type.includes("null")) return true;
+  return ["oneOf", "anyOf"].some((keyword) =>
+    Array.isArray(node[keyword]) && (node[keyword] as unknown[]).some((branch) => isRecord(branch) && branch.type === "null"));
+}
+
+function propertySchema(doc: Json, schema: unknown, name: string, depth = 0): Json | undefined {
+  const node = deref(doc, schema);
+  if (!node || depth > 3) return undefined;
+  const own = isRecord(node.properties) ? deref(doc, node.properties[name]) : undefined;
+  if (own) return own;
+  for (const part of Array.isArray(node.allOf) ? node.allOf : []) {
+    const found = propertySchema(doc, part, name, depth + 1);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Required top-level fields when the wire carries flat keys (form, multipart).
+ * A form cannot carry null, so a required field the document also calls
+ * nullable may legitimately be absent: the document is ambiguous and the
+ * oracle stays silent.
+ */
 function missingFlat(doc: Json, schema: unknown, names: string[]): string[] {
   const top = new Set<string>();
   for (const name of names) {
@@ -339,7 +367,9 @@ function missingFlat(doc: Json, schema: unknown, names: string[]): string[] {
     top.add(name.split(/[[.]/)[0]!);
   }
   const value = Object.fromEntries([...top].map((name) => [name, true]));
-  return missingRequired(doc, schema, value).filter((field) => !hasField(names, field));
+  return missingRequired(doc, schema, value)
+    .filter((field) => !hasField(names, field))
+    .filter((field) => !isNullable(propertySchema(doc, schema, field)));
 }
 
 function requiredNames(doc: Json, schema: unknown): string[] {
@@ -422,7 +452,6 @@ function bodyViolations(doc: Json, op: CompiledOperation, request: ObservedReque
   // A body in the wrong encoding is still read for its fields: the caller wants
   // to know whether the credentials are missing or only mis-encoded.
   const schema = (matched ?? rule.content[0])?.schema;
-  const declaredType = (matched?.type ?? "").toLowerCase();
   const missingMessage = (missing: string[], noun: string) => ({
     kind: "body-field" as const,
     message: `required ${noun}${missing.length === 1 ? "" : "s"} ${missing.join(", ")} missing from the request body`,
@@ -458,7 +487,7 @@ function bodyViolations(doc: Json, op: CompiledOperation, request: ObservedReque
     }
     return out;
   }
-  if (matched && declaredType && !isJsonType(declaredType)) return out;
+  // Any other encoding (octet-stream, text): the body is present, which is all the oracle can say.
   return out;
 }
 

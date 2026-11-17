@@ -234,6 +234,12 @@ async function runSweep(
       outcome.skipped.set(ref, "streaming operation, not swept");
       continue;
     }
+    if (probe.operation.graphql) {
+      // One endpoint, variables instead of slots: a synthesized call says little,
+      // and the raw-spec oracle does not read SDL.
+      outcome.skipped.set(ref, "GraphQL operation, not swept; the sweep covers REST operations");
+      continue;
+    }
     const needs = probe.scenario.needsHuman.filter((need) => need !== "body");
     if (needs.length) {
       outcome.skipped.set(ref, `needs input the proposer could not synthesize: ${needs.join(", ")}`);
@@ -629,7 +635,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "LOCKSTEP CHECK",
     "",
     "API",
-    `${refused.length ? "-" : "✓"} ${ir.name} ${ir.version}, ${ir.source.operationCount} ${refused.length ? "modeled " : ""}operations, ${ir.resources.length} resources`,
+    `${refused.length ? "-" : "✓"} ${ir.name} ${ir.version}, ${refused.length ? `${operationCount} modeled of ${declaredOperationCount} declared` : ir.source.operationCount} operations, ${ir.resources.length} resources`,
     ...(refused.length
       ? [`  ${refused.length} declared operation${refused.length === 1 ? " was" : "s were"} omitted and ${refused.length === 1 ? "is" : "are"} not verified; see Coverage`]
       : []),

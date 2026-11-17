@@ -168,7 +168,7 @@ describe("raw-spec oracle", () => {
 
   it("accepts oneOf when one branch is satisfied and names the nearest miss otherwise", () => {
     expect(orders.validate(request("POST", "/pay", { headers: json, body: JSON.stringify({ iban: "x" }) })).violations).toEqual([]);
-    expect(messages(orders, request("POST", "/pay", { headers: json, body: "{}" }))).toContain("required field card missing");
+    expect(messages(orders, request("POST", "/pay", { headers: json, body: "{}" }))).toContain("required field card or iban missing");
   });
 
   it("requires required query and header parameters, but not the ones OpenAPI ignores", () => {
@@ -187,6 +187,64 @@ describe("raw-spec oracle", () => {
     expect(messages(orders, request("GET", "/refunds", { headers: auth }))).toBe("the spec declares no such path");
     expect(messages(orders, request("DELETE", "/orders/1", { headers: auth }))).toContain("not the DELETE method");
     expect(orders.validate(request("OPTIONS", "/refunds")).violations).toEqual([]);
+  });
+
+  it("reads required lists that live only inside anyOf, as OpenAI's file batch does", () => {
+    // Cut from the public OpenAI document: POST /vector_stores/{id}/file_batches.
+    const oracle = compileRawOracle({
+      openapi: "3.1.0",
+      paths: {
+        "/vector_stores/{vector_store_id}/file_batches": {
+          post: {
+            requestBody: {
+              required: true,
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: { file_ids: { type: "array", items: { type: "string" } }, files: { type: "array" } },
+                    anyOf: [{ required: ["file_ids"] }, { required: ["files"] }],
+                  },
+                },
+              },
+            },
+            responses: { "200": { description: "ok" } },
+          },
+        },
+      },
+    });
+    const send = (body: unknown) => oracle.validate(request("POST", "/vector_stores/vs_1/file_batches", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    })).violations.map((row) => row.message);
+    expect(send({ attributes: {} })).toEqual(["required field file_ids or files missing from the request body"]);
+    expect(send({ files: [] })).toEqual([]);
+  });
+
+  it("does not demand a multipart part the document calls nullable, as GitLab's avatar upload does", () => {
+    // Cut from the public GitLab document: PUT /api/v4/user/avatar. A form cannot carry null.
+    const body = (nullable: boolean) => compileRawOracle({
+      openapi: "3.0.1",
+      paths: {
+        "/api/v4/user/avatar": {
+          put: {
+            requestBody: {
+              required: true,
+              content: {
+                "multipart/form-data": {
+                  schema: { type: "object", required: ["avatar"], properties: { avatar: { type: "string", format: "binary", nullable } } },
+                },
+              },
+            },
+            responses: { "200": { description: "ok" } },
+          },
+        },
+      },
+    });
+    const empty = multipart([]);
+    const sent = request("PUT", "/api/v4/user/avatar", { headers: empty.headers, body: `${empty.body}` });
+    expect(body(true).validate(sent).violations).toEqual([]);
+    expect(body(false).validate(sent).violations.map((row) => row.message)).toEqual(["required multipart part avatar missing from the request body"]);
   });
 
   it("stays silent on a schema it cannot resolve", () => {
