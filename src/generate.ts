@@ -1575,8 +1575,13 @@ function tsPagesWalker(text: string, primary: string, pages: string, pageType: s
   return `${text.slice(0, head.index)}${rowPager}${text.slice(bodyEnd + "\n  }".length)}\n\n${walker}\n`;
 }
 
+/**
+ * The call resolves to nothing: a 204 or 205, or a write whose success declares no
+ * content. A GET with no declared content is a read whose body the spec did not
+ * describe, so it stays `unknown` and the caller can still read what comes back.
+ */
 function tsReturnsNothing(op: Operation): boolean {
-  return op.successEmpty === true || op.successStatus === 204 || op.successStatus === 205;
+  return op.successStatus === 204 || op.successStatus === 205 || (op.successEmpty === true && op.method !== "get");
 }
 
 /** The example a caller copies, so an operation with required headers is shown with them. */
@@ -3046,7 +3051,11 @@ export class SSEStream<T = unknown> {
   // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
   // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
   // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
-  const logicalReturn = `        const okData = await response.json();
+  // The body is read as text first. An empty 2xx body is no body: it resolves to
+  // undefined, never to a decode error raised after the server has done the work.
+  const logicalReturn = `        const okText = await response.text();
+        if (!graphql && okText.trim() === "") return finish(undefined as T);
+        const okData = JSON.parse(okText) as unknown;
         if (graphql) {
           const envelope = okData && typeof okData === "object" && !Array.isArray(okData)
             ? okData as { data?: Record<string, unknown> | null; errors?: unknown[] }
@@ -3081,14 +3090,14 @@ export class SSEStream<T = unknown> {
         if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204 || response.status === 205) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish(undefined as T);
         if (ctype.includes("text/event-stream")) return finish(response as T);
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`
     : `        if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204 || response.status === 205) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish(undefined as T);
         const ctype = response.headers.get("content-type") ?? "";
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
@@ -6664,6 +6673,8 @@ ${cliCoercionHelpers}function print(value: unknown, jsonl: boolean, compact: boo
       return;
     }
   }
+  // A success with no body prints nothing, the way a shell command that succeeds quietly does.
+  if (value === undefined) return;
   process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + "\\n");
 }
 
@@ -7337,7 +7348,7 @@ export async function callTool(name: string, args: { code?: string }): Promise<T
   }
   try {
     const value = name === "search" ? await search(args.code) : await execute(args.code);
-    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+    return { content: [{ type: "text", text: JSON.stringify(value ?? null) }] };
   } catch (error) {
     const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
     const message = error instanceof Error ? error.message : String(error);
@@ -7498,7 +7509,7 @@ ${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}
   const call = plan(client, name, args ?? {});
   try {
     const value = await call();
-    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+    return { content: [{ type: "text", text: JSON.stringify(value ?? null) }] };
   } catch (error) {
     const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
     const message = error instanceof Error ? error.message : String(error);

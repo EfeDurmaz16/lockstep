@@ -446,9 +446,16 @@ describe("what the spec does not make the caller pass or read", () => {
     expect(byId.get("deleteVoice")?.headerParams.map((param) => param.name)).not.toContain("xi-api-key");
   });
 
-  it("types a success with no content as void, and an untyped JSON body as unknown", () => {
+  it("types a write with no content as void, and an untyped JSON body as unknown", () => {
     expect(voices).toMatch(/^  delete_?\(id: string, opts\?: RequestOptions\): APIPromise<void>/m);
     expect(voices).toMatch(/^  get\(.*\): APIPromise<unknown>/m);
+  });
+
+  it("keeps a GET with an undocumented body unknown, not void", () => {
+    const parsed = JSON.parse(keyed()) as { paths: Record<string, Record<string, unknown>> };
+    parsed.paths["/v1/voices"] = { get: { operationId: "listVoices", tags: ["voices"], responses: { "200": { description: "ok" } } } };
+    const text = generateSurfaces(parseOpenApi("voice.json", JSON.stringify(parsed))).files["sdk/resources/voices.ts"] ?? "";
+    expect(text).toMatch(/\(opts\?: RequestOptions\): APIPromise<unknown> \{\n[^\n]*method: "GET", path: "\/v1\/voices"/);
   });
 
   it("types a 204 as void", () => {
@@ -518,5 +525,71 @@ describe("a stream event is typed from the event-stream schema", () => {
     const logs = out["sdk/resources/logs.ts"] ?? "";
     expect(logs).toMatch(/stream\(opts\?: RequestOptions\): Promise<SSEStream<unknown>> \{/);
     expect(logs).not.toContain("SSEStream<Completion>");
+  });
+});
+
+describe("a success with no body, on the wire", () => {
+  // The Vercel shape: 21 operations answer 200 with no content, among them
+  // POST /v1/edge-cache/dangerously-delete-by-tags. The server has done the work.
+  const spec = JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Voice API", version: "1.0.0" },
+    servers: [{ url: "https://api.voice.test" }],
+    paths: {
+      "/v1/voices/{id}": {
+        delete: {
+          operationId: "deleteVoice",
+          tags: ["voices"],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "deleted" } },
+        },
+        put: {
+          operationId: "touchVoice",
+          tags: ["voices"],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "204": { description: "done" } },
+        },
+        get: {
+          operationId: "getVoice",
+          tags: ["voices"],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: {} } } } },
+        },
+      },
+    },
+  });
+  let kitDir = "";
+  let voices: Record<string, any> = {};
+
+  beforeAll(async () => {
+    kitDir = mkdtempSync(join(tmpdir(), "lockstep-ts-empty-"));
+    writeGenerated(kitDir, generateSurfaces(parseOpenApi("voice.json", spec)).files);
+    const core = await import(pathToFileURL(join(kitDir, "dist/sdk/core/client.mjs")).href) as Loaded;
+    const resource = await import(pathToFileURL(join(kitDir, "dist/sdk/resources/voices.mjs")).href) as Loaded;
+    voices = new (classEnding(resource, "Resource"))(new (classEnding(core, "Core"))({ baseUrl, apiKey: "k", ...instant }));
+  });
+
+  afterAll(() => {
+    rmSync(kitDir, { recursive: true, force: true });
+  });
+
+  it("resolves an empty 200 to undefined instead of throwing after the server did the work", async () => {
+    handler = (_request, response) => { response.writeHead(200).end(); };
+    await expect(voices.delete_("v1")).resolves.toBeUndefined();
+    handler = (_request, response) => { response.writeHead(200, { "content-type": "application/json" }).end(); };
+    await expect(voices.delete_("v1")).resolves.toBeUndefined();
+    expect(seen.map((request) => request.method)).toEqual(["DELETE", "DELETE"]);
+  });
+
+  it("resolves a 204 to undefined, not an empty object", async () => {
+    handler = (_request, response) => { response.writeHead(204).end(); };
+    await expect(voices.update("v1")).resolves.toBeUndefined();
+  });
+
+  it("still decodes a JSON body, and still refuses a 200 that claims JSON and is not", async () => {
+    handler = (_request, response) => json(response, 200, { id: "v1", name: "Ada" });
+    await expect(voices.get("v1")).resolves.toEqual({ id: "v1", name: "Ada" });
+    handler = (_request, response) => { response.writeHead(200, { "content-type": "application/json" }).end("{not json"); };
+    await expect(voices.get("v1")).rejects.toMatchObject({ name: "ResponseDecodeError" });
   });
 });

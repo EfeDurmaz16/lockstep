@@ -324,13 +324,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
             if (call.body) await server.reset?.();
             const cli = await runProcess(process.execPath, [join(dir, "cli.js"), ...call.cliArgs], env);
             if (cli.status !== 0) cliFails.push(`${call.resource} ${call.verb} exited ${cli.status}: ${cli.stderr.trim()}`);
-            else if (cli.stdout !== `${JSON.stringify(got)}\n`) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
+            // A call with no body resolves to undefined and the CLI prints nothing for it.
+            else if (cli.stdout !== (got === undefined ? "" : `${JSON.stringify(got)}\n`)) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
             try {
               if (call.body) await server.reset?.();
               if (classicMcp) {
                 const result = await mcpMod.callTool?.(call.toolName, call.toolArgs);
                 const text = result?.isError ? undefined : result?.content[0]?.text;
-                if (text !== JSON.stringify(got)) mcpFails.push(`${call.toolName} tool JSON did not match the SDK`);
+                if (text !== JSON.stringify(got ?? null)) mcpFails.push(`${call.toolName} tool JSON did not match the SDK`);
               } else {
                 const exec = await mcpMod.execute?.(`async () => ${call.tsExpr}`);
                 if (JSON.stringify(exec) !== JSON.stringify(got)) mcpFails.push(`${call.resource} ${call.verb} execute JSON did not match the SDK`);

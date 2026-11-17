@@ -71,11 +71,14 @@ publish:
 | --- | --- |
 | JSON with a schema | `APIPromise<Model>` |
 | a paginated list | `PagePromise<Page, Item>`: await it for the first page, `for await` it for every row, or `.pages()` for one page at a time |
-| a 204, or a success with no `content` | `APIPromise<void>` |
+| a 204 or 205, or a write (POST, PUT, PATCH, DELETE) whose success has no `content` | `APIPromise<void>`. Resolves to `undefined` |
+| a GET whose success has no `content` | `APIPromise<unknown>`. The spec did not describe the body, so the caller can still read it |
 | `application/json` with an empty schema | `APIPromise<unknown>`. The spec promises JSON and says nothing about its shape |
 | `audio/*`, `image/*`, `application/octet-stream` and other non-text media | `APIPromise<Response>`, bytes untouched |
 | `text/*` | `APIPromise<string>` |
 | `text/event-stream` | `APIPromise<Array<Event>>`, plus `stream()` returning `SSEStream<Event>` and `iterate()`. `Event` is the `text/event-stream` schema, never the JSON body's schema when the same response declares both. With no event schema it is `unknown` |
+
+An empty body on any 2xx resolves to `undefined`, never to a decode error after the server has done the work. A body that claims JSON and does not parse is still a `ResponseDecodeError`. The generated CLI prints nothing for such a call, and the MCP server answers `null`.
 
 Every `APIPromise` has `withResponse()` (data, raw `Response`, request id) and `asResponse()`.
 
