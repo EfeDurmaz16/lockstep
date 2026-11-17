@@ -48,6 +48,8 @@ interface CompiledStep {
 
 interface Live {
   exchange: Exchange;
+  /** Which openWindow call was active: two windows may share a callId, never a generation. */
+  windowGeneration?: number;
   ended: boolean;
   fallback: boolean;
   done: Promise<void>;
@@ -120,6 +122,7 @@ export function startRecordingServer(options: { host?: string; port?: number; ma
   let compiled: CompiledStep[] = [];
   let served: number[] = [];
   let currentWindow: string | undefined;
+  let windowGeneration = 0;
   // Attempt counters: per step, for the open window or for requests outside any window.
   let windowAttempts = new Map<number, number>();
   let looseAttempts = new Map<number, number>();
@@ -179,7 +182,7 @@ export function startRecordingServer(options: { host?: string; port?: number; ma
     const done = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    const live: Live = { exchange, ended: false, fallback: false, done, finish };
+    const live: Live = { exchange, ended: false, fallback: false, done, finish, ...(currentWindow !== undefined ? { windowGeneration } : {}) };
     lives.push(live);
 
     let intentional = false;
@@ -408,13 +411,13 @@ export function startRecordingServer(options: { host?: string; port?: number; ma
         openWindow(callId: string): void {
           if (currentWindow !== undefined) throw new Error(`window ${currentWindow} is still open`);
           currentWindow = callId;
+          windowGeneration += 1;
           windowAttempts = new Map();
         },
         async closeWindow(closeOptions = {}): Promise<Exchange[]> {
-          const window = currentWindow;
-          if (window === undefined) throw new Error("no window is open");
+          if (currentWindow === undefined) throw new Error("no window is open");
           currentWindow = undefined;
-          const inWindow = lives.filter((live) => live.exchange.window === window);
+          const inWindow = lives.filter((live) => live.windowGeneration === windowGeneration);
           const pending = inWindow.filter((live) => !live.ended).map((live) => live.done);
           if (pending.length) {
             if (closeOptions.maxWaitMs === undefined) await Promise.all(pending);

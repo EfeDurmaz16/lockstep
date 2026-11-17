@@ -262,6 +262,11 @@ describe("recording server: windows", () => {
     expect(second.map((row) => [row.window, row.request.path, row.seq])).toEqual([["c-0002", "/b1", 3]]);
     const all = server.exchanges();
     expect(all.map((row) => row.window ?? null)).toEqual([null, "c-0001", "c-0001", "c-0002", null]);
+    // Two workers on one server may both name a call c-0001; a window is the opening, not the name.
+    server.openWindow("c-0001");
+    await raw(server.url, { path: "/again" });
+    const reused = await server.closeWindow();
+    expect(reused.map((row) => row.request.path)).toEqual(["/again"]);
   });
 
   it("closeWindow waits for a request still in flight", async () => {
