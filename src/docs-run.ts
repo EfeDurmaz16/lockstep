@@ -14,6 +14,7 @@ import { declaredPythonPackages } from "./package-artifacts.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { writeGenerated } from "./write.js";
 import { kitBrand } from "./kit-brand.js";
+import { cliEnvNames } from "./cli-kit/model.js";
 
 export interface DocFence {
   lang: string;
@@ -367,10 +368,17 @@ export async function runDocsExamples(opts: {
     [brand.baseUrlEnv]: opts.baseUrl,
     [brand.apiKeyEnv]: opts.token ?? "",
   };
-  // The CLI gets exactly the README's variables: if the binary ignored them, the
-  // README's "set <PRODUCT>_BASE_URL" would be false and this claim would show it.
-  const cliEnv: NodeJS.ProcessEnv = env;
   const bins = kitBins(opts.files);
+  // The CLI gets exactly the variables the README documents for it: its own
+  // <BIN>_API_KEY and <BIN>_BASE_URL (#93). If the binary ignored them, the README's
+  // sentence would be false and this claim would show it.
+  const cliEnv: NodeJS.ProcessEnv = {
+    ...env,
+    ...Object.fromEntries(bins.flatMap((bin) => {
+      const names = cliEnvNames(bin);
+      return [[names.baseUrl, opts.baseUrl], [names.apiKey, opts.token ?? ""]];
+    })),
+  };
   const className = clientClassName(opts.ir);
   const isCli = (fence: DocFence) => SHELL_LANGS.has(fence.lang) && bins.includes(shellWords(shellCommand(fence.body), {})[0] ?? "");
   const isExample = (fence: DocFence) => !fence.setup && (runnableLang(fence.lang) || isCli(fence));

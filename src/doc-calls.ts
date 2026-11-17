@@ -44,7 +44,14 @@ export interface DocCallNames {
       readonly cookies: ReadonlyArray<{ readonly wire: string; readonly name: string }>;
     };
   };
-  readonly cli?: { readonly resource: string; readonly command: string };
+  readonly cli?: {
+    readonly resource: string;
+    readonly command: string;
+    /** Path parameter wire names in the order the CLI takes them as positional arguments. */
+    readonly positional?: readonly string[];
+    /** Flag per `<in>:<wire>` (`query:per_page` -> `per-page`), as the CLI command table names it. */
+    readonly flags?: Readonly<Record<string, string>>;
+  };
 }
 
 export interface DocCall {
@@ -271,14 +278,26 @@ function pyArgsFor(op: Operation, args: ExampleArgs, names: NonNullable<DocCallN
   return out;
 }
 
+/** `per_page` -> `per-page`: the CLI's flag spelling when the command table gave none. */
+function kebabFlag(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+}
+
+/**
+ * The kit CLI's argv: path ids positional in the order the command takes them, other
+ * parameters by the flag the command table gave them, the body as `--data` JSON.
+ */
 function cliArgsFor(args: ExampleArgs, names: NonNullable<DocCallNames["cli"]>): string[] | undefined {
   if (containsFile(args.body)) return undefined;
   const out = [names.resource, names.command];
-  for (const { name, value } of args.path) out.push(`--${name}`, String(value));
-  for (const [name, value] of Object.entries(args.query)) out.push(`--${name}`, Array.isArray(value) ? value.join(",") : String(value));
-  for (const [name, value] of Object.entries(args.headers)) out.push(`--${name}`, String(value));
-  for (const [name, value] of Object.entries(args.cookies)) out.push(`--${name}`, String(value));
-  if (args.body !== undefined) out.push("--body", wireJson(args.body));
+  const order = names.positional ?? args.path.map(({ name }) => name);
+  const pathValues = new Map(args.path.map(({ name, value }) => [name, value]));
+  for (const name of order) if (pathValues.has(name)) out.push(String(pathValues.get(name)));
+  const flag = (where: string, name: string) => `--${names.flags?.[`${where}:${name}`] ?? kebabFlag(name)}`;
+  for (const [name, value] of Object.entries(args.query)) out.push(flag("query", name), Array.isArray(value) ? value.join(",") : String(value));
+  for (const [name, value] of Object.entries(args.headers)) out.push(flag("header", name), String(value));
+  for (const [name, value] of Object.entries(args.cookies)) out.push(flag("cookie", name), String(value));
+  if (args.body !== undefined) out.push("--data", wireJson(args.body));
   return out;
 }
 
@@ -319,10 +338,9 @@ export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, name
   };
 }
 
-/** A shell line for the kit CLI, with the credential read from the environment. */
-export function cliLine(bin: string, argv: readonly string[], options: { apiKeyEnv?: string; json?: boolean } = {}): string {
+/** A shell line for the kit CLI. The CLI reads its key from its own environment variable, so no credential flag is written. */
+export function cliLine(bin: string, argv: readonly string[], options: { json?: boolean } = {}): string {
   const words = [bin, ...argv.map(shellQuote)];
-  if (options.apiKeyEnv) words.push("--token", `"$${options.apiKeyEnv}"`);
   if (options.json !== false) words.push("--json");
   return words.join(" ");
 }

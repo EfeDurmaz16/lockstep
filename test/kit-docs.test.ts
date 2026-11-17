@@ -14,6 +14,7 @@ import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { mergeChangelog, nextVersion, semverBump } from "../src/kit-changelog.js";
 import { diffIr } from "../src/impact.js";
 import { shellWords, tsDocExamples } from "../src/docs-run.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
 const harbor = parseOpenApi("harbor", harborText);
@@ -108,8 +109,10 @@ describe("generated docs examples", () => {
 
   it("gives CLI help examples a seeded id and a valid body, not placeholders", () => {
     const cli = generateSurfaces(harbor).files["cli.ts"] ?? "";
-    expect(cli).toContain("orders get --id order_1 --json");
-    expect(cli).toContain(`orders create --body '{\\"customer_id\\":\\"customer_1\\"}' --json`);
+    // The #93 command table writes the help examples: path ids positional, seeded.
+    const spec = readCliSpec(cli);
+    expect(spec?.commands.find((command) => command.key === "orders get")?.examples).toContain("orders get order_1");
+    expect(spec?.commands.find((command) => command.key === "orders create")?.examples.some((example) => example.startsWith("orders create --"))).toBe(true);
     expect(cli).not.toMatch(/ ID --json/);
   });
 
@@ -149,7 +152,8 @@ describe("generated docs examples", () => {
     expect(orders).toContain("Returns `Order` (201).");
     expect(orders).toContain('const order = await client.orders.create({ customer_id: "customer_1" });');
     expect(orders).toContain('order = client.orders.create(customer_id="customer_1")');
-    expect(orders).toContain(`harbor orders create --body '{"customer_id":"customer_1"}' --token "$HARBOR_API_KEY" --json`);
+    // The #93 CLI takes the body as --data and reads its key from HARBOR_API_KEY itself.
+    expect(orders).toContain(`harbor orders create --data '{"customer_id":"customer_1"}' --json`);
     expect(orders).toContain('curl -X POST "http://127.0.0.1:8788/v1/orders"');
     const index = files["api.md"] ?? "";
     for (const op of harbor.resources.flatMap((resource) => resource.operations)) expect(index).toContain(`\`${op.method.toUpperCase()} ${op.path}\``);
@@ -189,7 +193,7 @@ describe("generated docs examples", () => {
     expect(agents).toContain("## Calling the Harbor API");
     expect(agents).toContain("`HARBOR_API_KEY`");
     expect(agents).toContain('const result = await client.orders.create({ customer_id: "customer_1" });');
-    expect(agents).toContain(`harbor orders create --body '{"customer_id":"customer_1"}' --token "$HARBOR_API_KEY" --json`);
+    expect(agents).toContain(`harbor orders create --data '{"customer_id":"customer_1"}' --json`);
     expect(agents).toContain('{"name":"execute","arguments":{"code":"async () => client.orders.create({ customer_id: \\"customer_1\\" })"}}');
     expect(agents).toContain("- Smoke test the TypeScript package: `npm test`");
   });

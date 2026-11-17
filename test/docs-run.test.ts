@@ -7,6 +7,7 @@ import { generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 import { runDocsExamples, runDocsSuite } from "../src/docs-run.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 import { scoreDirectory } from "../src/dx-score.js";
 import { packageRoot } from "../src/project.js";
 
@@ -509,8 +510,8 @@ describe("claim 4 does not skip a shell example it cannot run", () => {
   it("runs the CLI with only the variables the README names", async () => {
     // The README says HARBOR_BASE_URL points requests elsewhere; the shipped binary must read it.
     const files = generateSurfaces(harbor).files;
-    expect(files["cli.ts"]).toContain("process.env.HARBOR_BASE_URL");
-    expect(files["cli.ts"]).toContain("process.env.HARBOR_API_KEY");
+    // The #93 CLI names its variables in its command table.
+    expect(readCliSpec(files["cli.ts"] ?? "")?.env).toMatchObject({ apiKey: "HARBOR_API_KEY", baseUrl: "HARBOR_BASE_URL" });
     const report = await run(files["README.md"] ?? "", files);
     expect(report.examples.find((row) => row.lang === "cli")?.status).toBe("pass");
   }, 60_000);

@@ -15,6 +15,7 @@ import { asObject, declaredArg, resolveSchema, scalarKind } from "./schema.js";
 import { itemSchema, notFoundStatus, referenceExample, seedRecord, bodySurvivesEncoding } from "./serve.js";
 import { kitValidationTables } from "./kit-validate.js";
 import { omissionLine } from "./adapter.js";
+import { fidelityReadme } from "./fidelity.js";
 import { canonicalIrSha256 } from "./release-artifacts.js";
 import { docsAuthScheme, kitBrand, type KitBrand } from "./kit-brand.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
@@ -69,6 +70,10 @@ export interface KitDocsInput {
   readonly pagerName: { readonly js: string; readonly py: string; readonly jsDeprecated: string };
   readonly changelog: string;
   readonly migration?: string;
+  /** How the kit CLI (#93) takes an operation's arguments: positional path ids and flag names. */
+  readonly cliShape?: (plan: SurfaceOperationPlan) => { positional: readonly string[]; flags: Readonly<Record<string, string>> } | undefined;
+  /** The variables the kit CLI reads. They follow its command name, not the API title. */
+  readonly cliEnv?: { readonly apiKey: string; readonly baseUrl: string };
 }
 
 /** One README or reference example with its predicted reference-server output. */
@@ -97,8 +102,13 @@ function hasAuth(api: ApiIR): boolean {
   return authKind(api) !== "none";
 }
 
-function namesOf(plan: SurfaceOperationPlan): DocCallNames {
-  return { ts: plan.semantic.ts, py: plan.semantic.py, cli: plan.cli };
+function namesOf(input: KitDocsInput, plan: SurfaceOperationPlan): DocCallNames {
+  return { ts: plan.semantic.ts, py: plan.semantic.py, cli: { ...plan.cli, ...(input.cliShape?.(plan) ?? {}) } };
+}
+
+/** The variable the kit CLI reads its key from. */
+function cliKeyEnv(input: KitDocsInput, brand: KitBrand): string {
+  return input.cliEnv?.apiKey ?? brand.apiKeyEnv;
 }
 
 function planFor(input: KitDocsInput, resource: Resource, op: Operation): SurfaceOperationPlan | undefined {
@@ -186,7 +196,7 @@ export function docExample(
   if (!plan) return undefined;
   const brand = kitBrand(input.api);
   const query = predictableQuery(input.api, resource, op);
-  const tsCall = buildDocCall(input.api, resource, op, namesOf(plan), {
+  const tsCall = buildDocCall(input.api, resource, op, namesOf(input, plan), {
     hints: input.hints,
     apiKeyEnv: brand.apiKeyEnv,
     ...(query ? { query } : {}),
@@ -198,7 +208,7 @@ export function docExample(
   const call = options.idempotencyKey
     ? {
         ...tsCall,
-        py: buildDocCall(input.api, resource, op, namesOf(plan), {
+        py: buildDocCall(input.api, resource, op, namesOf(input, plan), {
           hints: input.hints,
           ...(query ? { query } : {}),
           idempotencyKey: options.idempotencyKey.py,
@@ -722,8 +732,11 @@ function cliSection(input: KitDocsInput, brand: KitBrand, write: DocExample | un
   const lines = [
     "## Command line",
     "",
-    `The npm package installs a \`${bin}\` command with the same resources and methods. \`--json\` prints one JSON value, \`--jsonl\` prints one row per line for lists, and \`${bin} <resource> --help\` lists every command with its flags. Exit codes: 0 success, 1 API error, 2 usage error.`,
+    `The npm package installs a \`${bin}\` command with the same resources and methods, in kebab-case. Path ids are positional, in path order; the body goes in \`--data\` or field flags. \`--json\` prints one JSON value, \`--jsonl\` prints one row per line for lists, and \`${bin} <resource> --help\` lists every command with its flags. \`${bin} help exit-codes\` lists the exit codes.`,
     "",
+    ...(hasAuth(input.api)
+      ? [`The CLI reads its key from \`${cliKeyEnv(input, brand)}\`${input.cliEnv ? ` and its base URL from \`${input.cliEnv.baseUrl}\`` : ""}, or from a profile \`${bin} auth login\` saves. [\`CLI.md\`](CLI.md) is the full reference.`, ""]
+      : [`[\`CLI.md\`](CLI.md) is the full CLI reference.`, ""]),
   ];
   // The CLI prints the whole response on one line, so the example is the first
   // runnable call whose output a reader can take in: the write, the read, then any read.
@@ -733,7 +746,7 @@ function cliSection(input: KitDocsInput, brand: KitBrand, write: DocExample | un
   if (!example?.call.cli || example.expected === undefined) return lines;
   return [
     ...lines,
-    ...fence("sh", cliLine(bin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {})),
+    ...fence("sh", cliLine(bin, example.call.cli)),
     "Output:",
     "",
     ...fence("json", JSON.stringify(example.expected)),
@@ -914,14 +927,17 @@ function versioningSection(input: KitDocsInput): string[] {
 
 function omittedSection(input: KitDocsInput): string[] {
   const omitted = input.api.omitted ?? [];
-  if (!omitted.length) return [];
+  // Constructs kept with less fidelity than the spec states (#80): a pass is a pass for what the kit carries.
+  const reduced = fidelityReadme(input.api);
+  if (!omitted.length && !reduced.length) return [];
   return [
     "## Not in this package",
     "",
-    `The spec declares ${omitted.length} operation${omitted.length === 1 ? "" : "s"} this package does not cover yet:`,
-    "",
-    ...omitted.map((row) => `- ${omissionLine(row)}`),
-    "",
+    ...(omitted.length
+      ? [`The spec declares ${omitted.length} operation${omitted.length === 1 ? "" : "s"} this package does not cover yet:`, "", ...omitted.map((row) => `- ${omissionLine(row)}`), ""]
+      : []),
+    ...reduced,
+    ...(reduced.length ? [""] : []),
   ];
 }
 
@@ -937,7 +953,7 @@ export function renderReadme(rawInput: KitDocsInput): string {
     "",
     // The spec's own prose, fenced off: a code block in it is the provider's, not an example we run.
     ...(description ? ["<!-- verbatim:start -->", description, "<!-- verbatim:end -->", ""] : []),
-    `Typed TypeScript and Python clients for the ${brand.product} API, with a \`${input.names.npmBin}\` command line and MCP tools for agents. ${modeledCount(input.api)} operations across ${input.api.resources.length} resources. A Go client is generated beside them in \`sdk.go\`; it is not executed by the checks yet, so this README shows no Go example.`,
+    `Typed TypeScript and Python clients for the ${brand.product} API, with a \`${input.names.npmBin}\` command line and MCP tools for agents. ${modeledCount(input.api)} operations across ${input.api.resources.length} resources. A Go module is generated beside them in \`go/\`; its quickstart is \`go/README.md\`.`,
     "",
     ...installSection(input),
     ...authSection(input, brand),
@@ -955,7 +971,7 @@ export function renderReadme(rawInput: KitDocsInput): string {
     ...omittedSection(input),
     "## Maintainers",
     "",
-    "[`MAINTAINING.md`](MAINTAINING.md) explains how this package is regenerated, checked and released. A Go client is generated in `sdk.go`; it has no example here because nothing executes it yet.",
+    "[`MAINTAINING.md`](MAINTAINING.md) explains how this package is regenerated, checked and released. The Go module in `go/` is gated by gofmt, go vet, go build and go test when the package is generated.",
     "",
   ];
   return `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
@@ -1044,7 +1060,7 @@ export function renderMaintaining(input: KitDocsInput): string {
     "",
     "## Limits",
     "",
-    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is gated by gofmt, go vet, go build and go test at generation and is replayed by `lockstep check` when a Go toolchain is installed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
     "",
   ].join("\n")}`;
 }
@@ -1100,20 +1116,19 @@ function paramRows(input: KitDocsInput, op: Operation): string[] {
   return rows.length ? ["| Name | In | Type | Required | Description |", "| --- | --- | --- | --- | --- |", ...rows, ""] : [];
 }
 
-function exampleBlocks(input: KitDocsInput, example: DocExample, brand: KitBrand): string[] {
+function exampleBlocks(input: KitDocsInput, example: DocExample): string[] {
   const tsVar = varName(example.resource, example.op, "js");
   const pyVar = varName(example.resource, example.op, "py");
   const out = [
     ...fence("ts", [...tsUploadImport(input, example), `const ${tsVar} = await ${example.call.ts};`].join("\n")),
     ...(example.call.py ? fence("python", `${pyVar} = ${example.call.py}`) : []),
   ];
-  if (example.call.cli) out.push(...fence("sh", cliLine(input.names.npmBin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {})));
+  if (example.call.cli) out.push(...fence("sh", cliLine(input.names.npmBin, example.call.cli)));
   out.push(...fence("bash", example.call.curl));
   return out;
 }
 
 function referencePage(input: KitDocsInput, group: NamespaceGroup): { page: string; examples: DocExample[] } {
-  const brand = kitBrand(input.api);
   const first = group.rows[0]!;
   const lines = [
     `# ${group.name}`,
@@ -1137,7 +1152,7 @@ function referencePage(input: KitDocsInput, group: NamespaceGroup): { page: stri
     const example = docExample(input, resource, op);
     if (example) {
       examples.push(example);
-      lines.push(...exampleBlocks(input, example, brand));
+      lines.push(...exampleBlocks(input, example));
     }
   }
   return { page: `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`, examples };
@@ -1181,7 +1196,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
     `When a task needs the ${brand.product} API, call it through these surfaces, not raw HTTP. Do not invent operations or ids: list or create first, or ask the user. Confirm with the user before any delete.`,
     "",
     ...(hasAuth(input.api)
-      ? [`- Credentials: read the key from \`${brand.apiKeyEnv}\` and pass it as \`token\` (TypeScript and Python) or \`--token\` (CLI). Never print it, log it, or write it into this folder, reports, or traces.`]
+      ? [`- Credentials: read the key from \`${brand.apiKeyEnv}\` and pass it as \`token\` (TypeScript and Python). The CLI reads \`${cliKeyEnv(input, brand)}\` itself. Never print it, log it, or write it into this folder, reports, or traces.`]
       : ["- This API does not declare authentication."]),
     `- Base URL: \`${input.api.baseUrl}\`. \`${brand.baseUrlEnv}\` points the examples at a sandbox.`,
     "- Errors are typed by status (`NotFoundError`, `RateLimitError`, ...). A 4xx other than 408, 409 and 429 will not succeed on retry; fix the input instead.",
@@ -1196,7 +1211,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
           "```",
           "",
           ...(example.call.py ? ["Python:", "", "```python", pySetup(input, brand), `result = ${example.call.py}`, "```", ""] : []),
-          ...(example.call.cli ? ["CLI:", "", "```sh", cliLine(input.names.npmBin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {}), "```", ""] : []),
+          ...(example.call.cli ? ["CLI:", "", "```sh", cliLine(input.names.npmBin, example.call.cli), "```", ""] : []),
         ]
       : []),
     "## MCP",
@@ -1247,19 +1262,21 @@ function renderSkill(input: KitDocsInput, group: NamespaceGroup, dir: string): s
   const lines = [
     `# ${brand.product} ${group.name}`,
     "",
-    `Commands for ${brand.product} ${group.name}. Prefer \`--json\` for agents. Use \`--jsonl\` for lists.${hasAuth(input.api) ? ` Pass \`--token "$${brand.apiKeyEnv}"\`; never print the key.` : ""}`,
+    `Commands for ${brand.product} ${group.name}. Output is JSON when piped; use \`--fields\` to keep it small and \`--jsonl\` for lists.${hasAuth(input.api) ? ` The CLI reads its key from \`${cliKeyEnv(input, brand)}\`; never print the key.` : ""}`,
     "",
   ];
   for (const { op, plan } of group.rows) {
     const headers = op.headerParams.map((param) => param.name).join(", ");
-    lines.push(`- \`${plan.cli.resource} ${plan.cli.command}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary.replace(/\s+/g, " ").trim()}` : ""}${headers ? ` Headers: ${headers}.` : ""}`);
+    const positional = input.cliShape?.(plan)?.positional ?? op.pathParams.map((param) => param.name);
+    const args = positional.map((name) => ` <${name}>`).join("");
+    lines.push(`- \`${plan.cli.resource} ${plan.cli.command}${args}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary.replace(/\s+/g, " ").trim()}` : ""}${headers ? ` Headers: ${headers}.` : ""}`);
   }
   const example = group.rows.map(({ resource, op }) => (safeRead(op) || op.kind === "create" ? docExample(input, resource, op) : undefined)).find((row) => row?.call.cli);
   if (example?.call.cli) {
-    lines.push("", "Example:", "", "```sh", cliLine(input.names.npmBin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {}), "```");
+    lines.push("", "Example:", "", "```sh", cliLine(input.names.npmBin, example.call.cli), "```");
     lines.push("", "Same call in TypeScript:", "", "```ts", `const result = await ${example.call.ts};`, "```");
   }
-  lines.push("", `Full parameters: \`${pagePath(input, group.name)}\`.`, "Do not invent identifiers. If a required path parameter is missing, ask.", "");
+  lines.push("", `Full parameters: \`${pagePath(input, group.name)}\`.`, "Path parameters are positional, in path order. Do not invent identifiers. If a required one is missing, find it with the list command or ask.", "");
   return `${renderSkillFrontmatter({ name: dir, description: skillDescription(input, group) })}\n${lines.join("\n")}`;
 }
 
@@ -1290,10 +1307,10 @@ Example execute: \`${read ? `async () => ${read.call.ts}` : "async () => undefin
 
 ## CLI
 
-\`${input.names.npmBin} <resource> <verb> --json\`${hasAuth(input.api) ? ` with \`--token "$${brand.apiKeyEnv}"\`` : ""}. Resources include ${shown}${more}.
+\`${input.names.npmBin} <resource> <verb> [ids] --json\`${hasAuth(input.api) ? `, with the key in \`${cliKeyEnv(input, brand)}\`` : ""}. Resources include ${shown}${more}.
 
-Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
-Do not invent identifiers. If a required path parameter is missing, ask.
+Path parameters are positional, in path order. Output is JSON when piped; use \`--fields\` to keep it small and \`--jsonl\` for lists.
+Do not invent identifiers. If a required one is missing, find it with the list command or ask.
 `;
 }
 

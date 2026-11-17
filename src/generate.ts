@@ -17,7 +17,7 @@ import { linkPythonSdk, relativeFrom, type PyBlock } from "./py-sdk/linker.js";
 import { pyModuleName } from "./py-sdk/names.js";
 import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "./py-sdk/runtime.js";
 import { emitCli } from "./cli-kit/emit.js";
-import { cliNames, pathParamsInPathOrder, type CliOperationInput } from "./cli-kit/model.js";
+import { buildCliModel, cliEnvNames, cliNames, pathParamsInPathOrder, type CliOperationInput } from "./cli-kit/model.js";
 import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "./mcp-server.js";
 import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "./release-artifacts.js";
 import { renderKitDocs } from "./kit-docs.js";
@@ -7559,6 +7559,11 @@ function kitDocFiles(
 ): Record<string, string> {
   const hints = ctx.options?.exampleHints ?? exampleHintsFromText(ctx.options?.specText);
   const notes = releaseNotesFor(api, ctx.version, ctx.surfacePlan, ctx.options, hints);
+  // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
+  // says which path ids are positional and what each parameter's flag is.
+  const cliModel = buildCliModel({ api, bin: ctx.names.npmBin, version: ctx.version, operations: cliOperationInputs(api, ctx.sanitize, ctx.naming) });
+  const cliCommands = new Map(cliModel.commands.map((command) => [`${command.resource} ${command.name}`, command]));
+  const cliEnv = cliEnvNames(ctx.names.npmBin);
   return renderKitDocs({
     api,
     plan: ctx.surfacePlan,
@@ -7579,6 +7584,15 @@ function kitDocFiles(
     pagerName: { js: PAGER_PRIMARY.js, py: PAGER_PRIMARY.py, jsDeprecated: PAGER_DEPRECATED.js },
     changelog: notes.changelog,
     ...(notes.migration ? { migration: notes.migration } : {}),
+    cliShape: (plan) => {
+      const command = cliCommands.get(`${plan.cli.resource} ${plan.cli.command}`);
+      if (!command) return undefined;
+      return {
+        positional: command.options.filter((option) => option.positional).map((option) => option.wire),
+        flags: Object.fromEntries(command.options.filter((option) => !option.positional && option.in !== "body").map((option) => [`${option.in}:${option.wire}`, option.flag])),
+      };
+    },
+    cliEnv: { apiKey: cliEnv.apiKey, baseUrl: cliEnv.baseUrl },
   }, SKILL_PER_RESOURCE_MAX).files;
 }
 
