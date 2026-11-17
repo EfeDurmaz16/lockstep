@@ -265,11 +265,20 @@ function isSecretName(name: string): boolean {
 function redactUrl(raw: string): string {
   try {
     const url = new URL(raw);
+    let changed = false;
     for (const key of [...url.searchParams.keys()]) {
-      if (isSecretName(key)) url.searchParams.set(key, "****");
+      if (isSecretName(key)) {
+        url.searchParams.set(key, "****");
+        changed = true;
+      }
     }
-    if (url.password) url.password = "****";
-    return url.toString();
+    // Userinfo is a credential either way: a token often rides as the user name.
+    if (url.username || url.password) {
+      if (url.username) url.username = "****";
+      if (url.password) url.password = "****";
+      changed = true;
+    }
+    return changed ? url.toString() : raw;
   } catch {
     return raw;
   }
@@ -964,8 +973,9 @@ function listCommandFor(command: CliCommand): CliCommand | undefined {
   return commandsOf(command.resource).find((candidate) => candidate.kind === "list" && !candidate.options.some((option) => option.positional));
 }
 
-function toFailure(error: unknown, state: RunState, input?: CallInput, baseUrl?: string): CliFailure {
+function toFailure(error: unknown, state: RunState, input?: CallInput, rawBaseUrl?: string): CliFailure {
   if (error instanceof CliFailure) return error;
+  const baseUrl = rawBaseUrl === undefined ? undefined : redactUrl(rawBaseUrl);
   const command = state.command;
   const ids = (input?.path ?? []).map((value) => String(value)).join(" ");
   const route = command ? command.method + " " + command.path : "request";
@@ -1366,7 +1376,7 @@ async function runAuth(state: RunState, sub: string | undefined, parsed: ParsedA
   }
   if (sub === "status") {
     const target = resolveTarget(parsed);
-    const payload = { profile: target.profile, key: target.key ? redactSecret(target.key) : null, key_source: target.keySource, base_url: target.baseUrl, base_url_source: target.baseUrlSource, config: configPath() };
+    const payload = { profile: target.profile, key: target.key ? redactSecret(target.key) : null, key_source: target.keySource, base_url: redactUrl(target.baseUrl), base_url_source: target.baseUrlSource, config: configPath() };
     if (state.machine) out(JSON.stringify(payload) + "\n");
     else out(renderObject(state, payload));
     if (!target.key) {
@@ -1540,7 +1550,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     const target = resolveTarget(parsed);
     baseUrl = target.baseUrl;
     if (state.verbose) {
-      err(style(state, "2", "* base url " + target.baseUrl + " (from " + target.baseUrlSource + ")") + "\n");
+      err(style(state, "2", "* base url " + redactUrl(target.baseUrl) + " (from " + target.baseUrlSource + ")") + "\n");
       if (SPEC.auth !== "none") err(style(state, "2", "* api key " + (target.key ? redactSecret(target.key) : "none") + " (from " + target.keySource + ")") + "\n");
     }
     if (command.auth && !target.key && !state.dryRun) {

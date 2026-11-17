@@ -321,6 +321,20 @@ describe("secrets", () => {
     expect(debug.stdout + debug.stderr).not.toContain(canary);
     expect(JSON.parse(outputs[3]?.stdout ?? "{}")).toMatchObject({ key: "****1d7e", key_source: "HARBOR_API_KEY" });
   });
+
+  it("never prints a secret carried in the base URL, on any line that names it", async () => {
+    // Port 1 refuses: the connection_failed message and hint name the base URL too.
+    for (const base of [`http://user:${canary}@127.0.0.1:1`, `http://${canary}@127.0.0.1:1`, `http://127.0.0.1:1/?access_token=${canary}`]) {
+      const vars = { HARBOR_API_KEY: "key_000000000000", HARBOR_CONFIG_DIR: mkdtempSync(join(tmpdir(), "cfg-")) };
+      const outputs = [
+        await run(harbor, ["customers", "list", "--base-url", base, "--verbose", "--max-retries", "0", "--human"], vars),
+        await run(harbor, ["customers", "list", "--base-url", base, "--max-retries", "0", "--json"], vars),
+        await run(harbor, ["auth", "status", "--json"], { ...vars, HARBOR_BASE_URL: base }),
+      ];
+      expect(outputs[0]?.stderr).toContain("* base url ");
+      for (const result of outputs) expect(result.stdout + result.stderr, base).not.toContain("CANARY");
+    }
+  });
 });
 
 describe("dry run and body input", () => {
