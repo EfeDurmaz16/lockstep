@@ -37,8 +37,12 @@ export type SettingsResult = { ok: true; settings: Settings } | { ok: false; err
 // them, so the default freshness window matches. Replay keys live slightly
 // longer than the window so a replay inside the window always hits one.
 export const DEFAULT_MAX_EVENT_AGE_SECONDS = 3 * 24 * 60 * 60;
-export const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
+// GitHub delivers payloads up to 25 MB and drops larger events itself. A
+// lower cap would answer a legitimate signed push (thousands of commits, long
+// messages) with 413 and lose its spec change, so the default is GitHub's own
+// cap. An operator who expects no large pushes can lower it.
 export const GITHUB_MAX_PAYLOAD_BYTES = 25 * 1024 * 1024;
+export const DEFAULT_MAX_BODY_BYTES = GITHUB_MAX_PAYLOAD_BYTES;
 export const DEFAULT_CHECK_NAME = "Lockstep";
 const MIN_SECRET_LENGTH = 20;
 

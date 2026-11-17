@@ -5,6 +5,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { parseInstallationsConfig } from "../src/config.js";
+import { DEFAULT_MAX_BODY_BYTES } from "../src/settings.js";
 import { type DispatchEventV1 } from "../src/contract.js";
 import {
   FIXTURE_TIME,
@@ -620,6 +621,16 @@ describe("other events", () => {
     headers.set("content-type", "application/x-www-form-urlencoded");
     expect((await h.app.fetch(new Request(form.url, { method: "POST", headers, body: await form.text() }))).status).toBe(415);
     expect((await send(h, "push", fixture("push-spec"))).status).toBe(413);
+  });
+});
+
+describe("body cap", () => {
+  it("accepts a signed push larger than 5 MiB with the default cap, since GitHub delivers payloads up to 25 MB", async () => {
+    const h = harness({ settings: { maxBodyBytes: DEFAULT_MAX_BODY_BYTES } });
+    const payload = setPath(fixture("push-spec"), "head_commit.message", "x".repeat(6 * 1024 * 1024));
+    const result = await send(h, "push", payload);
+    expect(result.status).toBe(202);
+    expect(result.body).toMatchObject({ status: "dispatched" });
   });
 });
 
