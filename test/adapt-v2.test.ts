@@ -308,6 +308,29 @@ describe("adapt v2 adapters run with zero hand edits", () => {
     }
   }, 240_000);
 
+  // published-sdk-audit C4: the v1 draft never built the client and returned resend's
+  // { data, error } as if it were the body. envelope-js is a resend-shaped SDK that never throws.
+  it("builds the client, returns data from a { data, error } envelope and throws with the status on error", async () => {
+    const project = tempDir("lockstep-adapt-envelope-");
+    writeFileSync(join(project, "package.json"), '{"type":"module"}\n');
+    const ir = loadOpenApi(join(FIX, "notes.yaml"));
+    const result = await runAdapt({ ir, positionals: [], fromDir: join(FIX, "envelope-js"), projectRoot: project });
+    expect(result.exitCode).toBe(0);
+    const server = await startReferenceServer(ir, 0);
+    try {
+      const adapter = (await import(join(project, "adapters", "notes_envelope_ts.ts"))) as Record<string, new (options: { baseUrl: string; token?: string }) => Record<string, (...args: unknown[]) => Promise<unknown>>>;
+      const client = new adapter.NotesEnvelopePublished!({ baseUrl: server.url, token: server.token });
+      expect(await client.createNote!({ title: "from the adapter" })).toMatchObject({ title: "from the adapter" });
+      const listed = await client.listNotes!();
+      expect(Array.isArray(listed)).toBe(true);
+      await expect(client.getNote!("no-such-note")).rejects.toMatchObject({ status: 404 });
+      const wrongKey = new adapter.NotesEnvelopePublished!({ baseUrl: server.url, token: "wrong" });
+      await expect(wrongKey.listNotes!()).rejects.toMatchObject({ status: 401 });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
   it("writes a TypeScript adapter that type-checks under strict", () => {
     const project = tempDir("lockstep-adapt-strict-");
     const ir = loadOpenApi(join(FIX, "resend-trimmed.yaml"));
