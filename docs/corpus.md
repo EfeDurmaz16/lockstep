@@ -237,30 +237,22 @@ pnpm corpus:gate --smoke --cli /tmp/commit/dist/src/cli.js --subject-commit <com
 
 The second run exits 1 and names each spec that got worse.
 
-Replayed on 2026-11-17 with the smoke subset as it stood at commit `d9de21d` (that subset
-still held Polar and Ramp, since swapped for commit-pinned specs), every commit turned the
-gate red:
+Replayed on 2026-11-17 with the current smoke subset and the current runner (three jobs,
+`--timeout-scale 2`), every commit turns the gate red against its parent:
 
 | Commit | Smoke verdict against its parent |
 | --- | --- |
-| `ba0d56e` | RED, 4 regressions: PagerDuty 473 to 472 kept, 0 to 1 omitted; Ramp 277 to 276 kept, 1 to 2 omitted |
-| `d6b0082` | RED, 5 regressions: Square parse now fails (`oauth2 must list scopes as an array`); Deepgram, JSONPlaceholder, Braze and 1Password Connect fail check claim 1 (the generated client sends an `authorization` header the spec does not declare) |
+| `ba0d56e` | RED, 4 regressions: PagerDuty 473 to 472 kept, 0 to 1 omitted (a GET with a body); Resend and Postmark fail check claim 1 with more findings (3 to 32, 3 to 20) |
+| `d6b0082` | RED, 6 regressions: Square parse now fails (`oauth2 must list scopes as an array`); Deepgram, JSONPlaceholder, Braze and 1Password Connect fail check claim 1 (the generated client sends an `authorization` header the spec does not declare); Postmark claim 1 findings 20 to 34 |
 | `8f6d590` | RED, 1 regression: Box omits 16 operations instead of 3 (13 beta twins) |
-| `7cfa7d9` | RED, 9 regressions: check refuses Box, Petstore, Polar, Ramp and Ably because of omissions; Ably keeps 2 operations instead of 22 |
+| `7cfa7d9` | RED, 6 regressions: check refuses Box, Harbor, Petstore and Ably because of omissions; Ably keeps 2 operations instead of 22 |
 
-The `d6b0082` check failures were not in the 2026-11-17 audit. The gate found them.
+The `d6b0082` check failures and the `ba0d56e` findings growth were not in the 2026-11-17
+audit. The gate found them.
 
-`d6b0082` was replayed again with the current smoke subset and the current runner, with the
-same five regressions (before: 156 s, after: 75 s, two jobs, `--timeout-scale 2`):
-
-```
-corpus gate: RED against .../d6b0082-before.json: 5 regressions, 0 improvements, 0 not compared
-  worse  square: parse pass -> fail (parse-auth). POST /oauth2/revoke: security requirement oauth2 must list scopes as an array
-  worse  deepgram: check pass -> fail (check-claim-1). 3 findings; ... authorization: expected absent, observed <observed:string>
-  worse  jsonplaceholder: check pass -> fail (check-claim-1). 21 findings; ... authorization: expected absent, ...
-  worse  braze: check pass -> fail (check-claim-1). 60 findings; ... authorization: expected absent, ...
-  worse  1password-connect: check pass -> fail (check-claim-1). 3 findings; ... authorization: expected absent, ...
-```
+The same `d6b0082` replay with a manifest that drops the five specs it breaks is still red,
+with each of them reported as `removed` ("in the baseline table, gone from the manifest").
+Before the comparison counted removals, that run printed GREEN.
 
 ## Limits
 
