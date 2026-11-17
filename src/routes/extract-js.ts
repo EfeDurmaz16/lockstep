@@ -404,6 +404,14 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
             }
           }
         }
+        // fetch(url) and fetch(url, { headers }) send GET: the Fetch standard's default method, not a
+        // guess. Only when the init is absent or a literal with no method and no spread.
+        if (!verbLiteral && callee === "fetch" && ts.isCallExpression(node) && (receiver === undefined || /^(globalThis|window|self|this)$/.test(receiver))) {
+          const initArg = args[1];
+          if (initArg === undefined || (ts.isObjectLiteralExpression(initArg) && initArg.properties.every((property) => !ts.isSpreadAssignment(property) && property.name?.getText(source).replace(/['"]/g, "") !== "method"))) {
+            verbLiteral = "GET";
+          }
+        }
         // The path is the first argument that reduces to a template. An object argument with a
         // url: or path: property (axios({ url, method })) is read the same way.
         let pathArgument: ts.Expression | undefined;

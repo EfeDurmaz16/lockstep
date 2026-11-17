@@ -174,6 +174,12 @@ describe("routes: call styles of a second vendor per language", () => {
     expect(half.unparsed.map((site) => site.reason)).toEqual(["dynamic-path"]);
   });
 
+  it("reads fetch with no method as GET, and a fetch whose method it cannot see as unparsed", () => {
+    const result = js('class C { a() { return fetch("/things"); } b() { return fetch("/users", { headers: { accept: "x" } }); } c(o) { return fetch("/dyn", o); } d(m) { return fetch("/spread", { ...m }); } }');
+    expect(shapes(result)).toEqual(["GET /things high", "GET /users high"]);
+    expect(result.unparsed.map((site) => `${site.reason} ${site.snippet}`)).toEqual(['verb-unknown "/dyn"', 'verb-unknown "/spread"']);
+  });
+
   it("reports a verb held in a variable even when that transport never reached a route", () => {
     const result = js('class C { e(m) { return this.request(m, "/dyn"); } }');
     expect(result.callSites).toEqual([]);
