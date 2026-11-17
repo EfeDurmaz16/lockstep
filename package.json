@@ -1,19 +1,42 @@
 {
   "name": "lockstep",
   "version": "0.2.0",
-  "private": true,
   "packageManager": "pnpm@11.9.0",
   "type": "module",
   "description": "One API. Every surface. One conformance suite.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EfeDurmaz16/lockstep.git"
+  },
+  "homepage": "https://github.com/EfeDurmaz16/lockstep#readme",
+  "bugs": "https://github.com/EfeDurmaz16/lockstep/issues",
+  "keywords": [
+    "openapi",
+    "sdk-generator",
+    "cli",
+    "mcp",
+    "conformance",
+    "api-drift"
+  ],
   "bin": {
     "lockstep": "./bin/lockstep.mjs"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "files": [
     "bin/lockstep.mjs",
     "dist/src",
+    "LICENSE",
+    "CHANGELOG.md",
     "dist/examples/widget/server.js",
     "dist/examples/harbor/server.js",
     "examples/customer",
+    "examples/github",
     "examples/harbor",
     "examples/jikan",
     "experiments/adapt/registry.json",
@@ -35,6 +58,9 @@
   "scripts": {
     "lockstep": "node dist/src/cli.js",
     "prepare": "node scripts/prepare.mjs",
+    "prepublishOnly": "node scripts/release-guard.mjs",
+    "product:sync": "pnpm build && node scripts/product-sync.mjs",
+    "release:dry-run": "pnpm build && node scripts/release.mjs",
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run --project default",
     "test:slow": "vitest run --project slow",
