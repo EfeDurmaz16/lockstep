@@ -32,6 +32,51 @@ pnpm lockstep help --all
 
 Lab commands stay behind `lockstep help --all`.
 
-JSON: `diff --json`. Exit codes: 0 success or predicted-only, 1 failed or inconclusive check, observed break, or audit findings, 2 usage error.
+JSON: `diff --json`.
+
+## Exit codes
+
+One table for every command. A CI step or a bot can tell "drift found" (1) from "fix the setup" (2).
+
+| Exit | Name | Meaning |
+| --- | --- | --- |
+| 0 | ok | The command ran and judged. Nothing disagreed. |
+| 1 | finding | The command ran and judged. Something disagreed: a mismatch, a failed claim, an observed break, audit findings, or operations Lockstep could not model. |
+| 2 | cannot judge | The command could not judge: a usage error, an unreadable or unsupported input, the init stub, an unreachable server, or nothing to compare. The output names the next command to run. |
+
+A run with no evidence is never a pass. Each of these exits 2 and prints `lockstep <command> cannot judge: <reason>` followed by `Next:` and the commands to run:
+
+| Command | Exits 2 when |
+| --- | --- |
+| any | usage error, unknown flag, missing or unreadable spec, unsupported format, spec URL that does not answer 2xx, any thrown error |
+| `check`, `audit`, `trust` | the spec is the placeholder `lockstep init` wrote, unless `--allow-stub` |
+| `check --against`, `check --emulate` | the comparison is INCONCLUSIVE: no covered operation, or `--limit` left eligible reads unprobed |
+| `audit` | no audit mode (only `mode: live` runs scenarios), 0 scenarios, no client configured, or the harness could not drive any client |
+| `trust` | no probeable GET, `--limit 0`, no HTTP response, or no GET returned 2xx (every probe a 404, or every probe refused with 401 or 403) |
+| `adapt` | the package mapped 0 operations; no registry entry is written |
+
+Still exit 1, not 2: `check` on a spec with omitted operations reports FAIL, and `check --against` on one reports the omissions. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
+
+## Spec input
+
+Every command that reads a spec takes a path or an `http(s)` URL: `inspect`, `analyze`, `generate`, `polish`, `upgrade`, `check`, `propose`, `serve`, `trust`, `diff`, `regenerate`, `run`, `ingest`, and `adapt --spec`. `api.spec` in `lockstep.yaml` may be a URL too. URLs are fetched once, without credentials, with a 30 second timeout. Relative `$ref`s inside a fetched spec are not fetched.
+
+Lockstep reads OpenAPI 3.x, Swagger 2.0, and GraphQL SDL. Before parsing, it names any other format it recognizes and says what to do instead, then exits 2:
+
+| Seen | Named as |
+| --- | --- |
+| a docs page | HTML page, plus any spec links on it (Redoc `spec-url`, Swagger UI `url`, `openapi.json` hrefs) |
+| `info.schema` from getpostman.com | Postman collection |
+| `log.entries` | HAR traffic recording |
+| `syntax = "proto3";` or a `.proto` file | Protocol Buffers file |
+| top-level `asyncapi` | AsyncAPI document |
+| `__schema` or `data.__schema` | GraphQL introspection result |
+| also | JSON Schema, Swagger 1.x, RAML, API Blueprint, Insomnia export, WSDL, XML, empty and binary files |
+
+## Finding the spec
+
+`lockstep init` reads every YAML, JSON, and SDL file in the folder and in `spec/`, `specs/`, `api/`, `apis/`, `openapi/`, `swagger/`, `schema/`, `schemas/`, `docs/`, `doc/`, `reference/`, `contract/`, `contracts/`, `definitions/`. Inside a git repository it also reads each parent up to the repository root. Outside one it only takes a parent `openapi.*` or `swagger.*`. The nearest OpenAPI, Swagger, or SDL file wins; `openapi.*` and `swagger.*` names break ties, then the larger spec. `name` comes from `info.title`, `api.baseUrl` from `servers[0]` (server variables filled from their defaults) or Swagger 2 `host` and `basePath`.
+
+When nothing is found, init says so, writes a placeholder `openapi.yaml` carrying `info.x-lockstep-stub: true`, and sets `api.stub: true`. `check`, `audit`, and `trust` refuse it with exit 2 until `api.spec` names a real spec and the `api.stub` line is gone, or `--allow-stub` is passed.
 
 See `docs/config.md` for `lockstep.yaml`.

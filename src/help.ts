@@ -29,6 +29,9 @@ Also
   demo-harbor
   demo-evolve
 
+Exit codes
+  0 ok, 1 finding, 2 cannot judge (usage, unreadable input, stub, nothing to compare)
+
 Help
   lockstep help [command]
   lockstep help --all
@@ -146,7 +149,7 @@ The generated reference server votes only where comparison is meaningful
 and can abstain for auth or different data populations; the oracle wins
 ties. A claim with no evidence behind it is never ticked.
 Reachable zero coverage, an operation limit that left eligible GETs unprobed,
-or a reference comparison that never ran all read INCONCLUSIVE and exit 1.
+or a reference comparison that never ran all read INCONCLUSIVE and exit 2.
 --limit caps how many operations are probed (default 20); anything
 past the cap is listed as unprobed rather than silently dropped.
 --emulate starts a loopback-only fixture with the exact supported emulate
@@ -154,9 +157,10 @@ peer, records its version and fixed seed-recipe evidence, and closes it.
 It measures generator compatibility, not live vendor truth, and points you
 back at --against when the optional emulate peer is not installed.
 
-Names which sampled check failed. Exit 1 on a failed or inconclusive check.
+Names which sampled check failed. Exit 1 on a failed check, 2 on an
+inconclusive one or on the init placeholder (--allow-stub runs it anyway).
 That is not a published-client audit. Use audit for that.
-Uses api.spec in lockstep.yaml when the path is omitted.
+Uses api.spec in lockstep.yaml when the path is omitted. The spec may be a URL.
 `,
   propose: `lockstep propose [spec] [--out scenarios.yaml] [--limit N]
 
@@ -166,7 +170,8 @@ Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   serve: `lockstep serve [spec] [--port N]
 
-Host a reference API from the model. Token is printed as LOCKSTEP_TOKEN.
+Host a reference API from the model. The banner prints the token and how
+to send it (header, query, or cookie, per the spec's auth).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   diff: `lockstep diff [old-openapi] [new-openapi] [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token] [--json] [--fail-on-predicted]
@@ -193,7 +198,9 @@ published-client surface lag from the adapter registry. The default is 8 GETs;
 --registry selects that file.
 Without it, trust reads experiments/adapt/registry.json.
 No accounts. Token from LOCKSTEP_TOKEN only, never written to disk.
-Uses api.spec in lockstep.yaml when the path is omitted.
+Exit 1 on a blocking finding. Exit 2 when no GET returned 2xx (every probe
+a 404 or a 401), nothing was probeable, or the spec is the init placeholder.
+Uses api.spec in lockstep.yaml when the path is omitted. The spec may be a URL.
 `,
   audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]
 lockstep audit --demo [--out dir]
@@ -201,6 +208,9 @@ lockstep audit --demo [--out dir]
 Compare published clients to live HTTP. Generated replacements stay off
 unless includeGenerated is true.
 Defaults to lockstep.yaml in the current directory.
+Exit 1 on findings. Exit 2 when nothing was compared: no mode: live, 0
+scenarios, no client, a client the harness could not drive, or the init
+placeholder spec (--allow-stub runs it anyway).
 
 audit --demo runs the Harbor reference before/after on a local HTTP server
 and writes harbor-before/, harbor-after/, and harbor-demo.html.
@@ -231,8 +241,11 @@ Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   init: `lockstep init [--out lockstep.yaml] [--force]
 
-Write lockstep.yaml, adapters, a stub OpenAPI, and a scenario file.
-Fill api.spec, wire the adapters, then run inspect, generate, check, audit.
+Find the spec (OpenAPI, Swagger, or GraphQL SDL) in this folder, its
+spec/, specs/, api/, openapi/, docs/ ... folders, and its parents up to the
+git root. Take name and api.baseUrl from it. Write lockstep.yaml, adapters,
+and a scenario file. When no spec is found, say so, write a placeholder
+openapi.yaml, and set api.stub: true; check, audit, and trust refuse it.
 Refuses to overwrite an existing yaml unless --force is set.
 Does not overwrite an existing openapi.yaml.
 `,

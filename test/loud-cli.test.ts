@@ -1,0 +1,325 @@
+/**
+ * The silent greens from experiments/research/2026-11-17/internal/cold-start.md, driven
+ * through the real command. Each case exited 0 (or failed with a misleading message)
+ * before this change. Set LOCKSTEP_TEST_CLI to another build's cli.js to replay them.
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parseOpenApi } from "../src/parse.js";
+import { startReferenceServer } from "../src/serve.js";
+
+const CLI = process.env.LOCKSTEP_TEST_CLI ?? resolve("dist/src/cli.js");
+const FORMATS = resolve("test/fixtures/formats");
+const RESEND = join(FORMATS, "resend-trimmed.yaml");
+
+interface Run {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/** Async on purpose: the fixture HTTP server lives in this process and must keep answering. */
+function lockstep(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<Run> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [CLI, ...args], {
+      cwd,
+      env: { ...process.env, INIT_CWD: cwd, LOCKSTEP_TOKEN: "", ...env },
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error(`lockstep ${args.join(" ")} timed out\n${stdout}\n${stderr}`));
+    }, 120_000);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", fail);
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
+function project(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `lockstep-loud-${prefix}-`));
+  mkdirSync(join(dir, ".git"));
+  return dir;
+}
+
+let files: Server;
+let filesUrl = "";
+const notFound: { server?: Server; url: string } = { url: "" };
+
+function listen(server: Server): Promise<string> {
+  return new Promise((done) => server.listen(0, "127.0.0.1", () => done(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)));
+}
+
+function close(server?: Server): Promise<void> {
+  return new Promise((done) => {
+    if (!server) return done();
+    server.closeAllConnections();
+    server.close(() => done());
+  });
+}
+
+beforeAll(async () => {
+  if (!process.env.LOCKSTEP_TEST_CLI) {
+    const build = spawnSync(process.execPath, [resolve("node_modules/typescript/bin/tsc"), "-p", "tsconfig.build.json"], { encoding: "utf8" });
+    if (build.status !== 0) throw new Error(`tsc failed: ${build.stdout}${build.stderr}`);
+  }
+  files = createServer((req, res) => {
+    if (req.url === "/openapi.yaml") {
+      res.setHeader("content-type", "application/yaml");
+      res.end(readFileSync(RESEND, "utf8"));
+      return;
+    }
+    if (req.url === "/docs/") {
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      res.end('<!doctype html><html><head><title>API docs</title></head><body><redoc spec-url="/openapi.yaml"></redoc></body></html>');
+      return;
+    }
+    res.statusCode = 404;
+    res.end("missing");
+  });
+  filesUrl = await listen(files);
+  notFound.server = createServer((_req, res) => {
+    res.statusCode = 404;
+    res.setHeader("content-type", "application/json");
+    res.end('{"error":"not found"}');
+  });
+  notFound.url = await listen(notFound.server);
+}, 120_000);
+
+afterAll(async () => {
+  await close(files);
+  await close(notFound.server);
+});
+
+describe("init stub: no judgment on the placeholder", () => {
+  it("check on the init stub exits 2 and names the next command", async () => {
+    const dir = project("stub-check");
+    const init = await lockstep(dir, ["init"]);
+    expect(init.status).toBe(0);
+    expect(init.stdout).toContain("No OpenAPI, Swagger, or GraphQL spec found.");
+    const check = await lockstep(dir, ["check"]);
+    expect(check.stdout).not.toContain("Result: PASS");
+    expect(check.status).toBe(2);
+    expect(check.stderr).toContain("lockstep check cannot judge:");
+    expect(check.stderr).toContain("lockstep init --force");
+    expect(check.stderr).toContain("lockstep check --allow-stub");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("audit and trust refuse the stub too", async () => {
+    const dir = project("stub-audit");
+    await lockstep(dir, ["init"]);
+    const audit = await lockstep(dir, ["audit", "--base-url", notFound.url]);
+    expect(audit.status).toBe(2);
+    expect(audit.stderr).toContain("lockstep audit cannot judge:");
+    const trust = await lockstep(dir, ["trust", "--base-url", notFound.url]);
+    expect(trust.status).toBe(2);
+    expect(trust.stderr).toContain("lockstep trust cannot judge:");
+    expect(existsSync(join(dir, "lockstep-trust"))).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("refuses a copied stub by its marker even without lockstep.yaml", async () => {
+    const dir = project("stub-copy");
+    copyFileSync(resolve("examples/customer/openapi.yaml"), join(dir, "copied.yaml"));
+    const check = await lockstep(dir, ["check", "copied.yaml"]);
+    expect(check.status).toBe(2);
+    expect(check.stderr).toContain("copied.yaml is the placeholder lockstep init wrote");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("inspect still prints the stub but says it is one", async () => {
+    const dir = project("stub-inspect");
+    await lockstep(dir, ["init"]);
+    const inspect = await lockstep(dir, ["inspect"]);
+    expect(inspect.status).toBe(0);
+    expect(inspect.stdout).toContain("Customer API");
+    expect(inspect.stderr).toContain("is the placeholder lockstep init wrote, not your API");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("init picks up the spec in the folder, so check is not refused", async () => {
+    const dir = project("found");
+    copyFileSync(RESEND, join(dir, "resend.yaml"));
+    const init = await lockstep(dir, ["init"]);
+    expect(init.stdout).toContain('Found OpenAPI 3.1.2 spec: resend.yaml ("Resend"');
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(yaml).toContain("spec: ./resend.yaml");
+    expect(yaml).not.toContain("stub: true");
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("vacuous success becomes exit 2", () => {
+  it("audit with no audit mode ran 0 scenarios and exits 2", async () => {
+    // cold-start.md B11: "Customer API: 0 findings, 0 scenarios, mode undefined", exit 0.
+    const dir = project("audit-nomode");
+    copyFileSync(RESEND, join(dir, "resend.yaml"));
+    await lockstep(dir, ["init"]);
+    const audit = await lockstep(dir, ["audit", "--base-url", notFound.url]);
+    expect(audit.status).toBe(2);
+    expect(audit.stderr).toContain("only mode: live runs scenarios, so 0 scenarios ran");
+    expect(audit.stderr).toContain("lockstep propose");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("audit with scenarios but no client exits 2 and points at adapt", async () => {
+    const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const server = await startReferenceServer(harbor);
+    const dir = project("audit-noclient");
+    writeFileSync(join(dir, "scenarios.yaml"), "name: Harbor\nscenarios:\n  - id: health\n    name: health\n    auth: false\n    steps:\n      - id: get-health\n        operation: getHealth\n        name: health\n        auth: false\n");
+    writeFileSync(
+      join(dir, "lockstep.yaml"),
+      `name: Harbor\nmode: live\napi:\n  spec: ${JSON.stringify(resolve("examples/harbor/openapi.yaml"))}\n  baseUrl: ${server.url}\nscenarios: ./scenarios.yaml\n`,
+    );
+    try {
+      const audit = await lockstep(dir, ["audit"]);
+      expect(audit.stdout).toContain("0 findings, 1 scenarios");
+      expect(audit.status).toBe(2);
+      expect(audit.stderr).toContain("no client is configured, so no client was compared");
+      expect(audit.stderr).toContain("lockstep adapt <npm-or-pypi-package>");
+    } finally {
+      await server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("trust exits 2 when every GET is a 404", async () => {
+    // cold-start.md C8: probed /things, got 404, exit 0, "spec-vs-wire 0".
+    const dir = project("trust-404");
+    copyFileSync(RESEND, join(dir, "resend.yaml"));
+    await lockstep(dir, ["init"]);
+    const trust = await lockstep(dir, ["trust", "--base-url", notFound.url, "--registry", join(dir, "none.json")]);
+    expect(trust.stdout).toContain("LOCKSTEP TRUST");
+    expect(trust.status).toBe(2);
+    expect(trust.stderr).toContain("no GET returned a 2xx response");
+    expect(trust.stderr).toContain("x 404");
+    expect(trust.stderr).toContain("check --base-url");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("adapt that maps nothing exits 2 and records no mapping", async () => {
+    // cold-start.md B10: "adapt resend: 0/142 mapped", exit 0, registry written.
+    const dir = project("adapt-zero");
+    copyFileSync(RESEND, join(dir, "resend.yaml"));
+    writeFileSync(join(dir, "exports.json"), JSON.stringify({ Unrelated: { ping: "fn" } }));
+    const registry = join(dir, "registry.json");
+    const adapt = await lockstep(dir, ["adapt", "resend", "--spec", "resend.yaml", "--exports", "exports.json", "--pkg-version", "1.0.0", "--registry", registry]);
+    expect(adapt.stdout).toContain("adapt resend: 0/4 mapped");
+    expect(adapt.status).toBe(2);
+    expect(adapt.stderr).toContain("lockstep adapt resend --language ts");
+    expect(existsSync(registry)).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("a thrown error exits 2, not 1, so CI does not read it as a finding", async () => {
+    const dir = project("missing");
+    const inspect = await lockstep(dir, ["inspect", "missing.yaml"]);
+    expect(inspect.status).toBe(2);
+    expect(inspect.stderr).toContain("missing.yaml not found");
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("spec URLs work wherever a spec does", () => {
+  it("inspect accepts an http URL", async () => {
+    const dir = project("inspect-url");
+    const inspect = await lockstep(dir, ["inspect", `${filesUrl}/openapi.yaml`]);
+    expect(inspect.stderr).toBe("");
+    expect(inspect.status).toBe(0);
+    expect(inspect.stdout).toContain("Resend");
+    expect(inspect.stdout).toContain("4 operations");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("generate accepts an http URL and keeps a source copy", async () => {
+    const dir = project("generate-url");
+    const generate = await lockstep(dir, ["generate", `${filesUrl}/openapi.yaml`, "--out", "kit"]);
+    expect(generate.status).toBe(0);
+    expect(generate.stdout).toContain("wrote ");
+    expect(readFileSync(join(dir, "kit/openapi.yaml"), "utf8")).toContain("title: Resend");
+    expect(existsSync(join(dir, "kit/sdk.ts"))).toBe(true);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("reads api.spec as a URL from lockstep.yaml", async () => {
+    const dir = project("project-url");
+    writeFileSync(join(dir, "lockstep.yaml"), `name: Resend\napi:\n  spec: ${filesUrl}/openapi.yaml\n`);
+    const inspect = await lockstep(dir, ["inspect"]);
+    expect(inspect.status).toBe(0);
+    expect(inspect.stdout).toContain("Resend");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("names a 404 spec URL instead of a parser error", async () => {
+    const dir = project("url-404");
+    const inspect = await lockstep(dir, ["inspect", `${filesUrl}/nope.yaml`]);
+    expect(inspect.status).toBe(2);
+    expect(inspect.stderr).toContain(`GET ${filesUrl}/nope.yaml returned HTTP 404`);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("run on a docs page says it is HTML and names the spec it links to", async () => {
+    // cold-start.md C7: "Implicit keys need to be on a single line at line 1, column 1:".
+    const dir = project("run-html");
+    const run = await lockstep(dir, ["run", `${filesUrl}/docs/`]);
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("is an HTML page, not an API description Lockstep reads");
+    expect(run.stderr).toContain(`Try: lockstep inspect ${filesUrl}/openapi.yaml`);
+    expect(run.stderr).not.toContain("Implicit keys");
+    expect(existsSync(join(dir, "lockstep-out"))).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("unsupported formats name themselves", () => {
+  it.each([
+    ["postman.json", "Postman collection v2.1.0"],
+    ["traffic.har", "HAR 1.2 traffic recording"],
+    ["notes.proto", "Protocol Buffers file (proto3)"],
+    ["asyncapi.yaml", "AsyncAPI 2.6.0 document"],
+    ["introspection.json", "GraphQL introspection result"],
+    ["docs.html", "HTML page"],
+  ])("inspect %s says %s and exits 2", async (file, label) => {
+    const run = await lockstep(FORMATS, ["inspect", file]);
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain(label);
+    expect(run.stderr).toContain("Lockstep reads OpenAPI 3.x, Swagger 2.0 and GraphQL SDL.");
+  });
+});
+
+describe("types takes its value flags", () => {
+  it("runs types --type --url instead of refusing --url as unknown", async () => {
+    // input-breadth.md section 1: "exits 2 unknown flag --url".
+    const dir = project("types");
+    writeFileSync(join(dir, "note.d.ts"), "export interface Note {\n  id: string;\n  title: string;\n}\n");
+    const server = createServer((_req, res) => {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ id: 7 }));
+    });
+    const url = await listen(server);
+    try {
+      const run = await lockstep(dir, ["types", "note.d.ts", "--type", "Note", "--url", `${url}/notes/7`]);
+      expect(run.stderr).not.toContain("unknown flag");
+      expect(run.status).toBe(1);
+      expect(run.stdout).toContain("title");
+    } finally {
+      await close(server);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

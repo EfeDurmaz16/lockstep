@@ -79,7 +79,8 @@ scenarios: ./scenarios/proposed.yaml
 | `name` | Project title. Also names GraphQL IR because SDL has no title field | unset |
 | `company` | Buyer or reference label | unset |
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
-| `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A positional input overrides it | required for those commands |
+| `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A path relative to this file, or an `http(s)` URL fetched without credentials. A positional input overrides it | required for those commands |
+| `api.stub` | Set by `lockstep init` when it found no spec and wrote the placeholder. While `true`, `check`, `audit`, and `trust` on `api.spec` exit 2 unless `--allow-stub`. Delete it once `api.spec` names your real spec | unset |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date`. Every configured name is redacted by key on write, so a benign pin never becomes a global redaction needle | unset |
