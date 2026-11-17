@@ -131,7 +131,7 @@ afterAll(async () => {
 describe("customer branding", () => {
   it("puts no generator variable in the CLI source, compiled module, or reference page", () => {
     for (const name of ["cli.ts", "dist/cli.mjs", "CLI.md"]) expect(harborFiles[name], name).not.toContain("LOCKSTEP_");
-    expect(cliEnvNames("harbor")).toEqual({ apiKey: "HARBOR_API_KEY", baseUrl: "HARBOR_BASE_URL", profile: "HARBOR_PROFILE", configDir: "HARBOR_CONFIG_DIR" });
+    expect(cliEnvNames("harbor")).toEqual({ apiKey: "HARBOR_API_KEY", baseUrl: "HARBOR_BASE_URL", profile: "HARBOR_PROFILE", configDir: "HARBOR_CONFIG_DIR", debug: "HARBOR_DEBUG" });
   });
 
   it("never sends a LOCKSTEP_TOKEN exported for another tool", async () => {
@@ -149,7 +149,7 @@ describe("customer branding", () => {
   it("gives two kits disjoint environment variables", () => {
     const a = Object.values(readCliSpec(harborFiles["cli.ts"] ?? "")?.env ?? {});
     const b = Object.values(readCliSpec(widgetFiles["cli.ts"] ?? "")?.env ?? {});
-    expect(a.length).toBe(4);
+    expect(a.length).toBe(5);
     expect(a.filter((name) => b.includes(name))).toEqual([]);
   });
 });
@@ -283,7 +283,10 @@ describe("secrets", () => {
       expect(result.stdout + result.stderr).not.toContain(canary);
       expect(result.stdout + result.stderr).not.toContain("CANARY");
     }
-    expect(outputs[0]?.stderr).toContain("authorization: Bearer ****9c1d7e".replace("9c1d7e", "1d7e"));
+    expect(outputs[0]?.stderr).toContain("authorization: Bearer ****1d7e");
+    const debug = await run(harbor, ["customers", "list", "--json"], { ...vars, HARBOR_DEBUG: "1" });
+    expect(debug.stderr).toContain("> GET ");
+    expect(debug.stdout + debug.stderr).not.toContain(canary);
     expect(JSON.parse(outputs[3]?.stdout ?? "{}")).toMatchObject({ key: "****1d7e", key_source: "HARBOR_API_KEY" });
   });
 });

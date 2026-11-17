@@ -64,7 +64,7 @@ interface CliSpec {
   baseUrl: string;
   auth: "none" | "bearer" | "basic" | "apiKey";
   secretNames: string[];
-  env: { apiKey: string; baseUrl: string; profile: string; configDir: string };
+  env: { apiKey: string; baseUrl: string; profile: string; configDir: string; debug: string };
   resources: Array<{ name: string; summary: string }>;
   commands: CliCommand[];
 }
@@ -1119,6 +1119,7 @@ function topicHelp(topic: string): string {
     rows.push([SPEC.env.baseUrl, "API base URL (default " + SPEC.baseUrl + "). --base-url wins over it."]);
     rows.push([SPEC.env.profile, "Profile to use when --profile is not given."]);
     rows.push([SPEC.env.configDir, "Config directory (default " + configDir() + ")."]);
+    rows.push([SPEC.env.debug, "Set to 1 to log every request and response to stderr, like --verbose."]);
     rows.push(["NO_COLOR", "Disable color."]);
     rows.push(["CI", "Set by CI systems: never prompt."]);
     return ["Environment", "", ...columnize(rows), "", "Precedence: flag, then environment, then the profile in " + configPath() + ", then the spec."].join("\n") + "\n";
@@ -1407,7 +1408,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     mode,
     machine: mode !== "human",
     color: mode === "human" && Boolean(process.stdout.isTTY) && !env("NO_COLOR") && process.env.TERM !== "dumb" && !flagOn(parsed, "no-color"),
-    verbose: flagOn(parsed, "verbose") || flagOn(parsed, "debug"),
+    verbose: flagOn(parsed, "verbose") || flagOn(parsed, "debug") || /^(1|true|api)$/i.test(env(SPEC.env.debug) ?? ""),
     dryRun: flagOn(parsed, "dry-run"),
     interrupted: false,
     ...(command ? { command } : {}),

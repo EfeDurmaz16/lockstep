@@ -169,6 +169,7 @@ export function emitCliReference(model: CliModel): string {
     `| \`${model.env.baseUrl}\` | Base URL (default \`${model.baseUrl}\`) |`,
     `| \`${model.env.profile}\` | Profile name |`,
     `| \`${model.env.configDir}\` | Config directory |`,
+    `| \`${model.env.debug}\` | \`1\` logs every request and response to stderr, redacted |`,
     "| `NO_COLOR` | Disable color |",
     "",
     "Precedence: flag, environment, profile, spec.",

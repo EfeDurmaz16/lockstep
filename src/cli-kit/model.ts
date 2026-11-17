@@ -82,6 +82,8 @@ export interface CliEnvNames {
   baseUrl: string;
   profile: string;
   configDir: string;
+  /** `1` turns on --verbose for every command, for a support paste. */
+  debug: string;
 }
 
 export interface CliModel {
@@ -165,6 +167,7 @@ export function cliEnvNames(bin: string): CliEnvNames {
     baseUrl: `${prefix}_BASE_URL`,
     profile: `${prefix}_PROFILE`,
     configDir: `${prefix}_CONFIG_DIR`,
+    debug: `${prefix}_DEBUG`,
   };
 }
 
