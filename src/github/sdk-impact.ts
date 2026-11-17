@@ -64,7 +64,10 @@ function operationsOf(api: ApiIR): Operation[] {
 }
 
 function goName(change: Change | undefined, operationId: string): string {
-  const hit = change?.surfaces.find((surface) => surface.surface === "sdk.go" && surface.name.toLowerCase() === operationId.toLowerCase());
+  // #91 replaced sdk.go with the go/ module: change impact records the Go symbol
+  // (`Orders.Get`) under the "go" surface, named from the surface plan, not the operationId.
+  const hits = change?.surfaces.filter((surface) => surface.surface === "go") ?? [];
+  const hit = hits.length === 1 ? hits[0] : undefined;
   return hit?.name ?? `${operationId.charAt(0).toUpperCase()}${operationId.slice(1)}`;
 }
 

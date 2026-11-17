@@ -21,12 +21,14 @@ export const SURFACE_LABEL: Record<KitSurface, string> = {
 
 /** Which deliverable a generated file belongs to. */
 export function surfaceOfFile(file: string): KitSurface {
-  if (file === "sdk.go") return "go";
-  if (file === "cli.ts" || file.startsWith("dist/cli.") || file.startsWith("bin/")) return "cli";
-  if (file === "mcp.ts" || file.startsWith("dist/mcp.")) return "mcp";
-  if (file === "README.md" || file === "AGENTS.md" || file.startsWith("skills/") || file.startsWith("quickstart")) return "docs";
+  // The kit layout after #91 (go/), #85 (sdk/ and dist/sdk/), #93 (CLI.md), #78 (mcp-server.ts,
+  // MCP.md, the -mcp bin) and #95 (reference/, api.md, llms.txt, MAINTAINING.md, MIGRATION.md).
+  if (file === "sdk.go" || file.startsWith("go/")) return "go";
+  if (file === "mcp.ts" || file.startsWith("dist/mcp.") || file === "mcp-server.ts" || file.startsWith("dist/mcp-server.") || file === "MCP.md" || /^bin\/.*-mcp\.mjs$/.test(file)) return "mcp";
+  if (file === "cli.ts" || file.startsWith("dist/cli.") || file.startsWith("bin/") || file === "CLI.md") return "cli";
+  if (file === "README.md" || file === "AGENTS.md" || file === "MAINTAINING.md" || file === "MIGRATION.md" || file === "api.md" || file.startsWith("llms") || file.startsWith("reference/") || file.startsWith("skills/") || file.startsWith("quickstart")) return "docs";
   if (file === "sdk.py" || file === "adapter.py" || file === "webhooks.py" || file === "pyproject.toml" || file.startsWith("src/") || /^tests\/.*\.py$/.test(file)) return "python";
-  if (file === "sdk.ts" || file === "adapter.ts" || file === "webhooks.ts" || file === "tsconfig.json" || file === "package.json" || file.startsWith("dist/sdk.") || /^tests\/.*\.mjs$/.test(file)) return "typescript";
+  if (file === "sdk.ts" || file === "adapter.ts" || file === "webhooks.ts" || file === "tsconfig.json" || file === "package.json" || file.startsWith("sdk/") || file.startsWith("dist/sdk") || /^tests\/.*\.mjs$/.test(file)) return "typescript";
   return "release";
 }
 
