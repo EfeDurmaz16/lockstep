@@ -54,7 +54,7 @@ describe("shipped proof-scope documentation", () => {
   it("keeps generated kit guidance and command help inside the implemented scope", () => {
     const source = shippedText("examples/linear/schema.graphql");
     const generated = generateSurfaces(parseGraphql("examples/linear/schema.graphql", source), { specText: source }).files;
-    const generatedReadme = generated["README.md"] ?? "";
+    const generatedReadme = generated["MAINTAINING.md"] ?? "";
     const checkHelp = formatHelp("check");
     const generateHelp = formatHelp("generate");
 

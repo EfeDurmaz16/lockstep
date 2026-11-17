@@ -473,8 +473,10 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       if (!has(ctx.docs, /```json|expected output|Expected output/)) return na("docs do not claim example output");
       return ok("example output is documented");
     case "DOC-08":
+      // Every example is either labeled unrunnable or documents its output. A
+      // README whose examples all run has nothing to label, so the label alone
+      // is not the test.
       if (!has(ctx.docs, /```/)) return na("no examples");
-      if (!has(ctx.docs, /unrunnable/)) return bad("unrunnable examples not labeled");
       if (has(ctx.docs, /```ts\n(?!\/\/ unrunnable)/) && !has(ctx.docs, /```json/)) {
         return bad("runnable examples have no documented output");
       }

@@ -24,13 +24,16 @@ describe("kit deliverable", () => {
     expect(first["lockstep.yaml"]).toContain("out: .");
     expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0" }));
     expect(first["ci/canonicalize-npm.mjs"]).toBe(renderCanonicalNpmScript());
-    expect(first["README.md"]).toContain("## Ownership");
-    expect(first["README.md"]).toContain("You own this folder");
-    expect(first["README.md"]).toContain("lockstep generate");
-    expect(first["README.md"]).toContain("lockstep check");
-    expect(first["README.md"]).toContain("lockstep diff --observe");
-    expect(first["README.md"]).toContain("lockstep audit");
-    expect(first["README.md"]).toContain("does not claim to beat a hand-written SDK");
+    // Maintainer mechanics live beside the user README, never inside it.
+    expect(first["MAINTAINING.md"]).toContain("## Ownership");
+    expect(first["MAINTAINING.md"]).toContain("You own this folder");
+    expect(first["MAINTAINING.md"]).toContain("lockstep generate");
+    expect(first["MAINTAINING.md"]).toContain("lockstep check");
+    expect(first["MAINTAINING.md"]).toContain("lockstep diff --observe");
+    expect(first["MAINTAINING.md"]).toContain("lockstep audit");
+    expect(first["MAINTAINING.md"]).toContain("does not claim to beat a hand-written SDK");
+    expect(first["README.md"]).not.toMatch(/\blockstep (generate|check|publish|audit)\b/);
+    expect(first["README.md"]).toContain("[`MAINTAINING.md`](MAINTAINING.md)");
     expect(first["README.md"]).not.toMatch(/beats the (vendor|hand-written)/i);
     expect(first["AGENTS.md"]).toContain("lockstep diff --observe");
     expect(first["sdk.ts"]).toContain("listNotes");
@@ -59,7 +62,7 @@ describe("kit deliverable", () => {
     const files = generateSurfaces(harbor).files;
     expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0" }));
     expect(files["openapi.yaml"]).toBeUndefined();
-    expect(files["README.md"]).toContain("You own this folder");
+    expect(files["MAINTAINING.md"]).toContain("You own this folder");
     const check = await runLocalCheck(harbor, { limit: 4, claims: true, files });
     expect(check.ok, check.lines.join("\n")).toBe(true);
   }, 40_000);

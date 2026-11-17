@@ -88,7 +88,7 @@ describe("methods the compiler does not model", () => {
 
   it("names the refused operations in the generated README", () => {
     const files = generateSurfaces(parseOpenApi("dropped", DROPPED_SPEC)).files;
-    expect(files["README.md"]).toContain("Omitted operations: 3");
+    expect(files["README.md"]).toContain("The spec declares 3 operations this package does not cover yet:");
     expect(files["README.md"]).toContain("HEAD /widgets");
   });
 

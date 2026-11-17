@@ -363,10 +363,9 @@ paths:
   it("names claim 4 when a documented example is a lie", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;
-    files["README.md"] = (files["README.md"] ?? "").replace(
-      /customers\.list\(\)/g,
-      'customers.get("customer_missing")',
-    );
+    const honest = files["README.md"] ?? "";
+    files["README.md"] = honest.replace(/orders\.get\("order_1"/g, 'orders.get("order_missing"');
+    expect(files["README.md"]).not.toBe(honest);
     const report = await runLocalCheck(ir, { limit: 4, files });
     expect(report.ok).toBe(false);
     const docs = report.claims.find((row) => row.id === "4");

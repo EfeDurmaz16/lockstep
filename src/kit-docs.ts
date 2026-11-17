@@ -1,0 +1,1189 @@
+/**
+ * The docs a kit ships to the API's own users and their agents: README.md, the
+ * per-resource reference, api.md, llms.txt, llms-full.txt, AGENTS.md and skills.
+ * Maintainer mechanics (regenerate, publish, check) live in MAINTAINING.md, so
+ * the README reads like the API's SDK, not like the generator's build log.
+ *
+ * Every fenced example in README.md is executed by check claim 4 against the
+ * reference server, or carries an `unrunnable` label the claim counts. Values come
+ * from example-synth.ts through doc-calls.ts, ids from the reference store.
+ */
+import type { ApiIR, Operation, Param, Resource, Schema } from "./ir.js";
+import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
+import { jsIdent, pyIdent } from "./ident.js";
+import { asObject, declaredArg, resolveSchema, scalarKind } from "./schema.js";
+import { itemSchema, notFoundStatus, referenceExample, seedRecord, bodySurvivesEncoding } from "./serve.js";
+import { kitValidationTables } from "./kit-validate.js";
+import { omissionLine } from "./adapter.js";
+import { canonicalIrSha256 } from "./release-artifacts.js";
+import { kitBrand, type KitBrand } from "./kit-brand.js";
+import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
+import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
+import { renderLlmsTxt, renderSkillFrontmatter, skillName, type LlmsLink } from "./llms-txt.js";
+import type { SurfaceOperationPlan, SurfacePlan } from "./generate.js";
+
+export type KitMcpMode = "code" | "classic";
+
+export interface KitDocsNames {
+  readonly npm: string;
+  readonly npmBin: string;
+  readonly pythonDistribution: string;
+  readonly pythonImport: string;
+}
+
+export interface KitDocsInput {
+  readonly api: ApiIR;
+  readonly plan: SurfacePlan;
+  readonly names: KitDocsNames;
+  readonly className: string;
+  readonly asyncClassName: string;
+  readonly version: string;
+  readonly pythonFloor: string;
+  readonly nodeFloor: string;
+  readonly mode: KitMcpMode;
+  readonly mcpCap: number;
+  readonly hints?: ExampleHints;
+  /** `naming.errors` from lockstep.yaml: generated class name -> customer name. */
+  readonly errorNames?: Readonly<Record<string, string>>;
+  /** TypeScript surface map lines for AGENTS.md, one per namespace. */
+  readonly agentSurface: readonly string[];
+  /** Whether an op has a generated auto-pager. */
+  readonly isPageable: (op: Operation) => boolean;
+  readonly pagerName: { readonly js: string; readonly py: string; readonly jsDeprecated: string };
+  readonly changelog: string;
+  readonly migration?: string;
+}
+
+/** One README or reference example with its predicted reference-server output. */
+export interface DocExample {
+  readonly resource: Resource;
+  readonly op: Operation;
+  readonly plan: SurfaceOperationPlan;
+  readonly call: DocCall;
+  readonly expected?: unknown;
+  readonly runnable: boolean;
+}
+
+const MAX_REFERENCE_ENUM = 6;
+const SOURCE_NAME = (api: ApiIR): "openapi.yaml" | "schema.graphql" => (api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml");
+
+function authKind(api: ApiIR): string {
+  return (api.authScheme ?? { kind: api.auth }).kind;
+}
+
+function hasAuth(api: ApiIR): boolean {
+  return authKind(api) !== "none";
+}
+
+function namesOf(plan: SurfaceOperationPlan): DocCallNames {
+  return { ts: plan.semantic.ts, py: plan.semantic.py, cli: plan.cli };
+}
+
+function planFor(input: KitDocsInput, resource: Resource, op: Operation): SurfaceOperationPlan | undefined {
+  return input.plan.operations.find((row) =>
+    row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
+  );
+}
+
+function errorName(input: KitDocsInput, base: string): string {
+  return input.errorNames?.[base] ?? base;
+}
+
+/** The class a status maps to in both SDKs. Mirrors `errorFromStatus`; check claim 4 runs the 404 row. */
+export const STATUS_ERRORS: ReadonlyArray<{ status: string; name: string; when: string }> = [
+  { status: "400", name: "BadRequestError", when: "The request was malformed. `err.param` names the field when the API says." },
+  { status: "401", name: "AuthenticationError", when: "The API key is missing or wrong." },
+  { status: "403", name: "ForbiddenError", when: "The key is valid but not allowed to do this." },
+  { status: "404", name: "NotFoundError", when: "The resource does not exist." },
+  { status: "409", name: "ConflictError", when: "The request conflicts with the current state. Retried when safe." },
+  { status: "422", name: "UnprocessableEntityError", when: "A field failed validation. `err.param` names it." },
+  { status: "429", name: "RateLimitError", when: "Too many requests. `retryAfter` holds the wait when the API sends one." },
+  { status: "5xx", name: "InternalServerError", when: "The API failed. Retried when safe." },
+  { status: "none", name: "ApiConnectionError", when: "The network failed before a response arrived." },
+  { status: "none", name: "TimeoutError", when: "The request ran past its timeout." },
+];
+
+export function errorClassForStatus(status: number): string {
+  if (status === 401) return "AuthenticationError";
+  if (status === 403) return "ForbiddenError";
+  if (status === 429) return "RateLimitError";
+  if (status === 400) return "BadRequestError";
+  if (status === 422) return "UnprocessableEntityError";
+  if (status === 404) return "NotFoundError";
+  if (status === 409) return "ConflictError";
+  if (status >= 500) return "InternalServerError";
+  return "ApiError";
+}
+
+function itemFields(api: ApiIR, op: Operation): string[] {
+  const item = itemSchema(op.success, api.schemas, op.pagination?.itemsPath) ?? op.success;
+  return Object.keys(asObject(item, api.schemas)?.properties ?? {});
+}
+
+/**
+ * Required query values the reference server answers predictably. A key that names
+ * an item field filters the served rows, so it takes the first seeded record's value.
+ * Returns undefined when a required value cannot be predicted.
+ */
+function predictableQuery(api: ApiIR, resource: Resource, op: Operation): Record<string, Scalar> | undefined {
+  const fields = itemFields(api, op);
+  const seeded = seedRecord(resource, 1, api.schemas);
+  const synth = synthOptionsFor(api, resource);
+  const out: Record<string, Scalar> = {};
+  for (const param of op.queryParams) {
+    if (!param.required) continue;
+    if (fields.includes(param.name)) {
+      const value = seeded[param.name];
+      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return undefined;
+      out[param.name] = value;
+      continue;
+    }
+    const declared = declaredArg(param);
+    if (declared === undefined && typeof (param.schema as { format?: unknown }).format === "string") return undefined;
+    out[param.name] = declared ?? synthesizeParam(param, synth);
+  }
+  return out;
+}
+
+function headersPredictable(op: Operation, keySupplied: boolean): boolean {
+  return [...op.headerParams, ...op.cookieParams].every((param) =>
+    !param.required || (keySupplied && param.name.toLowerCase() === IDEMPOTENCY_HEADER) || declaredArg(param) !== undefined,
+  );
+}
+
+export function docExample(
+  input: KitDocsInput,
+  resource: Resource,
+  op: Operation,
+  options: { idempotencyKey?: { ts: string; py: string }; tsOptions?: string; pyExtra?: string[]; pathValue?: (param: Param) => Scalar } = {},
+): DocExample | undefined {
+  const plan = planFor(input, resource, op);
+  if (!plan) return undefined;
+  const brand = kitBrand(input.api);
+  const query = predictableQuery(input.api, resource, op);
+  const tsCall = buildDocCall(input.api, resource, op, namesOf(plan), {
+    hints: input.hints,
+    apiKeyEnv: brand.apiKeyEnv,
+    ...(query ? { query } : {}),
+    ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey.ts } : {}),
+    ...(options.tsOptions ? { tsOptions: options.tsOptions } : {}),
+    ...(options.pyExtra ? { pyExtra: options.pyExtra } : {}),
+    ...(options.pathValue ? { pathValue: options.pathValue } : {}),
+  });
+  const call = options.idempotencyKey
+    ? {
+        ...tsCall,
+        py: buildDocCall(input.api, resource, op, namesOf(plan), {
+          hints: input.hints,
+          ...(query ? { query } : {}),
+          idempotencyKey: options.idempotencyKey.py,
+          ...(options.pyExtra ? { pyExtra: options.pyExtra } : {}),
+          ...(options.pathValue ? { pathValue: options.pathValue } : {}),
+        }).py,
+      }
+    : tsCall;
+  const body = call.args.body;
+  const bodyRecord = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;
+  const filter = query && Object.keys(query).length ? query : undefined;
+  // The reference server answers reads from its seeded store and creates by
+  // shaping the sent body, so those are the calls whose output can be printed.
+  // A create whose body is not an object has nothing to shape.
+  const predictable = !op.stream && (op.kind === "get" || op.kind === "list" || (op.kind === "create" && (!op.body || bodyRecord !== undefined)));
+  const expected = !predictable
+    ? undefined
+    : op.kind === "create"
+      ? referenceExample(input.api, resource, op, filter, bodyRecord ?? {})
+      : referenceExample(input.api, resource, op, filter);
+  const runnable =
+    expected !== undefined &&
+    query !== undefined &&
+    headersPredictable(op, Boolean(options.idempotencyKey)) &&
+    !containsFile(body) &&
+    (!bodyRecord || bodySurvivesEncoding(op, bodyRecord));
+  return { resource, op, plan, call: call as DocCall, ...(expected !== undefined ? { expected } : {}), runnable };
+}
+
+function allOps(api: ApiIR): Array<{ resource: Resource; op: Operation }> {
+  return api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
+}
+
+function safeRead(op: Operation): boolean {
+  return !op.stream && op.method !== "delete" && !op.destructive;
+}
+
+/** The write a reader came to make: a create on the busiest resource, top-level first.
+ *  With `fallback`, an unrunnable create comes back when none runs, so a README with
+ *  no runnable call still shows one labeled example instead of none. */
+export function primaryWrite(input: KitDocsInput, fallback = false): DocExample | undefined {
+  const sizes = new Map(input.api.resources.map((resource) => [resource.name, resource.operations.length]));
+  const candidates = allOps(input.api)
+    .filter(({ op }) => op.kind === "create" && !op.stream && !op.graphql && op.method !== "delete")
+    .sort((left, right) =>
+      Number(left.op.pathParams.length > 0) - Number(right.op.pathParams.length > 0)
+      || (sizes.get(right.resource.name) ?? 0) - (sizes.get(left.resource.name) ?? 0),
+    );
+  let first: DocExample | undefined;
+  for (const { resource, op } of candidates) {
+    const example = docExample(input, resource, op);
+    first ??= example;
+    if (example?.runnable) return example;
+  }
+  return fallback ? first : undefined;
+}
+
+/** A read that runs: a get by id, else a top-level list, else any get. */
+export function primaryRead(input: KitDocsInput, prefer?: Resource): DocExample | undefined {
+  const tiers: Array<(op: Operation) => boolean> = [
+    (op) => op.kind === "get" && op.pathParams.length > 0,
+    (op) => op.kind === "list" && op.pathParams.length === 0,
+    (op) => op.kind === "get",
+    (op) => op.kind === "list",
+  ];
+  const ordered = prefer ? [...input.api.resources].sort((a, b) => Number(b === prefer) - Number(a === prefer)) : input.api.resources;
+  let fallback: DocExample | undefined;
+  for (const tier of tiers) {
+    for (const resource of ordered) {
+      for (const op of resource.operations) {
+        if (!safeRead(op) || !tier(op)) continue;
+        const example = docExample(input, resource, op);
+        if (!example) continue;
+        fallback ??= example;
+        if (example.runnable) return example;
+      }
+    }
+  }
+  return fallback;
+}
+
+function varName(resource: Resource, op: Operation, lang: "js" | "py"): string {
+  const base = op.kind === "list" ? (resource.name || "rows") : (resource.singular || "result");
+  const ident = lang === "js" ? jsIdent(base) : pyIdent(base.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase());
+  return ["client", "json", "os", "asyncio", "err", "ids", "patient"].includes(ident) || !ident ? "result" : ident;
+}
+
+function fence(lang: string, body: string, setup = false): string[] {
+  return [...(setup ? ["<!-- setup -->"] : []), `\`\`\`${lang}`, body.replace(/\n+$/, ""), "```", ""];
+}
+
+function jsonFence(value: unknown): string[] {
+  return fence("json", JSON.stringify(value, null, 2));
+}
+
+function unrunnable(lang: "ts" | "python" | "sh", body: string): string[] {
+  return fence(lang, `${lang === "ts" ? "//" : "#"} unrunnable\n${body}`);
+}
+
+function tsClientConstruction(input: KitDocsInput, brand: KitBrand, extra: string[] = []): string {
+  return [
+    `const client = new ${input.className}({`,
+    `  baseUrl: process.env.${brand.baseUrlEnv} ?? ${JSON.stringify(input.api.baseUrl)},`,
+    ...(hasAuth(input.api) ? [`  token: process.env.${brand.apiKeyEnv},`] : []),
+    ...extra.map((line) => `  ${line}`),
+    "});",
+  ].join("\n");
+}
+
+function pyClientConstruction(input: KitDocsInput, brand: KitBrand, className = input.className, extra: string[] = [], indent = ""): string {
+  const args = [
+    `os.environ.get(${JSON.stringify(brand.baseUrlEnv)}) or ${JSON.stringify(input.api.baseUrl)}`,
+    ...(hasAuth(input.api) ? [`token=os.environ.get(${JSON.stringify(brand.apiKeyEnv)})`] : []),
+    ...extra,
+  ];
+  return [`${indent}client = ${className}(`, ...args.map((arg) => `${indent}    ${arg},`), `${indent})`].join("\n");
+}
+
+function tsSetup(input: KitDocsInput, brand: KitBrand): string {
+  return [`import { ${input.className} } from ${JSON.stringify(input.names.npm)};`, "", tsClientConstruction(input, brand)].join("\n");
+}
+
+function pySetup(input: KitDocsInput, brand: KitBrand): string {
+  return ["import json", "import os", "", `from ${input.names.pythonImport} import ${input.className}`, "", pyClientConstruction(input, brand)].join("\n");
+}
+
+function tsUploadImport(input: KitDocsInput, example: DocExample): string[] {
+  return example.call.usesUpload ? [`import { Upload } from ${JSON.stringify(input.names.npm)};`] : [];
+}
+
+/** TS, Python, and one shared output fence for a call. */
+function callFences(input: KitDocsInput, example: DocExample): string[] {
+  const tsVar = varName(example.resource, example.op, "js");
+  const pyVar = varName(example.resource, example.op, "py");
+  const ts = [...tsUploadImport(input, example), `const ${tsVar} = await ${example.call.ts};`, `console.log(JSON.stringify(${tsVar}, null, 2));`].join("\n");
+  const py = example.call.py ? [`${pyVar} = ${example.call.py}`, `print(json.dumps(${pyVar}, indent=2))`].join("\n") : undefined;
+  if (!example.runnable || example.expected === undefined) {
+    return [...unrunnable("ts", ts), ...(py ? unrunnable("python", py) : [])];
+  }
+  return [...fence("ts", ts), ...(py ? fence("python", py) : []), "Output:", "", ...jsonFence(example.expected)];
+}
+
+function title(op: Operation, fallback: string): string {
+  const raw = (op.summary ?? "").replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  return raw || fallback;
+}
+
+function installSection(input: KitDocsInput): string[] {
+  return [
+    "## Installation",
+    "",
+    "TypeScript or JavaScript:",
+    "",
+    ...fence("bash", `npm install ${input.names.npm}`),
+    "Python:",
+    "",
+    ...fence("bash", `pip install ${input.names.pythonDistribution}`),
+    `Requires Node.js ${input.nodeFloor} or later, or Python ${input.pythonFloor} or later. The Python package installs a sync client, \`${input.className}\`, and an async one, \`${input.asyncClassName}\`.`,
+    "",
+  ];
+}
+
+function authSentence(api: ApiIR): string {
+  const scheme = api.authScheme ?? { kind: api.auth };
+  if (scheme.kind === "bearer") return `It is sent as a bearer token in the \`Authorization\` header.`;
+  if (scheme.kind === "basic") return `It is sent as the HTTP Basic username with an empty password.`;
+  if (scheme.kind === "apiKey") return `It is sent in the \`${scheme.name ?? "X-API-Key"}\` ${scheme.in === "query" ? "query parameter" : scheme.in === "cookie" ? "cookie" : "header"}.`;
+  return "";
+}
+
+function authSection(input: KitDocsInput, brand: KitBrand): string[] {
+  if (!hasAuth(input.api)) {
+    return [
+      "## Configuration",
+      "",
+      `This API does not declare authentication. Requests go to \`${input.api.baseUrl}\`. Set \`${brand.baseUrlEnv}\` to send them somewhere else, such as a sandbox.`,
+      "",
+    ];
+  }
+  return [
+    "## Authentication",
+    "",
+    `Keep your ${brand.product} API key in the environment, never in code:`,
+    "",
+    ...fence("bash", `export ${brand.apiKeyEnv}="your-api-key"`),
+    `The examples below read \`${brand.apiKeyEnv}\` and pass it to the client as \`token\`. ${authSentence(input.api)} A token that already carries a scheme, such as \`Basic xyz\`, is sent as is.`,
+    "",
+    `Requests go to \`${input.api.baseUrl}\`. Set \`${brand.baseUrlEnv}\` to send them somewhere else, such as a sandbox.`,
+    "",
+  ];
+}
+
+function usageSection(input: KitDocsInput, brand: KitBrand, write: DocExample | undefined, read: DocExample | undefined): string[] {
+  const lines = ["## Usage", "", "Create a client once and reuse it.", "", ...fence("ts", tsSetup(input, brand), true), ...fence("python", pySetup(input, brand), true)];
+  for (const example of [write, read]) {
+    if (!example) continue;
+    const verb = example === write ? "Create" : example.op.kind === "list" ? "List" : "Fetch";
+    lines.push(`### ${title(example.op, `${verb} ${example.resource.singular}`)}`, "", ...callFences(input, example));
+  }
+  const asyncExample = write ?? read;
+  if (asyncExample?.runnable && asyncExample.call.py && asyncExample.expected !== undefined) {
+    const pyVar = varName(asyncExample.resource, asyncExample.op, "py");
+    lines.push(
+      "### Async",
+      "",
+      `\`${input.asyncClassName}\` has the same methods. Await each call.`,
+      "",
+      ...fence("python", [
+        "import asyncio",
+        "import json",
+        "import os",
+        "",
+        `from ${input.names.pythonImport} import ${input.asyncClassName}`,
+        "",
+        "",
+        "async def main() -> None:",
+        `    async with ${input.asyncClassName}(`,
+        `        os.environ.get(${JSON.stringify(brand.baseUrlEnv)}) or ${JSON.stringify(input.api.baseUrl)},`,
+        ...(hasAuth(input.api) ? [`        token=os.environ.get(${JSON.stringify(brand.apiKeyEnv)}),`] : []),
+        "    ) as client:",
+        `        ${pyVar} = await ${asyncExample.call.py}`,
+        `        print(json.dumps(${pyVar}, indent=2))`,
+        "",
+        "",
+        "asyncio.run(main())",
+      ].join("\n")),
+      "Output:",
+      "",
+      ...jsonFence(asyncExample.expected),
+    );
+  }
+  return lines;
+}
+
+function itemHasRequiredId(api: ApiIR, op: Operation): boolean {
+  const item = itemSchema(op.success, api.schemas, op.pagination?.itemsPath);
+  const object = item ? asObject(item, api.schemas) : undefined;
+  return Boolean(object?.required.includes("id") && object.properties.id);
+}
+
+function paginationSection(input: KitDocsInput): string[] {
+  const namespaceCounts = new Map<string, number>();
+  for (const { resource, op } of allOps(input.api)) {
+    if (!input.isPageable(op)) continue;
+    const plan = planFor(input, resource, op);
+    if (plan) namespaceCounts.set(plan.semantic.ts.resource, (namespaceCounts.get(plan.semantic.ts.resource) ?? 0) + 1);
+  }
+  if (!namespaceCounts.size) return [];
+  const lines = [
+    "## Pagination",
+    "",
+    `List methods return one page. \`${input.pagerName.js}()\` walks every page and yields one row at a time, so memory stays flat however long the list is. Python's \`${input.pagerName.py}()\` is a plain iterator (an async iterator on \`${input.asyncClassName}\`).`,
+    "",
+  ];
+  const candidate = allOps(input.api).find(({ resource, op }) => {
+    const plan = planFor(input, resource, op);
+    return input.isPageable(op) && op.pagination?.location !== "body" && !op.graphql && plan && namespaceCounts.get(plan.semantic.ts.resource) === 1
+      && !op.queryParams.some((param) => param.required) && !op.headerParams.some((param) => param.required);
+  });
+  if (!candidate) return lines;
+  const plan = planFor(input, candidate.resource, candidate.op)!;
+  const limitParam = candidate.op.pagination?.limitParam ?? (candidate.op.queryParams.some((param) => param.name === "limit") ? "limit" : undefined);
+  const hasLimit = Boolean(limitParam && candidate.op.queryParams.some((param) => param.name === limitParam));
+  const query = hasLimit ? { [limitParam!]: 2 } : undefined;
+  const pathArgs = candidate.op.pathParams.map((param) => seededPathValue(input.api, candidate.resource, param));
+  const tsArgs = [...pathArgs.map((value) => JSON.stringify(value)), ...(query ? [`{ ${JSON.stringify(limitParam).replace(/^"([A-Za-z_$][\w$]*)"$/, "$1")}: 2 }`] : [])].join(", ");
+  const pyArgs = [...pathArgs.map((value) => JSON.stringify(value)), ...(query ? [`{${JSON.stringify(limitParam)}: 2}`] : [])].join(", ");
+  const tsMember = `client.${jsIdent(plan.semantic.ts.resource)}.${input.pagerName.js}(${tsArgs})`;
+  const pyMember = `client.${plan.semantic.py.resource}.${input.pagerName.py}(${pyArgs})`;
+  const singular = jsIdent(candidate.resource.singular || "row");
+  const row = ["client", "ids", "count"].includes(singular) ? "row" : singular;
+  const pyRow = pyIdent(row.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase());
+  const useIds = itemHasRequiredId(input.api, candidate.op);
+  // The walk serves every seeded row the reference store holds, in the order the
+  // list handler sorts them. Pages only split that sequence.
+  const seeded = [1, 2, 3, 4, 5]
+    .map((index) => seedRecord(candidate.resource, index, input.api.schemas))
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const expected = useIds ? seeded.map((record) => record.id) : { count: seeded.length };
+  const predictable = candidate.op.pagination?.style === "cursor" || candidate.op.pagination?.style === "offset" || candidate.op.pagination?.style === "page";
+  const ts = useIds
+    ? [`const ids: unknown[] = [];`, `for await (const ${row} of ${tsMember}) {`, `  ids.push(${row}.id);`, "}", "console.log(JSON.stringify(ids));"].join("\n")
+    : [`let count = 0;`, `for await (const _ of ${tsMember}) count += 1;`, "console.log(JSON.stringify({ count }));"].join("\n");
+  const py = useIds
+    ? [`ids = [${pyRow}["id"] for ${pyRow} in ${pyMember}]`, "print(json.dumps(ids))"].join("\n")
+    : [`count = sum(1 for _ in ${pyMember})`, 'print(json.dumps({"count": count}))'].join("\n");
+  if (!predictable) return [...lines, ...unrunnable("ts", ts), ...unrunnable("python", py)];
+  return [
+    ...lines,
+    `This walks \`${candidate.op.method.toUpperCase()} ${candidate.op.path}\`${hasLimit ? " two rows per page" : ""}:`,
+    "",
+    ...fence("ts", ts),
+    ...fence("python", py),
+    "Output:",
+    "",
+    ...fence("json", JSON.stringify(expected)),
+  ];
+}
+
+function errorsSection(input: KitDocsInput): string[] {
+  const lines = [
+    "## Errors",
+    "",
+    `Every failed call throws (TypeScript) or raises (Python) a subclass of \`${errorName(input, "ApiError")}\`. Each carries \`status\`, \`code\` (the API's error code), \`requestId\` (\`request_id\` in Python) and the parsed \`body\`.`,
+    "",
+    "| Status | Class | When |",
+    "| --- | --- | --- |",
+    ...STATUS_ERRORS.map((row) => `| ${row.status} | \`${errorName(input, row.name)}\` | ${row.when} |`),
+    "",
+  ];
+  const target = allOps(input.api).find(({ op }) =>
+    op.kind === "get" && op.pathParams.length > 0 && !op.stream && !op.graphql && !op.headerParams.some((param) => param.required) && !op.queryParams.some((param) => param.required),
+  );
+  if (!target) return lines;
+  const identity = target.op.pathParams.at(-1)!;
+  const kind = scalarKind(identity.schema, input.api.schemas);
+  const resolved = resolveSchema(identity.schema, input.api.schemas);
+  if (resolved.kind === "string" && resolved.enum?.length) return lines;
+  const missing: Scalar = kind === "integer" || kind === "number" ? 999999 : `missing_${(target.resource.singular || "item").replace(/[^A-Za-z0-9]+/g, "_").toLowerCase()}`;
+  const example = docExample(input, target.resource, target.op, {
+    pathValue: (param) => (param === identity ? missing : seededPathValue(input.api, target.resource, param)),
+  });
+  if (!example) return lines;
+  const status = notFoundStatus(target.op);
+  const expected = { error: errorName(input, errorClassForStatus(status)), status };
+  const base = errorName(input, "ApiError");
+  return [
+    ...lines,
+    "A lookup for an id that does not exist:",
+    "",
+    ...fence("ts", [
+      `import { ${base} } from ${JSON.stringify(input.names.npm)};`,
+      "",
+      "try {",
+      `  await ${example.call.ts};`,
+      "} catch (err) {",
+      `  if (!(err instanceof ${base})) throw err;`,
+      "  console.log(JSON.stringify({ error: err.name, status: err.status }));",
+      "}",
+    ].join("\n")),
+    ...(example.call.py
+      ? fence("python", [
+          `from ${input.names.pythonImport} import ${base}`,
+          "",
+          "try:",
+          `    ${example.call.py}`,
+          `except ${base} as err:`,
+          '    print(json.dumps({"error": type(err).__name__, "status": err.status}))',
+        ].join("\n"))
+      : []),
+    "Output:",
+    "",
+    ...fence("json", JSON.stringify(expected)),
+  ];
+}
+
+function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample | undefined): string[] {
+  const lines = [
+    "## Retries and timeouts",
+    "",
+    "Reads, and writes the spec marks idempotent, are retried twice by default on a connection error, 408, 409, 429 or 5xx, with exponential backoff that honors `Retry-After`. Any other write goes out once unless it carries an idempotency key, because replaying it could act twice.",
+    "",
+    "The default timeout is 80 seconds per attempt: `timeout` is in milliseconds in TypeScript and in seconds in Python. Set both on the client, or per call.",
+    "",
+  ];
+  if (!read?.runnable || read.expected === undefined || !read.call.py) return lines;
+  const example = docExample(input, read.resource, read.op, { tsOptions: "{ timeout: 5_000 }", pyExtra: ["timeout=5.0"] });
+  if (!example?.runnable) return lines;
+  const tsVar = varName(read.resource, read.op, "js");
+  const pyVar = varName(read.resource, read.op, "py");
+  return [
+    ...lines,
+    ...fence("ts", [
+      `import { ${input.className} } from ${JSON.stringify(input.names.npm)};`,
+      "",
+      tsClientConstruction(input, brand, ["maxRetries: 4,", "timeout: 20_000,"]),
+      `const ${tsVar} = await ${example.call.ts};`,
+      `console.log(JSON.stringify(${tsVar}, null, 2));`,
+    ].join("\n")),
+    ...fence("python", [
+      "import json",
+      "import os",
+      "",
+      `from ${input.names.pythonImport} import ${input.className}`,
+      "",
+      pyClientConstruction(input, brand, input.className, ["max_retries=4", "timeout=20.0"]),
+      `${pyVar} = ${example.call.py}`,
+      `print(json.dumps(${pyVar}, indent=2))`,
+    ].join("\n")),
+    "Output:",
+    "",
+    ...jsonFence(example.expected),
+  ];
+}
+
+function idempotencySection(input: KitDocsInput): string[] {
+  const rows = allOps(input.api).filter(({ op }) => op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER));
+  if (!rows.length) return [];
+  const writes = allOps(input.api).filter(({ op }) => !SAFE_METHODS.includes(op.method.toUpperCase() as (typeof SAFE_METHODS)[number]));
+  const lines = [
+    "## Idempotency",
+    "",
+    "A write is only safe to repeat when the server can recognize the repeat. The client sends the key you pass and never invents one, because a key it invented would not survive the crash that makes you retry. With no key, the request goes out once and its failure comes back to you.",
+    "",
+    `\`Idempotency-Key\` is required on ${rows.length} of the ${writes.length} write operations. Derive the value from something stable in your own system, such as an order id, not from a value that dies with the process.`,
+    "",
+  ];
+  const picked = rows.find(({ op }) => !op.pathParams.length) ?? rows[0]!;
+  const example = docExample(input, picked.resource, picked.op, { idempotencyKey: { ts: "orderId", py: "order_id" } });
+  if (!example) return lines;
+  const tsVar = varName(picked.resource, picked.op, "js");
+  const pyVar = varName(picked.resource, picked.op, "py");
+  const ts = [...tsUploadImport(input, example), 'const orderId = "order-1001";', `const ${tsVar} = await ${example.call.ts};`, `console.log(JSON.stringify(${tsVar}, null, 2));`].join("\n");
+  const py = example.call.py ? ['order_id = "order-1001"', `${pyVar} = ${example.call.py}`, `print(json.dumps(${pyVar}, indent=2))`].join("\n") : undefined;
+  if (!example.runnable || example.expected === undefined) return [...lines, ...unrunnable("ts", ts), ...(py ? unrunnable("python", py) : [])];
+  return [...lines, ...fence("ts", ts), ...(py ? fence("python", py) : []), "Output:", "", ...jsonFence(example.expected)];
+}
+
+function cliSection(input: KitDocsInput, brand: KitBrand, write: DocExample | undefined, read: DocExample | undefined): string[] {
+  const bin = input.names.npmBin;
+  const lines = [
+    "## Command line",
+    "",
+    `The npm package installs a \`${bin}\` command with the same resources and methods. \`--json\` prints one JSON value, \`--jsonl\` prints one row per line for lists, and \`${bin} <resource> --help\` lists every command with its flags. Exit codes: 0 success, 1 API error, 2 usage error.`,
+    "",
+  ];
+  const example = write?.runnable && write.call.cli ? write : read?.runnable && read.call.cli ? read : undefined;
+  if (!example?.call.cli || example.expected === undefined) return lines;
+  return [
+    ...lines,
+    ...fence("sh", cliLine(bin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {})),
+    "Output:",
+    "",
+    ...fence("json", JSON.stringify(example.expected)),
+    `Shell completion: \`${bin} completion bash\` (also \`zsh\`, \`fish\`, \`powershell\`).`,
+    "",
+  ];
+}
+
+function agentsSection(input: KitDocsInput): string[] {
+  const tools = input.mode === "classic"
+    ? `one tool per operation (${input.api.source.operationCount} tools)`
+    : "two tools, `search` over the operation catalog and `execute` to run code against the SDK";
+  return [
+    "## AI agents",
+    "",
+    `The package exports an MCP tool module, \`${input.names.npm}/mcp\`, with ${tools}. Agents that read files should start with \`AGENTS.md\`, the skills in \`skills/\`, and \`llms.txt\`.`,
+    "",
+  ];
+}
+
+function advancedSection(input: KitDocsInput): string[] {
+  const lines = [
+    "## Advanced",
+    "",
+    "### Raw methods",
+    "",
+    "Resource methods are the primary surface. `client.raw` keeps the positional operation methods for exact wire-level integration; positional body and query bags are not part of the resource API.",
+    "",
+    "### Response validation",
+    "",
+    "By default methods return the decoded JSON body. In Python, pass `validate=True` or `strict_response_validation=True` and responses parse into exported Pydantic v2 models; unknown response fields are kept, and strict mode rejects coercion.",
+    "",
+  ];
+  if (kitValidationTables(input.api)) {
+    lines.push(
+      "Pass `validate: true` (TypeScript) or `validate=True` (Python) to the constructor and every JSON response is checked against the spec's success schema; a missing required field or a retyped value throws `ValidationError` naming the path. Unknown extra fields pass. Streams, GraphQL, and responses with a vendor-specific success media type are not validated.",
+      "",
+    );
+  }
+  return lines;
+}
+
+function webhooksSection(input: KitDocsInput): string[] {
+  const webhooks = input.api.webhooks;
+  if (!webhooks?.events.length) return [];
+  const lines = ["## Webhooks", "", `Your server receives these: ${webhooks.events.map((event) => `\`${event.name}\``).join(", ")}.`, ""];
+  const signature = webhooks.signature;
+  if (!signature) {
+    return [...lines, "No signature scheme is declared for these deliveries, so this package ships their payload types and no verifier.", ""];
+  }
+  return [
+    ...lines,
+    `Deliveries are signed with ${signature.algorithm} over \`${signature.signedPayload}\`. The secret comes from \`${signature.secretEnv}\`. Do not commit it.`,
+    "",
+    "Pass the raw request body. A re-serialized object is not the bytes that were signed. Every failure throws or raises; there is no return value that means unverified.",
+    "",
+    ...unrunnable("ts", [
+      `import { verifyWebhook, WebhookVerificationError } from ${JSON.stringify(`${input.names.npm}/webhooks`)};`,
+      "",
+      "try {",
+      "  const event = verifyWebhook(rawBody, request.headers);",
+      "} catch (error) {",
+      "  if (error instanceof WebhookVerificationError) return new Response(null, { status: 400 });",
+      "  throw error;",
+      "}",
+    ].join("\n")),
+    ...unrunnable("python", [
+      `from ${input.names.pythonImport}.webhooks import WebhookVerificationError, verify_webhook`,
+      "",
+      "try:",
+      "    event = verify_webhook(raw_body, request.headers)",
+      "except WebhookVerificationError:",
+      "    return Response(status_code=400)",
+    ].join("\n")),
+  ];
+}
+
+interface NamespaceGroup {
+  readonly name: string;
+  readonly rows: ReadonlyArray<{ resource: Resource; op: Operation; plan: SurfaceOperationPlan }>;
+}
+
+function namespaces(input: KitDocsInput): NamespaceGroup[] {
+  const groups = new Map<string, Array<{ resource: Resource; op: Operation; plan: SurfaceOperationPlan }>>();
+  for (const { resource, op } of allOps(input.api)) {
+    const plan = planFor(input, resource, op);
+    if (!plan) continue;
+    const rows = groups.get(plan.semantic.ts.resource) ?? [];
+    rows.push({ resource, op, plan });
+    groups.set(plan.semantic.ts.resource, rows);
+  }
+  return [...groups.entries()].map(([name, rows]) => ({ name, rows }));
+}
+
+export function referencePath(namespace: string): string {
+  return `reference/${skillName(namespace)}.md`;
+}
+
+function referenceSection(input: KitDocsInput): string[] {
+  const groups = namespaces(input);
+  return [
+    "## Reference",
+    "",
+    "Every method, with parameters, return type, errors and an example in each language: [`api.md`](api.md). One page per resource:",
+    "",
+    "| Resource | Methods |",
+    "| --- | --- |",
+    ...groups.map((group) => {
+      const methods = group.rows.map((row) => row.plan.semantic.ts.method);
+      const shown = methods.slice(0, 12).map((name) => `\`${name}\``).join(", ");
+      return `| [\`${group.name}\`](${referencePath(group.name)}) | ${shown}${methods.length > 12 ? `, and ${methods.length - 12} more` : ""} |`;
+    }),
+    "",
+  ];
+}
+
+function versioningSection(input: KitDocsInput): string[] {
+  return [
+    "## Versioning",
+    "",
+    `This package follows semantic versioning. A change that can break your code, such as a removed or renamed method, a newly required parameter, or a narrowed type, ships in a new major version and is listed in [\`CHANGELOG.md\`](CHANGELOG.md)${input.migration ? " with before and after code in [`MIGRATION.md`](MIGRATION.md)" : ""}. New operations and optional fields ship in minor versions.`,
+    "",
+    `This is version ${input.version}, built from ${input.api.name} ${input.api.version}.`,
+    "",
+  ];
+}
+
+function omittedSection(input: KitDocsInput): string[] {
+  const omitted = input.api.omitted ?? [];
+  if (!omitted.length) return [];
+  return [
+    "## Not in this package",
+    "",
+    `The spec declares ${omitted.length} operation${omitted.length === 1 ? "" : "s"} this package does not cover yet:`,
+    "",
+    ...omitted.map((row) => `- ${omissionLine(row)}`),
+    "",
+  ];
+}
+
+export function renderReadme(input: KitDocsInput): string {
+  const brand = kitBrand(input.api);
+  const runnableWrite = primaryWrite(input);
+  const read = primaryRead(input, runnableWrite?.resource);
+  const write = runnableWrite ?? (read ? undefined : primaryWrite(input, true));
+  const description = input.api.description?.trim();
+  const lines = [
+    `# ${brand.product}`,
+    "",
+    // The spec's own prose, fenced off: a code block in it is the provider's, not an example we run.
+    ...(description ? ["<!-- verbatim:start -->", description, "<!-- verbatim:end -->", ""] : []),
+    `Typed TypeScript and Python clients for the ${brand.product} API, with a \`${input.names.npmBin}\` command line and MCP tools for agents. ${input.api.source.operationCount} operations across ${input.api.resources.length} resources.`,
+    "",
+    ...installSection(input),
+    ...authSection(input, brand),
+    ...usageSection(input, brand, write, read),
+    ...paginationSection(input),
+    ...errorsSection(input),
+    ...retriesSection(input, brand, read),
+    ...idempotencySection(input),
+    ...cliSection(input, brand, write, read),
+    ...agentsSection(input),
+    ...webhooksSection(input),
+    ...advancedSection(input),
+    ...referenceSection(input),
+    ...versioningSection(input),
+    ...omittedSection(input),
+    "## Maintainers",
+    "",
+    "[`MAINTAINING.md`](MAINTAINING.md) explains how this package is regenerated, checked and released. A Go client is generated in `sdk.go`; it has no example here because nothing executes it yet.",
+    "",
+  ];
+  return `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
+}
+
+/** Regenerate, publish and check mechanics, for the team that owns the kit. */
+export function renderMaintaining(input: KitDocsInput): string {
+  const sourceName = SOURCE_NAME(input.api);
+  const graphqlSource = sourceName === "schema.graphql";
+  const attestation = JSON.stringify({ format: 1, initialRelease: true, version: input.version, irSha256: canonicalIrSha256(input.api) }, null, 2);
+  return `${[
+    `# Maintaining the ${input.api.name} SDKs`,
+    "",
+    "This folder is generated by Lockstep from the API spec. Users read `README.md`; this page is for the team that owns and releases it.",
+    "",
+    "## Ownership",
+    "",
+    hasAuth(input.api)
+      ? "You own this folder. Nothing here requires calling Lockstep. Keep API keys in the environment and out of this folder."
+      : "You own this folder. Nothing here requires calling Lockstep. This API does not declare authentication.",
+    "",
+    `The npm name is \`${input.names.npm}\`. The pip name is \`${input.names.pythonDistribution}\`. The Python import is \`${input.names.pythonImport}\`.`,
+    "",
+    `Before the first release, install from this folder: \`pnpm add /path/to/${input.names.npm}-kit\` or \`python -m pip install /path/to/${input.names.pythonDistribution}-kit\`.`,
+    "",
+    "## Regenerate",
+    "",
+    `Keep \`${sourceName}\` and \`lockstep.yaml\` in this folder.`,
+    graphqlSource
+      ? "When generation starts from a GraphQL file, `schema.graphql` is a copy of that input SDL, with a final newline added when needed. It is not emitted from the IR."
+      : "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input text, with a final newline added when needed. It is not emitted from the IR.",
+    "",
+    "```bash",
+    "lockstep generate",
+    "```",
+    "",
+    "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
+    "",
+    "To write a changelog entry and a migration guide for a spec change, pass the previous spec:",
+    "",
+    "```bash",
+    "lockstep generate --previous /path/to/previous-openapi.yaml",
+    "```",
+    "",
+    "## What `lockstep check` verifies",
+    "",
+    "`lockstep check` regenerates fresh temporary surfaces from the spec and runs four sampled checks against its reference server: generated SDKs match HTTP, selected CLI calls match the SDK, selected MCP calls match the SDK, and every README example runs and prints its documented output. It supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
+    "",
+    "The README shows the sync and async Python clients. A fresh temporary generation represents both in `lockstep check`; that command does not read this kit.",
+    "",
+    "## Publish",
+    "",
+    "First release:",
+    "",
+    "```bash",
+    "lockstep publish --npm --pypi --initial-release",
+    "```",
+    "",
+    "Later releases must pass the previous reviewed manifest:",
+    "",
+    "```bash",
+    "lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json",
+    "```",
+    "",
+    "Dry run by default: it proves the kit strict-compiles, builds the artifacts, and shows what would upload. Add `--live` to publish the same proved bytes with your own npm and twine credentials. The version comes from the spec when it is semver, else from `publish.version` in `lockstep.yaml`.",
+    "",
+    "For the first CI release, review and commit `.lockstep-initial-release.json` with these exact contents:",
+    "",
+    "```json",
+    attestation,
+    "```",
+    "",
+    "The attestation binds the first release to this version and IR hash. Later CI runs read the previous `release-manifest.json` from Git history and ignore the attestation.",
+    "",
+    "## Maintenance",
+    "",
+    "On every spec change:",
+    "",
+    `1. Update \`${sourceName}\`.`,
+    "2. `lockstep generate --previous <old spec>` writes the new surfaces, a changelog entry and the migration guide.",
+    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
+    "4. `lockstep diff --observe` records predicted drift.",
+    "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
+    "",
+    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
+    "",
+    "## Limits",
+    "",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
+    "",
+  ].join("\n")}`;
+}
+
+function typeLabel(schema: Schema, schemas: Record<string, Schema>, depth = 0): string {
+  if (depth > 4) return "object";
+  if (schema.kind === "ref") return schema.name;
+  if (schema.kind === "object" && schema.name) return schema.name;
+  const resolved = resolveSchema(schema, schemas);
+  const nullable = "nullable" in resolved && resolved.nullable ? " or null" : "";
+  switch (resolved.kind) {
+    case "string": {
+      if (resolved.enum?.length) {
+        const shown = resolved.enum.slice(0, MAX_REFERENCE_ENUM).map((value) => `\`${JSON.stringify(value)}\``).join(", ");
+        return `one of ${shown}${resolved.enum.length > MAX_REFERENCE_ENUM ? `, and ${resolved.enum.length - MAX_REFERENCE_ENUM} more` : ""}${nullable}`;
+      }
+      return `string${resolved.format ? ` (${resolved.format})` : ""}${nullable}`;
+    }
+    case "integer":
+    case "number":
+    case "boolean":
+      return `${resolved.kind}${nullable}`;
+    case "array":
+      return `array of ${typeLabel(resolved.items, schemas, depth + 1)}${nullable}`;
+    case "union":
+      return `${resolved.variants.map((variant) => typeLabel(variant, schemas, depth + 1)).join(" or ")}${nullable}`;
+    case "object":
+      return `${resolved.name ?? "object"}${nullable}`;
+    default:
+      return "any JSON";
+  }
+}
+
+function cell(text: string | undefined): string {
+  return (text ?? "").replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
+}
+
+function paramRows(input: KitDocsInput, op: Operation): string[] {
+  const rows: string[] = [];
+  const push = (name: string, where: string, schema: Schema, required: boolean, description?: string) => {
+    rows.push(`| \`${name}\` | ${where} | ${cell(typeLabel(schema, input.api.schemas))} | ${required ? "yes" : "no"} | ${cell(description)} |`);
+  };
+  for (const param of op.pathParams) push(param.name, "path", param.schema, true, param.description);
+  for (const param of op.queryParams) push(param.name, "query", param.schema, param.required, param.description);
+  for (const param of op.headerParams) push(param.name, "header", param.schema, param.required, param.description);
+  for (const param of op.cookieParams) push(param.name, "cookie", param.schema, param.required, param.description);
+  const body = op.body ? asObject(op.body, input.api.schemas) : undefined;
+  if (body) {
+    for (const [name, schema] of Object.entries(body.properties)) push(name, "body", schema, body.required.includes(name), body.descriptions?.[name]);
+  } else if (op.body) {
+    push("body", "body", op.body, op.bodyRequired);
+  }
+  return rows.length ? ["| Name | In | Type | Required | Description |", "| --- | --- | --- | --- | --- |", ...rows, ""] : [];
+}
+
+function exampleBlocks(input: KitDocsInput, example: DocExample, brand: KitBrand): string[] {
+  const tsVar = varName(example.resource, example.op, "js");
+  const pyVar = varName(example.resource, example.op, "py");
+  const out = [
+    ...fence("ts", [...tsUploadImport(input, example), `const ${tsVar} = await ${example.call.ts};`].join("\n")),
+    ...(example.call.py ? fence("python", `${pyVar} = ${example.call.py}`) : []),
+  ];
+  if (example.call.cli) out.push(...fence("sh", cliLine(input.names.npmBin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {})));
+  out.push(...fence("bash", example.call.curl));
+  return out;
+}
+
+function referencePage(input: KitDocsInput, group: NamespaceGroup): { page: string; examples: DocExample[] } {
+  const brand = kitBrand(input.api);
+  const first = group.rows[0]!;
+  const lines = [
+    `# ${group.name}`,
+    "",
+    `TypeScript \`client.${jsIdent(group.name)}\`, Python \`client.${first.plan.semantic.py.resource}\`, CLI \`${input.names.npmBin} ${first.plan.cli.resource}\`. Examples assume a client from the README's Usage section.`,
+    "",
+  ];
+  const examples: DocExample[] = [];
+  for (const { resource, op, plan } of group.rows) {
+    lines.push(`## ${plan.semantic.ts.method}`, "", `\`${op.method.toUpperCase()} ${op.path}\``, "");
+    if (op.deprecated) lines.push("**Deprecated.** The spec marks this operation deprecated; plan to move off it.", "");
+    const summary = op.summary?.replace(/\s+/g, " ").trim();
+    if (summary) lines.push(summary.endsWith(".") ? summary : `${summary}.`, "");
+    const description = op.description?.replace(/\s+/g, " ").trim();
+    if (description && description !== summary) lines.push(description, "");
+    lines.push(...paramRows(input, op));
+    lines.push(`Returns ${op.stream ? "a stream of server-sent events" : `\`${cell(typeLabel(op.success, input.api.schemas))}\``} (${op.successStatus}).${op.successDescription ? ` ${cell(op.successDescription)}` : ""}`, "");
+    const errors = [...new Set(op.errorStatuses.filter((status) => status >= 400))].sort((a, b) => a - b);
+    if (errors.length) lines.push(`Errors: ${errors.map((status) => `${status} \`${errorName(input, errorClassForStatus(status))}\``).join(", ")}.`, "");
+    if (input.isPageable(op)) lines.push(`Walk every page with \`client.${jsIdent(group.name)}.${input.pagerName.js}()\` (see the README's Pagination section).`, "");
+    const example = docExample(input, resource, op);
+    if (example) {
+      examples.push(example);
+      lines.push(...exampleBlocks(input, example, brand));
+    }
+  }
+  return { page: `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`, examples };
+}
+
+function renderApiIndex(input: KitDocsInput, groups: NamespaceGroup[]): string {
+  const lines = [`# ${input.api.name} API reference`, "", `${input.api.source.operationCount} operations. TypeScript names below; Python uses the same namespaces in snake_case.`, ""];
+  for (const group of groups) {
+    lines.push(`## ${group.name}`, "", "| Method | HTTP | Summary |", "| --- | --- | --- |");
+    for (const { op, plan } of group.rows) {
+      lines.push(`| [\`${plan.semantic.ts.method}\`](${referencePath(group.name)}#${skillName(plan.semantic.ts.method)}) | \`${op.method.toUpperCase()} ${op.path}\` | ${cell(op.summary)} |`);
+    }
+    lines.push("");
+  }
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read: DocExample | undefined): string {
+  const brand = kitBrand(input.api);
+  const sourceName = SOURCE_NAME(input.api);
+  const example = write?.runnable ? write : read;
+  const mcpText = input.mode === "classic"
+    ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${input.api.source.operationCount} tools. It refuses more than ${input.mcpCap} modeled operations.`
+    : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${input.mcpCap} catalog rows per call. The catalog lives in process, not in the model context.`;
+  const executeCode = example ? `async () => ${example.call.ts}` : "async () => spec.length";
+  const pagination = input.api.resources.some((resource) => resource.operations.some((op) => input.isPageable(op)))
+    ? [
+        "## Pagination",
+        "",
+        `\`${input.pagerName.js}(query, opts)\` is an async iterator: \`for await (const row of client.x.${input.pagerName.js}({ limit }, { signal }))\`. \`opts\` applies timeout, retries, and abort to every request in the walk. \`await client.x.${input.pagerName.jsDeprecated}(query, opts)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${input.pagerName.js} for large collections. Do not read \`.length\` off a ${input.pagerName.js} result; only ${input.pagerName.jsDeprecated} returns an array.`,
+        "",
+      ]
+    : [];
+  const lines = [
+    "# Agent notes",
+    "",
+    `This folder is the ${brand.product} SDK kit: a TypeScript SDK (\`sdk.ts\`, npm \`${input.names.npm}\`), a Python SDK (\`src/${input.names.pythonImport.split(".").join("/")}/\`, pip \`${input.names.pythonDistribution}\`), the \`${input.names.npmBin}\` CLI (\`cli.ts\`), and the \`mcp.ts\` dispatch module. It covers ${input.api.source.operationCount} operations on ${input.api.resources.length} resources. The customer owns this folder. Nothing here calls a Lockstep server.`,
+    "",
+    `## Calling the ${brand.product} API`,
+    "",
+    `When a task needs the ${brand.product} API, call it through these surfaces, not raw HTTP. Do not invent operations or ids: list or create first, or ask the user. Confirm with the user before any delete.`,
+    "",
+    ...(hasAuth(input.api)
+      ? [`- Credentials: read the key from \`${brand.apiKeyEnv}\` and pass it as \`token\` (TypeScript and Python) or \`--token\` (CLI). Never print it, log it, or write it into this folder, reports, or traces.`]
+      : ["- This API does not declare authentication."]),
+    `- Base URL: \`${input.api.baseUrl}\`. \`${brand.baseUrlEnv}\` points the examples at a sandbox.`,
+    "- Errors are typed by status (`NotFoundError`, `RateLimitError`, ...). A 4xx other than 408, 409 and 429 will not succeed on retry; fix the input instead.",
+    "",
+    ...(example
+      ? [
+          "TypeScript:",
+          "",
+          "```ts",
+          tsSetup(input, brand),
+          `const result = await ${example.call.ts};`,
+          "```",
+          "",
+          ...(example.call.py ? ["Python:", "", "```python", pySetup(input, brand), `result = ${example.call.py}`, "```", ""] : []),
+          ...(example.call.cli ? ["CLI:", "", "```sh", cliLine(input.names.npmBin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {}), "```", ""] : []),
+        ]
+      : []),
+    "## MCP",
+    "",
+    `${mcpText} The module has no JSON-RPC transport or server entrypoint. Credentials come from the environment variables named in the \`AUTH_SCHEMES\` table at the top of \`mcp.ts\`; the token never enters the code sandbox.`,
+    "",
+    ...(input.mode === "classic" ? [] : ["```json", JSON.stringify({ name: "execute", arguments: { code: executeCode } }), "```", ""]),
+    "## Surface",
+    "",
+    "TypeScript members below; Python mirrors them in snake_case on the same namespaces. Each namespace has a reference page in `reference/` and a skill in `skills/`.",
+    "",
+    ...input.agentSurface,
+    "",
+    ...pagination,
+    "## Commands",
+    "",
+    "Inside this folder:",
+    "",
+    "- Smoke test the TypeScript package: `npm test`",
+    "- Typecheck the Python package: `python -m pip install . && python tests/smoke.py`",
+    "",
+    "Maintenance, with the Lockstep CLI installed:",
+    "",
+    "- Test: `lockstep check`",
+    "- Regenerate: `lockstep generate`",
+    "- Accept a naming bump: `lockstep upgrade`",
+    "- Inspect: `lockstep inspect`",
+    "- Drift: `lockstep diff --observe`",
+    "- Published clients: `lockstep audit`",
+    "",
+    `On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.`,
+    "",
+  ];
+  return `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
+}
+
+function skillDescription(input: KitDocsInput, group: NamespaceGroup): string {
+  const brand = kitBrand(input.api);
+  const verbs = [...new Set(group.rows.map(({ op }) => op.kind === "action" ? op.method.toUpperCase() === "POST" ? "run actions on" : "change" : op.kind === "get" ? "fetch" : op.kind))]
+    .map((verb) => verb === "list" ? "list" : verb === "create" ? "create" : verb === "update" ? "update" : verb === "delete" ? "delete" : verb);
+  const noun = group.name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
+  const list = verbs.length > 1 ? `${verbs.slice(0, -1).join(", ")} and ${verbs.at(-1)}` : verbs[0] ?? "use";
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${brand.product} ${noun} with the ${input.names.npmBin} CLI, the ${input.names.npm} TypeScript SDK or the ${input.names.pythonDistribution} Python SDK. Use when a task involves ${brand.product} ${noun}.`;
+}
+
+function renderSkill(input: KitDocsInput, group: NamespaceGroup, dir: string): string {
+  const brand = kitBrand(input.api);
+  const lines = [
+    `# ${brand.product} ${group.name}`,
+    "",
+    `Commands for ${brand.product} ${group.name}. Prefer \`--json\` for agents. Use \`--jsonl\` for lists.${hasAuth(input.api) ? ` Pass \`--token "$${brand.apiKeyEnv}"\`; never print the key.` : ""}`,
+    "",
+  ];
+  for (const { op, plan } of group.rows) {
+    const headers = op.headerParams.map((param) => param.name).join(", ");
+    lines.push(`- \`${plan.cli.resource} ${plan.cli.command}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary.replace(/\s+/g, " ").trim()}` : ""}${headers ? ` Headers: ${headers}.` : ""}`);
+  }
+  const example = group.rows.map(({ resource, op }) => (safeRead(op) || op.kind === "create" ? docExample(input, resource, op) : undefined)).find((row) => row?.call.cli);
+  if (example?.call.cli) {
+    lines.push("", "Example:", "", "```sh", cliLine(input.names.npmBin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {}), "```");
+    lines.push("", "Same call in TypeScript:", "", "```ts", `const result = await ${example.call.ts};`, "```");
+  }
+  lines.push("", `Full parameters: \`${referencePath(group.name)}\`.`, "Do not invent identifiers. If a required path parameter is missing, ask.", "");
+  return `${renderSkillFrontmatter({ name: dir, description: skillDescription(input, group) })}\n${lines.join("\n")}`;
+}
+
+function renderCodeModeSkill(input: KitDocsInput, groups: NamespaceGroup[], dir: string): string {
+  const brand = kitBrand(input.api);
+  const read = primaryRead(input);
+  const shown = groups.slice(0, 40).map((group) => group.name).join(", ");
+  const more = groups.length > 40 ? `, and ${groups.length - 40} more` : "";
+  const description = `Call the ${brand.product} API (${input.api.source.operationCount} operations) through MCP search and execute tools or the ${input.names.npmBin} CLI without loading every endpoint into context. Use when a task involves ${brand.product}.`;
+  return `${renderSkillFrontmatter({ name: dir, description })}
+# ${brand.product} code mode
+
+Do not load every endpoint into context. This API has ${input.api.source.operationCount} operations on ${input.api.resources.length} resources.
+
+## MCP
+
+Two tools.${hasAuth(input.api) ? " Credentials come from the environment variables named in the `AUTH_SCHEMES` table in `mcp.ts`. Never write them into this folder." : " This API does not declare authentication."}
+
+1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
+2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
+
+Example search: \`async () => spec.filter((op) => op.resource === ${JSON.stringify(groups[0]?.name ?? "customers")})\`
+Example execute: \`${read?.runnable ? `async () => ${read.call.ts}` : "async () => undefined"}\`
+
+## CLI
+
+\`${input.names.npmBin} <resource> <verb> --json\`${hasAuth(input.api) ? ` with \`--token "$${brand.apiKeyEnv}"\`` : ""}. Resources include ${shown}${more}.
+
+Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
+Do not invent identifiers. If a required path parameter is missing, ask.
+`;
+}
+
+export interface KitDocsOutput {
+  readonly files: Record<string, string>;
+  /** Every example the docs show, for the validity gate. */
+  readonly examples: readonly DocExample[];
+}
+
+/** Skill folder for a namespace: product-prefixed so skills from two APIs never collide once installed. */
+export function skillDir(api: ApiIR, namespace: string): string {
+  return skillName(`${kitBrand(api).envPrefix}-${namespace}`);
+}
+
+export function renderKitDocs(input: KitDocsInput, skillPerResourceMax: number): KitDocsOutput {
+  const groups = namespaces(input);
+  const files: Record<string, string> = {};
+  const examples: DocExample[] = [];
+  files["README.md"] = renderReadme(input);
+  files["MAINTAINING.md"] = renderMaintaining(input);
+  const pages: Array<{ path: string; title: string; notes: string; text: string }> = [];
+  for (const group of groups) {
+    const { page, examples: shown } = referencePage(input, group);
+    const path = referencePath(group.name);
+    files[path] = page;
+    examples.push(...shown);
+    pages.push({ path, title: group.name, notes: `${group.rows.length} method${group.rows.length === 1 ? "" : "s"}: ${group.rows.slice(0, 8).map((row) => row.plan.semantic.ts.method).join(", ")}${group.rows.length > 8 ? ", ..." : ""}`, text: page });
+  }
+  files["api.md"] = renderApiIndex(input, groups);
+  const write = primaryWrite(input);
+  const read = primaryRead(input, write?.resource);
+  files["AGENTS.md"] = renderAgentsMd(input, write, read);
+  const skillPaths: string[] = [];
+  if (input.api.resources.length > skillPerResourceMax) {
+    const dir = skillName(`${kitBrand(input.api).envPrefix}-code-mode`);
+    files[`skills/${dir}/SKILL.md`] = renderCodeModeSkill(input, groups, dir);
+    skillPaths.push(`skills/${dir}/SKILL.md`);
+  } else {
+    for (const group of groups) {
+      const dir = skillDir(input.api, group.name);
+      files[`skills/${dir}/SKILL.md`] = renderSkill(input, group, dir);
+      skillPaths.push(`skills/${dir}/SKILL.md`);
+    }
+  }
+  files["CHANGELOG.md"] = input.changelog;
+  if (input.migration) files["MIGRATION.md"] = input.migration;
+  const brand = kitBrand(input.api);
+  const summary = `Typed TypeScript and Python SDKs, a ${input.names.npmBin} CLI and MCP tools for the ${brand.product} API: ${input.api.source.operationCount} operations across ${input.api.resources.length} resources.`;
+  const details = [
+    `Install with \`npm install ${input.names.npm}\` or \`pip install ${input.names.pythonDistribution}\`.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`token\`.` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
+  ];
+  const docsLinks: LlmsLink[] = [
+    { title: "README", url: "README.md", notes: "install, authentication, the first call, pagination, errors, retries, CLI" },
+    { title: "API reference", url: "api.md", notes: "every method with its HTTP route" },
+    { title: "Agent notes", url: "AGENTS.md", notes: "how an agent should call this API through the SDK, CLI or MCP tools" },
+  ];
+  const optional: LlmsLink[] = [
+    { title: "Changelog", url: "CHANGELOG.md", notes: "what changed in each version" },
+    ...(input.migration ? [{ title: "Migration guide", url: "MIGRATION.md", notes: "before and after code for breaking changes" }] : []),
+    ...skillPaths.map((path) => ({ title: path.split("/")[1] ?? path, url: path, notes: "Agent Skill" })),
+    { title: "llms-full.txt", url: "llms-full.txt", notes: "every page above in one file" },
+  ];
+  files["llms.txt"] = renderLlmsTxt({
+    title: brand.product,
+    summary,
+    details,
+    sections: [
+      { name: "Docs", links: docsLinks },
+      { name: "Reference", links: pages.map((page) => ({ title: page.title, url: page.path, notes: page.notes })) },
+      { name: "Optional", links: optional },
+    ],
+  });
+  const fullOrder = ["README.md", "AGENTS.md", "api.md", ...pages.map((page) => page.path), "CHANGELOG.md", ...(input.migration ? ["MIGRATION.md"] : [])];
+  files["llms-full.txt"] = `# ${brand.product}\n\n> ${summary}\n\n${fullOrder.map((path) => `<!-- source: ${path} -->\n\n${(files[path] ?? "").trim()}\n`).join("\n")}`;
+  if (write) examples.push(write);
+  if (read) examples.push(read);
+  return { files, examples };
+}

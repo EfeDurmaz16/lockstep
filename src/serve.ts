@@ -142,7 +142,7 @@ function firstError(op: Operation, fallback: number): number {
   return op.errorStatuses.find((status) => status >= 400 && status < 500) ?? fallback;
 }
 
-function notFoundStatus(op: Operation): number {
+export function notFoundStatus(op: Operation): number {
   if (op.errorStatuses.includes(404)) return 404;
   const clientError = op.errorStatuses.find((status) => status >= 400 && status < 500 && status !== 402);
   return clientError ?? 404;
@@ -601,14 +601,27 @@ export function encodedBodySurvives(op: Operation, schemas: Record<string, Schem
   return Object.values(exampleBody(op, schemas)).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
 }
 
-export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, query?: Record<string, string | number | boolean>): unknown | undefined {
+/** The same round-trip rule as encodedBodySurvives, for a body the caller chose. */
+export function bodySurvivesEncoding(op: Operation, body: Record<string, unknown>): boolean {
+  if (op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart") return true;
+  return Object.values(body).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
+}
+
+export function referenceExample(
+  ir: ApiIR,
+  resource: Resource,
+  op: Operation,
+  query?: Record<string, string | number | boolean>,
+  /** The body the documented call sends. Defaults to the shared exampleBody. */
+  sent?: Record<string, unknown>,
+): unknown | undefined {
   if (op.stream) return undefined;
-  if (op.kind === "create" && encodedBodySurvives(op, ir.schemas) && !op.graphql) {
+  if (op.kind === "create" && (sent ? bodySurvivesEncoding(op, sent) : encodedBodySurvives(op, ir.schemas)) && !op.graphql) {
     // Mirrors the live create handler exactly: same overlay recipe, counter at 1
     // (the docs claim resets the store first), same CLOCK stamp. A bodyless create
     // is just as predictable: exampleBody is {} and the overlay is the seeded id.
     const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
-    const body = exampleBody(op, ir.schemas);
+    const body = sent ?? exampleBody(op, ir.schemas);
     // The reset store seeds SEED_COUNT records per resource, so the first
     // create after a reset lands on SEED_COUNT + 1.
     const idValue = typedSeedId(itemType, resource, SEED_COUNT + 1, ir.schemas);

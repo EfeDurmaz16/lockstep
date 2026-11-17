@@ -56,26 +56,25 @@ components:
 `;
 
 describe("executable docs", () => {
-  it("keeps every generated runnable example inside the claim-4 boundary", () => {
+  it("gives every README code fence a setup mark, an unrunnable label, or a documented output", () => {
     const authFree = parseOpenApi(
       "auth-free",
       readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8"),
     );
     for (const ir of [harbor, authFree]) {
       const readme = generateSurfaces(ir).files["README.md"] ?? "";
-      const start = readme.indexOf("<!-- lockstep:examples:start -->");
-      const end = readme.indexOf("<!-- lockstep:examples:end -->");
-      const runnable = [...readme.matchAll(/```(?:ts|typescript|js|javascript|python)\n/g)];
-      expect(start).toBeGreaterThanOrEqual(0);
-      expect(end).toBeGreaterThan(start);
-      expect(readme).toContain("Expected output from the Lockstep reference server:");
-      expect(readme).toContain("console.log(JSON.stringify(row, null, 2));");
-      expect(readme).toContain("print(json.dumps(row, indent=2))");
-      expect(runnable.length).toBeGreaterThan(0);
-      for (const fence of runnable) {
-        expect(fence.index).toBeGreaterThan(start);
-        expect(fence.index).toBeLessThan(end);
+      const fences = [...readme.matchAll(/(<!-- setup -->\n)?```(ts|python)\n([\s\S]*?)```/g)];
+      expect(fences.length).toBeGreaterThan(4);
+      for (const fence of fences) {
+        if (fence[1] || /^(\/\/|#) unrunnable/.test(fence[3] ?? "")) continue;
+        const after = readme.slice((fence.index ?? 0) + fence[0].length);
+        const nextOutput = after.indexOf("```json\n");
+        const nextSame = after.search(new RegExp(`(?<!<!-- setup -->\\n)\`\`\`${fence[2]}\\n`));
+        expect(nextOutput, fence[3]).toBeGreaterThan(-1);
+        if (nextSame >= 0) expect(nextOutput, fence[3]).toBeLessThan(nextSame);
       }
+      expect(readme).not.toContain("lockstep:examples");
+      expect(readme).not.toContain("LOCKSTEP_");
     }
   }, 60_000);
 
@@ -98,16 +97,16 @@ describe("executable docs", () => {
     }));
     expect(ir.resources[0]?.operations[0]?.bodyRequired).toBe(false);
     const readme = generateSurfaces(ir).files["README.md"] ?? "";
-    expect(readme).toContain('client.widgets.create({"name":"name_1"})');
-    expect(readme).toContain('client.widgets.create(name="name_1")');
-    expect(readme).not.toContain("### TypeScript (unrunnable)");
-    expect(readme).not.toContain("### Python (unrunnable)");
+    expect(readme).toContain('client.widgets.create({ name: "Example widget" })');
+    expect(readme).toContain('client.widgets.create(name="Example widget")');
+    expect(readme).not.toContain("unrunnable");
   });
 
   it("runs Harbor TypeScript and Python examples and matches documented JSON (claim 4)", async () => {
     const files = generateSurfaces(harbor).files;
-    expect(files["README.md"]).toContain("client.customers.list()");
-    expect(files["README.md"]).not.toContain('client.customers.get("customer_1")');
+    // The README leads with the write a reader came for, then the read.
+    expect(files["README.md"]).toContain('client.orders.create({ customer_id: "customer_1" })');
+    expect(files["README.md"]).toContain('client.orders.get("order_1")');
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
@@ -117,11 +116,14 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
-      expect(report.failed).toBe(0);
-      expect(report.runnable).toBe(3);
-      expect(report.examples.filter((row) => row.status === "pass").map((row) => row.lang)).toEqual(["ts", "python", "python-async"]);
-      expect(report.unrunnable).toBeGreaterThan(0);
+      expect(report.examples.filter((row) => row.status !== "pass")).toEqual([]);
+      // write, read, async, pagination, errors, retries in both languages, then the CLI.
+      expect(report.examples.map((row) => row.lang)).toEqual([
+        "ts", "python", "ts", "python", "python-async", "ts", "python", "ts", "python", "ts", "python", "cli",
+      ]);
+      expect(report.unrunnable).toBe(0);
       expect(report.ok).toBe(true);
     } finally {
       await server.close();
@@ -177,12 +179,12 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.ok, report.examples.map((row) => `${row.lang}: ${row.detail}`).join("\n")).toBe(true);
-      expect(report.examples.filter((row) => row.lang === "ts" || row.lang === "python")).toEqual([
-        expect.objectContaining({ lang: "ts", status: "pass" }),
-        expect.objectContaining({ lang: "python", status: "pass" }),
-      ]);
+      const sdkRows = report.examples.filter((row) => row.lang === "ts" || row.lang === "python");
+      expect(sdkRows.length).toBeGreaterThanOrEqual(2);
+      expect(sdkRows.every((row) => row.status === "pass")).toBe(true);
     } finally {
       await server.close();
     }
@@ -212,6 +214,7 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.failed).toBe(0);
       expect(report.ok).toBe(true);
@@ -232,6 +235,7 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.ok).toBe(false);
       expect(report.failed).toBeGreaterThan(0);
@@ -245,8 +249,8 @@ describe("executable docs", () => {
   it("fails when a documented TypeScript example does not typecheck", async () => {
     const files = generateSurfaces(harbor).files;
     const lie = (files["README.md"] ?? "").replace(
-      "const row = await client.customers.list();",
-      "const row: { id: number } = await client.customers.list();",
+      'const order = await client.orders.get("order_1");',
+      'const order: { id: number } = await client.orders.get("order_1");',
     );
     expect(lie).toContain("{ id: number }");
     const server = await startReferenceServer(harbor);
@@ -258,9 +262,12 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.ok).toBe(false);
-      expect(report.examples.find((row) => row.lang === "ts")?.detail).toMatch(/does not typecheck/);
+      expect(report.examples.filter((row) => row.status === "fail").map((row) => row.detail)).toEqual([
+        expect.stringMatching(/does not typecheck/),
+      ]);
     } finally {
       await server.close();
     }
@@ -284,6 +291,7 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.ok).toBe(false);
       expect(report.examples.find((row) => row.lang === "ts")?.detail).toMatch(/Cannot find module|module not found/i);
@@ -295,8 +303,8 @@ describe("executable docs", () => {
   it("executes README fences verbatim instead of appending hidden output code", async () => {
     const files = generateSurfaces(harbor).files;
     const silent = (files["README.md"] ?? "")
-      .replace("console.log(JSON.stringify(row, null, 2));\n", "")
-      .replace("print(json.dumps(row, indent=2))\n", "");
+      .replace("console.log(JSON.stringify(order, null, 2));\n", "")
+      .replace("print(json.dumps(order, indent=2))\n", "");
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
@@ -306,9 +314,10 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.ok).toBe(false);
-      expect(report.examples.filter((row) => row.lang === "ts" || row.lang === "python")).toEqual([
+      expect(report.examples.slice(0, 2)).toEqual([
         expect.objectContaining({ lang: "ts", status: "fail", detail: expect.stringMatching(/printed no JSON/) }),
         expect.objectContaining({ lang: "python", status: "fail", detail: expect.stringMatching(/printed no JSON/) }),
       ]);
@@ -331,6 +340,7 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.ok).toBe(false);
       expect(report.examples.find((row) => row.lang === "ts")).toMatchObject({ status: "pass" });
@@ -352,6 +362,7 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.ok).toBe(true);
       expect(report.examples.find((row) => row.lang === "python")).toMatchObject({ status: "pass" });
@@ -365,7 +376,7 @@ describe("executable docs", () => {
     const files = generateSurfaces(ir).files;
     const readme = files["README.md"] ?? "";
     // The list handler pages at the documented limit, so the README may claim two rows.
-    expect(readme).toContain('client.widgets.list({"limit":2})');
+    expect(readme).toContain("client.widgets.list({ limit: 2 })");
     expect(readme).toContain('"id": "widget_2"');
     expect(readme).not.toContain('"id": "widget_3"');
     const server = await startReferenceServer(ir);
@@ -377,6 +388,7 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.examples.filter((row) => row.status === "fail")).toEqual([]);
       expect(report.ok).toBe(true);
@@ -387,7 +399,7 @@ describe("executable docs", () => {
 
   it("fails when a Go example is unlabeled", async () => {
     const files = generateSurfaces(harbor).files;
-    const unlabeled = (files["README.md"] ?? "").replace("// unrunnable\npackage main", "package main");
+    const unlabeled = `${files["README.md"] ?? ""}\n\`\`\`go\npackage main\n\`\`\`\n`;
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
@@ -397,6 +409,7 @@ describe("executable docs", () => {
         files,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       expect(report.examples.some((row) => row.lang === "go" && row.status === "fail")).toBe(true);
     } finally {
@@ -415,6 +428,9 @@ info:
     Provider prose:
     \`\`\`shell
     curl https://production.invalid/delete-everything
+    \`\`\`
+    \`\`\`python
+    raise SystemExit("provider code must never run")
     \`\`\`
 paths:
   /items:
@@ -439,9 +455,11 @@ paths:
         readme: files["README.md"] ?? "",
         files,
         baseUrl: server.url,
+        reset: server.reset,
       });
+      expect(files["README.md"]).toContain("raise SystemExit");
       expect(report.failed).toBe(0);
-      expect(report.runnable).toBe(3);
+      expect(report.examples.every((row) => row.status === "pass")).toBe(true);
     } finally {
       await server.close();
     }

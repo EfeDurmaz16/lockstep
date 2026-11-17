@@ -1,17 +1,24 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
 import { kitValidationTables, pyValidationSource, qualifiesForValidation, tsValidationSource } from "./kit-validate.js";
-import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationsOf } from "./ir.js";
+import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationForRef, operationsOf } from "./ir.js";
 import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
-import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
+import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
-import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
+import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "./release-artifacts.js";
+import { renderKitDocs } from "./kit-docs.js";
+import { exampleHintsFromText } from "./example-hints.js";
+import type { ExampleHints } from "./example-synth.js";
+import { buildDocCall, cliLine, seededPathValue, synthOptionsFor } from "./doc-calls.js";
+import { synthesizeParam, tsLiteral } from "./example-synth.js";
+import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "./kit-changelog.js";
+import { diffIr } from "./impact.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -28,7 +35,6 @@ import {
 } from "./lockfile.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
-const COMPACT_DOCS_OPS = 80;
 
 /** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
 const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
@@ -117,15 +123,6 @@ function authOf(api: ApiIR): AuthScheme {
   return api.authScheme ?? { kind: api.auth };
 }
 
-function authLabel(api: ApiIR): string {
-  const auth = authOf(api);
-  if (auth.kind === "apiKey") {
-    return `apiKey in ${auth.in ?? "header"} ${auth.name ?? "X-API-Key"}`;
-  }
-  if (auth.kind === "basic") return "basic (LOCKSTEP_TOKEN is the key; empty password)";
-  return auth.kind;
-}
-
 function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
   const headers = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
   const query = new Set<string>();
@@ -192,6 +189,12 @@ export interface GenerateOptions {
   lockfile?: Lockfile;
   /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
+  /** Spec examples for documented values. Read from `specText` when absent. */
+  exampleHints?: ExampleHints;
+  /** The previous spec: CHANGELOG.md gets a diff entry and MIGRATION.md a guide. */
+  previous?: { api: ApiIR; specText?: string; version?: string };
+  /** The kit's existing CHANGELOG.md, kept below the new entry. */
+  changelogHistory?: string;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -1547,10 +1550,16 @@ function tsOpContract(
 }
 
 /** The example a caller copies, so an operation with required headers is shown with them. */
-function tsSurfaceExample(resourceName: string, alias: string, op: Operation): string | undefined {
+function tsSurfaceExample(resourceName: string, alias: string, op: Operation, docs?: { api: ApiIR; resource: Resource }): string | undefined {
   const member = tsMember(resourceName, alias);
   if (alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js) {
     return `for await (const row of client.${member}()) {}`;
+  }
+  if (docs) {
+    // Real values from the shared synthesizer, so the hover example is the
+    // call the README and the reference page show.
+    const call = buildDocCall(docs.api, docs.resource, op, { ts: { resource: resourceName, method: alias } }, { idempotencyKey: '"your-stable-request-id"' });
+    return `await ${call.ts}`;
   }
   if (op.pathParams.length) return undefined;
   const required = op.headerParams.filter((param) => param.required);
@@ -1580,8 +1589,16 @@ function tsExampleValue(schema: Schema): string {
   return "undefined as never";
 }
 
-function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean): string {
+function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean, docs?: { api: ApiIR; resource: Resource }): string {
   const member = tsMember(resourceName, alias);
+  if (docs && op.pagination?.location !== "body") {
+    const synth = synthOptionsFor(docs.api, docs.resource);
+    const required = op.queryParams.filter((param) => param.required);
+    const path = op.pathParams.map((param) => JSON.stringify(seededPathValue(docs.api, docs.resource, param)));
+    const query = required.length ? [tsLiteral(Object.fromEntries(required.map((param) => [param.name, synthesizeParam(param, synth)])))] : [];
+    const call = `client.${member}(${[...path, ...query].join(", ")})`;
+    return deprecated ? `const rows = await ${call};` : `for await (const row of ${call}) {}`;
+  }
   const args: string[] = [];
   const queryRequired = op.queryParams.some((param) => param.required);
   if (op.pagination?.location === "body") {
@@ -1616,6 +1633,7 @@ function tsSurfaceDoc(
   style?: GenerateStyle,
   lockDocs?: LockDocs,
   errorType?: string,
+  api?: ApiIR,
 ): string {
   const summary = docText(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
@@ -1656,7 +1674,7 @@ function tsSurfaceDoc(
   }
   if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
   const ns = surfaceNs(op, "js", undefined, resource.name) || resource.name;
-  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
+  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op, api ? { api, resource } : undefined);
   if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
@@ -1669,12 +1687,13 @@ function tsPagerDoc(
   deprecated = false,
   style?: GenerateStyle,
   lockDocs?: LockDocs,
+  docs?: { api: ApiIR; resource: Resource },
 ): string {
   const summary = op.summary ? `${op.summary} (all pages)` : "Walk every page";
   const pagerDocs: LockDocs = {
     ...lockDocs,
     summary,
-    example: lockDocs?.example ?? tsPagerExample(resourceName, alias, op, deprecated),
+    example: lockDocs?.example ?? tsPagerExample(resourceName, alias, op, deprecated, docs),
   };
   const body = tsSurfaceDoc(
     { name: resourceName, singular: resourceName, operations: [op] },
@@ -1842,8 +1861,10 @@ function tsListAll(
       lastPageKey = pageKey;
 `;
   const docs = lockDocsFor(op, lock, generateStyle);
-  const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
-  const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
+  const owner = api.resources.find((resource) => resource.operations.includes(op));
+  const exampleDocs = owner ? { api, resource: owner } : undefined;
+  const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs, exampleDocs);
+  const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs, exampleDocs);
   // No `= {}` default when a parameter is required: an empty object is not assignable to a required-member type.
   const queryRequired = op.queryParams.some((param) => param.required);
   const paramsDefault = queryRequired ? "" : " = {}";
@@ -2609,7 +2630,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       return value;
     });`
           : `    return ${call};`;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  ${id}(${contract.params}): APIPromise<${contract.ret}> {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api)}  ${id}(${contract.params}): APIPromise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
   }`;
@@ -2657,7 +2678,7 @@ ${bodyLines}
     const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
+      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api)}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
@@ -2705,7 +2726,7 @@ ${bodyLines}
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const raw = planFor(resource, op).raw.ts;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  readonly ${tsProp(alias)} = (${contract.params}): APIPromise<${contract.ret}> => {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api)}  readonly ${tsProp(alias)} = (${contract.params}): APIPromise<${contract.ret}> => {
     return this.client.raw.${raw}(${contract.names.join(", ")});
   };`;
     });
@@ -6043,7 +6064,7 @@ function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
   ].join(" ");
 }
 
-function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
+function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>, api?: ApiIR): string {
   const ns = namespace;
   const lines = [ns, ""];
   for (const { resource, op } of rows) {
@@ -6061,6 +6082,12 @@ function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op
   const first = rows[0];
   if (!list && !get && first) {
     lines.push(`  ${ns} ${aliasName(aliasesMap, first.resource, first.op)} --json`);
+  }
+  // A write needs a body, so its example carries one a reader can send as is.
+  const create = rows.find(({ op }) => op.kind === "create" && op.body && !op.pathParams.length);
+  if (api && create) {
+    const call = buildDocCall(api, create.resource, create.op, { ts: { resource: ns, method: aliasName(aliasesMap, create.resource, create.op) }, cli: { resource: ns, command: aliasName(aliasesMap, create.resource, create.op) } });
+    if (call.cli) lines.push(`  ${cliLine(ns, call.cli.slice(1), {})}`);
   }
   return lines.join("\n");
 }
@@ -6122,7 +6149,7 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
   const resourceHelp = Object.fromEntries(
     groupSurfaceEntries(api, "js", naming).map(([namespace, rows]) => [
       namespace,
-      cliResourceHelp(namespace, rows, aliasesMap, api.schemas),
+      cliResourceHelp(namespace, rows, aliasesMap, api.schemas, api),
     ]),
   );
   const rootHelp = cliRootHelp(api, aliasesMap, naming);
@@ -7077,7 +7104,7 @@ ${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}
 /** One line per namespace: the whole callable surface, cheap enough to sit in
  *  a model's context. This is what lets an agent find products.get without
  *  grepping half a megabyte of sdk source. */
-function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string[] {
+export function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string[] {
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const lines: string[] = [];
@@ -7119,42 +7146,6 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
 
 function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
   return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
-}
-
-function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
-  const pagination = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)))
-    ? `
-## Pagination
-
-\`${PAGER_PRIMARY.js}(query, opts)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }, { signal }))\`. \`opts\` applies timeout, retries, and abort to every request in the walk. \`await client.x.${PAGER_DEPRECATED.js}(query, opts)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
-`
-    : "";
-  const sourceName = kitSourceName(api);
-  return `# Agent notes
-
-This folder is a generated Lockstep kit for ${api.name}.
-
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. The catalog lives in process, not in the model context.`} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
-
-The customer owns this folder. Nothing here calls a Lockstep server.
-
-## Commands
-
-- Test: \`lockstep check\`
-- Regenerate: \`lockstep generate\`
-- Accept a naming bump: \`lockstep upgrade\`
-- Inspect: \`lockstep inspect\`
-- Drift: \`lockstep diff --observe\`
-- Published clients: \`lockstep audit\`
-
-On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
-${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
-
-## Surface
-
-TypeScript members below; Python mirrors them in snake_case on the same namespaces.
-
-${agentSurfaceLines(api, sanitize, naming).join("\n")}${pagination}`;
 }
 
 interface ExampleCandidate {
@@ -7512,417 +7503,6 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
   return calls;
 }
 
-/** The README section a caller reads before their first write. */
-function idempotencyDocs(api: ApiIR, pythonImport: string, naming?: NamingOverlay): string[] {
-  const rows = api.resources.flatMap((resource) =>
-    resource.operations
-      .filter((op) => op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER))
-      .map((op) => ({ resource, op })),
-  );
-  if (!rows.length) return [];
-  const writes = api.resources.flatMap((resource) => resource.operations).filter((op) => !SAFE_METHODS.includes(op.method.toUpperCase() as (typeof SAFE_METHODS)[number]));
-  const lines = [
-    "## Idempotency",
-    "",
-    "A write is only safe to repeat when the server can recognize the repeat. This client sends the key you pass and never invents one, because a key it invented would not survive the crash that makes you retry. With no key, the request goes out once and its failure comes back to you.",
-    "",
-    `\`Idempotency-Key\` is required on ${rows.length} of the ${writes.length} write operations in this spec. Derive the value from something stable in your own system, an order id, not from a value that dies with the process.`,
-    "",
-  ];
-  const picked = rows.find(({ op }) => !op.pathParams.length);
-  if (picked) {
-    const planned = buildSurfacePlan(api, true, naming).operations.find((row) =>
-      row.sourceResource === picked.resource.name && row.operationId === picked.op.id && row.method === picked.op.method.toUpperCase() && row.path === picked.op.path,
-    );
-    if (!planned) return lines;
-    const ns = planned.semantic.ts.resource;
-    const pyNs = planned.semantic.py.resource;
-    const verb = planned.semantic.ts.method;
-    const pyVerb = planned.semantic.py.method;
-    const body = picked.op.body ? "{ ... }, " : "";
-    const query = picked.op.queryParams.length ? "undefined, " : "";
-    const pythonExample = exampleFor(api, picked.resource, picked.op, naming, { keySupplied: true });
-    const pythonCall = (() => {
-      if (!pythonExample?.runnable) return undefined;
-      const beforeClose = pythonExample.py.endsWith(")") ? pythonExample.py.slice(0, -1) : pythonExample.py;
-      return `${beforeClose}${beforeClose.endsWith("(") ? "" : ", "}idempotency_key=order_id)`;
-    })();
-    lines.push(
-      "```ts",
-      "// unrunnable",
-      `await client.${tsMember(ns, verb)}(${body}${query}{ "Idempotency-Key": orderId });`,
-      "```",
-      "",
-      ...(pythonCall
-        ? [
-            "```python",
-            "import os",
-            `from ${pythonImport} import ${clientClassName(api)}`,
-            "",
-            `client = ${clientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${authOf(api).kind !== "none" ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
-            'order_id = "order-42"',
-            pythonCall,
-            "```",
-            "",
-          ]
-        : [
-            "```python",
-            "# unrunnable",
-            `client.${pyIdent(pyNs)}.${pyVerb}(idempotency_key=order_id)`,
-            "```",
-            "",
-          ]),
-    );
-  }
-  return lines;
-}
-
-/** The README section a caller reads before their first failed call. Generic on
- *  purpose (only the stable `ApiError` base is named) so the error taxonomy can be
- *  renamed without the docs drifting. */
-function errorDocs(packageName: string): string[] {
-  return [
-    "## Errors",
-    "",
-    "Every failed call throws. Catch `ApiError` for any failure, or narrow to a typed subclass by status.",
-    "",
-    "```",
-    `import { ApiError } from ${JSON.stringify(packageName)};`,
-    "",
-    "try {",
-    "  // ... a client call",
-    "} catch (err) {",
-    "  if (err instanceof ApiError) {",
-    "    console.error(err.status, err.code, err.requestId, err.body);",
-    "  }",
-    "}",
-    "```",
-    "",
-    "`err.status` is the HTTP status, `err.body` the parsed error payload, `err.code` the API error code, and `err.requestId` the request id when the API returns one. Subclasses by status (auth, rate limit, not found, and so on) let you branch without reading the number.",
-    "",
-  ];
-}
-
-function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): string {
-  const className = clientClassName(api);
-  const names = packageNames(api, publish);
-  const packageName = names.npm;
-  const pythonImport = names.pythonImport;
-  const example = exampleCall(api, naming);
-  const auth = authOf(api).kind !== "none";
-  const ids = methodIds(api, "js", true, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", true, ids, naming);
-  const sourceName = kitSourceName(api);
-  const graphqlSource = sourceName === "schema.graphql";
-  const releaseVersion = kitVersion(api, publish?.version);
-  const initialReleaseAttestation = JSON.stringify({
-    format: 1,
-    initialRelease: true,
-    version: releaseVersion,
-    irSha256: canonicalIrSha256(api),
-  }, null, 2);
-  const lines = [
-    `# ${api.name}`,
-    "",
-    api.description ?? "Generated by Lockstep.",
-    "",
-    `- Version: ${api.version}`,
-    `- Base URL: ${api.baseUrl}`,
-    `- Auth: ${authLabel(api)}`,
-    `- Operations: ${api.source.operationCount}`,
-    ...(api.omitted?.length
-      ? [
-          `- Omitted operations: ${api.omitted.length}`,
-          "",
-          "These are declared in the spec and are not in this kit:",
-          "",
-          ...api.omitted.map((row) => `- ${omissionLine(row)}`),
-        ]
-      : []),
-    "",
-    `The npm name is \`${packageName}\`. The pip name is \`${names.pythonDistribution}\`. The Python import is \`${pythonImport}\`.`,
-    "",
-  ];
-  if (example) {
-    const fallback = `process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)}`;
-    lines.push(
-      "## Use",
-      "",
-      auth
-        ? "From a consumer project, install this kit path for TypeScript or Python. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
-        : "From a consumer project, install this kit path for TypeScript or Python. This API does not declare authentication.",
-      "",
-      "TypeScript:",
-      "",
-      "```bash",
-      `pnpm add /path/to/${packageName}-kit`,
-      "```",
-      "",
-      "Python:",
-      "",
-      "```bash",
-      `python -m pip install /path/to/${names.pythonDistribution}-kit`,
-      "```",
-      "",
-      "<!-- lockstep:examples:start -->",
-      "",
-    );
-    if (example.runnable && example.expected !== undefined) {
-      const json = JSON.stringify(example.expected, null, 2);
-      lines.push(
-        "### TypeScript",
-        "",
-        "```ts",
-        `import { ${className} } from ${JSON.stringify(packageName)};`,
-        "",
-        `const client = new ${className}({`,
-        `  baseUrl: ${fallback},`,
-        ...(auth ? ["  token: process.env.LOCKSTEP_TOKEN,"] : []),
-        "});",
-        example.ts,
-        "console.log(JSON.stringify(row, null, 2));",
-        "```",
-        "",
-        "Expected output from the Lockstep reference server:",
-        "",
-        "```json",
-        json,
-        "```",
-        "",
-        "### Python",
-        "",
-        "```python",
-        "import json",
-        "import os",
-        `from ${pythonImport} import ${className}`,
-        "",
-        `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
-        example.py,
-        "print(json.dumps(row, indent=2))",
-        "```",
-        "",
-        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types. A fresh temporary generation represents both in \`lockstep check\`; that command does not read this kit.`,
-        "",
-        "Expected output from the Lockstep reference server:",
-        "",
-        "```json",
-        json,
-        "```",
-        "",
-        "### Python async",
-        "",
-        "```python",
-        "import asyncio",
-        "import json",
-        "import os",
-        `from ${pythonImport} import ${asyncClientClassName(api)}`,
-        "",
-        "async def main():",
-        `    async with ${asyncClientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:`,
-        `        ${example.py.replace(/^row = /, "row = await ")}`,
-        "        print(json.dumps(row, indent=2))",
-        "",
-        "asyncio.run(main())",
-        "```",
-        "",
-        "Expected output from the Lockstep reference server:",
-        "",
-        "```json",
-        json,
-        "```",
-        "",
-      );
-    } else {
-      lines.push(
-        "### TypeScript (unrunnable)",
-        "",
-        "```ts",
-        "// unrunnable",
-        `import { ${className} } from ${JSON.stringify(packageName)};`,
-        example.ts,
-        "```",
-        "",
-        "### Python (unrunnable)",
-        "",
-        "```python",
-        "# unrunnable",
-        "import os",
-        `from ${pythonImport} import ${className}`,
-        example.py,
-        "```",
-        "",
-      );
-    }
-    lines.push(
-      "### Go (unrunnable)",
-      "",
-      "Generated Go is outside the conformance guarantee.",
-      "",
-      "```go",
-      "// unrunnable",
-      `package main`,
-      `// ${className} is generated in sdk.go. This example is not executed.`,
-      "```",
-      "",
-      "<!-- lockstep:examples:end -->",
-      "",
-    );
-  }
-  lines.push(...errorDocs(packageName));
-  lines.push(
-    "## Native and raw surfaces",
-    "",
-    "Resource methods are the primary autocomplete surface. TypeScript exports each resource class. Python exports matching sync and async resource classes with keyword-first snake_case methods. Positional body and query bags are a breaking change on resource methods; `client.raw` keeps the exact positional operation surface.",
-    "",
-    "`client.raw` keeps the generated operation methods available for compatibility and exact wire-level integration. CLI, MCP, docs, and both SDKs use the names recorded in `surface-manifest.json`.",
-    "",
-    "By default Python resource methods hand back the decoded JSON body exactly like TypeScript. Pass `validate=True` or `strict_response_validation=True` and responses parse into exported Pydantic v2 models; unknown response fields are preserved, and `strict_response_validation=True` rejects coercion. Raw methods always return decoded JSON.",
-    "",
-  );
-  if (kitValidationTables(api)) {
-    lines.push(
-      "## Validation",
-      "",
-      "Off by default: the typed surface already says what the server promised. Pass `validate: true` (TypeScript) or `validate=True` (Python) to the constructor and every JSON response is checked against the spec's success schema; a missing required field or a retyped value throws `ValidationError` naming the path. Unknown extra fields pass. Streams, GraphQL, and responses with a vendor-specific success media type are not validated.",
-      "",
-    );
-  }
-  lines.push(...idempotencyDocs(api, pythonImport, naming));
-  lines.push(
-    "## Ownership",
-    "",
-    auth
-      ? "You own this folder. Nothing here requires calling Lockstep. Token is `LOCKSTEP_TOKEN`. Do not commit it."
-      : "You own this folder. Nothing here requires calling Lockstep. This API does not declare authentication.",
-    "",
-    "## Regenerate",
-    "",
-    `Keep \`${sourceName}\` and \`lockstep.yaml\` in this folder.`,
-    graphqlSource
-      ? "When generation starts from a GraphQL file, `schema.graphql` is a copy of that input SDL, with a final newline added when needed. It is not emitted from the IR."
-      : "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input text, with a final newline added when needed. It is not emitted from the IR.",
-    "",
-    "```bash",
-    "lockstep generate",
-    "```",
-    "",
-    "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
-    "",
-    "## Publish",
-    "",
-    "First release:",
-    "",
-    "```bash",
-    "lockstep publish --npm --pypi --initial-release",
-    "```",
-    "",
-    "Later releases must pass the previous reviewed manifest:",
-    "",
-    "```bash",
-    "lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json",
-    "```",
-    "",
-    "Dry run by default: it proves the kit strict-compiles, builds the artifacts, and shows what would upload. Add `--live` to publish the same proved bytes with your own npm and twine credentials. The version comes from the spec when it is semver, else from `publish.version` in `lockstep.yaml`.",
-    "",
-    "For the first CI release, review and commit `.lockstep-initial-release.json` with these exact contents:",
-    "",
-    "```json",
-    initialReleaseAttestation,
-    "```",
-    "",
-    "The attestation binds the first release to this version and IR hash. Later CI runs read the previous `release-manifest.json` from Git history and ignore the attestation.",
-    "",
-    "## Maintenance",
-    "",
-    "On every spec change:",
-    "",
-    `1. Update \`${sourceName}\`.`,
-    "2. `lockstep generate`",
-    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
-    "4. `lockstep diff --observe` records predicted drift.",
-    "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
-    "",
-    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
-    "",
-    "## Limits",
-    "",
-    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
-    "",
-  );
-  const webhooks = api.webhooks;
-  if (webhooks?.events.length) {
-    const signature = webhooks.signature;
-    lines.push(
-      "## Webhooks",
-      "",
-      `Inbound. Your server receives these: ${webhooks.events.map((event) => `\`${event.name}\``).join(", ")}.`,
-      "",
-    );
-    if (signature) {
-      lines.push(
-        `Deliveries are signed with ${signature.algorithm} over \`${signature.signedPayload}\`. The secret comes from \`${signature.secretEnv}\`. Do not commit it.`,
-        "",
-        "Pass the raw request body. A re-serialized object is not the bytes that were signed. Every failure throws or raises; there is no return value that means unverified.",
-        "",
-        "```ts",
-        "// unrunnable",
-        `import { verifyWebhook, WebhookVerificationError } from ${JSON.stringify(`${packageName}/webhooks`)};`,
-        "",
-        "try {",
-        "  const event = verifyWebhook(rawBody, request.headers);",
-        "} catch (error) {",
-        "  if (error instanceof WebhookVerificationError) return new Response(null, { status: 400 });",
-        "  throw error;",
-        "}",
-        "```",
-        "",
-        "```python",
-        "# unrunnable",
-        `from ${pythonImport}.webhooks import WebhookVerificationError, verify_webhook`,
-        "",
-        "try:",
-        "    event = verify_webhook(raw_body, request.headers)",
-        "except WebhookVerificationError:",
-        "    return Response(status_code=400)",
-        "```",
-        "",
-        "Go is generated only and gets no verifier. A signature check we do not execute is not proof.",
-        "",
-      );
-    } else {
-      lines.push(
-        "No signature scheme is declared, so this kit ships payload types and no verifier. Add `webhooks.signature` to `lockstep.yaml` and regenerate. Lockstep does not guess a vendor scheme.",
-        "",
-      );
-    }
-  }
-  lines.push("## Resources", "");
-  const compact = api.source.operationCount > COMPACT_DOCS_OPS;
-  for (const [namespace, rows] of groupSurfaceEntries(api, "js", naming)) {
-    lines.push(`### ${namespace}`, "");
-    if (compact) {
-      const verbs = rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op));
-      lines.push(`${rows.length} operations: ${verbs.slice(0, 24).join(", ")}${verbs.length > 24 ? ", …" : ""}`);
-      lines.push("");
-      continue;
-    }
-    for (const { resource, op } of rows) {
-      const verb = aliasName(aliasesMap, resource, op);
-      const extras = [
-        ...op.headerParams.map((param) => `header ${param.name}`),
-        ...op.cookieParams.map((param) => `cookie ${param.name}`),
-      ];
-      const label = op.summary ?? `${namespace} ${verb}`;
-      lines.push(`- \`${namespace} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}${extras.length ? ` (${extras.join(", ")})` : ""}`);
-    }
-    lines.push("");
-  }
-  if (compact) {
-    lines.push("## Agents", "", `Generated \`mcp.ts\` is a code-mode dispatch module with two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.`, "");
-  }
-  return `${lines.join("\n")}\n`;
-}
-
 function generateQuickstarts(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): Record<string, string> {
   const names = packageNames(api, publish);
   const className = clientClassName(api);
@@ -8150,65 +7730,6 @@ async def main():
 asyncio.run(main())
 `,
   };
-}
-
-function generateSkill(resource: Resource, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
-  // The advertised command must match the dispatcher, overlay renames included.
-  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name;
-  const ops = resource.operations
-    .map((op) => {
-      const verb = aliasName(aliasesMap, resource, op);
-      const headers = op.headerParams.map((param) => param.name).join(", ");
-      return `- \`${ns} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
-    })
-    .join("\n");
-  return `# ${ns}
-
-Use this command family when the task is about ${resource.singular} records.
-
-${ops}
-
-Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
-Do not invent identifiers. If a required path parameter is missing, ask.
-`;
-}
-
-function generateCodeModeSkill(api: ApiIR, naming?: NamingOverlay): string {
-  const names = api.resources.map((resource) =>
-    resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name,
-  );
-  const shown = names.slice(0, 40).join(", ");
-  const more = names.length > 40 ? `, and ${names.length - 40} more` : "";
-  const requiredAuth = mcpRequiredAuth(api);
-  const singleLegacy = requiredAuth.entries.length === 1 && requiredAuth.entries[0]!.name === requiredAuth.legacy;
-  const authNote = !requiredAuth.entries.length
-    ? " This API does not declare authentication."
-    : singleLegacy
-      ? " Token is `LOCKSTEP_TOKEN`."
-      : ` Credentials come from the environment, one variable per scheme: ${requiredAuth.entries
-          .map(({ name, env }) => `\`${env}\` fills ${name}${name === requiredAuth.legacy ? " (or set `LOCKSTEP_TOKEN`)" : ""}`)
-          .join("; ")}. Never write them into this folder.`;
-  return `# ${api.name} code mode
-
-Do not load every endpoint into context. This API has ${api.source.operationCount} operations on ${api.resources.length} resources.
-
-## MCP
-
-Two tools.${authNote}
-
-1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
-2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
-
-Example search: \`async () => spec.filter((op) => op.resource === "customers")\`
-Example execute: \`${executeExample(api)}\`
-
-## CLI
-
-\`<resource> <verb> --json\`. Resources include ${shown}${more}.
-
-Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
-Do not invent identifiers. If a required path parameter is missing, ask.
-`;
 }
 
 export interface GenerateResult {
@@ -8633,12 +8154,9 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       : {}),
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
-    "README.md": generateDocs(api, options?.publish, naming),
-    "CHANGELOG.md": renderChangelog(api, version),
     ...generateQuickstarts(api, options?.publish, naming),
     ...artifacts,
     "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations }, null, 2)}\n`,
-    "AGENTS.md": generateAgentsMd(api, mode, sanitize, naming),
     "ci/lockstep.yml": renderReleaseWorkflow({
       publish: options?.publish ?? {},
       names: resolvedNames,
@@ -8660,15 +8178,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   } catch (error) {
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
-  const skillIds = methodIds(api, "js", sanitize);
-  const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds, naming);
-  if (api.resources.length > SKILL_PER_RESOURCE_MAX) {
-    files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api, naming);
-  } else {
-    for (const resource of api.resources) {
-      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases, naming);
-    }
-  }
+  Object.assign(files, kitDocFiles(api, { surfacePlan, sanitize, naming, mode, names: resolvedNames, version, pythonFloor, options }));
   // The release manifest binds exact archive paths. The artifact manifest then
   // binds every generated byte except itself, avoiding a recursive hash.
   files["artifact-manifest.json"] = "";
@@ -8676,6 +8186,91 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
   files["artifact-manifest.json"] = renderArtifactManifest(api, files);
   return { files };
+}
+
+/** README, MAINTAINING, reference, llms, AGENTS, skills, CHANGELOG and MIGRATION. */
+function kitDocFiles(
+  api: ApiIR,
+  ctx: {
+    surfacePlan: SurfacePlan;
+    sanitize: boolean;
+    naming: NamingOverlay;
+    mode: McpMode;
+    names: ReturnType<typeof packageNames>;
+    version: string;
+    pythonFloor: string;
+    options?: GenerateOptions;
+  },
+): Record<string, string> {
+  const hints = ctx.options?.exampleHints ?? exampleHintsFromText(ctx.options?.specText);
+  const notes = releaseNotesFor(api, ctx.version, ctx.surfacePlan, ctx.options, hints);
+  return renderKitDocs({
+    api,
+    plan: ctx.surfacePlan,
+    names: ctx.names,
+    className: clientClassName(api),
+    asyncClassName: asyncClientClassName(api),
+    version: ctx.version,
+    pythonFloor: ctx.pythonFloor,
+    nodeFloor: "22",
+    mode: ctx.mode,
+    mcpCap: MCP_CLASSIC_MAX,
+    ...(hints ? { hints } : {}),
+    ...(ctx.naming.errors ? { errorNames: ctx.naming.errors } : {}),
+    agentSurface: agentSurfaceLines(api, ctx.sanitize, ctx.naming),
+    isPageable: (op) => isPageable(op, api.schemas),
+    pagerName: { js: PAGER_PRIMARY.js, py: PAGER_PRIMARY.py, jsDeprecated: PAGER_DEPRECATED.js },
+    changelog: notes.changelog,
+    ...(notes.migration ? { migration: notes.migration } : {}),
+  }, SKILL_PER_RESOURCE_MAX).files;
+}
+
+function changeSide(api: ApiIR, version: string, plan: SurfacePlan, hints: ExampleHints | undefined): ChangeSide {
+  const rowFor = (ref: string) => {
+    let op: Operation | undefined;
+    try {
+      op = operationForRef(api, ref);
+    } catch {
+      return undefined;
+    }
+    const resource = api.resources.find((item) => item.operations.includes(op!));
+    const row = plan.operations.find((item) => item.operationId === op!.id && item.method === op!.method.toUpperCase() && item.path === op!.path);
+    return resource && row ? { op, resource, row } : undefined;
+  };
+  return {
+    api,
+    version,
+    nameOf: (ref) => {
+      const found = rowFor(ref);
+      return found ? `${found.row.semantic.ts.resource}.${found.row.semantic.ts.method}` : undefined;
+    },
+    callOf: (ref) => {
+      const found = rowFor(ref);
+      return found ? buildDocCall(api, found.resource, found.op, { ts: found.row.semantic.ts, py: found.row.semantic.py, cli: found.row.cli }, { hints }) : undefined;
+    },
+  };
+}
+
+function releaseNotesFor(
+  api: ApiIR,
+  version: string,
+  plan: SurfacePlan,
+  options: GenerateOptions | undefined,
+  hints: ExampleHints | undefined,
+): { changelog: string; migration?: string } {
+  const history = options?.changelogHistory;
+  const previous = options?.previous;
+  if (!previous) {
+    return { changelog: history?.trim() ? `${history.trimEnd()}\n` : mergeChangelog(renderInitialChangelogEntry(api, version)) };
+  }
+  const previousVersion = previous.version ?? /^## \[([^\]]+)\]/m.exec(history ?? "")?.[1] ?? kitVersion(previous.api);
+  const input = {
+    before: changeSide(previous.api, previousVersion, buildSurfacePlan(previous.api, true), exampleHintsFromText(previous.specText)),
+    after: changeSide(api, version, plan, hints),
+    report: diffIr(previous.api, api),
+  };
+  const migration = renderMigrationGuide(input);
+  return { changelog: mergeChangelog(renderChangelogEntry(input), history), ...(migration ? { migration } : {}) };
 }
 
 export function operationByKind(resource: Resource, kind: Operation["kind"]): Operation | undefined {
