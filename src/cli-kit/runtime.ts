@@ -154,7 +154,10 @@ class DryRunStop extends Error {}
 interface RunState {
   mode: OutputMode;
   machine: boolean;
+  /** Color on stdout (tables, key-value views). */
   color: boolean;
+  /** Color on stderr (errors, hints, verbose lines). */
+  errColor: boolean;
   verbose: boolean;
   dryRun: boolean;
   planned?: PlannedRequest;
@@ -187,6 +190,11 @@ function err(text: string): void {
 
 function style(state: { color: boolean }, code: string, text: string): string {
   return state.color ? "\u001b[" + code + "m" + text + "\u001b[0m" : text;
+}
+
+/** Color for stderr follows stderr's own terminal: 2>err.log on a terminal writes no escape codes. */
+function errStyle(state: { errColor: boolean }, code: string, text: string): string {
+  return state.errColor ? "\u001b[" + code + "m" + text + "\u001b[0m" : text;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -826,15 +834,15 @@ function wrapFetch(state: RunState): ClientInit["fetch"] {
     const started = Date.now();
     if (state.verbose) {
       const described = await describeRequest(request);
-      err(style(state, "2", "> " + described.method + " " + described.url) + "\n");
-      for (const [name, value] of Object.entries(described.headers)) err(style(state, "2", "> " + name + ": " + value) + "\n");
+      err(errStyle(state, "2", "> " + described.method + " " + described.url) + "\n");
+      for (const [name, value] of Object.entries(described.headers)) err(errStyle(state, "2", "> " + name + ": " + value) + "\n");
     }
     const response = await fetch(request);
     if (state.verbose) {
-      err(style(state, "2", "< " + response.status + " " + response.statusText + " (" + (Date.now() - started) + " ms)") + "\n");
+      err(errStyle(state, "2", "< " + response.status + " " + response.statusText + " (" + (Date.now() - started) + " ms)") + "\n");
       response.headers.forEach((value, name) => {
         if (/^(x-request-id|request-id|retry-after|content-type|x-ratelimit-remaining)$/i.test(name)) {
-          err(style(state, "2", "< " + name + ": " + (isSecretName(name) ? redactSecret(value) : value)) + "\n");
+          err(errStyle(state, "2", "< " + name + ": " + (isSecretName(name) ? redactSecret(value) : value)) + "\n");
         }
       });
     }
@@ -885,7 +893,21 @@ function renderObject(state: RunState, value: unknown): string {
   return entries.map(([key, item]) => style(state, "1", key.padEnd(width)) + "  " + cellText(item)).join("\n") + "\n";
 }
 
+/** Warn, without failing, when a --fields name matches no field of any row: a typo would otherwise print [{}, {}]. */
+function warnUnmatchedFields(state: RunState, command: CliCommand | undefined, value: unknown, fields: string[] | undefined): void {
+  if (!fields?.length) return;
+  const rows = (rowsOf(command, value) ?? (Array.isArray(value) ? value : [value])).filter(isRecord);
+  if (!rows.length) return;
+  const known = new Set(rows.flatMap((row) => Object.keys(row)));
+  const unmatched = fields.filter((field) => !known.has(field.split(".")[0] ?? field));
+  if (!unmatched.length) return;
+  const message = "--fields " + unmatched.join(",") + " matched no field. Fields here: " + [...known].slice(0, 20).join(", ");
+  if (state.machine) err(JSON.stringify({ warning: message, reason: "unknown_field", fields: unmatched }) + "\n");
+  else err(errStyle(state, "33", "warning: " + message) + "\n");
+}
+
 function printResult(state: RunState, command: CliCommand | undefined, value: unknown, fields: string[] | undefined): void {
+  warnUnmatchedFields(state, command, value, fields);
   const shaped = projectResult(command, value, fields);
   if (state.mode === "json") {
     out((shaped === undefined ? "null" : JSON.stringify(shaped)) + "\n");
@@ -917,7 +939,7 @@ function nextPageHint(state: RunState, command: CliCommand | undefined, value: u
   const cursor = command.pager.cursorPath ? readPath(value, command.pager.cursorPath) : undefined;
   const flag = command.options.find((option) => option.in === "query" && option.wire === command.pager?.cursorWire)?.flag;
   if ((typeof cursor === "string" && cursor) || typeof cursor === "number") {
-    err(style(state, "2", "More rows: " + SPEC.bin + " " + command.key + (flag ? " --" + flag + " " + shellWord(String(cursor)) : "") + ", or add --all") + "\n");
+    err(errStyle(state, "2", "More rows: " + SPEC.bin + " " + command.key + (flag ? " --" + flag + " " + shellWord(String(cursor)) : "") + ", or add --all") + "\n");
   }
 }
 
@@ -1039,16 +1061,16 @@ function printFailure(state: RunState, failure: CliFailure): void {
     err(JSON.stringify({ error: failure.message, reason: failure.reason, exit_code: failure.exit, ...failure.detail }) + "\n");
     return;
   }
-  const lines = [style(state, "31", "error") + ": " + failure.message];
+  const lines = [errStyle(state, "31", "error") + ": " + failure.message];
   const detail = failure.detail;
   if (typeof detail.usage === "string") lines.push("usage: " + detail.usage);
   if (Array.isArray(detail.problems) && detail.problems.length > 1) for (const problem of detail.problems) lines.push("  " + String(problem));
   if (detail.body !== undefined && apiMessage(detail.body) === undefined) lines.push("  response: " + truncate(cellText(detail.body), 300));
   if (typeof detail.request_id === "string") lines.push("  request id: " + detail.request_id);
   if (typeof detail.rows_fetched === "number") lines.push("  rows fetched before the failure: " + detail.rows_fetched);
-  if (typeof detail.hint === "string") lines.push(style(state, "2", "hint: " + detail.hint));
+  if (typeof detail.hint === "string") lines.push(errStyle(state, "2", "hint: " + detail.hint));
   const next = Array.isArray(detail.next) ? detail.next.filter((item): item is string => typeof item === "string") : [];
-  if (next.length) lines.push(style(state, "2", "next: " + next.join("  |  ")));
+  if (next.length) lines.push(errStyle(state, "2", "next: " + next.join("  |  ")));
   err(lines.slice(0, 8).join("\n") + "\n");
 }
 
@@ -1501,12 +1523,16 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   const defs = command ? commandFlagDefs(command) : first === "auth" ? [...GLOBAL_FLAGS, { flag: "with-token", type: "boolean" as const, description: "Read the API key from stdin." }] : GLOBAL_FLAGS;
   const wordCount = first === "help" || first === "__complete" ? words.length : command || first === "auth" || first === "completion" ? Math.min(2, words.length) : words.length;
   const parsed = parseArgv(argv, defs, wordCount);
-  const explicitMode: OutputMode | undefined = flagOn(parsed, "json") ? "json" : flagOn(parsed, "jsonl") ? "jsonl" : flagOn(parsed, "human") ? "human" : undefined;
+  const modeFlags = (["json", "jsonl", "human"] as const).filter((flag) => flagOn(parsed, flag));
+  if (modeFlags.length > 1) parsed.problems.push("--" + modeFlags.join(" and --") + " cannot be combined; pick one output");
+  const explicitMode: OutputMode | undefined = modeFlags[0];
+  const colorAllowed = !env("NO_COLOR") && process.env.TERM !== "dumb" && !flagOn(parsed, "no-color");
   const mode: OutputMode = explicitMode ?? (process.stdout.isTTY ? "human" : "json");
   const state: RunState = {
     mode,
     machine: mode !== "human",
-    color: mode === "human" && Boolean(process.stdout.isTTY) && !env("NO_COLOR") && process.env.TERM !== "dumb" && !flagOn(parsed, "no-color"),
+    color: mode === "human" && Boolean(process.stdout.isTTY) && colorAllowed,
+    errColor: mode === "human" && Boolean(process.stderr.isTTY) && colorAllowed,
     verbose: flagOn(parsed, "verbose") || flagOn(parsed, "debug") || /^(1|true|api)$/i.test(env(SPEC.env.debug) ?? ""),
     dryRun: flagOn(parsed, "dry-run"),
     interrupted: false,
@@ -1589,7 +1615,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     }
     if (lookup.alias && !state.machine) err("note: '" + first + " " + lookup.alias + "' is now '" + command.key + "'\n");
     if (command.deprecated && !state.machine) err("note: " + command.key + " is deprecated\n");
-    const problems = [...parsed.problems];
+    // --limit and --all exist only where the SDK can walk pages; say why instead of "unknown flag".
+    const problems = parsed.problems.map((problem) => (!command.pager && command.output === "list" && /^unknown flag --(limit|all)\b/.test(problem)
+      ? problem.replace(/^unknown flag (--\w+).*$/, "$1 works only on paged lists; this list returns every row in one response. Use --fields, or pipe to jq to cut it")
+      : problem));
     input = buildInput(command, parsed, problems);
     const limitRaw = flagValue(parsed, "limit");
     const limit = typeof limitRaw === "string" ? Number(limitRaw) : undefined;
@@ -1624,8 +1653,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     const target = resolveTarget(parsed);
     baseUrl = target.baseUrl;
     if (state.verbose) {
-      err(style(state, "2", "* base url " + redactUrl(target.baseUrl) + " (from " + target.baseUrlSource + ")") + "\n");
-      if (SPEC.auth !== "none") err(style(state, "2", "* api key " + (target.key ? redactSecret(target.key) : "none") + " (from " + target.keySource + ")") + "\n");
+      err(errStyle(state, "2", "* base url " + redactUrl(target.baseUrl) + " (from " + target.baseUrlSource + ")") + "\n");
+      if (SPEC.auth !== "none") err(errStyle(state, "2", "* api key " + (target.key ? redactSecret(target.key) : "none") + " (from " + target.keySource + ")") + "\n");
     }
     if (command.auth && !target.key && !state.dryRun) {
       throw new CliFailure(EXIT.auth, "missing_credential", "no API key for " + command.key, { hint: "set " + SPEC.env.apiKey + " or run " + SPEC.bin + " auth login", next: [SPEC.bin + " auth login", SPEC.bin + " auth status"] });
@@ -1669,10 +1698,11 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
             break;
           }
         }
+        if (state.mode !== "human") warnUnmatchedFields(state, command, rows, fields);
         if (state.mode === "json") out(JSON.stringify({ data: projectResult(command, rows, fields), complete }) + "\n");
         else if (state.mode === "human") {
           printResult(state, { ...command, rowsPath: undefined, pager: undefined }, rows, fields);
-          if (!complete) err(style(state, "2", "Stopped at --limit " + limit + ". Use --all for every row.") + "\n");
+          if (!complete) err(errStyle(state, "2", "Stopped at --limit " + limit + ". Use --all for every row.") + "\n");
         }
         return EXIT.ok;
       }

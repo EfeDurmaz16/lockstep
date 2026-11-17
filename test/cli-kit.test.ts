@@ -343,6 +343,28 @@ describe("output modes", () => {
     expect(human.stderr).toMatch(/^error: 404 Not Found/);
     expect(human.stderr).toContain("next: harbor customers list");
   });
+
+  it("colors stderr only when stderr itself is a terminal", async () => {
+    // stdout on a pty, stderr piped to a file: the error text must carry no escape codes.
+    const result = await runTty(harbor, ["customers", "get", "missing_9"], env);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/^error: 404 Not Found/);
+    expect(result.stderr).not.toContain("\u001b[");
+  });
+
+  it("refuses two output modes, warns on a --fields typo, and says why a list has no --limit", async () => {
+    const both = await run(harbor, ["customers", "list", "--json", "--human"], env);
+    expect(both.status).toBe(2);
+    expect(both.stderr).toContain("cannot be combined");
+    const typo = await run(harbor, ["customers", "list", "--fields", "nope", "--json"], env);
+    expect(typo.status).toBe(0);
+    expect(JSON.parse(typo.stderr)).toMatchObject({ reason: "unknown_field", fields: ["nope"] });
+    expect(JSON.parse(typo.stdout)).toEqual(expect.arrayContaining([{}]));
+    const unpaged = await run(harbor, ["customers", "list", "--limit", "2", "--json"], env);
+    expect(unpaged.status).toBe(2);
+    expect((JSON.parse(unpaged.stderr) as { error: string }).error).toContain("--limit works only on paged lists");
+    expect((await run(harbor, ["customers", "list", "--fields", "id,email", "--json"], env)).stderr).toBe("");
+  });
 });
 
 describe("did you mean", () => {
