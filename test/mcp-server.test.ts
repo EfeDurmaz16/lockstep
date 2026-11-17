@@ -622,15 +622,15 @@ describe("generated MCP server: destructive writes that do not say delete", () =
   it("gates rebuild, power off, reset, detach, close and refund, and never labels a write tool non-destructive by default", async () => {
     const plan = (api: ApiIR) => buildMcpServerPlan(api, mcpOperationSeeds(api), { version: "1", authSchemes: mcpServerAuthSchemes(api) });
     const access = new Map(plan(hetzner).operations.map((row) => [row.id, row.access]));
-    for (const id of ["serversActions.rebuild", "serversActions.poweroff", "serversActions.reset", "serversActions.shutdown", "serversActions.resetPassword", "volumesActions.detach"]) {
+    for (const id of ["servers.rebuildActions", "servers.poweroffActions", "servers.resetActions", "servers.shutdownActions", "servers.resetPasswordActions", "volumes.detachActions"]) {
       expect(access.get(id), id).toBe("destructive");
     }
     expect(plan(hostile).operations.map((row) => `${row.operationId}:${row.access}`).sort()).toEqual(["archiveNote:destructive", "closeAccount:destructive", "refundPayment:destructive"]);
     // Power on is not gated, but it is not additive either: its tool says it may be destructive, and generate names it.
     const hetznerPlan = plan(hetzner);
-    expect(hetznerPlan.operations.find((row) => row.id === "serversActions.poweron")).toMatchObject({ access: "write", destructiveHint: true });
+    expect(hetznerPlan.operations.find((row) => row.id === "servers.poweronActions")).toMatchObject({ access: "write", destructiveHint: true });
     expect(hetznerPlan.operations.find((row) => row.id === "sshKeys.create")).toMatchObject({ access: "write", destructiveHint: false });
-    expect(hetznerPlan.notices.join(" ")).toContain("serversActions.poweron");
+    expect(hetznerPlan.notices.join(" ")).toContain("servers.poweronActions");
 
     const kit = await writeKit(hetzner);
     const upstream = await startUpstream(() => false);
@@ -638,16 +638,16 @@ describe("generated MCP server: destructive writes that do not say delete", () =
     try {
       const tools = kit.module.createState(kit.module.resolveConfig(["--mode", "tools"], env)).surface.tools;
       const names = tools.map((tool) => tool.name);
-      expect(names).not.toContain("hetzner_cloud_servers_actions_rebuild");
-      expect(names).not.toContain("hetzner_cloud_servers_actions_poweroff");
-      expect(tools.find((tool) => tool.name === "hetzner_cloud_servers_actions_poweron")?.annotations?.destructiveHint).toBe(true);
+      expect(names).not.toContain("hetzner_cloud_servers_rebuild_actions");
+      expect(names).not.toContain("hetzner_cloud_servers_poweroff_actions");
+      expect(tools.find((tool) => tool.name === "hetzner_cloud_servers_poweron_actions")?.annotations?.destructiveHint).toBe(true);
       expect(tools.find((tool) => tool.name === "hetzner_cloud_ssh_keys_create")?.annotations?.destructiveHint).toBe(false);
 
       const search = kit.module.createState(kit.module.resolveConfig(["--mode", "search"], env)).surface.tools;
       expect(search.find((tool) => tool.name === "hetzner_cloud_write")?.annotations?.destructiveHint).toBe(true);
-      const rebuild = await callInProcess(kit, ["--mode", "search"], env, "hetzner_cloud_write", { operation: "serversActions.rebuild", arguments: { id: 42, body: { image: "ubuntu-20.04" } } });
+      const rebuild = await callInProcess(kit, ["--mode", "search"], env, "hetzner_cloud_write", { operation: "servers.rebuildActions", arguments: { id: 42, body: { image: "ubuntu-20.04" } } });
       expect(rebuild.isError).toBe(true);
-      expect(JSON.stringify(payload(rebuild))).toContain("--allow-destructive serversActions.rebuild");
+      expect(JSON.stringify(payload(rebuild))).toContain("--allow-destructive servers.rebuildActions");
       expect(upstream.requests).toEqual([]);
     } finally {
       await upstream.close();
@@ -683,10 +683,12 @@ describe("generated MCP server: a spec that declares no authentication", () => {
       await upstream.close();
     }
 
+    // #80 fills a server variable from its declared default, so only a variable with no
+    // declared value leaves a template in the base URL.
     const regional = parseOpenApi("regional", `
 openapi: 3.0.3
 info: { title: Regional, version: 1.0.0 }
-servers: [{ url: "https://{region}.regional.example/api/0", variables: { region: { default: us } } }]
+servers: [{ url: "https://{region}.regional.example/api/0" }]
 paths:
   /things:
     get:
@@ -982,7 +984,7 @@ describe("generated MCP server: configuration and branding", () => {
     expect(harborKit.files["MCP.md"]).not.toMatch(/lockstep/i);
     // An action endpoint is not described as creating something.
     const hetznerRows = buildMcpServerPlan(hetzner, mcpOperationSeeds(hetzner), { version: "1", authSchemes: [] }).operations;
-    expect(hetznerRows.find((row) => row.id === "serversActions.rebuild")?.description).not.toContain("Use it to create");
+    expect(hetznerRows.find((row) => row.id === "servers.rebuildActions")?.description).not.toContain("Use it to create");
     expect(hetznerRows.find((row) => row.id === "sshKeys.create")?.description).toContain("Use it to create a new");
     expect(harborKit.files["MCP.md"]).toContain("HARBOR_API_KEY");
     expect(JSON.parse(harborKit.files["package.json"] ?? "{}").bin["harbor-mcp"]).toBe("./bin/harbor-mcp.mjs");
