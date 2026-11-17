@@ -1,0 +1,153 @@
+// Surface manifest v2 on the Harbor and Widget kits: every operation has a binding on every
+// surface, and the bindings the manifest gives drive one real call per surface through wirekit,
+// over a real socket to the recording server. Run `pnpm build` first (the ts, cli and mcp hosts
+// are compiled entries).
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import { commandOnPath } from "../src/python-floor.js";
+import { surfaceManifestFromKit } from "../src/surface/from-kit.js";
+import {
+  bindingsFor,
+  loadSpecFor,
+  parseSurfaceManifest,
+  readSurfaceManifest,
+  SURFACE_MANIFEST_V2_FILE,
+  type SurfaceManifestV2,
+} from "../src/surface/manifest.js";
+import { header, startRecordingServer, type LoadSpec, type RecordingServer, type Script, type WorkerTarget } from "../src/wirekit/index.js";
+import { startWorker } from "../src/wirekit/worker.js";
+import { writeGenerated } from "../src/write.js";
+
+function kitOf(spec: string): { dir: string; manifest: SurfaceManifestV2; operations: number; cleanup: () => void } {
+  const text = readFileSync(resolve(spec), "utf8");
+  const ir = parseOpenApi(spec, text);
+  const files = generateSurfaces(ir, { sanitizeIds: true, specText: text }).files;
+  const dir = mkdtempSync(join(tmpdir(), "surface-manifest-"));
+  writeGenerated(dir, files);
+  return { dir, manifest: surfaceManifestFromKit(ir, files, "code"), operations: ir.source.operationCount, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+const uv = commandOnPath("uv", process.env.PATH);
+const go = spawnSync("go", ["version"], { encoding: "utf8" }).status === 0;
+if (!uv) console.warn("surface-manifest: python call skipped, uv is not on PATH");
+if (!go) console.warn("surface-manifest: go call skipped, no go toolchain on PATH");
+
+for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yaml"]) {
+  describe(`surface manifest v2 on ${spec}`, () => {
+    let kit: ReturnType<typeof kitOf>;
+    beforeAll(() => {
+      kit = kitOf(spec);
+    });
+    afterAll(() => kit?.cleanup());
+
+    it("has every operation, each with ts, python, go, cli, mcp and docs entries", () => {
+      const { manifest } = kit;
+      expect(manifest.schema).toBe("lockstep.surface/v2");
+      expect(manifest.operations).toHaveLength(kit.operations);
+      expect(new Set(manifest.operations.map((row) => row.key)).size).toBe(manifest.operations.length);
+      for (const row of manifest.operations) {
+        expect(row.key).toMatch(/^[A-Z]+ \//);
+        for (const surface of ["ts", "python", "go", "cli", "mcp", "docs"] as const) expect(row[surface], `${row.key} ${surface}`).toBeDefined();
+      }
+      for (const surface of ["ts", "python", "go", "cli", "mcp"] as const) {
+        expect(manifest.packages[surface], surface).toBeDefined();
+        expect(manifest.env[surface]?.credential, `${surface} credential env`).toMatch(/^[A-Z][A-Z0-9_]*$/);
+      }
+    });
+
+    it("round trips through parseSurfaceManifest and readSurfaceManifest", () => {
+      const text = `${JSON.stringify(kit.manifest, null, 2)}\n`;
+      expect(parseSurfaceManifest(text)).toEqual(kit.manifest);
+      writeFileSync(join(kit.dir, SURFACE_MANIFEST_V2_FILE), text);
+      try {
+        expect(readSurfaceManifest(kit.dir)).toEqual({ manifest: kit.manifest, source: "v2" });
+      } finally {
+        rmSync(join(kit.dir, SURFACE_MANIFEST_V2_FILE));
+      }
+    });
+
+    it("upgrades a v1 kit: ts, python, cli and docs filled the same way, go and mcp left out", () => {
+      const { manifest, source } = readSurfaceManifest(kit.dir);
+      expect(source).toBe("v1-upgraded");
+      expect(manifest.packages.go).toBeUndefined();
+      expect(manifest.packages.mcp).toBeUndefined();
+      for (const [index, row] of manifest.operations.entries()) {
+        const fresh = kit.manifest.operations[index]!;
+        expect(row.key).toBe(fresh.key);
+        expect(row.ts).toEqual(fresh.ts);
+        expect(row.python).toEqual(fresh.python);
+        expect(row.cli).toEqual(fresh.cli);
+        expect(row.docs).toEqual(fresh.docs);
+        expect(row.go).toBeUndefined();
+        expect(row.mcp).toBeUndefined();
+      }
+    });
+
+    it("refuses a manifest with a wrong schema or a repeated key", () => {
+      expect(() => parseSurfaceManifest(JSON.stringify({ ...kit.manifest, schema: "lockstep.surface/v1" }))).toThrow(/schema/);
+      const twice = { ...kit.manifest, operations: [kit.manifest.operations[0], kit.manifest.operations[0]] };
+      expect(() => parseSurfaceManifest(JSON.stringify(twice))).toThrow(/twice/);
+    });
+  });
+}
+
+describe("bindingsFor drives one real call per surface on Harbor", () => {
+  const KEY = "GET /v1/customers/{id}";
+  const customer = { id: "cus_1", email: "ada@example.com", name: "Ada", phone: null, created_at: "2026-11-18T00:00:00Z" };
+  const script: Script = { steps: [{ match: { method: "GET", path: "/v1/customers/cus_1" }, respond: [{ status: 200, body: { json: customer } }] }] };
+  let kit: ReturnType<typeof kitOf>;
+  let server: RecordingServer;
+  let cache: string;
+
+  beforeAll(async () => {
+    kit = kitOf("examples/harbor/openapi.yaml");
+    server = await startRecordingServer();
+    cache = mkdtempSync(join(tmpdir(), "surface-manifest-cache-"));
+  });
+  afterAll(async () => {
+    await server?.close();
+    kit?.cleanup();
+    if (cache) rmSync(cache, { recursive: true, force: true });
+  });
+
+  it("names the bindings K1 proved by hand on the Harbor list", () => {
+    const list = kit.manifest.operations.find((row) => row.key === "GET /v1/orders")!;
+    expect(list.pageable).toBe(true);
+    expect(list.ts).toEqual({ kind: "ts", path: ["orders", "list"], args: [{ slot: "query" }] });
+    expect(list.python?.pager).toEqual({ path: ["orders", "paginate"], asyncPath: ["orders", "paginate"], queryArg: "query" });
+    expect(list.go).toMatchObject({ service: "Orders", method: "List", pager: "ListAutoPaging", params: { type: "ListOrdersParams" } });
+    expect(list.cli).toEqual({ kind: "cli", argv: ["orders", "list"], positionals: [], flags: { cursor: "--cursor", limit: "--page-size", status: "--status", sort: "--sort" } });
+    expect(list.mcp).toEqual({ kind: "mcp", mode: "tool", tool: "harbor_orders_list" });
+    expect(kit.manifest.operations.find((row) => row.key === KEY)!.pageable).toBe(false);
+  });
+
+  const cases: Array<{ target: WorkerTarget; credentials: Record<string, string>; skip?: string }> = [
+    { target: "ts", credentials: { apiKey: "canary-ts" } },
+    { target: "python", credentials: { api_key: "canary-python" }, ...(uv ? {} : { skip: "uv" }) },
+    { target: "python-async", credentials: { api_key: "canary-python-async" }, ...(uv ? {} : { skip: "uv" }) },
+    { target: "go", credentials: { apiKey: "canary-go" }, ...(go ? {} : { skip: "go" }) },
+    { target: "cli", credentials: { apiKey: "canary-cli" } },
+    { target: "mcp", credentials: { apiKey: "canary-mcp" } },
+  ];
+  for (const { target, credentials, skip } of cases) {
+    it.skipIf(Boolean(skip))(`${target}: the manifest binding reaches the wire with the credential`, async () => {
+      const spec: LoadSpec = { ...loadSpecFor(kit.manifest, target, kit.dir), credentials, bindings: bindingsFor(kit.manifest, target) };
+      const worker = await startWorker(server, spec, { callTimeoutMs: 60_000, cacheDir: cache });
+      try {
+        const result = await worker.call(KEY, { path: { id: "cus_1" } }, "call", { script });
+        expect(result.outcome).toEqual({ kind: "value", value: customer });
+        expect(result.wire).toHaveLength(1);
+        expect(result.wire[0]!.request.method).toBe("GET");
+        expect(result.wire[0]!.request.path).toBe("/v1/customers/cus_1");
+        expect(header(result.wire[0]!.request, "authorization")).toBe(`Bearer ${Object.values(credentials)[0]}`);
+      } finally {
+        await worker.close();
+      }
+    }, 120_000);
+  }
+});
