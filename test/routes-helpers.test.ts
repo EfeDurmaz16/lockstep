@@ -39,4 +39,10 @@ describe("routes: path helpers and scoping", () => {
       "GET /emails Emails.list",
     ]);
   });
+
+  it("follows a Python path helper defined in another file into an f-string", () => {
+    const found = extractRoutes(resolve("test/fixtures/adapt-v2/py-module/mailish"), { languages: ["python"] });
+    expect(found.callSites.map((site) => `${site.verb} ${site.path}`)).toContain("GET /inboxes/{inbox_id}/threads/{thread_id}/emails");
+    expect(found.unparsed).toEqual([]);
+  });
 });
