@@ -166,7 +166,7 @@ export async function docsCheckCommand(argv: string[]): Promise<void> {
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, `${JSON.stringify(reportJson(report), null, 2)}\n`);
   }
-  process.stdout.write(formatDocsCheck(report, args.format));
+  process.stdout.write(formatDocsCheck(report, args.format, { workspace: process.env.GITHUB_WORKSPACE || invoked }));
   const code = docsCheckExitCode(report, args.strict);
   if (code === 2 && args.format !== "json") process.stderr.write("docs-check: nothing could be checked. See the skipped reasons above.\n");
   process.exit(code);

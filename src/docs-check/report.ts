@@ -1,4 +1,14 @@
+import { realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { DocsCheckReport, ExampleResult, Finding, OutputFormat } from "./types.js";
+
+export interface FormatOptions {
+  /**
+   * The repository root GitHub annotations are relative to: GITHUB_WORKSPACE in
+   * Actions, else where the command was invoked. Defaults to process.cwd().
+   */
+  workspace?: string;
+}
 
 /**
  * Exit policy. 2: nothing could be checked (no pages, or every example and
@@ -157,13 +167,39 @@ function escapeProperty(text: string): string {
   return escapeData(text).replace(/:/g, "%3A").replace(/,/g, "%2C");
 }
 
-/** GitHub workflow commands: one annotation per finding, on the docs file and line. */
-export function formatDocsCheckGithub(report: DocsCheckReport): string {
+/** Symlinks resolved (macOS /tmp is /private/tmp), so a workspace and a file under it compare equal. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    try {
+      return join(realpathSync(dirname(path)), path.slice(dirname(path).length + 1));
+    } catch {
+      return path;
+    }
+  }
+}
+
+/**
+ * A docs file as GitHub wants it in an annotation: relative to the repository root.
+ * Page paths are relative to the docs folder, so `docs-check ./docs` would otherwise
+ * annotate `guides/a.mdx` while the diff holds `docs/guides/a.mdx`.
+ */
+export function annotationPath(report: DocsCheckReport, file: string, workspace = process.cwd()): string {
+  const root = resolve(report.source);
+  const absolute = isAbsolute(file) ? file : file === report.source ? root : join(root, file);
+  const out = relative(realPath(resolve(workspace)), realPath(absolute));
+  if (!out || out.startsWith("..") || isAbsolute(out)) return absolute;
+  return out.split(sep).join("/");
+}
+
+/** GitHub workflow commands: one annotation per finding, on the docs file (repository-relative) and line. */
+export function formatDocsCheckGithub(report: DocsCheckReport, options: FormatOptions = {}): string {
   const findings = [...report.examples.flatMap((example) => example.findings), ...report.prose];
   const lines = findings.map((finding) => {
     const level = finding.severity === "error" ? "error" : "warning";
     const local = !/^https?:\/\//.test(finding.file);
-    const props = local ? `file=${escapeProperty(finding.file)},line=${finding.line},title=${escapeProperty(`docs-check ${finding.kind}`)}` : `title=${escapeProperty(`docs-check ${finding.kind}`)}`;
+    const props = local ? `file=${escapeProperty(annotationPath(report, finding.file, options.workspace))},line=${finding.line},title=${escapeProperty(`docs-check ${finding.kind}`)}` : `title=${escapeProperty(`docs-check ${finding.kind}`)}`;
     const message = local ? finding.message : `${finding.file}:${finding.line} ${finding.message}`;
     const example = finding.blockId ? report.examples.find((item) => item.id === finding.blockId) : undefined;
     const suggestion = example?.corrected ? `\nSuggested:\n${example.corrected}` : "";
@@ -174,9 +210,9 @@ export function formatDocsCheckGithub(report: DocsCheckReport): string {
   return `${lines.join("\n")}\n`;
 }
 
-export function formatDocsCheck(report: DocsCheckReport, format: OutputFormat): string {
+export function formatDocsCheck(report: DocsCheckReport, format: OutputFormat, options: FormatOptions = {}): string {
   if (format === "json") return `${JSON.stringify(reportJson(report), null, 2)}\n`;
   if (format === "markdown") return formatDocsCheckMarkdown(report);
-  if (format === "github") return formatDocsCheckGithub(report);
+  if (format === "github") return formatDocsCheckGithub(report, options);
   return formatDocsCheckText(report);
 }

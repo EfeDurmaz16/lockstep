@@ -77,7 +77,12 @@ describe("docs-check on a docs folder with 7 good and 3 broken examples", () => 
     const json = JSON.parse(formatDocsCheck(report, "json")) as { examples: { findings: Record<string, unknown>[] }[] };
     expect(json.examples.flatMap((example) => example.findings)).toHaveLength(4);
     expect(json.examples.flatMap((example) => example.findings).every((finding) => !("edits" in finding))).toBe(true);
-    expect(formatDocsCheck(report, "github").split("\n").filter((line) => line.startsWith("::error file=guides/messages.mdx,line="))).toHaveLength(4);
+    const repo = join(import.meta.dirname, "..");
+    const annotations = formatDocsCheck(report, "github", { workspace: repo }).split("\n").filter((line) => line.startsWith("::error "));
+    expect(annotations).toHaveLength(4);
+    // GitHub attaches an annotation to the diff only when the path is relative to the repository root.
+    expect(annotations.every((line) => line.startsWith("::error file=test/fixtures/docs-check/docs/guides/messages.mdx,line="))).toBe(true);
+    expect(formatDocsCheck(report, "github", { workspace: join(repo, "test") }).split("\n")[0]).toMatch(/^::error file=fixtures\/docs-check\/docs\/guides\/messages\.mdx,line=43,/);
     expect(formatDocsCheck(report, "markdown")).toContain("| `guides/messages.mdx:50` | unknown-sdk-argument | error |");
   });
 });
