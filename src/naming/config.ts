@@ -1,8 +1,24 @@
 import type { NameOverride, NamesConfig } from "./engine.js";
+import { tsMemberIdent } from "./words.js";
 
 const CRUD_ROLES = ["list", "get", "create", "update", "delete"] as const;
 const IDENT = /^[A-Za-z][A-Za-z0-9]*$/;
 const DOTTED = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/;
+
+/**
+ * Why `value` cannot be an explicit name, or nothing when it can. An explicit
+ * name is emitted verbatim, so a value the TypeScript surface would have to
+ * rewrite (`constructor`, `__proto__`, punctuation) is refused rather than
+ * shipped under a spelling nobody asked for.
+ */
+export function explicitNameProblem(value: string, shape: "dotted" | "ident" = "dotted"): string | undefined {
+  const pattern = shape === "dotted" ? DOTTED : IDENT;
+  const expected = shape === "dotted" ? "a method or a dotted resource.method" : "one identifier";
+  if (!pattern.test(value)) return `must be ${expected} of letters and digits, got ${JSON.stringify(value)}`;
+  const bad = value.split(".").find((part) => tsMemberIdent(part) !== part);
+  if (bad !== undefined) return `"${bad}" cannot be a TypeScript member as written (it would become "${tsMemberIdent(bad)}"), got ${JSON.stringify(value)}`;
+  return undefined;
+}
 
 function fail(message: string): never {
   throw new Error(`lockstep.yaml names: ${message}`);
@@ -51,7 +67,8 @@ export function parseNamesConfig(raw: unknown): NamesConfig | undefined {
     const operations: Record<string, string | NameOverride> = {};
     for (const [key, value] of Object.entries(raw.operations)) {
       if (typeof value === "string") {
-        if (!DOTTED.test(value)) fail(`operations.${key} must be a method or a dotted resource.method, got ${JSON.stringify(value)}`);
+        const problem = explicitNameProblem(value);
+        if (problem) fail(`operations.${key} ${problem}`);
         operations[key] = value;
         continue;
       }
@@ -61,11 +78,15 @@ export function parseNamesConfig(raw: unknown): NamesConfig | undefined {
         if (field !== "resource" && field !== "method") fail(`operations.${key}.${field} is not resource or method`);
       }
       if (value.resource !== undefined) {
-        if (typeof value.resource !== "string" || !DOTTED.test(value.resource)) fail(`operations.${key}.resource must be a dotted name, got ${JSON.stringify(value.resource)}`);
+        if (typeof value.resource !== "string") fail(`operations.${key}.resource must be a dotted name, got ${JSON.stringify(value.resource)}`);
+        const problem = explicitNameProblem(value.resource);
+        if (problem) fail(`operations.${key}.resource ${problem}`);
         override.resource = value.resource;
       }
       if (value.method !== undefined) {
-        if (typeof value.method !== "string" || !IDENT.test(value.method)) fail(`operations.${key}.method must be one identifier, got ${JSON.stringify(value.method)}`);
+        if (typeof value.method !== "string") fail(`operations.${key}.method must be one identifier, got ${JSON.stringify(value.method)}`);
+        const problem = explicitNameProblem(value.method, "ident");
+        if (problem) fail(`operations.${key}.method ${problem}`);
         override.method = value.method;
       }
       if (!override.resource && !override.method) fail(`operations.${key} sets neither resource nor method`);

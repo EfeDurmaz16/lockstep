@@ -46,6 +46,7 @@ import {
   words,
 } from "./words.js";
 import { CRUD_VERBS, GENERIC_READ_VERBS, PHRASE_VERBS, STRONG_VERBS, VERBS } from "./verbs.js";
+import { explicitNameProblem } from "./config.js";
 
 export type NameRule =
   | "lockfile"
@@ -202,6 +203,8 @@ interface Draft {
   alternatives: NameAlternative[];
   authored?: AuthoredPhrase;
   pinned: boolean;
+  /** Who pinned the name, for an error that has to name both sides: `names.operations "getWidget"`. */
+  pinSource?: string;
   /** Segments the path analysis treated as the leaf this operation acts on. */
   leaf?: Segment;
   /** Per resource segment: the route addresses one item of it (a path parameter follows). */
@@ -836,33 +839,77 @@ function foldOneOffs(drafts: Draft[]): void {
   }
 }
 
-function applyOverrides(draft: Draft, options: PlanOptions): void {
+/** Rules a person wrote down. The collision ladder may not rename them. */
+const EXPLICIT_RULES: ReadonlySet<NameRule> = new Set(["config", "config.legacy", "extension"]);
+
+/** `get /v1/orders/{id}` is `GET /v1/orders/{id}`; an operationId is kept as written. */
+function normalizeOperationKey(key: string): string {
+  const match = /^([A-Za-z]+)\s+(\/\S*)$/.exec(key.trim());
+  return match && HTTP_WORDS.has(match[1]!.toLowerCase()) ? `${match[1]!.toUpperCase()} ${match[2]}` : key;
+}
+
+interface ConfiguredOperations {
+  /** Normalized key to the key as written and its value. */
+  byKey: Map<string, { key: string; value: string | NameOverride }>;
+  /** Keys as written that matched an operation. */
+  hits: Set<string>;
+}
+
+function indexOperations(operations: NamesConfig["operations"]): ConfiguredOperations {
+  const byKey = new Map<string, { key: string; value: string | NameOverride }>();
+  for (const [key, value] of Object.entries(operations ?? {})) {
+    const normal = normalizeOperationKey(key);
+    const twin = byKey.get(normal);
+    if (twin) throw new Error(`lockstep.yaml names: operations "${twin.key}" and "${key}" name the same route; keep one`);
+    byKey.set(normal, { key, value });
+  }
+  return { byKey, hits: new Set() };
+}
+
+function applyOverrides(draft: Draft, options: PlanOptions, configured: ConfiguredOperations): void {
   const op = draft.op;
   const routeKey = `${op.method.toUpperCase()} ${op.path}`;
   const inferredName = dotted(draftResourceIdents(draft), draftMethodIdent(draft));
-  const record = (rule: NameRule, source: string, override: { resource?: string[]; method?: string }): void => {
+  const record = (rule: NameRule, source: string, override: { resource?: string[]; method?: string }, pinSource: string): void => {
     if (!override.resource && !override.method) return;
     if (override.resource) setResource(draft, override.resource.map(tsMemberIdent), rule);
     if (override.method) setMethod(draft, tsMemberIdent(override.method), rule);
     draft.pinned = true;
+    draft.pinSource = pinSource;
     draft.why.push(`${rule}: ${source}`);
   };
   const extension = op.nameOverride;
-  if (extension) record("extension", `x-lockstep-name: ${extension}`, parseOverride(extension));
+  if (extension) {
+    const problem = explicitNameProblem(extension);
+    if (problem) throw new Error(`x-lockstep-name on ${routeKey} ${problem}`);
+    record("extension", `x-lockstep-name: ${extension}`, parseOverride(extension), "x-lockstep-name");
+  }
   const legacy = options.legacy;
   if (legacy) {
     const flat = flatIdent(draftResourceIdents(draft));
     const methodHit = legacy.methods?.[routeKey] ?? legacy.methods?.[op.id] ?? legacy.methods?.[`${flat}.${draftMethodIdent(draft)}`];
     const resourceHit = legacy.resources?.[op.id] ?? legacy.resources?.[flat];
     if (methodHit || resourceHit) {
-      record("config.legacy", `naming: in lockstep.yaml${resourceHit ? ` resource ${resourceHit}` : ""}${methodHit ? ` method ${methodHit}` : ""}`, {
-        ...(resourceHit ? { resource: resourceHit.split(".").filter(Boolean) } : {}),
-        ...(methodHit ? { method: methodHit } : {}),
-      });
+      record(
+        "config.legacy",
+        `naming: in lockstep.yaml${resourceHit ? ` resource ${resourceHit}` : ""}${methodHit ? ` method ${methodHit}` : ""}`,
+        {
+          ...(resourceHit ? { resource: resourceHit.split(".").filter(Boolean) } : {}),
+          ...(methodHit ? { method: methodHit } : {}),
+        },
+        "naming: in lockstep.yaml",
+      );
     }
   }
-  const configured = options.config?.operations?.[op.id] ?? options.config?.operations?.[routeKey];
-  if (configured !== undefined) record("config", `names.operations in lockstep.yaml: ${typeof configured === "string" ? configured : JSON.stringify(configured)}`, parseOverride(configured));
+  const byId = configured.byKey.get(op.id);
+  const byRoute = configured.byKey.get(routeKey);
+  if (byId && byRoute) throw new Error(`lockstep.yaml names: operations "${byId.key}" and "${byRoute.key}" both name ${routeKey}; keep one`);
+  const hit = byId ?? byRoute;
+  if (hit) {
+    configured.hits.add(hit.key);
+    const shown = typeof hit.value === "string" ? hit.value : JSON.stringify(hit.value);
+    record("config", `names.operations in lockstep.yaml: ${shown}`, parseOverride(hit.value), `names.operations "${hit.key}"`);
+  }
   const frozen = options.frozen?.get(draft.key);
   if (frozen) {
     const current = dotted(draftResourceIdents(draft), draftMethodIdent(draft));
@@ -874,6 +921,7 @@ function applyOverrides(draft: Draft, options: PlanOptions): void {
     draft.methodRule = "lockfile";
     draft.adjusted = [];
     draft.pinned = true;
+    draft.pinSource = "lockstep.lock";
     draft.why.push(`lockfile: lockstep.lock pinned ${frozen.resource}.${frozen.method}; run lockstep upgrade to rename`);
     if (current !== `${frozen.resource}.${frozen.method}`) {
       draft.alternatives.push({ name: current, rule: "path", reason: "the lockfile pin wins until lockstep upgrade" });
@@ -945,9 +993,11 @@ function resolveCollisions(drafts: Draft[]): void {
     // `createRun`, and createThreadAndRun, which flattens to it, steps aside.
     const verbatim = (draft: Draft): boolean =>
       draft.authored !== undefined && camel(draft.authored.full).toLowerCase() === draftMethodIdent(draft).toLowerCase();
+    // A shipped name outranks a new explicit one: the lock is a promise to callers.
     const ordered = [...group].sort(
       (left, right) =>
         Number(right.pinned) - Number(left.pinned) ||
+        Number(right.methodRule === "lockfile") - Number(left.methodRule === "lockfile") ||
         Number(verbatim(right)) - Number(verbatim(left)) ||
         (left.op.path.match(/\{/g)?.length ?? 0) - (right.op.path.match(/\{/g)?.length ?? 0) ||
         (METHOD_ORDER[left.op.method] ?? 9) - (METHOD_ORDER[right.op.method] ?? 9) ||
@@ -962,6 +1012,15 @@ function resolveCollisions(drafts: Draft[]): void {
       }
       const winner = used.get(want);
       const taken = draftMethodIdent(draft);
+      if (EXPLICIT_RULES.has(draft.methodRule)) {
+        // Somebody wrote this name down. Renaming it would ship a spelling nobody asked for.
+        const name = dotted(draftResourceIdents(draft), taken);
+        const mine = `${draft.pinSource ?? draft.methodRule} for ${draft.op.method.toUpperCase()} ${draft.op.path}`;
+        if (!winner) throw new Error(`naming: ${name} is a child namespace of ${key}, so ${mine} cannot use it as a method. Give it another name.`);
+        const theirs = `${winner.pinSource ?? `the ${winner.methodRule} rule`} for ${winner.op.method.toUpperCase()} ${winner.op.path}`;
+        const upgrade = winner.methodRule === "lockfile" ? ", or run lockstep upgrade to move the shipped one" : "";
+        throw new Error(`naming: ${name} is wanted twice: ${theirs}, and ${mine}. Give one of them another name${upgrade}.`);
+      }
       let chosen: string[] | undefined;
       for (const candidate of collisionCandidates(draft, winner)) {
         const ident = camel(candidate).toLowerCase();
@@ -1013,7 +1072,14 @@ export function planNames(api: ApiIR, options: PlanOptions = {}): NamePlan {
   } else {
     flatten(drafts);
   }
-  for (const draft of drafts) applyOverrides(draft, options);
+  const configured = indexOperations(options.config?.operations);
+  for (const draft of drafts) applyOverrides(draft, options, configured);
+  const unmatched = [...configured.byKey.values()].map((row) => row.key).filter((key) => !configured.hits.has(key));
+  if (unmatched.length) {
+    throw new Error(
+      `lockstep.yaml ${unmatched.map((key) => `names.operations "${key}"`).join(", ")} ${unmatched.length === 1 ? "matches" : "match"} no operation. A key is an operationId or "METHOD /path" as the spec writes it.`,
+    );
+  }
   resolveCollisions(drafts);
 
   const names = drafts.map((draft): PlannedName => {

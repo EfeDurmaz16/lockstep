@@ -215,6 +215,42 @@ describe("naming engine: overrides", () => {
     expect(got["POST /emails"]).toBe("mail.deliver");
   });
 
+  const widgets = { "GET /widgets": { id: "listWidgets" }, "GET /widgets/{id}": { id: "getWidget" }, "DELETE /widgets/{id}": { id: "deleteWidget" } };
+
+  it("refuses a names.operations key that matches no operation, and reads a lower-case method", () => {
+    expect(() => names(widgets, { operations: { listWidgetz: "widgets.all" } })).toThrow(/names\.operations "listWidgetz" matches no operation/);
+    expect(() => names(widgets, { operations: { "GET /widget/{id}": "widgets.one" } })).toThrow(/"GET \/widget\/\{id\}" matches no operation/);
+    expect(names(widgets, { operations: { "get /widgets/{id}": "widgets.one" } })["GET /widgets/{id}"]).toBe("widgets.one");
+    // Two keys for one operation: one of them would be ignored.
+    expect(() => names(widgets, { operations: { getWidget: "widgets.one", "GET /widgets/{id}": "widgets.fetch" } })).toThrow(/both name GET \/widgets\/\{id\}/);
+  });
+
+  it("refuses two explicit names that ask for one member instead of renaming one of them", () => {
+    expect(() => names(widgets, { operations: { listWidgets: "widgets.fetch", getWidget: "widgets.fetch" } })).toThrow(
+      /widgets\.fetch is wanted twice: names\.operations "listWidgets" for GET \/widgets, and names\.operations "getWidget" for GET \/widgets\/\{id\}/,
+    );
+    const marked = { ...widgets, "GET /widgets": { id: "listWidgets", name: "fetch" } };
+    expect(() => names(marked, { operations: { getWidget: "widgets.fetch" } })).toThrow(/x-lockstep-name for GET \/widgets, and names\.operations "getWidget"/);
+  });
+
+  it("refuses an explicit name that takes a member lockstep.lock pins for another operation", () => {
+    const api = parseOpenApi("naming.json", spec(widgets));
+    const lock = parseLockfile(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
+    // The new route has fewer path parameters than the frozen one, so it would win on the old ordering.
+    const grown = parseOpenApi("naming.json", spec({ ...widgets, "DELETE /widgets": { id: "purgeWidgets" } }));
+    expect(() => generateSurfaces(grown, { lockfile: lock, naming: { names: { operations: { purgeWidgets: "widgets.delete" } } } })).toThrow(
+      /widgets\.delete is wanted twice: lockstep\.lock for DELETE \/widgets\/\{id\}, and names\.operations "purgeWidgets" for DELETE \/widgets\b/,
+    );
+  });
+
+  it("refuses an x-lockstep-name or names.operations value the TypeScript surface would have to rewrite", () => {
+    expect(() => names({ "GET /widgets": { name: "widgets.constructor" } })).toThrow(/x-lockstep-name on GET \/widgets/);
+    expect(() => names({ "GET /widgets": { name: "__proto__" } })).toThrow(/x-lockstep-name on GET \/widgets/);
+    expect(() => names({ "GET /widgets": { name: "widgetsList(process.exit(7))" } })).toThrow(/x-lockstep-name on GET \/widgets/);
+    expect(() => parseNamesConfig({ operations: { listWidgets: "widgets.constructor" } })).toThrow(/operations\.listWidgets/);
+    expect(() => parseNamesConfig({ operations: { listWidgets: { method: "constructor" } } })).toThrow(/operations\.listWidgets\.method/);
+  });
+
   it("refuses a names section it cannot honor instead of ignoring it", () => {
     expect(() => parseNamesConfig({ nestin: "nested" })).toThrow(/unknown key "nestin"/);
     expect(() => parseNamesConfig({ nesting: "deep" })).toThrow(/flat or nested/);
