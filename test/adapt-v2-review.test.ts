@@ -1,9 +1,9 @@
 // One test per finding of the adversarial review of adapt v2 (PR #96).
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { runAdapt } from "../src/adapt/command.js";
+import { type Installer, runAdapt } from "../src/adapt/command.js";
 import { prepareSandbox, SANDBOX_MARKER, SandboxRefusedError, sealSandbox } from "../src/adapt/sandbox.js";
 import { parseOpenApi } from "../src/parse.js";
 
@@ -53,5 +53,31 @@ describe("--sandbox never deletes a folder lockstep did not write", () => {
     expect(() => prepareSandbox(dir, false)).toThrow(SandboxRefusedError);
     expect(existsSync(join(dir, "node_modules"))).toBe(true);
     expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("mine\n");
+  });
+});
+
+describe("adapt exit codes", () => {
+  const ir = loadOpenApi(join(FIX, "notes.yaml"));
+  // Installs notes-js as the npm package, fails pip the way a broken wheel does.
+  const install: Installer = (pkg, language, dir) => {
+    if (language === "py") throw new Error("pip install failed: no matching wheel for this platform");
+    cpSync(join(FIX, "notes-js"), join(dir, "node_modules", pkg), { recursive: true });
+  };
+
+  it("exits 1 when one requested SDK was adapted and another failed for a real reason", async () => {
+    const result = await runAdapt({ ir, positionals: ["npm:notes-sdk-js", "pypi:notes-sdk-js"], projectRoot: tempDir("lockstep-adapt-exit-"), install });
+    expect(result.runs.map((run) => run.surface.package)).toEqual(["notes-sdk-js"]);
+    expect(result.stderr).toMatch(/pip install failed/);
+    expect(result.exitCode).toBe(1);
+  });
+
+  it("exits 0 for a bare name that is only on one registry", async () => {
+    const onlyNpm: Installer = (pkg, language, dir) => {
+      if (language === "py") throw new Error("package is not on the registry. Use --from-dir with a local checkout.");
+      install(pkg, language, dir);
+    };
+    const result = await runAdapt({ ir, positionals: ["notes-sdk-js"], projectRoot: tempDir("lockstep-adapt-exit-"), install: onlyNpm });
+    expect(result.stdout).toMatch(/not on PyPI, skipped/);
+    expect(result.exitCode).toBe(0);
   });
 });

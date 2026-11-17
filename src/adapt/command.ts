@@ -24,7 +24,12 @@ export interface AdaptTarget {
   package: string;
   /** Local folder or file to read instead of installing. */
   fromDir?: string;
+  /** Came from a bare name that asks both registries: missing from one of them is not an error. */
+  bare?: boolean;
 }
+
+/** Installs `pkg` into `dir`. The default is installPublished; tests pass a local copy. */
+export type Installer = (pkg: string, language: AdaptLanguage, dir: string) => void;
 
 const LANGUAGES: Record<string, AdaptLanguage> = { ts: "ts", typescript: "ts", js: "ts", javascript: "ts", py: "py", python: "py" };
 
@@ -68,8 +73,9 @@ export function adaptTargets(positionals: string[], options: { language?: AdaptL
       out.push({ language, ecosystem: scheme[1] as "npm" | "pypi", package: scheme[2]! });
       continue;
     }
-    if (options.language !== "py") out.push({ language: "ts", ecosystem: "npm", package: raw });
-    if (options.language !== "ts" && !raw.startsWith("@")) out.push({ language: "py", ecosystem: "pypi", package: raw });
+    const bare = !options.language;
+    if (options.language !== "py") out.push({ language: "ts", ecosystem: "npm", package: raw, ...(bare ? { bare } : {}) });
+    if (options.language !== "ts" && !raw.startsWith("@")) out.push({ language: "py", ecosystem: "pypi", package: raw, ...(bare ? { bare } : {}) });
   }
   return out;
 }
@@ -140,12 +146,12 @@ function pythonPackageDir(target: string, pkg: string): string | undefined {
  * Install the package into lockstep's own folder, or into a --sandbox the user named. A user
  * folder is never wiped: see sandbox.ts. Returns the folder installed into.
  */
-function installInto(target: AdaptTarget, projectRoot: string, sandboxFlag: string | undefined): string {
+function installInto(target: AdaptTarget, projectRoot: string, sandboxFlag: string | undefined, install: Installer = installPublished): string {
   const ecosystem = target.language === "ts" ? "npm" : "pypi";
   const sandbox = sandboxFlag ? resolve(sandboxFlag) : sdkInstallDir(projectRoot, ecosystem, target.package);
   prepareSandbox(sandbox, !sandboxFlag);
   try {
-    installPublished(target.package, target.language, sandbox);
+    install(target.package, target.language, sandbox);
   } finally {
     // Whatever the install wrote, even a half-finished one, is lockstep's to replace next time.
     if (sandboxFlag) sealSandbox(sandbox);
@@ -157,7 +163,7 @@ interface Located {
   surface: SdkSurface;
 }
 
-function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string }): Located {
+function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer }): Located {
   if (target.language === "ts") {
     let dir: string;
     let version: string | undefined;
@@ -166,7 +172,7 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
       const meta = statSync(dir).isDirectory() ? packageJson(dir) : undefined;
       version = typeof meta?.version === "string" ? meta.version : undefined;
     } else {
-      const sandbox = installInto(target, projectRoot, options.sandbox);
+      const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
       dir = join(sandbox, "node_modules", ...target.package.split("/"));
       version = installedPackageVersion(sandbox, target.package, "ts");
     }
@@ -209,7 +215,7 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
   if (target.fromDir) {
     dir = resolve(target.fromDir);
   } else {
-    const sandbox = installInto(target, projectRoot, options.sandbox);
+    const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
     version = installedPackageVersion(sandbox, target.package, "py");
     const found = pythonPackageDir(sandbox, target.package);
     if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
@@ -250,6 +256,8 @@ export interface AdaptArgs {
   exportName?: string;
   versionFlag?: string;
   json?: boolean;
+  /** Test seam: install from somewhere other than the public registries. */
+  install?: Installer;
 }
 
 export interface AdaptResult {
@@ -319,11 +327,12 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   for (const target of targets) {
     let located: Located;
     try {
-      located = locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}) });
+      located = locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}), ...(args.install ? { install: args.install } : {}) });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // `adapt resend` asks both registries; a package that is only on one is not an error.
-      if (!single && isMissingPackage(error)) {
+      // A registry the user named (npm:pkg, pypi:pkg, --language) is: it was asked for.
+      if (target.bare && !single && isMissingPackage(error)) {
         out.push(`adapt ${target.package}: not on ${target.ecosystem === "npm" ? "npm" : "PyPI"}, skipped`);
         continue;
       }
@@ -348,7 +357,7 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   const stdout = args.json
     ? `${JSON.stringify(runs.map((run) => ({ coverage: run.coverage, notes: run.surface.notes, mappings: run.mappings })), null, 2)}\n`
     : out.length ? `${out.join("\n\n")}\n` : "";
-  const exitCode: AdaptResult["exitCode"] = refused || runs.length === 0 ? 2 : 0;
-  void failed;
+  // 0 only when every requested target was adapted (or, in a bare-name run, is simply not on one registry).
+  const exitCode: AdaptResult["exitCode"] = refused || runs.length === 0 ? 2 : failed ? 1 : 0;
   return { exitCode, stdout, stderr: errors.length ? `${errors.join("\n")}\n` : "", runs };
 }
