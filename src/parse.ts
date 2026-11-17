@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, normalize, resolve, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { HTTP_METHODS, bodyEncodingForContentType } from "./ir.js";
 import type {
@@ -21,8 +21,9 @@ import type {
 } from "./ir.js";
 import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
-import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
+import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
 import { arrayFormatOf, omission, pointerOf, scanUnmodeled, sortOmissions } from "./omissions.js";
+import { bundleExternalRefs } from "./bundle.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
 const TRANSPORT_HEADERS = new Set(["content-type", "accept", "authorization"]);
@@ -79,93 +80,7 @@ function parseDoc(text: string): unknown {
   return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
 }
 
-function isHttpUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value);
-}
-
-function withinRoot(rootDir: string, file: string): boolean {
-  const root = normalize(rootDir);
-  const abs = normalize(file);
-  return abs === root || abs.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
-}
-
-/** Inline relative `$ref` files next to the entry spec. `#/` refs stay for later deref. */
-export function bundleExternalRefs(
-  doc: Json,
-  entryFile: string,
-  refs?: Record<string, string>,
-  remoteDocs?: Record<string, unknown>,
-): Json {
-  const entryAbs = resolve(entryFile);
-  const rootDir = dirname(entryAbs);
-  const cache = new Map<string, unknown>();
-  cache.set(entryAbs, doc);
-
-  function loadFile(abs: string): unknown {
-    if (cache.has(abs)) return cache.get(abs);
-    if (!existsSync(abs)) {
-      cache.set(abs, undefined);
-      return undefined;
-    }
-    const parsed = parseDoc(readFileSync(abs, "utf8"));
-    cache.set(abs, parsed);
-    return parsed;
-  }
-
-  function resolveExternal(ref: string, fromFile: string, stack: Set<string>): unknown {
-    const mapped = refs && Object.keys(refs).length ? rewriteRef(ref, refs) : ref;
-    const from = mapped !== ref ? entryAbs : fromFile;
-    const hash = mapped.indexOf("#");
-    const filePart = (hash === -1 ? mapped : mapped.slice(0, hash)).trim();
-    const pointer = hash === -1 ? "" : mapped.slice(hash);
-    // A URL ref, or any ref written inside a remote document, resolves against
-    // URLs and is answered only from documents the caller fetched ahead of time.
-    const remote = isHttpUrl(filePart) || isHttpUrl(from);
-    let abs: string;
-    if (remote) {
-      try {
-        abs = filePart ? new URL(filePart, isHttpUrl(from) ? from : undefined).href : from;
-      } catch {
-        return undefined;
-      }
-    } else {
-      abs = filePart ? resolve(dirname(from), filePart) : from;
-      if (!withinRoot(rootDir, abs)) return undefined;
-    }
-    const key = `${abs}${pointer}`;
-    if (stack.has(key)) return { $ref: ref };
-    const loaded = remote ? remoteDocs?.[abs] : loadFile(abs);
-    if (loaded === undefined) return undefined;
-    const target = pointerGet(loaded, pointer);
-    if (target === undefined) return undefined;
-    stack.add(key);
-    const walked = walk(target, abs, stack);
-    stack.delete(key);
-    return walked;
-  }
-
-  function walk(node: unknown, fromFile: string, stack: Set<string>): unknown {
-    if (Array.isArray(node)) return node.map((item) => walk(item, fromFile, stack));
-    if (!isRecord(node)) return node;
-    // Inside an inlined document a `#/...` ref means that document, not the entry spec.
-    if (typeof node.$ref === "string" && (!node.$ref.startsWith("#") || fromFile !== entryAbs)) {
-      const resolved = resolveExternal(node.$ref, fromFile, stack);
-      if (resolved !== undefined) {
-        const extras = { ...node };
-        delete extras.$ref;
-        if (isRecord(resolved) && Object.keys(extras).length) {
-          return walk({ ...resolved, ...extras }, fromFile, stack);
-        }
-        return resolved;
-      }
-    }
-    const out: Json = {};
-    for (const [key, value] of Object.entries(node)) out[key] = walk(value, fromFile, stack);
-    return out;
-  }
-
-  return walk(doc, entryAbs, new Set()) as Json;
-}
+export { bundleExternalRefs } from "./bundle.js";
 
 export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string>()): Schema {
   if (!isRecord(raw)) return { kind: "any" };
@@ -913,7 +828,7 @@ export function parseOpenApi(
   if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
   const entry = existsSync(source) ? resolve(source) : "";
   if (entry || options?.remoteDocs) {
-    doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry || resolve(source), overlay?.refs, options?.remoteDocs);
+    doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry || resolve(source), { refs: overlay?.refs, remoteDocs: options?.remoteDocs });
   }
   if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
   // A YAML file that is not an OpenAPI document must refuse loudly; silently
