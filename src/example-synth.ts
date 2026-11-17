@@ -276,12 +276,29 @@ function propertyHint(objectName: string | undefined, field: string, opts: Synth
   return opts.hints?.properties.get(objectName)?.get(field);
 }
 
-function firstValid(candidates: unknown[], schema: Schema, opts: SynthOptions): unknown {
+function firstValid(candidates: unknown[], schema: Schema, opts: SynthOptions, field: string): unknown {
   for (const candidate of candidates) {
-    if (candidate === undefined) continue;
+    if (candidate === undefined || !acceptsAuthored(schema, field, candidate, opts)) continue;
     if (validateExample(schema, candidate, opts.schemas).length === 0) return candidate;
   }
   return undefined;
+}
+
+/**
+ * Whether a spec-authored scalar may stand in a documented call. Never on a
+ * secret-named field: a spec that ships `api_key: "sk_live_..."` as its example
+ * would otherwise put a key-shaped value in every doc. Never a string where the
+ * field takes a file: OpenAI's `image: "<binary image file>"` is prose, not bytes.
+ */
+function acceptsAuthored(schema: Schema, field: string, value: unknown, opts: SynthOptions): boolean {
+  if (typeof value === "object" && value !== null) return true;
+  if (isSecretName(fieldName(field))) return false;
+  const resolved = resolveSchema(schema, opts.schemas);
+  // A union accepts the scalar only through a variant that is not a file.
+  if (resolved.kind === "union") {
+    return resolved.variants.some((variant) => validateExample(variant, value, opts.schemas).length === 0 && acceptsAuthored(variant, field, value, opts));
+  }
+  return !(resolved.kind === "string" && resolved.format === "binary" && typeof value === "string");
 }
 
 /**
@@ -302,7 +319,7 @@ export function synthesize(
   // A spec-authored value for exactly this position wins when it is a valid
   // scalar. Objects and arrays still go through the minimal walk below, which
   // reads the authored children key by key.
-  if (authored !== undefined && authored !== null && typeof authored !== "object" && validateExample(resolved, authored, opts.schemas).length === 0) {
+  if (authored !== undefined && authored !== null && typeof authored !== "object" && acceptsAuthored(resolved, field, authored, opts) && validateExample(resolved, authored, opts.schemas).length === 0) {
     return authored;
   }
   if (resolved.kind === "any") return depth === 0 ? {} : stringFor(name, opts);
@@ -391,7 +408,7 @@ export function synthesize(
   for (const key of keys) {
     const property = resolved.properties[key] ?? { kind: "string" as const, nullable: false };
     const hint = propertyHint(resolved.name, key, opts);
-    const hinted = hint ? firstValid([hint.example, hint.default], property, opts) : undefined;
+    const hinted = hint ? firstValid([hint.example, hint.default], property, opts, key) : undefined;
     record[key] = hinted !== undefined && source?.[key] === undefined
       ? hinted
       : synthesize(property, key, { ...opts, subject: subjectFor(resolved.name, opts.subject) }, depth + 1, next, source?.[key] ?? hint?.example);
@@ -482,7 +499,8 @@ function isScalar(value: unknown): value is Scalar {
 
 /** A required parameter's documented value. A declared example, default or enum wins. */
 export function synthesizeParam(param: Param, opts: SynthOptions): QueryValue {
-  const declared = declaredArg(param);
+  // A secret-named parameter never shows the spec's own example: it may be a real key.
+  const declared = isSecretName(fieldName(param.name)) ? undefined : declaredArg(param);
   if (declared !== undefined) return declared;
   const value = synthesize(param.schema, param.name, opts);
   if (isScalar(value)) return value;

@@ -154,3 +154,26 @@ describe("documented requests pass the spec's own constraints, not only the IR's
     expect(fromPattern("^(?=.*[A-Z]).+$")).toBeUndefined();
   });
 });
+
+describe("spec examples never put a credential or prose into a documented call", () => {
+  it("drops examples and defaults on secret-named fields and params", () => {
+    const text = fixture("secret-examples.yaml");
+    const api = parseOpenApi("secret-examples", text);
+    const files = generateSurfaces(api, { specText: text }).files;
+    for (const path of ["README.md", "AGENTS.md", "llms-full.txt", "reference/connections.md", "sdk.ts"]) {
+      expect(files[path], path).toBeDefined();
+      expect(files[path], path).not.toMatch(/sk_live_|hunter2|whsec_/);
+    }
+    // The non-secret example still wins.
+    expect(files["reference/connections.md"]).toContain('name: "Production warehouse"');
+  });
+
+  it("sends a file, not the example's prose, to a binary field", () => {
+    const text = fixture("secret-examples.yaml");
+    const api = parseOpenApi("secret-examples", text);
+    const upload = docCalls(api, text).find(({ op }) => op.id === "uploadImage")!;
+    expect(upload.call.usesUpload).toBe(true);
+    expect(upload.call.ts).not.toContain("<binary image file>");
+  });
+});
+
