@@ -45,6 +45,24 @@ describe("release workflow", () => {
     expect(publishRuns).not.toMatch(/npm (stage )?publish(?![^\n]*--ignore-scripts)/);
   });
 
+  it("hands npm the proved tarball itself in every publish mode, never a repack", () => {
+    const publishRuns = WORKFLOW.jobs.publish!.steps.map((step) => step.run ?? "").join("\n");
+    const publishLines = publishRuns.split("\n").filter((line) => /\bnpm (stage )?publish\b/.test(line));
+    expect(publishLines.length).toBe(2);
+    for (const line of publishLines) expect(line).toContain('"$RUNNER_TEMP/release/$TARBALL"');
+    expect(publishRuns).not.toMatch(/\btar\s+-?[a-z]*x/);
+  });
+
+  it("publishes only from main", () => {
+    expect(WORKFLOW.jobs.publish!.if).toContain("github.ref == 'refs/heads/main'");
+  });
+
+  it("pins every action to a commit sha", () => {
+    const uses = Object.values(WORKFLOW.jobs).flatMap((job) => job.steps.map((step) => step.uses).filter((value): value is string => Boolean(value)));
+    expect(uses.length).toBeGreaterThan(0);
+    for (const value of uses) expect(value).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
+  });
+
   it("never interpolates dispatch input into a shell script", () => {
     for (const job of Object.values(WORKFLOW.jobs)) {
       for (const step of job.steps) expect(step.run ?? "").not.toContain("${{");

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BIN_NAME, BIN_PATH, PACKAGE_NAME, startCommand } from "../src/product.js";
-import { checkLicenses, checkManifest, checkPackedFiles, licenseAllowed, readManifest, REQUIRED_PACKED_FILES } from "../src/release-package.js";
+import { changelogHasVersion, checkLicenses, checkManifest, checkPackedFiles, licenseAllowed, readManifest, REQUIRED_PACKED_FILES } from "../src/release-package.js";
 
 const ROOT = resolve(".");
 
@@ -41,6 +41,13 @@ describe("release package", () => {
 
   it("fails a renamed package until package.json follows src/product.ts", () => {
     expect(failedIds(checkManifest(ROOT, { ...readManifest(ROOT), name: "renamed" }))).toEqual(["manifest.identity"]);
+  });
+
+  it("fails a version that has no CHANGELOG heading", () => {
+    expect(failedIds(checkManifest(ROOT, { ...readManifest(ROOT), version: "9.9.9" }))).toContain("manifest.changelog");
+    expect(changelogHasVersion("## [0.2.0]\n", "0.2.0")).toBe(true);
+    expect(changelogHasVersion("## [0.2.0] - 2026-11-17\n", "0.2.0")).toBe(true);
+    expect(changelogHasVersion("## [0.2.01]\n## [0.2.0-rc.1]\nsee 0.2.0\n", "0.2.0")).toBe(false);
   });
 
   it("fails a license with no LICENSE file to back it", () => {

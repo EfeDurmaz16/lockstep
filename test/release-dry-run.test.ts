@@ -8,7 +8,7 @@ import { REQUIRED_PACKED_FILES } from "../src/release-package.js";
 /** A minimal checkout: this repo's package.json and the files it names. */
 function fixtureRoot(): string {
   const root = mkdtempSync(join(tmpdir(), "lockstep-release-fixture-"));
-  const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { files: string[]; dependencies: Record<string, string> };
+  const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string; files: string[]; dependencies: Record<string, string> };
   pkg.dependencies = {};
   writeFileSync(join(root, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`);
   for (const entry of pkg.files) {
@@ -23,6 +23,7 @@ function fixtureRoot(): string {
   mkdirSync(join(root, "dist/src"), { recursive: true });
   writeFileSync(join(root, "dist/src/cli.js"), "");
   writeFileSync(join(root, "docs/install.md"), "npx lockstep init\n");
+  writeFileSync(join(root, "CHANGELOG.md"), `# Changelog\n\n## [${pkg.version}]\n`);
   return root;
 }
 

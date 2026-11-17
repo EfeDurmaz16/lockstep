@@ -88,6 +88,12 @@ function repositoryUrl(value: unknown): string | undefined {
   return undefined;
 }
 
+/** Does the changelog have a `## [<version>]` heading, optionally followed by a date? */
+export function changelogHasVersion(text: string, version: string): boolean {
+  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^## \\[${escaped}\\](?:[ \\t].*)?$`, "m").test(text);
+}
+
 /** package.json fields, against the product constants and the files on disk. */
 export function checkManifest(root: string, pkg: ReleaseManifestFields = readManifest(root)): ReleaseCheck[] {
   const checks: ReleaseCheck[] = [];
@@ -122,6 +128,14 @@ export function checkManifest(root: string, pkg: ReleaseManifestFields = readMan
     license.push(`LICENSE does not start with "${pkg.license} License"`);
   }
   checks.push(check("manifest.license", license, `${String(pkg.license)}, LICENSE file agrees`));
+
+  const changelog: string[] = [];
+  const changelogPath = join(root, "CHANGELOG.md");
+  if (!existsSync(changelogPath)) changelog.push("CHANGELOG.md is missing");
+  else if (typeof pkg.version === "string" && !changelogHasVersion(readFileSync(changelogPath, "utf8"), pkg.version)) {
+    changelog.push(`CHANGELOG.md has no "## [${pkg.version}]" heading; write the release note for this version first`);
+  }
+  checks.push(check("manifest.changelog", changelog, `CHANGELOG.md has ## [${String(pkg.version)}]`));
 
   const engines: string[] = [];
   if (pkg.engines?.node !== ">=22") engines.push(`engines.node is ${JSON.stringify(pkg.engines?.node)}, docs promise ">=22"`);
