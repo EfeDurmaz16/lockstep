@@ -16,6 +16,11 @@ Read this first:
 - **A rerun never duplicates.** The comment, the check run, the pull request
   and the issue are found again by a hidden marker and edited in place. When
   what is already there says the same thing, nothing is sent.
+- **Only its own objects are edited.** A comment or issue is adopted when it
+  carries the marker and this token wrote it: the same login for a personal
+  access token, a Bot account for a GitHub App or the Actions `GITHUB_TOKEN`
+  (which cannot name itself). A person who pastes the marker into a comment or
+  an issue does not get it edited or closed.
 - **Only reads are retried.** A write that failed is not sent again by the same
   run, because it may have landed. Run the command again: it reads what exists
   first and continues from there.

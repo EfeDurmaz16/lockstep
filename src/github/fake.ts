@@ -27,8 +27,14 @@ export interface RecordedRequest {
 
 interface TreeEntry { sha: string; mode: string }
 interface CommitObject { sha: string; tree: string; parents: string[]; message: string }
-interface CommentObject { id: number; issue: number; body: string }
-interface IssueObject { number: number; title: string; body: string; state: "open" | "closed"; labels: string[]; isPull: boolean }
+export interface FakeAuthor { login: string; type: "User" | "Bot" }
+/** The author of what an installation token writes, as GitHub shows it. */
+export const FAKE_BOT: FakeAuthor = { login: "lockstep-sync[bot]", type: "Bot" };
+/** The author of comments and issues seeded as if a person wrote them. */
+export const FAKE_HUMAN: FakeAuthor = { login: "octocat", type: "User" };
+
+interface CommentObject { id: number; issue: number; body: string; user: FakeAuthor }
+interface IssueObject { number: number; title: string; body: string; state: "open" | "closed"; labels: string[]; isPull: boolean; user: FakeAuthor }
 interface PullObject { number: number; title: string; body: string; state: "open" | "closed"; head: string; base: string; draft: boolean; merged: boolean }
 interface CheckRunObject { id: number; name: string; head_sha: string; status: string; conclusion?: string; output?: { title?: string; summary?: string; annotations: unknown[] } }
 
@@ -57,6 +63,12 @@ export interface FakeGitHubOptions {
   maxPerPage?: number;
   /** Mark recursive tree listings as truncated. */
   truncateTrees?: boolean;
+  /**
+   * The token is a user token for this login: GET /user names it, and what it
+   * writes is authored by it. Unset, the token acts as an installation token:
+   * GET /user answers 403 and writes are authored by FAKE_BOT.
+   */
+  tokenLogin?: string;
 }
 
 function sha1(value: unknown): string {
@@ -136,17 +148,23 @@ export class FakeGitHub {
   }
 
   /** Create an issue or pull request record directly, as if a human had opened it. */
-  seedIssue(name: string, issue: { title: string; body?: string; labels?: string[]; isPull?: boolean }): number {
+  seedIssue(name: string, issue: { title: string; body?: string; labels?: string[]; isPull?: boolean; author?: FakeAuthor }): number {
     const state = this.repo(name);
     const number = Math.max(0, ...state.issues.map((row) => row.number), ...state.pulls.map((row) => row.number)) + 1;
-    state.issues.push({ number, title: issue.title, body: issue.body ?? "", state: "open", labels: issue.labels ?? [], isPull: issue.isPull ?? false });
+    state.issues.push({ number, title: issue.title, body: issue.body ?? "", state: "open", labels: issue.labels ?? [], isPull: issue.isPull ?? false, user: issue.author ?? FAKE_HUMAN });
     return number;
   }
 
-  seedComment(name: string, issue: number, body: string): number {
+  /** A comment, written by a person unless `author` says otherwise. */
+  seedComment(name: string, issue: number, body: string, author: FakeAuthor = FAKE_HUMAN): number {
     const id = this.nextId++;
-    this.repo(name).comments.push({ id, issue, body });
+    this.repo(name).comments.push({ id, issue, body, user: author });
     return id;
+  }
+
+  /** Who the token writes as. */
+  get writer(): FakeAuthor {
+    return this.options.tokenLogin ? { login: this.options.tokenLogin, type: "User" } : FAKE_BOT;
   }
 
   // Read access to state, for assertions.
@@ -241,6 +259,9 @@ export class FakeGitHub {
     if (!authorization) return fail(401, "Requires authentication");
     if (method !== "GET" && this.options.readOnly) return fail(403, "Resource not accessible by integration");
 
+    if (url.pathname === "/user" && method === "GET") {
+      return this.options.tokenLogin ? send(200, { login: this.options.tokenLogin, type: "User" }) : fail(403, "Resource not accessible by integration");
+    }
     const match = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(url.pathname);
     if (!match) return fail(404, "Not Found");
     const name = `${match[1]}/${match[2]}`;
@@ -263,6 +284,7 @@ export class FakeGitHub {
       body: issue.body,
       state: issue.state,
       labels: issue.labels.map((label) => ({ name: label })),
+      user: issue.user,
       html_url: `${htmlBase}/issues/${issue.number}`,
       ...(issue.isPull ? { pull_request: {} } : {}),
     });
@@ -280,6 +302,7 @@ export class FakeGitHub {
     const commentJson = (comment: CommentObject): Record<string, unknown> => ({
       id: comment.id,
       body: comment.body,
+      user: comment.user,
       html_url: `${htmlBase}/issues/${comment.issue}#issuecomment-${comment.id}`,
     });
     const checkJson = (run: CheckRunObject): Record<string, unknown> => ({
@@ -302,7 +325,7 @@ export class FakeGitHub {
       if (method === "GET") return page(state.comments.filter((comment) => comment.issue === issue).map(commentJson));
       if (method === "POST") {
         if (typeof record.body !== "string") return fail(422, "Validation Failed");
-        const comment: CommentObject = { id: this.nextId++, issue, body: record.body };
+        const comment: CommentObject = { id: this.nextId++, issue, body: record.body, user: this.writer };
         state.comments.push(comment);
         return send(201, commentJson(comment));
       }
@@ -334,6 +357,7 @@ export class FakeGitHub {
         state: "open",
         labels: Array.isArray(record.labels) ? record.labels.filter((label): label is string => typeof label === "string") : [],
         isPull: false,
+        user: this.writer,
       };
       state.issues.push(issue);
       return send(201, issueJson(issue));

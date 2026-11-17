@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { FakeGitHub } from "../src/github/fake.js";
+import { FAKE_BOT, FAKE_HUMAN, type FakeGitHub } from "../src/github/fake.js";
 import { marker, upsertCheckRun, upsertComment, upsertIssue, fitBody, BODY_LIMIT } from "../src/github/upsert.js";
 import { clientFor, startFake } from "./helpers/github-fixture.js";
 
@@ -33,7 +33,7 @@ describe("sticky pull request comment", () => {
     fake = await startFake({ maxPerPage: 2 });
     fake.seedRepo("acme/api");
     for (let i = 0; i < 5; i += 1) fake.seedComment("acme/api", 7, `human comment ${i}`);
-    const ours = fake.seedComment("acme/api", 7, `${MARK}\nold`);
+    const ours = fake.seedComment("acme/api", 7, `${MARK}\nold`, FAKE_BOT);
     const result = await upsertComment(clientFor(fake, true), REPO, 7, MARK, `${MARK}\nnew`);
     expect(result).toMatchObject({ action: "updated", id: ours });
     expect(fake.comments("acme/api")).toHaveLength(6);
@@ -53,7 +53,7 @@ describe("sticky pull request comment", () => {
     fake = await startFake();
     fake.seedRepo("acme/api");
     expect((await upsertComment(clientFor(fake, false), REPO, 7, MARK, `${MARK}\nx`)).action).toBe("would-create");
-    fake.seedComment("acme/api", 7, `${MARK}\nold`);
+    fake.seedComment("acme/api", 7, `${MARK}\nold`, FAKE_BOT);
     expect((await upsertComment(clientFor(fake, false), REPO, 7, MARK, `${MARK}\nx`)).action).toBe("would-update");
     expect(fake.writes()).toEqual([]);
   });
@@ -62,13 +62,33 @@ describe("sticky pull request comment", () => {
     // A body edited in the GitHub web editor (a ticked checkbox) comes back with CRLF line endings.
     fake = await startFake();
     fake.seedRepo("acme/api");
-    fake.seedComment("acme/api", 7, `${MARK}\r\n| a | b |\r\nlast`);
+    fake.seedComment("acme/api", 7, `${MARK}\r\n| a | b |\r\nlast`, FAKE_BOT);
     fake.clearRequests();
     const result = await upsertComment(clientFor(fake, true), REPO, 7, MARK, `${MARK}\n| a | b |  \nlast\n`);
     expect(result.action).toBe("unchanged");
     expect(fake.writes()).toEqual([]);
     // A real difference is still an edit.
     expect((await upsertComment(clientFor(fake, true), REPO, 7, MARK, `${MARK}\n| a | c |\nlast\n`)).action).toBe("updated");
+  });
+
+  it("never edits a comment a person wrote, even when it carries the marker", async () => {
+    fake = await startFake();
+    fake.seedRepo("acme/api");
+    const quoted = fake.seedComment("acme/api", 7, `Look at this: ${MARK}\nsays nothing changed`, FAKE_HUMAN);
+    const result = await upsertComment(clientFor(fake, true), REPO, 7, MARK, `${MARK}\nreal`);
+    expect(result.action).toBe("created");
+    expect(result.id).not.toBe(quoted);
+    expect(fake.comments("acme/api").find((comment) => comment.id === quoted)?.body).toBe(`Look at this: ${MARK}\nsays nothing changed`);
+  });
+
+  it("with a personal token, adopts only comments that token's own login wrote", async () => {
+    fake = await startFake({ tokenLogin: "release-bot" });
+    fake.seedRepo("acme/api");
+    fake.seedComment("acme/api", 7, `${MARK}\nby someone else`, FAKE_HUMAN);
+    fake.seedComment("acme/api", 7, `${MARK}\nby another app`, FAKE_BOT);
+    const own = fake.seedComment("acme/api", 7, `${MARK}\nold`, { login: "release-bot", type: "User" });
+    expect(await upsertComment(clientFor(fake, true), REPO, 7, MARK, `${MARK}\nnew`)).toMatchObject({ action: "updated", id: own });
+    expect(fake.comments("acme/api").map((comment) => comment.body)).toEqual([`${MARK}\nby someone else`, `${MARK}\nby another app`, `${MARK}\nnew`]);
   });
 
   it("reports a read-only token (a fork pull request) instead of failing the run", async () => {
@@ -139,7 +159,7 @@ describe("issue per hand-written SDK", () => {
   it("reads an issue body stored with CRLF line endings as unchanged", async () => {
     fake = await startFake();
     fake.seedRepo("acme/api");
-    fake.seedIssue("acme/api", { title: input.title, body: `${mark}\r\nfindings v1`, labels: ["lockstep"] });
+    fake.seedIssue("acme/api", { title: input.title, body: `${mark}\r\nfindings v1`, labels: ["lockstep"], author: FAKE_BOT });
     fake.clearRequests();
     expect((await upsertIssue(clientFor(fake, true), REPO, input)).action).toBe("unchanged");
     expect(fake.writes()).toEqual([]);
@@ -149,10 +169,20 @@ describe("issue per hand-written SDK", () => {
     fake = await startFake();
     fake.seedRepo("acme/api");
     fake.seedIssue("acme/api", { title: "unrelated", labels: ["bug"] });
-    const ours = fake.seedIssue("acme/api", { title: "SDK out of date", body: `${mark}\nold`, labels: [] });
+    const ours = fake.seedIssue("acme/api", { title: "SDK out of date", body: `${mark}\nold`, labels: [], author: FAKE_BOT });
     const result = await upsertIssue(clientFor(fake, true), REPO, input);
     expect(result).toMatchObject({ action: "updated", id: ours });
     expect(fake.issues("acme/api")).toHaveLength(2);
+  });
+
+  it("never closes or edits an issue a person opened with the marker in it", async () => {
+    fake = await startFake();
+    fake.seedRepo("acme/api");
+    const theirs = fake.seedIssue("acme/api", { title: "please close me", body: `${mark}\nforged`, labels: ["lockstep"] });
+    expect((await upsertIssue(clientFor(fake, true), REPO, { ...input, resolved: true })).action).toBe("unchanged");
+    expect(fake.writes()).toEqual([]);
+    expect(fake.issues("acme/api").find((issue) => issue.number === theirs)).toMatchObject({ state: "open", body: `${mark}\nforged` });
+    expect((await upsertIssue(clientFor(fake, true), REPO, input)).action).toBe("created");
   });
 
   it("does not mistake a pull request that quotes the marker for its issue", async () => {

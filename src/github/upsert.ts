@@ -1,4 +1,4 @@
-import { GitHubApiError, repoName, repoPath, type GitHubClient, type RepoRef } from "./client.js";
+import { GitHubApiError, repoName, repoPath, type GitHubClient, type RepoRef, type TokenIdentity } from "./client.js";
 import type { Annotation } from "./output.js";
 
 /**
@@ -50,7 +50,21 @@ function forbidden(error: unknown): error is GitHubApiError {
   return error instanceof GitHubApiError && (error.status === 403 || error.status === 401);
 }
 
-interface CommentRow { id: number; body?: string | null; html_url?: string }
+interface Author { login?: string; type?: string }
+
+interface CommentRow { id: number; body?: string | null; html_url?: string; user?: Author | null }
+
+/**
+ * Whether an object was written by this token. The marker alone is not
+ * enough: anyone who can comment or open an issue can paste it, and the bot
+ * would then edit or close their text. A user token must match by login; an
+ * installation token writes as a Bot account, and no human account is one.
+ */
+export function writtenBy(identity: TokenIdentity, author: Author | null | undefined): boolean {
+  if (identity.kind === "user") return author?.login === identity.login;
+  if (identity.kind === "app") return author?.type === "Bot";
+  return false;
+}
 
 /** GitHub rejects comment and issue bodies over 65536 characters. */
 export const BODY_LIMIT = 65_536;
@@ -69,7 +83,8 @@ export async function upsertComment(
     return { action: "would-write", note: "no token: existing comments were not read" };
   }
   const listed = await client.list<CommentRow>(`${repoPath(repo)}/issues/${issueNumber}/comments`, {}, 30);
-  const matches = listed.items.filter((comment) => carries(comment.body, mark));
+  const identity = await client.identity();
+  const matches = listed.items.filter((comment) => carries(comment.body, mark) && writtenBy(identity, comment.user));
   const existing = matches[0];
   const duplicates = matches.length > 1 ? { duplicates: matches.length - 1 } : {};
   if (!existing && listed.truncated) {
@@ -188,6 +203,7 @@ export interface IssueRow {
   html_url?: string;
   pull_request?: unknown;
   state?: string;
+  user?: Author | null;
 }
 
 const ISSUE_SCAN_PAGES = 10;
@@ -206,7 +222,8 @@ export interface FoundIssue {
  */
 export async function findIssue(client: GitHubClient, repo: RepoRef, mark: string, labels: readonly string[]): Promise<FoundIssue | undefined> {
   if (!client.canRead) return undefined;
-  const isOurs = (issue: IssueRow): boolean => !issue.pull_request && carries(issue.body, mark);
+  const identity = await client.identity();
+  const isOurs = (issue: IssueRow): boolean => !issue.pull_request && carries(issue.body, mark) && writtenBy(identity, issue.user);
   let matches: IssueRow[] = [];
   let exhausted = true;
   const label = labels[0];

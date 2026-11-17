@@ -85,6 +85,18 @@ function hasNextLink(header: string | null): boolean {
   return !!header && /<[^>]+>;\s*rel="next"/.test(header);
 }
 
+/**
+ * Who a token writes as. A user token (a personal access token) can name
+ * itself through GET /user. An installation token (a GitHub App, or the
+ * Actions GITHUB_TOKEN) cannot: GET /user is not open to it, and what it
+ * writes is authored by a Bot account.
+ */
+export type TokenIdentity =
+  | { kind: "user"; login: string }
+  | { kind: "app" }
+  /** No token: nothing was read. */
+  | { kind: "unknown" };
+
 export class GitHubClient {
   readonly write: boolean;
   readonly planned: PlannedWrite[] = [];
@@ -96,6 +108,7 @@ export class GitHubClient {
   private readonly fetchImpl: typeof fetch;
   private readonly log?: (line: string) => void;
   private readonly sleep: (ms: number) => Promise<void>;
+  private identityLookup?: Promise<TokenIdentity>;
 
   constructor(options: GitHubClientOptions) {
     this.write = options.write;
@@ -110,6 +123,22 @@ export class GitHubClient {
   /** Reads need a token: without one the plan is built offline and says so. */
   get canRead(): boolean {
     return this.token !== undefined;
+  }
+
+  /** Who this token writes as. Read once per client. */
+  identity(): Promise<TokenIdentity> {
+    this.identityLookup ??= (async (): Promise<TokenIdentity> => {
+      if (!this.canRead) return { kind: "unknown" };
+      try {
+        const user = await this.get<{ login?: unknown }>("/user");
+        return typeof user.login === "string" && user.login ? { kind: "user", login: user.login } : { kind: "app" };
+      } catch (error) {
+        // An installation token is refused here. A rate limit is not an answer about identity.
+        if (error instanceof GitHubApiError && (error.status === 403 || error.status === 404) && !/rate limit exceeded|exceeded a secondary rate limit/i.test(error.message)) return { kind: "app" };
+        throw error;
+      }
+    })();
+    return this.identityLookup;
   }
 
   /** Remove the token from any text before it leaves this class. */
