@@ -137,6 +137,7 @@ const VALUE_FLAGS = new Set([
   "--out",
   "--mcp",
   "--mode",
+  "--previous",
   "--config",
   "--base-url",
   "--ir",
@@ -429,7 +430,20 @@ async function generate(argv: string[]): Promise<void> {
   });
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
+  // The kit's changelog is history: keep it, and add an entry when the previous spec is named.
+  const changelogPath = join(out, "CHANGELOG.md");
+  const changelogHistory = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
+  const previousPath = arg("--previous", argv);
+  if (previousPath && !existsSync(resolve(previousPath))) {
+    throw new Error(`${previousPath} not found. --previous takes the earlier OpenAPI or GraphQL file, for the changelog entry and migration guide.`);
+  }
+  const previousText = previousPath ? readFileSync(resolve(previousPath), "utf8") : undefined;
+  const previous = previousPath && previousText !== undefined
+    ? { api: parseApiSource(resolve(previousPath), previousText, { overlay: project?.overlay, webhookSignature: project?.webhookSignature, graphqlName: graphqlProjectName(argv, project) }), specText: previousText }
+    : undefined;
   const files = generateSurfaces(ir, {
+    ...(previous ? { previous } : {}),
+    ...(changelogHistory ? { changelogHistory } : {}),
     publish: project?.publish,
     pythonLie: argv.includes("--python-lie"),
     sanitizeIds: !argv.includes("--no-sanitize"),

@@ -63,7 +63,7 @@ describe("P3 cluster A surface", () => {
   const py = files["sdk.py"] ?? "";
   const mcp = files["mcp.ts"] ?? "";
 
-  it("names parameter objects, drops operationId from docs, and writes examples that are real calls", () => {
+  it("names parameter objects, drops operationId from docs, and documents real example calls", () => {
     expect(ts).not.toMatch(/^\s+\* operationId:/m);
     expect(py).not.toMatch(/operationId:/);
     expect(mcp).toContain("operationId");
@@ -75,14 +75,17 @@ describe("P3 cluster A surface", () => {
     expect(ts).toMatch(/export (type|interface) KeysCreateBody/);
     expect(ts).toContain("org?: string | Array<string>");
     expect(ts).not.toMatch(/org\?: string \| Array<string> \| unknown/);
-    expect(ts).not.toMatch(/name_1|key_1|keys_1/);
-    // Every example is a call that compiles: real arguments, never a "{ ... }" placeholder.
-    expect(ts).toMatch(/@example\n\s+\* const result = await client\.keys\.list\(\);/);
-    expect(ts).toMatch(/@example\n\s+\* const result = await client\.keys\.create\(\{ name: "[^"]+" \}\);/);
+    // The only `key_1` is the reference store's first seeded key, used as the
+    // documented path value; no identifier or body value carries a _1 suffix.
+    expect(ts.replaceAll('client.keys.get("key_1")', "")).not.toMatch(/name_1|key_1|keys_1/);
+    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.list\(\)/);
+    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.create\(\{ name: "Example key" \}\)/);
     expect(ts).not.toContain("{ ... }");
+    // #85 emits resource members as class methods, two spaces in.
     const getAt = ts.search(/^  get\(/m);
     const getDoc = ts.slice(ts.lastIndexOf("/**", getAt), getAt);
     expect(getDoc).toContain("Get a key");
+    expect(getDoc).toMatch(/@example\n\s+\* await client\.keys\.get\("key_1"\)/);
     const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
     expect(again).toBe(ts);
   });

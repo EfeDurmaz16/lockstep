@@ -103,10 +103,13 @@ describe("artifact delivery metadata", () => {
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
     expect(files["README.md"]).toContain(`from ${pythonImport} import`);
     expect(files["README.md"]).not.toContain("from sdk import");
-    expect(files["README.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`${pythonImport}\`.`);
+    expect(files["MAINTAINING.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`${pythonImport}\`.`);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(pkg.name)}`);
-    expect(files["README.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
-    expect(files["README.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
+    // No publish target is declared, so the README installs from this folder, never by a guessed registry name.
+    expect(files["README.md"]).toContain(`npm install /path/to/${pkg.name}-kit`);
+    expect(files["README.md"]).toContain(`pip install /path/to/${pkg.name}-kit`);
+    expect(files["MAINTAINING.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
+    expect(files["MAINTAINING.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
     expect(files["README.md"]).not.toMatch(/\btsx\b/i);
     expect(files["cli.ts"]).toContain('from "./sdk.ts"');
     // The contract is that every surface reaches the SDK by a relative path inside this
@@ -119,10 +122,10 @@ describe("artifact delivery metadata", () => {
     expect(files["quickstart.mjs"]).toContain(`from ${JSON.stringify(pkg.name)}`);
     expect(files["quickstart.py"]).toContain("with ");
     expect(files["quickstart_async.py"]).toContain("async with ");
-    expect(files["README.md"]).toContain("lockstep publish --npm --pypi --initial-release");
-    expect(files["README.md"]).toContain("lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json");
-    expect(files["README.md"]).toContain('"initialRelease": true');
-    expect(files["README.md"]).toContain(`"irSha256": "${canonicalIrSha256(ir)}"`);
+    expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --initial-release");
+    expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json");
+    expect(files["MAINTAINING.md"]).toContain('"initialRelease": true');
+    expect(files["MAINTAINING.md"]).toContain(`"irSha256": "${canonicalIrSha256(ir)}"`);
   });
 
   it("builds a wheel whose typed sdk package is the verified source", () => {

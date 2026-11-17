@@ -4,40 +4,62 @@ Sampled check 4. Generated README examples compile, run against the reference se
 
 | Spec | runnable | unrunnable | failed |
 | --- | ---: | ---: | ---: |
-| harbor | 3 | 1 | 0 |
-| polar-slice | 3 | 1 | 0 |
-| pokeapi-slice | 3 | 1 | 0 |
+| harbor | 12 | 0 | 0 |
+| polar-slice | 12 | 0 | 0 |
+| pokeapi-slice | 10 | 0 | 0 |
 
 # harbor executable docs
 
-Runnable 3. Unrunnable 1. Failed 0. ok.
+Runnable 12. Unrunnable 0. Failed 0. ok.
 
 | Example | Result |
 | --- | --- |
 | ts | ok |
 | python | ok |
+| ts | ok |
+| python | ok |
 | python-async | ok |
-| go | labeled unrunnable |
+| ts | ok |
+| python | ok |
+| ts | ok |
+| python | ok |
+| ts | ok |
+| python | ok |
+| cli | ok |
 
 # polar-slice executable docs
 
-Runnable 3. Unrunnable 1. Failed 0. ok.
+Runnable 12. Unrunnable 0. Failed 0. ok.
 
 | Example | Result |
 | --- | --- |
 | ts | ok |
 | python | ok |
+| ts | ok |
+| python | ok |
 | python-async | ok |
-| go | labeled unrunnable |
+| ts | ok |
+| python | ok |
+| ts | ok |
+| python | ok |
+| ts | ok |
+| python | ok |
+| cli | ok |
 
 # pokeapi-slice executable docs
 
-Runnable 3. Unrunnable 1. Failed 0. ok.
+Runnable 10. Unrunnable 0. Failed 0. ok.
 
 | Example | Result |
 | --- | --- |
 | ts | ok |
 | python | ok |
 | python-async | ok |
-| go | labeled unrunnable |
+| ts | ok |
+| python | ok |
+| ts | ok |
+| python | ok |
+| ts | ok |
+| python | ok |
+| cli | ok |
 

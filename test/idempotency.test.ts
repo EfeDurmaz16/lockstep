@@ -307,14 +307,12 @@ print(json.dumps(out))`,
     expect(files["sdk.ts"]).not.toMatch(/randomUUID/);
     expect(files["sdk.py"]).not.toMatch(/uuid/);
     // The JSDoc example is what a caller copies, so it carries the key.
-    // It is a call that compiles: real required fields, never a `{ ... }` placeholder.
-    expect(files["sdk.ts"]).toMatch(/await client\.payments\.create\(\{ [^\n]+ \}, \{ "Idempotency-Key": "your-stable-request-id" \}\)/);
-    expect(files["sdk.ts"]).not.toContain("{ ... }");
+    expect(files["sdk.ts"]).toContain('await client.payments.create({ amount: 2000 }, { "Idempotency-Key": "your-stable-request-id" })');
     const readme = files["README.md"] ?? "";
     expect(readme).toContain("## Idempotency");
     expect(readme).toContain("`Idempotency-Key` is required on 1 of the 1 write operations");
-    expect(readme).toContain('await client.payments.create({ ... }, { "Idempotency-Key": orderId });');
-    expect(readme).toMatch(/row = client\.payments\.create\(amount=\d+, idempotency_key=order_id\)/);
+    expect(readme).toContain('await client.payments.create({ amount: 2000 }, { "Idempotency-Key": orderId });');
+    expect(readme).toMatch(/payment = client\.payments\.create\(amount=\d+, idempotency_key=order_id\)/);
     expect(readme).not.toContain('headers={"Idempotency-Key": order_id}');
   });
 
@@ -322,22 +320,26 @@ print(json.dumps(out))`,
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     const readme = files["README.md"] ?? "";
     const section = readme.slice(readme.indexOf("## Idempotency"));
-    const example = section.match(/```python\n([\s\S]*?)```/)?.[1];
-    expect(example).toBeDefined();
-    expect(example).not.toMatch(/# unrunnable/);
+    const setup = readme.match(/<!-- setup -->\n```python\n([\s\S]*?)```/)?.[1];
+    const snippet = section.match(/```python\n([\s\S]*?)```/)?.[1];
+    expect(setup).toBeDefined();
+    expect(snippet).toBeDefined();
+    expect(snippet).not.toMatch(/# unrunnable/);
+    // The README's snippets run after its setup fence, the way a reader runs them.
+    const example = `${setup}\n${snippet}`;
     const dir = mkdtempSync(join(tmpdir(), "lockstep-idem-docs-"));
     writeGenerated(dir, files);
     const bank = await startBank();
     try {
       const result = await runPy(
         dir,
-        `${example}\nprint(json.dumps(row))`,
-        { LOCKSTEP_BASE_URL: bank.url },
+        example,
+        { BANK_BASE_URL: bank.url },
       );
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toBe("");
       expect(JSON.parse(result.stdout.trim())).toMatchObject({ id: "pay_1", replayed: false });
-      expect(bank.created).toEqual([{ id: "pay_1", key: "order-42" }]);
+      expect(bank.created).toEqual([{ id: "pay_1", key: "order-1001" }]);
     } finally {
       await bank.close();
     }

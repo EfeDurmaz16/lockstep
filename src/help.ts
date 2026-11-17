@@ -97,7 +97,7 @@ pointer into the spec. The full list is in the IR (lockstep analyze --out).
 --fetch-refs reads remote $ref URLs first (https, or http on loopback; every redirect hop is checked and private addresses are refused).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [spec] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
 docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
@@ -112,6 +112,12 @@ callTool, and refuses a spec with more than 15 modeled operations.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
 A generated kit can run lockstep generate again from that folder.
+Docs: README.md for users (every example runs in check claim 4),
+MAINTAINING.md, api.md, reference/<resource>.md, llms.txt, llms-full.txt,
+AGENTS.md and skills/<api>-<resource>/SKILL.md.
+--previous old-spec diffs the old spec against this one: CHANGELOG.md gets a
+grouped entry on top of the existing history, and MIGRATION.md shows before
+and after code for each breaking change.
 `,
   polish: `lockstep polish [spec] [--out dir] [--review] [--proposals file]
 

@@ -130,14 +130,15 @@ describe("generate", () => {
     expect(files["mcp.ts"]).toContain("getUser");
     expect(files["mcp.ts"]).toContain('"operationId": "getUser"');
     expect(files["mcp.ts"]).not.toContain("list_resources");
-    expect(files["skills/users/SKILL.md"]).toContain("users get");
+    expect(files["skills/widget-users/SKILL.md"]).toContain("users get");
+    expect(files["skills/widget-users/SKILL.md"]).toMatch(/^---\nname: widget-users\ndescription: /);
     expect(files["README.md"]).toContain("import { WidgetClient }");
-    expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
+    expect(files["README.md"]).not.toContain("LOCKSTEP_");
     expect(files["README.md"]).toContain("new WidgetClient");
-    expect(files["README.md"]).toContain("client.users.list()");
+    expect(files["README.md"]).toContain('client.users.create({ email: "ada@example.com", name: "Ada Lovelace" })');
     expect(files["README.md"]).toContain("```json");
-    expect(files["README.md"]).toContain("// unrunnable");
     expect(files["README.md"]).not.toContain("—");
+    expect(files["reference/users.md"]).toContain("## list");
   });
 
   it("types generated TypeScript request and resource namespaces", () => {
@@ -557,7 +558,7 @@ paths:
     expect(files["sdk.ts"]).not.toContain("Bearer ${this.options.token}");
     expect(files["sdk.py"]).toContain('"name": "X-API-Key"');
     expect(files["sdk.py"]).not.toContain('headers["authorization"] = f"Bearer');
-    expect(files["README.md"]).toContain("apiKey in header X-API-Key");
+    expect(files["README.md"]).toContain("It is sent in the `X-API-Key` header.");
   });
 
   it("replaces the default Python user-agent when it is the api key header", () => {

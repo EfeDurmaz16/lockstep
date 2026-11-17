@@ -254,8 +254,9 @@ except sdk.AuthenticationError as error:
       expect(kit.files["cli.ts"]).toContain("binary multipart uploads are not accepted as JSON");
       expect(kit.files["mcp.ts"]).toContain('"binaryUpload": true');
       expect(kit.files["mcp.ts"]).toContain("the worker bridge forwards their bytes unchanged");
-      expect(kit.files["README.md"]).toContain("### TypeScript (unrunnable)");
-      expect(kit.files["README.md"]).toContain("### Python (unrunnable)");
+      // A binary upload has no output claim 4 can predict, so both fences carry the label.
+      expect(kit.files["README.md"]).toContain("```ts\n// unrunnable\n");
+      expect(kit.files["README.md"]).toContain("```python\n# unrunnable\n");
       const classicMcp = generateSurfaces(kit.ir, { sanitizeIds: true, mcpMode: "classic" }).files["mcp.ts"] ?? "";
       expect(classicMcp).toContain("binary multipart uploads require the direct TypeScript or Python SDK");
       expect(classicMcp).toContain("throw new Error");

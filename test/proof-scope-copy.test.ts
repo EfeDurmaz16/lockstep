@@ -80,7 +80,7 @@ describe("generated-kit proof scope copy", () => {
       "",
     ].join("\n");
     const ir = parseOpenApi("sample", spec);
-    const readme = generateSurfaces(ir, { specText: spec }).files["README.md"] ?? "";
+    const readme = generateSurfaces(ir, { specText: spec }).files["MAINTAINING.md"] ?? "";
 
     expect(readme).toContain("four sampled checks");
     expect(readme).toContain("sampled evidence about a fresh temporary regeneration, not the exact files in this folder");
@@ -94,7 +94,7 @@ describe("generated-kit proof scope copy", () => {
     const sdl = "type Query { ping: String! }\n";
     const ir = parseGraphql("schema.graphql", sdl);
     const files = generateSurfaces(ir, { specText: sdl }).files;
-    const readme = files["README.md"] ?? "";
+    const readme = files["MAINTAINING.md"] ?? "";
     const agents = files["AGENTS.md"] ?? "";
     const project = files["lockstep.yaml"] ?? "";
     const workflow = files["ci/lockstep.yml"] ?? "";
