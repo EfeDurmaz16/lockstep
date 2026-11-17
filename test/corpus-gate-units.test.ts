@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   checkFailureClass,
@@ -246,7 +247,7 @@ describe("corpus gate: summary", () => {
 
 describe("corpus gate: command line", () => {
   async function runMain(argv: string[]): Promise<{ code: number; stderr: string }> {
-    const { main } = await import("../src/corpus-gate/main.js");
+    const { main } = await import("../src/corpus-gate/commands.js");
     const writes: string[] = [];
     const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
       writes.push(String(chunk));
@@ -269,6 +270,18 @@ describe("corpus gate: command line", () => {
     expect(result).toEqual({ code: 2, stderr: expect.stringContaining("unknown option --smoke --jobs 2") });
   });
 
+  it("runs when started through a symlinked path, so a bad flag is exit 2 and never a silent exit 0", () => {
+    // macOS /tmp is a symlink to /private/tmp; Node realpaths the module but not argv[1].
+    const built = resolve("dist/src/corpus-gate/main.js");
+    expect(existsSync(built), "run pnpm build first").toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), "corpus-gate-link-"));
+    const link = join(dir, "main.js");
+    symlinkSync(built, link);
+    const result = spawnSync(process.execPath, [link, "run", "--bogus-flag"], { cwd: dir, encoding: "utf8" });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("unknown option --bogus-flag");
+  });
+
   it("does not read a merge flag value as a shard path", async () => {
     const dir = mkdtempSync(join(tmpdir(), "corpus-gate-argv-"));
     const manifestPath = join(dir, "manifest.json");
@@ -284,7 +297,7 @@ describe("corpus gate: command line", () => {
 
 describe("corpus gate: merging shards", () => {
   it("records a spec no shard reported as unmeasured, so a lost shard turns the merged table red", async () => {
-    const { main } = await import("../src/corpus-gate/main.js");
+    const { main } = await import("../src/corpus-gate/commands.js");
     const dir = mkdtempSync(join(tmpdir(), "corpus-gate-merge-"));
     const entry = (id: string) => ({
       id,
