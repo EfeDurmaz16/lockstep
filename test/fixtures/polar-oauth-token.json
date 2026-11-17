@@ -1,0 +1,1667 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Polar API (trimmed)",
+  "version": "2026-10",
+  "description": "Twelve operations cut from the public Polar OpenAPI document, including the OAuth token endpoint the compiler omits."
+ },
+ "servers": [
+  {
+   "url": "https://api.polar.sh",
+   "description": "Production environment",
+   "x-speakeasy-server-id": "production",
+   "x-polar-environment": "production"
+  }
+ ],
+ "paths": {
+  "/v1/oauth2/token": {
+   "post": {
+    "tags": [
+     "oauth2",
+     "public"
+    ],
+    "summary": "Request Token",
+    "description": "Request an access token using a valid grant.",
+    "operationId": "oauth2:request_token",
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/AuthorizationCodeTokenRequest"
+         },
+         {
+          "$ref": "#/components/schemas/RefreshTokenRequest"
+         },
+         {
+          "$ref": "#/components/schemas/WebTokenRequest"
+         }
+        ]
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      }
+     }
+    },
+    "x-speakeasy-group": "oauth2",
+    "x-speakeasy-name-override": "token"
+   }
+  },
+  "/v1/oauth2/revoke": {
+   "post": {
+    "tags": [
+     "oauth2",
+     "public"
+    ],
+    "summary": "Revoke Token",
+    "description": "Revoke an access token or a refresh token.",
+    "operationId": "oauth2:revoke_token",
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/RevokeTokenRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RevokeTokenResponse"
+        }
+       }
+      }
+     }
+    },
+    "x-speakeasy-group": "oauth2",
+    "x-speakeasy-name-override": "revoke"
+   }
+  },
+  "/v1/oauth2/userinfo": {
+   "get": {
+    "tags": [
+     "oauth2",
+     "public"
+    ],
+    "summary": "Get User Info",
+    "description": "Get information about the authenticated user.",
+    "operationId": "oauth2:userinfo",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/UserInfoUser"
+          },
+          {
+           "$ref": "#/components/schemas/UserInfoOrganization"
+          }
+         ],
+         "title": "Response Oauth2:Userinfo"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "oidc": []
+     }
+    ],
+    "x-speakeasy-name-override": "userinfo",
+    "x-speakeasy-group": "oauth2"
+   }
+  },
+  "/v1/oauth2/introspect": {
+   "post": {
+    "tags": [
+     "oauth2",
+     "public"
+    ],
+    "summary": "Introspect Token",
+    "description": "Get information about an access token.",
+    "operationId": "oauth2:introspect_token",
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/IntrospectTokenRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntrospectTokenResponse"
+        }
+       }
+      }
+     }
+    },
+    "x-speakeasy-group": "oauth2",
+    "x-speakeasy-name-override": "introspect"
+   }
+  },
+  "/v1/metrics/limits": {
+   "get": {
+    "tags": [
+     "metrics",
+     "public"
+    ],
+    "summary": "Get Metrics Limits",
+    "description": "Get the interval limits for the metrics endpoint.\n\n**Scopes**: `metrics:read`",
+    "operationId": "metrics:limits",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MetricsLimits"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "oidc": [
+       "metrics:read"
+      ]
+     },
+     {
+      "pat": [
+       "metrics:read"
+      ]
+     },
+     {
+      "oat": [
+       "metrics:read"
+      ]
+     }
+    ],
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "metrics",
+    "x-speakeasy-name-override": "limits"
+   }
+  },
+  "/v1/orders/{id}/receipt": {
+   "get": {
+    "tags": [
+     "orders",
+     "public"
+    ],
+    "summary": "Get Order Receipt",
+    "description": "Get a presigned URL to download an order's receipt PDF.\n\n**Scopes**: `orders:read`",
+    "operationId": "orders:receipt",
+    "security": [
+     {
+      "oidc": [
+       "orders:read"
+      ]
+     },
+     {
+      "pat": [
+       "orders:read"
+      ]
+     },
+     {
+      "oat": [
+       "orders:read"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid4",
+       "description": "The order ID.",
+       "title": "Id"
+      },
+      "description": "The order ID."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderReceipt"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Receipt generation in progress."
+     },
+     "404": {
+      "description": "Order not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceNotFound"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "orders",
+    "x-speakeasy-name-override": "receipt"
+   }
+  },
+  "/v1/license-keys/deactivate": {
+   "post": {
+    "tags": [
+     "license_keys",
+     "public"
+    ],
+    "summary": "Deactivate License Key",
+    "description": "Deactivate a license key instance.\n\n**Scopes**: `license_keys:write`",
+    "operationId": "license_keys:deactivate",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LicenseKeyDeactivate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "License key activation deactivated."
+     },
+     "404": {
+      "description": "License key not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceNotFound"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "oidc": [
+       "license_keys:write"
+      ]
+     },
+     {
+      "pat": [
+       "license_keys:write"
+      ]
+     },
+     {
+      "oat": [
+       "license_keys:write"
+      ]
+     }
+    ],
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "license_keys",
+    "x-speakeasy-name-override": "deactivate"
+   }
+  },
+  "/v1/webhooks/events/{id}/redeliver": {
+   "post": {
+    "tags": [
+     "webhooks",
+     "public"
+    ],
+    "summary": "Redeliver Webhook Event",
+    "description": "Schedule the re-delivery of a webhook event.\n\n**Scopes**: `webhooks:write`",
+    "operationId": "webhooks:redeliver_webhook_event",
+    "security": [
+     {
+      "oidc": [
+       "webhooks:write"
+      ]
+     },
+     {
+      "pat": [
+       "webhooks:write"
+      ]
+     },
+     {
+      "oat": [
+       "webhooks:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid4",
+       "description": "The webhook event ID.",
+       "title": "Id"
+      },
+      "description": "The webhook event ID."
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Webhook event re-delivery scheduled.",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "404": {
+      "description": "Webhook event not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceNotFound"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "webhooks",
+    "x-speakeasy-name-override": "redeliver_webhook_event"
+   }
+  },
+  "/v1/customers/export": {
+   "get": {
+    "tags": [
+     "customers",
+     "public"
+    ],
+    "summary": "Export Customers",
+    "description": "Export customers as a CSV file.\n\n**Scopes**: `customers:read` `customers:write`",
+    "operationId": "customers:export",
+    "security": [
+     {
+      "oidc": [
+       "customers:read",
+       "customers:write"
+      ]
+     },
+     {
+      "pat": [
+       "customers:read",
+       "customers:write"
+      ]
+     },
+     {
+      "oat": [
+       "customers:read",
+       "customers:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "organization_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid4",
+         "examples": [
+          "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
+         ],
+         "description": "The organization ID."
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "format": "uuid4",
+          "examples": [
+           "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
+          ],
+          "description": "The organization ID."
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Filter by organization ID.",
+       "title": "Organization Id"
+      },
+      "description": "Filter by organization ID."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "customers",
+    "x-speakeasy-name-override": "export"
+   }
+  },
+  "/v1/event-types/{id}": {
+   "patch": {
+    "tags": [
+     "event-types",
+     "public"
+    ],
+    "summary": "Update Event Type",
+    "description": "Update an event type's label.\n\n**Scopes**: `events:write`",
+    "operationId": "event-types:update",
+    "security": [
+     {
+      "oidc": [
+       "events:write"
+      ]
+     },
+     {
+      "pat": [
+       "events:write"
+      ]
+     },
+     {
+      "oat": [
+       "events:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid4",
+       "description": "The event type ID.",
+       "title": "Id"
+      },
+      "description": "The event type ID."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventTypeUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventType"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "event-types",
+    "x-speakeasy-name-override": "update"
+   }
+  },
+  "/v1/customer-portal/wallets/{id}": {
+   "get": {
+    "tags": [
+     "customer_portal",
+     "wallets",
+     "public"
+    ],
+    "summary": "Get Wallet",
+    "description": "Get a wallet by ID for the authenticated customer.",
+    "operationId": "customer_portal:wallets:get",
+    "security": [
+     {
+      "customer_session": [
+       "customer_portal:read",
+       "customer_portal:write"
+      ]
+     },
+     {
+      "member_session": [
+       "customer_portal:read",
+       "customer_portal:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid4",
+       "description": "The wallet ID.",
+       "title": "Id"
+      },
+      "description": "The wallet ID."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerWallet"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Wallet not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceNotFound"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-speakeasy-group": "customer_portal.wallets",
+    "x-speakeasy-name-override": "get"
+   }
+  },
+  "/v1/customer-portal/wallets/": {
+   "get": {
+    "tags": [
+     "customer_portal",
+     "wallets",
+     "public"
+    ],
+    "summary": "List Wallets",
+    "description": "List wallets of the authenticated customer.",
+    "operationId": "customer_portal:wallets:list",
+    "security": [
+     {
+      "customer_session": [
+       "customer_portal:read",
+       "customer_portal:write"
+      ]
+     },
+     {
+      "member_session": [
+       "customer_portal:read",
+       "customer_portal:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Page number, defaults to 1.",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "Page number, defaults to 1."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Size of a page, defaults to 10. Maximum is 100.",
+       "default": 10,
+       "title": "Limit"
+      },
+      "description": "Size of a page, defaults to 10. Maximum is 100."
+     },
+     {
+      "name": "sorting",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CustomerWalletSortProperty"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.",
+       "default": [
+        "-created_at"
+       ],
+       "title": "Sorting"
+      },
+      "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListResource_CustomerWallet_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-speakeasy-pagination": {
+     "type": "offsetLimit",
+     "inputs": [
+      {
+       "name": "page",
+       "in": "parameters",
+       "type": "page"
+      },
+      {
+       "name": "limit",
+       "in": "parameters",
+       "type": "limit"
+      }
+     ],
+     "outputs": {
+      "results": "$.items",
+      "numPages": "$.pagination.max_page"
+     }
+    },
+    "x-speakeasy-group": "customer_portal.wallets",
+    "x-speakeasy-name-override": "list",
+    "x-polar-pagination": {
+     "type": "page_limit",
+     "item_schema": {
+      "$ref": "#/components/schemas/CustomerWallet"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AuthorizationCodeTokenRequest": {
+    "properties": {
+     "grant_type": {
+      "const": "authorization_code",
+      "title": "Grant Type",
+      "type": "string"
+     },
+     "client_id": {
+      "title": "Client Id",
+      "type": "string"
+     },
+     "client_secret": {
+      "title": "Client Secret",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "redirect_uri": {
+      "format": "uri",
+      "maxLength": 2083,
+      "minLength": 1,
+      "title": "Redirect Uri",
+      "type": "string"
+     }
+    },
+    "required": [
+     "grant_type",
+     "client_id",
+     "client_secret",
+     "code",
+     "redirect_uri"
+    ],
+    "title": "AuthorizationCodeTokenRequest",
+    "type": "object"
+   },
+   "CustomerWallet": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Id",
+      "description": "The ID of the object."
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At",
+      "description": "Creation timestamp of the object."
+     },
+     "modified_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modified At",
+      "description": "Last modification timestamp of the object."
+     },
+     "customer_id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Customer Id",
+      "description": "The ID of the customer that owns the wallet.",
+      "examples": [
+       "992fae2a-2a17-4b7a-8d9e-e287cf90131b"
+      ]
+     },
+     "balance": {
+      "type": "integer",
+      "title": "Balance",
+      "description": "The current balance of the wallet, in cents.",
+      "examples": [
+       5000
+      ]
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency",
+      "description": "The currency of the wallet.",
+      "examples": [
+       "usd"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "modified_at",
+     "customer_id",
+     "balance",
+     "currency"
+    ],
+    "title": "CustomerWallet",
+    "description": "A wallet represents your balance with an organization.\n\nYou can top-up your wallet and use the balance to pay for usage."
+   },
+   "CustomerWalletSortProperty": {
+    "type": "string",
+    "enum": [
+     "created_at",
+     "-created_at",
+     "balance",
+     "-balance"
+    ],
+    "title": "CustomerWalletSortProperty"
+   },
+   "EventType": {
+    "properties": {
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At",
+      "description": "Creation timestamp of the object."
+     },
+     "modified_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modified At",
+      "description": "Last modification timestamp of the object."
+     },
+     "id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Id",
+      "description": "The ID of the object."
+     },
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "The name of the event type."
+     },
+     "label": {
+      "type": "string",
+      "title": "Label",
+      "description": "The label for the event type."
+     },
+     "label_property_selector": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Property Selector",
+      "description": "Property path to extract dynamic label from event metadata."
+     },
+     "organization_id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Organization Id",
+      "description": "The ID of the organization owning the event type."
+     }
+    },
+    "type": "object",
+    "required": [
+     "created_at",
+     "modified_at",
+     "id",
+     "name",
+     "label",
+     "organization_id"
+    ],
+    "title": "EventType"
+   },
+   "EventTypeUpdate": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Label",
+      "description": "The label for the event type."
+     },
+     "label_property_selector": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 256,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Property Selector",
+      "description": "Property path to extract dynamic label from event metadata (e.g., 'subject' or 'metadata.subject')."
+     }
+    },
+    "type": "object",
+    "required": [
+     "label"
+    ],
+    "title": "EventTypeUpdate"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "IntrospectTokenRequest": {
+    "properties": {
+     "token": {
+      "title": "Token",
+      "type": "string"
+     },
+     "token_type_hint": {
+      "anyOf": [
+       {
+        "enum": [
+         "access_token",
+         "refresh_token"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Token Type Hint"
+     },
+     "client_id": {
+      "title": "Client Id",
+      "type": "string"
+     },
+     "client_secret": {
+      "title": "Client Secret",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "client_id",
+     "client_secret"
+    ],
+    "title": "IntrospectTokenRequest",
+    "type": "object"
+   },
+   "IntrospectTokenResponse": {
+    "properties": {
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "client_id": {
+      "type": "string",
+      "title": "Client Id"
+     },
+     "token_type": {
+      "type": "string",
+      "enum": [
+       "access_token",
+       "refresh_token"
+      ],
+      "title": "Token Type"
+     },
+     "scope": {
+      "type": "string",
+      "title": "Scope"
+     },
+     "sub_type": {
+      "$ref": "#/components/schemas/SubType"
+     },
+     "sub": {
+      "type": "string",
+      "title": "Sub"
+     },
+     "organizations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Organizations"
+     },
+     "aud": {
+      "type": "string",
+      "title": "Aud"
+     },
+     "iss": {
+      "type": "string",
+      "title": "Iss"
+     },
+     "exp": {
+      "type": "integer",
+      "title": "Exp"
+     },
+     "iat": {
+      "type": "integer",
+      "title": "Iat"
+     }
+    },
+    "type": "object",
+    "required": [
+     "active",
+     "client_id",
+     "token_type",
+     "scope",
+     "sub_type",
+     "sub",
+     "organizations",
+     "aud",
+     "iss",
+     "exp",
+     "iat"
+    ],
+    "title": "IntrospectTokenResponse"
+   },
+   "LicenseKeyDeactivate": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "organization_id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Organization Id"
+     },
+     "activation_id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Activation Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "organization_id",
+     "activation_id"
+    ],
+    "title": "LicenseKeyDeactivate"
+   },
+   "ListResource_CustomerWallet_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CustomerWallet"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "pagination": {
+      "$ref": "#/components/schemas/Pagination"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "pagination"
+    ],
+    "title": "ListResource[CustomerWallet]"
+   },
+   "MetricsIntervalLimit": {
+    "properties": {
+     "min_days": {
+      "type": "integer",
+      "title": "Min Days",
+      "description": "Minimum number of days for this interval."
+     },
+     "max_days": {
+      "type": "integer",
+      "title": "Max Days",
+      "description": "Maximum number of days for this interval."
+     }
+    },
+    "type": "object",
+    "required": [
+     "min_days",
+     "max_days"
+    ],
+    "title": "MetricsIntervalLimit",
+    "description": "Date interval limit to get metrics for a given interval."
+   },
+   "MetricsIntervalsLimits": {
+    "properties": {
+     "hour": {
+      "$ref": "#/components/schemas/MetricsIntervalLimit",
+      "description": "Limits for the hour interval."
+     },
+     "day": {
+      "$ref": "#/components/schemas/MetricsIntervalLimit",
+      "description": "Limits for the day interval."
+     },
+     "week": {
+      "$ref": "#/components/schemas/MetricsIntervalLimit",
+      "description": "Limits for the week interval."
+     },
+     "month": {
+      "$ref": "#/components/schemas/MetricsIntervalLimit",
+      "description": "Limits for the month interval."
+     },
+     "year": {
+      "$ref": "#/components/schemas/MetricsIntervalLimit",
+      "description": "Limits for the year interval."
+     }
+    },
+    "type": "object",
+    "required": [
+     "hour",
+     "day",
+     "week",
+     "month",
+     "year"
+    ],
+    "title": "MetricsIntervalsLimits",
+    "description": "Date interval limits to get metrics for each interval."
+   },
+   "MetricsLimits": {
+    "properties": {
+     "min_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Min Date",
+      "description": "Minimum date to get metrics."
+     },
+     "intervals": {
+      "$ref": "#/components/schemas/MetricsIntervalsLimits",
+      "description": "Limits for each interval."
+     }
+    },
+    "type": "object",
+    "required": [
+     "min_date",
+     "intervals"
+    ],
+    "title": "MetricsLimits",
+    "description": "Date limits to get metrics."
+   },
+   "OrderReceipt": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url",
+      "description": "The URL to the receipt PDF."
+     }
+    },
+    "type": "object",
+    "required": [
+     "url"
+    ],
+    "title": "OrderReceipt",
+    "description": "Order's receipt data."
+   },
+   "Pagination": {
+    "properties": {
+     "total_count": {
+      "type": "integer",
+      "title": "Total Count"
+     },
+     "max_page": {
+      "type": "integer",
+      "title": "Max Page"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total_count",
+     "max_page"
+    ],
+    "title": "Pagination"
+   },
+   "RefreshTokenRequest": {
+    "properties": {
+     "grant_type": {
+      "const": "refresh_token",
+      "title": "Grant Type",
+      "type": "string"
+     },
+     "client_id": {
+      "title": "Client Id",
+      "type": "string"
+     },
+     "client_secret": {
+      "title": "Client Secret",
+      "type": "string"
+     },
+     "refresh_token": {
+      "title": "Refresh Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "grant_type",
+     "client_id",
+     "client_secret",
+     "refresh_token"
+    ],
+    "title": "RefreshTokenRequest",
+    "type": "object"
+   },
+   "ResourceNotFound": {
+    "properties": {
+     "error": {
+      "type": "string",
+      "const": "ResourceNotFound",
+      "title": "Error",
+      "examples": [
+       "ResourceNotFound"
+      ]
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "error",
+     "detail"
+    ],
+    "title": "ResourceNotFound"
+   },
+   "RevokeTokenRequest": {
+    "properties": {
+     "token": {
+      "title": "Token",
+      "type": "string"
+     },
+     "token_type_hint": {
+      "anyOf": [
+       {
+        "enum": [
+         "access_token",
+         "refresh_token"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Token Type Hint"
+     },
+     "client_id": {
+      "title": "Client Id",
+      "type": "string"
+     },
+     "client_secret": {
+      "title": "Client Secret",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "client_id",
+     "client_secret"
+    ],
+    "title": "RevokeTokenRequest",
+    "type": "object"
+   },
+   "RevokeTokenResponse": {
+    "properties": {},
+    "type": "object",
+    "title": "RevokeTokenResponse"
+   },
+   "SubType": {
+    "type": "string",
+    "enum": [
+     "user",
+     "organization"
+    ],
+    "title": "SubType"
+   },
+   "TokenResponse": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "token_type": {
+      "type": "string",
+      "const": "Bearer",
+      "title": "Token Type"
+     },
+     "expires_in": {
+      "type": "integer",
+      "title": "Expires In"
+     },
+     "refresh_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Refresh Token"
+     },
+     "scope": {
+      "type": "string",
+      "title": "Scope"
+     },
+     "id_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "token_type",
+     "expires_in",
+     "scope"
+    ],
+    "title": "TokenResponse"
+   },
+   "UserInfoOrganization": {
+    "properties": {
+     "sub": {
+      "type": "string",
+      "title": "Sub"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sub"
+    ],
+    "title": "UserInfoOrganization"
+   },
+   "UserInfoUser": {
+    "properties": {
+     "sub": {
+      "type": "string",
+      "title": "Sub"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "email_verified": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email Verified"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sub"
+    ],
+    "title": "UserInfoUser"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "WebTokenRequest": {
+    "properties": {
+     "grant_type": {
+      "const": "web",
+      "title": "Grant Type",
+      "type": "string"
+     },
+     "client_id": {
+      "title": "Client Id",
+      "type": "string"
+     },
+     "client_secret": {
+      "title": "Client Secret",
+      "type": "string"
+     },
+     "session_token": {
+      "title": "Session Token",
+      "type": "string"
+     },
+     "sub_type": {
+      "default": "user",
+      "enum": [
+       "user",
+       "organization"
+      ],
+      "title": "Sub Type",
+      "type": "string"
+     },
+     "sub": {
+      "anyOf": [
+       {
+        "format": "uuid4",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Sub"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Scope"
+     }
+    },
+    "required": [
+     "grant_type",
+     "client_id",
+     "client_secret",
+     "session_token"
+    ],
+    "title": "WebTokenRequest",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "oidc": {
+    "type": "openIdConnect",
+    "openIdConnectUrl": "/.well-known/openid-configuration"
+   },
+   "pat": {
+    "type": "http",
+    "description": "You can generate a **Personal Access Token** from your [settings](https://polar.sh/settings).",
+    "scheme": "bearer"
+   },
+   "oat": {
+    "type": "http",
+    "description": "You can generate an **Organization Access Token** from your organization's settings.",
+    "scheme": "bearer"
+   },
+   "customer_session": {
+    "type": "http",
+    "description": "Customer session tokens are specific tokens that are used to authenticate customers on your organization. You can create those sessions programmatically using the [Create Customer Session endpoint](/api-reference/customer-sessions/create-customer-session).",
+    "scheme": "bearer"
+   },
+   "member_session": {
+    "type": "http",
+    "description": "Member session tokens are specific tokens that are used to authenticate members on your organization. You can create those sessions programmatically using the [Create Member Session endpoint](/api-reference/customer-sessions/create-customer-session).",
+    "scheme": "bearer"
+   }
+  }
+ }
+}

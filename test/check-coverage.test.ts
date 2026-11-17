@@ -186,3 +186,28 @@ describe("coverage accounting", () => {
     expect(operations[4]).toMatchObject({ waived: true, languages: [] });
   });
 });
+
+describe("a real spec with one operation the compiler omits", () => {
+  // Twelve operations cut from the public Polar document. The old gate refused
+  // the whole 186-operation spec over this one OAuth token endpoint.
+  const POLAR = resolve("test/fixtures/polar-oauth-token.json");
+
+  it("checks the eleven modeled operations and reports the twelfth as omitted", async () => {
+    const ir = parseOpenApi("polar-trimmed", readFileSync(POLAR, "utf8"));
+    expect(ir.omitted?.map((row) => `${row.method?.toUpperCase()} ${row.path}`)).toEqual(["POST /v1/oauth2/token"]);
+
+    const report = await runLocalCheck(ir, { limit: 4, rawSpec: loadRawSpec(POLAR) });
+    const text = formatCheck(report);
+    expect(report.coverage).toMatchObject({ declared: 12, modeled: 11, omitted: 1, omittedPercent: 8.3, withinThreshold: true });
+    expect(report.oracle.violations).toEqual([]);
+    expect(report.claims.find((row) => row.id === "1")?.detail).not.toMatch(/not run/);
+    expect(report.operationCoverage.find((row) => row.operation === "POST /v1/oauth2/token")).toMatchObject({ status: "omitted", oracle: "not-observed" });
+    expect(text).toContain("- POST /v1/oauth2/token: form body is not a named-field object");
+    expect(text).toContain("8.3% of declared operations are omitted, within --max-omitted 10%");
+    expect(report.ok, text).toBe(true);
+
+    const strict = await runLocalCheck(ir, { limit: 4, claims: false, maxOmitted: "0" });
+    expect(strict.ok).toBe(false);
+    expect(formatCheck(strict)).toContain("above --max-omitted 0");
+  }, 240_000);
+});

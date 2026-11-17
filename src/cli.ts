@@ -36,6 +36,7 @@ import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
 import { checkJson, formatCheck, runLocalCheck } from "./check.js";
+import { parseOmissionThreshold } from "./check-coverage.js";
 import { loadRawSpec } from "./raw-oracle.js";
 import { formatOracleCheck, runOracleCheck, withEmulator } from "./oracle-check.js";
 import { startReferenceServer } from "./serve.js";
@@ -158,6 +159,7 @@ const VALUE_FLAGS = new Set([
   "--validator",
   "--blind-bundle",
   "--source-root",
+  "--max-omitted",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -171,6 +173,7 @@ const BOOLEAN_FLAGS = new Set([
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--no-sweep",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -728,6 +731,13 @@ async function main(): Promise<void> {
       const report = emulate && !refused ? await withEmulator(emulate, run) : await run(against ?? `emulator:${emulate}`);
       process.stdout.write(formatOracleCheck(report));
       process.exitCode = report.ok ? 0 : 1;
+      return;
+    }
+    try {
+      parseOmissionThreshold(arg("--max-omitted", argv));
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 2;
       return;
     }
     // The oracle reads the document itself, never the IR: see src/raw-oracle.ts.
