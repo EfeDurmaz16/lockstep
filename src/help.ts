@@ -21,6 +21,10 @@ Provider loop
   adapt <package> [--spec file]             draft a published-SDK adapter for review
   run <openapi-or-url>                      generate into lockstep-out
 
+No spec yet
+  routes <path|npm:pkg|pypi:pkg|github:org/repo>   every HTTP call site in an SDK's source
+  fleet <sdk>... [--docs url|dir] [--spec file]    SDK by SDK by docs drift matrix
+
 Integrator
   trust [spec] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
 
@@ -271,6 +275,28 @@ version does not match the audited client as unavailable. --pkg-version records
 an exact version only when the install cannot be read, as with --exports; a
 readable install always wins over the flag.
 Uses api.spec in lockstep.yaml when --spec is omitted.
+`,
+  routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
+
+Read every HTTP call site out of SDK source: verb, path template, query and
+body parameter names, file and line, and the SDK method that makes the call.
+TypeScript and JavaScript are read with the TypeScript compiler, Python with
+ast under python3 -I, Go, PHP, Ruby and Java with a tokenizer. Nothing is
+installed, imported or executed. Call sites that look like HTTP calls but
+could not be read are listed as unparsed, never guessed.
+Exit 0 when call sites were found, 2 when none were (cannot judge).
+See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
+`,
+  fleet: `lockstep fleet <sdk>... [--docs url|dir|file] [--spec openapi] [--out dir] [--title text] [--stale-days N] [--no-registry] [--json]
+
+Compare N SDKs with each other, and with docs or a spec when given. Each
+<sdk> is a path, npm:pkg, pypi:pkg or github:org/repo, optionally written
+label=source. Writes fleet.json, fleet.md and fleet.html (one self-contained
+file) to --out, default lockstep-fleet: the operation by surface matrix,
+package version, release date and release lag per SDK from the public
+registries (read only), and ranked drift findings with file:line evidence.
+No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
+See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
   run: `lockstep run <openapi-or-url>
 
