@@ -413,6 +413,7 @@ try:
     client.customers.get("slow")
 except harbor.RateLimitError as error:
     out["retry_after"] = error.retry_after
+    out["retry_after_ms"] = error.retry_after_ms
 try:
     client.customers.get("hint")
 except harbor.InternalServerError as error:
@@ -420,9 +421,36 @@ except harbor.InternalServerError as error:
 out["slept"] = slept
 print(json.dumps(out))
 `);
-      expect(JSON.parse(result.stdout)).toEqual({ retry_after: 3_600_000, hint_status: 500, slept: [] });
+      // Seconds, like timeout and every other duration the SDK takes; the millisecond value sits beside it.
+      expect(JSON.parse(result.stdout)).toEqual({ retry_after: 3600, retry_after_ms: 3_600_000, hint_status: 500, slept: [] });
       expect(hits.filter((url) => url.includes("slow"))).toHaveLength(1);
       expect(hits.filter((url) => url.includes("hint"))).toHaveLength(1);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+
+  it("keeps an error intact through copy and pickle, for task queues and multiprocessing", async () => {
+    const dir = kitDir();
+    const server = await listen((_req, res) => {
+      res.writeHead(404, { "content-type": "application/json", "x-request-id": "req_9" });
+      res.end(JSON.stringify({ error: { message: "x" } }));
+    });
+    try {
+      const result = await python(dir, `
+import copy, pickle, harbor
+try:
+    harbor.HarborClient(${JSON.stringify(server.url)}, "t").customers.get("missing")
+except harbor.NotFoundError as error:
+    original = error
+def row(error):
+    return {"type": type(error).__name__, "str": str(error), "status": error.status_code, "request_id": error.request_id, "has_response": error.response is not None}
+timeout = pickle.loads(pickle.dumps(harbor.ApiTimeoutError(ValueError("slow"))))
+print(json.dumps({"copy": row(copy.copy(original)), "pickle": row(pickle.loads(pickle.dumps(original))), "timeout": str(timeout)}))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      const expected = { type: "NotFoundError", str: "Error code: 404 - x (request id req_9)", status: 404, request_id: "req_9", has_response: true };
+      expect(JSON.parse(result.stdout)).toEqual({ copy: expected, pickle: expected, timeout: "Request timed out." });
     } finally {
       await server.close();
     }

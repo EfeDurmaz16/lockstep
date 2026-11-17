@@ -193,10 +193,10 @@ try:
     client.customers.get("c1")
     raise SystemExit("expected rate limit")
 except sdk.RateLimitError as err:
-    print(json.dumps({"ok": True, "status": err.status, "type": err.type, "retry_after": err.retry_after}))
+    print(json.dumps({"ok": True, "status": err.status, "type": err.type, "retry_after": err.retry_after, "retry_after_ms": err.retry_after_ms}))
 `);
       expect(rate.stderr, rate.stderr).toBe("");
-      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429, type: "rate_limit_error", retry_after: 20 });
+      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429, type: "rate_limit_error", retry_after: 0.02, retry_after_ms: 20 });
       expect(hits).toBe(1);
     } finally {
       await auth.close();

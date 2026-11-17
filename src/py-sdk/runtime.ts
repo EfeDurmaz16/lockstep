@@ -698,6 +698,18 @@ export function exceptionsModule(ctx: PyRuntimeContext): string {
         """Alias of \`status\`, the name httpx and most SDKs use."""
         return self.status
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        # copy and pickle rebuild the error from its attributes. The default would call
+        # __init__ again with the message as \`status\` (and subclasses take other arguments).
+        return (_restore_error, (type(self), self.args), dict(self.__dict__))
+
+
+def _restore_error(cls: type[ApiError], args: tuple[object, ...]) -> ApiError:
+    """Recreate an error for copy and pickle without running __init__; its attributes follow."""
+    error = cls.__new__(cls)
+    error.args = args
+    return error
+
 
 ${status("AuthenticationError", "The server rejected the supplied authentication (401).", "authentication_error")}
 
@@ -706,11 +718,17 @@ ${status("ForbiddenError", "The authenticated caller lacks permission (403).", "
 
 
 class RateLimitError(ApiError):
-    """The server rate limited the request (429). \`retry_after\` is the server's hint in milliseconds."""
+    """The server rate limited the request (429).
+
+    \`retry_after\` is the server's hint in seconds, like every other duration in this SDK, and
+    \`retry_after_ms\` the same hint in milliseconds. Both are None when the server sent none.
+    """
 
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, ${head}, retry_after: ${opt("float")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "rate_limit_error", response=response)
-        self.retry_after: ${opt("float")} = retry_after if retry_after is not None else _retry_after_ms(headers or {})
+        hinted_ms = retry_after * 1000.0 if retry_after is not None else _retry_after_ms(headers or {})
+        self.retry_after_ms: ${opt("float")} = hinted_ms
+        self.retry_after: ${opt("float")} = hinted_ms / 1000.0 if hinted_ms is not None else None
 
 
 ${status("BadRequestError", "The server rejected the request as invalid (400). \`param\` names the field when the body says.", "invalid_request", `
