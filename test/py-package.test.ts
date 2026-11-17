@@ -214,6 +214,23 @@ print(json.dumps(sorted(type(getattr(client, name + "_")).__name__ for name in $
     expect(JSON.parse(result.stdout)).toEqual(["AsyncResource", "ClassResource", "GlobalResource", "ImportResource", "LambdaResource", "MatchResource"]);
   }, 90_000);
 
+  it("keeps with_options and copy callable when resources are named after them", async () => {
+    const op = (tag: string) => `  /${tag}:\n    get:\n      operationId: list_${tag}\n      tags: [${tag}]\n      responses:\n        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }\n`;
+    const spec = `openapi: 3.1.0\ninfo: { title: Hostile, version: 1.0.0 }\nservers: [{ url: "http://127.0.0.1:1" }]\npaths:\n${["copy", "with_options"].map(op).join("")}`;
+    const dir = kitDir(generateSurfaces(parseOpenApi("hostile", spec)).files);
+    const result = await python(dir, `
+import hostile
+client = hostile.HostileClient("http://127.0.0.1:1", "t")
+print(json.dumps({
+    "with_options": client.with_options(timeout=3.0).timeout,
+    "copy": client.copy(timeout=4.0).timeout,
+    "resources": sorted(type(getattr(client, name)).__name__ for name in ("copy_2", "with_options_2")),
+}))
+`);
+    expect(result.stderr).not.toMatch(/Traceback/);
+    expect(JSON.parse(result.stdout)).toEqual({ with_options: 3, copy: 4, resources: ["Copy2Resource", "WithOptions2Resource"] });
+  }, 90_000);
+
   it("passes mypy --strict on the generated package", async () => {
     const dir = kitDir();
     const result = spawnSync("uv", ["run", "--python", "3.9", "--with", "mypy==1.18.2", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", "--with", "typing-extensions", "mypy", "--strict", "--python-version", "3.9", "-p", "harbor"], { cwd: join(dir, "src"), encoding: "utf8" });

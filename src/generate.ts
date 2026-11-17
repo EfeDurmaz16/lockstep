@@ -63,8 +63,11 @@ const GENERATED_PY_RUNTIME_TYPES = [
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
 const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close"]);
-/** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
-const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
+/**
+ * Instance members the emitted Python client owns (the request method is `_request`, so it is safe).
+ * A resource named like one takes a suffix: an instance attribute would shadow the method.
+ */
+const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
 const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
   "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
