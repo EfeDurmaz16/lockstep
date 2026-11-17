@@ -129,14 +129,19 @@ export function startRecordingServer(options: { host?: string; port?: number; ma
 
   const now = (): number => performance.now() - t0;
 
-  /** A timer the server clears when it closes. */
+  const waking = new Set<() => void>();
+  /** A timer that also ends when the server closes, so a caller never waits on a cleared timer. */
   const wait = (ms: number): Promise<void> =>
     new Promise((resolve) => {
-      const timer = setTimeout(() => {
+      const done = (): void => {
+        clearTimeout(timer);
         timers.delete(timer);
+        waking.delete(done);
         resolve();
-      }, ms);
+      };
+      const timer = setTimeout(done, ms);
       timers.add(timer);
+      waking.add(done);
     });
 
   const readBody = (req: IncomingMessage): Promise<{ kept: Buffer; total: number } | undefined> =>
@@ -443,6 +448,7 @@ export function startRecordingServer(options: { host?: string; port?: number; ma
             clearInterval(timer);
           }
           timers.clear();
+          for (const wake of [...waking]) wake();
           return new Promise((done) => {
             server.close(() => done());
             for (const socket of sockets) socket.destroy();
