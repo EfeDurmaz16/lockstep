@@ -83,6 +83,11 @@ function audited(item: CorpusCase) {
 }
 
 describe("audit noise corpus", () => {
+  it("documents every rule in docs/audit.md", () => {
+    const docs = readFileSync(new URL("../docs/audit.md", import.meta.url), "utf8");
+    for (const rule of AUDIT_RULES) expect(docs, rule.id).toContain(`\`${rule.id}\``);
+  });
+
   it("has a false positive it removes and a true positive it keeps for every rule", () => {
     for (const rule of AUDIT_RULES) {
       const own = corpus.cases.filter((item) => item.rule === rule.id);

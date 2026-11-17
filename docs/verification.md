@@ -18,6 +18,8 @@ HTTP is the oracle. Compile success is not conformance.
 
 `audit` needs adapters. `lockstep adapt` can draft one from a throwaway npm or PyPI install. It does not install into the project. Review the draft, then point `clients[].path` at that file. The file does not have to be named `sdk.py`.
 
+A live API is not reset between the HTTP run and the client run, so `audit` applies named normalization rules (minted ids on POST, write timestamps, Content-Type on bodiless requests, rate-limit counters) and records every waived difference. Findings carry a buyer severity and a confidence. See [audit.md](audit.md).
+
 ## What a finding contains
 
 Cause, HTTP request vs client request, status, severity, confidence, wire trace, affected operation, suggested action.

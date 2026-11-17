@@ -23,7 +23,8 @@ pnpm lockstep help --all
 | `diff --observe` | Executed impact on the v2 reference API |
 | `diff --observe --base-url` | Live GET probes. Exit 1 only if a predicted removal is gone |
 | `regenerate` | Which generated files change |
-| `audit` | Published clients vs live HTTP |
+| `audit` | Published clients vs live HTTP. Named normalization rules, buyer severity, confidence ([audit.md](audit.md)) |
+| `audit --explain` | Also print why each finding has its severity and confidence, and every waived difference |
 | `audit --demo` | Harbor before/after folders and `harbor-demo.html` |
 | `trust` | Integrator folder: response and auth-class drift vs live GET, plus published-SDK lag and explicit coverage |
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
