@@ -89,7 +89,7 @@ const PAGERS: Record<string, (client: ${input.className}, input: CallInput) => A
 ${pagers}
 };
 
-/** Live event iterators for server-sent event streams. --jsonl and the terminal view print each event as it arrives. */
+/** Live event iterators for server-sent event streams. Every mode but an explicit --json prints each event as it arrives. */
 const STREAMS: Record<string, (client: ${input.className}, input: CallInput) => AsyncIterable<unknown>> = {
 ${streams}
 };
@@ -148,6 +148,7 @@ export function emitCliReference(model: CliModel): string {
     "- On a terminal: tables for lists, key and value lines for one record.",
     "- When piped, or with `--json`: one JSON document, byte-for-byte what the SDK returns.",
     "- `--jsonl`: one JSON value per line. Lists print one row per line as pages arrive.",
+    "- Event streams print one JSON line per event as it arrives, on a terminal and when piped. `--json` waits for the stream to end and prints one array.",
     "- `--fields id,status`: keep only these fields (dot paths allowed).",
     "- `--limit N` and `--all` on paged lists walk pages for you. JSON output is then `{\"data\": [...], \"complete\": true|false}`.",
     "- Errors go to stderr. In JSON mode an error is one line: `{\"error\", \"reason\", \"exit_code\", \"status\", \"request_id\", \"retryable\", \"hint\", \"next\"}`.",

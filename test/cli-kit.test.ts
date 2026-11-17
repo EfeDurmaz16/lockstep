@@ -451,7 +451,7 @@ describe("destructive commands", () => {
 });
 
 describe("event streams", () => {
-  it("prints the first event of a stream that never ends", async () => {
+  it("prints the first event of a stream that never ends, piped with no mode flag", async () => {
     const sseIr = parseOpenApi("test/fixtures/sse.yaml", readFileSync(resolve("test/fixtures/sse.yaml"), "utf8"));
     const files = generateSurfaces(sseIr).files;
     const bin = join(kitDir(files), "bin", Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] + ".mjs");
@@ -463,7 +463,8 @@ describe("event streams", () => {
     await new Promise<void>((ready) => open.listen(0, "127.0.0.1", ready));
     const address = open.address();
     const url = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
-    const child = spawn(process.execPath, [bin, "events", "list", "--jsonl"], { env: cleanEnv(cliProcessEnv(files, url)) });
+    // Piped stdout with no --jsonl: what `events list | jq` and an agent get by default.
+    const child = spawn(process.execPath, [bin, "events", "list"], { env: cleanEnv(cliProcessEnv(files, url)) });
     try {
       const first = await new Promise<string>((done, fail) => {
         const timer = setTimeout(() => fail(new Error("no event within 5 s")), 5_000);
@@ -477,6 +478,27 @@ describe("event streams", () => {
       child.kill("SIGKILL");
       open.closeAllConnections();
       await new Promise((closed) => open.close(closed));
+    }
+  });
+
+  it("prints one array for an explicit --json once a finite stream ends", async () => {
+    const sseIr = parseOpenApi("test/fixtures/sse.yaml", readFileSync(resolve("test/fixtures/sse.yaml"), "utf8"));
+    const files = generateSurfaces(sseIr).files;
+    const bin = join(kitDir(files), "bin", Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] + ".mjs");
+    const finite = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end('data: {"tick":1}\n\ndata: {"tick":2}\n\n');
+    });
+    await new Promise<void>((ready) => finite.listen(0, "127.0.0.1", ready));
+    const address = finite.address();
+    const url = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+    try {
+      const piped = await run(bin, ["events", "list"], cliProcessEnv(files, url));
+      expect(piped.stdout).toBe('{"tick":1}\n{"tick":2}\n');
+      const whole = await run(bin, ["events", "list", "--json"], cliProcessEnv(files, url));
+      expect(JSON.parse(whole.stdout)).toEqual([{ tick: 1 }, { tick: 2 }]);
+    } finally {
+      await new Promise((closed) => finite.close(closed));
     }
   });
 });

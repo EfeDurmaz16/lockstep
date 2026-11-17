@@ -1096,6 +1096,7 @@ function commandHelp(command: CliCommand): string {
   }
   lines.push("Request", "  " + command.method + " " + command.path + (command.auth ? "  (needs " + SPEC.env.apiKey + " or " + SPEC.bin + " auth login)" : ""), "");
   if (command.destructive) lines.push("This command is destructive. It asks first on a terminal and needs --yes otherwise.", "");
+  if (command.output === "stream") lines.push("Events print as they arrive, one JSON line each, on a terminal and when piped. --json waits for the stream to end and prints one array.", "");
   lines.push("Global flags: --json --jsonl --fields --base-url --profile --timeout --verbose --dry-run (" + SPEC.bin + " help flags)");
   return lines.join("\n") + "\n";
 }
@@ -1592,8 +1593,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         return EXIT.ok;
       }
       const stream = STREAMS[command.key];
-      if (stream && state.mode !== "json") {
-        // One line per event, flushed on arrival: a stream that never ends still shows its first event.
+      if (stream && explicitMode !== "json") {
+        // One line per event, flushed on arrival, on a terminal and when piped: a stream that never ends
+        // still shows its first event. Only an explicit --json waits for the end to print one array.
         state.rowsFetched = 0;
         for await (const event of stream(client, input)) {
           state.rowsFetched += 1;
