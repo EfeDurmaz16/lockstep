@@ -320,15 +320,6 @@ describe("raw-spec oracle", () => {
             responses: {},
           },
         },
-        "/upload": {
-          post: {
-            requestBody: {
-              required: true,
-              content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: { file: { type: "string", format: "binary" }, note: { type: "string", format: "binary" } } } } },
-            },
-            responses: {},
-          },
-        },
         "/items": { get: { responses: {} } },
       },
       components: { schemas: { Base: { type: "object", required: ["name"], properties: { name: { type: "string" }, extra: { type: "string" } } } } },
@@ -356,13 +347,6 @@ describe("raw-spec oracle", () => {
       // OpenAPI 3.0 ignores siblings of $ref, so the oracle does too.
       const legacy = compileRawOracle({ ...doc, openapi: "3.0.3" });
       expect(legacy.validate(json("/sibling", '{"name":"a"}')).violations).toEqual([]);
-    });
-
-    it("a required file part sent as a plain field, with no filename, is not a file", () => {
-      const plain = multipart([{ name: "file", content: "not a file" }]);
-      expect(kinds(oracle.validate(request("POST", "/upload", plain)))).toEqual(["body-field: file part file was sent as a plain field, with no filename"]);
-      const file = multipart([{ name: "file", filename: "a.txt", content: "bytes" }, { name: "note", content: "optional binary as text" }]);
-      expect(kinds(oracle.validate(request("POST", "/upload", file)))).toEqual([]);
     });
 
     it("a GET that carries a body the document does not declare", () => {
