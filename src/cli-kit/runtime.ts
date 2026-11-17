@@ -663,8 +663,9 @@ function buildInput(command: CliCommand, parsed: ParsedArgs, problems: string[])
       continue;
     }
     // An empty id (an unset shell variable) would collapse the path: GET /customers/ is the list,
-    // DELETE /orgs//requests/7 is a different route. Refuse it before anything is sent.
-    if (typeof raw === "string" && raw.trim() === "") {
+    // DELETE /orgs//requests/7 is a different route. Refuse it before anything is sent. Typed ids
+    // already refuse a blank in coerceValue ("must be an integer"), with the type in the message.
+    if (typeof raw === "string" && raw.trim() === "" && option.type === "string") {
       problems.push((fromFlag === undefined ? "<" + option.flag + ">" : "--" + option.flag) + " must not be empty");
       input.path.push(undefined);
       continue;
