@@ -58,6 +58,64 @@ function cannot(command: string, reason: string, next: string[]): Judgment {
   return { exit: EXIT.cannotJudge, cannotJudge: { command, reason, next } };
 }
 
+/* ------------------------------------------------------------ live answers */
+
+/**
+ * One HTTP exchange as a judge sees it. Only a readable 2xx on the URL that was asked
+ * is evidence about the operation. A followed redirect's status belongs to the final
+ * page (a login or docs page, often 200), and a 2xx whose body could not be read
+ * compared nothing.
+ */
+export interface LiveAnswer {
+  status?: number;
+  redirected?: boolean;
+  ok: boolean;
+}
+
+function isAnswer(row: LiveAnswer): boolean {
+  return row.status !== undefined && row.status >= 200 && row.status < 300 && row.ok && !row.redirected;
+}
+
+function answerLabel(row: LiveAnswer): string {
+  if (row.status === undefined) return "no response";
+  if (row.redirected) return `${row.status} after a redirect`;
+  if (row.status >= 200 && row.status < 300 && !row.ok) return `${row.status} with an unreadable body`;
+  return String(row.status);
+}
+
+function answerBreakdown(rows: readonly LiveAnswer[]): string {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const key = answerLabel(row);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label, n]) => `${n} x ${label}`).join(", ");
+}
+
+/** What to fix when nothing answered 2xx, read from the statuses that did come back. */
+function noAnswerNext(command: "trust" | "audit", rows: readonly LiveAnswer[], tokenSet: boolean | undefined): string[] {
+  const answered = rows.filter((row) => row.status !== undefined);
+  const rerun = command === "trust" ? "lockstep trust --base-url <url>" : "lockstep audit --base-url <url>";
+  const tokenStep = tokenSet
+    ? "the token in LOCKSTEP_TOKEN was refused; check it is for this API and environment"
+    : "export LOCKSTEP_TOKEN=<a token for this API>";
+  if (answered.length && answered.every((row) => row.redirected)) {
+    return ["check --base-url: the server redirected every request, often to a login or docs page", tokenStep, rerun];
+  }
+  if (answered.length && answered.every((row) => !row.redirected && (row.status === 401 || row.status === 403))) {
+    return [tokenStep, command === "trust" ? "lockstep trust" : "lockstep audit"];
+  }
+  if (answered.length && answered.every((row) => !row.redirected && row.status === 404)) {
+    const what = command === "trust" ? "every probed path" : "every step";
+    return [
+      `check --base-url: ${what} returned 404 (a missing prefix such as /v1 is common)`,
+      "or the spec does not describe the API at this URL",
+      rerun,
+    ];
+  }
+  return [`check --base-url and LOCKSTEP_TOKEN, then: ${command === "trust" ? "lockstep trust" : "lockstep audit"}`];
+}
+
 /* ----------------------------------------------------------------- audit */
 
 export interface AuditJudgeInput {
@@ -67,6 +125,23 @@ export interface AuditJudgeInput {
   /** True when every finding is a harness failure and no client produced wire. */
   harnessCouldNotDrive: boolean;
   scenariosPath?: string;
+  /** True when a token was sent, so an all-401 run blames the token, not its absence. */
+  tokenSet?: boolean;
+}
+
+/**
+ * HTTP observations from steps that expect success. A step marked `auth: false`
+ * expects a refusal, and a step with a non-2xx `expect.status` expects that status;
+ * both are evidence when they get it, so they never count as "nothing answered".
+ */
+function successSteps(runs: AuditJudgeInput["result"]["runs"]): LiveAnswer[] {
+  return runs.flatMap((run) =>
+    run.report.observations.filter((obs) =>
+      obs.surface === "http" &&
+      !obs.expectFailure &&
+      (obs.expectStatus === undefined || (obs.expectStatus >= 200 && obs.expectStatus < 300)),
+    ).map((obs) => ({ status: obs.status, redirected: obs.redirected, ok: obs.ok })),
+  );
 }
 
 export function judgeAudit(input: AuditJudgeInput): Judgment {
@@ -96,6 +171,16 @@ export function judgeAudit(input: AuditJudgeInput): Judgment {
       "lockstep audit",
     ]);
   }
+  // A wrong base URL answers 404 to HTTP and to every client alike. They agree, so
+  // there is no finding, but nothing about the API was compared.
+  const expectSuccess = successSteps(result.runs);
+  if (expectSuccess.length && !expectSuccess.some(isAnswer)) {
+    return cannot(
+      "audit",
+      `no scenario step that expects success got a 2xx from HTTP (${answerBreakdown(expectSuccess)}), so nothing about the API was compared`,
+      noAnswerNext("audit", expectSuccess, input.tokenSet),
+    );
+  }
   if (input.clients === 0) {
     return cannot("audit", `${result.runs.length} scenario${result.runs.length === 1 ? "" : "s"} ran against HTTP, but no client is configured, so no client was compared`, [
       "lockstep adapt <npm-or-pypi-package> --language ts|py   (drafts an adapter)",
@@ -106,20 +191,6 @@ export function judgeAudit(input: AuditJudgeInput): Judgment {
 }
 
 /* ----------------------------------------------------------------- trust */
-
-function statusClass(status: number | undefined): string {
-  if (status === undefined) return "no response";
-  return String(status);
-}
-
-function statusBreakdown(probed: TrustReport["probed"]): string {
-  const counts = new Map<string, number>();
-  for (const probe of probed) {
-    const key = statusClass(probe.status);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([status, n]) => `${n} x ${status}`).join(", ");
-}
 
 export function judgeTrust(
   report: Pick<TrustReport, "findings" | "coverage" | "probed">,
@@ -145,30 +216,12 @@ export function judgeTrust(
       "lockstep trust --base-url <url>",
     ]);
   }
-  const answered = report.probed.filter((probe) => probe.status !== undefined && probe.status >= 200 && probe.status < 300);
-  if (answered.length === 0) {
-    const statuses = report.probed.map((probe) => probe.status ?? 0);
-    const allAuth = statuses.every((status) => status === 401 || status === 403);
-    const allMissing = statuses.every((status) => status === 404);
-    const next = allAuth
-      ? [
-          context.tokenSet ? "the token in LOCKSTEP_TOKEN was refused; check it is for this API and environment" : "export LOCKSTEP_TOKEN=<a token for this API>",
-          "lockstep trust",
-        ]
-      : allMissing
-        ? [
-            "check --base-url: every probed path returned 404 (a missing prefix such as /v1 is common)",
-            "or the spec does not describe the API at this URL",
-            "lockstep trust --base-url <url>",
-          ]
-        : ["check --base-url and LOCKSTEP_TOKEN, then: lockstep trust"];
-    return cannot(
-      "trust",
-      `no GET returned a 2xx response (${statusBreakdown(report.probed)}), so no response was compared with the spec`,
-      next,
-    );
-  }
-  return judged(0);
+  if (report.probed.some(isAnswer)) return judged(0);
+  const withStatus = report.probed.filter((probe) => probe.status !== undefined);
+  const reason = withStatus.every((probe) => probe.redirected)
+    ? `every GET was redirected (${answerBreakdown(report.probed)}), so no operation's response was compared`
+    : `no GET returned a 2xx response (${answerBreakdown(report.probed)}), so no response was compared with the spec`;
+  return cannot("trust", reason, noAnswerNext("trust", report.probed, context.tokenSet));
 }
 
 /* ----------------------------------------------------------------- adapt */

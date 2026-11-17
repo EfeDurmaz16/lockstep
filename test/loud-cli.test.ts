@@ -59,6 +59,7 @@ function project(prefix: string): string {
 let files: Server;
 let filesUrl = "";
 const notFound: { server?: Server; url: string } = { url: "" };
+const toLogin: { server?: Server; url: string } = { url: "" };
 
 function listen(server: Server): Promise<string> {
   return new Promise((done) => server.listen(0, "127.0.0.1", () => done(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)));
@@ -98,11 +99,25 @@ beforeAll(async () => {
     res.end('{"error":"not found"}');
   });
   notFound.url = await listen(notFound.server);
+  // Every path 302s to /login, which answers 200 JSON: the shape of a gateway in front
+  // of an API when the token is missing or the base URL is the web app.
+  toLogin.server = createServer((req, res) => {
+    if (req.url === "/login") {
+      res.setHeader("content-type", "application/json");
+      res.end('{"message":"please sign in"}');
+      return;
+    }
+    res.statusCode = 302;
+    res.setHeader("location", "/login");
+    res.end();
+  });
+  toLogin.url = await listen(toLogin.server);
 }, 120_000);
 
 afterAll(async () => {
   await close(files);
   await close(notFound.server);
+  await close(toLogin.server);
 });
 
 describe("init stub: no judgment on the placeholder", () => {
@@ -210,6 +225,34 @@ describe("vacuous success becomes exit 2", () => {
     expect(trust.stderr).toContain("no GET returned a 2xx response");
     expect(trust.stderr).toContain("x 404");
     expect(trust.stderr).toContain("check --base-url");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("audit exits 2 when every scenario step got a 404, though HTTP and the clients agreed", async () => {
+    // review of #89: "Resend: 0 findings, 4 scenarios, mode live", exit 0, 48 statuses all 404.
+    const dir = project("audit-404");
+    copyFileSync(RESEND, join(dir, "resend.yaml"));
+    await lockstep(dir, ["init"]);
+    await lockstep(dir, ["propose"]);
+    writeFileSync(join(dir, "lockstep.yaml"), `${readFileSync(join(dir, "lockstep.yaml"), "utf8")}\nmode: live\nincludeGenerated: true\n`);
+    const audit = await lockstep(dir, ["audit", "--base-url", notFound.url, "--out", "auditout"], { LOCKSTEP_TOKEN: "x" });
+    expect(audit.stdout).toContain("Resend: 0 findings, 4 scenarios, mode live");
+    expect(audit.status).toBe(2);
+    expect(audit.stderr).toContain("no scenario step that expects success got a 2xx from HTTP (");
+    expect(audit.stderr).toContain("x 404), so nothing about the API was compared");
+    expect(audit.stderr).toContain("check --base-url: every step returned 404");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("trust exits 2 when every GET was redirected to a login page", async () => {
+    // review of #89: "Required fields held on the GETs we ran", exit 0.
+    const dir = project("trust-login");
+    copyFileSync(RESEND, join(dir, "resend.yaml"));
+    const trust = await lockstep(dir, ["trust", "resend.yaml", "--base-url", toLogin.url, "--registry", join(dir, "none.json")]);
+    expect(trust.status).toBe(2);
+    expect(trust.stderr).toContain("every GET was redirected (");
+    expect(trust.stderr).toContain("200 after a redirect), so no operation's response was compared");
+    expect(trust.stderr).toContain("often to a login or docs page");
     rmSync(dir, { recursive: true, force: true });
   });
 

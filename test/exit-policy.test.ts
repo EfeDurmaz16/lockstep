@@ -9,6 +9,19 @@ import { formatServeBanner, serveAuthLine } from "../src/serve-banner.js";
 const finding = { severity: "high", class: "client" } as AuditFinding;
 const run = { scenario: "s", steps: [], report: { ok: true, observations: [], mismatches: [] } } as unknown as AuditResultRun;
 type AuditResultRun = Parameters<typeof judgeAudit>[0]["result"]["runs"][number];
+type Obs = AuditResultRun["report"]["observations"][number];
+
+function http(status: number, extra: Partial<Obs> = {}): Obs {
+  return { surface: "http", step: `s${status}`, status, ok: status >= 200 && status < 300 && !extra.expectFailure, ...extra };
+}
+
+function client(status: number): Obs {
+  return { surface: "ts", step: `s${status}`, status, ok: status < 300 };
+}
+
+function runWith(observations: Obs[]): AuditResultRun {
+  return { scenario: "s", steps: [], report: { ok: true, observations, mismatches: [] } } as unknown as AuditResultRun;
+}
 
 function probe(status: number | undefined): TrustProbe {
   return { operationId: `op${status}`, method: "GET", path: "/x", status, ok: status !== undefined && status < 300 };
@@ -45,6 +58,30 @@ describe("audit judgment", () => {
     expect(judgment.cannotJudge?.next[0]).toContain("lockstep adapt");
   });
 
+  it("is 2 when no step that expects success got a 2xx from HTTP", () => {
+    // review of #89: a wrong base URL answered 404 everywhere; HTTP and the clients agreed
+    // on 404, so "Resend: 0 findings, 4 scenarios, mode live" exited 0.
+    const notFound = runWith([http(404), http(404), client(404), http(401, { expectFailure: true })]);
+    const judgment = judgeAudit({ result: { findings: [], runs: [notFound, notFound], mode: "live" }, clients: 2, harnessCouldNotDrive: false });
+    expect(judgment.exit).toBe(EXIT.cannotJudge);
+    expect(judgment.cannotJudge?.reason).toBe("no scenario step that expects success got a 2xx from HTTP (4 x 404), so nothing about the API was compared");
+    expect(judgment.cannotJudge?.next[0]).toContain("check --base-url");
+    const refused = runWith([http(401), http(403)]);
+    const auth = judgeAudit({ result: { findings: [], runs: [refused], mode: "live" }, clients: 1, harnessCouldNotDrive: false, tokenSet: false });
+    expect(auth.cannotJudge?.next[0]).toBe("export LOCKSTEP_TOKEN=<a token for this API>");
+  });
+
+  it("is 0 when one step got a 2xx, and does not count deliberate failures or redirects", () => {
+    const some = runWith([http(404), http(200), client(200)]);
+    expect(judgeAudit({ result: { findings: [], runs: [some], mode: "live" }, clients: 1, harnessCouldNotDrive: false }).exit).toBe(EXIT.ok);
+    // A step that expects 404 got its 404; that is evidence, not a missing route.
+    const expected404 = runWith([http(404, { expectStatus: 404 })]);
+    expect(judgeAudit({ result: { findings: [], runs: [expected404], mode: "live" }, clients: 1, harnessCouldNotDrive: false }).exit).toBe(EXIT.ok);
+    const redirected = runWith([http(200, { redirected: true })]);
+    expect(judgeAudit({ result: { findings: [], runs: [redirected], mode: "live" }, clients: 1, harnessCouldNotDrive: false }).cannotJudge?.reason)
+      .toContain("1 x 200 after a redirect");
+  });
+
   it("is 2, not 1, when every finding is the harness failing to drive the client", () => {
     const judgment = judgeAudit({ result: { findings: [finding], runs: [run], mode: "live" }, clients: 1, harnessCouldNotDrive: true });
     expect(judgment.exit).toBe(EXIT.cannotJudge);
@@ -71,6 +108,23 @@ describe("trust judgment", () => {
 
   it("is 2 when no GET got an HTTP response", () => {
     expect(judgeTrust(trust([probe(undefined)]), { baseUrl: "http://127.0.0.1:1" }).cannotJudge?.reason).toBe("no GET to http://127.0.0.1:1 received an HTTP response");
+  });
+
+  it("is 2 when every GET was redirected, because the final page is not the operation", () => {
+    // review of #89: every GET 302 -> /login (200 JSON) printed "Required fields held" and exit 0.
+    const redirected = (status: number): TrustProbe => ({ ...probe(status), redirected: true });
+    const judgment = judgeTrust(trust([redirected(200), redirected(200)]), { baseUrl: "http://127.0.0.1:9" });
+    expect(judgment.exit).toBe(EXIT.cannotJudge);
+    expect(judgment.cannotJudge?.reason).toBe("every GET was redirected (2 x 200 after a redirect), so no operation's response was compared");
+    expect(judgment.cannotJudge?.next[0]).toContain("check --base-url");
+    expect(judgeTrust(trust([redirected(200), probe(200)])).exit).toBe(EXIT.ok);
+  });
+
+  it("does not count a 2xx whose body could not be read as an answer", () => {
+    const unreadable: TrustProbe = { ...probe(200), ok: false };
+    const judgment = judgeTrust(trust([unreadable]));
+    expect(judgment.exit).toBe(EXIT.cannotJudge);
+    expect(judgment.cannotJudge?.reason).toContain("1 x 200 with an unreadable body");
   });
 
   it("is 2 when the spec has nothing trust can probe", () => {

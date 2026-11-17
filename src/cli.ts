@@ -1223,9 +1223,10 @@ async function main(): Promise<void> {
       });
     }
     refuseStubSpec("audit", argv, config.spec, resolve(configPath));
+    const auditToken = process.env[config.tokenEnv ?? "LOCKSTEP_TOKEN"] || arg("--token", argv);
     const result = await runAudit(config, {
       baseUrl: arg("--base-url", argv),
-      token: process.env[config.tokenEnv ?? "LOCKSTEP_TOKEN"] || arg("--token", argv),
+      token: auditToken,
       headers: parseHeaders(argv),
       out: resolve(arg("--out", argv) ?? "lockstep-audit"),
     });
@@ -1238,6 +1239,7 @@ async function main(): Promise<void> {
       clients: (config.clients?.length ?? 0) + (result.generated ? 2 : 0),
       harnessCouldNotDrive: harnessCouldNotDrive(result),
       scenariosPath: config.scenarios,
+      tokenSet: Boolean(auditToken),
     })));
   }
   if (command === "demo-evolve") {
