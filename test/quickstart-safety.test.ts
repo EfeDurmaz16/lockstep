@@ -109,7 +109,7 @@ describe("consumer quickstart safety", () => {
     const readme = files["README.md"] ?? "";
     // The install instructions are the point of the section, so they stay. The
     // call ships labeled unrunnable rather than as a quickstart that 4xxes.
-    expect(readme).toContain("npm install unsafe-only");
+    expect(readme).toContain("npm install /path/to/unsafe-only-kit");
     expect(readme).toContain("```ts\n// unrunnable\n");
     expect(readme).toContain("```python\n# unrunnable\n");
     expect(readme).not.toContain("Output:");
@@ -249,7 +249,8 @@ describe("consumer quickstart safety", () => {
     expect(pkg.engines?.node).toBe(">=22");
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(title)}`);
     expect(files["MAINTAINING.md"]).toContain(`The npm name is \`${title}-client\`. The pip name is \`${title}\`.`);
-    expect(files["README.md"]).toContain(`npm install ${title}-client`);
+    // No publish target is declared, so the install points at the folder, named by the package.
+    expect(files["README.md"]).toContain(`npm install /path/to/${title}-client-kit`);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(`${title}-client`)}`);
     expect(files["README.md"]).not.toContain(`from ${JSON.stringify(title)};`);
   });
