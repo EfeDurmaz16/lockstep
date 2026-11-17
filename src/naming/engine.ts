@@ -940,9 +940,15 @@ function resolveCollisions(drafts: Draft[]): void {
     // A child namespace is a member of its parent; a method may not take its name.
     const used = new Map<string, Draft | undefined>();
     for (const child of children.get(key) ?? []) used.set(child.toLowerCase(), undefined);
+    // A draft whose method is the author's whole phrase outranks one that
+    // reached the same spelling by dropping words: OpenAI's createRun keeps
+    // `createRun`, and createThreadAndRun, which flattens to it, steps aside.
+    const verbatim = (draft: Draft): boolean =>
+      draft.authored !== undefined && camel(draft.authored.full).toLowerCase() === draftMethodIdent(draft).toLowerCase();
     const ordered = [...group].sort(
       (left, right) =>
         Number(right.pinned) - Number(left.pinned) ||
+        Number(verbatim(right)) - Number(verbatim(left)) ||
         (left.op.path.match(/\{/g)?.length ?? 0) - (right.op.path.match(/\{/g)?.length ?? 0) ||
         (METHOD_ORDER[left.op.method] ?? 9) - (METHOD_ORDER[right.op.method] ?? 9) ||
         left.op.path.localeCompare(right.op.path) ||

@@ -169,6 +169,20 @@ describe("naming engine: collisions", () => {
     expect(got["emails/list-receiving-attachments"]).toBe("emails.listReceivingAttachments");
   });
 
+  it("gives a contested name to the operation whose author wrote it, not one that reached it by shortening", () => {
+    // OpenAI: createThreadAndRun shortens to createRun under flat nesting, and
+    // its route has fewer path parameters. It must not take createRun from createRun.
+    const got = names({
+      "POST /threads": { id: "createThread" },
+      "GET /threads/{thread_id}": { id: "getThread" },
+      "POST /threads/runs": { id: "createThreadAndRun" },
+      "POST /threads/{thread_id}/runs": { id: "createRun" },
+      "GET /threads/{thread_id}/runs": { id: "listRuns" },
+    });
+    expect(got["POST /threads/{thread_id}/runs"]).toBe("threads.createRun");
+    expect(got["POST /threads/runs"]).toBe("threads.createThreadAndRun");
+  });
+
   it("names a PUT beside a PATCH replace", () => {
     const got = names({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} });
     expect(got["PATCH /widgets/{id}"]).toBe("widgets.update");
