@@ -242,7 +242,8 @@ export function sniffSpecFormat(rawText: string, hints: SniffHints = {}): SpecSn
     return result("xml", "an XML document", `starts with ${JSON.stringify(trimmed.slice(0, 15))}`);
   }
 
-  if (ext === "graphql" || ext === "gql" || ext === "graphqls" || ext === "sdl") {
+  // An introspection result saved as .graphql still names itself below.
+  if ((ext === "graphql" || ext === "gql" || ext === "graphqls" || ext === "sdl") && !trimmed.startsWith("{")) {
     return result("graphql-sdl", "GraphQL SDL", `file extension .${ext}`);
   }
 

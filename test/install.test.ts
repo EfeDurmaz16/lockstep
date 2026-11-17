@@ -72,13 +72,18 @@ describe("tarball install", () => {
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-tarball-"));
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "clean-api", private: true, version: "0.0.0" }));
+    // The API repo has its spec under a name init must find by content. A green check
+    // on init's placeholder was the silent green cold-start.md flagged; it now exits 2.
+    mkdirSync(join(dir, "api"));
+    writeFileSync(join(dir, "api/harbor.yaml"), readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     try {
       const add = spawnSync("pnpm", ["add", "-D", tarball], { cwd: dir, encoding: "utf8" });
       expect(add.status, add.stderr + add.stdout).toBe(0);
       const init = spawnSync("pnpm", ["exec", "lockstep", "init"], { cwd: dir, encoding: "utf8" });
       expect(init.status, init.stderr + init.stdout).toBe(0);
+      expect(init.stdout).toContain("api/harbor.yaml");
       expect(existsSync(join(dir, "lockstep.yaml"))).toBe(true);
-      expect(existsSync(join(dir, "openapi.yaml"))).toBe(true);
+      expect(existsSync(join(dir, "openapi.yaml"))).toBe(false);
       const check = spawnSync("pnpm", ["exec", "lockstep", "check"], { cwd: dir, encoding: "utf8" });
       expect(check.status, check.stderr + check.stdout).toBe(0);
       expect(check.stdout).toMatch(/PASS|0 findings|ok/i);

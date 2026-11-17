@@ -53,6 +53,7 @@ describe("spec format sniffer", () => {
     expect(sniffSpecFormat('{"swagger":"2.0","info":{},"paths":{}}')).toMatchObject({ format: "swagger", readable: true });
     expect(sniffSpecFormat("type Query {\n  notes: [Note!]!\n}\ntype Note { id: ID! }\n")).toMatchObject({ format: "graphql-sdl" });
     expect(sniffSpecFormat("anything", { path: "schema.graphql" })).toMatchObject({ format: "graphql-sdl" });
+    expect(sniffSpecFormat(fixture("introspection.json"), { path: "schema.graphql" })).toMatchObject({ format: "graphql-introspection" });
   });
 
   it("does not refuse a spec whose description quotes a proto file or HTML", () => {
