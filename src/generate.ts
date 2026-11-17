@@ -6376,8 +6376,17 @@ function generateGoSdk(api: ApiIR): string {
         path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
       }
       const bodyArg = op.body ? "body" : "nil";
+      // The constants that select this operation on the wire (AWS Action, a
+      // beta twin's ?beta=true, X-Amz-Target) are sent here as in TS and Python;
+      // without them two methods would send one request.
+      const dispatch = dispatchParams(op);
+      const query = new URLSearchParams(Object.entries(dispatch.query).sort(([a], [b]) => a.localeCompare(b))).toString();
+      const headerArgs = Object.entries(dispatch.headers)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, value]) => `, [2]string{${JSON.stringify(name)}, ${JSON.stringify(value)}}`)
+        .join("");
       return `func (c *${className}) ${id}(${args}) (any, error) {
-	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")})
+	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}${query ? `?${query}` : ""}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")}${headerArgs})
 }`;
     }),
   );
@@ -6446,7 +6455,7 @@ func formPairs(body any) [][2]string {
 	return out
 }
 
-func (c *${className}) request(method, path string, body any, enc string) (any, error) {
+func (c *${className}) request(method, path string, body any, enc string, headers ...[2]string) (any, error) {
 	client := c.HTTP
 	if client == nil {
 		client = http.DefaultClient
@@ -6489,6 +6498,9 @@ func (c *${className}) request(method, path string, body any, enc string) (any, 
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "lockstep-generated/0.1")
+	for _, h := range headers {
+		req.Header.Set(h[0], h[1])
+	}
 ${goApplyAuth(api)}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
