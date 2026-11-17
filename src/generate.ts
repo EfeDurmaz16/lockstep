@@ -7345,8 +7345,8 @@ WebhookEvent = ${union}
 `;
   if (!signature) {
     return `${head}
-# No signature scheme is declared. Add \`webhooks.signature\` to lockstep.yaml
-# and regenerate to get a verifier. Lockstep does not guess a vendor scheme.
+# No signature scheme is declared for these webhooks, so this module ships the
+# payload types and no verifier. A verifier is never guessed from the vendor.
 `;
   }
   const digest = WEBHOOK_DIGESTS[signature.algorithm];
