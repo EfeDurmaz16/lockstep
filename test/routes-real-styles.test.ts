@@ -309,4 +309,34 @@ describe("routes: Stainless path helpers", () => {
     expect(shapes(result)).toEqual(["GET /files/{fileID} high", "GET /files/{fileID}/content high"]);
     expect(result.unparsed).toEqual([]);
   });
+
+  it("does not report a plain function called with a word-like string as an HTTP call (npm:openai lib/*.mjs)", () => {
+    const result = js(
+      [
+        "class Files { list() { return this._client.getAPIList(path`/files`, CursorPage); } }",
+        "class Stream {",
+        "  get current() { return __classPrivateFieldGet.call(this, 'snapshot'); }",
+        "  freeze(value) { return captureStructuredJSONSnapshot('value', value); }",
+        "}",
+      ].join("\n"),
+      "files.ts",
+    );
+    expect(shapes(result)).toEqual(["GET /files high"]);
+    expect(result.unparsed).toEqual([]);
+  });
+
+  it("does not count methods under internal/ or _private/ folders as the public surface (Stainless src/internal, Go internal)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "routes-internal-"));
+    try {
+      mkdirSync(join(dir, "src", "internal"), { recursive: true });
+      mkdirSync(join(dir, "src", "resources"), { recursive: true });
+      writeFileSync(join(dir, "src", "resources", "files.ts"), "export class Files { list() { return this._client.get('/files'); } }");
+      writeFileSync(join(dir, "src", "internal", "utils.ts"), "export function a(x) { return x.trim(); }\nexport function b(x) { return x.toLowerCase(); }\nexport function c(x) { return x + 1; }");
+      const result = extractRoutes(dir);
+      expect(result.coverage).toMatchObject({ publicMethods: 1, reached: 1 });
+      expect(result.confidence.level).toBe("high");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
