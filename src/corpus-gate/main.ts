@@ -77,7 +77,10 @@ function toolchain(argv: string[]): Toolchain {
 
 /** The commit of the CLI under test, read from the checkout that holds it. Undefined for an exported tree. */
 function subjectOf(cli: string, override?: string): GateTable["subject"] {
-  const rel = relative(root, cli) || cli;
+  // Record the CLI relative to its own package, so a table names "dist/src/cli.js", not a scratch path.
+  let packageRoot = dirname(cli);
+  while (!existsSync(join(packageRoot, "package.json")) && dirname(packageRoot) !== packageRoot) packageRoot = dirname(packageRoot);
+  const rel = relative(packageRoot, cli) || cli;
   if (override) return { cli: rel, gitCommit: override };
   let dir = dirname(cli);
   for (let depth = 0; depth < 6; depth += 1) {
@@ -100,10 +103,16 @@ function writeOutputs(base: string, table: GateTable, manifest: GateManifest): v
   process.stderr.write(`wrote ${stem}.json and ${stem}.md\n`);
 }
 
+/** Repository-relative inside the repository, absolute outside it. */
+function displayPath(path: string): string {
+  const rel = relative(root, path);
+  return rel && !rel.startsWith("..") ? rel : path;
+}
+
 function resolveBaseline(argv: string[]): { path: string; table: GateTable } | undefined {
   const raw = flag(argv, "--baseline");
   if (raw === "none") return undefined;
-  if (raw) return { path: relative(root, resolve(raw)) || raw, table: readTable(resolve(raw)) };
+  if (raw) return { path: displayPath(resolve(raw)), table: readTable(resolve(raw)) };
   return latestGreen(resolve(RESULTS_DIR), root);
 }
 
@@ -151,6 +160,7 @@ async function commandRun(argv: string[]): Promise<number> {
   const cacheDir = resolve(flag(argv, "--cache") ?? defaultCache());
   const workDir = resolve(flag(argv, "--work") ?? join(tmpdir(), `lockstep-corpus-gate-${process.pid}`));
   const subject = subjectOf(tools.cli, flag(argv, "--subject-commit"));
+  const timeoutScale = numberFlag(argv, "--timeout-scale", 1);
   const startedAt = new Date().toISOString();
   await preflightPython(tools, workDir);
   process.stderr.write(`corpus gate: ${specs.length} specs (${selection.mode}), ${jobs} jobs, budget ${budgetSeconds / 60} min, cli ${subject.cli}\n`);
@@ -162,7 +172,7 @@ async function commandRun(argv: string[]): Promise<number> {
     jobs,
     budgetSeconds,
     checkLimit,
-    timeoutScale: numberFlag(argv, "--timeout-scale", 1),
+    timeoutScale,
     keep: argv.includes("--keep"),
     log: (line) => process.stderr.write(`${line}\n`),
   });
@@ -178,6 +188,7 @@ async function commandRun(argv: string[]): Promise<number> {
       jobs,
       budgetSeconds,
       checkLimit,
+      timeoutScale,
       ci: process.env.GITHUB_ACTIONS === "true",
       startedAt,
       wallSeconds: Math.round((Date.now() - started) / 100) / 10,

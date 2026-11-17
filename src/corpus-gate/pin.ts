@@ -185,6 +185,7 @@ export async function pinCandidates(
 ): Promise<{ manifest: GateManifest; failures: { id: string; reason: string }[] }> {
   const previous = new Map(options.previous?.specs.map((spec) => [spec.id, spec]));
   const outcomes: PinOutcome[] = new Array(candidates.length);
+  let fresh = 0;
   let next = 0;
   const worker = async () => {
     while (next < candidates.length) {
@@ -202,6 +203,7 @@ export async function pinCandidates(
         continue;
       }
       outcomes[index] = await pinCandidate(candidate, options.cacheDir, options.fetch);
+      fresh += 1;
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? 6) }, worker));
@@ -211,5 +213,7 @@ export async function pinCandidates(
     if (!outcome.ok) failures.push({ id: outcome.id, reason: outcome.reason });
     else if (options.limit === undefined || specs.length < options.limit) specs.push(outcome.spec);
   }
-  return { manifest: { format: 1, version: options.version, pinnedAt: new Date().toISOString(), specs }, failures };
+  // Re-running pin with nothing new to freeze must not touch the manifest at all.
+  const pinnedAt = fresh === 0 && options.previous ? options.previous.pinnedAt : new Date().toISOString();
+  return { manifest: { format: 1, version: options.version, pinnedAt, specs }, failures };
 }

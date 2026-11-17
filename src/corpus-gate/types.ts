@@ -151,6 +151,8 @@ export interface GateTable {
     jobs: number;
     budgetSeconds: number;
     checkLimit: number;
+    /** Multiplier applied to every per-stage timeout. */
+    timeoutScale: number;
     ci: boolean;
     startedAt: string;
     wallSeconds: number;

@@ -364,7 +364,7 @@ export async function runSpec(spec: GateSpec, options: RunOptions): Promise<Spec
   else {
     const text = `${check.stdout}\n${check.stderr}`;
     const cls = checkFailureClass(text);
-    const reason = /^✗ Check \d[^\n]*\n\s+([^\n]+)/m.exec(check.stdout)?.[1];
+    const reason = /^\s+(not run[^\n]*)/m.exec(check.stdout)?.[1] ?? /^✗ Check \d[^\n]*\n\s+([^\n]+)/m.exec(check.stdout)?.[1];
     stages.check = { status: "fail", seconds: check.seconds, class: cls, detail: (reason ? reason.trim() : firstLine(text) || `exit ${check.code}`).slice(0, 220) };
   }
   return finish();
