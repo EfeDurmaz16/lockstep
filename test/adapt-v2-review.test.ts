@@ -6,9 +6,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 import { routesFromIr } from "../src/adapter.js";
 import { configuredAuditSurfaceLag, loadAuditConfig } from "../src/audit.js";
-import { adaptSurface, type Installer, runAdapt } from "../src/adapt/command.js";
+import { adaptSurface, adaptTargets, type Installer, runAdapt } from "../src/adapt/command.js";
+import { runRestore } from "../src/adapt/restore.js";
 import { loadReviewedRegistry } from "../src/adapt/registry.js";
 import { readPySurface } from "../src/adapt/read-py.js";
 import { runTrust } from "../src/trust.js";
@@ -420,4 +422,58 @@ describe("the resend npm adapter on the wire", () => {
       await new Promise<void>((done) => server.close(() => done()));
     }
   }, 120_000);
+});
+
+// The committed adapter imports the git-ignored install. A fresh checkout must get back exactly the
+// reviewed version, not whatever re-running adapt would install, and a missing install must say so.
+describe("adapt --restore and version pins", () => {
+  const ir = loadOpenApi(join(FIX, "notes.yaml"));
+  const calls: string[] = [];
+  // Installs notes-js as the npm package at the version asked for: the fake registry.
+  const registry: Installer = (spec, language, dir) => {
+    calls.push(`${language} ${spec}`);
+    const [, name, version] = /^(.+)@([^@]+)$/.exec(spec) ?? [, spec, "0.9.0"];
+    const target = join(dir, "node_modules", name!);
+    cpSync(join(FIX, "notes-js"), target, { recursive: true });
+    writeFileSync(join(target, "package.json"), JSON.stringify({ name, version, main: "index.js" }));
+  };
+
+  it("reads name@version and name==version as pins", () => {
+    expect(adaptTargets(["resend@6.38.1"], {}).map((target) => `${target.ecosystem}:${target.package}@${target.version}`)).toEqual(["npm:resend@6.38.1", "pypi:resend@6.38.1"]);
+    expect(adaptTargets(["npm:@acme/sdk@2.0.0", "pypi:resend==2.51.0"], {}).map((target) => `${target.package} ${target.version}`)).toEqual(["@acme/sdk 2.0.0", "resend 2.51.0"]);
+    expect(adaptTargets(["@acme/sdk"], {})[0]!.version).toBeUndefined();
+  });
+
+  it("reinstalls the recorded version after the install folder is gone, and the adapter loads again", async () => {
+    const project = tempDir("lockstep-adapt-restore-");
+    writeFileSync(join(project, "package.json"), '{"type":"module"}\n');
+    const config = join(project, "lockstep.yaml");
+    writeFileSync(config, "name: Notes\napi:\n  spec: ./notes.yaml\n");
+    const adapted = await runAdapt({ ir, positionals: ["npm:notes-sdk-js@1.4.2"], projectRoot: project, configPath: config, install: registry });
+    expect(adapted.exitCode).toBe(0);
+    expect(calls.pop()).toBe("ts notes-sdk-js@1.4.2");
+    const client = (parseYaml(readFileSync(config, "utf8")) as { clients: { version: string; source: unknown }[] }).clients[0]!;
+    expect(client).toMatchObject({ version: "1.4.2", source: { ecosystem: "npm", install: "./.lockstep/sdks/npm/notes-sdk-js" } });
+
+    rmSync(join(project, ".lockstep", "sdks"), { recursive: true, force: true });
+    const adapter = join(project, "adapters", "notes_sdk_js_ts.ts");
+    await expect(import(`${adapter}?missing`)).rejects.toThrow(/lockstep adapt --restore/);
+
+    const restored = runRestore({ configPath: config, install: registry });
+    expect(restored.exitCode).toBe(0);
+    expect(calls.pop()).toBe("ts notes-sdk-js@1.4.2");
+    expect(restored.stdout).toMatch(/restored notes-sdk-js 1\.4\.2 \(npm\)/);
+    const loaded = (await import(`${adapter}?restored`)) as Record<string, unknown>;
+    expect(typeof loaded.NotesSdkJsPublished).toBe("function");
+  });
+
+  it("fails when the registry installs another version than lockstep.yaml records", () => {
+    const project = tempDir("lockstep-adapt-restore-");
+    const config = join(project, "lockstep.yaml");
+    writeFileSync(config, "name: Notes\nclients:\n  - id: notes-ts\n    language: ts\n    package: notes-sdk-js\n    version: 1.4.2\n    source: { ecosystem: npm, install: ./.lockstep/sdks/npm/notes-sdk-js }\n");
+    const drifted: Installer = (spec, language, dir) => registry(spec.replace(/@[^@]+$/, "@1.5.0"), language, dir);
+    const result = runRestore({ configPath: config, install: drifted });
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toMatch(/installed 1\.5\.0, lockstep\.yaml records 1\.4\.2/);
+  });
 });

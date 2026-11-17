@@ -72,6 +72,7 @@ import {
   upsertRegistry,
 } from "./adapt.js";
 import { runAdapt } from "./adapt/command.js";
+import { runRestore } from "./adapt/restore.js";
 
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
@@ -1078,6 +1079,13 @@ async function main(): Promise<void> {
       /* run until SIGINT */
     });
     return;
+  }
+  if (command === "adapt" && argv.includes("--restore")) {
+    const project = projectOf(argv);
+    const result = runRestore({ configPath: project?.path ?? resolve(invocationCwd(), "lockstep.yaml") });
+    process.stdout.write(result.stdout);
+    process.stderr.write(result.stderr);
+    process.exit(result.exitCode);
   }
   if (command === "adapt") {
     const pkg = positionals(argv)[0];

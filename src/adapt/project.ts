@@ -65,14 +65,20 @@ export interface ClientEntry {
    * release adapt installed, so audit can bind it to the reviewed mapping for that version.
    */
   provenance?: { ecosystem: "local"; artifact: string; installedFrom?: "pypi" };
+  /**
+   * Where adapt installed the SDK from, so `lockstep adapt --restore` can reinstall exactly this
+   * version into the git-ignored folder on a fresh checkout (CI) without remapping.
+   */
+  source?: { ecosystem: "npm" | "pypi"; install: string };
 }
 
 function rel(from: string, to: string): string {
   const out = relative(from, to).split(sep).join("/");
-  return out.startsWith(".") ? out : `./${out}`;
+  // ".lockstep/sdks" starts with a dot and is still not relative-looking to a YAML reader.
+  return out === ".." || out.startsWith("../") ? out : `./${out}`;
 }
 
-export function clientEntry(configDir: string, surface: SdkSurface, adapterPath: string, className: string): ClientEntry {
+export function clientEntry(configDir: string, surface: SdkSurface, adapterPath: string, className: string, installDir?: string): ClientEntry {
   return {
     id: clientId(surface),
     label: `${surface.package} ${surface.ecosystem}${surface.version ? ` ${surface.version}` : ""} (published, adapted)`,
@@ -86,6 +92,7 @@ export function clientEntry(configDir: string, surface: SdkSurface, adapterPath:
     ...(surface.language === "py" && surface.pythonPath
       ? { provenance: { ecosystem: "local" as const, artifact: rel(configDir, surface.pythonPath), ...(surface.ecosystem === "pypi" ? { installedFrom: "pypi" as const } : {}) } }
       : {}),
+    ...(surface.ecosystem !== "local" && installDir ? { source: { ecosystem: surface.ecosystem, install: rel(configDir, installDir) } } : {}),
   };
 }
 

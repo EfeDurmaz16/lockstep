@@ -26,6 +26,23 @@ export interface AdaptTarget {
   fromDir?: string;
   /** Came from a bare name that asks both registries: missing from one of them is not an error. */
   bare?: boolean;
+  /** An exact version to install: resend@6.38.1, pypi:resend==2.51.0. */
+  version?: string;
+}
+
+/** resend@6.38.1, @scope/sdk@2.0.0, resend==2.51.0: the name and the pinned version. */
+export function splitPin(raw: string): { name: string; version?: string } {
+  const pip = /^([^=<>!~\s]+)==([^=<>!~\s]+)$/.exec(raw);
+  if (pip) return { name: pip[1]!, version: pip[2]! };
+  const at = raw.lastIndexOf("@");
+  if (at > 0) return { name: raw.slice(0, at), version: raw.slice(at + 1) };
+  return { name: raw };
+}
+
+/** The install argument for a pinned target: npm takes name@version, pip takes name==version. */
+export function installSpec(pkg: string, language: AdaptLanguage, version?: string): string {
+  if (!version) return pkg;
+  return language === "py" ? `${pkg}==${version}` : `${pkg}@${version}`;
 }
 
 /** Installs `pkg` into `dir`. The default is installPublished; tests pass a local copy. */
@@ -70,12 +87,15 @@ export function adaptTargets(positionals: string[], options: { language?: AdaptL
     if (scheme) {
       const language: AdaptLanguage = scheme[1] === "npm" ? "ts" : "py";
       if (options.language && options.language !== language) throw new AdaptUsageError(`${raw} is a ${scheme[1]} package but --language is ${options.language}`);
-      out.push({ language, ecosystem: scheme[1] as "npm" | "pypi", package: scheme[2]! });
+      const pin = splitPin(scheme[2]!);
+      out.push({ language, ecosystem: scheme[1] as "npm" | "pypi", package: pin.name, ...(pin.version ? { version: pin.version } : {}) });
       continue;
     }
     const bare = !options.language;
-    if (options.language !== "py") out.push({ language: "ts", ecosystem: "npm", package: raw, ...(bare ? { bare } : {}) });
-    if (options.language !== "ts" && !raw.startsWith("@")) out.push({ language: "py", ecosystem: "pypi", package: raw, ...(bare ? { bare } : {}) });
+    const pin = splitPin(raw);
+    const version = pin.version ? { version: pin.version } : {};
+    if (options.language !== "py") out.push({ language: "ts", ecosystem: "npm", package: pin.name, ...version, ...(bare ? { bare } : {}) });
+    if (options.language !== "ts" && !pin.name.startsWith("@")) out.push({ language: "py", ecosystem: "pypi", package: pin.name, ...version, ...(bare ? { bare } : {}) });
   }
   return out;
 }
@@ -174,7 +194,7 @@ function installInto(target: AdaptTarget, projectRoot: string, sandboxFlag: stri
   const sandbox = sandboxFlag ? resolve(sandboxFlag) : sdkInstallDir(projectRoot, ecosystem, target.package);
   prepareSandbox(sandbox, !sandboxFlag);
   try {
-    install(target.package, target.language, sandbox);
+    install(installSpec(target.package, target.language, target.version), target.language, sandbox);
   } finally {
     // Whatever the install wrote, even a half-finished one, is lockstep's to replace next time.
     if (sandboxFlag) sealSandbox(sandbox);
@@ -187,6 +207,7 @@ interface Located {
 }
 
 function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer }): Located {
+  let installDir: string | undefined;
   if (target.language === "ts") {
     let dir: string;
     let version: string | undefined;
@@ -196,8 +217,10 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
       version = typeof meta?.version === "string" ? meta.version : undefined;
     } else {
       const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
+      installDir = sandbox;
       dir = join(sandbox, "node_modules", ...target.package.split("/"));
       version = installedPackageVersion(sandbox, target.package, "ts");
+      if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}@${target.version}, the registry installed ${version}`);
     }
     let declared: Set<string> | undefined;
     try {
@@ -241,6 +264,7 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
         ...(version ? { version } : {}),
         root: dir,
         importPath,
+        ...(installDir ? { installDir } : {}),
         entry: read.entry,
         methods: read.methods,
         extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
@@ -254,7 +278,9 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
     dir = resolve(target.fromDir);
   } else {
     const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
+    installDir = sandbox;
     version = installedPackageVersion(sandbox, target.package, "py");
+    if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}==${target.version}, the registry installed ${version}`);
     const found = pythonPackageDir(sandbox, target.package);
     if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
     dir = found;
@@ -269,6 +295,7 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
       root: dir,
       importPath: read.module,
       pythonPath: read.pythonPath,
+      ...(installDir ? { installDir } : {}),
       entry: read.entry,
       methods: read.methods,
       extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
@@ -339,7 +366,7 @@ export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkS
   wrote.push(writeRegistryEntry(args.registry ?? projectRegistryPath(args.projectRoot), surface, mappings));
   wrote.push(...writeReport(args.projectRoot, surface, coverage, mappings, formatCoverageMarkdown(coverage, mappings, surface)));
   if (args.configPath && existsSync(args.configPath)) {
-    const action = upsertClientEntry(args.configPath, clientEntry(dirname(args.configPath), surface, outPath, className));
+    const action = upsertClientEntry(args.configPath, clientEntry(dirname(args.configPath), surface, outPath, className, surface.installDir));
     wrote.push(`${args.configPath} (clients: ${action} ${id})`);
   }
   return { run: { surface, mappings, coverage }, wrote };

@@ -142,7 +142,12 @@ type Query = Record<string, string | number | boolean | undefined>;
 type Fn = (...args: unknown[]) => unknown;
 
 const SDK_PATH: string = ${JSON.stringify(importPath)};
-const mod = (await import(SDK_PATH)) as Record<string, unknown>;
+${surface.ecosystem === "local"
+    ? "const mod = (await import(SDK_PATH)) as Record<string, unknown>;"
+    : `// The install under .lockstep/sdks is git-ignored. On a fresh checkout (CI), reinstall the recorded version first.
+const mod = (await import(SDK_PATH).catch((error: unknown) => {
+  throw new Error(\`\${SDK_PATH} could not be loaded (\${error instanceof Error ? error.message : String(error)}). The SDK install is git-ignored: run \\\`lockstep adapt --restore\\\` to reinstall ${surface.package}${surface.version ? `@${surface.version}` : ""}.\`);
+})) as Record<string, unknown>;`}
 
 function pickExport(module: Record<string, unknown>, name: string): new (...args: unknown[]) => unknown {
   const fallback = module.default as Record<string, unknown> | undefined;
@@ -265,10 +270,14 @@ function pyCall(args: ArgPlan[], params: string[]): string {
   return out.join(", ");
 }
 
-function pyConstruct(entry: SdkEntry, module: string): string {
+function pyConstruct(entry: SdkEntry, module: string, restore?: string): string {
+  // The install under .lockstep/sdks is git-ignored: say how to get it back instead of a bare ImportError.
+  const guarded = (line: string): string[] => restore
+    ? ["        try:", `    ${line}`, "        except ImportError as error:", `            raise ImportError(${JSON.stringify(`${module} is not installed. The SDK install is git-ignored: run \`lockstep adapt --restore\` to reinstall ${restore}.`)} + " (" + str(error) + ")") from error`]
+    : [line];
   if (entry.kind === "module") {
     return [
-      `        import ${module} as _sdk`,
+      ...guarded(`        import ${module} as _sdk`),
       ...(entry.tokenAttr ? [`        _sdk.${entry.tokenAttr} = token or ""`] : []),
       ...(entry.baseUrlAttr ? [`        _sdk.${entry.baseUrlAttr} = base_url.rstrip("/")`] : []),
       "        self.client = _sdk",
@@ -276,7 +285,7 @@ function pyConstruct(entry: SdkEntry, module: string): string {
   }
   const kw = entry.keywords ?? {};
   const args = entry.args.map((arg) => (arg.kind === "token" ? (kw.token ? `${kw.token}=token` : "token") : arg.kind === "baseUrl" ? (kw.baseUrl ? `${kw.baseUrl}=base_url` : "base_url") : undefined)).filter((value): value is string => value !== undefined);
-  return [`        from ${module} import ${entry.exportName} as _Client`, `        self.client = _Client(${args.join(", ")})`].join("\n");
+  return [...guarded(`        from ${module} import ${entry.exportName} as _Client`), `        self.client = _Client(${args.join(", ")})`].join("\n");
 }
 
 /** The Python adapter. */
@@ -363,7 +372,7 @@ def _unwrap(value):
 
 class ${className}:
     def __init__(self, base_url, token=None, headers=None, **_ignored):
-${pyConstruct(surface.entry, surface.importPath)}
+${pyConstruct(surface.entry, surface.importPath, surface.ecosystem === "local" ? undefined : `${surface.package}${surface.version ? `==${surface.version}` : ""}`)}
 
     def _call(self, path, *args, **kwargs):
         target = self.client

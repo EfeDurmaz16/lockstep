@@ -126,6 +126,8 @@ export interface SdkSurface {
   importPath: string;
   /** Python only: the folder that holds the importable package. */
   pythonPath?: string;
+  /** npm and PyPI: the folder adapt installed into (.lockstep/sdks/<ecosystem>/<pkg>, or --sandbox). */
+  installDir?: string;
   entry: SdkEntry;
   methods: SdkMethod[];
   extraction: { callSites: number; unparsed: number; ratio: number };
