@@ -35,9 +35,10 @@ describe("GitHub client", () => {
     const error = await client.get("/repos/acme/missing").catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(GitHubApiError);
     const message = (error as GitHubApiError).message;
-    // The fake did receive the token, and did put it in the error body.
+    // The fake did receive the token, and put it back bare, with no "Bearer" in front for a generic pattern to catch.
     expect(fake.requests[0]?.authorization).toBe(`Bearer ${TOKEN}`);
-    expect(message).toContain("[REDACTED]");
+    expect(message).toContain("bad credentials [REDACTED]");
+    expect(message).not.toMatch(/Bearer/i);
     expect(message).not.toContain(TOKEN);
     expect(lines.join("\n")).not.toContain(TOKEN);
     expect(JSON.stringify(error)).not.toContain(TOKEN);

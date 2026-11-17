@@ -254,7 +254,8 @@ describe("lockstep sync", () => {
     for (const text of [result.stdout, result.stderr, readFileSync(join(dir, "out/plan.json"), "utf8"), readFileSync(join(dir, "out/kit.pr.md"), "utf8"), fake.pulls(SDK)[0]?.body ?? ""]) {
       expect(text).not.toContain(TOKEN);
     }
-    expect(result.stdout).toContain("[REDACTED]");
+    // The fake echoes the bare token, so only a scrub that knows this token can produce this.
+    expect(result.stdout).toContain("bad credentials [REDACTED]");
   });
 
   it("plans offline from the base spec when there is no token, and makes no request at all", async () => {

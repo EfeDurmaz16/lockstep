@@ -47,7 +47,11 @@ interface RepoState {
 export interface FakeGitHubOptions {
   /** Every write answers 403, as the default token does on a pull request from a fork. */
   readOnly?: boolean;
-  /** Error bodies repeat the Authorization header, to prove the client redacts what a server echoes. */
+  /**
+   * Error bodies repeat the bare token from the Authorization header, without
+   * the "Bearer" scheme, to prove the client redacts this token and not just
+   * anything shaped like a header.
+   */
   echoAuthorization?: boolean;
   /** Upper bound on per_page, to exercise pagination with small fixtures. */
   maxPerPage?: number;
@@ -209,7 +213,8 @@ export class FakeGitHub {
       response.end(payload === undefined ? "" : JSON.stringify(payload));
     };
     const fail = (status: number, message: string): void => {
-      send(status, { message: this.options.echoAuthorization ? `${message} (received ${authorization ?? "no credentials"})` : message });
+      const bare = authorization?.replace(/^(?:Bearer|token)\s+/i, "");
+      send(status, { message: this.options.echoAuthorization ? `${message}: bad credentials ${bare ?? "(none)"}` : message });
     };
 
     if (!authorization) return fail(401, "Requires authentication");
