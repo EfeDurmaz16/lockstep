@@ -9,7 +9,7 @@ import { included, type GeneratedTarget } from "./fleet.js";
 import { generateKit, gitBlobSha, parseSpec, sha256Hex, SURFACE_LABEL, surfaceOfFile, type KitSurface } from "./kit.js";
 import { cell } from "./output.js";
 import { unifiedPatch } from "./patch.js";
-import { fitBody, marker } from "./upsert.js";
+import { fitBody } from "./upsert.js";
 
 /**
  * `lockstep sync`: bring one Lockstep-generated SDK repository up to date
@@ -105,7 +105,7 @@ const TRAILER = "Lockstep-Sync-Target";
 const INLINE_CONTENT_LIMIT = 200_000;
 
 export function syncMarker(target: GeneratedTarget, digest: string): string {
-  return marker("sync", `target=${target.id} digest=${digest}`);
+  return `<!-- lockstep:sync target=${target.id} digest=${digest} -->`;
 }
 
 function digestOf(body: string | null | undefined, target: GeneratedTarget): string | undefined {

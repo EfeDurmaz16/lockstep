@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { dirname, relative, sep } from "node:path";
+import { basename, dirname, relative, sep } from "node:path";
 
 /** Read-only git helpers for finding the spec as it was on the base branch. */
 
@@ -21,10 +21,22 @@ export function repoRoot(file: string): string | undefined {
   }
 }
 
+/**
+ * Path of `file` inside its repository, as git names it. Asking git, instead
+ * of subtracting the root from the path, is what keeps this right when the
+ * checkout is reached through a symlink (macOS /tmp, some CI runners).
+ */
+function pathInRepo(file: string): string | undefined {
+  try {
+    return `${git(dirname(file), ["rev-parse", "--show-prefix"]).trim()}${basename(file)}`;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Path of `file` relative to its repository root, with forward slashes. Falls back to `cwd`. */
 export function repoRelative(file: string, cwd: string): string {
-  const root = repoRoot(file);
-  return relative(root ?? cwd, file).split(sep).join("/");
+  return pathInRepo(file) ?? relative(cwd, file).split(sep).join("/");
 }
 
 export interface BaseSpec {
@@ -58,7 +70,7 @@ export function specAtBase(file: string, baseRef: string): BaseSpec | undefined 
   } catch {
     // Shallow history: compare against the ref itself.
   }
-  const path = relative(root, file).split(sep).join("/");
+  const path = pathInRepo(file) ?? relative(root, file).split(sep).join("/");
   try {
     return { text: git(root, ["show", `${commit}:${path}`]), commit };
   } catch {
