@@ -50,6 +50,13 @@ function harborKit(): string {
   return dir;
 }
 
+/** The files a regeneration from `text` rewrites in a Harbor kit: what `lockstep generate && git status` shows. */
+function rewrittenBy(text: string): string[] {
+  const before = generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files;
+  const after = generateSurfaces(parseOpenApi(HARBOR, text), { specText: text, sanitizeIds: true }).files;
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((path) => before[path] !== after[path] && path !== "openapi.yaml").sort();
+}
+
 function verifyDir(dir: string): VerifyReport {
   const project = loadProjectFile(join(dir, "lockstep.yaml"));
   return verifyKit({ spec: project.spec ?? join(dir, "openapi.yaml"), out: project.generateOut, project, cwd: dir });
@@ -77,17 +84,16 @@ describe("lockstep verify", () => {
     expect(report.ok).toBe(false);
     expect(report.inputs.spec).toBe("changed");
     const stale = report.drift.map((row) => row.path);
-    // The same 19 files `lockstep generate && git status` rewrites in E3.
-    expect(stale).toEqual([
-      "README.md", "artifact-manifest.json", "dist/mcp.d.mts", "dist/mcp.mjs", "dist/sdk.cjs", "dist/sdk.d.cts",
-      "dist/sdk.d.mts", "dist/sdk.mjs", "ir.json", "lockstep.lock", "mcp.ts", "quickstart.mjs", "quickstart.py",
-      "quickstart_async.py", "release-manifest.json", "sdk.py", "sdk.ts", "src/harbor/__init__.py", "surface-manifest.json",
-    ]);
+    // The same files `lockstep generate && git status` rewrites in E3. The integrated kit
+    // (module trees, package modules, go/, docs pages) has more of them than main's 19.
+    const rewritten = rewrittenBy(e3(HARBOR_TEXT));
+    expect(stale).toEqual(rewritten);
+    expect(stale).toEqual(expect.arrayContaining(["artifact-manifest.json", "lockstep.lock", "reference/customers.md", "sdk.py", "sdk.ts", "surface-manifest.json"]));
     expect(report.drift.every((row) => row.state === "stale" && row.cause === "spec")).toBe(true);
     expect(report.lockfile.status).toBe("stale");
     expect(report.fix).toEqual(["lockstep generate"]);
     const text = formatVerify(report);
-    expect(text).toContain("19 of 42 files drifted");
+    expect(text).toContain(`${rewritten.length} of ${report.files.expected} files drifted`);
     expect(text).toMatch(/spec\s+openapi\.yaml changed since generation \([0-9a-f]{12} -> [0-9a-f]{12}\)/);
   });
 
@@ -299,8 +305,9 @@ describe("lockstep verify", () => {
   it("renders a markdown job summary with the stale table and the fix", () => {
     const dir = harborKit();
     writeFileSync(join(dir, "openapi.yaml"), e3(HARBOR_TEXT));
-    const markdown = formatVerifyMarkdown(verifyDir(dir));
-    expect(markdown).toContain("### Lockstep verify: 19 of 42 files drifted");
+    const report = verifyDir(dir);
+    const markdown = formatVerifyMarkdown(report);
+    expect(markdown).toContain(`### Lockstep verify: ${rewrittenBy(e3(HARBOR_TEXT)).length} of ${report.files.expected} files drifted`);
     expect(markdown).toContain("| `sdk.ts` | stale | spec changed since generation |");
     expect(markdown).toContain("```sh\nlockstep generate\n```");
     expect(markdown).not.toContain(dir);

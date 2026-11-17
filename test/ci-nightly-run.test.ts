@@ -168,7 +168,8 @@ describe("audit and trust say plainly when they checked nothing", () => {
       repo,
       { LOCKSTEP_TOKEN: server.token },
     );
-    expect(result.code).toBe(1);
+    // A missing prerequisite is a setup problem: the #89 exit table says cannot judge, exit 2.
+    expect(result.code).toBe(2);
     expect(result.output).not.toContain("Unhandled 'error' event");
     expect(result.output).toContain("uv is not on PATH");
     expect(result.output).toContain("astral-sh/setup-uv");

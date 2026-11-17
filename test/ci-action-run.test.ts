@@ -80,7 +80,8 @@ describe("rendered workflows on a clean runner", () => {
     expect(verify.output).toMatch(/sdk\.ts\s+stale\s+spec changed since generation/);
     expect(verify.output).toContain("::error title=lockstep verify::");
     expect(step(result, "lockstep check").status).not.toBe("skipped");
-    expect(result.summary).toMatch(/### Lockstep verify: \d+ of 42 files drifted/);
+    // The integrated Harbor kit has more files than main's 42; the count is not the point here.
+    expect(result.summary).toMatch(/### Lockstep verify: \d+ of \d+ files drifted/);
     expect(result.summary).toContain("| `sdk.py` | stale |");
   }, 180_000);
 
