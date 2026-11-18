@@ -59,4 +59,10 @@ export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mo
 }
 
 /** Planned data sets (design-pr1.md 7.6) that B3 did not commit, and why. */
-export const ABSENT: Array<{ dataset: string; reason: string }> = [];
+export const ABSENT: Array<{ dataset: string; reason: string }> = [
+  { dataset: "surface/change-impact/names", reason: "the evidence holds `names --fresh --json` tool outputs and a summary (57 of 57 TS, Python, CLI names exist; 37 of 57 Go names do not), not hand labels per name; CH-04 resolves names through the kit's manifest instead" },
+  { dataset: "wire/fleet/jotform-samples", reason: "the 106 broken docs samples were judged per template at symbol level; the evidence keeps 463 method-level rows (docs_vs_sdk.json, 53 missing methods) and no per-sample id that docs-check emits, so FR-09 has nothing to match" },
+  { dataset: "wire/change-impact/real-pairs (Adyen, Clerk, Intercom rows and the Intercom affected set)", reason: "vendor spec bodies are not committed (the pairs are pinned by sha256 in gate-kits.json), the change-impact criteria read pair specs from the labels folder, and the regrade saved the affected set only as counts (140 of 175)" },
+  { dataset: "wire/fleet/findings (prose hand checks)", reason: "the corpus reports' prose verdicts (Mailgun, Mailchimp, SendGrid, Discord, Together, DocuSign groups, Cloudflare, HashiCorp, Asana, Intercom) are not tables of finding id and verdict; only the tables were imported" },
+  { dataset: "bench/data/traps (anyof-required, auth-and, query-styles, binary-sse, nested-resources, big-synthetic)", reason: "no criterion reads a trap id yet; check-engine carries its own anyof-required and query-styles specs in bench/criteria/check-engine/data" },
+];
