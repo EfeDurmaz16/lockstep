@@ -63,7 +63,13 @@ async function userAgentOf(ctx: RunContext, target: WorkerTarget, source: FactSo
     const message = error instanceof Error ? error.message : String(error);
     return { source, unreadable: /toolchain-missing/.test(message) ? message : `host did not start: ${message.split("\n")[0]}`, how: "behavior" };
   }
-  const result = await worker.call(role.opKey, role.args, "call", { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
+  let result;
+  try {
+    result = await worker.call(role.opKey, role.args, "call", { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
+  } catch (error) {
+    // The host refused the call (no binding of this surface resolved for the role's operation).
+    return { source, unreadable: `the host could not make the call: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`, how: "behavior" };
+  }
   const first = result.wire[0];
   if (!first) return { source, unreadable: `the call sent no request (${result.outcome.kind})`, how: "behavior" };
   const ua = header(first.request, "user-agent");
@@ -110,6 +116,13 @@ export const operationSet: Fact = {
         continue;
       }
       const callable = bound - loaded.missing.length;
+      if (bound > 0 && callable === 0) {
+        // Not one binding of this surface resolved: the bindings do not fit this server (an MCP server
+        // whose operations sit behind meta tools, for example), which says more about the instrument
+        // than about the surface. Not counted as a reading.
+        readings.push({ source, unreadable: `none of ${bound} bindings resolved on this host (first missing: ${loaded.missing.slice(0, 2).join(", ")})`, how: "behavior" });
+        continue;
+      }
       readings.push({ source, value: `${callable} of ${total}`, how: "behavior", detail: loaded.missing.length ? `missing: ${loaded.missing.slice(0, 5).join(", ")}` : `${bound} bindings loaded` });
     }
     return readings;
