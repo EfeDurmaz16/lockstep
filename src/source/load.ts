@@ -1,0 +1,156 @@
+import { existsSync, readFileSync } from "node:fs";
+import { basename, relative, resolve, sep } from "node:path";
+import type { SpecOverlay } from "../overlay.js";
+import { applyOverlay, applyOverlayOperationIds, bundleWithTrace, type BundleTrace } from "./bundle.js";
+import {
+  dialectOf,
+  digestOf,
+  filesDigest,
+  parseSpecText,
+  sniffDialect,
+  type Dialect,
+  type Digest,
+  type SourceDocument,
+  type SourceFile,
+} from "./document.js";
+import { isRecord, type JsonObject } from "./json.js";
+import { pointerGet, pointerParent, type JsonPointer } from "./pointers.js";
+
+export interface LoadOptions {
+  overlay?: SpecOverlay;
+  /** Prefetched by fetchRemoteRefs. Loading is synchronous and never touches the network. */
+  remoteDocs?: Record<string, unknown>;
+  remoteRedirects?: Record<string, string>;
+  /** Text already in hand (tests, `--previous`, a kit's stored copy). When absent the loader reads `input` from disk. */
+  text?: string;
+}
+
+/**
+ * The only spec reader. Reads the text once (or takes it), parses JSON or YAML,
+ * applies the overlay, bundles sibling files and prefetched remote documents,
+ * and refuses a document that is not OpenAPI with the messages `parseOpenApi`
+ * has always thrown. Synchronous, `node:fs` only, no network, no environment.
+ *
+ * GraphQL SDL is recognized and handed back as text (`sdl`); its root is `{}`.
+ */
+export function loadApi(input: string, options: LoadOptions = {}): SourceDocument {
+  const text = options.text ?? readFileSync(input, "utf8");
+  const entry = lazyFile(entryUri(input), "entry", text);
+  const sniffed = sniffDialect(input, text);
+  if (sniffed === "graphql") return sourceDocument({ input, dialect: "graphql", root: {}, sdl: text, text, files: [entry] });
+
+  const { overlay } = options;
+  let doc = parseSpecText(text) as unknown;
+  if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
+  // Bundling runs when the entry is a file on disk (siblings resolve against
+  // it) or when remote documents were prefetched, exactly as parseOpenApi did.
+  const entryAbs = existsSync(input) ? resolve(input) : "";
+  let trace: BundleTrace | undefined;
+  if (entryAbs || options.remoteDocs) {
+    trace = bundleWithTrace(isRecord(doc) ? doc : {}, entryAbs || resolve(input), {
+      refs: overlay?.refs,
+      remoteDocs: options.remoteDocs,
+      remoteRedirects: options.remoteRedirects,
+    });
+    doc = trace.document;
+  }
+  if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
+  // A YAML file that is not an OpenAPI document must refuse loudly; silently
+  // generating an empty kit from it once overwrote a real output directory.
+  if (!isRecord(doc) || (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks))) {
+    throw new Error(`${input} is not an OpenAPI document: no openapi or swagger version and no paths.`);
+  }
+  if (doc.paths !== undefined && !isRecord(doc.paths)) {
+    throw new Error(`${input} is not an OpenAPI document: paths must be an object.`);
+  }
+
+  const files: SourceFile[] = [entry];
+  if (trace) {
+    for (const file of trace.files) {
+      files.push({ uri: fileUri(trace.rootDir, file.abs, file.remote), digest: file.digest, bytes: file.bytes, role: file.remote ? "remote" : "sibling" });
+    }
+  }
+  if (overlay && Object.keys(overlay).length) files.push(lazyFile("overlay", "overlay", JSON.stringify(overlay)));
+  const origins = trace ? originsOf(trace) : new Map<string, { uri: string; pointer: string }>();
+  return sourceDocument({ input, dialect: dialectOf(doc), root: doc, text, files, origins });
+}
+
+/**
+ * A file whose digest and byte count are computed on first read. Parsing never
+ * asks for them, and hashing a 30 MB spec on every parse is time nobody spends
+ * on purpose. The bytes are the UTF-8 encoding of the text as read.
+ */
+function lazyFile(uri: string, role: SourceFile["role"], text: string): SourceFile {
+  let digest: Digest | undefined;
+  let bytes: number | undefined;
+  return {
+    uri,
+    role,
+    get digest(): Digest {
+      return (digest ??= digestOf(text));
+    },
+    get bytes(): number {
+      return (bytes ??= Buffer.byteLength(text));
+    },
+  };
+}
+
+/** The entry's stable name: its base name, or the URL it was read from. */
+function entryUri(input: string): string {
+  return /^https?:\/\//i.test(input) ? input : basename(input) || input;
+}
+
+function fileUri(rootDir: string, abs: string, remote: boolean): string {
+  return remote ? abs : relative(rootDir, abs).split(sep).join("/");
+}
+
+function originsOf(trace: BundleTrace): Map<string, { uri: string; pointer: string }> {
+  const out = new Map<string, { uri: string; pointer: string }>();
+  for (const [at, origin] of trace.origins) out.set(at, { uri: fileUri(trace.rootDir, origin.abs, origin.remote), pointer: origin.pointer });
+  return out;
+}
+
+function sourceDocument(parts: {
+  input: string;
+  dialect: Dialect;
+  root: JsonObject;
+  sdl?: string;
+  text: string;
+  files: SourceFile[];
+  origins?: Map<string, { uri: string; pointer: string }>;
+}): SourceDocument {
+  const { input, dialect, root, sdl, text, files } = parts;
+  const origins = parts.origins ?? new Map<string, { uri: string; pointer: string }>();
+  const entry = files[0]!.uri;
+  let digest: Digest | undefined;
+  return {
+    input,
+    dialect,
+    root,
+    ...(sdl !== undefined ? { sdl } : {}),
+    text,
+    files,
+    get inputBytes(): number {
+      return files.reduce((sum, file) => sum + file.bytes, 0);
+    },
+    get digest(): Digest {
+      return (digest ??= filesDigest(files));
+    },
+    get: (pointer: string) => pointerGet(root, pointer),
+    origin(pointer: string) {
+      if (pointerGet(root, pointer) === undefined) return undefined;
+      const at = (pointer.startsWith("#") ? pointer : `#${pointer}`) as JsonPointer;
+      // The longest recorded prefix wins: a subtree hoisted or inlined from a sibling.
+      for (let cur = at; ; cur = pointerParent(cur)) {
+        const found = origins.get(cur);
+        if (found) {
+          const rest = at.slice(cur.length);
+          const base = found.pointer === "" || found.pointer === "#/" ? "#" : found.pointer;
+          return { uri: found.uri, pointer: `${base}${rest}` as JsonPointer };
+        }
+        if (cur === "#") break;
+      }
+      return { uri: entry, pointer: at };
+    },
+  };
+}

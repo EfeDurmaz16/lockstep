@@ -1,6 +1,3 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { parseYaml } from "./source/yaml.js";
 import { HTTP_METHODS, bodyEncodingForContentType } from "./ir.js";
 import type {
   ApiIR,
@@ -22,7 +19,7 @@ import type {
 import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import type { SpecOverlay } from "./overlay.js";
-import { applyOverlay, applyOverlayOperationIds, bundleExternalRefs } from "./source/bundle.js";
+import { loadApi } from "./source/load.js";
 import { arrayFormatOf, isConstraintOnlySchema, omission, scanUnmodeled, sortOmissions, TRANSPORT_HEADER_NAMES } from "./omissions.js";
 import { asString, isRecord } from "./source/json.js";
 import { pointerGet, pointerOf } from "./source/pointers.js";
@@ -47,14 +44,12 @@ function paramHints(param: Json): { example?: string | number | boolean; default
   };
 }
 
+/** v1 never followed a ref into an array; see PointerReadOptions.intoArrays. */
+const V1_REF_READ = { intoArrays: false } as const;
+
 function resolveRef(doc: Json, ref: string): unknown {
   if (!ref.startsWith("#")) return undefined;
-  // v1 never followed a ref into an array; see PointerReadOptions.intoArrays.
-  return pointerGet(doc, ref, { intoArrays: false });
-}
-
-function parseDoc(text: string): unknown {
-  return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+  return pointerGet(doc, ref, V1_REF_READ);
 }
 
 export { bundleExternalRefs } from "./source/bundle.js";
@@ -883,25 +878,17 @@ export function parseOpenApi(
   webhookSignature?: WebhookSignature,
   options?: ParseOptions,
 ): ApiIR {
-  let doc = parseDoc(text) as Json;
-  if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
-  const entry = existsSync(source) ? resolve(source) : "";
-  if (entry || options?.remoteDocs) {
-    doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry || resolve(source), {
-      refs: overlay?.refs,
-      remoteDocs: options?.remoteDocs,
-      remoteRedirects: options?.remoteRedirects,
-    });
-  }
-  if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
-  // A YAML file that is not an OpenAPI document must refuse loudly; silently
-  // generating an empty kit from it once overwrote a real output directory.
-  if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks)) {
+  // The loader reads, overlays, bundles and refuses; this function lowers its root.
+  const loaded = loadApi(source, {
+    text,
+    ...(overlay ? { overlay } : {}),
+    ...(options?.remoteDocs ? { remoteDocs: options.remoteDocs } : {}),
+    ...(options?.remoteRedirects ? { remoteRedirects: options.remoteRedirects } : {}),
+  });
+  if (loaded.dialect === "graphql") {
     throw new Error(`${source} is not an OpenAPI document: no openapi or swagger version and no paths.`);
   }
-  if (doc.paths !== undefined && !isRecord(doc.paths)) {
-    throw new Error(`${source} is not an OpenAPI document: paths must be an object.`);
-  }
+  const doc: Json = loaded.root;
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);
