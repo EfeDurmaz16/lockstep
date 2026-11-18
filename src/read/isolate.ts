@@ -87,13 +87,13 @@ const waiting: Array<() => void> = [];
 const LIMIT = Math.max(2, Math.min(8, availableParallelism() - 1));
 let nextId = 1;
 
-function entryUrl(): URL | undefined {
-  if (!FROM_SOURCE) return new URL("./worker.js", import.meta.url);
-  return new URL("./worker.ts", import.meta.url);
+/** The worker module next to this one: worker.js in the build, worker.ts when running from source. */
+function entryUrl(): URL {
+  return new URL(FROM_SOURCE ? "./worker.ts" : "./worker.js", import.meta.url);
 }
 
 function spawnSlot(heapMb: number): Slot {
-  const entry = entryUrl()!;
+  const entry = entryUrl();
   const typescript = FROM_SOURCE ? createRequire(import.meta.url).resolve("typescript") : undefined;
   const worker = new Worker(BOOTSTRAP, {
     eval: true,
@@ -102,7 +102,13 @@ function spawnSlot(heapMb: number): Slot {
     stdout: false,
     stderr: false,
   });
-  return { worker, heapMb };
+  const slot: Slot = { worker, heapMb };
+  // A worker that dies while idle is never handed a job.
+  worker.once("exit", () => {
+    const at = idle.indexOf(slot);
+    if (at !== -1) idle.splice(at, 1);
+  });
+  return slot;
 }
 
 async function acquire(heapMb: number): Promise<Slot> {
