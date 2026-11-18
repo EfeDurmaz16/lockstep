@@ -4,7 +4,7 @@ import { pointerChild, pointerGet, pointerOf, type JsonPointer } from "./source/
 import {
   aggregateOccurrences,
   DIAGNOSTIC_CODE_TABLE,
-  formatDegraded as formatDiagnostics,
+  formatDegraded,
   sortBySeverity,
   type Diagnostic,
   type DiagnosticCode,
@@ -537,6 +537,8 @@ function asDiagnostic(row: Omission): Diagnostic {
  * construct, a count, the reason, and the first few pointers. The full list is
  * `degraded` in the IR (`lockstep analyze --out ir.json`).
  */
-export function formatDegraded(rows: Omission[] | undefined): string[] {
-  return rows?.length ? formatDiagnostics(rows.map(asDiagnostic)) : [];
+function formatOmissions(rows: Omission[] | undefined): string[] {
+  return rows?.length ? formatDegraded(rows.map(asDiagnostic)) : [];
 }
+
+export { formatOmissions as formatDegraded };

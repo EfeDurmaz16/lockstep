@@ -36,21 +36,21 @@ export function cursorAt(doc: SourceDocument, pointer: JsonPointer, context: Key
 function cursorOn(node: unknown, pointer: JsonPointer, context: KeywordContext): NodeCursor {
   const record = isRecord(node) ? node : undefined;
   const taken = new Set<string>();
-  const has = (keyword: string): boolean => record !== undefined && Object.hasOwn(record, keyword) && record[keyword] !== undefined;
+  const hasKeyword = (keyword: string): boolean => record !== undefined && Object.hasOwn(record, keyword) && record[keyword] !== undefined;
   return {
     pointer,
     context,
     take<T = unknown>(keyword: string): T | undefined {
       taken.add(keyword);
-      return has(keyword) ? (record![keyword] as T) : undefined;
+      return hasKeyword(keyword) ? (record![keyword] as T) : undefined;
     },
-    has,
+    has: hasKeyword,
     rest(): string[] {
       return record ? Object.keys(record).filter((keyword) => record[keyword] !== undefined && !taken.has(keyword)) : [];
     },
     child(keyword: string, childContext: KeywordContext, index?: string | number): NodeCursor | undefined {
       taken.add(keyword);
-      if (!has(keyword)) return undefined;
+      if (!hasKeyword(keyword)) return undefined;
       let value = record![keyword];
       if (index !== undefined) {
         if (Array.isArray(value)) value = typeof index === "number" || /^(?:0|[1-9]\d*)$/.test(index) ? value[Number(index)] : undefined;

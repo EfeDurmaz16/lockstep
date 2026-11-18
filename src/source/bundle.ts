@@ -350,7 +350,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
     return parsed;
   }
 
-  function originOf(target: Target): BundleOrigin {
+  function targetOrigin(target: Target): BundleOrigin {
     return { abs: target.abs, remote: target.remote, pointer: target.pointer };
   }
 
@@ -435,7 +435,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
     if (value === undefined) return undefined;
     const base = atKeys(at);
     const mark = log.length;
-    log.push({ keys: base, origin: originOf(target) });
+    log.push({ keys: base, origin: targetOrigin(target) });
     stack.add(key);
     const walked = walk(value, target.abs, stack, slot, at);
     stack.delete(key);
@@ -495,7 +495,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
   while (jobs.length) {
     const job = jobs.shift()!;
     const at: At = [...containerKeys, job.name].reduce<At>((up, key) => ({ up, key }), undefined);
-    log.push({ keys: atKeys(at), origin: originOf(job.target) });
+    log.push({ keys: atKeys(at), origin: targetOrigin(job.target) });
     homes.set(job.name, walk(job.value, job.target.abs, new Set(), "schema", at));
   }
   const origins = new Map<string, BundleOrigin>();
