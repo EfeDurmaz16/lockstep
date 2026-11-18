@@ -367,7 +367,10 @@ interface JotformMatrix {
 export const fr06 = defineCriterion({
   id: "fleet-report/FR-06",
   area: "fleet-report",
-  version: 1,
+  // v2: reads the matrix fleet --json really writes (an array of rows with presentIn), counting the
+  // docs operations each SDK covers; v1 read a matrix.surfaces count map no fleet run writes, so it
+  // failed every real run (B3 core request).
+  version: 2,
   owner: 4,
   mode: "machine",
   buyerFirst: false,
@@ -379,9 +382,15 @@ export const fr06 = defineCriterion({
     const truth = labelsOf<JotformMatrix>(ctx, "wire/fleet/jotform-matrix");
     const runs = await labeledOrgs(ctx, (org) => org.org === "jotform");
     if (!truth || !runs?.length) return ctx.unknown("the Jotform matrix labels (wire/fleet/jotform-matrix) or the pinned Jotform fleet are not committed yet");
-    const matrix = (runs[0]!.doc as unknown as { matrix?: { surfaces?: Record<string, number> } })?.matrix;
+    const doc = runs[0]!.doc as unknown as { matrix?: Array<{ presentIn?: string[] }>; surfaces?: Array<{ id: string; label?: string }> } | undefined;
+    const rows = Array.isArray(doc?.matrix) ? doc!.matrix : [];
+    const docs = (doc?.surfaces ?? []).find((surface) => surface.id === "docs" || surface.id.startsWith("docs"));
     const got: Record<string, number> = {};
-    for (const surface of runs[0]!.doc?.surfaces ?? []) if (surface.label && surface.id.startsWith("sdk:")) got[surface.label] = (matrix?.surfaces?.[surface.id] as number | undefined) ?? Number.NaN;
+    // An SDK covers a docs operation when the matrix row of that route is present in the docs and in the SDK.
+    for (const surface of doc?.surfaces ?? []) {
+      if (!surface.label || !surface.id.startsWith("sdk:")) continue;
+      got[surface.label] = docs ? rows.filter((row) => row.presentIn?.includes(docs.id) && row.presentIn.includes(surface.id)).length : Number.NaN;
+    }
     const off = Object.entries(truth.covered).filter(([label, count]) => got[label] !== count);
     const evidence: EvidenceRef[] = [{ kind: "result", summary: Object.entries(truth.covered).map(([label, count]) => `${label} ${got[label] ?? "?"} (label ${count})`).join(", ") }];
     if (off.length) return ctx.fail(`the Jotform matrix differs from the labels on ${off.map(([label]) => label).join(", ")}`, evidence);
@@ -396,7 +405,7 @@ export const fr06 = defineCriterion({
           "labels/wire/fleet/jotform-matrix.json": JSON.stringify({ covered: { node: 47 } }),
           "labels/corpus-fleets.json": JSON.stringify({ orgs: [{ org: "jotform", stratum: "buyer", sources: [{ label: "node", repo: "jotform/jotform-api-nodejs", sha: "0".repeat(40) }] }] }),
           "labels/wire/fleet/findings.json": JSON.stringify({ orgs: [{ org: "jotform", stratum: "buyer", findings: [] }] }),
-          "tool/fleet.json": canned(1, JSON.stringify({ surfaces: [{ id: "sdk:node", label: "node", judged: true }], matrix: { surfaces: { "sdk:node": 46 } }, findings: [] })),
+          "tool/fleet.json": canned(1, JSON.stringify({ surfaces: [{ id: "docs", label: "docs" }, { id: "sdk:node", label: "node", judged: true }], matrix: Array.from({ length: 47 }, (_, index) => ({ verb: "GET", path: `/r${index}`, presentIn: index < 46 ? ["docs", "sdk:node"] : ["docs"], missingIn: index < 46 ? [] : ["sdk:node"] })), findings: [] })),
         }),
     },
   ],
