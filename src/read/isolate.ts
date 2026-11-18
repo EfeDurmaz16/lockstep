@@ -193,7 +193,8 @@ export async function readSdkIsolated(root: string, options: IsolatedReadOptions
       fail("reader-failed", outOfMemory ? `the reader ran out of memory (${maxHeapMb} MB heap)` : `the reader crashed: ${error.message}`);
     };
     const onExit = (code: number): void => fail("reader-failed", `the reader exited with code ${code} before it answered`);
-    const timer = setTimeout(() => fail("timeout", `the read did not finish within ${Math.round(deadlineMs / 1000)} s`), deadlineMs);
+    const limit = deadlineMs >= 1000 ? `${Math.round(deadlineMs / 1000)} s` : `${deadlineMs} ms`;
+    const timer = setTimeout(() => fail("timeout", `the read did not finish within ${limit}`), deadlineMs);
     slot.worker.on("message", onMessage);
     slot.worker.on("error", onError);
     slot.worker.on("exit", onExit);
