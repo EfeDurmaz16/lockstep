@@ -258,6 +258,9 @@ describe("bench guard after the F1 review", () => {
     write("bench/criteria/ts-sdk/index.ts", 'import { a } from "./a1.js";\nimport { b } from "./b.js";\nexport const criteria = [a];\nexport const more = [b];\n');
     commit("register");
     expect(guard(base)).toEqual({ ok: true, reasons: [] });
+    write("bench/criteria/ts-sdk/index.ts", 'import { a } from "./a1.js";\nimport { b } from "./b.js";\nimport { c } from "./c.js";\nexport const criteria = [a, c];\nexport const more = [b];\n');
+    commit("register on the same array line");
+    expect(guard(base)).toEqual({ ok: true, reasons: [] });
     write("bench/criteria/ts-sdk/index.ts", "export const criteria = [];\n");
     commit("unregister");
     expect(guard(base).reasons.some((reason) => reason.startsWith("G9:") && reason.includes("index.ts"))).toBe(true);
