@@ -20,6 +20,7 @@ import { r1, r2, r4 } from "./retries.js";
 import { s1 } from "./s1.js";
 import { n2, t2, t3, t4, t6 } from "./surface.js";
 import { t1 } from "./t1.js";
+import { w1 } from "./w1.js";
 
 // Buyer-first rows, then the wire and security rows, then the rest.
-export const criteria: Criterion[] = [n1, n5, e1, r3, p1, s1, a1, t1, d1, d2, r1, r2, r4, p2, p3, p4, a2, a3, a4, e2, e3, n2, t4, t6, c1, c2, c3, o1, o5, v2, t2, t3, v1, d3, ag1, te1, te2];
+export const criteria: Criterion[] = [n1, n5, e1, r3, p1, s1, a1, t1, d1, d2, r1, r2, r4, p2, p3, p4, a2, a3, a4, e2, e3, n2, t4, t6, c1, c2, c3, o1, o5, v2, t2, t3, v1, d3, ag1, te1, te2, w1];

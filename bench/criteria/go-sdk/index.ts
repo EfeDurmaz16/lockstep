@@ -15,5 +15,6 @@ import { criteria as telemetry } from "./telemetry.js";
 import { criteria as testing } from "./testing.js";
 import { criteria as types } from "./types.js";
 import { criteria as versioning } from "./versioning.js";
+import { w1 } from "./w1.js";
 
-export const criteria: Criterion[] = [...naming, ...errors, ...pagination, ...retries, ...auth, ...streaming, ...types, ...config, ...telemetry, ...testing, ...docs, ...versioning, ...agent];
+export const criteria: Criterion[] = [...naming, ...errors, ...pagination, ...retries, ...auth, ...streaming, ...types, ...config, ...telemetry, ...testing, ...docs, ...versioning, ...agent, w1];

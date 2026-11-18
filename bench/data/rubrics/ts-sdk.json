@@ -625,6 +625,20 @@
       "tags": [],
       "requiredBy": "owner",
       "source": "internal/rubric-ts-sdk.md:530"
+    },
+    {
+      "id": "ts-sdk/W1",
+      "title": "Calls send the request the spec describes",
+      "rule": "Every call sends the request the spec describes: the spec's method and path, every query parameter the caller gives (0 and false included) with its value, and a body that is the caller's JSON with a content type the spec declares; and the call returns the scripted 2xx response as a value.",
+      "section": "Wire correctness",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "campaign2/review-f1: instrument review blocker 2 (no SDK row compared the recorded request with the spec)"
     }
   ]
 }

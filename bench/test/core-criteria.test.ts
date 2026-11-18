@@ -17,9 +17,11 @@ const cache = mkdtempSync(join(tmpdir(), "bench-criteria-cache-"));
 afterAll(() => rmSync(cache, { recursive: true, force: true }));
 
 describe("rubrics and registry", () => {
-  it("holds 297 surface rows and 113 system rows, each id once", () => {
+  it("holds 297 surface rows from the research rubrics plus the three F1 wire rows, and 113 system rows, each id once", () => {
     const surface = SURFACE_AREAS.reduce((sum, area) => sum + loadRubric(area).rows.length, 0);
-    expect(surface).toBe(297);
+    // Changed on purpose in F1: ts-sdk/W1, py-sdk/W1 and go-sdk/W1 (calls send what the spec describes).
+    expect(surface).toBe(300);
+    expect(allRows().filter((row) => /\/W1$/.test(row.id)).map((row) => row.id).sort()).toEqual(["go-sdk/W1", "py-sdk/W1", "ts-sdk/W1"]);
     expect(allRows().length - surface).toBe(113);
     expect(new Set(allRows().map((row) => row.id)).size).toBe(allRows().length);
     for (const area of AREAS) expect(loadRubric(area).rows.length, area).toBeGreaterThan(0);

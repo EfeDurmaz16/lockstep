@@ -210,6 +210,25 @@ for (const [area, rows] of systemRows()) {
   report.push({ area, rows: rows.length, buyerFirst: rows.filter((row) => row.buyerFirst).length, judged: rows.filter((row) => row.mode === "judged").map((row) => row.id) });
   files.set(area, rows);
 }
+// Rows the research rubrics do not carry, added by the F1 instrument review (campaign2 review of PR 1,
+// blocker 2): no SDK row checked that a call sends the request the spec describes. Appended last so
+// every extracted row keeps its place; a rerun of this script reproduces them.
+const WIRE_RULE =
+  "Every call sends the request the spec describes: the spec's method and path, every query parameter the caller gives (0 and false included) with its value, and a body that is the caller's JSON with a content type the spec declares; and the call returns the scripted 2xx response as a value.";
+for (const area of ["ts-sdk", "py-sdk", "go-sdk"]) {
+  files.get(area).push({
+    id: `${area}/W1`,
+    title: "Calls send the request the spec describes",
+    rule: WIRE_RULE,
+    section: "Wire correctness",
+    buyerFirst: false,
+    owner: 6,
+    mode: "machine",
+    tags: ["wire"],
+    requiredBy: 1,
+    source: "campaign2/review-f1: instrument review blocker 2 (no SDK row compared the recorded request with the spec)",
+  });
+}
 process.stdout.write(`${JSON.stringify(report, null, 1)}\n`);
 if (write) {
   mkdirSync(outDir, { recursive: true });

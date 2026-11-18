@@ -13,6 +13,7 @@ import { t4, t5 } from "./models.js";
 import { c6 } from "./runtime.js";
 import { l1, l2, l3, v1 } from "./telemetry.js";
 import { t1, t2 } from "./types.js";
+import { w1 } from "./w1.js";
 
 // Buyer-first rows first, then the wire and security rows, then the rest.
-export const criteria: Criterion[] = [d1, a1, t1, n3, e1, p1, t2, n2, c6, r2, p2, p3, r1, r3, a2, a3, n1, n5, e2, t4, t5, c1, c2, c3, c5, l1, l2, l3, v1, x1, x2, v4, g1, g3, n4];
+export const criteria: Criterion[] = [d1, a1, t1, n3, e1, p1, t2, n2, c6, r2, p2, p3, r1, r3, a2, a3, n1, n5, e2, t4, t5, c1, c2, c3, c5, l1, l2, l3, v1, x1, x2, v4, g1, g3, n4, w1];
