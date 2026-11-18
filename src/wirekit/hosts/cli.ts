@@ -139,9 +139,20 @@ function exitError(code: number | null, signal: NodeJS.Signals | null, stderr: s
   };
 }
 
+/** The CLI process of the call in flight. It dies with the host, so a killed host leaves no orphan. */
+let current: ReturnType<typeof spawn> | undefined;
+process.on("exit", () => {
+  if (current && current.exitCode === null && current.signalCode === null) current.kill("SIGKILL");
+});
+process.on("SIGTERM", () => process.exit(143));
+
 function run(argv: string[]): Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string; spawnError?: string }> {
   return new Promise((done) => {
     const child = spawn(runner.command, [...runner.args, ...argv], { env: env as NodeJS.ProcessEnv, cwd: scratch, stdio: ["ignore", "pipe", "pipe"] });
+    current = child;
+    child.on("exit", () => {
+      if (current === child) current = undefined;
+    });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8");

@@ -12,6 +12,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { safeHostEnv } from "./env.js";
 import type { Exchange } from "./exchange.js";
 import { hostFor, type HostProgram } from "./hosts/index.js";
 import {
@@ -85,13 +86,25 @@ export interface WorkerOptions {
 const LANGUAGE: Record<WorkerTarget, HostLanguage> = { ts: "ts", python: "python", "python-async": "python", go: "go", cli: "cli", mcp: "mcp" };
 const WINDOW_GRACE_MS = 5_000;
 const STDERR_LIMIT = 256 * 1024;
-const SAFE_ENV = ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "TZ", "SYSTEMROOT", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"];
+export { safeHostEnv };
 
-/** The allowlisted environment a host starts with when the caller gives none. */
-export function safeHostEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const name of SAFE_ENV) if (process.env[name] !== undefined) env[name] = process.env[name];
-  return env;
+/**
+ * Hosts run in their own process group, so a kill reaches what they spawned too: the CLI binary
+ * the cli host runs per call, and the interpreter `uv run` starts for Python. Killing only the
+ * direct child left those running as orphans, holding the recorded request open.
+ */
+const GROUPS = process.platform !== "win32";
+
+function killTree(child: ChildProcessWithoutNullStreams | undefined): void {
+  if (!child || child.pid === undefined) return;
+  if (GROUPS) {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      /* the group is already gone */
+    }
+  }
+  if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
 }
 
 interface Pending {
@@ -138,7 +151,7 @@ class Worker implements WorkerClient {
     this.dead = true;
     const child = this.child;
     this.child = undefined;
-    if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    killTree(child);
     const error = new WirekitError("host-crash", `${reason}${this.stderrText ? `; stderr: ${this.stderrText.slice(-2000)}` : ""}`);
     for (const [id, waiter] of this.pending) {
       if (waiter.timer) clearTimeout(waiter.timer);
@@ -148,7 +161,7 @@ class Worker implements WorkerClient {
   }
 
   private spawnHost(): void {
-    const child = spawn(this.program.command, this.program.args, { cwd: this.program.cwd, env: this.env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(this.program.command, this.program.args, { cwd: this.program.cwd, env: this.env, stdio: ["pipe", "pipe", "pipe"], detached: GROUPS });
     this.child = child;
     this.dead = false;
     child.stderr.setEncoding("utf8");
@@ -259,6 +272,7 @@ class Worker implements WorkerClient {
 
   load(spec: LoadSpec): Promise<{ operations: number; missing: string[] }> {
     return this.serialize(async () => {
+      if (this.closed) throw new Error("worker is closed");
       if (spec.target !== this.target) throw new Error(`worker target is ${this.target}, not ${spec.target}`);
       if (JSON.stringify(spec.hostCommand) !== JSON.stringify(this.spec.hostCommand)) throw new Error("a load cannot change the host program; start another worker");
       if (this.target === "go" && spec.entry !== this.spec.entry) throw new Error("a Go host is built for one module; start another worker for a different entry");
@@ -319,9 +333,9 @@ class Worker implements WorkerClient {
 
   async close(): Promise<void> {
     await this.serialize(async () => {
-      if (this.closed) return;
       const child = this.child;
-      if (!this.dead && child) {
+      const first = !this.closed;
+      if (first && !this.dead && child) {
         try {
           await this.send({ v: PROTOCOL_VERSION, id: this.nextId++, type: "close" }, 3_000);
         } catch {
@@ -333,7 +347,7 @@ class Worker implements WorkerClient {
         child.stdin.end();
         await new Promise<void>((resolve) => {
           const timer = setTimeout(() => {
-            child.kill("SIGKILL");
+            killTree(child);
             resolve();
           }, 3_000);
           child.once("exit", () => {
@@ -342,8 +356,11 @@ class Worker implements WorkerClient {
           });
         });
       }
+      // Whatever the host started and left behind (it exited, its group may not have).
+      killTree(child);
       this.dead = true;
       this.child = undefined;
+      if (!first) return;
       await this.program.dispose?.();
       if (this.ownedScratch) rmSync(this.ownedScratch, { recursive: true, force: true });
     });
