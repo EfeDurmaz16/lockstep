@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "6654939ad8fed927aafad23fb8d946dfc6eb11bccc2fed5b2f71f15cc8f7a5bc",
+  "corpusHash": "36b44fbdfcedb5dc5792fbadf591fc4114f937c085aa15dff64f7e54f3c830be",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -171,6 +171,7 @@
     "wire/published-audit/recorded/resend-pypi.audit.json": "2a4aff1c6ed6fc8d786edbf37f64947eda7b8439cd31effd4a5d26b17431f1e9",
     "wire/published-audit/recorded/resend-ts.adapt.json": "6c599b72413af3a70d8c6604b1b23877f2b7754d623d924bd2290f5fbc643333",
     "wire/published-audit/recorded/stripe-ts.adapt.json": "398cc52bac6321578d4d1a6bf6bacad258cc924690a4ec244ed8cd1457ac322b",
+    "wire/reader/abstain.json": "8701e2f198a352980088e8ff14ce6034977b3b48f2997bce3687aa1902e137d1",
     "wire/reader/answer-keys/anthropics__anthropic-sdk-go.json": "c777737c260e2c496e9538afa01203c8817a2bd0484ed5f8f0a22cf40d30a360",
     "wire/reader/answer-keys/anthropics__anthropic-sdk-python.json": "ba587552621068b5c1dfcf163de50b2d9c2d2ee1607caf45fb0e6a30cc8216bc",
     "wire/reader/answer-keys/anthropics__anthropic-sdk-typescript.json": "b5bc1d6333a50f001dd14f404b3dcf19a53cab31b0e32fbf184cad17cbe4242d",
