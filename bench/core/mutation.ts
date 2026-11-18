@@ -124,3 +124,20 @@ export function writeFile(file: string, content: string, describe: string): Muta
     },
   };
 }
+
+/** Edit a JSON file through a function. Applies when the re-serialized JSON differs. */
+export function editJson(file: string, edit: (value: unknown) => unknown, describe: string): Mutation {
+  return {
+    id: `json:${file}:${slug(describe)}`,
+    describe,
+    async apply(root) {
+      const path = join(root, file);
+      const before = readFileSync(path, "utf8");
+      const value = JSON.parse(before) as unknown;
+      const after = `${JSON.stringify(edit(value) ?? value, null, 2)}\n`;
+      if (JSON.stringify(JSON.parse(after)) === JSON.stringify(JSON.parse(before))) return { changed: [], diffBytes: 0 };
+      writeFileSync(path, after);
+      return { changed: [file], diffBytes: diffBytes(before, after) };
+    },
+  };
+}
