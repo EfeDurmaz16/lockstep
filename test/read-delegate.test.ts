@@ -1,0 +1,134 @@
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { resolveDelegation, packageKey } from "../src/read/delegate.js";
+import { dependenciesOf, listSourceFiles } from "../src/read/files.js";
+import { requestId, type MethodNode, type Provenance, type RequestFact, type SdkModel } from "../src/read/model.js";
+import type { PackageIdentity } from "../src/routes/types.js";
+
+const DIR = resolve("test/fixtures/read/delegate");
+
+function fact(verb: RequestFact["verb"], path: string, impl: string, file: string, line: number, provenance: { verb: Provenance; path: Provenance } = { verb: "literal", path: "literal" }): RequestFact {
+  const site = { file, line };
+  const shape = `${verb} ${path.replace(/\{[^}]*\}/g, "{}")}`;
+  return {
+    id: requestId({ site, verb, shape, impl }),
+    verb,
+    pathTemplate: path,
+    shape,
+    segments: [],
+    prefixUnknown: false,
+    query: [],
+    body: ["email"],
+    paramsOpen: false,
+    method: impl,
+    impl,
+    site,
+    via: [{ at: site, symbol: "this._client.post", rule: "sink:ts-client-verb" }],
+    provenance,
+    alternatives: 1,
+    language: "ts",
+    region: "customers",
+  };
+}
+
+function node(callPath: string, requests: RequestFact[]): MethodNode {
+  return { callPath, impl: callPath, params: [], requests: requests.map((request) => request.id), unread: 0 };
+}
+
+function sdk(label: string, pkg: PackageIdentity, requests: RequestFact[], methods: MethodNode[]): SdkModel {
+  return {
+    schema: "lockstep.sdk-model/v1",
+    source: label,
+    label,
+    kind: "sdk",
+    package: pkg,
+    languages: ["ts"],
+    requests,
+    methods,
+    unread: [],
+    skipped: [],
+    regions: [],
+    graphShare: 1,
+    sites: { graph: requests.length, package: requests.length, witnessedUnread: 0 },
+    producers: ["evaluator"],
+    stats: { files: 2, bytes: 200, ms: 1 },
+    notes: [],
+  };
+}
+
+const create = fact("POST", "/v1/customers", "Customers.create", "src/resources/customers.ts", 14);
+const list = fact("GET", "/v1/customers", "Customers.list", "src/resources/customers.ts", 22);
+const node_sdk = sdk("acme-node", { registry: "npm", name: "@acme/sdk", manifest: "package.json" }, [create, list], [node("customers.create", [create]), node("customers.list", [list])]);
+
+describe("dependenciesOf", () => {
+  it("reads every manifest kind at the root and one folder down, never examples", () => {
+    expect(dependenciesOf(resolve(DIR, "manifests"))).toEqual(["@acme/sdk", "acme-dev", "acme-ruby", "acme_sdk", "black", "com.acme:acme-java", "httpx", "pytest", "react", "requests", "rich", "thor"]);
+  });
+
+  it("finds the sibling SDK package of a CLI in package.json, go.mod and requirements.txt", () => {
+    expect(dependenciesOf(resolve(DIR, "acme-cli"))).toEqual(["@acme/sdk", "commander", "typescript"]);
+    expect(dependenciesOf(resolve(DIR, "acme-go-cli"))).toEqual(["github.com/acme/acme-go/v3", "github.com/spf13/cobra", "golang.org/x/text"]);
+    expect(dependenciesOf(resolve(DIR, "acme-py-cli"))).toEqual(["acme-sdk", "click"]);
+  });
+
+  it("spells one package one way across registries", () => {
+    expect(packageKey("github.com/acme/acme-go/v3")).toBe(packageKey("github.com/acme/acme-go/v2"));
+    expect(packageKey("Acme_SDK")).toBe(packageKey("acme-sdk"));
+    expect(packageKey("@acme/sdk")).not.toBe(packageKey("acme-sdk"));
+  });
+});
+
+describe("resolveDelegation", () => {
+  it("resolves a CLI's client.customers.create() through the sibling SDK, with the call site in front of the via chain", () => {
+    const root = resolve(DIR, "acme-cli");
+    const out = resolveDelegation(listSourceFiles(root).files, dependenciesOf(root), [node_sdk]);
+    expect(out).toMatchObject({ producer: "delegate", sibling: "acme-node" });
+    expect(out.requests.map((request) => `${request.verb} ${request.pathTemplate}`)).toEqual(["POST /v1/customers", "GET /v1/customers"]);
+    const first = out.requests[0]!;
+    expect(first.via.length).toBeGreaterThanOrEqual(2);
+    expect(first.via[0]).toEqual({ at: { file: "src/commands/customers.ts", line: 9 }, symbol: "client.customers.create", rule: "delegate:acme-node" });
+    expect(first.via[1]).toEqual(create.via[0]);
+    expect(first).toMatchObject({ site: { file: "src/commands/customers.ts", line: 9 }, impl: "customersCommand", provenance: create.provenance, body: ["email"], paramsOpen: false, language: "ts" });
+    expect(first.method).toBeUndefined();
+    expect(first.id).not.toBe(create.id);
+  });
+
+  it("lists a call on the SDK client that names no method of the sibling, and counts it as unread", () => {
+    const root = resolve(DIR, "acme-cli");
+    const out = resolveDelegation(listSourceFiles(root).files, dependenciesOf(root), [node_sdk]);
+    expect(out.unresolved).toEqual([{ at: { file: "src/commands/customers.ts", line: 16 }, callPath: "client.customers.merge", sibling: "acme-node" }]);
+    expect(out.unread).toMatchObject([{ site: { file: "src/commands/customers.ts", line: 16 }, reason: "unresolved-callee", callee: "client.customers.merge" }]);
+  });
+
+  it("resolves a Go CLI through a client built from the imported package, and a Python CLI through the module", () => {
+    const goNew = fact("POST", "/v1/customers", "Customers.New", "customers.go", 30);
+    const go = sdk("acme-go", { registry: "go", name: "github.com/acme/acme-go/v3", manifest: "go.mod" }, [goNew], [node("Customers.New", [goNew])]);
+    const goRoot = resolve(DIR, "acme-go-cli");
+    const goOut = resolveDelegation(listSourceFiles(goRoot).files, dependenciesOf(goRoot), [node_sdk, go]);
+    expect(goOut.sibling).toBe("acme-go");
+    expect(goOut.requests).toMatchObject([{ verb: "POST", pathTemplate: "/v1/customers", impl: "runCreate", site: { file: "cmd/customers.go", line: 12 }, language: "go" }]);
+    const pyCreate = fact("POST", "/v1/customers", "Customer.create", "acme_sdk/customer.py", 9);
+    const py = sdk("acme-python", { registry: "pypi", name: "acme-sdk", manifest: "pyproject.toml" }, [pyCreate], [node("Customer.create", [pyCreate])]);
+    const pyRoot = resolve(DIR, "acme-py-cli");
+    const pyOut = resolveDelegation(listSourceFiles(pyRoot).files, dependenciesOf(pyRoot), [py]);
+    expect(pyOut.requests).toMatchObject([{ verb: "POST", impl: "create", via: [{ symbol: "acme_sdk.Customer.create", rule: "delegate:acme-python" }, { rule: "sink:ts-client-verb" }] }]);
+  });
+
+  it("delegates to nothing when the source does not depend on a sibling, and keeps a sibling's name guess marked", () => {
+    const root = resolve(DIR, "acme-cli");
+    expect(resolveDelegation(listSourceFiles(root).files, ["commander"], [node_sdk])).toEqual({ producer: "delegate", requests: [], unread: [], unresolved: [] });
+    const guessed = fact("GET", "/v1/customers", "Customers.list", "src/resources/customers.ts", 22, { verb: "name-guess", path: "literal" });
+    const sibling = sdk("acme-node", { registry: "npm", name: "@acme/sdk", manifest: "package.json" }, [create, guessed], [node("customers.create", [create]), node("customers.list", [guessed])]);
+    const out = resolveDelegation(listSourceFiles(root).files, dependenciesOf(root), [sibling]);
+    expect(out.requests.find((request) => request.verb === "GET")?.provenance.verb).toBe("name-guess");
+    expect(out.unread.map((site) => site.reason).sort()).toEqual(["name-guess-only", "unresolved-callee"]);
+  });
+
+  it("counts a method the sibling could not read as unresolved", () => {
+    const root = resolve(DIR, "acme-cli");
+    const sibling = sdk("acme-node", { registry: "npm", name: "@acme/sdk", manifest: "package.json" }, [create], [node("customers.create", [create]), node("customers.list", [])]);
+    const out = resolveDelegation(listSourceFiles(root).files, dependenciesOf(root), [sibling]);
+    expect(out.requests).toHaveLength(1);
+    expect(out.unresolved.map((entry) => entry.callPath)).toEqual(["client.customers.list", "client.customers.merge"]);
+  });
+});

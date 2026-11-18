@@ -1,0 +1,1 @@
+{ "name": "acme-cli", "dependencies": { "@acme/sdk": "2.0.0" }, "peerDependencies": { "react": "*" } }
