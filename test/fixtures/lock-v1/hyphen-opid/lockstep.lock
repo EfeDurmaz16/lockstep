@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "op:GET /items appCategories-get_collection": {
+      "kind": "operation",
+      "key": "op:GET /items appCategories-get_collection",
+      "sourceHash": "5e4403c36345474bc71ede97c971c02135396e343dcd760d06c45103913df301",
+      "resource": "items",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/items",
+      "docs": {
+        "summary": "appcategories.list",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

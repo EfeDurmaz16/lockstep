@@ -1,0 +1,25 @@
+# Polar Slice kit. You own this folder.
+# Token comes from the environment named in api.tokenEnv. Do not commit it.
+
+
+name: "Polar Slice"
+
+api:
+  spec: ./openapi.yaml
+  tokenEnv: POLAR_SLICE_API_KEY
+
+
+generate:
+  out: .
+
+python:
+  floor: "3.9"
+
+# Names are yours. The generator reads only this file.
+# naming:
+#   resources:
+#     customers: customers
+#   methods:
+#     "GET /v1/customers/{id}": retrieve
+#   errors:
+#     NotFoundError: ResourceNotFound

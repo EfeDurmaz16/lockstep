@@ -1,0 +1,382 @@
+{
+  "format": 1,
+  "polishVersion": "1",
+  "modelId": "lockstep-operator",
+  "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5",
+  "units": {
+    "op:GET /v1/customers listCustomers": {
+      "kind": "operation",
+      "key": "op:GET /v1/customers listCustomers",
+      "sourceHash": "8cfdca177c23982302407faa02fa2258d175276b0a81e29cf68c0a334dae7954",
+      "resource": "customers",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/v1/customers",
+      "docs": {
+        "summary": "List customers",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {},
+        "returns": "Returns id, email, name, phone, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:POST /v1/customers createCustomer": {
+      "kind": "operation",
+      "key": "op:POST /v1/customers createCustomer",
+      "sourceHash": "adc731731e7eef31a0e6843e98e923a3ffba93c4a41ed2efd8c03bdcaf7d2768",
+      "resource": "customers",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/v1/customers",
+      "docs": {
+        "summary": "Create a customer",
+        "description": "Create writes a new customer and returns it. Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "body": "Body fields email, name, phone; required email, name."
+        },
+        "returns": "Returns id, email, name, phone, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:GET /v1/customers/{id} getCustomer": {
+      "kind": "operation",
+      "key": "op:GET /v1/customers/{id} getCustomer",
+      "sourceHash": "1d8e35c7e8f7840dffc62e43c2a9c4fbfcf2ad36231b668158a2e313b4ef16a8",
+      "resource": "customers",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/v1/customers/{id}",
+      "docs": {
+        "summary": "Fetch a customer",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "id": "customer id in the path."
+        },
+        "returns": "Returns id, email, name, phone, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:PATCH /v1/customers/{id} updateCustomer": {
+      "kind": "operation",
+      "key": "op:PATCH /v1/customers/{id} updateCustomer",
+      "sourceHash": "63aebd53e956dd33539ba83b7cbbe2df9b63162754ff827ec4573df96f322a6e",
+      "resource": "customers",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/v1/customers/{id}",
+      "docs": {
+        "summary": "Update a customer",
+        "description": "Update changes the customer and returns it. Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "id": "customer id in the path.",
+          "body": "Body fields email, name, phone; required email, name."
+        },
+        "returns": "Returns id, email, name, phone, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:GET /v1/health getHealth": {
+      "kind": "operation",
+      "key": "op:GET /v1/health getHealth",
+      "sourceHash": "6e44ea5cc6aaa8468c78154686997135592846e0bd60f0c915618c3c5a0c0dd0",
+      "resource": "health",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/v1/health",
+      "docs": {
+        "summary": "Liveness",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {},
+        "returns": "Returns ok, version."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:GET /v1/orders listOrders": {
+      "kind": "operation",
+      "key": "op:GET /v1/orders listOrders",
+      "sourceHash": "f94f84ac2e4fb01f8d3fb799283a961f126ced85449b3dfae63e2b8cad2e6d93",
+      "resource": "orders",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/v1/orders",
+      "docs": {
+        "summary": "List orders",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "query": "Query fields cursor, limit, status, sort."
+        },
+        "returns": "Returns data, next_cursor, id, customer_id, status, total, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:POST /v1/orders createOrder": {
+      "kind": "operation",
+      "key": "op:POST /v1/orders createOrder",
+      "sourceHash": "cf4580f3c2fe8a523970d687a6e2d27f2430b1485131b940a7f29254a5de8c75",
+      "resource": "orders",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/v1/orders",
+      "docs": {
+        "summary": "Create an order",
+        "description": "Create writes a new order and returns it. Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "body": "Body fields customer_id, status; required customer_id."
+        },
+        "returns": "Returns id, customer_id, status, total, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:GET /v1/orders/{id} getOrder": {
+      "kind": "operation",
+      "key": "op:GET /v1/orders/{id} getOrder",
+      "sourceHash": "4f767c39159c16253fbfbe294711802f0a4f389011d7d349cd0114f86f637dba",
+      "resource": "orders",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/v1/orders/{id}",
+      "docs": {
+        "summary": "Fetch an order",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "id": "order id in the path."
+        },
+        "returns": "Returns id, customer_id, status, total, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:GET /v1/orders/{id}/items listOrderItems": {
+      "kind": "operation",
+      "key": "op:GET /v1/orders/{id}/items listOrderItems",
+      "sourceHash": "3c8c5a7bee2cb0422f8264a9a22bbe4226c561570eb8294e596cbcfb8f03e421",
+      "resource": "orders",
+      "method": "listItems",
+      "alias": {
+        "js": "listItems",
+        "py": "list_items"
+      },
+      "httpMethod": "GET",
+      "path": "/v1/orders/{id}/items",
+      "docs": {
+        "summary": "List line items",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "id": "order id in the path."
+        },
+        "returns": "Returns id, order_id, sku, quantity."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:POST /v1/orders/{id}/items addOrderItem": {
+      "kind": "operation",
+      "key": "op:POST /v1/orders/{id}/items addOrderItem",
+      "sourceHash": "dc4d776d8573c2f0ee384ce6a75dc37e774383974e6a09ea963bfa96dd116df1",
+      "resource": "orders",
+      "method": "addItem",
+      "alias": {
+        "js": "addItem",
+        "py": "add_item"
+      },
+      "httpMethod": "POST",
+      "path": "/v1/orders/{id}/items",
+      "docs": {
+        "summary": "Add a line item",
+        "description": "Create writes a new order and returns it. Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "id": "order id in the path.",
+          "body": "Body fields sku, quantity; required sku, quantity."
+        },
+        "returns": "Returns id, order_id, sku, quantity."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:POST /v1/shipments createShipment": {
+      "kind": "operation",
+      "key": "op:POST /v1/shipments createShipment",
+      "sourceHash": "48db32f04762d24730325eea2668a9af81b7a02abeca78ac5f365942fef338ee",
+      "resource": "shipments",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/v1/shipments",
+      "docs": {
+        "summary": "Create a shipment",
+        "description": "Create writes a new shipment and returns it. Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "body": "Body fields order_id, carrier; required order_id, carrier."
+        },
+        "returns": "Returns id, order_id, carrier, tracking, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:GET /v1/shipments/{id} getShipment": {
+      "kind": "operation",
+      "key": "op:GET /v1/shipments/{id} getShipment",
+      "sourceHash": "1e8590b37313d203e210ab8f6ef5c030a1eebcc01724c9567f2f82819cedcb4e",
+      "resource": "shipments",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/v1/shipments/{id}",
+      "docs": {
+        "summary": "Fetch a shipment",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "id": "shipment id in the path."
+        },
+        "returns": "Returns id, order_id, carrier, tracking, created_at."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "type:Customer": {
+      "kind": "type",
+      "key": "type:Customer",
+      "sourceHash": "31d07ef17713fc8cbb0a87495bfbdf841a332f7cb77abfe7a3f087dcf53ddff5",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:Error": {
+      "kind": "type",
+      "key": "type:Error",
+      "sourceHash": "c1ba3917921362d744bcb85570be5203b97aebadd1d56215ed78ac0e5c0b9201",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:Health": {
+      "kind": "type",
+      "key": "type:Health",
+      "sourceHash": "64f0ef5b5fd0b10e2d9d0b06a78105069bc71125a4a47136674bf7534b7d00da",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:LineItem": {
+      "kind": "type",
+      "key": "type:LineItem",
+      "sourceHash": "bc991f35dcfc42118c1b7d62665e8dcadcd54cac46d4c2e9ba7c9a9052627397",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:NewCustomer": {
+      "kind": "type",
+      "key": "type:NewCustomer",
+      "sourceHash": "1e1ed880afa8e7dd73f4727e1f6c298fc20bc2264715adccc1149f305a4d8e2d",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:NewLineItem": {
+      "kind": "type",
+      "key": "type:NewLineItem",
+      "sourceHash": "d453b9fb59ece89ffe806b329bcc23ce75172368430923d7bc03548f7e9192f7",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:NewOrder": {
+      "kind": "type",
+      "key": "type:NewOrder",
+      "sourceHash": "eb72c0a83e3701d9a14c6c7c6f6a66937046255f73d9cd1eb8933e4f0d1fed70",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:NewShipment": {
+      "kind": "type",
+      "key": "type:NewShipment",
+      "sourceHash": "1ee1801af1ff443a9c398afc9ccee36017f8978a4a61702ec2da4667ef7ed484",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:Order": {
+      "kind": "type",
+      "key": "type:Order",
+      "sourceHash": "265324edb9da17a2080cb4fb5a5f746298f0d3fa935cee9e98c8cefcb6741097",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:OrderPage": {
+      "kind": "type",
+      "key": "type:OrderPage",
+      "sourceHash": "06b3696229e4c500e0613ed9c18935ebcb3b9b803c305e115a6e286b43a30f92",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:Shipment": {
+      "kind": "type",
+      "key": "type:Shipment",
+      "sourceHash": "5d5788b6e124ac73860525f1b341638d6cc9ba61c9a6a8d1f48df72457e5e688",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

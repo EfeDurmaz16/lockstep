@@ -1,0 +1,113 @@
+{
+  "captured": "6f9db3e6",
+  "files": [
+    "lockstep.lock",
+    "openapi.yaml",
+    "lockstep.yaml"
+  ],
+  "note": "Each folder holds a kit's lockstep.lock (format 1), its stored spec copy and its lockstep.yaml, as lockstep generate wrote them from a scratch cwd. The -polished folders then ran lockstep polish inside the kit folder: the offline path (draftProposals and applyPolish), no model, no network, no key. Inputs for the v1 to v2 lock migration test.",
+  "kits": {
+    "collision-widgets": {
+      "spec": "test/fixtures/collision-widgets.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 4,
+      "operationUnits": 4,
+      "polishedUnits": 0
+    },
+    "dotted-opid": {
+      "spec": "test/fixtures/dotted-opid.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 1,
+      "operationUnits": 1,
+      "polishedUnits": 0
+    },
+    "harbor": {
+      "spec": "examples/harbor/openapi.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 23,
+      "operationUnits": 12,
+      "polishedUnits": 0
+    },
+    "harbor-polished": {
+      "spec": "examples/harbor/openapi.yaml",
+      "steps": [
+        "generate",
+        "polish"
+      ],
+      "format": 1,
+      "units": 23,
+      "operationUnits": 12,
+      "polishedUnits": 12
+    },
+    "hyphen-opid": {
+      "spec": "test/fixtures/hyphen-opid.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 1,
+      "operationUnits": 1,
+      "polishedUnits": 0
+    },
+    "naming-resend": {
+      "spec": "test/fixtures/naming-resend.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 84,
+      "operationUnits": 84,
+      "polishedUnits": 0
+    },
+    "polar-slice": {
+      "spec": "test/fixtures/polar-slice.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 19,
+      "operationUnits": 13,
+      "polishedUnits": 0
+    },
+    "polar-slice-polished": {
+      "spec": "test/fixtures/polar-slice.yaml",
+      "steps": [
+        "generate",
+        "polish"
+      ],
+      "format": 1,
+      "units": 19,
+      "operationUnits": 13,
+      "polishedUnits": 13
+    },
+    "resource-op-collision": {
+      "spec": "test/fixtures/resource-op-collision.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 2,
+      "operationUnits": 2,
+      "polishedUnits": 0
+    },
+    "widget": {
+      "spec": "examples/widget/openapi.yaml",
+      "steps": [
+        "generate"
+      ],
+      "format": 1,
+      "units": 7,
+      "operationUnits": 5,
+      "polishedUnits": 0
+    }
+  }
+}

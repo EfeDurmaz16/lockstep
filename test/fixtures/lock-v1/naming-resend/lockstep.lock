@@ -1,0 +1,1772 @@
+{
+  "format": 1,
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "op:GET /inboxes/{inbox_id}/agent inboxes/get-agent": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/agent inboxes/get-agent",
+      "sourceHash": "e022cabbdb8a35ac1c48ac78f80552d99cd975f82d81ce40625766ae5015af74",
+      "resource": "inboxes",
+      "method": "getAgent",
+      "alias": {
+        "js": "getAgent",
+        "py": "get_agent"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/agent",
+      "docs": {
+        "summary": "Retrieve the agent settings for an inbox",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /inboxes/{inbox_id}/agent inboxes/update-agent": {
+      "kind": "operation",
+      "key": "op:PATCH /inboxes/{inbox_id}/agent inboxes/update-agent",
+      "sourceHash": "d175ff9079b2d57c3a86846bc0f738ef1aada10e34944e7084e775b18b908e54",
+      "resource": "inboxes",
+      "method": "updateAgent",
+      "alias": {
+        "js": "updateAgent",
+        "py": "update_agent"
+      },
+      "httpMethod": "PATCH",
+      "path": "/inboxes/{inbox_id}/agent",
+      "docs": {
+        "summary": "Update the agent settings for an inbox",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /api-keys api-keys/list": {
+      "kind": "operation",
+      "key": "op:GET /api-keys api-keys/list",
+      "sourceHash": "0cb50644597f47817815232eb32abbaf58dee2a5bfbf07f828693c0db44ea6ba",
+      "resource": "apiKeys",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/api-keys",
+      "docs": {
+        "summary": "Retrieve a list of API keys",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /api-keys api-keys/create": {
+      "kind": "operation",
+      "key": "op:POST /api-keys api-keys/create",
+      "sourceHash": "4152cf91798c06254d2ec428ab442a26b09bf944863006885b509f2a56ccfe4c",
+      "resource": "apiKeys",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/api-keys",
+      "docs": {
+        "summary": "Create a new API key",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /api-keys/{api_key_id} api-keys/update": {
+      "kind": "operation",
+      "key": "op:PATCH /api-keys/{api_key_id} api-keys/update",
+      "sourceHash": "a36f289b7e6bbfb58841827aa9e5090ed453720f35029ca52e0299772409e445",
+      "resource": "apiKeys",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/api-keys/{api_key_id}",
+      "docs": {
+        "summary": "Update an existing API key",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /api-keys/{api_key_id} api-keys/remove": {
+      "kind": "operation",
+      "key": "op:DELETE /api-keys/{api_key_id} api-keys/remove",
+      "sourceHash": "a00916f055a12337fe6710050ec0f6c76e2503be5f364713902a0f90711217c5",
+      "resource": "apiKeys",
+      "method": "remove",
+      "alias": {
+        "js": "remove",
+        "py": "remove"
+      },
+      "httpMethod": "DELETE",
+      "path": "/api-keys/{api_key_id}",
+      "docs": {
+        "summary": "Remove an existing API key",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/{email_id}/attachments emails/list-attachments": {
+      "kind": "operation",
+      "key": "op:GET /emails/{email_id}/attachments emails/list-attachments",
+      "sourceHash": "6ba7c2a999a1a269ca0e73042a5cdd50f5480ac0bf76c30e2056ef9ad5305ab4",
+      "resource": "emails",
+      "method": "listAttachments",
+      "alias": {
+        "js": "listAttachments",
+        "py": "list_attachments"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/{email_id}/attachments",
+      "docs": {
+        "summary": "Retrieve a list of attachments for a sent email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/{email_id}/attachments/{attachment_id} emails/get-attachment": {
+      "kind": "operation",
+      "key": "op:GET /emails/{email_id}/attachments/{attachment_id} emails/get-attachment",
+      "sourceHash": "0e81eba7263d94fd6a1ef05f2eec8315be80d44421d2928004f304dcc6fd95e6",
+      "resource": "emails",
+      "method": "getAttachment",
+      "alias": {
+        "js": "getAttachment",
+        "py": "get_attachment"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/{email_id}/attachments/{attachment_id}",
+      "docs": {
+        "summary": "Retrieve a single attachment for a sent email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/receiving/{email_id}/attachments emails/list-receiving-attachments": {
+      "kind": "operation",
+      "key": "op:GET /emails/receiving/{email_id}/attachments emails/list-receiving-attachments",
+      "sourceHash": "0d39a1c3a4bdf1752401a5daf750bde54dcabe6f08c2622630f2a64773883af1",
+      "resource": "emails",
+      "method": "listReceivingAttachments",
+      "alias": {
+        "js": "listReceivingAttachments",
+        "py": "list_receiving_attachments"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/receiving/{email_id}/attachments",
+      "docs": {
+        "summary": "Retrieve a list of attachments for a received email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/receiving/{email_id}/attachments/{attachment_id} emails/get-receiving-attachment": {
+      "kind": "operation",
+      "key": "op:GET /emails/receiving/{email_id}/attachments/{attachment_id} emails/get-receiving-attachment",
+      "sourceHash": "c0ca867f5eeb32343ae4ad9d76de05dc6986535131da1f5e624a6d27d806e764",
+      "resource": "emails",
+      "method": "getReceivingAttachment",
+      "alias": {
+        "js": "getReceivingAttachment",
+        "py": "get_receiving_attachment"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/receiving/{email_id}/attachments/{attachment_id}",
+      "docs": {
+        "summary": "Retrieve a single attachment for a received email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /webhooks/{webhook_id}/events/{event_id}/attempts webhooks/list-event-attempts": {
+      "kind": "operation",
+      "key": "op:GET /webhooks/{webhook_id}/events/{event_id}/attempts webhooks/list-event-attempts",
+      "sourceHash": "0739f25c780b23b0c5911f8233f074b5b0efaa59d01eb205a16e628016148951",
+      "resource": "webhooks",
+      "method": "listEventAttempts",
+      "alias": {
+        "js": "listEventAttempts",
+        "py": "list_event_attempts"
+      },
+      "httpMethod": "GET",
+      "path": "/webhooks/{webhook_id}/events/{event_id}/attempts",
+      "docs": {
+        "summary": "Retrieve a list of webhook event attempts",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /emails/batch emails/send-batch": {
+      "kind": "operation",
+      "key": "op:POST /emails/batch emails/send-batch",
+      "sourceHash": "4294b5b8e0aa053a72d057ea026ad487a20b2dbcaeb2f6a7cbf0d662078b806a",
+      "resource": "emails",
+      "method": "sendBatch",
+      "alias": {
+        "js": "sendBatch",
+        "py": "send_batch"
+      },
+      "httpMethod": "POST",
+      "path": "/emails/batch",
+      "docs": {
+        "summary": "Trigger up to 100 batch emails at once.",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /suppressions/batch/add suppressions/batch-add": {
+      "kind": "operation",
+      "key": "op:POST /suppressions/batch/add suppressions/batch-add",
+      "sourceHash": "dba49bd256b9268d53a1e8bd57073b84c584604a069ff71a7711b342fad70a4b",
+      "resource": "suppressions",
+      "method": "addBatch",
+      "alias": {
+        "js": "addBatch",
+        "py": "add_batch"
+      },
+      "httpMethod": "POST",
+      "path": "/suppressions/batch/add",
+      "docs": {
+        "summary": "Add up to 100 suppressions at once",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /suppressions/batch/remove suppressions/batch-remove": {
+      "kind": "operation",
+      "key": "op:POST /suppressions/batch/remove suppressions/batch-remove",
+      "sourceHash": "a494ad37aa02bf68be6c6c238e18fdccd3c8f3cb14f98974752ae231db8e5d21",
+      "resource": "suppressions",
+      "method": "removeBatch",
+      "alias": {
+        "js": "removeBatch",
+        "py": "remove_batch"
+      },
+      "httpMethod": "POST",
+      "path": "/suppressions/batch/remove",
+      "docs": {
+        "summary": "Remove up to 100 suppressions at once",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /broadcasts broadcasts/list": {
+      "kind": "operation",
+      "key": "op:GET /broadcasts broadcasts/list",
+      "sourceHash": "1a60bafd7d3dc08ff4adea9b83021ec1a39b43d79e6c54bc601c1cc274c2c495",
+      "resource": "broadcasts",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/broadcasts",
+      "docs": {
+        "summary": "Retrieve a list of broadcasts",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /broadcasts broadcasts/create": {
+      "kind": "operation",
+      "key": "op:POST /broadcasts broadcasts/create",
+      "sourceHash": "b7367f9131c888dd429daae45d62c73278ff5d37e0e7b8ca7f799996f4e6e4c6",
+      "resource": "broadcasts",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/broadcasts",
+      "docs": {
+        "summary": "Create a broadcast",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /broadcasts/{id} broadcasts/get": {
+      "kind": "operation",
+      "key": "op:GET /broadcasts/{id} broadcasts/get",
+      "sourceHash": "2b3f728bccd3668859811e4f32958cb6ee7bc4f7ce05e35d626fad4ca0c95381",
+      "resource": "broadcasts",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/broadcasts/{id}",
+      "docs": {
+        "summary": "Retrieve a single broadcast",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /broadcasts/{id} broadcasts/update": {
+      "kind": "operation",
+      "key": "op:PATCH /broadcasts/{id} broadcasts/update",
+      "sourceHash": "0e47163d880e2bb07e05317771913abb52d19d908aa691b654bb922144a7592b",
+      "resource": "broadcasts",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/broadcasts/{id}",
+      "docs": {
+        "summary": "Update an existing broadcast",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /broadcasts/{id} broadcasts/remove": {
+      "kind": "operation",
+      "key": "op:DELETE /broadcasts/{id} broadcasts/remove",
+      "sourceHash": "3f646d1a4686c46e919ec56995ce4b968bbc6d8fb3cf859946e97ec1f6021fc8",
+      "resource": "broadcasts",
+      "method": "remove",
+      "alias": {
+        "js": "remove",
+        "py": "remove"
+      },
+      "httpMethod": "DELETE",
+      "path": "/broadcasts/{id}",
+      "docs": {
+        "summary": "Remove an existing broadcast that is in the draft status",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /emails/{email_id}/cancel emails/cancel": {
+      "kind": "operation",
+      "key": "op:POST /emails/{email_id}/cancel emails/cancel",
+      "sourceHash": "00359cc1499294339ca052fcf14788d532f480513d8130c9c614b71d83de7c33",
+      "resource": "emails",
+      "method": "cancel",
+      "alias": {
+        "js": "cancel",
+        "py": "cancel"
+      },
+      "httpMethod": "POST",
+      "path": "/emails/{email_id}/cancel",
+      "docs": {
+        "summary": "Cancel the schedule of the e-mail.",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /broadcasts/{id}/cancel broadcasts/cancel": {
+      "kind": "operation",
+      "key": "op:POST /broadcasts/{id}/cancel broadcasts/cancel",
+      "sourceHash": "a59014bb2bda562220c22558d6893740d43b2c42a7213f5b8d09185a55aac3f2",
+      "resource": "broadcasts",
+      "method": "cancel",
+      "alias": {
+        "js": "cancel",
+        "py": "cancel"
+      },
+      "httpMethod": "POST",
+      "path": "/broadcasts/{id}/cancel",
+      "docs": {
+        "summary": "Cancel a broadcast",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /domains/claim domains/create-claim": {
+      "kind": "operation",
+      "key": "op:POST /domains/claim domains/create-claim",
+      "sourceHash": "4ad6bdddbd3334c84e198bfedbe22cbddb1aba2f9f19e99b96a658a26e6e2a56",
+      "resource": "domains",
+      "method": "createClaim",
+      "alias": {
+        "js": "createClaim",
+        "py": "create_claim"
+      },
+      "httpMethod": "POST",
+      "path": "/domains/claim",
+      "docs": {
+        "summary": "Claim a domain",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /domains/{domain_id}/claim domains/get-claim": {
+      "kind": "operation",
+      "key": "op:GET /domains/{domain_id}/claim domains/get-claim",
+      "sourceHash": "16994c241a5cd3c52d54e87c5dd60aae014db5ccd77cd63a7987c9dbf7f142f2",
+      "resource": "domains",
+      "method": "getClaim",
+      "alias": {
+        "js": "getClaim",
+        "py": "get_claim"
+      },
+      "httpMethod": "GET",
+      "path": "/domains/{domain_id}/claim",
+      "docs": {
+        "summary": "Retrieve a domain claim",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /broadcasts/{id}/clicked-links broadcasts/list-clicked-links": {
+      "kind": "operation",
+      "key": "op:GET /broadcasts/{id}/clicked-links broadcasts/list-clicked-links",
+      "sourceHash": "7318521e3b46324c2d3cbd528293f9bd67c9d5149307c96a09047bd837d1fa11",
+      "resource": "broadcasts",
+      "method": "listClickedLinks",
+      "alias": {
+        "js": "listClickedLinks",
+        "py": "list_clicked_links"
+      },
+      "httpMethod": "GET",
+      "path": "/broadcasts/{id}/clicked-links",
+      "docs": {
+        "summary": "Retrieve a broadcast's clicked links",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /domains domains/list": {
+      "kind": "operation",
+      "key": "op:GET /domains domains/list",
+      "sourceHash": "a4f5ea4a3d6b4f436957a2fc485f01ed00a80ebd66625c7c37cab034a9395c2b",
+      "resource": "domains",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/domains",
+      "docs": {
+        "summary": "Retrieve a list of domains",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /domains domains/create": {
+      "kind": "operation",
+      "key": "op:POST /domains domains/create",
+      "sourceHash": "8430841a517bea6eea6816e6e086cdd98f7b40ad330a532f468f34812f513be1",
+      "resource": "domains",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/domains",
+      "docs": {
+        "summary": "Create a new domain",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /domains/{domain_id} domains/get": {
+      "kind": "operation",
+      "key": "op:GET /domains/{domain_id} domains/get",
+      "sourceHash": "6b078f2e54ab076cfd84b653cac3049cd61b0114f37c33006ec4c75a2824f451",
+      "resource": "domains",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/domains/{domain_id}",
+      "docs": {
+        "summary": "Retrieve a single domain",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /domains/{domain_id} domains/update": {
+      "kind": "operation",
+      "key": "op:PATCH /domains/{domain_id} domains/update",
+      "sourceHash": "5e378f24dc365442bd83eae5c352caee0e1c4b346e06af662dc5b29eaa2d9dd8",
+      "resource": "domains",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/domains/{domain_id}",
+      "docs": {
+        "summary": "Update an existing domain",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /domains/{domain_id} domains/remove": {
+      "kind": "operation",
+      "key": "op:DELETE /domains/{domain_id} domains/remove",
+      "sourceHash": "cdf6ad18d035c064694487ab6305dbfdc9070e7664bc9a2ee47a768222c91a8a",
+      "resource": "domains",
+      "method": "remove",
+      "alias": {
+        "js": "remove",
+        "py": "remove"
+      },
+      "httpMethod": "DELETE",
+      "path": "/domains/{domain_id}",
+      "docs": {
+        "summary": "Remove an existing domain",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/drafts inboxes/list-drafts": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/drafts inboxes/list-drafts",
+      "sourceHash": "2018318d8d9154de72b581bc186514b9f9838c902321d1f2e42472b222e2c05d",
+      "resource": "inboxes",
+      "method": "listDrafts",
+      "alias": {
+        "js": "listDrafts",
+        "py": "list_drafts"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/drafts",
+      "docs": {
+        "summary": "Retrieve a list of drafts",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /inboxes/{inbox_id}/drafts inboxes/create-draft": {
+      "kind": "operation",
+      "key": "op:POST /inboxes/{inbox_id}/drafts inboxes/create-draft",
+      "sourceHash": "f4ceb1990fc8d562004e5b7086efa598a40d65248624c9b9fd2d25e9016e2157",
+      "resource": "inboxes",
+      "method": "createDraft",
+      "alias": {
+        "js": "createDraft",
+        "py": "create_draft"
+      },
+      "httpMethod": "POST",
+      "path": "/inboxes/{inbox_id}/drafts",
+      "docs": {
+        "summary": "Create a draft",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/drafts/{draft_id} inboxes/get-draft": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/drafts/{draft_id} inboxes/get-draft",
+      "sourceHash": "330764d9b0afcd5b234b3da092fa4c71bdfb4e9c79668627fd14fbe9e64cb641",
+      "resource": "inboxes",
+      "method": "getDraft",
+      "alias": {
+        "js": "getDraft",
+        "py": "get_draft"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}",
+      "docs": {
+        "summary": "Retrieve a single draft",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /inboxes/{inbox_id}/drafts/{draft_id} inboxes/update-draft": {
+      "kind": "operation",
+      "key": "op:PATCH /inboxes/{inbox_id}/drafts/{draft_id} inboxes/update-draft",
+      "sourceHash": "5782cdbde4cda00fbce5620352fca0a26481892abe72be8b2f0671565f2844e9",
+      "resource": "inboxes",
+      "method": "updateDraft",
+      "alias": {
+        "js": "updateDraft",
+        "py": "update_draft"
+      },
+      "httpMethod": "PATCH",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}",
+      "docs": {
+        "summary": "Update an existing draft",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /inboxes/{inbox_id}/drafts/{draft_id} inboxes/remove-draft": {
+      "kind": "operation",
+      "key": "op:DELETE /inboxes/{inbox_id}/drafts/{draft_id} inboxes/remove-draft",
+      "sourceHash": "d88c43ec847dd290a97ad96b38ef9b0405107aa39346db7da13741ad09455e41",
+      "resource": "inboxes",
+      "method": "removeDraft",
+      "alias": {
+        "js": "removeDraft",
+        "py": "remove_draft"
+      },
+      "httpMethod": "DELETE",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}",
+      "docs": {
+        "summary": "Remove an existing draft",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /broadcasts/{id}/duplicate broadcasts/duplicate": {
+      "kind": "operation",
+      "key": "op:POST /broadcasts/{id}/duplicate broadcasts/duplicate",
+      "sourceHash": "ab3633a88899b18b99ae064e6c90a1b18e22499aab0e82bc918aa6f19913fd38",
+      "resource": "broadcasts",
+      "method": "duplicate",
+      "alias": {
+        "js": "duplicate",
+        "py": "duplicate"
+      },
+      "httpMethod": "POST",
+      "path": "/broadcasts/{id}/duplicate",
+      "docs": {
+        "summary": "Duplicate a broadcast",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails emails/list": {
+      "kind": "operation",
+      "key": "op:GET /emails emails/list",
+      "sourceHash": "05816187079da74b9982bc3cefc960b3ff69205132e90ddbc0de153ec5b3ac61",
+      "resource": "emails",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/emails",
+      "docs": {
+        "summary": "Retrieve a list of emails",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /emails emails/send": {
+      "kind": "operation",
+      "key": "op:POST /emails emails/send",
+      "sourceHash": "ba1ecae98edc814b94842df4b5126409091cb4236414782b799cc91374b08ead",
+      "resource": "emails",
+      "method": "send",
+      "alias": {
+        "js": "send",
+        "py": "send"
+      },
+      "httpMethod": "POST",
+      "path": "/emails",
+      "docs": {
+        "summary": "Send an email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/{email_id} emails/get": {
+      "kind": "operation",
+      "key": "op:GET /emails/{email_id} emails/get",
+      "sourceHash": "8eb3efd915a185483822c2f84dcfcf0725cb1b939aaf7fcbdb8174faead190e9",
+      "resource": "emails",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/{email_id}",
+      "docs": {
+        "summary": "Retrieve a single email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /emails/{email_id} emails/update": {
+      "kind": "operation",
+      "key": "op:PATCH /emails/{email_id} emails/update",
+      "sourceHash": "eefecd497ddc4424fd588a89a13fcb1c05cfc171f965a96074f8fc12f0bea3f5",
+      "resource": "emails",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/emails/{email_id}",
+      "docs": {
+        "summary": "Update a single email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/threads/{thread_id}/emails inboxes/list-thread-emails": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/threads/{thread_id}/emails inboxes/list-thread-emails",
+      "sourceHash": "c34de6a1dde20e35d302adca606731cfef8608ed7f6625f2e8a6ddd7cf3270e2",
+      "resource": "inboxes",
+      "method": "listThreadEmails",
+      "alias": {
+        "js": "listThreadEmails",
+        "py": "list_thread_emails"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails",
+      "docs": {
+        "summary": "Retrieve a list of thread emails",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id} inboxes/get-thread-email": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id} inboxes/get-thread-email",
+      "sourceHash": "656bafbbbfae29f9c7aba2768437648f8aa6f87a1a1856c45c88bc729a583eca",
+      "resource": "inboxes",
+      "method": "getThreadEmail",
+      "alias": {
+        "js": "getThreadEmail",
+        "py": "get_thread_email"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}",
+      "docs": {
+        "summary": "Retrieve a single thread email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /webhooks/{webhook_id}/events webhooks/list-events": {
+      "kind": "operation",
+      "key": "op:GET /webhooks/{webhook_id}/events webhooks/list-events",
+      "sourceHash": "7b02224045d80f8cab575ee542f3ad3e88fa4d0e74d8318f78cd90ec1daf24ad",
+      "resource": "webhooks",
+      "method": "listEvents",
+      "alias": {
+        "js": "listEvents",
+        "py": "list_events"
+      },
+      "httpMethod": "GET",
+      "path": "/webhooks/{webhook_id}/events",
+      "docs": {
+        "summary": "Retrieve a list of webhook events",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /webhooks/{webhook_id}/events/{event_id} webhooks/get-event": {
+      "kind": "operation",
+      "key": "op:GET /webhooks/{webhook_id}/events/{event_id} webhooks/get-event",
+      "sourceHash": "02f5b3b04f7108acef1aa1af52018081bfd2d984c448f98a7632b01235fa7d4e",
+      "resource": "webhooks",
+      "method": "getEvent",
+      "alias": {
+        "js": "getEvent",
+        "py": "get_event"
+      },
+      "httpMethod": "GET",
+      "path": "/webhooks/{webhook_id}/events/{event_id}",
+      "docs": {
+        "summary": "Retrieve a single webhook event",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward inboxes/forward-thread-email": {
+      "kind": "operation",
+      "key": "op:POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward inboxes/forward-thread-email",
+      "sourceHash": "419593fa942ef56e5b439779e9f60e6d62b5b4a2ed31a9a060c3352a5ed7cd15",
+      "resource": "inboxes",
+      "method": "forwardThreadEmail",
+      "alias": {
+        "js": "forwardThreadEmail",
+        "py": "forward_thread_email"
+      },
+      "httpMethod": "POST",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward",
+      "docs": {
+        "summary": "Forward a thread email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /oauth/grants oauth/list-grants": {
+      "kind": "operation",
+      "key": "op:GET /oauth/grants oauth/list-grants",
+      "sourceHash": "b2ff3abfe92239c5f24c91b080924f637dd96451ebc632c297b2a643e924498b",
+      "resource": "oauthGrants",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/oauth/grants",
+      "docs": {
+        "summary": "Retrieve a list of OAuth grants",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /oauth/grants/{oauth_grant_id} oauth/revoke-grant": {
+      "kind": "operation",
+      "key": "op:DELETE /oauth/grants/{oauth_grant_id} oauth/revoke-grant",
+      "sourceHash": "70be65a66118694572997f4c980e1c23ecd38e9c98efed2f142633c1bbd5ee6a",
+      "resource": "oauthGrants",
+      "method": "revoke",
+      "alias": {
+        "js": "revoke",
+        "py": "revoke"
+      },
+      "httpMethod": "DELETE",
+      "path": "/oauth/grants/{oauth_grant_id}",
+      "docs": {
+        "summary": "Revoke an OAuth grant",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes inboxes/list": {
+      "kind": "operation",
+      "key": "op:GET /inboxes inboxes/list",
+      "sourceHash": "61dae094d5e407d9ebd8e80ded609f5f508a3ec544a44ce2f6df7afe38373903",
+      "resource": "inboxes",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes",
+      "docs": {
+        "summary": "Retrieve a list of inboxes",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /inboxes inboxes/create": {
+      "kind": "operation",
+      "key": "op:POST /inboxes inboxes/create",
+      "sourceHash": "56f47f3f6122fb417e664f8d790823e87cefc34be0112a9226efb3777fb0e1b4",
+      "resource": "inboxes",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/inboxes",
+      "docs": {
+        "summary": "Create an inbox",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id} inboxes/get": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id} inboxes/get",
+      "sourceHash": "b5e9d4620936a8ea3768aa472f2746855093d88ba6c8c7d8fdb5917837c3337d",
+      "resource": "inboxes",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}",
+      "docs": {
+        "summary": "Retrieve a single inbox by ID or email address",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /inboxes/{inbox_id} inboxes/update": {
+      "kind": "operation",
+      "key": "op:PATCH /inboxes/{inbox_id} inboxes/update",
+      "sourceHash": "85b09e17862276eee32b9868909294696a17c10fccfed3892754067fd4439444",
+      "resource": "inboxes",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/inboxes/{inbox_id}",
+      "docs": {
+        "summary": "Update an existing inbox by ID or email address",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /inboxes/{inbox_id} inboxes/remove": {
+      "kind": "operation",
+      "key": "op:DELETE /inboxes/{inbox_id} inboxes/remove",
+      "sourceHash": "60c345df1f3c61f9b79a8e06180e84973b68665d0f2c9378391dbc585d9d45d3",
+      "resource": "inboxes",
+      "method": "remove",
+      "alias": {
+        "js": "remove",
+        "py": "remove"
+      },
+      "httpMethod": "DELETE",
+      "path": "/inboxes/{inbox_id}",
+      "docs": {
+        "summary": "Remove an existing inbox by ID or email address",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/labels inboxes/list-labels": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/labels inboxes/list-labels",
+      "sourceHash": "dc3c6612c5f0c46acdc0a57f4e30228724fca976d18c53196d341df177203037",
+      "resource": "inboxes",
+      "method": "listLabels",
+      "alias": {
+        "js": "listLabels",
+        "py": "list_labels"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/labels",
+      "docs": {
+        "summary": "Retrieve a list of inbox labels",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /inboxes/{inbox_id}/labels inboxes/create-label": {
+      "kind": "operation",
+      "key": "op:POST /inboxes/{inbox_id}/labels inboxes/create-label",
+      "sourceHash": "7174a8253745ebce8040fa7480170e196919412cbe4b92af4815aa2ab7b9ac1a",
+      "resource": "inboxes",
+      "method": "createLabel",
+      "alias": {
+        "js": "createLabel",
+        "py": "create_label"
+      },
+      "httpMethod": "POST",
+      "path": "/inboxes/{inbox_id}/labels",
+      "docs": {
+        "summary": "Create a label on an inbox",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /inboxes/{inbox_id}/labels/{label_id} inboxes/update-label": {
+      "kind": "operation",
+      "key": "op:PATCH /inboxes/{inbox_id}/labels/{label_id} inboxes/update-label",
+      "sourceHash": "8cf94f2a56e51d389d2a6d922e5e7a313bfc09979acec053a8dbc5089dbd1a27",
+      "resource": "inboxes",
+      "method": "updateLabel",
+      "alias": {
+        "js": "updateLabel",
+        "py": "update_label"
+      },
+      "httpMethod": "PATCH",
+      "path": "/inboxes/{inbox_id}/labels/{label_id}",
+      "docs": {
+        "summary": "Update an existing inbox label",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /inboxes/{inbox_id}/labels/{label_id} inboxes/remove-label": {
+      "kind": "operation",
+      "key": "op:DELETE /inboxes/{inbox_id}/labels/{label_id} inboxes/remove-label",
+      "sourceHash": "675788ab8206d9f39f24fdd0c5741b4d4ae54b1a1a97095090d6bb68bdc230ef",
+      "resource": "inboxes",
+      "method": "removeLabel",
+      "alias": {
+        "js": "removeLabel",
+        "py": "remove_label"
+      },
+      "httpMethod": "DELETE",
+      "path": "/inboxes/{inbox_id}/labels/{label_id}",
+      "docs": {
+        "summary": "Remove an existing inbox label",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /inboxes/{inbox_id}/threads/{thread_id}/labels inboxes/add-thread-labels": {
+      "kind": "operation",
+      "key": "op:POST /inboxes/{inbox_id}/threads/{thread_id}/labels inboxes/add-thread-labels",
+      "sourceHash": "335f6fe2745d46fed368fa7a61eda09313b884cd0a97b864c2a7f64b83285758",
+      "resource": "inboxes",
+      "method": "addThreadLabels",
+      "alias": {
+        "js": "addThreadLabels",
+        "py": "add_thread_labels"
+      },
+      "httpMethod": "POST",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/labels",
+      "docs": {
+        "summary": "Add labels to an inbox thread",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PUT /inboxes/{inbox_id}/threads/{thread_id}/labels inboxes/set-thread-labels": {
+      "kind": "operation",
+      "key": "op:PUT /inboxes/{inbox_id}/threads/{thread_id}/labels inboxes/set-thread-labels",
+      "sourceHash": "669ca7091388e4e4c9797a67b8c8ac35722f300964ddb9c33eec83f8b86523a2",
+      "resource": "inboxes",
+      "method": "setThreadLabels",
+      "alias": {
+        "js": "setThreadLabels",
+        "py": "set_thread_labels"
+      },
+      "httpMethod": "PUT",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/labels",
+      "docs": {
+        "summary": "Set the labels of an inbox thread",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /inboxes/{inbox_id}/threads/{thread_id}/labels/{label_id} inboxes/remove-thread-label": {
+      "kind": "operation",
+      "key": "op:DELETE /inboxes/{inbox_id}/threads/{thread_id}/labels/{label_id} inboxes/remove-thread-label",
+      "sourceHash": "2607bd02f822d2de645009ac80116d0957dc2ec3efe730c4f8e6f51370cb5159",
+      "resource": "inboxes",
+      "method": "removeThreadLabel",
+      "alias": {
+        "js": "removeThreadLabel",
+        "py": "remove_thread_label"
+      },
+      "httpMethod": "DELETE",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/labels/{label_id}",
+      "docs": {
+        "summary": "Remove a label from an inbox thread",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/metrics emails/metrics": {
+      "kind": "operation",
+      "key": "op:GET /emails/metrics emails/metrics",
+      "sourceHash": "fd102431389d0e9efff5ea07cfaf178bf94288363cd7a32e8863804d82ada797",
+      "resource": "emails",
+      "method": "listMetrics",
+      "alias": {
+        "js": "listMetrics",
+        "py": "list_metrics"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/metrics",
+      "docs": {
+        "summary": "Retrieve account-level email metrics",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/receiving emails/list-receiving": {
+      "kind": "operation",
+      "key": "op:GET /emails/receiving emails/list-receiving",
+      "sourceHash": "2d310193571bcf0f5f180fe521a52d7a6ca7c64103b8276b6e568a4506efafbe",
+      "resource": "emails",
+      "method": "listReceiving",
+      "alias": {
+        "js": "listReceiving",
+        "py": "list_receiving"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/receiving",
+      "docs": {
+        "summary": "Retrieve a list of received emails",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /emails/receiving/{email_id} emails/get-receiving": {
+      "kind": "operation",
+      "key": "op:GET /emails/receiving/{email_id} emails/get-receiving",
+      "sourceHash": "7308fab1140bd7dc4f5fd992c27f1071baf2ea56642ef5637ca4b9c68a288aad",
+      "resource": "emails",
+      "method": "getReceiving",
+      "alias": {
+        "js": "getReceiving",
+        "py": "get_receiving"
+      },
+      "httpMethod": "GET",
+      "path": "/emails/receiving/{email_id}",
+      "docs": {
+        "summary": "Retrieve a single received email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /broadcasts/{id}/recipients broadcasts/recipients": {
+      "kind": "operation",
+      "key": "op:GET /broadcasts/{id}/recipients broadcasts/recipients",
+      "sourceHash": "6bbb049f2be152bf9011d4c7780020a0075dae5cd7ee0aa89db538d450c4c9d6",
+      "resource": "broadcasts",
+      "method": "listRecipients",
+      "alias": {
+        "js": "listRecipients",
+        "py": "list_recipients"
+      },
+      "httpMethod": "GET",
+      "path": "/broadcasts/{id}/recipients",
+      "docs": {
+        "summary": "Retrieve broadcast recipients",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /webhooks/{webhook_id}/events/{event_id}/replay webhooks/replay-event": {
+      "kind": "operation",
+      "key": "op:POST /webhooks/{webhook_id}/events/{event_id}/replay webhooks/replay-event",
+      "sourceHash": "fd360a302f98c0e29bf38285e7644fed4852927be9463dd0d614fd131cfa28c8",
+      "resource": "webhooks",
+      "method": "replayEvent",
+      "alias": {
+        "js": "replayEvent",
+        "py": "replay_event"
+      },
+      "httpMethod": "POST",
+      "path": "/webhooks/{webhook_id}/events/{event_id}/replay",
+      "docs": {
+        "summary": "Replay a webhook event",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply inboxes/reply-thread-email": {
+      "kind": "operation",
+      "key": "op:POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply inboxes/reply-thread-email",
+      "sourceHash": "47acf287d16075440b84678f258c6957b5086f7c49d0e0b27fc3a1d8ff402a3c",
+      "resource": "inboxes",
+      "method": "replyThreadEmail",
+      "alias": {
+        "js": "replyThreadEmail",
+        "py": "reply_thread_email"
+      },
+      "httpMethod": "POST",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply",
+      "docs": {
+        "summary": "Reply to a thread email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /webhooks/{webhook_id}/signing-secret/rotate webhooks/rotate-signing-secret": {
+      "kind": "operation",
+      "key": "op:POST /webhooks/{webhook_id}/signing-secret/rotate webhooks/rotate-signing-secret",
+      "sourceHash": "7cf815f9b68d906f2eb9dbfeb29dd9af454aa00a21bb79ce1a4a29e3cea6cf2b",
+      "resource": "webhooks",
+      "method": "rotateSigningSecret",
+      "alias": {
+        "js": "rotateSigningSecret",
+        "py": "rotate_signing_secret"
+      },
+      "httpMethod": "POST",
+      "path": "/webhooks/{webhook_id}/signing-secret/rotate",
+      "docs": {
+        "summary": "Rotate a webhook signing secret",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /broadcasts/{id}/send broadcasts/send": {
+      "kind": "operation",
+      "key": "op:POST /broadcasts/{id}/send broadcasts/send",
+      "sourceHash": "d73b92937685ff84139306368e2553ae15185fbf5c08eb8940f092a53d3f2f0e",
+      "resource": "broadcasts",
+      "method": "send",
+      "alias": {
+        "js": "send",
+        "py": "send"
+      },
+      "httpMethod": "POST",
+      "path": "/broadcasts/{id}/send",
+      "docs": {
+        "summary": "Send or schedule a broadcast",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /inboxes/{inbox_id}/drafts/{draft_id}/send inboxes/send-draft": {
+      "kind": "operation",
+      "key": "op:POST /inboxes/{inbox_id}/drafts/{draft_id}/send inboxes/send-draft",
+      "sourceHash": "ed3b062790650edd2aea580c779b5c9872f0f2c17b4f9ed6d72cdf6ee568dbf8",
+      "resource": "inboxes",
+      "method": "sendDraft",
+      "alias": {
+        "js": "sendDraft",
+        "py": "send_draft"
+      },
+      "httpMethod": "POST",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}/send",
+      "docs": {
+        "summary": "Send a draft",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /emails/{email_id}/share emails/share": {
+      "kind": "operation",
+      "key": "op:POST /emails/{email_id}/share emails/share",
+      "sourceHash": "e1587f0991b2667d9fe87b5ca17f4fcde929d9a0b3fdf35bc09438d128bd6ca2",
+      "resource": "emails",
+      "method": "share",
+      "alias": {
+        "js": "share",
+        "py": "share"
+      },
+      "httpMethod": "POST",
+      "path": "/emails/{email_id}/share",
+      "docs": {
+        "summary": "Create a shareable link for a sent or received email.",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /suppressions suppressions/list": {
+      "kind": "operation",
+      "key": "op:GET /suppressions suppressions/list",
+      "sourceHash": "0e67a2ff30867d2e362f712cf7127b1298b6ab7071d674ed056afd61081c9990",
+      "resource": "suppressions",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/suppressions",
+      "docs": {
+        "summary": "Retrieve a list of suppressions",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /suppressions suppressions/add": {
+      "kind": "operation",
+      "key": "op:POST /suppressions suppressions/add",
+      "sourceHash": "5cda7c33fe67f9ad825a7d72565ad06db7ce38c0ff6f1c359b9268b8f1957815",
+      "resource": "suppressions",
+      "method": "add",
+      "alias": {
+        "js": "add",
+        "py": "add"
+      },
+      "httpMethod": "POST",
+      "path": "/suppressions",
+      "docs": {
+        "summary": "Create a suppression",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /suppressions/{suppression} suppressions/get": {
+      "kind": "operation",
+      "key": "op:GET /suppressions/{suppression} suppressions/get",
+      "sourceHash": "20af2f3c18d6d9020db4d50c08c0e4aba41493c4728195f1879aa492c7fa128a",
+      "resource": "suppressions",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/suppressions/{suppression}",
+      "docs": {
+        "summary": "Retrieve a single suppression by ID or email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /suppressions/{suppression} suppressions/remove": {
+      "kind": "operation",
+      "key": "op:DELETE /suppressions/{suppression} suppressions/remove",
+      "sourceHash": "7984682d46a6292f3a4a5d8a7dbd3481a0231155c9937af73e8e563f6e6524b0",
+      "resource": "suppressions",
+      "method": "remove",
+      "alias": {
+        "js": "remove",
+        "py": "remove"
+      },
+      "httpMethod": "DELETE",
+      "path": "/suppressions/{suppression}",
+      "docs": {
+        "summary": "Remove a single suppression by ID or email",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/threads inboxes/list-threads": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/threads inboxes/list-threads",
+      "sourceHash": "5233a228276efeed9fe87af254e8593e07487c3f994b6901e92192a95d424a79",
+      "resource": "inboxes",
+      "method": "listThreads",
+      "alias": {
+        "js": "listThreads",
+        "py": "list_threads"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/threads",
+      "docs": {
+        "summary": "Retrieve a list of inbox threads",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/threads/search inboxes/search-threads": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/threads/search inboxes/search-threads",
+      "sourceHash": "f5b5f3d477120eec5c1bd55972417f3cb72ad25aca596bc32be3c39b759e3384",
+      "resource": "inboxes",
+      "method": "searchThreads",
+      "alias": {
+        "js": "searchThreads",
+        "py": "search_threads"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/threads/search",
+      "docs": {
+        "summary": "Search the threads of an inbox",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /inboxes/{inbox_id}/threads/{thread_id} inboxes/get-thread": {
+      "kind": "operation",
+      "key": "op:GET /inboxes/{inbox_id}/threads/{thread_id} inboxes/get-thread",
+      "sourceHash": "9388957c8a5146a8b4ffe6cea3adac43bd88c82550eb4e50dc1685a5c9a3f062",
+      "resource": "inboxes",
+      "method": "getThread",
+      "alias": {
+        "js": "getThread",
+        "py": "get_thread"
+      },
+      "httpMethod": "GET",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}",
+      "docs": {
+        "summary": "Retrieve a single inbox thread",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /inboxes/{inbox_id}/threads/{thread_id} inboxes/update-thread": {
+      "kind": "operation",
+      "key": "op:PATCH /inboxes/{inbox_id}/threads/{thread_id} inboxes/update-thread",
+      "sourceHash": "332fbfb47132e2c2ed38fd20066695ae5846d5a7ee7d9614812c0bf0f5087b64",
+      "resource": "inboxes",
+      "method": "updateThread",
+      "alias": {
+        "js": "updateThread",
+        "py": "update_thread"
+      },
+      "httpMethod": "PATCH",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}",
+      "docs": {
+        "summary": "Update an existing inbox thread",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /inboxes/{inbox_id}/threads/{thread_id} inboxes/remove-thread": {
+      "kind": "operation",
+      "key": "op:DELETE /inboxes/{inbox_id}/threads/{thread_id} inboxes/remove-thread",
+      "sourceHash": "35c3532ca1658e1be43bbd783d1c955dba490736aa2fa59afaabbce4d1537ce3",
+      "resource": "inboxes",
+      "method": "removeThread",
+      "alias": {
+        "js": "removeThread",
+        "py": "remove_thread"
+      },
+      "httpMethod": "DELETE",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}",
+      "docs": {
+        "summary": "Remove an existing inbox thread",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /domains/{domain_id}/verify domains/verify": {
+      "kind": "operation",
+      "key": "op:POST /domains/{domain_id}/verify domains/verify",
+      "sourceHash": "9a351c3a05988bfb2dd6efcbb83200c7301bee7e32eb45e37e2766e7e28911fd",
+      "resource": "domains",
+      "method": "verify",
+      "alias": {
+        "js": "verify",
+        "py": "verify"
+      },
+      "httpMethod": "POST",
+      "path": "/domains/{domain_id}/verify",
+      "docs": {
+        "summary": "Verify an existing domain",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /domains/{domain_id}/claim/verify domains/verify-claim": {
+      "kind": "operation",
+      "key": "op:POST /domains/{domain_id}/claim/verify domains/verify-claim",
+      "sourceHash": "a2b0f81af91e08eb21fc41fbf51884fbced8d08dfb0c8b94d77f95565a4c237e",
+      "resource": "domains",
+      "method": "verifyClaim",
+      "alias": {
+        "js": "verifyClaim",
+        "py": "verify_claim"
+      },
+      "httpMethod": "POST",
+      "path": "/domains/{domain_id}/claim/verify",
+      "docs": {
+        "summary": "Verify a domain claim",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /webhooks webhooks/list": {
+      "kind": "operation",
+      "key": "op:GET /webhooks webhooks/list",
+      "sourceHash": "8db991b73be2afceb730d82703863a011bc576e0d393a3609336e672631e68bc",
+      "resource": "webhooks",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/webhooks",
+      "docs": {
+        "summary": "Retrieve a list of webhooks",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /webhooks webhooks/create": {
+      "kind": "operation",
+      "key": "op:POST /webhooks webhooks/create",
+      "sourceHash": "b5be69dfe4bcf71ba8ff8b87beb9507ae395be94276e82462ab50a63cf1ebd44",
+      "resource": "webhooks",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/webhooks",
+      "docs": {
+        "summary": "Create a new webhook",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /webhooks/{webhook_id} webhooks/get": {
+      "kind": "operation",
+      "key": "op:GET /webhooks/{webhook_id} webhooks/get",
+      "sourceHash": "f09bfe4a05682cced8e5e842622ac2f80b24e214e1272e507c03da52013d4cf8",
+      "resource": "webhooks",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/webhooks/{webhook_id}",
+      "docs": {
+        "summary": "Retrieve a single webhook",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /webhooks/{webhook_id} webhooks/update": {
+      "kind": "operation",
+      "key": "op:PATCH /webhooks/{webhook_id} webhooks/update",
+      "sourceHash": "22688a48159965bccbc9fdd064bdf78bd912fbe63668d9be9f2c25d49accfd1f",
+      "resource": "webhooks",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/webhooks/{webhook_id}",
+      "docs": {
+        "summary": "Update an existing webhook",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /webhooks/{webhook_id} webhooks/remove": {
+      "kind": "operation",
+      "key": "op:DELETE /webhooks/{webhook_id} webhooks/remove",
+      "sourceHash": "00e7a738323a421618d56b4b944dbab782403b519ca137e6fb54f1602867a5e5",
+      "resource": "webhooks",
+      "method": "remove",
+      "alias": {
+        "js": "remove",
+        "py": "remove"
+      },
+      "httpMethod": "DELETE",
+      "path": "/webhooks/{webhook_id}",
+      "docs": {
+        "summary": "Remove an existing webhook",
+        "params": {},
+        "returns": "OK"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}
