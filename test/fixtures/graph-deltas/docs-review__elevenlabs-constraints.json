@@ -1,0 +1,14 @@
+{
+  "spec": "test/fixtures/docs-review/elevenlabs-constraints.json",
+  "counts": {},
+  "normalized": {
+    "inlinedV1": 34,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 5,
+    "graph": 5
+  }
+}

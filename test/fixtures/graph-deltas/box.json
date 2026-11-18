@@ -1,0 +1,20 @@
+{
+  "spec": "box",
+  "counts": {
+    "allof-merged-object": 38,
+    "number-format-dropped": 2,
+    "required-without-field": 6,
+    "sibling-ref-now-ref": 49,
+    "string-enum-format": 4
+  },
+  "normalized": {
+    "inlinedV1": 17,
+    "inlinedGraph": 0,
+    "collapsedV1": 2325,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 283,
+    "graph": 283
+  }
+}

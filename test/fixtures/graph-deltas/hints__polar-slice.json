@@ -1,0 +1,14 @@
+{
+  "spec": "test/fixtures/hints/polar-slice.json",
+  "counts": {},
+  "normalized": {
+    "inlinedV1": 1,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 7,
+    "graph": 7
+  }
+}

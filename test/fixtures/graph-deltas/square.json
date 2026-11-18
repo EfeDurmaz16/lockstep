@@ -1,0 +1,17 @@
+{
+  "spec": "square",
+  "counts": {
+    "required-without-field": 1,
+    "sibling-ref-now-ref": 248
+  },
+  "normalized": {
+    "inlinedV1": 763,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 332,
+    "graph": 332
+  }
+}

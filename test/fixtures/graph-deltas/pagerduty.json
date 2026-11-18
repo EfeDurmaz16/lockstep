@@ -1,0 +1,21 @@
+{
+  "spec": "pagerduty",
+  "counts": {
+    "allof-merged-object": 3,
+    "array-ref-followed": 606,
+    "deep-ref-renamed": 1,
+    "object-discriminator-dropped": 3,
+    "required-without-field": 2,
+    "response-ref-now-typed": 629
+  },
+  "normalized": {
+    "inlinedV1": 738,
+    "inlinedGraph": 0,
+    "collapsedV1": 9,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 473,
+    "graph": 473
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "spec": "harbor-registry",
+  "counts": {
+    "number-format-dropped": 1,
+    "response-ref-now-typed": 312
+  },
+  "normalized": {
+    "inlinedV1": 2,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 207,
+    "graph": 207
+  }
+}

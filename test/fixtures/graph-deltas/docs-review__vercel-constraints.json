@@ -1,0 +1,14 @@
+{
+  "spec": "test/fixtures/docs-review/vercel-constraints.json",
+  "counts": {},
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 2,
+    "collapsedGraph": 2
+  },
+  "operations": {
+    "v1": 6,
+    "graph": 6
+  }
+}

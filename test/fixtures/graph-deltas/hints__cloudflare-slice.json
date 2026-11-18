@@ -1,0 +1,14 @@
+{
+  "spec": "test/fixtures/hints/cloudflare-slice.json",
+  "counts": {},
+  "normalized": {
+    "inlinedV1": 74,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 8,
+    "graph": 8
+  }
+}

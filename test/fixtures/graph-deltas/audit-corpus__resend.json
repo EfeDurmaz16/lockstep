@@ -1,0 +1,14 @@
+{
+  "spec": "test/fixtures/audit-corpus/resend.yaml",
+  "counts": {},
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 2,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 10,
+    "graph": 10
+  }
+}

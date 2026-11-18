@@ -1,0 +1,18 @@
+{
+  "spec": "paypal-orders",
+  "counts": {
+    "allof-merged-object": 29,
+    "response-ref-now-typed": 46,
+    "sibling-ref-now-ref": 14
+  },
+  "normalized": {
+    "inlinedV1": 1095,
+    "inlinedGraph": 0,
+    "collapsedV1": 4086,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 9,
+    "graph": 9
+  }
+}
