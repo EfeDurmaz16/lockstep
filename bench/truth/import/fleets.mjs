@@ -186,12 +186,27 @@ for (const org of [...orgs.values()].sort((a, b) => a.org.localeCompare(b.org)))
       return { label: count === 1 ? source.label : `${source.label}-${count}`, repo: source.repo, sha: source.sha, pin: source.pin, ...(source.subdir ? { subdir: source.subdir } : {}) };
     });
   if (!sources.length) continue;
-  out.push({ org: org.org, stratum: org.stratum, corpus: org.corpus, ...(org.docs ? { docs: org.docs } : {}), labeled: Boolean(org.labeled), heldOut: false, sources });
+  out.push({ org: org.org, stratum: org.stratum, corpus: org.corpus, ...(org.docs ? { docs: org.docs } : {}), labeled: Boolean(org.labeled), handChecked: false, heldOut: false, sources });
 }
-// Held out from all tuning: drawn with a fixed seed from the orgs nobody has hand-labeled yet
-// (the regrade fleets were read by the builders, and Jotform is the org the readers were built on).
+// Held out from all tuning: drawn with a fixed seed from the orgs nobody has hand-checked yet. An
+// org named in a hand-check section of the regrade or of a corpus report has been read by the
+// builders (and its reader bugs will be fixed against it), so it cannot be held out.
+const handChecked = [
+  ...["ai", "content-commerce", "forms-finance", "identity", "infra", "messaging", "observability", "payments", "saas"].map((group) => {
+    const text = readFileSync(join(research, "campaign2", `corpus-${group}.md`), "utf8");
+    return text.split(/\n(?=## )/).filter((section) => /^## .*(hand[- ]check|fleet verdicts|reader quality|fleet results|per-org detail|org by org)/i.test(section)).join("\n");
+  }),
+  readFileSync(join(research, "regrade", "fleet-report.md"), "utf8"),
+  readFileSync(join(research, "regrade", "published-sdk-audit.md"), "utf8"),
+]
+  .join("\n")
+  .toLowerCase();
+/** The names the reports use for an org whose lock id is its GitHub owner. */
+const SPOKEN = { togethercomputer: "together", "kinde-oss": "kinde", stytchauth: "stytch", "pinecone-io": "pinecone", "cohere-ai": "cohere", getsentry: "sentry", segmentio: "segment", makenotion: "notion", "ramp-public": "ramp", "loops-so": "loops", "webscraping-ai": "webscraping", xeroapi: "xero", mercurytechnologies: "mercury", "modern-treasury": "modern treasury", forcedotcom: "salesforce", salesforcecli: "salesforce", slackapi: "slack", "sanity-io": "sanity", greipio: "greip", huggingface: "hugging face" };
+const named = (org) => [org, org.replace(/-/g, " "), org.replace(/-?(oss|auth|io|ai|hq|so|public|technologies)$/, ""), SPOKEN[org] ?? org].some((name) => name.length >= 3 && new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(handChecked));
+for (const row of out) row.handChecked = row.labeled || named(row.org);
 for (const [stratum, count] of [["well-known", 10], ["buyer", 8]]) {
-  const pool = out.filter((row) => row.stratum === stratum && !row.labeled).map((row) => row.org).sort();
+  const pool = out.filter((row) => row.stratum === stratum && !row.handChecked).map((row) => row.org).sort();
   for (const org of seededShuffle(pool, `${SEED}:${stratum}`).slice(0, count)) out.find((row) => row.org === org).heldOut = true;
 }
 const lock = {
@@ -202,7 +217,7 @@ const lock = {
     strata: "buyer: the 7 fleets the fleet-report regrade ran and hand-checked, the market list's core segment (market/penetration.md, 30 companies) and ShipEngine; well-known: every org of the 9 corpus groups (campaign2/corpus-*.md) not already a buyer",
     sources: "labeled fleets keep the regrade's exact source list; corpus orgs keep the sources their routes runs read; market orgs keep their non-archived SDK repos from penetration-data.json, minus test, sample, client-side and helper repos",
     pins: "head-at-regrade: the last commit before 2026-11-17T23:59:59Z (what the regrade read); ls-remote-head: HEAD when this lock was built",
-    heldOut: "10 well-known and 8 buyer orgs, drawn with seededShuffle(seed:stratum) from the orgs with no labels; never used to tune a reader or a rule",
+    heldOut: "10 well-known and 8 buyer orgs, drawn with seededShuffle(seed:stratum) from the orgs no hand-check section of the regrade or the corpus reports names (handChecked false); never used to tune a reader or a rule",
   },
   counts: {
     orgs: out.length,
@@ -210,6 +225,7 @@ const lock = {
     wellKnown: out.filter((row) => row.stratum === "well-known").length,
     buyer: out.filter((row) => row.stratum === "buyer").length,
     heldOut: { "well-known": out.filter((row) => row.stratum === "well-known" && row.heldOut).length, buyer: out.filter((row) => row.stratum === "buyer" && row.heldOut).length },
+    handChecked: out.filter((row) => row.handChecked).length,
     notPinned: failures.length,
   },
   notPinned: failures.sort((a, b) => a.repo.localeCompare(b.repo)),

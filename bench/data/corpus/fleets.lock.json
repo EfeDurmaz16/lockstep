@@ -6,7 +6,7 @@
     "strata": "buyer: the 7 fleets the fleet-report regrade ran and hand-checked, the market list's core segment (market/penetration.md, 30 companies) and ShipEngine; well-known: every org of the 9 corpus groups (campaign2/corpus-*.md) not already a buyer",
     "sources": "labeled fleets keep the regrade's exact source list; corpus orgs keep the sources their routes runs read; market orgs keep their non-archived SDK repos from penetration-data.json, minus test, sample, client-side and helper repos",
     "pins": "head-at-regrade: the last commit before 2026-11-17T23:59:59Z (what the regrade read); ls-remote-head: HEAD when this lock was built",
-    "heldOut": "10 well-known and 8 buyer orgs, drawn with seededShuffle(seed:stratum) from the orgs with no labels; never used to tune a reader or a rule"
+    "heldOut": "10 well-known and 8 buyer orgs, drawn with seededShuffle(seed:stratum) from the orgs no hand-check section of the regrade or the corpus reports names (handChecked false); never used to tune a reader or a rule"
   },
   "counts": {
     "orgs": 110,
@@ -17,6 +17,7 @@
       "well-known": 10,
       "buyer": 8
     },
+    "handChecked": 74,
     "notPinned": 2
   },
   "notPinned": [
@@ -37,6 +38,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": true,
       "sources": [
         {
@@ -89,6 +91,7 @@
       "corpus": "regrade/fleet-report",
       "docs": "https://developers.activecampaign.com/reference",
       "labeled": true,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -110,6 +113,7 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -144,6 +148,7 @@
       "corpus": "regrade/fleet-report",
       "docs": "https://airtable.com/developers/web/api/introduction",
       "labeled": true,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -171,6 +176,7 @@
       "stratum": "well-known",
       "corpus": "content-commerce",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -204,6 +210,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -243,6 +250,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -276,6 +284,7 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -321,7 +330,8 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "node",
@@ -348,7 +358,8 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "python",
@@ -375,6 +386,7 @@
       "stratum": "well-known",
       "corpus": "content-commerce",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -408,7 +420,8 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "node",
@@ -442,6 +455,7 @@
       "corpus": "regrade/fleet-report",
       "docs": "https://developers.brevo.com/reference",
       "labeled": true,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -493,6 +507,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -544,6 +559,7 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -577,6 +593,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -611,7 +628,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "java",
@@ -644,6 +662,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": false,
       "heldOut": true,
       "sources": [
         {
@@ -677,7 +696,8 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "prime-go",
@@ -710,7 +730,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "node",
@@ -749,6 +770,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -782,6 +804,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -809,7 +832,8 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "dd-go-datadogV1",
@@ -856,6 +880,7 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -889,6 +914,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -922,6 +948,7 @@
       "stratum": "well-known",
       "corpus": "messaging",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -949,7 +976,8 @@
       "stratum": "well-known",
       "corpus": "content-commerce",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "java",
@@ -982,6 +1010,7 @@
       "stratum": "well-known",
       "corpus": "content-commerce",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1016,6 +1045,7 @@
       "corpus": "regrade/fleet-report",
       "docs": "https://developers.dwolla.com/docs/api-reference",
       "labeled": true,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1079,7 +1109,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "csharp",
@@ -1130,7 +1161,8 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "go",
@@ -1163,7 +1195,8 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "go",
@@ -1196,6 +1229,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -1229,6 +1263,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": true,
       "sources": [
         {
@@ -1286,6 +1321,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1319,7 +1355,8 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "mcp",
@@ -1346,7 +1383,8 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "python",
@@ -1380,6 +1418,7 @@
       "corpus": "regrade/fleet-report",
       "docs": "https://apireference.getresponse.com/",
       "labeled": true,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1425,6 +1464,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1458,6 +1498,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1491,6 +1532,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1512,6 +1554,7 @@
       "stratum": "well-known",
       "corpus": "content-commerce",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1545,6 +1588,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1578,7 +1622,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "go",
@@ -1611,6 +1656,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1638,6 +1684,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1671,6 +1718,7 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1716,7 +1764,8 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "mcp",
@@ -1743,7 +1792,8 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "csharp",
@@ -1800,6 +1850,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1828,6 +1879,7 @@
       "corpus": "regrade/fleet-report",
       "docs": "https://api.jotform.com/docs/",
       "labeled": true,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1897,6 +1949,7 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1930,6 +1983,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -1969,6 +2023,7 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -1990,6 +2045,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": true,
       "sources": [
         {
@@ -2017,6 +2073,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -2068,6 +2125,7 @@
       "stratum": "well-known",
       "corpus": "content-commerce",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2101,7 +2159,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "go",
@@ -2134,7 +2193,8 @@
       "stratum": "well-known",
       "corpus": "messaging",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "node",
@@ -2167,7 +2227,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": true,
+      "heldOut": false,
       "sources": [
         {
           "label": "go",
@@ -2218,6 +2279,7 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -2245,6 +2307,7 @@
       "stratum": "well-known",
       "corpus": "forms-finance",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2272,6 +2335,7 @@
       "stratum": "well-known",
       "corpus": "messaging",
       "labeled": false,
+      "handChecked": false,
       "heldOut": true,
       "sources": [
         {
@@ -2305,6 +2369,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -2332,6 +2397,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2371,6 +2437,7 @@
       "stratum": "well-known",
       "corpus": "forms-finance",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2404,6 +2471,7 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2437,6 +2505,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2471,6 +2540,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2504,6 +2574,7 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2537,6 +2608,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2570,6 +2642,7 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2603,6 +2676,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2636,6 +2710,7 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2669,6 +2744,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -2702,7 +2778,8 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "go",
@@ -2735,6 +2812,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2768,6 +2846,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -2807,6 +2886,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2841,6 +2921,7 @@
       "corpus": "regrade/fleet-report",
       "docs": "https://postmarkapp.com/developer/api/overview",
       "labeled": true,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2892,7 +2973,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": false,
+      "heldOut": false,
       "sources": [
         {
           "label": "go",
@@ -2943,6 +3025,7 @@
       "stratum": "well-known",
       "corpus": "forms-finance",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -2970,6 +3053,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -3015,6 +3099,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3042,6 +3127,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3099,7 +3185,8 @@
       "stratum": "well-known",
       "corpus": "saas",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": false,
+      "heldOut": false,
       "sources": [
         {
           "label": "cli",
@@ -3126,6 +3213,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3159,6 +3247,7 @@
       "stratum": "well-known",
       "corpus": "observability",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3198,6 +3287,7 @@
       "stratum": "well-known",
       "corpus": "messaging",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3231,6 +3321,7 @@
       "stratum": "buyer",
       "corpus": "campaign2/corpus-content-commerce.md",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3264,6 +3355,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3297,6 +3389,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -3336,7 +3429,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "csharp",
@@ -3369,7 +3463,8 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "go",
@@ -3402,6 +3497,7 @@
       "stratum": "well-known",
       "corpus": "payments",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3435,6 +3531,7 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3468,6 +3565,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3513,6 +3611,7 @@
       "stratum": "well-known",
       "corpus": "forms-finance",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3528,6 +3627,7 @@
       "stratum": "well-known",
       "corpus": "ai",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3561,6 +3661,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -3594,6 +3695,7 @@
       "stratum": "well-known",
       "corpus": "messaging",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -3627,6 +3729,7 @@
       "stratum": "well-known",
       "corpus": "forms-finance",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3654,6 +3757,7 @@
       "stratum": "well-known",
       "corpus": "infra",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3688,6 +3792,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3739,6 +3844,7 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
+      "handChecked": false,
       "heldOut": false,
       "sources": [
         {
@@ -3784,7 +3890,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": true,
+      "handChecked": false,
+      "heldOut": false,
       "sources": [
         {
           "label": "csharp",
@@ -3835,6 +3942,7 @@
       "stratum": "well-known",
       "corpus": "identity",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3868,6 +3976,7 @@
       "stratum": "well-known",
       "corpus": "forms-finance",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
@@ -3913,7 +4022,8 @@
       "stratum": "buyer",
       "corpus": "market/penetration-data.json",
       "labeled": false,
-      "heldOut": false,
+      "handChecked": false,
+      "heldOut": true,
       "sources": [
         {
           "label": "php",
@@ -3934,6 +4044,7 @@
       "stratum": "well-known",
       "corpus": "forms-finance",
       "labeled": false,
+      "handChecked": true,
       "heldOut": false,
       "sources": [
         {
