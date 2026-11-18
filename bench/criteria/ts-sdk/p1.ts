@@ -6,6 +6,7 @@ import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion } from "../../core/criterion.js";
 import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
+import { readIr } from "../../core/roles.js";
 import { describeRequest, queryParams } from "../../core/wire.js";
 import { ref } from "./refs.js";
 
@@ -17,7 +18,7 @@ const SIBLING_PAGERS = ["paginate", "listAutoPaging", "iter", "iterate", "all", 
 export const p1 = defineCriterion({
   id: "ts-sdk/P1",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -74,7 +75,19 @@ export const p1 = defineCriterion({
     evidence.push({ kind: "result", summary: `await list(): ${awaited.wire.length} requests, ${firstPage ? "the first page" : `not the first page (${JSON.stringify(page)?.slice(0, 120)})`}` });
     if (first.wire.length !== 1) return ctx.partial(`list() walks every page but fetches ${first.wire.length} pages to yield one item`, evidence);
     if (!firstPage) return ctx.partial("for await over list() walks every page, but await list() is not the first page", evidence);
-    return ctx.pass(`for await over list() walks ${PAGES} pages lazily and await list() is the first page`, evidence);
+    // v2: the iterator must reach every list the API pages, not only the one the role picked. A GET
+    // list whose model declares pagination but whose binding is not pageable (lists under a path
+    // param, typically) gets no auto-pager. Calibration against the TypeScript regrade caught v1
+    // passing Resend and OpenAI, where it counted 18 of 32 and 22 of 39 pageable lists.
+    const ir = readIr(ctx.subject.root);
+    if (ir) {
+      const pageable = new Set(ctx.subject.manifest!.operations.filter((row) => row.pageable).map((row) => row.key.split("#")[0]));
+      const paged = ir.resources.flatMap((resource) => resource.operations).filter((op) => op.method === "get" && op.kind === "list" && op.pagination);
+      const missed = paged.filter((op) => !pageable.has(`GET ${op.path}`));
+      evidence.push({ kind: "text", summary: `${paged.length - missed.length} of ${paged.length} lists the model pages iterate${missed.length ? `; not: ${missed.slice(0, 4).map((op) => op.path).join(", ")}` : ""}` });
+      if (missed.length) return ctx.partial(`for await over list() walks ${PAGES} pages lazily, but ${missed.length} of ${paged.length} lists the API pages get no iterator`, evidence);
+    }
+    return ctx.pass(`for await over list() walks ${PAGES} pages lazily and await list() is the first page${ir ? " on every list the API pages" : ""}`, evidence);
   },
   redFixtures: [
     {
