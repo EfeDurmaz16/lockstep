@@ -4,11 +4,13 @@
 // and a path template. Nothing here is executed or imported; every field is read
 // from source text and carries the file and line it was read from.
 
+import type { LanguageId } from "../lang.js";
 import type { HttpVerb } from "../match/route.js";
 
 export { HTTP_VERBS, type HttpVerb } from "../match/route.js";
 
-export type RouteLanguage = "ts" | "js" | "python" | "go" | "php" | "ruby" | "java";
+/** Kept as a name for routes/fleet.ts, which imports it. The type is src/lang.ts's LanguageId. */
+export type RouteLanguage = LanguageId;
 
 /** How a parameter name list was read. Ordered from strongest to weakest. */
 export type ParamEvidence =
@@ -47,7 +49,7 @@ export interface CallSite {
   /** The transport function called at this site: client.postForm, executeGetRequest. */
   callee: string;
   confidence: Confidence;
-  language: RouteLanguage;
+  language: LanguageId;
 }
 
 export type UnparsedReason =
@@ -68,7 +70,7 @@ export interface UnparsedSite {
   reason: UnparsedReason;
   /** The source text of the argument or call that could not be read, trimmed. */
   snippet: string;
-  language: RouteLanguage;
+  language: LanguageId;
 }
 
 /** One unique verb and path shape, with every call site that produces it. */
@@ -95,7 +97,7 @@ export interface RouteExtraction {
   source: string;
   /** Display label for reports. */
   label: string;
-  languages: RouteLanguage[];
+  languages: LanguageId[];
   filesScanned: number;
   package?: PackageIdentity;
   /** ISO date of the last commit when the source is a git checkout. */
@@ -140,7 +142,7 @@ export interface MethodDecl {
   selfCalls: string[];
   /** False when the body makes no call at all (a getter, a setter, a stub). */
   hasCall: boolean;
-  language: RouteLanguage;
+  language: LanguageId;
 }
 
 export interface MethodCoverage {
@@ -164,7 +166,7 @@ export interface MethodCoverage {
 export interface Candidate {
   file: string;
   line: number;
-  language: RouteLanguage;
+  language: LanguageId;
   /** Name of the called function or method: get, postForm, executeGetRequest. */
   callee: string;
   /** Last name of the receiver expression, if any: client for this.client.get. */

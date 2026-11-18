@@ -1,5 +1,6 @@
 // CLI entry points for `lockstep routes` and `lockstep fleet`. src/cli.ts only
 // parses flags and calls these, so the commands stay testable without a process.
+import type { LanguageId } from "../lang.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import { asVerb } from "../match/route.js";
 import { extractRoutes } from "./extract.js";
 import type { FetchLike } from "./registry.js";
 import { resolveSource, SourceError } from "./source.js";
-import type { RouteExtraction, RouteLanguage } from "./types.js";
+import type { RouteExtraction } from "./types.js";
 
 export interface CommandResult {
   exitCode: 0 | 1 | 2;
@@ -20,14 +21,14 @@ export interface CommandResult {
   stderr: string;
 }
 
-const LANGUAGE_ALIASES: Record<string, RouteLanguage> = {
+const LANGUAGE_ALIASES: Record<string, LanguageId> = {
   ts: "ts", typescript: "ts", js: "js", javascript: "js", py: "python", python: "python", go: "go", golang: "go",
   php: "php", rb: "ruby", ruby: "ruby", java: "java",
 };
 
-export function parseLanguages(flag: string | undefined): RouteLanguage[] | undefined {
+export function parseLanguages(flag: string | undefined): LanguageId[] | undefined {
   if (!flag) return undefined;
-  const out: RouteLanguage[] = [];
+  const out: LanguageId[] = [];
   for (const part of flag.split(",").map((value) => value.trim().toLowerCase()).filter(Boolean)) {
     const language = LANGUAGE_ALIASES[part];
     if (!language) throw new SourceError(`--language ${part}: expected one of ts, js, py, go, php, rb, java`);
@@ -40,7 +41,7 @@ export function parseLanguages(flag: string | undefined): RouteLanguage[] | unde
 }
 
 /** Resolve one source, scan it, and clean up anything that was fetched. */
-export async function routesFromSource(source: string, options: { languages?: RouteLanguage[]; label?: string; fetch?: FetchLike } = {}): Promise<RouteExtraction> {
+export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike } = {}): Promise<RouteExtraction> {
   const resolved = await resolveSource(source, options.fetch ? { fetch: options.fetch } : {});
   try {
     const extraction = extractRoutes(resolved.root, {

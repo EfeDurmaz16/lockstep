@@ -1,3 +1,4 @@
+import type { LanguageId } from "../lang.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
@@ -6,9 +7,9 @@ import { extractLexicalFile, type LexLanguage } from "./extract-lexical.js";
 import { extractPythonFiles } from "./extract-python.js";
 import { computeCoverage, confidenceOf } from "./coverage.js";
 import { finalizeCandidates, groupOperations } from "./finalize.js";
-import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, RouteLanguage, UnparsedSite } from "./types.js";
+import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, UnparsedSite } from "./types.js";
 
-const EXTENSIONS: Record<string, RouteLanguage> = {
+const EXTENSIONS: Record<string, LanguageId> = {
   ".ts": "ts", ".mts": "ts", ".cts": "ts", ".tsx": "ts",
   ".js": "js", ".mjs": "js", ".cjs": "js", ".jsx": "js",
   ".py": "python",
@@ -32,7 +33,7 @@ function isTestFile(name: string): boolean {
 
 export interface ScanOptions {
   /** Restrict the scan to these languages. */
-  languages?: RouteLanguage[];
+  languages?: LanguageId[];
   /** Label for reports; defaults to the package name or the folder name. */
   label?: string;
   /** The source string the user typed, recorded verbatim in the output. */
@@ -42,7 +43,7 @@ export interface ScanOptions {
 interface Listed {
   path: string;
   rel: string;
-  language: RouteLanguage;
+  language: LanguageId;
   built: boolean;
 }
 
@@ -263,7 +264,7 @@ export function lastCommitDate(root: string): string | undefined {
 }
 
 /** The source files extractRoutes reads under `root`, with paths relative to it. */
-export function sourceFiles(root: string, languages?: RouteLanguage[]): { path: string; rel: string; language: RouteLanguage }[] {
+export function sourceFiles(root: string, languages?: LanguageId[]): { path: string; rel: string; language: LanguageId }[] {
   const wanted = languages ? new Set(languages) : undefined;
   return selectFiles(listFiles(resolve(root))).filter((file) => !wanted || wanted.has(file.language)).map(({ path, rel, language }) => ({ path, rel, language }));
 }

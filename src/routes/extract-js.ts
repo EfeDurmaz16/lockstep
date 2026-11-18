@@ -1,7 +1,8 @@
+import type { LanguageId } from "../lang.js";
 import ts from "typescript";
 import { asVerb } from "../match/route.js";
 import { holeFromChain } from "./normalize.js";
-import type { Candidate, FileExtraction, MethodDecl, ParamEvidence, RouteLanguage } from "./types.js";
+import type { Candidate, FileExtraction, MethodDecl, ParamEvidence } from "./types.js";
 
 /** Property names of interfaces and object type aliases, collected across every file of one SDK. */
 export type TypeIndex = Map<string, string[]>;
@@ -91,7 +92,7 @@ function weaker(a: ParamEvidence, b: ParamEvidence): ParamEvidence {
   return order[Math.max(order.indexOf(a), order.indexOf(b))]!;
 }
 
-export function extractJsFile(file: string, text: string, language: RouteLanguage, types: TypeIndex = new Map()): FileExtraction {
+export function extractJsFile(file: string, text: string, language: LanguageId, types: TypeIndex = new Map()): FileExtraction {
   let source: ts.SourceFile;
   try {
     source = parse(file, text);
@@ -546,7 +547,7 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
 function publicMethods(
   source: ts.SourceFile,
   file: string,
-  language: RouteLanguage,
+  language: LanguageId,
   nameOf: (node: ts.Node) => string,
   lineOf: (node: ts.Node) => number,
 ): MethodDecl[] {
