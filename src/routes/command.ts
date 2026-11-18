@@ -1,15 +1,14 @@
 // CLI entry points for `lockstep routes` and `lockstep fleet`. src/cli.ts only
 // parses flags and calls these, so the commands stay testable without a process.
 import type { LanguageId } from "../lang.js";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { join } from "node:path";
-import { parseOpenApi } from "../parse.js";
+import { loadSpecView } from "../read/spec-view.js";
 import { extractDocs } from "./docs.js";
 import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
 import { fetchRelease, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
-import { asVerb } from "../match/route.js";
 import { extractRoutes } from "./extract.js";
 import type { FetchLike } from "./registry.js";
 import { resolveSource, SourceError } from "./source.js";
@@ -168,17 +167,14 @@ function splitLabel(source: string): { label?: string; source: string } {
 function specSurface(specPath: string): SurfaceInput {
   const file = resolve(specPath);
   if (!existsSync(file)) throw new SourceError(`--spec ${specPath} does not exist`);
-  const ir = parseOpenApi(file, readFileSync(file, "utf8"));
+  const view = loadSpecView([file]);
   return {
     id: "spec",
     kind: "spec",
     label: "spec",
     source: specPath,
-    routes: ir.resources.flatMap((resource) => resource.operations).flatMap((operation) => {
-      const verb = asVerb(operation.method);
-      if (!verb) return [];
-      return [{ verb, path: operation.path, query: operation.queryParams.map((param) => param.name), body: [], paramsKnown: false, file: specPath, line: 0, where: operation.id }];
-    }),
+    // matchPath is the spec's x-path when it carries one: the path the SDKs really call.
+    routes: view.operations.map((operation) => ({ verb: operation.method, path: operation.matchPath, query: operation.queryParams, body: [], paramsKnown: false, file: specPath, line: 0, where: operation.operationId })),
   };
 }
 
