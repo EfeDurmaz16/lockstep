@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { appendLedger, genesisLine, LedgerBroken, latestRun, ledgerPath, ratchet, readLedger, type StickHashes } from "../core/ledger.js";
+import { appendLedger, genesisLine, LedgerBroken, latestRun, ledgerPath, ratchet, readLedger, stageRegressions, type StickHashes } from "../core/ledger.js";
 
 let dir: string;
 let path: string;
@@ -125,5 +125,11 @@ describe("ledger", () => {
     appendLedger({ kind: "criterion-change", at: "x", commit: "c", row: "ts-sdk/A1", fromVersion: 1, toVersion: 2, why: "stricter", by: "founder" }, path);
     const excused = ratchet(previous, { ...same, versions: { "ts-sdk/A1": 2 }, cells: { ...same.cells, "ts-sdk/A1@resend": "fail" as const } }, readLedger(path));
     expect(excused.ok).toBe(true);
+  });
+
+  it("a stage run names the facts and journeys that were true in the last merge run and are false now", () => {
+    appendLedger({ kind: "run", at: "x", commit: "c", tier: "merge", hashes, areas: [], tools: [], perf: [], wallMs: 1, kitSet: [], facts: [{ key: "credential.env@harbor", ok: false }, { key: "kit.compiles@harbor", ok: true }], journeys: [{ journey: "J01", ok: true }, { journey: "J03", ok: false }] }, path);
+    const previous = latestRun(readLedger(path), "merge");
+    expect(stageRegressions(previous, { facts: [{ key: "credential.env@harbor", ok: false }, { key: "kit.compiles@harbor", ok: false }], journeys: [{ journey: "J01", ok: false }] })).toEqual(["fact:kit.compiles@harbor", "journey:J01"]);
   });
 });

@@ -6,7 +6,7 @@ import { loadEnv } from "../src/env.js";
 import { CannotJudgeError, EXIT } from "../src/exit-policy.js";
 import type { Tier } from "./core/criterion.js";
 import { guardDiff, stickChangesSince } from "./core/guard.js";
-import { appendLedger, genesisLine, latestRun, ledgerPath, ratchet, readLedger, type LedgerEntry } from "./core/ledger.js";
+import { appendLedger, genesisLine, latestRun, ledgerPath, ratchet, readLedger, stageRegressions, type LedgerEntry } from "./core/ledger.js";
 import { kernelLint } from "./core/lint.js";
 import { benchEnv, prFromBranch } from "./core/paths.js";
 import { recordRefusal } from "./core/record.js";
@@ -196,6 +196,11 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
     for (const problem of check.problems) process.stderr.write(`ratchet: ${problem}\n`);
     for (const regression of check.regressions) process.stderr.write(`ratchet: ${regression.row} ${regression.from} -> ${regression.to}${regression.accepted ? " (accepted)" : ""}\n`);
     if (!check.ok) exit = 1;
+  }
+  if (plan.tier === "stage" && full) {
+    const red = stageRegressions(latestRun(readLedger(), "merge"), ledgerShapes(result, loadTiers(env.repoRoot).stage));
+    for (const key of red) process.stderr.write(`ratchet: ${key} was true in the last recorded merge run and is false now\n`);
+    if (red.length) exit = 1;
   }
   if (has(argv, "--record")) exit = Math.max(exit, record(result, env, lockstep !== undefined));
   return exit;

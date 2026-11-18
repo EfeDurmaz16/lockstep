@@ -340,3 +340,16 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
   }
   return { ok: problems.length === 0 && regressions.every((regression) => regression.accepted), regressions, improvements, incomparable, problems };
 }
+
+/**
+ * A stage run has no ledger entry of its own, but its facts and journeys are a subset of the merge
+ * tier's: each one that was true in the latest recorded merge run and is false now is a new red,
+ * distinguishable from the reds the baseline already carries.
+ */
+export function stageRegressions(previous: LedgerEntry | undefined, current: { facts?: readonly LedgerFact[]; journeys?: readonly LedgerJourney[] }): string[] {
+  if (!previous || previous.kind !== "run" || !previous.kitSet) return [];
+  const out: string[] = [];
+  for (const fact of current.facts ?? []) if (previous.facts?.find((before) => before.key === fact.key)?.ok && !fact.ok) out.push(`fact:${fact.key}`);
+  for (const journey of current.journeys ?? []) if (previous.journeys?.find((before) => before.journey === journey.journey)?.ok && !journey.ok) out.push(`journey:${journey.journey}`);
+  return out;
+}
