@@ -65,16 +65,19 @@ describe("grade policy", () => {
     expect(scoreArea(rubric, [verdict("A", "pass"), verdict("A", "fail", "s-2")], [real, fixture], policy, { withCriterion }).perRow["ts-sdk/A"]).toBe("fail");
   });
 
-  it("rule 7: bands B 0.65, C 0.40, D 0.20, F below; the A rule is frozen", () => {
+  it("rule 7: bands B 0.75 (fitted once from calibration), C 0.40, D 0.20, F below; the policy is frozen", () => {
     const grade = (score: number) => gradeArea({ area: "ts-sdk", score, applicable: 10, buyerFirst: { pass: 0, applicable: 0, required: 0 } }, true, policy);
     expect(grade(0.9)).toBe("A");
     expect(grade(0.8)).toBe("B");
-    expect(grade(0.65)).toBe("B");
+    expect(grade(0.75)).toBe("B");
+    // cli and go-sdk regrades score 0.735 and 0.720 by this formula and were graded C+
+    expect(grade(0.735)).toBe("C");
     expect(grade(0.48)).toBe("C");
     expect(grade(0.4)).toBe("C");
     expect(grade(0.2)).toBe("D");
     expect(grade(0.19)).toBe("F");
     expect(policy.a).toEqual({ minScore: 0.85, buyerFirstShare: 0.9 });
+    expect(policy.frozen).toBe(true);
   });
 
   it("a filtered plan, or a row whose criterion was filtered out, is never graded", () => {
