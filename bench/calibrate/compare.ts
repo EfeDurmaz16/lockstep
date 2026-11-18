@@ -50,6 +50,11 @@ export interface CalibrationResult {
   notCompared: number;
   /** Lockstep cells where the bench ran and said unknown. */
   benchUnknown: number;
+  /**
+   * Worst-of cells where only some of the column's kits ran: compared for information, never counted
+   * in agreement (a worst over fewer kits is a different measurement).
+   */
+  subset: { compared: number; agree: number; disagreements: Disagreement[] };
   perRow: Array<{ row: CriterionId; compared: number; agree: number }>;
 }
 
@@ -118,7 +123,8 @@ export function compareRun(run: Pick<RunResult, "verdicts" | "subjects">, areas:
     const file = loadCalibration(area, undefined, root);
     const cells = file?.cells ?? [];
     const corrected = new Map(cells.filter((cell) => cell.kind === "verification" && cell.subject === "My call").map((cell) => [cell.row, cell.regrade]));
-    const result: CalibrationResult = { area, cells: cells.length, compared: 0, agree: 0, agreement: Number.NaN, disagreements: [], notCompared: 0, benchUnknown: 0, perRow: [] };
+    const result: CalibrationResult = { area, cells: cells.length, compared: 0, agree: 0, agreement: Number.NaN, disagreements: [], notCompared: 0, benchUnknown: 0, subset: { compared: 0, agree: 0, disagreements: [] }, perRow: [] };
+    const ranKits = new Set(kitOf.values());
     const rows = new Map<CriterionId, { compared: number; agree: number }>();
     for (const cell of cells) {
       if (cell.kind !== "lockstep") continue;
@@ -135,6 +141,12 @@ export function compareRun(run: Pick<RunResult, "verdicts" | "subjects">, areas:
         continue;
       }
       const regrade = worst && corrected.has(cell.row) ? corrected.get(cell.row)! : cell.regrade;
+      if (worst && !kits.every((kit) => ranKits.has(kit))) {
+        result.subset.compared += 1;
+        if (agrees(regrade, bench)) result.subset.agree += 1;
+        else result.subset.disagreements.push({ row: cell.row, subject: cell.subject, kits: [...new Set(verdicts.map((verdict) => kitOf.get(verdict.subject)!))], regrade, bench, source: cell.source });
+        continue;
+      }
       const row = rows.get(cell.row) ?? { compared: 0, agree: 0 };
       row.compared += 1;
       result.compared += 1;
@@ -161,7 +173,12 @@ export function allAreas(): Area[] {
 }
 
 export function formatCalibration(results: readonly CalibrationResult[], bar = 0.85): string {
-  const lines = ["bench calibrate: bench verdicts against the 15 regrade reports (Lockstep-kit cells only)", "", "area            cells compared agree agreement  unsettled  not compared  bench unknown"];
+  const lines = [
+    "bench calibrate: bench verdicts against the 15 regrade reports (Lockstep-kit cells only)",
+    "A cell compares when the run judged every kit its column names; a worst-of column over only some of them is the subset column, not counted.",
+    "",
+    "area            cells compared agree agreement  unsettled  not compared  bench unknown  subset agree",
+  ];
   let compared = 0;
   let agree = 0;
   for (const result of results) {
@@ -170,7 +187,7 @@ export function formatCalibration(results: readonly CalibrationResult[], bar = 0
     const unsettled = result.disagreements.filter((entry) => !entry.settled).length;
     const share = result.compared ? `${(result.agreement * 100).toFixed(1)}%` : "n/a";
     const mark = !result.compared ? "  " : result.agreement >= bar ? "  " : "! ";
-    lines.push(`${mark}${result.area.padEnd(14)} ${String(result.cells).padStart(5)} ${String(result.compared).padStart(8)} ${String(result.agree).padStart(5)} ${share.padStart(9)} ${String(unsettled).padStart(10)} ${String(result.notCompared).padStart(13)} ${String(result.benchUnknown).padStart(14)}`);
+    lines.push(`${mark}${result.area.padEnd(14)} ${String(result.cells).padStart(5)} ${String(result.compared).padStart(8)} ${String(result.agree).padStart(5)} ${share.padStart(9)} ${String(unsettled).padStart(10)} ${String(result.notCompared).padStart(13)} ${String(result.benchUnknown).padStart(14)} ${`${result.subset.agree}/${result.subset.compared}`.padStart(13)}`);
   }
   lines.push("", `overall: ${agree} of ${compared} compared cells agree${compared ? ` (${((agree / compared) * 100).toFixed(1)}%)` : ""}; bar ${(bar * 100).toFixed(0)}% per area`);
   const open = results.flatMap((result) => result.disagreements.filter((entry) => !entry.settled));

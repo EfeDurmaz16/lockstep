@@ -53,16 +53,19 @@ const run: Pick<RunResult, "verdicts" | "subjects"> = {
 describe("calibration", () => {
   it("compares per kit and over the worst-of column, and counts unknown and absent kits apart", () => {
     const [result] = compareRun(run, ["ts-sdk"], undefined, root);
-    // A on Harbor, A on Resend, A worst-of (partial vs partial), B na, E worst-of: 5 compared.
-    expect(result!.compared).toBe(5);
-    expect(result!.agree).toBe(5);
+    // A on Harbor, A on Resend and B na compare; the worst-of cells (A and E "New") name GitHub too,
+    // which did not run, so they are the subset column, not counted.
+    expect(result!.compared).toBe(3);
+    expect(result!.agree).toBe(3);
+    expect(result!.subset).toMatchObject({ compared: 2, agree: 2 });
     expect(result!.benchUnknown).toBe(1); // C
     expect(result!.notCompared).toBe(1); // D: GitHub did not run
     expect(result!.cells).toBe(9);
   });
 
   it("uses the verifier's call for the worst-of value, and a settlement settles only its own cell", () => {
-    const strict = compareRun({ ...run, verdicts: run.verdicts.map((entry) => (entry.criterion === "ts-sdk/E" && entry.subject === "s-r" ? { ...entry, status: "fail" as const } : entry)) }, ["ts-sdk"], undefined, root)[0]!;
+    const github = { id: "s-g", label: "kit github", kind: "kit" as const, real: true, specId: "github" };
+    const strict = compareRun({ subjects: [...run.subjects, github], verdicts: [...run.verdicts.map((entry) => (entry.criterion === "ts-sdk/E" && entry.subject === "s-r" ? { ...entry, status: "fail" as const } : entry)), verdict("E", "s-g", "pass")] }, ["ts-sdk"], undefined, root)[0]!;
     expect(strict.disagreements.map((entry) => [entry.row, entry.subject, entry.regrade, entry.bench])).toEqual([["ts-sdk/E", "New", "partial", "fail"]]);
     const settle = settlementFor({ schema: "bench.settlements/v1", calibration: [{ row: "ts-sdk/E", subject: "New", ruling: "criterion-stricter", why: "test" }], exemplars: [] });
     expect(settle(strict.disagreements[0]!)).toMatch(/^criterion-stricter/);
