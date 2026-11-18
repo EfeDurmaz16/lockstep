@@ -171,6 +171,12 @@ part failed.
 - A rubric row with no criterion is listed in `bench/criteria/pending-rows.json` with its owner and a
   reason; `bench/test/criteria-coverage.test.ts` fails when the list and the registry disagree, and when a
   row PR 1 requires has no criterion. Writing a criterion means removing its row from that file.
+- A double that needs state (a GitHub REST fake) or a proxy that forwards and counts is the `responder`
+  of `startRecordingServer` (src/wirekit/server.ts), never a second `createServer`: its requests are
+  recorded as exchanges with `stepIndex` -2. `bench lint` (rule one-server) enforces it.
+- A row defined "when the prerequisites are installed" provisions them through `bench/core/toolchain.ts`
+  (one venv in the bench cache made with uv: build 1.3.0 and twine 6.2.0), so it is judged on any
+  machine with uv instead of coming back unknown (`cold-start/CS-04`, the journeys' release step).
 
 ## Running
 

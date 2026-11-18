@@ -145,9 +145,11 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   const result = await runBench(plan, env, { log: (line) => process.stderr.write(`${line}\n`) });
   result.pr = pr;
   // Truth is part of the merge and nightly tiers: its scores go into the run, and from there into the
-  // ledger entry when --record is given. Live mode: every data set whose input is on disk is re-run
-  // with the build under test (the change-impact diff sets); the rest are scored from the outputs
-  // recorded at 9338690 and say mode "recorded" (constants of the label files, which the ratchet skips).
+  // ledger entry when --record is given. Live mode: every data set whose input is on disk (or pinned
+  // and fetched once) is re-run with the build under test: diff, bump, adapt, audit and the check
+  // mutants at merge; check on the false-red specs and fleet on the labeled orgs only at nightly
+  // (liveTiers). The rest are scored from the outputs recorded at 9338690 and say mode "recorded"
+  // (constants of the label files, which the ratchet skips).
   const extraStarted = performance.now();
   if (plan.tier !== "stage") {
     const truth = await runTruth("all", env, "live", plan.tier);
