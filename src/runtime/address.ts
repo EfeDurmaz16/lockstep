@@ -61,16 +61,16 @@ function v6Groups(text: string): number[] | undefined {
     head = bare.slice(0, -v4.length);
     if (head.endsWith(":") && !head.endsWith("::")) head = head.slice(0, -1);
   }
-  const parse = (part: string): number[] => (part ? part.split(":").map((group) => Number.parseInt(group, 16)) : []);
+  const hexGroups = (part: string): number[] => (part ? part.split(":").map((group) => Number.parseInt(group, 16)) : []);
   const cut = head.indexOf("::");
   let groups: number[];
   if (cut >= 0) {
-    const left = parse(head.slice(0, cut));
-    const right = parse(head.slice(cut + 2));
+    const left = hexGroups(head.slice(0, cut));
+    const right = hexGroups(head.slice(cut + 2));
     const fill = 8 - left.length - right.length - tail.length;
     groups = [...left, ...new Array<number>(Math.max(0, fill)).fill(0), ...right, ...tail];
   } else {
-    groups = [...parse(head), ...tail];
+    groups = [...hexGroups(head), ...tail];
   }
   return groups.length === 8 && groups.every((group) => Number.isInteger(group) && group >= 0 && group <= 0xffff) ? groups : undefined;
 }
@@ -128,7 +128,7 @@ export class AddressRefused extends Error {
   readonly address: string;
   readonly cls: AddressClass;
   constructor(host: string, address: string, cls: AddressClass) {
-    super(`refused: ${host} resolves to ${describeAddress(address, cls)}`);
+    super(`refused: ${host} resolves to ${address}, ${ADDRESS_CLASS_WORDS[cls]}, not a public host`);
     this.name = "AddressRefused";
     this.host = host;
     this.address = address;

@@ -53,7 +53,7 @@ export function isLoopbackHost(hostname: string): boolean {
   return /^\d+\.\d+\.\d+\.\d+$/.test(host) && classifyAddress(host) === "loopback";
 }
 
-function originOf(url: string): string {
+function credentialOrigin(url: string): string {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -75,7 +75,7 @@ export function createCredentialStore(): CredentialStore {
 
   const store: CredentialStore = {
     add(name, secret, options) {
-      const credential: Credential = { name, origins: [...new Set((options.origins ?? []).map(originOf))], from: options.from };
+      const credential: Credential = { name, origins: [...new Set((options.origins ?? []).map(credentialOrigin))], from: options.from };
       entries.set(name, { credential, secret });
       return copy(credential);
     },
@@ -85,7 +85,7 @@ export function createCredentialStore(): CredentialStore {
     },
     bind(name, url) {
       const { credential } = entry(name);
-      const origin = originOf(url);
+      const origin = credentialOrigin(url);
       if (!credential.origins.length) {
         credential.origins.push(origin);
         return;

@@ -1,8 +1,8 @@
 /**
  * The environment Lockstep may read and hand to a child. One allowlist, one deny list, one view.
  *
- * Nothing in src/runtime reads `process.env`: bootstrap (the CLI entry) passes the process
- * environment in once, and every other module asks the EnvView. A name in ENV_NEVER is never read,
+ * Nothing in src/runtime reads the process environment itself: bootstrap (the CLI entry) passes it
+ * in once, and every other module asks the EnvView. A name in ENV_NEVER is never read,
  * never inherited by a child, and refused in an env file and in --pass-env, because each of them
  * can make a child load code or config the user did not name (NODE_OPTIONS, PYTHONPATH, GIT_SSH).
  */
@@ -147,9 +147,9 @@ export function buildEnvView(input: {
   }
   for (const name of kept.keys()) dropped.delete(name);
 
-  const get = (name: string): string | undefined => kept.get(name)?.value;
+  const valueFor = (name: string): string | undefined => kept.get(name)?.value;
   return {
-    get,
+    get: valueFor,
     has: (name) => kept.has(name),
     names: () => [...kept.keys()].sort(),
     source: (name) => kept.get(name)?.source,
@@ -160,7 +160,7 @@ export function buildEnvView(input: {
       }
       const out: Record<string, string> = {};
       for (const name of [...CHILD_BASE, ...allow]) {
-        const value = get(name);
+        const value = valueFor(name);
         if (value !== undefined) out[name] = value;
       }
       for (const name of kept.keys()) if (name.startsWith("LC_")) out[name] = kept.get(name)!.value;
