@@ -1,5 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { startRecordingServer } from "../src/wirekit/index.js";
+import { createRuntimeContext, DEFAULT_ENDPOINTS } from "../src/runtime/context.js";
 import { ENV_ALLOW, ENV_HARDENING, ENV_NEVER, buildEnvView, isNeverEnvName, parseEnvFile } from "../src/runtime/env.js";
+import { lockstepVersion } from "../src/generator-identity.js";
 
 describe("runtime env view", () => {
   it("keeps allowlisted names and prefixes and drops the rest", () => {
@@ -109,5 +115,48 @@ describe("runtime env view", () => {
     expect(isNeverEnvName("UV_INDEX_URL")).toBe(true);
     expect(isNeverEnvName("GIT_TERMINAL_PROMPT")).toBe(false);
     expect(isNeverEnvName("UV_CACHE_DIR")).toBe(false);
+  });
+});
+
+describe("runtime context", () => {
+  it("reads no process environment unless given one, and takes endpoints only from its options", async () => {
+    process.env.LOCKSTEP_CONTEXT_CANARY = "from-the-process";
+    try {
+      const bare = createRuntimeContext();
+      expect(bare.env.has("LOCKSTEP_CONTEXT_CANARY")).toBe(false);
+      expect(bare.env.names()).toEqual([]);
+      expect(bare.endpoints).toEqual(DEFAULT_ENDPOINTS);
+    } finally {
+      delete process.env.LOCKSTEP_CONTEXT_CANARY;
+    }
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-runtime-context-"));
+    const server = await startRecordingServer();
+    try {
+      writeFileSync(join(dir, "test.env"), "LOCKSTEP_FROM_FILE=file\nNODE_OPTIONS=--require /tmp/evil.js\nLOCKSTEP_BOTH=file\n");
+      server.load({ steps: [], fallback: { status: 200, body: { json: { ok: true } } } });
+      const ctx = createRuntimeContext({
+        cwd: dir,
+        processEnv: { PATH: "/usr/bin:/bin", LOCKSTEP_BOTH: "process", NODE_OPTIONS: "--inspect" },
+        envFile: "test.env",
+        cacheDir: "cache",
+        endpoints: { githubApi: server.url },
+        now: () => new Date("2026-11-18T00:00:00Z"),
+      });
+      expect(ctx.env.names()).toEqual(["LOCKSTEP_BOTH", "LOCKSTEP_FROM_FILE", "PATH"]);
+      expect(ctx.env.get("LOCKSTEP_BOTH")).toBe("process");
+      expect(ctx.endpoints.githubApi).toBe(server.url);
+      expect(ctx.endpoints.depsDev).toBe(DEFAULT_ENDPOINTS.depsDev);
+      expect(ctx.workspace.root).toBe(join(dir, "cache"));
+      expect(ctx.version).toBe(lockstepVersion());
+      expect(ctx.now().toISOString()).toBe("2026-11-18T00:00:00.000Z");
+      const answer = await ctx.http(`${ctx.endpoints.githubApi}/rate_limit`);
+      expect(answer.json()).toEqual({ ok: true });
+      expect(server.exchanges()[0]?.request.headers).toContainEqual(["user-agent", `lockstep/${ctx.version}`]);
+      expect(ctx.spawn.which("sh")).toBe("/bin/sh");
+      expect(() => createRuntimeContext({ cwd: dir, envFile: "missing.env" })).toThrow(/--env-file missing\.env/);
+    } finally {
+      await server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
