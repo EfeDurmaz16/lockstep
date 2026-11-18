@@ -1,4 +1,5 @@
 import type { NameOverride, NamesConfig } from "./solve.js";
+import { isRecord } from "../../source/json.js";
 import { tsMemberIdent } from "./words.js";
 
 const CRUD_ROLES = ["list", "get", "create", "update", "delete"] as const;
@@ -22,10 +23,6 @@ export function explicitNameProblem(value: string, shape: "dotted" | "ident" = "
 
 function fail(message: string): never {
   throw new Error(`lockstep.yaml names: ${message}`);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
