@@ -1,0 +1,322 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Path Order",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "PATH_ORDER_API_KEY",
+      "baseUrl": "PATH_ORDER_BASE_URL"
+    },
+    "python": {
+      "credential": "PATH_ORDER_API_KEY",
+      "baseUrl": "PATH_ORDER_BASE_URL"
+    },
+    "go": {
+      "credential": "PATHORDER_API_KEY",
+      "baseUrl": "PATHORDER_BASE_URL"
+    },
+    "cli": {
+      "credential": "PATH_ORDER_API_KEY",
+      "baseUrl": "PATH_ORDER_BASE_URL"
+    },
+    "mcp": {
+      "credential": "PATH_ORDER_API_KEY",
+      "baseUrl": "PATH_ORDER_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "path-order",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PathOrderClient"
+    },
+    "python": {
+      "name": "path-order",
+      "importRoot": "src",
+      "module": "path_order",
+      "clientClass": "PathOrderClient",
+      "asyncClientClass": "AsyncPathOrderClient"
+    },
+    "go": {
+      "module": "example.com/pathorder",
+      "dir": "go",
+      "pkg": "pathorder",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "path-order",
+      "entry": "bin/path-order.mjs"
+    },
+    "mcp": {
+      "bin": "path-order-mcp",
+      "entry": "bin/path-order-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /orgs/{org_id}/requests/{id}",
+      "operationId": "getRequest",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orgs",
+          "getRequest"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "path",
+            "name": "org_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orgs",
+          "get_request"
+        ],
+        "asyncPath": [
+          "orgs",
+          "get_request"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            },
+            {
+              "wire": "org_id",
+              "name": "org_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orgs",
+        "method": "GetRequest",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          },
+          {
+            "wire": "org_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orgs",
+          "get-request"
+        ],
+        "positionals": [
+          "org_id",
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "path_order_orgs_get_request"
+      },
+      "docs": {
+        "resource": "orgs",
+        "method": "getRequest"
+      }
+    },
+    {
+      "key": "DELETE /orgs/{org_id}/requests/{id}",
+      "operationId": "deleteRequest",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orgs",
+          "deleteRequest"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "path",
+            "name": "org_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orgs",
+          "delete_request"
+        ],
+        "asyncPath": [
+          "orgs",
+          "delete_request"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            },
+            {
+              "wire": "org_id",
+              "name": "org_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orgs",
+        "method": "DeleteRequest",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          },
+          {
+            "wire": "org_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orgs",
+          "delete-request"
+        ],
+        "positionals": [
+          "org_id",
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "path_order_orgs_delete_request"
+      },
+      "docs": {
+        "resource": "orgs",
+        "method": "deleteRequest"
+      }
+    },
+    {
+      "key": "GET /orgs/{org_id}/counters/{counter}",
+      "operationId": "getCounter",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orgs",
+          "getCounter"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "org_id"
+          },
+          {
+            "slot": "path",
+            "name": "counter"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orgs",
+          "get_counter"
+        ],
+        "asyncPath": [
+          "orgs",
+          "get_counter"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "org_id",
+              "name": "org_id"
+            },
+            {
+              "wire": "counter",
+              "name": "counter"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orgs",
+        "method": "GetCounter",
+        "pathArgs": [
+          {
+            "wire": "org_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "counter",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orgs",
+          "get-counter"
+        ],
+        "positionals": [
+          "org_id",
+          "counter"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "path_order_orgs_get_counter"
+      },
+      "docs": {
+        "resource": "orgs",
+        "method": "getCounter"
+      }
+    }
+  ]
+}

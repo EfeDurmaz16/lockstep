@@ -1,0 +1,192 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Resource Op Collision",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "RESOURCE_OP_COLLISION_API_KEY",
+      "baseUrl": "RESOURCE_OP_COLLISION_BASE_URL"
+    },
+    "python": {
+      "credential": "RESOURCE_OP_COLLISION_API_KEY",
+      "baseUrl": "RESOURCE_OP_COLLISION_BASE_URL"
+    },
+    "go": {
+      "credential": "RESOURCEOPCOLLISION_API_KEY",
+      "baseUrl": "RESOURCEOPCOLLISION_BASE_URL"
+    },
+    "cli": {
+      "credential": "RESOURCE_OP_COLLISION_API_KEY",
+      "baseUrl": "RESOURCE_OP_COLLISION_BASE_URL"
+    },
+    "mcp": {
+      "credential": "RESOURCE_OP_COLLISION_API_KEY",
+      "baseUrl": "RESOURCE_OP_COLLISION_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "resource-op-collision",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "ResourceOpCollisionClient"
+    },
+    "python": {
+      "name": "resource-op-collision",
+      "importRoot": "src",
+      "module": "resource_op_collision",
+      "clientClass": "ResourceOpCollisionClient",
+      "asyncClientClass": "AsyncResourceOpCollisionClient"
+    },
+    "go": {
+      "module": "example.com/resourceopcollision",
+      "dir": "go",
+      "pkg": "resourceopcollision",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "resource-op-collision",
+      "entry": "bin/resource-op-collision.mjs"
+    },
+    "mcp": {
+      "bin": "resource-op-collision-mcp",
+      "entry": "bin/resource-op-collision-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /exchanges",
+      "operationId": "exchanges",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "exchanges",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "exchanges",
+          "list"
+        ],
+        "asyncPath": [
+          "exchanges",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Exchanges",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "exchanges",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resource_op_collision_exchanges_list"
+      },
+      "docs": {
+        "resource": "exchanges",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /exchanges/{id}",
+      "operationId": "getExchange",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "exchanges",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "exchanges",
+          "get"
+        ],
+        "asyncPath": [
+          "exchanges",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Exchanges",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "exchanges",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resource_op_collision_exchanges_get"
+      },
+      "docs": {
+        "resource": "exchanges",
+        "method": "get"
+      }
+    }
+  ]
+}

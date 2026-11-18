@@ -1,0 +1,150 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Pagination Union",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "PAGINATION_UNION_API_KEY",
+      "baseUrl": "PAGINATION_UNION_BASE_URL"
+    },
+    "python": {
+      "credential": "PAGINATION_UNION_API_KEY",
+      "baseUrl": "PAGINATION_UNION_BASE_URL"
+    },
+    "go": {
+      "credential": "PAGINATIONUNION_API_KEY",
+      "baseUrl": "PAGINATIONUNION_BASE_URL"
+    },
+    "cli": {
+      "credential": "PAGINATION_UNION_API_KEY",
+      "baseUrl": "PAGINATION_UNION_BASE_URL"
+    },
+    "mcp": {
+      "credential": "PAGINATION_UNION_API_KEY",
+      "baseUrl": "PAGINATION_UNION_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "pagination-union",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PaginationUnionClient"
+    },
+    "python": {
+      "name": "pagination-union",
+      "importRoot": "src",
+      "module": "pagination_union",
+      "clientClass": "PaginationUnionClient",
+      "asyncClientClass": "AsyncPaginationUnionClient"
+    },
+    "go": {
+      "module": "example.com/paginationunion",
+      "dir": "go",
+      "pkg": "paginationunion",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "pagination-union",
+      "entry": "bin/pagination-union.mjs"
+    },
+    "mcp": {
+      "bin": "pagination-union-mcp",
+      "entry": "bin/pagination-union-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /animals",
+      "operationId": "listAnimals",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "animals",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "animals",
+          "list"
+        ],
+        "asyncPath": [
+          "animals",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "animals",
+            "paginate"
+          ],
+          "asyncPath": [
+            "animals",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Animals",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListAnimalsParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "animals",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "limit": "--page-size"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "pagination_union_animals_list"
+      },
+      "docs": {
+        "resource": "animals",
+        "method": "list"
+      }
+    }
+  ]
+}

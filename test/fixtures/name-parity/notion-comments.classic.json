@@ -1,0 +1,326 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Notion API",
+    "version": "2.0.0",
+    "baseUrl": "https://api.notion.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "NOTION_API_KEY",
+      "baseUrl": "NOTION_BASE_URL"
+    },
+    "python": {
+      "credential": "NOTION_API_API_KEY",
+      "baseUrl": "NOTION_API_BASE_URL"
+    },
+    "go": {
+      "credential": "NOTION_API_KEY",
+      "baseUrl": "NOTION_BASE_URL"
+    },
+    "cli": {
+      "credential": "NOTION_API_API_KEY",
+      "baseUrl": "NOTION_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "NOTION_API_KEY",
+      "baseUrl": "NOTION_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "notion-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "NotionClient"
+    },
+    "python": {
+      "name": "notion-api",
+      "importRoot": "src",
+      "module": "notion_api",
+      "clientClass": "NotionClient",
+      "asyncClientClass": "AsyncNotionClient"
+    },
+    "go": {
+      "module": "example.com/notion/v2",
+      "dir": "go",
+      "pkg": "notion",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "notion-api",
+      "entry": "bin/notion-api.mjs"
+    },
+    "mcp": {
+      "bin": "notion-api-mcp",
+      "entry": "bin/notion-api-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/blocks/{block_id}",
+      "operationId": "retrieve-a-block",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "blocks",
+          "retrieve"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "block_id"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "blocks",
+          "retrieve"
+        ],
+        "asyncPath": [
+          "blocks",
+          "retrieve"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "block_id",
+              "name": "block_id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "Notion-Version",
+              "name": "notion_version"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Blocks",
+        "method": "Retrieve",
+        "pathArgs": [
+          {
+            "wire": "block_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "RetrieveABlockParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "blocks",
+          "retrieve"
+        ],
+        "positionals": [
+          "block_id"
+        ],
+        "flags": {
+          "Notion-Version": "--notion-version"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notion_blocks_retrieve"
+      },
+      "docs": {
+        "resource": "blocks",
+        "method": "retrieve"
+      }
+    },
+    {
+      "key": "GET /v1/comments",
+      "operationId": "retrieve-a-comment",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "comments",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "comments",
+          "list"
+        ],
+        "asyncPath": [
+          "comments",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "block_id",
+              "name": "block_id"
+            },
+            {
+              "wire": "start_cursor",
+              "name": "start_cursor"
+            },
+            {
+              "wire": "page_size",
+              "name": "page_size"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "Notion-Version",
+              "name": "notion_version"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Comments",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "RetrieveACommentParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "comments",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "block_id": "--block-id",
+          "start_cursor": "--start-cursor",
+          "page_size": "--page-size",
+          "Notion-Version": "--notion-version"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notion_comments_list"
+      },
+      "docs": {
+        "resource": "comments",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v1/users",
+      "operationId": "get-users",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "users",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "users",
+          "list"
+        ],
+        "asyncPath": [
+          "users",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "start_cursor",
+              "name": "start_cursor"
+            },
+            {
+              "wire": "page_size",
+              "name": "page_size"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "Notion-Version",
+              "name": "notion_version"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Users",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "GetUsersParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "users",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "start_cursor": "--start-cursor",
+          "page_size": "--page-size",
+          "Notion-Version": "--notion-version"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notion_users_list"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "list"
+      }
+    }
+  ]
+}

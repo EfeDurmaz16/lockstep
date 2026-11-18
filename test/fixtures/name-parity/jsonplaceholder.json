@@ -1,0 +1,478 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "JSONPlaceholder",
+    "version": "1.0",
+    "baseUrl": "https://jsonplaceholder.typicode.com/"
+  },
+  "env": {
+    "ts": {
+      "credential": "JSONPLACEHOLDER_API_KEY",
+      "baseUrl": "JSONPLACEHOLDER_BASE_URL"
+    },
+    "python": {
+      "credential": "JSONPLACEHOLDER_API_KEY",
+      "baseUrl": "JSONPLACEHOLDER_BASE_URL"
+    },
+    "go": {
+      "credential": "JSONPLACEHOLDER_API_KEY",
+      "baseUrl": "JSONPLACEHOLDER_BASE_URL"
+    },
+    "cli": {
+      "credential": "JSONPLACEHOLDER_API_KEY",
+      "baseUrl": "JSONPLACEHOLDER_BASE_URL"
+    },
+    "mcp": {
+      "credential": "JSON_PLACEHOLDER_API_KEY",
+      "baseUrl": "JSON_PLACEHOLDER_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "jsonplaceholder",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "JSONPlaceholderClient"
+    },
+    "python": {
+      "name": "jsonplaceholder",
+      "importRoot": "src",
+      "module": "jsonplaceholder",
+      "clientClass": "JSONPlaceholderClient",
+      "asyncClientClass": "AsyncJSONPlaceholderClient"
+    },
+    "go": {
+      "module": "example.com/jsonplaceholder",
+      "dir": "go",
+      "pkg": "jsonplaceholder",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "jsonplaceholder",
+      "entry": "bin/jsonplaceholder.mjs"
+    },
+    "mcp": {
+      "bin": "jsonplaceholder-mcp",
+      "entry": "bin/jsonplaceholder-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /posts",
+      "operationId": "list-posts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "posts",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "posts",
+          "list"
+        ],
+        "asyncPath": [
+          "posts",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "userId",
+              "name": "user_id"
+            },
+            {
+              "wire": "title",
+              "name": "title"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Posts",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListPostsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "posts",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "userId": "--user-id",
+          "title": "--title"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "json_placeholder_posts_list"
+      },
+      "docs": {
+        "resource": "posts",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /posts",
+      "operationId": "posts_create_2",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "posts",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "posts",
+          "create"
+        ],
+        "asyncPath": [
+          "posts",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "userId",
+                "name": "user_id"
+              },
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "title",
+                "name": "title"
+              },
+              {
+                "wire": "body",
+                "name": "body_2"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Posts",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "Post",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "posts",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "json_placeholder_posts_create"
+      },
+      "docs": {
+        "resource": "posts",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /posts/{post-id}",
+      "operationId": "posts_get_3",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "posts",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "post-id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "posts",
+          "get"
+        ],
+        "asyncPath": [
+          "posts",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "post-id",
+              "name": "post_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Posts",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "post-id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "posts",
+          "get"
+        ],
+        "positionals": [
+          "post-id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "json_placeholder_posts_get"
+      },
+      "docs": {
+        "resource": "posts",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /posts/{post-id}",
+      "operationId": "posts_update_4",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "posts",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "post-id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "posts",
+          "update"
+        ],
+        "asyncPath": [
+          "posts",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "post-id",
+              "name": "post_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "userId",
+                "name": "user_id"
+              },
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "title",
+                "name": "title"
+              },
+              {
+                "wire": "body",
+                "name": "body_2"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Posts",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "post-id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "Post",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "posts",
+          "update"
+        ],
+        "positionals": [
+          "post-id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "json_placeholder_posts_update"
+      },
+      "docs": {
+        "resource": "posts",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /posts/{post-id}",
+      "operationId": "posts_delete_5",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "posts",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "post-id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "posts",
+          "delete"
+        ],
+        "asyncPath": [
+          "posts",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "post-id",
+              "name": "post_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Posts",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "post-id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "posts",
+          "delete"
+        ],
+        "positionals": [
+          "post-id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "json_placeholder_posts_delete"
+      },
+      "docs": {
+        "resource": "posts",
+        "method": "delete"
+      }
+    }
+  ]
+}

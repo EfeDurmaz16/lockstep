@@ -1,0 +1,289 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Auth Authority",
+    "version": "1.0.0",
+    "baseUrl": "https://auth.example.test"
+  },
+  "env": {
+    "ts": {
+      "credential": "AUTH_AUTHORITY_API_KEY",
+      "baseUrl": "AUTH_AUTHORITY_BASE_URL"
+    },
+    "python": {
+      "credential": "AUTH_AUTHORITY_API_KEY",
+      "baseUrl": "AUTH_AUTHORITY_BASE_URL"
+    },
+    "go": {
+      "credential": "AUTHAUTHORITY_API_KEY",
+      "baseUrl": "AUTHAUTHORITY_BASE_URL"
+    },
+    "cli": {
+      "credential": "AUTH_AUTHORITY_API_KEY",
+      "baseUrl": "AUTH_AUTHORITY_BASE_URL"
+    },
+    "mcp": {
+      "credential": "AUTH_AUTHORITY_API_KEY",
+      "baseUrl": "AUTH_AUTHORITY_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "auth-authority",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "AuthAuthorityClient"
+    },
+    "python": {
+      "name": "auth-authority",
+      "importRoot": "src",
+      "module": "auth_authority",
+      "clientClass": "AuthAuthorityClient",
+      "asyncClientClass": "AsyncAuthAuthorityClient"
+    },
+    "go": {
+      "module": "example.com/authauthority",
+      "dir": "go",
+      "pkg": "authauthority",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "auth-authority",
+      "entry": "bin/auth-authority.mjs"
+    },
+    "mcp": {
+      "bin": "auth-authority-mcp",
+      "entry": "bin/auth-authority-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /inherited",
+      "operationId": "getInherited",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inherited",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inherited",
+          "get"
+        ],
+        "asyncPath": [
+          "inherited",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inherited",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inherited",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "auth_authority_inherited_get"
+      },
+      "docs": {
+        "resource": "inherited",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /optional",
+      "operationId": "getOptional",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "optional",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "optional",
+          "get"
+        ],
+        "asyncPath": [
+          "optional",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Optional",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "optional",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "auth_authority_optional_get"
+      },
+      "docs": {
+        "resource": "optional",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /query",
+      "operationId": "getQuery",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "query",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "query",
+          "get"
+        ],
+        "asyncPath": [
+          "query",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Query",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "query",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "auth_authority_query_get"
+      },
+      "docs": {
+        "resource": "query",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /public",
+      "operationId": "getPublic",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "root",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "root",
+          "get"
+        ],
+        "asyncPath": [
+          "root",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Root",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "root",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "auth_authority_root_get"
+      },
+      "docs": {
+        "resource": "root",
+        "method": "get"
+      }
+    }
+  ]
+}

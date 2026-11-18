@@ -1,0 +1,4389 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Postmark API",
+    "version": "1.0.0",
+    "baseUrl": "https://api.postmarkapp.com/"
+  },
+  "env": {
+    "ts": {
+      "credential": "POSTMARK_API_KEY",
+      "baseUrl": "POSTMARK_BASE_URL"
+    },
+    "python": {
+      "credential": "POSTMARK_API_API_KEY",
+      "baseUrl": "POSTMARK_API_BASE_URL"
+    },
+    "go": {
+      "credential": "POSTMARK_API_KEY",
+      "baseUrl": "POSTMARK_BASE_URL"
+    },
+    "cli": {
+      "credential": "POSTMARK_API_API_KEY",
+      "baseUrl": "POSTMARK_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "POSTMARK_API_KEY",
+      "baseUrl": "POSTMARK_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "postmark-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PostmarkClient"
+    },
+    "python": {
+      "name": "postmark-api",
+      "importRoot": "src",
+      "module": "postmark_api",
+      "clientClass": "PostmarkClient",
+      "asyncClientClass": "AsyncPostmarkClient"
+    },
+    "go": {
+      "module": "example.com/postmark",
+      "dir": "go",
+      "pkg": "postmark",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "postmark-api",
+      "entry": "bin/postmark-api.mjs"
+    },
+    "mcp": {
+      "bin": "postmark-api-mcp",
+      "entry": "bin/postmark-api-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /bounces",
+      "operationId": "getBounces",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "bounces",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "bounces",
+          "list"
+        ],
+        "asyncPath": [
+          "bounces",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "type",
+              "name": "type"
+            },
+            {
+              "wire": "inactive",
+              "name": "inactive"
+            },
+            {
+              "wire": "emailFilter",
+              "name": "email_filter"
+            },
+            {
+              "wire": "messageID",
+              "name": "message_id"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "bounces",
+            "paginate"
+          ],
+          "asyncPath": [
+            "bounces",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Bounces",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "GetBouncesParams",
+          "byValue": true
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "bounces",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "type": "--type",
+          "inactive": "--inactive",
+          "emailFilter": "--email-filter",
+          "messageID": "--message-id",
+          "tag": "--tag",
+          "todate": "--todate",
+          "fromdate": "--fromdate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_bounces_list"
+      },
+      "docs": {
+        "resource": "bounces",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /bounces/{bounceid}",
+      "operationId": "getSingleBounce",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "bounces",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "bounceid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "bounces",
+          "get"
+        ],
+        "asyncPath": [
+          "bounces",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "bounceid",
+              "name": "bounceid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Bounces",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "bounceid",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "GetSingleBounceParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "bounces",
+          "get"
+        ],
+        "positionals": [
+          "bounceid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_bounces_get"
+      },
+      "docs": {
+        "resource": "bounces",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /bounces/{bounceid}/activate",
+      "operationId": "activateBounce",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "bounces",
+          "activate"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "bounceid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "bounces",
+          "activate"
+        ],
+        "asyncPath": [
+          "bounces",
+          "activate"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "bounceid",
+              "name": "bounceid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Bounces",
+        "method": "Activate",
+        "pathArgs": [
+          {
+            "wire": "bounceid",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "ActivateBounceParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "bounces",
+          "activate"
+        ],
+        "positionals": [
+          "bounceid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_bounces_activate"
+      },
+      "docs": {
+        "resource": "bounces",
+        "method": "activate"
+      }
+    },
+    {
+      "key": "GET /bounces/{bounceid}/dump",
+      "operationId": "bounces-api_list_4",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "bounces",
+          "getDump"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "bounceid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "bounces",
+          "get_dump"
+        ],
+        "asyncPath": [
+          "bounces",
+          "get_dump"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "bounceid",
+              "name": "bounceid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Bounces",
+        "method": "GetDump",
+        "pathArgs": [
+          {
+            "wire": "bounceid",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "BouncesAPIList4Params",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "bounces",
+          "get-dump"
+        ],
+        "positionals": [
+          "bounceid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_bounces_get_dump"
+      },
+      "docs": {
+        "resource": "bounces",
+        "method": "getDump"
+      }
+    },
+    {
+      "key": "GET /deliverystats",
+      "operationId": "getDeliveryStats",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "deliveryStats",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "delivery_stats",
+          "list"
+        ],
+        "asyncPath": [
+          "delivery_stats",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "DeliveryStats",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "GetDeliveryStatsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "delivery-stats",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_delivery_stats_list"
+      },
+      "docs": {
+        "resource": "deliveryStats",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /triggers/inboundrules",
+      "operationId": "listInboundRules",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "triggersInboundRules",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "triggers_inbound_rules",
+          "list"
+        ],
+        "asyncPath": [
+          "triggers_inbound_rules",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "triggers_inbound_rules",
+            "paginate"
+          ],
+          "asyncPath": [
+            "triggers_inbound_rules",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "TriggersInboundRules",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListInboundRulesParams",
+          "byValue": true
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "triggers-inbound-rules",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_triggers_inbound_rules_list"
+      },
+      "docs": {
+        "resource": "triggersInboundRules",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /triggers/inboundrules",
+      "operationId": "createInboundRule",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "triggersInboundrules",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "triggers_inboundrules",
+          "create"
+        ],
+        "asyncPath": [
+          "triggers_inboundrules",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "Rule",
+                "name": "rule"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "TriggersInboundrules",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*CreateInboundRuleRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "CreateInboundRuleParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "triggers-inboundrules",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_triggers_inboundrules_create"
+      },
+      "docs": {
+        "resource": "triggersInboundrules",
+        "method": "create"
+      }
+    },
+    {
+      "key": "DELETE /triggers/inboundrules/{triggerid}",
+      "operationId": "deleteInboundRule",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "triggersInboundrules",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "triggerid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "triggers_inboundrules",
+          "delete"
+        ],
+        "asyncPath": [
+          "triggers_inboundrules",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "triggerid",
+              "name": "triggerid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "TriggersInboundrules",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "triggerid",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "DeleteInboundRuleParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "triggers-inboundrules",
+          "delete"
+        ],
+        "positionals": [
+          "triggerid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_triggers_inboundrules_delete"
+      },
+      "docs": {
+        "resource": "triggersInboundrules",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /messages/inbound",
+      "operationId": "searchInboundMessages",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesInbound",
+          "search"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_inbound",
+          "search"
+        ],
+        "asyncPath": [
+          "messages_inbound",
+          "search"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "recipient",
+              "name": "recipient"
+            },
+            {
+              "wire": "fromemail",
+              "name": "fromemail"
+            },
+            {
+              "wire": "subject",
+              "name": "subject"
+            },
+            {
+              "wire": "mailboxhash",
+              "name": "mailboxhash"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "status",
+              "name": "status"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "messages_inbound",
+            "paginate"
+          ],
+          "asyncPath": [
+            "messages_inbound",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesInbound",
+        "method": "Search",
+        "pathArgs": [],
+        "params": {
+          "type": "SearchInboundMessagesParams",
+          "byValue": true
+        },
+        "pager": "SearchAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-inbound",
+          "search"
+        ],
+        "positionals": [],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "recipient": "--recipient",
+          "fromemail": "--fromemail",
+          "subject": "--subject",
+          "mailboxhash": "--mailboxhash",
+          "tag": "--tag",
+          "status": "--status",
+          "todate": "--todate",
+          "fromdate": "--fromdate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_inbound_search"
+      },
+      "docs": {
+        "resource": "messagesInbound",
+        "method": "search"
+      }
+    },
+    {
+      "key": "PUT /messages/inbound/{messageid}/bypass",
+      "operationId": "bypassRulesForInboundMessage",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesInbound",
+          "updateBypass"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "messageid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_inbound",
+          "update_bypass"
+        ],
+        "asyncPath": [
+          "messages_inbound",
+          "update_bypass"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "messageid",
+              "name": "messageid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesInbound",
+        "method": "UpdateBypass",
+        "pathArgs": [
+          {
+            "wire": "messageid",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "BypassRulesForInboundMessageParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-inbound",
+          "update-bypass"
+        ],
+        "positionals": [
+          "messageid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_inbound_update_bypass"
+      },
+      "docs": {
+        "resource": "messagesInbound",
+        "method": "updateBypass"
+      }
+    },
+    {
+      "key": "GET /messages/inbound/{messageid}/details",
+      "operationId": "getInboundMessageDetails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesInbound",
+          "listDetails"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "messageid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_inbound",
+          "list_details"
+        ],
+        "asyncPath": [
+          "messages_inbound",
+          "list_details"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "messageid",
+              "name": "messageid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesInbound",
+        "method": "GetDetails",
+        "pathArgs": [
+          {
+            "wire": "messageid",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetInboundMessageDetailsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-inbound",
+          "list-details"
+        ],
+        "positionals": [
+          "messageid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_inbound_list_details"
+      },
+      "docs": {
+        "resource": "messagesInbound",
+        "method": "listDetails"
+      }
+    },
+    {
+      "key": "PUT /messages/inbound/{messageid}/retry",
+      "operationId": "retryInboundMessageProcessing",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesInbound",
+          "retry"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "messageid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_inbound",
+          "retry"
+        ],
+        "asyncPath": [
+          "messages_inbound",
+          "retry"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "messageid",
+              "name": "messageid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesInbound",
+        "method": "Retry",
+        "pathArgs": [
+          {
+            "wire": "messageid",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "RetryInboundMessageProcessingParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-inbound",
+          "retry"
+        ],
+        "positionals": [
+          "messageid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_inbound_retry"
+      },
+      "docs": {
+        "resource": "messagesInbound",
+        "method": "retry"
+      }
+    },
+    {
+      "key": "GET /messages/outbound",
+      "operationId": "searchOutboundMessages",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesOutbound",
+          "search"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_outbound",
+          "search"
+        ],
+        "asyncPath": [
+          "messages_outbound",
+          "search"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "recipient",
+              "name": "recipient"
+            },
+            {
+              "wire": "fromemail",
+              "name": "fromemail"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "status",
+              "name": "status"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "messages_outbound",
+            "paginate_search"
+          ],
+          "asyncPath": [
+            "messages_outbound",
+            "paginate_search"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesOutbound",
+        "method": "Search",
+        "pathArgs": [],
+        "params": {
+          "type": "SearchOutboundMessagesParams",
+          "byValue": true
+        },
+        "pager": "SearchAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-outbound",
+          "search"
+        ],
+        "positionals": [],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "recipient": "--recipient",
+          "fromemail": "--fromemail",
+          "tag": "--tag",
+          "status": "--status",
+          "todate": "--todate",
+          "fromdate": "--fromdate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_outbound_search"
+      },
+      "docs": {
+        "resource": "messagesOutbound",
+        "method": "search"
+      }
+    },
+    {
+      "key": "GET /messages/outbound/clicks",
+      "operationId": "searchClicksForOutboundMessages",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesOutbound",
+          "searchClicks"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_outbound",
+          "search_clicks"
+        ],
+        "asyncPath": [
+          "messages_outbound",
+          "search_clicks"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "recipient",
+              "name": "recipient"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "client_name",
+              "name": "client_name"
+            },
+            {
+              "wire": "client_company",
+              "name": "client_company"
+            },
+            {
+              "wire": "client_family",
+              "name": "client_family"
+            },
+            {
+              "wire": "os_name",
+              "name": "os_name"
+            },
+            {
+              "wire": "os_family",
+              "name": "os_family"
+            },
+            {
+              "wire": "os_company",
+              "name": "os_company"
+            },
+            {
+              "wire": "platform",
+              "name": "platform"
+            },
+            {
+              "wire": "country",
+              "name": "country"
+            },
+            {
+              "wire": "region",
+              "name": "region"
+            },
+            {
+              "wire": "city",
+              "name": "city"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "messages_outbound",
+            "paginate_search_clicks"
+          ],
+          "asyncPath": [
+            "messages_outbound",
+            "paginate_search_clicks"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesOutbound",
+        "method": "SearchClicks",
+        "pathArgs": [],
+        "params": {
+          "type": "SearchClicksForOutboundMessagesParams",
+          "byValue": true
+        },
+        "pager": "SearchClicksAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-outbound",
+          "search-clicks"
+        ],
+        "positionals": [],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "recipient": "--recipient",
+          "tag": "--tag",
+          "client_name": "--client-name",
+          "client_company": "--client-company",
+          "client_family": "--client-family",
+          "os_name": "--os-name",
+          "os_family": "--os-family",
+          "os_company": "--os-company",
+          "platform": "--platform",
+          "country": "--country",
+          "region": "--region",
+          "city": "--city",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_outbound_search_clicks"
+      },
+      "docs": {
+        "resource": "messagesOutbound",
+        "method": "searchClicks"
+      }
+    },
+    {
+      "key": "GET /messages/outbound/clicks/{messageid}",
+      "operationId": "getClicksForSingleOutboundMessage",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesOutbound",
+          "getClick"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "messageid"
+          },
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_outbound",
+          "get_click"
+        ],
+        "asyncPath": [
+          "messages_outbound",
+          "get_click"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "messageid",
+              "name": "messageid"
+            }
+          ],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesOutbound",
+        "method": "GetClick",
+        "pathArgs": [
+          {
+            "wire": "messageid",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetClicksForSingleOutboundMessageParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-outbound",
+          "get-click"
+        ],
+        "positionals": [
+          "messageid"
+        ],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_outbound_get_click"
+      },
+      "docs": {
+        "resource": "messagesOutbound",
+        "method": "getClick"
+      }
+    },
+    {
+      "key": "GET /messages/outbound/opens",
+      "operationId": "searchOpensForOutboundMessages",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesOutbound",
+          "searchOpens"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_outbound",
+          "search_opens"
+        ],
+        "asyncPath": [
+          "messages_outbound",
+          "search_opens"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "recipient",
+              "name": "recipient"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "client_name",
+              "name": "client_name"
+            },
+            {
+              "wire": "client_company",
+              "name": "client_company"
+            },
+            {
+              "wire": "client_family",
+              "name": "client_family"
+            },
+            {
+              "wire": "os_name",
+              "name": "os_name"
+            },
+            {
+              "wire": "os_family",
+              "name": "os_family"
+            },
+            {
+              "wire": "os_company",
+              "name": "os_company"
+            },
+            {
+              "wire": "platform",
+              "name": "platform"
+            },
+            {
+              "wire": "country",
+              "name": "country"
+            },
+            {
+              "wire": "region",
+              "name": "region"
+            },
+            {
+              "wire": "city",
+              "name": "city"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "messages_outbound",
+            "paginate_search_opens"
+          ],
+          "asyncPath": [
+            "messages_outbound",
+            "paginate_search_opens"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesOutbound",
+        "method": "SearchOpens",
+        "pathArgs": [],
+        "params": {
+          "type": "SearchOpensForOutboundMessagesParams",
+          "byValue": true
+        },
+        "pager": "SearchOpensAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-outbound",
+          "search-opens"
+        ],
+        "positionals": [],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "recipient": "--recipient",
+          "tag": "--tag",
+          "client_name": "--client-name",
+          "client_company": "--client-company",
+          "client_family": "--client-family",
+          "os_name": "--os-name",
+          "os_family": "--os-family",
+          "os_company": "--os-company",
+          "platform": "--platform",
+          "country": "--country",
+          "region": "--region",
+          "city": "--city",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_outbound_search_opens"
+      },
+      "docs": {
+        "resource": "messagesOutbound",
+        "method": "searchOpens"
+      }
+    },
+    {
+      "key": "GET /messages/outbound/opens/{messageid}",
+      "operationId": "getOpensForSingleOutboundMessage",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesOutbound",
+          "getOpen"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "messageid"
+          },
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_outbound",
+          "get_open"
+        ],
+        "asyncPath": [
+          "messages_outbound",
+          "get_open"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "messageid",
+              "name": "messageid"
+            }
+          ],
+          "query": [
+            {
+              "wire": "count",
+              "name": "count"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesOutbound",
+        "method": "GetOpen",
+        "pathArgs": [
+          {
+            "wire": "messageid",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetOpensForSingleOutboundMessageParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-outbound",
+          "get-open"
+        ],
+        "positionals": [
+          "messageid"
+        ],
+        "flags": {
+          "count": "--count",
+          "offset": "--offset",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_outbound_get_open"
+      },
+      "docs": {
+        "resource": "messagesOutbound",
+        "method": "getOpen"
+      }
+    },
+    {
+      "key": "GET /messages/outbound/{messageid}/details",
+      "operationId": "getOutboundMessageDetails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesOutbound",
+          "listDetails"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "messageid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_outbound",
+          "list_details"
+        ],
+        "asyncPath": [
+          "messages_outbound",
+          "list_details"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "messageid",
+              "name": "messageid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesOutbound",
+        "method": "GetDetails",
+        "pathArgs": [
+          {
+            "wire": "messageid",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetOutboundMessageDetailsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-outbound",
+          "list-details"
+        ],
+        "positionals": [
+          "messageid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_outbound_list_details"
+      },
+      "docs": {
+        "resource": "messagesOutbound",
+        "method": "listDetails"
+      }
+    },
+    {
+      "key": "GET /messages/outbound/{messageid}/dump",
+      "operationId": "getOutboundMessageDump",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesOutbound",
+          "getDump"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "messageid"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_outbound",
+          "get_dump"
+        ],
+        "asyncPath": [
+          "messages_outbound",
+          "get_dump"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "messageid",
+              "name": "messageid"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesOutbound",
+        "method": "GetDump",
+        "pathArgs": [
+          {
+            "wire": "messageid",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetOutboundMessageDumpParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-outbound",
+          "get-dump"
+        ],
+        "positionals": [
+          "messageid"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_messages_outbound_get_dump"
+      },
+      "docs": {
+        "resource": "messagesOutbound",
+        "method": "getDump"
+      }
+    },
+    {
+      "key": "POST /email",
+      "operationId": "sendEmail",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "email",
+          "send"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "email",
+          "send"
+        ],
+        "asyncPath": [
+          "email",
+          "send"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "Attachments",
+                "name": "attachments"
+              },
+              {
+                "wire": "Bcc",
+                "name": "bcc"
+              },
+              {
+                "wire": "Cc",
+                "name": "cc"
+              },
+              {
+                "wire": "From",
+                "name": "from_"
+              },
+              {
+                "wire": "Headers",
+                "name": "headers_2"
+              },
+              {
+                "wire": "HtmlBody",
+                "name": "html_body"
+              },
+              {
+                "wire": "ReplyTo",
+                "name": "reply_to"
+              },
+              {
+                "wire": "Subject",
+                "name": "subject"
+              },
+              {
+                "wire": "Tag",
+                "name": "tag"
+              },
+              {
+                "wire": "TextBody",
+                "name": "text_body"
+              },
+              {
+                "wire": "To",
+                "name": "to"
+              },
+              {
+                "wire": "TrackLinks",
+                "name": "track_links"
+              },
+              {
+                "wire": "TrackOpens",
+                "name": "track_opens"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Email",
+        "method": "Send",
+        "pathArgs": [],
+        "body": {
+          "type": "*SendEmailRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "SendEmailParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "email",
+          "send"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_email_send"
+      },
+      "docs": {
+        "resource": "email",
+        "method": "send"
+      }
+    },
+    {
+      "key": "POST /email/batch",
+      "operationId": "sendEmailBatch",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "email",
+          "sendBatch"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "email",
+          "send_batch"
+        ],
+        "asyncPath": [
+          "email",
+          "send_batch"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Email",
+        "method": "SendBatch",
+        "pathArgs": [],
+        "body": {
+          "type": "[]SendEmailRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "SendEmailBatchParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "email",
+          "send-batch"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_email_send_batch"
+      },
+      "docs": {
+        "resource": "email",
+        "method": "sendBatch"
+      }
+    },
+    {
+      "key": "POST /email/batchWithTemplates",
+      "operationId": "sendEmailBatchWithTemplates",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "email",
+          "sendBatchWithTemplates"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "email",
+          "send_batch_with_templates"
+        ],
+        "asyncPath": [
+          "email",
+          "send_batch_with_templates"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "Messages",
+                "name": "messages"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Email",
+        "method": "SendBatchWithTemplates",
+        "pathArgs": [],
+        "body": {
+          "type": "SendEmailTemplatedBatchRequest",
+          "optional": false,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "SendEmailBatchWithTemplatesParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "email",
+          "send-batch-with-templates"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_email_send_batch_with_templates"
+      },
+      "docs": {
+        "resource": "email",
+        "method": "sendBatchWithTemplates"
+      }
+    },
+    {
+      "key": "POST /email/withTemplate",
+      "operationId": "sendEmailWithTemplate",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "email",
+          "sendWithTemplate"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "email",
+          "send_with_template"
+        ],
+        "asyncPath": [
+          "email",
+          "send_with_template"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "Attachments",
+                "name": "attachments"
+              },
+              {
+                "wire": "Bcc",
+                "name": "bcc"
+              },
+              {
+                "wire": "Cc",
+                "name": "cc"
+              },
+              {
+                "wire": "From",
+                "name": "from_"
+              },
+              {
+                "wire": "Headers",
+                "name": "headers_2"
+              },
+              {
+                "wire": "InlineCss",
+                "name": "inline_css"
+              },
+              {
+                "wire": "ReplyTo",
+                "name": "reply_to"
+              },
+              {
+                "wire": "Tag",
+                "name": "tag"
+              },
+              {
+                "wire": "TemplateAlias",
+                "name": "template_alias"
+              },
+              {
+                "wire": "TemplateId",
+                "name": "template_id"
+              },
+              {
+                "wire": "TemplateModel",
+                "name": "template_model"
+              },
+              {
+                "wire": "To",
+                "name": "to"
+              },
+              {
+                "wire": "TrackLinks",
+                "name": "track_links"
+              },
+              {
+                "wire": "TrackOpens",
+                "name": "track_opens"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Email",
+        "method": "SendWithTemplate",
+        "pathArgs": [],
+        "body": {
+          "type": "EmailWithTemplateRequest",
+          "optional": false,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "SendEmailWithTemplateParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "email",
+          "send-with-template"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_email_send_with_template"
+      },
+      "docs": {
+        "resource": "email",
+        "method": "sendWithTemplate"
+      }
+    },
+    {
+      "key": "GET /server",
+      "operationId": "getCurrentServerConfiguration",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "server",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "server",
+          "get"
+        ],
+        "asyncPath": [
+          "server",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Server",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "GetCurrentServerConfigurationParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "server",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_server_get"
+      },
+      "docs": {
+        "resource": "server",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /server",
+      "operationId": "editCurrentServerConfiguration",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "server",
+          "edit"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "server",
+          "edit"
+        ],
+        "asyncPath": [
+          "server",
+          "edit"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "BounceHookUrl",
+                "name": "bounce_hook_url"
+              },
+              {
+                "wire": "ClickHookUrl",
+                "name": "click_hook_url"
+              },
+              {
+                "wire": "Color",
+                "name": "color"
+              },
+              {
+                "wire": "DeliveryHookUrl",
+                "name": "delivery_hook_url"
+              },
+              {
+                "wire": "InboundDomain",
+                "name": "inbound_domain"
+              },
+              {
+                "wire": "InboundHookUrl",
+                "name": "inbound_hook_url"
+              },
+              {
+                "wire": "InboundSpamThreshold",
+                "name": "inbound_spam_threshold"
+              },
+              {
+                "wire": "Name",
+                "name": "name"
+              },
+              {
+                "wire": "OpenHookUrl",
+                "name": "open_hook_url"
+              },
+              {
+                "wire": "PostFirstOpenOnly",
+                "name": "post_first_open_only"
+              },
+              {
+                "wire": "RawEmailEnabled",
+                "name": "raw_email_enabled"
+              },
+              {
+                "wire": "SmtpApiActivated",
+                "name": "smtp_api_activated"
+              },
+              {
+                "wire": "TrackLinks",
+                "name": "track_links"
+              },
+              {
+                "wire": "TrackOpens",
+                "name": "track_opens"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Server",
+        "method": "Edit",
+        "pathArgs": [],
+        "body": {
+          "type": "*EditServerConfigurationRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "EditCurrentServerConfigurationParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "server",
+          "edit"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_server_edit"
+      },
+      "docs": {
+        "resource": "server",
+        "method": "edit"
+      }
+    },
+    {
+      "key": "GET /stats/outbound",
+      "operationId": "getOutboundOverviewStatistics",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "get"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundOverviewStatisticsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_get"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/bounces",
+      "operationId": "getBounceCounts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listBounces"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_bounces"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_bounces"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetBounces",
+        "pathArgs": [],
+        "params": {
+          "type": "GetBounceCountsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-bounces"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_bounces"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listBounces"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/clicks",
+      "operationId": "getOutboundClickCounts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listClicks"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_clicks"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_clicks"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetClicks",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundClickCountsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-clicks"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_clicks"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listClicks"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/clicks/browserfamilies",
+      "operationId": "getOutboundClickCountsByBrowserFamily",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listClicksBrowserfamilies"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_clicks_browserfamilies"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_clicks_browserfamilies"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetClicksBrowserfamilies",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundClickCountsByBrowserFamilyParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-clicks-browserfamilies"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_clicks_browserfamilies"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listClicksBrowserfamilies"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/clicks/location",
+      "operationId": "getOutboundClickCountsByLocation",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "getClicksLocation"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "get_clicks_location"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "get_clicks_location"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetClicksLocation",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundClickCountsByLocationParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "get-clicks-location"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_get_clicks_location"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "getClicksLocation"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/clicks/platforms",
+      "operationId": "getOutboundClickCountsByPlatform",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listClicksPlatforms"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_clicks_platforms"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_clicks_platforms"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetClicksPlatforms",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundClickCountsByPlatformParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-clicks-platforms"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_clicks_platforms"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listClicksPlatforms"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/opens",
+      "operationId": "getOutboundOpenCounts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listOpens"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_opens"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_opens"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetOpens",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundOpenCountsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-opens"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_opens"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listOpens"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/opens/emailclients",
+      "operationId": "getOutboundOpenCountsByEmailClient",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listOpensEmailclients"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_opens_emailclients"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_opens_emailclients"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetOpensEmailclients",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundOpenCountsByEmailClientParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-opens-emailclients"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_opens_emailclients"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listOpensEmailclients"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/opens/platforms",
+      "operationId": "getOutboundOpenCountsByPlatform",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listOpensPlatforms"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_opens_platforms"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_opens_platforms"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetOpensPlatforms",
+        "pathArgs": [],
+        "params": {
+          "type": "GetOutboundOpenCountsByPlatformParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-opens-platforms"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_opens_platforms"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listOpensPlatforms"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/sends",
+      "operationId": "getSentCounts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "listSends"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "list_sends"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "list_sends"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetSends",
+        "pathArgs": [],
+        "params": {
+          "type": "GetSentCountsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "list-sends"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_list_sends"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "listSends"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/spam",
+      "operationId": "getSpamComplaints",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "getSpam"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "get_spam"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "get_spam"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetSpam",
+        "pathArgs": [],
+        "params": {
+          "type": "GetSpamComplaintsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "get-spam"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_get_spam"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "getSpam"
+      }
+    },
+    {
+      "key": "GET /stats/outbound/tracked",
+      "operationId": "getTrackedEmailCounts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "statsOutbound",
+          "getTracked"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "stats_outbound",
+          "get_tracked"
+        ],
+        "asyncPath": [
+          "stats_outbound",
+          "get_tracked"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "fromdate",
+              "name": "fromdate"
+            },
+            {
+              "wire": "todate",
+              "name": "todate"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StatsOutbound",
+        "method": "GetTracked",
+        "pathArgs": [],
+        "params": {
+          "type": "GetTrackedEmailCountsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "stats-outbound",
+          "get-tracked"
+        ],
+        "positionals": [],
+        "flags": {
+          "tag": "--tag",
+          "fromdate": "--fromdate",
+          "todate": "--todate",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_stats_outbound_get_tracked"
+      },
+      "docs": {
+        "resource": "statsOutbound",
+        "method": "getTracked"
+      }
+    },
+    {
+      "key": "GET /templates",
+      "operationId": "listTemplates",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templates",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates",
+          "list"
+        ],
+        "asyncPath": [
+          "templates",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "Count",
+              "name": "count"
+            },
+            {
+              "wire": "Offset",
+              "name": "offset"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Templates",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "ListTemplatesParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "Count": "--count",
+          "Offset": "--offset",
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_templates_list"
+      },
+      "docs": {
+        "resource": "templates",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /templates",
+      "operationId": "templates-api_create_36",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templates",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates",
+          "create"
+        ],
+        "asyncPath": [
+          "templates",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "Alias",
+                "name": "alias"
+              },
+              {
+                "wire": "HtmlBody",
+                "name": "html_body"
+              },
+              {
+                "wire": "Name",
+                "name": "name"
+              },
+              {
+                "wire": "Subject",
+                "name": "subject"
+              },
+              {
+                "wire": "TextBody",
+                "name": "text_body"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Templates",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "CreateTemplateRequest",
+          "optional": false,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "TemplatesAPICreate36Params",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_templates_create"
+      },
+      "docs": {
+        "resource": "templates",
+        "method": "create"
+      }
+    },
+    {
+      "key": "POST /templates/validate",
+      "operationId": "testTemplateContent",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templates",
+          "validate"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates",
+          "validate"
+        ],
+        "asyncPath": [
+          "templates",
+          "validate"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "HtmlBody",
+                "name": "html_body"
+              },
+              {
+                "wire": "InlineCssForHtmlTestRender",
+                "name": "inline_css_for_html_test_render"
+              },
+              {
+                "wire": "Subject",
+                "name": "subject"
+              },
+              {
+                "wire": "TestRenderModel",
+                "name": "test_render_model"
+              },
+              {
+                "wire": "TextBody",
+                "name": "text_body"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Templates",
+        "method": "Validate",
+        "pathArgs": [],
+        "body": {
+          "type": "*TemplateValidationRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "TestTemplateContentParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates",
+          "validate"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_templates_validate"
+      },
+      "docs": {
+        "resource": "templates",
+        "method": "validate"
+      }
+    },
+    {
+      "key": "GET /templates/{templateIdOrAlias}",
+      "operationId": "getSingleTemplate",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templates",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "templateIdOrAlias"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates",
+          "get"
+        ],
+        "asyncPath": [
+          "templates",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "templateIdOrAlias",
+              "name": "template_id_or_alias"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Templates",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "templateIdOrAlias",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetSingleTemplateParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates",
+          "get"
+        ],
+        "positionals": [
+          "templateIdOrAlias"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_templates_get"
+      },
+      "docs": {
+        "resource": "templates",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /templates/{templateIdOrAlias}",
+      "operationId": "updateTemplate",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templates",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "templateIdOrAlias"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates",
+          "update"
+        ],
+        "asyncPath": [
+          "templates",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "templateIdOrAlias",
+              "name": "template_id_or_alias"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "Alias",
+                "name": "alias"
+              },
+              {
+                "wire": "HtmlBody",
+                "name": "html_body"
+              },
+              {
+                "wire": "Name",
+                "name": "name"
+              },
+              {
+                "wire": "Subject",
+                "name": "subject"
+              },
+              {
+                "wire": "TextBody",
+                "name": "text_body"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Templates",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "templateIdOrAlias",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "EditTemplateRequest",
+          "optional": false,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "UpdateTemplateParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates",
+          "update"
+        ],
+        "positionals": [
+          "templateIdOrAlias"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_templates_update"
+      },
+      "docs": {
+        "resource": "templates",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /templates/{templateIdOrAlias}",
+      "operationId": "deleteTemplate",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templates",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "templateIdOrAlias"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates",
+          "delete"
+        ],
+        "asyncPath": [
+          "templates",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "templateIdOrAlias",
+              "name": "template_id_or_alias"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-Postmark-Server-Token",
+              "name": "x_postmark_server_token"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Templates",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "templateIdOrAlias",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "DeleteTemplateParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates",
+          "delete"
+        ],
+        "positionals": [
+          "templateIdOrAlias"
+        ],
+        "flags": {
+          "X-Postmark-Server-Token": "--x-postmark-server-token"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "postmark_templates_delete"
+      },
+      "docs": {
+        "resource": "templates",
+        "method": "delete"
+      }
+    }
+  ]
+}

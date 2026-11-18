@@ -1,0 +1,1010 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Harbor",
+    "version": "2026-08",
+    "baseUrl": "http://127.0.0.1:8788"
+  },
+  "env": {
+    "ts": {
+      "credential": "HARBOR_API_KEY",
+      "baseUrl": "HARBOR_BASE_URL"
+    },
+    "python": {
+      "credential": "HARBOR_API_KEY",
+      "baseUrl": "HARBOR_BASE_URL"
+    },
+    "go": {
+      "credential": "HARBOR_API_KEY",
+      "baseUrl": "HARBOR_BASE_URL"
+    },
+    "cli": {
+      "credential": "HARBOR_API_KEY",
+      "baseUrl": "HARBOR_BASE_URL"
+    },
+    "mcp": {
+      "credential": "HARBOR_API_KEY",
+      "baseUrl": "HARBOR_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "harbor",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "HarborClient"
+    },
+    "python": {
+      "name": "harbor",
+      "importRoot": "src",
+      "module": "harbor",
+      "clientClass": "HarborClient",
+      "asyncClientClass": "AsyncHarborClient"
+    },
+    "go": {
+      "module": "example.com/harbor",
+      "dir": "go",
+      "pkg": "harbor",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "harbor",
+      "entry": "bin/harbor.mjs"
+    },
+    "mcp": {
+      "bin": "harbor-mcp",
+      "entry": "bin/harbor-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/customers",
+      "operationId": "listCustomers",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "list"
+        ],
+        "asyncPath": [
+          "customers",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_customers_list"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /v1/customers",
+      "operationId": "createCustomer",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "create"
+        ],
+        "asyncPath": [
+          "customers",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              },
+              {
+                "wire": "phone",
+                "name": "phone"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NewCustomer",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_customers_create"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/customers/{id}",
+      "operationId": "getCustomer",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "get"
+        ],
+        "asyncPath": [
+          "customers",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_customers_get"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /v1/customers/{id}",
+      "operationId": "updateCustomer",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "update"
+        ],
+        "asyncPath": [
+          "customers",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              },
+              {
+                "wire": "phone",
+                "name": "phone"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*NewCustomer",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_customers_update"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "update"
+      }
+    },
+    {
+      "key": "GET /v1/health",
+      "operationId": "getHealth",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "health",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "health",
+          "get"
+        ],
+        "asyncPath": [
+          "health",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Health",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "health",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_health_get"
+      },
+      "docs": {
+        "resource": "health",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /v1/orders",
+      "operationId": "listOrders",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "list"
+        ],
+        "asyncPath": [
+          "orders",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "cursor",
+              "name": "cursor"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "status",
+              "name": "status"
+            },
+            {
+              "wire": "sort",
+              "name": "sort"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "orders",
+            "paginate"
+          ],
+          "asyncPath": [
+            "orders",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListOrdersParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "cursor": "--cursor",
+          "limit": "--page-size",
+          "status": "--status",
+          "sort": "--sort"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_orders_list"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /v1/orders",
+      "operationId": "createOrder",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "create"
+        ],
+        "asyncPath": [
+          "orders",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "customer_id",
+                "name": "customer_id"
+              },
+              {
+                "wire": "status",
+                "name": "status"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NewOrder",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_orders_create"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/orders/{id}",
+      "operationId": "getOrder",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "get"
+        ],
+        "asyncPath": [
+          "orders",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_orders_get"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /v1/orders/{id}/items",
+      "operationId": "listOrderItems",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "listItems"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "list_items"
+        ],
+        "asyncPath": [
+          "orders",
+          "list_items"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "ListItems",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "list-items"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_orders_list_items"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "listItems"
+      }
+    },
+    {
+      "key": "POST /v1/orders/{id}/items",
+      "operationId": "addOrderItem",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "addItem"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "add_item"
+        ],
+        "asyncPath": [
+          "orders",
+          "add_item"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "sku",
+                "name": "sku"
+              },
+              {
+                "wire": "quantity",
+                "name": "quantity"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "AddItem",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "NewLineItem",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "add-item"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_orders_add_item"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "addItem"
+      }
+    },
+    {
+      "key": "POST /v1/shipments",
+      "operationId": "createShipment",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "shipments",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "shipments",
+          "create"
+        ],
+        "asyncPath": [
+          "shipments",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "order_id",
+                "name": "order_id"
+              },
+              {
+                "wire": "carrier",
+                "name": "carrier"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Shipments",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NewShipment",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "shipments",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_shipments_create"
+      },
+      "docs": {
+        "resource": "shipments",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/shipments/{id}",
+      "operationId": "getShipment",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "shipments",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "shipments",
+          "get"
+        ],
+        "asyncPath": [
+          "shipments",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Shipments",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "shipments",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "harbor_shipments_get"
+      },
+      "docs": {
+        "resource": "shipments",
+        "method": "get"
+      }
+    }
+  ]
+}

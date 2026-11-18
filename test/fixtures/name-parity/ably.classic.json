@@ -1,0 +1,270 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Platform API",
+    "version": "1.1.0",
+    "baseUrl": "https://rest.ably.io"
+  },
+  "env": {
+    "ts": {
+      "credential": "PLATFORM_API_KEY",
+      "baseUrl": "PLATFORM_BASE_URL"
+    },
+    "python": {
+      "credential": "PLATFORM_API_API_KEY",
+      "baseUrl": "PLATFORM_API_BASE_URL"
+    },
+    "go": {
+      "credential": "PLATFORM_API_KEY",
+      "baseUrl": "PLATFORM_BASE_URL"
+    },
+    "cli": {
+      "credential": "PLATFORM_API_API_KEY",
+      "baseUrl": "PLATFORM_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "PLATFORM_API_KEY",
+      "baseUrl": "PLATFORM_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "platform-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PlatformClient"
+    },
+    "python": {
+      "name": "platform-api",
+      "importRoot": "src",
+      "module": "platform_api",
+      "clientClass": "PlatformClient",
+      "asyncClientClass": "AsyncPlatformClient"
+    },
+    "go": {
+      "module": "example.com/platform",
+      "dir": "go",
+      "pkg": "platform",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "platform-api",
+      "entry": "bin/platform-api.mjs"
+    },
+    "mcp": {
+      "bin": "platform-api-mcp",
+      "entry": "bin/platform-api-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /channels/{channel_id}",
+      "operationId": "getMetadataOfChannel",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "channels",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "channel_id"
+          },
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "channels",
+          "get"
+        ],
+        "asyncPath": [
+          "channels",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "channel_id",
+              "name": "channel_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "format",
+              "name": "format"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Ably-Version",
+              "name": "x_ably_version"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Channels",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "channel_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetMetadataOfChannelParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "channels",
+          "get"
+        ],
+        "positionals": [
+          "channel_id"
+        ],
+        "flags": {
+          "format": "--format",
+          "X-Ably-Version": "--x-ably-version"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "platform_channels_get"
+      },
+      "docs": {
+        "resource": "channels",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /channels/{channel_id}/presence",
+      "operationId": "getPresenceOfChannel",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "channels",
+          "getPresence"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "channel_id"
+          },
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "channels",
+          "get_presence"
+        ],
+        "asyncPath": [
+          "channels",
+          "get_presence"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "channel_id",
+              "name": "channel_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "format",
+              "name": "format"
+            },
+            {
+              "wire": "clientId",
+              "name": "client_id"
+            },
+            {
+              "wire": "connectionId",
+              "name": "connection_id"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-Ably-Version",
+              "name": "x_ably_version"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Channels",
+        "method": "GetPresence",
+        "pathArgs": [
+          {
+            "wire": "channel_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetPresenceOfChannelParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "channels",
+          "get-presence"
+        ],
+        "positionals": [
+          "channel_id"
+        ],
+        "flags": {
+          "format": "--format",
+          "clientId": "--client-id",
+          "connectionId": "--connection-id",
+          "limit": "--limit",
+          "X-Ably-Version": "--x-ably-version"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "platform_channels_get_presence"
+      },
+      "docs": {
+        "resource": "channels",
+        "method": "getPresence"
+      }
+    }
+  ]
+}

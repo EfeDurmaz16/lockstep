@@ -1,0 +1,6245 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Resend",
+    "version": "1.1.0",
+    "baseUrl": "https://api.resend.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "RESEND_API_KEY",
+      "baseUrl": "RESEND_BASE_URL"
+    },
+    "python": {
+      "credential": "RESEND_API_KEY",
+      "baseUrl": "RESEND_BASE_URL"
+    },
+    "go": {
+      "credential": "RESEND_API_KEY",
+      "baseUrl": "RESEND_BASE_URL"
+    },
+    "cli": {
+      "credential": "RESEND_API_KEY",
+      "baseUrl": "RESEND_BASE_URL"
+    },
+    "mcp": {
+      "credential": "RESEND_API_KEY",
+      "baseUrl": "RESEND_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "resend",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "ResendClient"
+    },
+    "python": {
+      "name": "resend",
+      "importRoot": "src",
+      "module": "resend",
+      "clientClass": "ResendClient",
+      "asyncClientClass": "AsyncResendClient"
+    },
+    "go": {
+      "module": "example.com/resend",
+      "dir": "go",
+      "pkg": "resend",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "resend",
+      "entry": "bin/resend.mjs"
+    },
+    "mcp": {
+      "bin": "resend-mcp",
+      "entry": "bin/resend-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /inboxes/{inbox_id}/agent",
+      "operationId": "inboxes/get-agent",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "getAgent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "get_agent"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "get_agent"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetAgent",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "get-agent"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_get_agent"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "getAgent"
+      }
+    },
+    {
+      "key": "PATCH /inboxes/{inbox_id}/agent",
+      "operationId": "inboxes/update-agent",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "updateAgent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "update_agent"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "update_agent"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "UpdateAgent",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "update-agent"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_update_agent"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "updateAgent"
+      }
+    },
+    {
+      "key": "GET /api-keys",
+      "operationId": "api-keys/list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "apiKeys",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "api_keys",
+          "list"
+        ],
+        "asyncPath": [
+          "api_keys",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "APIKeys",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "api-keys",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_api_keys_list"
+      },
+      "docs": {
+        "resource": "apiKeys",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /api-keys",
+      "operationId": "api-keys/create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "apiKeys",
+          "create"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "api_keys",
+          "create"
+        ],
+        "asyncPath": [
+          "api_keys",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "APIKeys",
+        "method": "Create",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "api-keys",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_api_keys_create"
+      },
+      "docs": {
+        "resource": "apiKeys",
+        "method": "create"
+      }
+    },
+    {
+      "key": "PATCH /api-keys/{api_key_id}",
+      "operationId": "api-keys/update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "apiKeys",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "api_key_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "api_keys",
+          "update"
+        ],
+        "asyncPath": [
+          "api_keys",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "api_key_id",
+              "name": "api_key_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "APIKeys",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "api_key_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "api-keys",
+          "update"
+        ],
+        "positionals": [
+          "api_key_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_api_keys_update"
+      },
+      "docs": {
+        "resource": "apiKeys",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /api-keys/{api_key_id}",
+      "operationId": "api-keys/remove",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "apiKeys",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "api_key_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "api_keys",
+          "remove"
+        ],
+        "asyncPath": [
+          "api_keys",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "api_key_id",
+              "name": "api_key_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "APIKeys",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "api_key_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "api-keys",
+          "remove"
+        ],
+        "positionals": [
+          "api_key_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_api_keys_remove"
+      },
+      "docs": {
+        "resource": "apiKeys",
+        "method": "remove"
+      }
+    },
+    {
+      "key": "GET /emails/{email_id}/attachments",
+      "operationId": "emails/list-attachments",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "listAttachments"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "list_attachments"
+        ],
+        "asyncPath": [
+          "emails",
+          "list_attachments"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetAttachments",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "list-attachments"
+        ],
+        "positionals": [
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_list_attachments"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "listAttachments"
+      }
+    },
+    {
+      "key": "GET /emails/{email_id}/attachments/{attachment_id}",
+      "operationId": "emails/get-attachment",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "getAttachment"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          },
+          {
+            "slot": "path",
+            "name": "attachment_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "get_attachment"
+        ],
+        "asyncPath": [
+          "emails",
+          "get_attachment"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            },
+            {
+              "wire": "attachment_id",
+              "name": "attachment_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetAttachment",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "attachment_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "get-attachment"
+        ],
+        "positionals": [
+          "email_id",
+          "attachment_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_get_attachment"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "getAttachment"
+      }
+    },
+    {
+      "key": "GET /emails/receiving/{email_id}/attachments",
+      "operationId": "emails/list-receiving-attachments",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "listReceivingAttachments"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "list_receiving_attachments"
+        ],
+        "asyncPath": [
+          "emails",
+          "list_receiving_attachments"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetReceivingAttachments",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "list-receiving-attachments"
+        ],
+        "positionals": [
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_list_receiving_attachments"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "listReceivingAttachments"
+      }
+    },
+    {
+      "key": "GET /emails/receiving/{email_id}/attachments/{attachment_id}",
+      "operationId": "emails/get-receiving-attachment",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "getReceivingAttachment"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          },
+          {
+            "slot": "path",
+            "name": "attachment_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "get_receiving_attachment"
+        ],
+        "asyncPath": [
+          "emails",
+          "get_receiving_attachment"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            },
+            {
+              "wire": "attachment_id",
+              "name": "attachment_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetReceivingAttachment",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "attachment_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "get-receiving-attachment"
+        ],
+        "positionals": [
+          "email_id",
+          "attachment_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_get_receiving_attachment"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "getReceivingAttachment"
+      }
+    },
+    {
+      "key": "GET /webhooks/{webhook_id}/events/{event_id}/attempts",
+      "operationId": "webhooks/list-event-attempts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "listEventAttempts"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          },
+          {
+            "slot": "path",
+            "name": "event_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "list_event_attempts"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "list_event_attempts"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            },
+            {
+              "wire": "event_id",
+              "name": "event_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "GetEventAttempts",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "event_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "list-event-attempts"
+        ],
+        "positionals": [
+          "webhook_id",
+          "event_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_list_event_attempts"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "listEventAttempts"
+      }
+    },
+    {
+      "key": "POST /emails/batch",
+      "operationId": "emails/send-batch",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "sendBatch"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "send_batch"
+        ],
+        "asyncPath": [
+          "emails",
+          "send_batch"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "SendBatch",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "send-batch"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_send_batch"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "sendBatch"
+      }
+    },
+    {
+      "key": "POST /suppressions/batch/add",
+      "operationId": "suppressions/batch-add",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "suppressions",
+          "addBatch"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "suppressions",
+          "add_batch"
+        ],
+        "asyncPath": [
+          "suppressions",
+          "add_batch"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Suppressions",
+        "method": "AddBatch",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "suppressions",
+          "add-batch"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_suppressions_add_batch"
+      },
+      "docs": {
+        "resource": "suppressions",
+        "method": "addBatch"
+      }
+    },
+    {
+      "key": "POST /suppressions/batch/remove",
+      "operationId": "suppressions/batch-remove",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "suppressions",
+          "removeBatch"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "suppressions",
+          "remove_batch"
+        ],
+        "asyncPath": [
+          "suppressions",
+          "remove_batch"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Suppressions",
+        "method": "RemoveBatch",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "suppressions",
+          "remove-batch"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_suppressions_remove_batch"
+      },
+      "docs": {
+        "resource": "suppressions",
+        "method": "removeBatch"
+      }
+    },
+    {
+      "key": "GET /broadcasts",
+      "operationId": "broadcasts/list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "list"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_list"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /broadcasts",
+      "operationId": "broadcasts/create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "create"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "create"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "Create",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_create"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /broadcasts/{id}",
+      "operationId": "broadcasts/get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "get"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_get"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /broadcasts/{id}",
+      "operationId": "broadcasts/update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "update"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_update"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /broadcasts/{id}",
+      "operationId": "broadcasts/remove",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "remove"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "remove"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_remove"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "remove"
+      }
+    },
+    {
+      "key": "POST /emails/{email_id}/cancel",
+      "operationId": "emails/cancel",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "cancel"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "cancel"
+        ],
+        "asyncPath": [
+          "emails",
+          "cancel"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "Cancel",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "cancel"
+        ],
+        "positionals": [
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_cancel"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "cancel"
+      }
+    },
+    {
+      "key": "POST /broadcasts/{id}/cancel",
+      "operationId": "broadcasts/cancel",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "cancel"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "cancel"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "cancel"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "Cancel",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "cancel"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_cancel"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "cancel"
+      }
+    },
+    {
+      "key": "POST /domains/claim",
+      "operationId": "domains/create-claim",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "createClaim"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "create_claim"
+        ],
+        "asyncPath": [
+          "domains",
+          "create_claim"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "CreateClaim",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "create-claim"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_create_claim"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "createClaim"
+      }
+    },
+    {
+      "key": "GET /domains/{domain_id}/claim",
+      "operationId": "domains/get-claim",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "getClaim"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "domain_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "get_claim"
+        ],
+        "asyncPath": [
+          "domains",
+          "get_claim"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "domain_id",
+              "name": "domain_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "GetClaim",
+        "pathArgs": [
+          {
+            "wire": "domain_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "get-claim"
+        ],
+        "positionals": [
+          "domain_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_get_claim"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "getClaim"
+      }
+    },
+    {
+      "key": "GET /broadcasts/{id}/clicked-links",
+      "operationId": "broadcasts/list-clicked-links",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "listClickedLinks"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "list_clicked_links"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "list_clicked_links"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "GetClickedLinks",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "list-clicked-links"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_list_clicked_links"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "listClickedLinks"
+      }
+    },
+    {
+      "key": "GET /domains",
+      "operationId": "domains/list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "list"
+        ],
+        "asyncPath": [
+          "domains",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_list"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /domains",
+      "operationId": "domains/create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "create"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "create"
+        ],
+        "asyncPath": [
+          "domains",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "Create",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_create"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /domains/{domain_id}",
+      "operationId": "domains/get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "domain_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "get"
+        ],
+        "asyncPath": [
+          "domains",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "domain_id",
+              "name": "domain_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "domain_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "get"
+        ],
+        "positionals": [
+          "domain_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_get"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /domains/{domain_id}",
+      "operationId": "domains/update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "domain_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "update"
+        ],
+        "asyncPath": [
+          "domains",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "domain_id",
+              "name": "domain_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "domain_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "update"
+        ],
+        "positionals": [
+          "domain_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_update"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /domains/{domain_id}",
+      "operationId": "domains/remove",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "domain_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "remove"
+        ],
+        "asyncPath": [
+          "domains",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "domain_id",
+              "name": "domain_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "domain_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "remove"
+        ],
+        "positionals": [
+          "domain_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_remove"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "remove"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/drafts",
+      "operationId": "inboxes/list-drafts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "listDrafts"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "list_drafts"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "list_drafts"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetDrafts",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "list-drafts"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_list_drafts"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "listDrafts"
+      }
+    },
+    {
+      "key": "POST /inboxes/{inbox_id}/drafts",
+      "operationId": "inboxes/create-draft",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "createDraft"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "create_draft"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "create_draft"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "CreateDraft",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "create-draft"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_create_draft"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "createDraft"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/drafts/{draft_id}",
+      "operationId": "inboxes/get-draft",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "getDraft"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "draft_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "get_draft"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "get_draft"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "draft_id",
+              "name": "draft_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetDraft",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "draft_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "get-draft"
+        ],
+        "positionals": [
+          "inbox_id",
+          "draft_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_get_draft"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "getDraft"
+      }
+    },
+    {
+      "key": "PATCH /inboxes/{inbox_id}/drafts/{draft_id}",
+      "operationId": "inboxes/update-draft",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "updateDraft"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "draft_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "update_draft"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "update_draft"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "draft_id",
+              "name": "draft_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "UpdateDraft",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "draft_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "update-draft"
+        ],
+        "positionals": [
+          "inbox_id",
+          "draft_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_update_draft"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "updateDraft"
+      }
+    },
+    {
+      "key": "DELETE /inboxes/{inbox_id}/drafts/{draft_id}",
+      "operationId": "inboxes/remove-draft",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "removeDraft"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "draft_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "remove_draft"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "remove_draft"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "draft_id",
+              "name": "draft_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "RemoveDraft",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "draft_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "remove-draft"
+        ],
+        "positionals": [
+          "inbox_id",
+          "draft_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_remove_draft"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "removeDraft"
+      }
+    },
+    {
+      "key": "POST /broadcasts/{id}/duplicate",
+      "operationId": "broadcasts/duplicate",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "duplicate"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "duplicate"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "duplicate"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "Duplicate",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "duplicate"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_duplicate"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "duplicate"
+      }
+    },
+    {
+      "key": "GET /emails",
+      "operationId": "emails/list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "list"
+        ],
+        "asyncPath": [
+          "emails",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_list"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /emails",
+      "operationId": "emails/send",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "send"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "send"
+        ],
+        "asyncPath": [
+          "emails",
+          "send"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "Send",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "send"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_send"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "send"
+      }
+    },
+    {
+      "key": "GET /emails/{email_id}",
+      "operationId": "emails/get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "get"
+        ],
+        "asyncPath": [
+          "emails",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "get"
+        ],
+        "positionals": [
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_get"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /emails/{email_id}",
+      "operationId": "emails/update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "update"
+        ],
+        "asyncPath": [
+          "emails",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "update"
+        ],
+        "positionals": [
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_update"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "update"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/threads/{thread_id}/emails",
+      "operationId": "inboxes/list-thread-emails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "listThreadEmails"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "list_thread_emails"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "list_thread_emails"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetThreadEmails",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "list-thread-emails"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_list_thread_emails"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "listThreadEmails"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}",
+      "operationId": "inboxes/get-thread-email",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "getThreadEmail"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          },
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "get_thread_email"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "get_thread_email"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            },
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetThreadEmail",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "get-thread-email"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id",
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_get_thread_email"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "getThreadEmail"
+      }
+    },
+    {
+      "key": "GET /webhooks/{webhook_id}/events",
+      "operationId": "webhooks/list-events",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "listEvents"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "list_events"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "list_events"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "GetEvents",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "list-events"
+        ],
+        "positionals": [
+          "webhook_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_list_events"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "listEvents"
+      }
+    },
+    {
+      "key": "GET /webhooks/{webhook_id}/events/{event_id}",
+      "operationId": "webhooks/get-event",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "getEvent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          },
+          {
+            "slot": "path",
+            "name": "event_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "get_event"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "get_event"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            },
+            {
+              "wire": "event_id",
+              "name": "event_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "GetEvent",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "event_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "get-event"
+        ],
+        "positionals": [
+          "webhook_id",
+          "event_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_get_event"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "getEvent"
+      }
+    },
+    {
+      "key": "POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward",
+      "operationId": "inboxes/forward-thread-email",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "forwardThreadEmail"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          },
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "forward_thread_email"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "forward_thread_email"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            },
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "ForwardThreadEmail",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "forward-thread-email"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id",
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_forward_thread_email"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "forwardThreadEmail"
+      }
+    },
+    {
+      "key": "GET /oauth/grants",
+      "operationId": "oauth/list-grants",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "oauthGrants",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "oauth_grants",
+          "list"
+        ],
+        "asyncPath": [
+          "oauth_grants",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "OauthGrants",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "oauth-grants",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_oauth_grants_list"
+      },
+      "docs": {
+        "resource": "oauthGrants",
+        "method": "list"
+      }
+    },
+    {
+      "key": "DELETE /oauth/grants/{oauth_grant_id}",
+      "operationId": "oauth/revoke-grant",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "oauthGrants",
+          "revoke"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "oauth_grant_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "oauth_grants",
+          "revoke"
+        ],
+        "asyncPath": [
+          "oauth_grants",
+          "revoke"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "oauth_grant_id",
+              "name": "oauth_grant_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "OauthGrants",
+        "method": "Revoke",
+        "pathArgs": [
+          {
+            "wire": "oauth_grant_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "oauth-grants",
+          "revoke"
+        ],
+        "positionals": [
+          "oauth_grant_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_oauth_grants_revoke"
+      },
+      "docs": {
+        "resource": "oauthGrants",
+        "method": "revoke"
+      }
+    },
+    {
+      "key": "GET /inboxes",
+      "operationId": "inboxes/list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "list"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_list"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /inboxes",
+      "operationId": "inboxes/create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "create"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "create"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "Create",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_create"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}",
+      "operationId": "inboxes/get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "get"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "get"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_get"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /inboxes/{inbox_id}",
+      "operationId": "inboxes/update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "update"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "update"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_update"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /inboxes/{inbox_id}",
+      "operationId": "inboxes/remove",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "remove"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "remove"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_remove"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "remove"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/labels",
+      "operationId": "inboxes/list-labels",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "listLabels"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "list_labels"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "list_labels"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetLabels",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "list-labels"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_list_labels"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "listLabels"
+      }
+    },
+    {
+      "key": "POST /inboxes/{inbox_id}/labels",
+      "operationId": "inboxes/create-label",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "createLabel"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "create_label"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "create_label"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "CreateLabel",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "create-label"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_create_label"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "createLabel"
+      }
+    },
+    {
+      "key": "PATCH /inboxes/{inbox_id}/labels/{label_id}",
+      "operationId": "inboxes/update-label",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "updateLabel"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "label_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "update_label"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "update_label"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "label_id",
+              "name": "label_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "UpdateLabel",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "label_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "update-label"
+        ],
+        "positionals": [
+          "inbox_id",
+          "label_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_update_label"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "updateLabel"
+      }
+    },
+    {
+      "key": "DELETE /inboxes/{inbox_id}/labels/{label_id}",
+      "operationId": "inboxes/remove-label",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "removeLabel"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "label_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "remove_label"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "remove_label"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "label_id",
+              "name": "label_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "RemoveLabel",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "label_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "remove-label"
+        ],
+        "positionals": [
+          "inbox_id",
+          "label_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_remove_label"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "removeLabel"
+      }
+    },
+    {
+      "key": "POST /inboxes/{inbox_id}/threads/{thread_id}/labels",
+      "operationId": "inboxes/add-thread-labels",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "addThreadLabels"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "add_thread_labels"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "add_thread_labels"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "AddThreadLabels",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "add-thread-labels"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_add_thread_labels"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "addThreadLabels"
+      }
+    },
+    {
+      "key": "PUT /inboxes/{inbox_id}/threads/{thread_id}/labels",
+      "operationId": "inboxes/set-thread-labels",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "setThreadLabels"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "set_thread_labels"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "set_thread_labels"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "SetThreadLabels",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "set-thread-labels"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_set_thread_labels"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "setThreadLabels"
+      }
+    },
+    {
+      "key": "DELETE /inboxes/{inbox_id}/threads/{thread_id}/labels/{label_id}",
+      "operationId": "inboxes/remove-thread-label",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "removeThreadLabel"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          },
+          {
+            "slot": "path",
+            "name": "label_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "remove_thread_label"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "remove_thread_label"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            },
+            {
+              "wire": "label_id",
+              "name": "label_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "RemoveThreadLabel",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "label_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "remove-thread-label"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id",
+          "label_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_remove_thread_label"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "removeThreadLabel"
+      }
+    },
+    {
+      "key": "GET /emails/metrics",
+      "operationId": "emails/metrics",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "listMetrics"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "list_metrics"
+        ],
+        "asyncPath": [
+          "emails",
+          "list_metrics"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetMetrics",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "list-metrics"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_list_metrics"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "listMetrics"
+      }
+    },
+    {
+      "key": "GET /emails/receiving",
+      "operationId": "emails/list-receiving",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "listReceiving"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "list_receiving"
+        ],
+        "asyncPath": [
+          "emails",
+          "list_receiving"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetReceiving",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "list-receiving"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_list_receiving"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "listReceiving"
+      }
+    },
+    {
+      "key": "GET /emails/receiving/{email_id}",
+      "operationId": "emails/get-receiving",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "getReceiving"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "get_receiving"
+        ],
+        "asyncPath": [
+          "emails",
+          "get_receiving"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "GetReceivingOp",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "get-receiving"
+        ],
+        "positionals": [
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_get_receiving"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "getReceiving"
+      }
+    },
+    {
+      "key": "GET /broadcasts/{id}/recipients",
+      "operationId": "broadcasts/recipients",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "listRecipients"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "list_recipients"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "list_recipients"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "GetRecipients",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "list-recipients"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_list_recipients"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "listRecipients"
+      }
+    },
+    {
+      "key": "POST /webhooks/{webhook_id}/events/{event_id}/replay",
+      "operationId": "webhooks/replay-event",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "replayEvent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          },
+          {
+            "slot": "path",
+            "name": "event_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "replay_event"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "replay_event"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            },
+            {
+              "wire": "event_id",
+              "name": "event_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "ReplayEvent",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "event_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "replay-event"
+        ],
+        "positionals": [
+          "webhook_id",
+          "event_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_replay_event"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "replayEvent"
+      }
+    },
+    {
+      "key": "POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply",
+      "operationId": "inboxes/reply-thread-email",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "replyThreadEmail"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          },
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "reply_thread_email"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "reply_thread_email"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            },
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "ReplyThreadEmail",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "reply-thread-email"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id",
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_reply_thread_email"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "replyThreadEmail"
+      }
+    },
+    {
+      "key": "POST /webhooks/{webhook_id}/signing-secret/rotate",
+      "operationId": "webhooks/rotate-signing-secret",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "rotateSigningSecret"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "rotate_signing_secret"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "rotate_signing_secret"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "RotateSigningSecret",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "rotate-signing-secret"
+        ],
+        "positionals": [
+          "webhook_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_rotate_signing_secret"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "rotateSigningSecret"
+      }
+    },
+    {
+      "key": "POST /broadcasts/{id}/send",
+      "operationId": "broadcasts/send",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "broadcasts",
+          "send"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "broadcasts",
+          "send"
+        ],
+        "asyncPath": [
+          "broadcasts",
+          "send"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Broadcasts",
+        "method": "Send",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "broadcasts",
+          "send"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_broadcasts_send"
+      },
+      "docs": {
+        "resource": "broadcasts",
+        "method": "send"
+      }
+    },
+    {
+      "key": "POST /inboxes/{inbox_id}/drafts/{draft_id}/send",
+      "operationId": "inboxes/send-draft",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "sendDraft"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "draft_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "send_draft"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "send_draft"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "draft_id",
+              "name": "draft_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "SendDraft",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "draft_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "send-draft"
+        ],
+        "positionals": [
+          "inbox_id",
+          "draft_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_send_draft"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "sendDraft"
+      }
+    },
+    {
+      "key": "POST /emails/{email_id}/share",
+      "operationId": "emails/share",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emails",
+          "share"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "email_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "emails",
+          "share"
+        ],
+        "asyncPath": [
+          "emails",
+          "share"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "email_id",
+              "name": "email_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Emails",
+        "method": "Share",
+        "pathArgs": [
+          {
+            "wire": "email_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "emails",
+          "share"
+        ],
+        "positionals": [
+          "email_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_emails_share"
+      },
+      "docs": {
+        "resource": "emails",
+        "method": "share"
+      }
+    },
+    {
+      "key": "GET /suppressions",
+      "operationId": "suppressions/list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "suppressions",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "suppressions",
+          "list"
+        ],
+        "asyncPath": [
+          "suppressions",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Suppressions",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "suppressions",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_suppressions_list"
+      },
+      "docs": {
+        "resource": "suppressions",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /suppressions",
+      "operationId": "suppressions/add",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "suppressions",
+          "add"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "suppressions",
+          "add"
+        ],
+        "asyncPath": [
+          "suppressions",
+          "add"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Suppressions",
+        "method": "Add",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "suppressions",
+          "add"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_suppressions_add"
+      },
+      "docs": {
+        "resource": "suppressions",
+        "method": "add"
+      }
+    },
+    {
+      "key": "GET /suppressions/{suppression}",
+      "operationId": "suppressions/get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "suppressions",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "suppression"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "suppressions",
+          "get"
+        ],
+        "asyncPath": [
+          "suppressions",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "suppression",
+              "name": "suppression"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Suppressions",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "suppression",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "suppressions",
+          "get"
+        ],
+        "positionals": [
+          "suppression"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_suppressions_get"
+      },
+      "docs": {
+        "resource": "suppressions",
+        "method": "get"
+      }
+    },
+    {
+      "key": "DELETE /suppressions/{suppression}",
+      "operationId": "suppressions/remove",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "suppressions",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "suppression"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "suppressions",
+          "remove"
+        ],
+        "asyncPath": [
+          "suppressions",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "suppression",
+              "name": "suppression"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Suppressions",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "suppression",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "suppressions",
+          "remove"
+        ],
+        "positionals": [
+          "suppression"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_suppressions_remove"
+      },
+      "docs": {
+        "resource": "suppressions",
+        "method": "remove"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/threads",
+      "operationId": "inboxes/list-threads",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "listThreads"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "list_threads"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "list_threads"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetThreads",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "list-threads"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_list_threads"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "listThreads"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/threads/search",
+      "operationId": "inboxes/search-threads",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "searchThreads"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "search_threads"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "search_threads"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "SearchThreads",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "search-threads"
+        ],
+        "positionals": [
+          "inbox_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_search_threads"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "searchThreads"
+      }
+    },
+    {
+      "key": "GET /inboxes/{inbox_id}/threads/{thread_id}",
+      "operationId": "inboxes/get-thread",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "getThread"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "get_thread"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "get_thread"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "GetThread",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "get-thread"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_get_thread"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "getThread"
+      }
+    },
+    {
+      "key": "PATCH /inboxes/{inbox_id}/threads/{thread_id}",
+      "operationId": "inboxes/update-thread",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "updateThread"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "update_thread"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "update_thread"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "UpdateThread",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "update-thread"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_update_thread"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "updateThread"
+      }
+    },
+    {
+      "key": "DELETE /inboxes/{inbox_id}/threads/{thread_id}",
+      "operationId": "inboxes/remove-thread",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "inboxes",
+          "removeThread"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "inbox_id"
+          },
+          {
+            "slot": "path",
+            "name": "thread_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "inboxes",
+          "remove_thread"
+        ],
+        "asyncPath": [
+          "inboxes",
+          "remove_thread"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "inbox_id",
+              "name": "inbox_id"
+            },
+            {
+              "wire": "thread_id",
+              "name": "thread_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Inboxes",
+        "method": "RemoveThread",
+        "pathArgs": [
+          {
+            "wire": "inbox_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "thread_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "inboxes",
+          "remove-thread"
+        ],
+        "positionals": [
+          "inbox_id",
+          "thread_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_inboxes_remove_thread"
+      },
+      "docs": {
+        "resource": "inboxes",
+        "method": "removeThread"
+      }
+    },
+    {
+      "key": "POST /domains/{domain_id}/verify",
+      "operationId": "domains/verify",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "verify"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "domain_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "verify"
+        ],
+        "asyncPath": [
+          "domains",
+          "verify"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "domain_id",
+              "name": "domain_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "Verify",
+        "pathArgs": [
+          {
+            "wire": "domain_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "verify"
+        ],
+        "positionals": [
+          "domain_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_verify"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "verify"
+      }
+    },
+    {
+      "key": "POST /domains/{domain_id}/claim/verify",
+      "operationId": "domains/verify-claim",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "domains",
+          "verifyClaim"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "domain_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "domains",
+          "verify_claim"
+        ],
+        "asyncPath": [
+          "domains",
+          "verify_claim"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "domain_id",
+              "name": "domain_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Domains",
+        "method": "VerifyClaim",
+        "pathArgs": [
+          {
+            "wire": "domain_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "domains",
+          "verify-claim"
+        ],
+        "positionals": [
+          "domain_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_domains_verify_claim"
+      },
+      "docs": {
+        "resource": "domains",
+        "method": "verifyClaim"
+      }
+    },
+    {
+      "key": "GET /webhooks",
+      "operationId": "webhooks/list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "list"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_list"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /webhooks",
+      "operationId": "webhooks/create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "create"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "create"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "Create",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_create"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /webhooks/{webhook_id}",
+      "operationId": "webhooks/get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "get"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "get"
+        ],
+        "positionals": [
+          "webhook_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_get"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /webhooks/{webhook_id}",
+      "operationId": "webhooks/update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "update"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "update"
+        ],
+        "positionals": [
+          "webhook_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_update"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /webhooks/{webhook_id}",
+      "operationId": "webhooks/remove",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooks",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webhook_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks",
+          "remove"
+        ],
+        "asyncPath": [
+          "webhooks",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webhook_id",
+              "name": "webhook_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Webhooks",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "webhook_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks",
+          "remove"
+        ],
+        "positionals": [
+          "webhook_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "resend_webhooks_remove"
+      },
+      "docs": {
+        "resource": "webhooks",
+        "method": "remove"
+      }
+    }
+  ]
+}

@@ -1,0 +1,268 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Cold Notes",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "COLD_NOTES_API_KEY",
+      "baseUrl": "COLD_NOTES_BASE_URL"
+    },
+    "python": {
+      "credential": "COLD_NOTES_API_KEY",
+      "baseUrl": "COLD_NOTES_BASE_URL"
+    },
+    "go": {
+      "credential": "COLDNOTES_API_KEY",
+      "baseUrl": "COLDNOTES_BASE_URL"
+    },
+    "cli": {
+      "credential": "COLD_NOTES_API_KEY",
+      "baseUrl": "COLD_NOTES_BASE_URL"
+    },
+    "mcp": {
+      "credential": "COLD_NOTES_API_KEY",
+      "baseUrl": "COLD_NOTES_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "cold-notes",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "ColdNotesClient"
+    },
+    "python": {
+      "name": "cold-notes",
+      "importRoot": "src",
+      "module": "cold_notes",
+      "clientClass": "ColdNotesClient",
+      "asyncClientClass": "AsyncColdNotesClient"
+    },
+    "go": {
+      "module": "example.com/coldnotes",
+      "dir": "go",
+      "pkg": "coldnotes",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "cold-notes",
+      "entry": "bin/cold-notes.mjs"
+    },
+    "mcp": {
+      "bin": "cold-notes-mcp",
+      "entry": "bin/cold-notes-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /notes",
+      "operationId": "listNotes",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "list"
+        ],
+        "asyncPath": [
+          "notes",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "cold_notes_notes_list"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /notes",
+      "operationId": "createNote",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "create"
+        ],
+        "asyncPath": [
+          "notes",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "title",
+                "name": "title"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NoteIn",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "cold_notes_notes_create"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /notes/{id}",
+      "operationId": "getNote",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "get"
+        ],
+        "asyncPath": [
+          "notes",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "cold_notes_notes_get"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "get"
+      }
+    }
+  ]
+}

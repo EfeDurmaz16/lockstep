@@ -1,0 +1,375 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Twilio SendGrid Mail API",
+    "version": "1.0.0",
+    "baseUrl": "https://api.sendgrid.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "TWILIO_SENDGRID_MAIL_API_KEY",
+      "baseUrl": "TWILIO_SENDGRID_MAIL_BASE_URL"
+    },
+    "python": {
+      "credential": "TWILIO_SENDGRID_MAIL_API_API_KEY",
+      "baseUrl": "TWILIO_SENDGRID_MAIL_API_BASE_URL"
+    },
+    "go": {
+      "credential": "TWILIOSENDGRIDMAIL_API_KEY",
+      "baseUrl": "TWILIOSENDGRIDMAIL_BASE_URL"
+    },
+    "cli": {
+      "credential": "TWILIO_SENDGRID_MAIL_API_API_KEY",
+      "baseUrl": "TWILIO_SENDGRID_MAIL_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "TWILIO_SEND_GRID_MAIL_API_KEY",
+      "baseUrl": "TWILIO_SEND_GRID_MAIL_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "twilio-sendgrid-mail-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "TwilioSendGridMailClient"
+    },
+    "python": {
+      "name": "twilio-sendgrid-mail-api",
+      "importRoot": "src",
+      "module": "twilio_sendgrid_mail_api",
+      "clientClass": "TwilioSendGridMailClient",
+      "asyncClientClass": "AsyncTwilioSendGridMailClient"
+    },
+    "go": {
+      "module": "example.com/twiliosendgridmail",
+      "dir": "go",
+      "pkg": "twiliosendgridmail",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "twilio-sendgrid-mail-api",
+      "entry": "bin/twilio-sendgrid-mail-api.mjs"
+    },
+    "mcp": {
+      "bin": "twilio-sendgrid-mail-api-mcp",
+      "entry": "bin/twilio-sendgrid-mail-api-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /v3/mail/batch",
+      "operationId": "CreateMailBatch",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "mail",
+          "createBatch"
+        ],
+        "args": [
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "mail",
+          "create_batch"
+        ],
+        "asyncPath": [
+          "mail",
+          "create_batch"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "on-behalf-of",
+              "name": "on_behalf_of"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Mail",
+        "method": "CreateBatch",
+        "pathArgs": [],
+        "params": {
+          "type": "CreateMailBatchParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "mail",
+          "create-batch"
+        ],
+        "positionals": [],
+        "flags": {
+          "on-behalf-of": "--on-behalf-of"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "twilio_send_grid_mail_mail_create_batch"
+      },
+      "docs": {
+        "resource": "mail",
+        "method": "createBatch"
+      }
+    },
+    {
+      "key": "GET /v3/mail/batch/{batch_id}",
+      "operationId": "GetMailBatch",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "mail",
+          "getBatch"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "batch_id"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "mail",
+          "get_batch"
+        ],
+        "asyncPath": [
+          "mail",
+          "get_batch"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "batch_id",
+              "name": "batch_id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "on-behalf-of",
+              "name": "on_behalf_of"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Mail",
+        "method": "GetBatch",
+        "pathArgs": [
+          {
+            "wire": "batch_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "GetMailBatchParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "mail",
+          "get-batch"
+        ],
+        "positionals": [
+          "batch_id"
+        ],
+        "flags": {
+          "on-behalf-of": "--on-behalf-of"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "twilio_send_grid_mail_mail_get_batch"
+      },
+      "docs": {
+        "resource": "mail",
+        "method": "getBatch"
+      }
+    },
+    {
+      "key": "POST /v3/mail/send",
+      "operationId": "SendMail",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "mail",
+          "send"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "mail",
+          "send"
+        ],
+        "asyncPath": [
+          "mail",
+          "send"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "Content-Encoding",
+              "name": "content_encoding"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "personalizations",
+                "name": "personalizations"
+              },
+              {
+                "wire": "from",
+                "name": "from_"
+              },
+              {
+                "wire": "reply_to",
+                "name": "reply_to"
+              },
+              {
+                "wire": "reply_to_list",
+                "name": "reply_to_list"
+              },
+              {
+                "wire": "subject",
+                "name": "subject"
+              },
+              {
+                "wire": "content",
+                "name": "content"
+              },
+              {
+                "wire": "attachments",
+                "name": "attachments"
+              },
+              {
+                "wire": "template_id",
+                "name": "template_id"
+              },
+              {
+                "wire": "headers",
+                "name": "headers_2"
+              },
+              {
+                "wire": "categories",
+                "name": "categories"
+              },
+              {
+                "wire": "custom_args",
+                "name": "custom_args"
+              },
+              {
+                "wire": "send_at",
+                "name": "send_at"
+              },
+              {
+                "wire": "batch_id",
+                "name": "batch_id"
+              },
+              {
+                "wire": "asm",
+                "name": "asm"
+              },
+              {
+                "wire": "ip_pool_name",
+                "name": "ip_pool_name"
+              },
+              {
+                "wire": "mail_settings",
+                "name": "mail_settings"
+              },
+              {
+                "wire": "tracking_settings",
+                "name": "tracking_settings"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Mail",
+        "method": "Send",
+        "pathArgs": [],
+        "body": {
+          "type": "*SendMailBody",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "SendMailParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "mail",
+          "send"
+        ],
+        "positionals": [],
+        "flags": {
+          "Content-Encoding": "--content-encoding"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "twilio_send_grid_mail_mail_send"
+      },
+      "docs": {
+        "resource": "mail",
+        "method": "send"
+      }
+    }
+  ]
+}

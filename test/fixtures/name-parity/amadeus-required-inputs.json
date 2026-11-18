@@ -1,0 +1,319 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Amadeus Required Inputs",
+    "version": "1",
+    "baseUrl": "https://example.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "AMADEUS_REQUIRED_INPUTS_API_KEY",
+      "baseUrl": "AMADEUS_REQUIRED_INPUTS_BASE_URL"
+    },
+    "python": {
+      "credential": "AMADEUS_REQUIRED_INPUTS_API_KEY",
+      "baseUrl": "AMADEUS_REQUIRED_INPUTS_BASE_URL"
+    },
+    "go": {
+      "credential": "AMADEUSREQUIREDINPUTS_API_KEY",
+      "baseUrl": "AMADEUSREQUIREDINPUTS_BASE_URL"
+    },
+    "cli": {
+      "credential": "AMADEUS_REQUIRED_INPUTS_API_KEY",
+      "baseUrl": "AMADEUS_REQUIRED_INPUTS_BASE_URL"
+    },
+    "mcp": {
+      "credential": "AMADEUS_REQUIRED_INPUTS_API_KEY",
+      "baseUrl": "AMADEUS_REQUIRED_INPUTS_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "amadeus-required-inputs",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "AmadeusRequiredInputsClient"
+    },
+    "python": {
+      "name": "amadeus-required-inputs",
+      "importRoot": "src",
+      "module": "amadeus_required_inputs",
+      "clientClass": "AmadeusRequiredInputsClient",
+      "asyncClientClass": "AsyncAmadeusRequiredInputsClient"
+    },
+    "go": {
+      "module": "example.com/amadeusrequiredinputs",
+      "dir": "go",
+      "pkg": "amadeusrequiredinputs",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "amadeus-required-inputs",
+      "entry": "bin/amadeus-required-inputs.mjs"
+    },
+    "mcp": {
+      "bin": "amadeus-required-inputs-mcp",
+      "entry": "bin/amadeus-required-inputs-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /shopping/flight-offers",
+      "operationId": "getFlightOffers",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "shoppingFlightOffers",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "shopping_flight_offers",
+          "list"
+        ],
+        "asyncPath": [
+          "shopping_flight_offers",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "originLocationCode",
+              "name": "origin_location_code"
+            },
+            {
+              "wire": "destinationLocationCode",
+              "name": "destination_location_code"
+            },
+            {
+              "wire": "departureDate",
+              "name": "departure_date"
+            },
+            {
+              "wire": "adults",
+              "name": "adults"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "X-HTTP-Method-Override",
+              "name": "x_http_method_override"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ShoppingFlightOffers",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "GetFlightOffersParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "shopping-flight-offers",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "originLocationCode": "--origin-location-code",
+          "destinationLocationCode": "--destination-location-code",
+          "departureDate": "--departure-date",
+          "adults": "--adults",
+          "X-HTTP-Method-Override": "--x-http-method-override"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "amadeus_required_inputs_shopping_flight_offers_list"
+      },
+      "docs": {
+        "resource": "shoppingFlightOffers",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /shopping/flight-offers",
+      "operationId": "createFlightOffer",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "shoppingFlightOffers",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "shopping_flight_offers",
+          "create"
+        ],
+        "asyncPath": [
+          "shopping_flight_offers",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "X-HTTP-Method-Override",
+              "name": "x_http_method_override"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "source",
+                "name": "source"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ShoppingFlightOffers",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "CreateFlightOfferBody",
+          "optional": false,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "CreateFlightOfferParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "shopping-flight-offers",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "X-HTTP-Method-Override": "--x-http-method-override"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "amadeus_required_inputs_shopping_flight_offers_create"
+      },
+      "docs": {
+        "resource": "shoppingFlightOffers",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /profiles",
+      "operationId": "listProfiles",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "profiles",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "cookies"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "profiles",
+          "list"
+        ],
+        "asyncPath": [
+          "profiles",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [
+            {
+              "wire": "tenant",
+              "name": "tenant"
+            }
+          ]
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Profiles",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListProfilesParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "profiles",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "tenant": "--tenant"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "amadeus_required_inputs_profiles_list"
+      },
+      "docs": {
+        "resource": "profiles",
+        "method": "list"
+      }
+    }
+  ]
+}

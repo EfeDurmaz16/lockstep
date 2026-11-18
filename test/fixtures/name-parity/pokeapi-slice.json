@@ -1,0 +1,224 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "PokeAPI",
+    "version": "2",
+    "baseUrl": "https://pokeapi.co/api/v2"
+  },
+  "env": {
+    "ts": {
+      "credential": "POKEAPI_API_KEY",
+      "baseUrl": "POKEAPI_BASE_URL"
+    },
+    "python": {
+      "credential": "POKEAPI_API_KEY",
+      "baseUrl": "POKEAPI_BASE_URL"
+    },
+    "go": {
+      "credential": "POKE_API_KEY",
+      "baseUrl": "POKE_BASE_URL"
+    },
+    "cli": {
+      "credential": "POKEAPI_API_KEY",
+      "baseUrl": "POKEAPI_BASE_URL"
+    },
+    "mcp": {
+      "credential": "POKE_API_API_KEY",
+      "baseUrl": "POKE_API_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "pokeapi",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PokeAPIClient"
+    },
+    "python": {
+      "name": "pokeapi",
+      "importRoot": "src",
+      "module": "pokeapi",
+      "clientClass": "PokeAPIClient",
+      "asyncClientClass": "AsyncPokeAPIClient"
+    },
+    "go": {
+      "module": "example.com/poke",
+      "dir": "go",
+      "pkg": "poke",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "pokeapi",
+      "entry": "bin/pokeapi.mjs"
+    },
+    "mcp": {
+      "bin": "pokeapi-mcp",
+      "entry": "bin/pokeapi-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /pokemon",
+      "operationId": "listPokemon",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pokemon",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pokemon",
+          "list"
+        ],
+        "asyncPath": [
+          "pokemon",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "pokemon",
+            "paginate"
+          ],
+          "asyncPath": [
+            "pokemon",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pokemon",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListPokemonParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pokemon",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "limit": "--page-size",
+          "offset": "--offset"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "poke_api_pokemon_list"
+      },
+      "docs": {
+        "resource": "pokemon",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /pokemon/{id}",
+      "operationId": "getPokemon",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pokemon",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pokemon",
+          "get"
+        ],
+        "asyncPath": [
+          "pokemon",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pokemon",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pokemon",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "poke_api_pokemon_get"
+      },
+      "docs": {
+        "resource": "pokemon",
+        "method": "get"
+      }
+    }
+  ]
+}
