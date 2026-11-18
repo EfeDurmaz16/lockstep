@@ -16,6 +16,10 @@ export const ENV_ALLOW: readonly string[] = [
   "GITHUB_ACTIONS", "GITHUB_API_URL", "GITHUB_REPOSITORY", "GITHUB_SHA", "GITHUB_REF", "GITHUB_REF_NAME", "GITHUB_HEAD_REF", "GITHUB_BASE_REF",
   "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH", "GITHUB_WORKSPACE", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "GITHUB_RUN_ID", "GITHUB_SERVER_URL",
   "GITHUB_TOKEN", "GH_TOKEN",
+  // The folder `pnpm lockstep` was typed in (package managers set it; paths resolve against it).
+  "INIT_CWD",
+  // Windows system names a child process needs to start at all.
+  "SYSTEMROOT", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT",
 ];
 
 /** Prefixes allowed as a whole. */

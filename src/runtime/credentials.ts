@@ -42,6 +42,9 @@ export interface CredentialStore {
   isSecretHeader(name: string, value: string): boolean;
 }
 
+/** Tokens for the GitHub API, in the order they are tried. bootstrap binds them to the API origin, so no other host gets them. */
+export const GITHUB_TOKEN_NAMES: readonly string[] = ["LOCKSTEP_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"];
+
 /** Secrets shorter than this are not searched for in text: a 3-character value would match everywhere. */
 const MIN_SEARCHABLE = 8;
 

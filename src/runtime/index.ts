@@ -5,7 +5,7 @@
 export { ADDRESS_CLASS_WORDS, AddressRefused, classifyAddress, describeAddress, embeddedIPv4, guardedLookup, type AddressClass, type GuardedLookupOptions } from "./address.js";
 export { ArchiveRefused, untarGz, unzip, type ArchiveLimits, type ArchiveRefusedCode, type SkipReason, type UnpackResult } from "./archive.js";
 export { createRuntimeContext, DEFAULT_ENDPOINTS, type Endpoints, type RuntimeContext, type RuntimeOptions } from "./context.js";
-export { CredentialRefused, createCredentialStore, isLoopbackHost, type Credential, type CredentialRefusedCode, type CredentialStore } from "./credentials.js";
+export { CredentialRefused, createCredentialStore, GITHUB_TOKEN_NAMES, isLoopbackHost, type Credential, type CredentialRefusedCode, type CredentialStore } from "./credentials.js";
 export {
   buildEnvView,
   ENV_ALLOW,
@@ -31,3 +31,5 @@ export {
   type WorkspaceBudget,
   type WorkspaceDeps,
 } from "./workspace.js";
+export { bootstrapRuntime, defaultRuntime, extractRuntimeFlags, RuntimeFlagError, type Bootstrap, type RuntimeFlags } from "./bootstrap.js";
+export { inlineTokenMessage, scanProject, scanProjectForInlineTokens, type InlineToken, type ProjectScan, type ProjectScanOptions } from "./config-scan.js";
