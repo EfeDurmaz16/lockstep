@@ -7,8 +7,9 @@ import { type ExampleHints, tsLiteral } from "../example-synth.js";
 import { buildDocCall } from "../doc-calls.js";
 import type { PublishConfig } from "../project.js";
 import type { LockDocs, Lockfile } from "../lockfile.js";
+import type { GenerateStyle } from "../kit/options.js";
 import { TS_OPERATION_CONTROL_NAMES, schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
-import { PAGER_PRIMARY, PAGER_DEPRECATED, type GenerateStyle, apiNameParts, methodId, uniqueParamNames, surfaceNs, pagerMethodId, isPageable, kitVersion } from "./plan.js";
+import { PAGER_PRIMARY, PAGER_DEPRECATED, apiNameParts, methodId, uniqueParamNames, surfaceNs, pagerMethodId, isPageable, kitVersion } from "./plan.js";
 
 export function tsType(schema: Schema, aliases: Map<string, string>, expand = false, hoist?: Hoist, input?: InputTypeContext): string {
   if (!expand && !(input && schemaContainsBinary(schema, input.schemas))) {

@@ -12,8 +12,9 @@ import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, rend
 import { diffIr } from "../impact.js";
 import type { PublishConfig } from "../project.js";
 import type { NamingOverlay } from "../semantic-name.js";
+import { MCP_CLASSIC_MAX, type McpMode } from "../kit/options.js";
 import { seedArg, pyLiteral } from "./shared.js";
-import { MCP_CLASSIC_MAX, type McpMode, PAGER_PRIMARY, nsPagerName, PAGER_DEPRECATED, authOf, type GenerateOptions, asyncClientClassName, clientClassName, methodIds, type SurfacePlan, buildSurfacePlan, resourceAliasMaps, groupSurfaceEntries, aliasName, isPageable, classicToolName, declaredRegistries, kitVersion } from "./plan.js";
+import { PAGER_PRIMARY, nsPagerName, PAGER_DEPRECATED, authOf, type GenerateOptions, asyncClientClassName, clientClassName, methodIds, type SurfacePlan, buildSurfacePlan, resourceAliasMaps, groupSurfaceEntries, aliasName, isPageable, classicToolName, declaredRegistries, kitVersion } from "./plan.js";
 import { cliOperationInputs } from "./cli.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;

@@ -3,7 +3,7 @@ import { jsIdent } from "../ident.js";
 import { declaredArg, dispatchParams, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "../schema.js";
 import { seedId } from "../serve.js";
 import { lookupUnit, operationSourceHash, operationUnitKey, type LockDocs, type Lockfile } from "../lockfile.js";
-import type { GenerateStyle } from "./plan.js";
+import type { GenerateStyle } from "../kit/options.js";
 
 /** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
 export const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");

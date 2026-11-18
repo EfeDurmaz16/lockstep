@@ -2,8 +2,9 @@ import { type ApiIR, type AuthScheme, type Operation, type Param, type Resource,
 import { asObject } from "../schema.js";
 import type { NamingOverlay } from "../semantic-name.js";
 import { namingFromLock } from "../lockfile.js";
+import { MCP_CLASSIC_MAX } from "../kit/options.js";
 import { schemaContainsBinary, uniqueIdent } from "./shared.js";
-import { MCP_CLASSIC_MAX, authOf, clientClassName, methodIds, methodId, lockForAliases, resourceAliasMaps, gqlResourceOf, surfaceNs, aliasName, isPageable, classicToolName } from "./plan.js";
+import { authOf, clientClassName, methodIds, methodId, lockForAliases, resourceAliasMaps, gqlResourceOf, surfaceNs, aliasName, isPageable, classicToolName } from "./plan.js";
 import { exampleCall } from "./docs.js";
 
 function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): string[] {

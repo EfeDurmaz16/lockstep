@@ -8,7 +8,7 @@ import { parseNamesConfig } from "./naming/config.js";
 import type { NamesConfig } from "./naming/engine.js";
 import { packageRoot } from "./package-root.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
-import type { GenerateStyle, McpMode } from "./generate.js";
+import type { GenerateStyle, McpMode } from "./kit/options.js";
 import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server.js";
 
 export interface ProjectEvolve {

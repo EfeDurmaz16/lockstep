@@ -10,8 +10,9 @@ import { pyModuleName } from "../py-sdk/names.js";
 import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "../py-sdk/runtime.js";
 import type { NamingOverlay } from "../semantic-name.js";
 import type { Lockfile } from "../lockfile.js";
+import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, schemaContainsBinary, uniqueIdent, lockDocsFor, pyWireArgs, pathSegments, hasStreamOps, seedArg, pyLiteral } from "./shared.js";
-import { nsPagerName, PAGER_DEPRECATED, authOf, credentialNames, type GenerateStyle, resolveStyle, pySchemaAliases, clientClassName, aliasIdent, methodIds, methodId, uniqueParamNames, opKey, type SurfaceOperationPlan, type PythonSemanticFieldPlan, buildSurfacePlan, resourceAliasMaps, gqlResourceOf, surfaceNs, groupSurfaceEntries, aliasName, camelToSnake, pagerMethodId, isPageable, kitVersion } from "./plan.js";
+import { nsPagerName, PAGER_DEPRECATED, authOf, credentialNames, pySchemaAliases, clientClassName, aliasIdent, methodIds, methodId, uniqueParamNames, opKey, type SurfaceOperationPlan, type PythonSemanticFieldPlan, buildSurfacePlan, resourceAliasMaps, gqlResourceOf, surfaceNs, groupSurfaceEntries, aliasName, camelToSnake, pagerMethodId, isPageable, kitVersion } from "./plan.js";
 import { pyType, emitPyTypes, pyListItemType, escapePyDoc, pyDoc, pyRaisesLines, pythonWireDocParameters, pythonSemanticDocParameters } from "./py-types.js";
 
 /** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */

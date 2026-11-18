@@ -19,6 +19,7 @@ import { tsSdkModuleFiles } from "../ts-sdk-modules.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "../semantic-name.js";
 import { tsMemberIdent } from "../naming/words.js";
 import { buildLockfile, formatLockfile, LOCKFILE_NAME, namingFromLock, namingUnit, type Lockfile, recordAliases } from "../lockfile.js";
+import { MCP_CLASSIC_MAX, type McpMode, type GenerateStyle } from "../kit/options.js";
 import { GENERATED_ERROR_TYPES, GENERATED_TS_RUNTIME_TYPES, GENERATED_PY_RUNTIME_TYPES, JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, reserveClientMember, schemaTypeName, pascalTypeName, uniqueIdent, pathSegments } from "./shared.js";
 import { TS_MODULE_MARK, tsSdkBrand, stripTsModuleMarks } from "./ts.js";
 import { generateTsSdkMarked } from "./ts-runtime.js";
@@ -27,11 +28,6 @@ import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
 import { generateQuickstarts, kitDocFiles } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
-
-/** Classic mode emits one tool definition per modeled operation, so operation count is tool count. */
-export const MCP_CLASSIC_MAX = 15;
-
-export type McpMode = "code" | "classic";
 
 /** Handwritten auto-pager name from C1 pins. Semantic pairs have none. */
 export const PAGER_PRIMARY = { js: "paginate", py: "paginate" } as const;
@@ -62,18 +58,6 @@ export function credentialNames(api: ApiIR): { headers: string[]; query: string[
   }
   return { headers: [...headers].sort(), query: [...query].sort() };
 }
-
-export interface GenerateStyle {
-  fullDocs?: boolean;
-  conventionalOrder?: boolean;
-  blankLineRhythm?: boolean;
-}
-
-export const DEFAULT_GENERATE_STYLE: Required<GenerateStyle> = {
-  fullDocs: true,
-  conventionalOrder: false,
-  blankLineRhythm: false,
-};
 
 const KIND_RANK: Record<OperationKind, number> = {
   create: 0,
@@ -115,14 +99,6 @@ export interface GenerateOptions {
   lockstepAction?: string;
   /** Full CHANGELOG.md text. A changelog is history, which the IR cannot derive; `lockstep bump` writes it and generate carries it. */
   changelog?: string;
-}
-
-export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
-  return {
-    fullDocs: style?.fullDocs ?? DEFAULT_GENERATE_STYLE.fullDocs,
-    conventionalOrder: style?.conventionalOrder ?? DEFAULT_GENERATE_STYLE.conventionalOrder,
-    blankLineRhythm: style?.blankLineRhythm ?? DEFAULT_GENERATE_STYLE.blankLineRhythm,
-  };
 }
 
 export function orderOperations(ops: Operation[], conventional?: boolean): Operation[] {

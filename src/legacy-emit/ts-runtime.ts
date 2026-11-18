@@ -6,8 +6,9 @@ import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, LOOSE_ROW_KEYS,
 import type { ExampleHints } from "../example-synth.js";
 import type { NamingOverlay } from "../semantic-name.js";
 import type { Lockfile } from "../lockfile.js";
+import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { TS_UNSAFE_EXPR, IDEMPOTENCY_HEADER_JSON, logicalErrorDiscriminator, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, uniqueIdent, lockDocsFor, tsWireArgs, hasStreamOps } from "./shared.js";
-import { nsPagerName, PAGER_DEPRECATED, authOf, credentialNames, type GenerateStyle, resolveStyle, schemaAliases, clientClassName, methodIds, methodId, type SurfaceOperationPlan, type SurfaceNamespacePlan, buildSurfacePlan, resourceAliasMaps, gqlResourceOf, surfaceNs, groupSurfaceEntries, aliasName, pagerMethodId, isPageable } from "./plan.js";
+import { nsPagerName, PAGER_DEPRECATED, authOf, credentialNames, schemaAliases, clientClassName, methodIds, methodId, type SurfaceOperationPlan, type SurfaceNamespacePlan, buildSurfacePlan, resourceAliasMaps, gqlResourceOf, surfaceNs, groupSurfaceEntries, aliasName, pagerMethodId, isPageable } from "./plan.js";
 import { tsType, emitTsTypes, tsListItemType, tsProp, tsOpContract, tsContractReturn, tsPagesWalker, type TsExampleContext, tsSurfaceDoc, hasPaginatedOps, tsListAll, tsQueryType, emitParamTypes, TS_MODULE_MARK, type TsSdkBrand, tsResponseKind, tsSseItemType } from "./ts.js";
 
 export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverlay | undefined, style: GenerateStyle | undefined, lock: Lockfile | undefined, brand: TsSdkBrand, hints?: ExampleHints): string {
