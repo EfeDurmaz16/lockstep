@@ -8,7 +8,12 @@ const EXCERPT_MAX = 240;
 /**
  * "lsf_" + the first 16 hex of sha256 over JSON [code, kind, blame, subject, operationKey ?? "", ...sorted anchors].
  * Never the claim text, a line number, a version or a date: rewording a claim or moving a line keeps a finding's
- * identity, so a baseline entry keeps suppressing it.
+ * identity, so a baseline entry keeps suppressing it. Adapters build anchors from structured fields only (a
+ * parameter, a field path, a phase, a route), never from message text.
+ *
+ * Blame is part of the identity on purpose (decided in F1, before PR 5 wires baselines): a finding whose blame
+ * moves (ambiguous to sdk, spec to api) is a different claim about who must fix it, so its baseline entry and its
+ * label come up for review again instead of carrying over silently.
  */
 export function fingerprint(input: Pick<Finding, "code" | "kind" | "blame" | "subject" | "operationKey" | "anchors">): string {
   const anchors = [...(input.anchors ?? [])].sort();

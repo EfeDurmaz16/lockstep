@@ -46,6 +46,17 @@ describe("fromCheckJson", () => {
   it("refuses output that is not check --json", () => {
     expect(() => fromCheckJson({ schema: "lockstep.fleet/v1" })).toThrow(/lockstep.check\/v2/);
   });
+
+  // F1 kernel review: the oracle adapter anchored a violation without a parameter on its message text.
+  it("keeps an oracle violation's fingerprint when check rewords its message", () => {
+    const doc = recorded("check-clerk-oracle.json") as { oracle: { violations: Array<{ message: string }> } };
+    const before = fromCheckJson(doc).filter((finding) => finding.code.startsWith("LS-CHECK-ORACLE-")).map((finding) => finding.fingerprint);
+    const reworded = structuredClone(doc);
+    reworded.oracle.violations[0]!.message = "the request body has no domain and no domains";
+    const after = fromCheckJson(reworded).filter((finding) => finding.code.startsWith("LS-CHECK-ORACLE-")).map((finding) => finding.fingerprint);
+    expect(before.length).toBeGreaterThan(0);
+    expect(after).toEqual(before);
+  });
 });
 
 describe("fromFleetJson", () => {

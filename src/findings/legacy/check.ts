@@ -73,7 +73,15 @@ export function fromCheckJson(json: unknown): Finding[] {
     const { blame, subject } = violationBlame(agents);
     const kind = str(row.kind) ?? "violation";
     const parameter = row.parameter && typeof row.parameter === "object" ? (row.parameter as { in?: unknown; name?: unknown }) : undefined;
-    const anchors = parameter ? [`parameter:${String(parameter.in)}:${String(parameter.name)}`] : [`message:${str(row.message) ?? ""}`];
+    // Identity from structured fields only, never the message: rewording a check message must not
+    // void a baseline entry or a label keyed by fingerprint. A violation with no parameter or field
+    // path is the kind (in the fingerprint already) on this operation in this phase.
+    const field = str(row.field) ?? str(row.pointer) ?? str(row.path);
+    const anchors = [
+      ...(parameter ? [`parameter:${String(parameter.in)}:${String(parameter.name)}`] : []),
+      ...(field ? [`field:${field}`] : []),
+      `phase:${str(row.phase) ?? "unknown"}`,
+    ];
     out.push(
       makeFinding({
         code: `LS-CHECK-ORACLE-${codePart(kind)}`,
