@@ -81,7 +81,7 @@ function attemptHeader(wire: Array<{ request: { headers: Array<[string, string]>
 export const l1 = defineCriterion({
   id: "py-sdk/L1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -107,7 +107,13 @@ export const l1 = defineCriterion({
     const evidence: EvidenceRef[] = [{ kind: "wire", summary: `user-agent ${JSON.stringify(agent)}; ${call.wire.length} attempts, attempt header ${header ?? "none"}` }];
     if (!call.wire.length) return ctx.unknown("the call sent nothing");
     const name = (meta.name ?? pkg?.module ?? brandPrefix(ctx.subject) ?? "").toLowerCase();
-    const named = Boolean(name) && agent.toLowerCase().includes(name) && (!meta.version || agent.includes(meta.version));
+    // v2: the rule's own example is the brand (`Harbor/Python 0.1.0`), so the distribution name, the
+    // import name or the brand's first word counts; v1 asked for the distribution name verbatim and
+    // failed `OpenAI/Python 2.3.0` for the dist openai-api (calibration: the regrade graded it PARTIAL).
+    const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const candidates = [meta.name, pkg?.module, brandPrefix(ctx.subject)].filter((value): value is string => Boolean(value));
+    const forms = new Set(candidates.flatMap((value) => [squash(value), squash(value.split(/[-_\s]/)[0] ?? "")]).filter((value) => value.length >= 2));
+    const named = forms.size > 0 && [...forms].some((form) => squash(agent).includes(form)) && (!meta.version || agent.includes(meta.version));
     if (!named) return ctx.fail(`the user agent ${JSON.stringify(agent)} does not name the package ${name} and its version`, evidence);
     const gaps: string[] = [];
     if (!/python/i.test(agent)) gaps.push("the user agent does not say Python");
