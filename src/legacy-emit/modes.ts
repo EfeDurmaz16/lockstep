@@ -1,0 +1,30 @@
+import type { LegacyMode } from "../graph/legacy.js";
+
+/**
+ * Which legacy view each legacy emitter reads (design-pr3 3.6). The emitters
+ * are the files under src/legacy-emit that turn a legacy IR into kit files;
+ * shared.ts holds helpers and is not one.
+ *
+ * Every emitter reads the resolved view. An emitter moves to by-reference only
+ * when the stage G4 measurement shows it is what keeps AR-01 red in resolved
+ * mode, and only if the strict TypeScript gate, the Python import gate and the
+ * Go gate on the 15-spec smoke are not worse after the switch. Each switch is
+ * one commit with its numbers in the message. Before a switch, the emitter
+ * must pass the by-reference checklist (design-pr3 appendix A): every
+ * `schema.kind` check resolves a ref first.
+ */
+export const LEGACY_MODES = {
+  /** generateSurfaces: the plan, names and file layout, and the files no other emitter owns. */
+  plan: "resolved",
+  ts: "resolved",
+  "ts-runtime": "resolved",
+  py: "resolved",
+  "py-types": "resolved",
+  go: "resolved",
+  cli: "resolved",
+  "mcp-code": "resolved",
+  docs: "resolved",
+  webhooks: "resolved",
+} as const satisfies Record<string, LegacyMode>;
+
+export type LegacyEmitter = keyof typeof LEGACY_MODES;
