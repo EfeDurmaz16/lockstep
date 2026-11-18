@@ -520,6 +520,47 @@ export function idempotentCreate(ctx: { subject: Subject; role(name: RoleName): 
   return binding;
 }
 
+/**
+ * A binding for a role whose operation has a property a row needs: the role itself when its operation
+ * passes test, else the first operation of the kit's manifest that does (fewest path params first),
+ * bound the way the role would be. Policy rule 6 allows not-applicable only when the API has no
+ * operation with the property, so a row must not stop at the one operation the role happened to pick
+ * (T2, T4, T5: the get role's response has no enum or date field while another get's does). An
+ * exemplar's roles.json is taken as written. Undefined test result keeps the role.
+ */
+export function roleWhere(
+  ctx: { subject: Subject; role(name: RoleName): RoleBinding | undefined },
+  name: RoleName,
+  test: (opKey: string, op: IrOperation, schemas: Record<string, Schema>) => boolean,
+): RoleBinding | undefined {
+  const current = ctx.role(name);
+  const { subject } = ctx;
+  if (subject.kind === "exemplar" || existsSync(join(subject.root, "roles.json"))) return current;
+  const ir = readIr(subject.root);
+  const manifest = subject.manifest;
+  if (!ir || !manifest) return current;
+  const ops = ir.resources.flatMap((resource) => resource.operations);
+  const opOf = (key: string): IrOperation | undefined => {
+    const [base, id] = key.split("#");
+    const parsed = parseOperationKey(base!);
+    return parsed ? ops.find((op) => op.method.toUpperCase() === parsed.method && op.path === parsed.path && (!id || op.id === id)) : undefined;
+  };
+  if (current) {
+    const op = opOf(current.opKey);
+    if (op && test(current.opKey, op, ir.schemas)) return current;
+  }
+  const found = manifest.operations
+    .map((row) => ({ row, op: opOf(row.key) }))
+    .filter((entry): entry is { row: (typeof manifest.operations)[number]; op: IrOperation } => Boolean(entry.op && test(entry.row.key, entry.op, ir.schemas)))
+    .sort((a, b) => a.op.pathParams.length - b.op.pathParams.length)[0];
+  if (!found) return current;
+  const binding = kitBinding(name, found.row.key, found.op, ir.schemas);
+  const model = specModelOf(subject);
+  const spec = model ? specOperationFor(model, binding.opKey, new Set(manifest.operations.map((row) => row.key.split("#")[0]!))) : undefined;
+  if (spec) binding.spec = spec;
+  return binding;
+}
+
 const roleCache = new Map<string, Partial<Record<RoleName, RoleBinding>>>();
 
 /**
