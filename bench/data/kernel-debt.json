@@ -1,13 +1,10 @@
 {
   "schema": "bench.kernel-debt/v1",
-  "pr1Count": 6,
+  "pr1Count": 3,
   "entries": [
     { "symbol": "Finding", "file": "src/routes/fleet.ts", "ownerPr": 10, "why": "fleet's own finding shape; PR 10 moves the fleet report onto the kernel Finding" },
     { "symbol": "evidenceLocation", "file": "src/routes/fleet.ts", "ownerPr": 10, "why": "fleet's own evidence location helper, a name clash with src/findings/evidence.ts" },
-    { "symbol": "Finding", "file": "src/docs-check/types.ts", "ownerPr": 9, "why": "docs-check's own finding shape; PR 9 moves docs-check onto the kernel Finding" },
-    { "symbol": "matchRoute", "file": "src/docs-check/spec.ts", "ownerPr": 9, "why": "docs-check's own route matcher; PR 9 uses src/match/route.ts" },
-    { "symbol": "compilePath", "file": "src/serve.ts", "ownerPr": 5, "why": "the reference server's path compiler; PR 5 uses src/match/route.ts" },
-    { "symbol": "candidatesFor", "file": "src/raw-oracle.ts", "ownerPr": 5, "why": "the raw oracle's route lookup (prefix candidates plus per-operation regexes); PR 5 uses src/match/route.ts" }
+    { "symbol": "Finding", "file": "src/docs-check/types.ts", "ownerPr": 9, "why": "docs-check's own finding shape; PR 9 moves docs-check onto the kernel Finding" }
   ],
   "forTheRecord": [
     { "symbol": "AuditFinding", "file": "src/audit.ts", "ownerPr": 5 },
