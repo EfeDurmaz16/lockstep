@@ -1,0 +1,1140 @@
+{
+  "schema": "bench.calibration-agreement/v1",
+  "run": {
+    "commit": "5d257859ffe6d73eb5fdf4e1dabf935f1d101c2b",
+    "tier": "merge",
+    "startedAt": "2026-11-18T04:46:18.505Z",
+    "file": "/tmp/lockstep-c2/scratch-pr1/b4/merge2-run.json"
+  },
+  "bar": 0.85,
+  "areas": [
+    {
+      "area": "ts-sdk",
+      "cells": 336,
+      "compared": 94,
+      "agree": 83,
+      "agreement": 0.883,
+      "notCompared": 99,
+      "benchUnknown": 0,
+      "perRow": [
+        {
+          "row": "ts-sdk/A1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "ts-sdk/A2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/A3",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/A4",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/Ag1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/C1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/C2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/C3",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/D1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "ts-sdk/D2",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "ts-sdk/D3",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/E1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "ts-sdk/E2",
+          "compared": 2,
+          "agree": 1
+        },
+        {
+          "row": "ts-sdk/E3",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/N1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "ts-sdk/N2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/N5",
+          "compared": 4,
+          "agree": 0
+        },
+        {
+          "row": "ts-sdk/O1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/O5",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/P1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "ts-sdk/P2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/P3",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/P4",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/R1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/R2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/R3",
+          "compared": 4,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/R4",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/S1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "ts-sdk/T1",
+          "compared": 4,
+          "agree": 3
+        },
+        {
+          "row": "ts-sdk/T2",
+          "compared": 2,
+          "agree": 1
+        },
+        {
+          "row": "ts-sdk/T3",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/T4",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/T6",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/Te1",
+          "compared": 2,
+          "agree": 0
+        },
+        {
+          "row": "ts-sdk/Te2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/V1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "ts-sdk/V2",
+          "compared": 2,
+          "agree": 2
+        }
+      ],
+      "disagreements": [
+        {
+          "row": "ts-sdk/N5",
+          "subject": "Harbor",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-ts-sdk.md:84",
+          "settled": "criterion-stricter: the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+        },
+        {
+          "row": "ts-sdk/N5",
+          "subject": "Resend",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-ts-sdk.md:84",
+          "settled": "criterion-stricter: the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+        },
+        {
+          "row": "ts-sdk/E2",
+          "subject": "Resend",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "partial",
+          "bench": "pass",
+          "source": "regrade/grade-ts-sdk.md:86"
+        },
+        {
+          "row": "ts-sdk/R3",
+          "subject": "Harbor",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "partial",
+          "bench": "pass",
+          "source": "regrade/grade-ts-sdk.md:91"
+        },
+        {
+          "row": "ts-sdk/T2",
+          "subject": "Resend",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "fail",
+          "bench": "not-applicable",
+          "source": "regrade/grade-ts-sdk.md:106"
+        },
+        {
+          "row": "ts-sdk/Te1",
+          "subject": "Harbor",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-ts-sdk.md:120",
+          "settled": "criterion-stricter: the criterion counts only tests shipped with the SDK; the regrade credited the lockstep check job in the kit's CI"
+        },
+        {
+          "row": "ts-sdk/Te1",
+          "subject": "Resend",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-ts-sdk.md:120",
+          "settled": "criterion-stricter: the criterion counts only tests shipped with the SDK; the regrade credited the lockstep check job in the kit's CI"
+        },
+        {
+          "row": "ts-sdk/N5",
+          "subject": "Lockstep OpenAI",
+          "kits": [
+            "openai"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-ts-sdk.md:162",
+          "settled": "criterion-stricter: the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+        },
+        {
+          "row": "ts-sdk/N5",
+          "subject": "Lockstep Resend",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-ts-sdk.md:162",
+          "settled": "criterion-stricter: the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+        },
+        {
+          "row": "ts-sdk/R3",
+          "subject": "Lockstep OpenAI",
+          "kits": [
+            "openai"
+          ],
+          "regrade": "pass",
+          "bench": "partial",
+          "source": "regrade/grade-ts-sdk.md:164"
+        },
+        {
+          "row": "ts-sdk/T1",
+          "subject": "Lockstep OpenAI",
+          "kits": [
+            "openai"
+          ],
+          "regrade": "partial",
+          "bench": "pass",
+          "source": "regrade/grade-ts-sdk.md:168"
+        }
+      ]
+    },
+    {
+      "area": "py-sdk",
+      "cells": 251,
+      "compared": 138,
+      "agree": 124,
+      "agreement": 0.8986,
+      "notCompared": 56,
+      "benchUnknown": 2,
+      "perRow": [
+        {
+          "row": "py-sdk/A1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/A2",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/A3",
+          "compared": 4,
+          "agree": 0
+        },
+        {
+          "row": "py-sdk/C1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/C2",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/C3",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/C5",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/C6",
+          "compared": 4,
+          "agree": 3
+        },
+        {
+          "row": "py-sdk/D1",
+          "compared": 4,
+          "agree": 1
+        },
+        {
+          "row": "py-sdk/E1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/E2",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/G1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/G3",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/L1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/L2",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/L3",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/N1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/N2",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/N3",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/N4",
+          "compared": 4,
+          "agree": 3
+        },
+        {
+          "row": "py-sdk/N5",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/P1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/P2",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/P3",
+          "compared": 4,
+          "agree": 3
+        },
+        {
+          "row": "py-sdk/R1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/R2",
+          "compared": 4,
+          "agree": 3
+        },
+        {
+          "row": "py-sdk/R3",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/T1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/T2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "py-sdk/T4",
+          "compared": 4,
+          "agree": 3
+        },
+        {
+          "row": "py-sdk/T5",
+          "compared": 4,
+          "agree": 2
+        },
+        {
+          "row": "py-sdk/V1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/V4",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/X1",
+          "compared": 4,
+          "agree": 4
+        },
+        {
+          "row": "py-sdk/X2",
+          "compared": 4,
+          "agree": 4
+        }
+      ],
+      "disagreements": [
+        {
+          "row": "py-sdk/N4",
+          "subject": "Rs",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "pass",
+          "bench": "fail",
+          "source": "regrade/grade-py-sdk.md:90",
+          "settled": "different-input: the pinned gate Resend spec has 142 operations (inboxes holds 31 methods); the regrade graded an older 99-operation Resend spec"
+        },
+        {
+          "row": "py-sdk/P3",
+          "subject": "Rs",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "fail",
+          "bench": "not-applicable",
+          "source": "regrade/grade-py-sdk.md:107"
+        },
+        {
+          "row": "py-sdk/R2",
+          "subject": "H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "fail",
+          "bench": "pass",
+          "source": "regrade/grade-py-sdk.md:114"
+        },
+        {
+          "row": "py-sdk/A3",
+          "subject": "H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "partial",
+          "bench": "pass",
+          "source": "regrade/grade-py-sdk.md:123",
+          "settled": "different-input: Harbor declares no OAuth2 scheme; the regrade's PARTIAL read parse.ts mapping OAuth2 to bearer, while the criterion drives the schemes the spec declares"
+        },
+        {
+          "row": "py-sdk/A3",
+          "subject": "Rs",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "na",
+          "bench": "pass",
+          "source": "regrade/grade-py-sdk.md:123",
+          "settled": "regrade-wrong: the rule asks that every declared scheme works; Resend declares a bearer scheme, so the row applies (the regrade marked it not-applicable)"
+        },
+        {
+          "row": "py-sdk/A3",
+          "subject": "O",
+          "kits": [
+            "openai"
+          ],
+          "regrade": "na",
+          "bench": "pass",
+          "source": "regrade/grade-py-sdk.md:123",
+          "settled": "regrade-wrong: the rule asks that every declared scheme works; OpenAI declares a bearer scheme, so the row applies (the regrade marked it not-applicable)"
+        },
+        {
+          "row": "py-sdk/A3",
+          "subject": "New",
+          "kits": [
+            "harbor",
+            "openai",
+            "resend"
+          ],
+          "regrade": "partial",
+          "bench": "pass",
+          "source": "regrade/grade-py-sdk.md:123",
+          "settled": "different-input: no graded kit declares OAuth2; the regrade's PARTIAL read parse.ts mapping OAuth2 to bearer, while the criterion drives the schemes the spec declares"
+        },
+        {
+          "row": "py-sdk/T4",
+          "subject": "Rs",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "fail",
+          "bench": "not-applicable",
+          "source": "regrade/grade-py-sdk.md:139"
+        },
+        {
+          "row": "py-sdk/T5",
+          "subject": "Rs",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "fail",
+          "bench": "not-applicable",
+          "source": "regrade/grade-py-sdk.md:140"
+        },
+        {
+          "row": "py-sdk/T5",
+          "subject": "New",
+          "kits": [
+            "harbor",
+            "openai",
+            "resend"
+          ],
+          "regrade": "fail",
+          "bench": "not-applicable",
+          "source": "regrade/grade-py-sdk.md:140"
+        },
+        {
+          "row": "py-sdk/C6",
+          "subject": "Rs",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "pass",
+          "bench": "partial",
+          "source": "regrade/grade-py-sdk.md:152",
+          "settled": "different-input: the pinned 142-operation Resend spec gives a 5,555-line types module; the regrade's 99-operation spec stayed under the budget"
+        },
+        {
+          "row": "py-sdk/D1",
+          "subject": "H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-py-sdk.md:175",
+          "settled": "regrade-wrong: the regrade's verification pass corrected D1 to FAIL (grade-py-sdk.md:410: the rule's central point, a Python-only PyPI README, fails on the kit README with TypeScript blocks first); the per-kit cells keep the first pass's PARTIAL, and D1 v2 follows the correction"
+        },
+        {
+          "row": "py-sdk/D1",
+          "subject": "Rs",
+          "kits": [
+            "resend"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-py-sdk.md:175",
+          "settled": "regrade-wrong: the regrade's verification pass corrected D1 to FAIL (grade-py-sdk.md:410: the rule's central point, a Python-only PyPI README, fails on the kit README with TypeScript blocks first); the per-kit cells keep the first pass's PARTIAL, and D1 v2 follows the correction"
+        },
+        {
+          "row": "py-sdk/D1",
+          "subject": "O",
+          "kits": [
+            "openai"
+          ],
+          "regrade": "partial",
+          "bench": "fail",
+          "source": "regrade/grade-py-sdk.md:175",
+          "settled": "regrade-wrong: the regrade's verification pass corrected D1 to FAIL (grade-py-sdk.md:410: the rule's central point, a Python-only PyPI README, fails on the kit README with TypeScript blocks first); the per-kit cells keep the first pass's PARTIAL, and D1 v2 follows the correction"
+        }
+      ]
+    },
+    {
+      "area": "go-sdk",
+      "cells": 200,
+      "compared": 57,
+      "agree": 52,
+      "agreement": 0.9123,
+      "notCompared": 122,
+      "benchUnknown": 1,
+      "perRow": [
+        {
+          "row": "go-sdk/A1",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/A2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/A3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/A4",
+          "compared": 1,
+          "agree": 0
+        },
+        {
+          "row": "go-sdk/AG1",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/AG2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/AG3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/C1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/C2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/C3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/D1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/D2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/D3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/E1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/E2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/E3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/E4",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/N1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/N2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/N3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/N4",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/P1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/P2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/P3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/R1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/R2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/R3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/R4",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/S1",
+          "compared": 1,
+          "agree": 0
+        },
+        {
+          "row": "go-sdk/T1",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/T2",
+          "compared": 2,
+          "agree": 2
+        },
+        {
+          "row": "go-sdk/T3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/T4",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/T5",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/T6",
+          "compared": 1,
+          "agree": 0
+        },
+        {
+          "row": "go-sdk/T7",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/TL1",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/TL2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/TL3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/TL4",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/TS1",
+          "compared": 2,
+          "agree": 0
+        },
+        {
+          "row": "go-sdk/TS2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/TS3",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/TS4",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/V1",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/V2",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "go-sdk/V3",
+          "compared": 1,
+          "agree": 1
+        }
+      ],
+      "disagreements": [
+        {
+          "row": "go-sdk/A4",
+          "subject": "New H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "fail",
+          "bench": "not-applicable",
+          "source": "regrade/grade-go-sdk.md:149",
+          "settled": "different-input: Harbor declares no webhooks, so policy rule 6 makes the row not-applicable; the regrade graded the generator's missing Go verifier, which is true for an API that sends webhooks"
+        },
+        {
+          "row": "go-sdk/S1",
+          "subject": "New H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "partial",
+          "bench": "not-applicable",
+          "source": "regrade/grade-go-sdk.md:150",
+          "settled": "different-input: Harbor has no streaming operation; the regrade's Harbor column used the sse.yaml fixture kit for S1"
+        },
+        {
+          "row": "go-sdk/T6",
+          "subject": "New H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "partial",
+          "bench": "pass",
+          "source": "regrade/grade-go-sdk.md:157",
+          "settled": "regrade-wrong: Harbor has no date-time fields and its 2 enums are typed constants; the regrade's PARTIAL in the Harbor column came from the Anthropic kit's dates"
+        },
+        {
+          "row": "go-sdk/TS1",
+          "subject": "New H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "pass",
+          "bench": "partial",
+          "source": "regrade/grade-go-sdk.md:167",
+          "settled": "criterion-stricter: golangci-lint runs with the generated-file exclusion off (the regrade verifier's strict reading) and reports 7 issues; the regrade first pass graded PASS"
+        },
+        {
+          "row": "go-sdk/TS1",
+          "subject": "Lockstep H",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "pass",
+          "bench": "partial",
+          "source": "regrade/grade-go-sdk.md:223",
+          "settled": "criterion-stricter: golangci-lint runs with the generated-file exclusion off (the regrade verifier's strict reading) and reports 7 issues; the regrade first pass graded PASS"
+        }
+      ]
+    },
+    {
+      "area": "cli",
+      "cells": 98,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 1,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "mcp",
+      "cells": 146,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 13,
+      "benchUnknown": 1,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "docs",
+      "cells": 192,
+      "compared": 5,
+      "agree": 4,
+      "agreement": 0.8,
+      "notCompared": 54,
+      "benchUnknown": 0,
+      "perRow": [
+        {
+          "row": "docs/AG4",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "docs/DOC1",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "docs/DOC4",
+          "compared": 1,
+          "agree": 0
+        },
+        {
+          "row": "docs/N1",
+          "compared": 1,
+          "agree": 1
+        },
+        {
+          "row": "docs/V2",
+          "compared": 1,
+          "agree": 1
+        }
+      ],
+      "disagreements": [
+        {
+          "row": "docs/DOC4",
+          "subject": "Harbor new",
+          "kits": [
+            "harbor"
+          ],
+          "regrade": "pass",
+          "bench": "partial",
+          "source": "regrade/grade-docs.md:60",
+          "settled": "criterion-stricter: the criterion folds the rubric's example lint (no { ... }, \"string\" or name_1 placeholders) into DOC4; the regrade graded that lint under a separate content-quality note and DOC4 coverage PASS"
+        }
+      ]
+    },
+    {
+      "area": "check-engine",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "change-impact",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "published-audit",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "fleet-report",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "drift-matrix",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "ci-github",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "cold-start",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "security",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    },
+    {
+      "area": "architecture",
+      "cells": 0,
+      "compared": 0,
+      "agree": 0,
+      "agreement": null,
+      "notCompared": 0,
+      "benchUnknown": 0,
+      "perRow": [],
+      "disagreements": []
+    }
+  ]
+}

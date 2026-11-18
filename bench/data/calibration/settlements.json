@@ -1,0 +1,1124 @@
+{
+  "schema": "bench.settlements/v1",
+  "note": "Written rulings (settle.ts). calibration: bench vs the 15 regrade reports, one entry per disagreeing cell (row and column). exemplars: every verdict below pass on a gold exemplar. exemplar-fails: the criterion reads the rule right and the gold SDK lacks it, so the rule is above gold and the founder decides keep or drop. instrument-gap: bench cannot read this part on this exemplar. open: the criterion may be wrong; the owner PR checks it before relying on the row.",
+  "calibration": [
+    {
+      "row": "ts-sdk/N5",
+      "subject": "Harbor",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+    },
+    {
+      "row": "ts-sdk/N5",
+      "subject": "Resend",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+    },
+    {
+      "row": "ts-sdk/E2",
+      "subject": "Resend",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "open",
+      "why": "the regrade's PARTIAL is Resend's error code living in a name field (the kit reports code None); the criterion reads code or error.code only, so it does not see this gap (owner PR 6)"
+    },
+    {
+      "row": "ts-sdk/R3",
+      "subject": "Harbor",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "open",
+      "why": "founder decision 3 (PLAN section 15) decides this row: the criterion follows B1's reading (with no declared header an unkeyed POST that is not replayed passes; with a declared header a key must be generated), the regrade graded Lockstep's never-mint policy"
+    },
+    {
+      "row": "ts-sdk/T2",
+      "subject": "Resend",
+      "regrade": "fail",
+      "bench": "not-applicable",
+      "ruling": "open",
+      "why": "T2 judges the enum fields of the get role's response only; Resend's has none, while the regrade found a closed enum elsewhere (owner PR 6: let T2 pick a role with an enum)"
+    },
+    {
+      "row": "ts-sdk/Te1",
+      "subject": "Harbor",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the criterion counts only tests shipped with the SDK; the regrade credited the lockstep check job in the kit's CI"
+    },
+    {
+      "row": "ts-sdk/Te1",
+      "subject": "Resend",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the criterion counts only tests shipped with the SDK; the regrade credited the lockstep check job in the kit's CI"
+    },
+    {
+      "row": "ts-sdk/N5",
+      "subject": "Lockstep OpenAI",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+    },
+    {
+      "row": "ts-sdk/N5",
+      "subject": "Lockstep Resend",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the shipped package also reads LOCKSTEP_AUTH_* and LOCKSTEP_BASE_URL (dist/mcp.mjs); the rule wants env vars under the owner's name, and the criterion fails on any generator-named env var in the package where the regrade graded the SDK's own names (partial)"
+    },
+    {
+      "row": "ts-sdk/R3",
+      "subject": "Lockstep OpenAI",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "open",
+      "why": "founder decision 3 (PLAN section 15) decides this row: the criterion follows B1's reading (with no declared header an unkeyed POST that is not replayed passes; with a declared header a key must be generated), the regrade graded Lockstep's never-mint policy"
+    },
+    {
+      "row": "ts-sdk/T1",
+      "subject": "Lockstep OpenAI",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "open",
+      "why": "the regrade's PARTIAL on OpenAI is not reproduced: T1 checks typed returns over the bindings and one nested field of the get role, not the chat completion union the regrade looked at (owner PR 6)"
+    },
+    {
+      "row": "py-sdk/N4",
+      "subject": "Rs",
+      "regrade": "pass",
+      "bench": "fail",
+      "ruling": "different-input",
+      "why": "the pinned gate Resend spec has 142 operations (inboxes holds 31 methods); the regrade graded an older 99-operation Resend spec"
+    },
+    {
+      "row": "py-sdk/P3",
+      "subject": "Rs",
+      "regrade": "fail",
+      "bench": "not-applicable",
+      "ruling": "open",
+      "why": "the criterion returns not-applicable when the list and get roles are on different resources; policy rule 6 allows not-applicable only when no operation exists, so it should pick a matching pair (owner PR 6)"
+    },
+    {
+      "row": "py-sdk/R2",
+      "subject": "H",
+      "regrade": "fail",
+      "bench": "pass",
+      "ruling": "open",
+      "why": "founder decision 3 (PLAN section 15) decides this row: the criterion follows B1's reading (with no declared header an unkeyed POST that is not replayed passes; with a declared header a key must be generated), the regrade graded Lockstep's never-mint policy"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "H",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "different-input",
+      "why": "Harbor declares no OAuth2 scheme; the regrade's PARTIAL read parse.ts mapping OAuth2 to bearer, while the criterion drives the schemes the spec declares"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "Rs",
+      "regrade": "na",
+      "bench": "pass",
+      "ruling": "regrade-wrong",
+      "why": "the rule asks that every declared scheme works; Resend declares a bearer scheme, so the row applies (the regrade marked it not-applicable)"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "O",
+      "regrade": "na",
+      "bench": "pass",
+      "ruling": "regrade-wrong",
+      "why": "the rule asks that every declared scheme works; OpenAI declares a bearer scheme, so the row applies (the regrade marked it not-applicable)"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "New",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "different-input",
+      "why": "no graded kit declares OAuth2; the regrade's PARTIAL read parse.ts mapping OAuth2 to bearer, while the criterion drives the schemes the spec declares"
+    },
+    {
+      "row": "py-sdk/T4",
+      "subject": "Rs",
+      "regrade": "fail",
+      "bench": "not-applicable",
+      "ruling": "open",
+      "why": "T4 judges the get role's response only; where it has no enum the row is not-applicable although other responses carry enums (owner PR 6: pick a role with an enum)"
+    },
+    {
+      "row": "py-sdk/T5",
+      "subject": "Rs",
+      "regrade": "fail",
+      "bench": "not-applicable",
+      "ruling": "open",
+      "why": "T5 judges the get role's response only; where it has no date field the row is not-applicable although other responses carry dates (owner PR 6: pick a role with a date field)"
+    },
+    {
+      "row": "py-sdk/T5",
+      "subject": "New",
+      "regrade": "fail",
+      "bench": "not-applicable",
+      "ruling": "open",
+      "why": "T5 judges the get role's response only; where it has no date field the row is not-applicable although other responses carry dates (owner PR 6: pick a role with a date field)"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "Rs",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "different-input",
+      "why": "the pinned 142-operation Resend spec gives a 5,555-line types module; the regrade's 99-operation spec stayed under the budget"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "H",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "regrade-wrong",
+      "why": "the regrade's verification pass corrected D1 to FAIL (grade-py-sdk.md:410: the rule's central point, a Python-only PyPI README, fails on the kit README with TypeScript blocks first); the per-kit cells keep the first pass's PARTIAL, and D1 v2 follows the correction"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "Rs",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "regrade-wrong",
+      "why": "the regrade's verification pass corrected D1 to FAIL (grade-py-sdk.md:410: the rule's central point, a Python-only PyPI README, fails on the kit README with TypeScript blocks first); the per-kit cells keep the first pass's PARTIAL, and D1 v2 follows the correction"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "O",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "regrade-wrong",
+      "why": "the regrade's verification pass corrected D1 to FAIL (grade-py-sdk.md:410: the rule's central point, a Python-only PyPI README, fails on the kit README with TypeScript blocks first); the per-kit cells keep the first pass's PARTIAL, and D1 v2 follows the correction"
+    },
+    {
+      "row": "go-sdk/A4",
+      "subject": "New H",
+      "regrade": "fail",
+      "bench": "not-applicable",
+      "ruling": "different-input",
+      "why": "Harbor declares no webhooks, so policy rule 6 makes the row not-applicable; the regrade graded the generator's missing Go verifier, which is true for an API that sends webhooks"
+    },
+    {
+      "row": "go-sdk/S1",
+      "subject": "New H",
+      "regrade": "partial",
+      "bench": "not-applicable",
+      "ruling": "different-input",
+      "why": "Harbor has no streaming operation; the regrade's Harbor column used the sse.yaml fixture kit for S1"
+    },
+    {
+      "row": "go-sdk/T6",
+      "subject": "New H",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "regrade-wrong",
+      "why": "Harbor has no date-time fields and its 2 enums are typed constants; the regrade's PARTIAL in the Harbor column came from the Anthropic kit's dates"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "New H",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "criterion-stricter",
+      "why": "golangci-lint runs with the generated-file exclusion off (the regrade verifier's strict reading) and reports 7 issues; the regrade first pass graded PASS"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "Lockstep H",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "criterion-stricter",
+      "why": "golangci-lint runs with the generated-file exclusion off (the regrade verifier's strict reading) and reports 7 issues; the regrade first pass graded PASS"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Harbor new",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "criterion-stricter",
+      "why": "the criterion folds the rubric's example lint (no { ... }, \"string\" or name_1 placeholders) into DOC4; the regrade graded that lint under a separate content-quality note and DOC4 coverage PASS"
+    }
+  ],
+  "exemplars": [
+    {
+      "row": "ts-sdk/A2",
+      "exemplar": "openai-node",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "the function credential half passes (apiKey: () => string refreshes per call); the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (scheme placement)"
+    },
+    {
+      "row": "ts-sdk/A3",
+      "exemplar": "openai-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (whether the API sends webhooks)"
+    },
+    {
+      "row": "ts-sdk/A4",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "openai-node keeps the key readable on the client and in request state; the rule asks for redaction in debug state, which this gold SDK does not do"
+    },
+    {
+      "row": "ts-sdk/Ag1",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "the published package ships no AGENTS.md; the row asks for one"
+    },
+    {
+      "row": "ts-sdk/C1",
+      "exemplar": "openai-node",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "openai-node accepts invalid client options at construction; the rule asks for validation there"
+    },
+    {
+      "row": "ts-sdk/C3",
+      "exemplar": "openai-node",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "package.json has no homepage and no sideEffects: false, both named by the rule"
+    },
+    {
+      "row": "ts-sdk/D2",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "at least 5 of openai-node's own @example blocks call methods with the wrong arity (TS2554) under strict tsc; 11 more use fs without importing it, which the criterion counts too (open question for PR 9 whether a node prelude is allowed)"
+    },
+    {
+      "row": "ts-sdk/D3",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "openai-node keeps api.md in its repo, not in the npm package; bench judges the published registry artifact, which does not carry the repo's tests, docs site or CI; the source repo was not read"
+    },
+    {
+      "row": "ts-sdk/E2",
+      "exemplar": "openai-node",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "status, server text, the x-request-id and a JSON form are there (after E2 v2); there is no retryable flag, which the rule names"
+    },
+    {
+      "row": "ts-sdk/E3",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "the CJS and ESM builds are separate class copies and there is no static isInstance; the rule asks for one"
+    },
+    {
+      "row": "ts-sdk/P3",
+      "exemplar": "openai-node",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "openai-node walks every page but has no guard against a repeated cursor (50 fetches of the same page); the rule asks the walk to stop"
+    },
+    {
+      "row": "ts-sdk/R3",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "the OpenAI API declares no idempotency header and openai-node retries a POST without a key; the rule (and B1's reading of it) says a write gets the default retry policy only with a key: founder decision 3 decides this row"
+    },
+    {
+      "row": "ts-sdk/R4",
+      "exemplar": "openai-node",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "an attempt header and retry logs are there; no client-wide retry budget, which the rule names"
+    },
+    {
+      "row": "ts-sdk/T2",
+      "exemplar": "openai-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (the response model)"
+    },
+    {
+      "row": "ts-sdk/T6",
+      "exemplar": "openai-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (deprecations)"
+    },
+    {
+      "row": "ts-sdk/Te1",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the tests live in the openai-node repo; bench judges the published registry artifact, which does not carry the repo's tests, docs site or CI; the source repo was not read"
+    },
+    {
+      "row": "ts-sdk/Te2",
+      "exemplar": "openai-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the mechanics tests live in the openai-node repo; bench judges the published registry artifact, which does not carry the repo's tests, docs site or CI; the source repo was not read"
+    },
+    {
+      "row": "py-sdk/A2",
+      "exemplar": "openai-python",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "an ordinary APIStatusError exposes the request with its Authorization header; the rule asks for redaction"
+    },
+    {
+      "row": "py-sdk/A3",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "api_key as a function works; the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (scheme placement)"
+    },
+    {
+      "row": "py-sdk/C2",
+      "exemplar": "openai-python",
+      "status": "fail",
+      "ruling": "open",
+      "why": "openai-python takes timeout= per call; the criterion saw a hung request not cut short. Not settled: the probe builds an httpx.Timeout while this SDK runs on httpx2, so the criterion may be wrong for it (owner PR 6 to check)"
+    },
+    {
+      "row": "py-sdk/C5",
+      "exemplar": "openai-python",
+      "status": "fail",
+      "ruling": "open",
+      "why": "openai-python takes http_client=, but an httpx2.Client; the criterion offers an httpx.Client and reads the refusal as a missing feature. Likely a criterion bug for httpx2 SDKs (owner PR 6)"
+    },
+    {
+      "row": "py-sdk/C6",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "import is fast (0.17 s) but one module has 6,190 lines, above the rule's budget"
+    },
+    {
+      "row": "py-sdk/E1",
+      "exemplar": "openai-python",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "str() of a 404 carries the status and body but not the request id, which the rule (buyer-first) names: the bar is above this gold SDK; founder decides"
+    },
+    {
+      "row": "py-sdk/E2",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "8 statuses map to distinct subclasses; the error carries no headers attribute, which the rule names"
+    },
+    {
+      "row": "py-sdk/L2",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "logs under the openai logger; no per-request timing"
+    },
+    {
+      "row": "py-sdk/L3",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "errors carry request_id; success objects do not expose it"
+    },
+    {
+      "row": "py-sdk/N3",
+      "exemplar": "openai-python",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (schema class names)"
+    },
+    {
+      "row": "py-sdk/N5",
+      "exemplar": "openai-python",
+      "status": "fail",
+      "ruling": "open",
+      "why": "the criterion counts every client attribute that is not one of the bound operations' resources as a non-resource member; with 5 bound operations it counts admin, audio and the other resources. A criterion limit for partial bindings (owner PR 6)"
+    },
+    {
+      "row": "py-sdk/P2",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "resume works; no max_items cap and no repeated-page guard, both named by the rule"
+    },
+    {
+      "row": "py-sdk/R1",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "a GET is retried on 503; a per-call max_retries=0 through the host's call options does not disable it (the host passes max_retries per call; openai-python takes it on with_options)"
+    },
+    {
+      "row": "py-sdk/R2",
+      "exemplar": "openai-python",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "the OpenAI API declares no idempotency header and openai-python retries a POST without a key: founder decision 3 decides this row"
+    },
+    {
+      "row": "py-sdk/R3",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "long Retry-After waits are capped; the raised error carries no retry_after"
+    },
+    {
+      "row": "py-sdk/T2",
+      "exemplar": "openai-python",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "pyright --verifytypes printed a report the criterion could not parse as JSON (it is too large or has a warning prefix); instrument"
+    },
+    {
+      "row": "py-sdk/T4",
+      "exemplar": "openai-python",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (an enum field)"
+    },
+    {
+      "row": "py-sdk/T5",
+      "exemplar": "openai-python",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the exemplar subject is the registry artifact with bindings for a few operations; it carries no spec model, so this part cannot be read (a date-time field)"
+    },
+    {
+      "row": "py-sdk/V1",
+      "exemplar": "openai-python",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "__version__ matches the wheel; a wheel has no pyproject to compare with; bench judges the published registry artifact, which does not carry the repo's tests, docs site or CI; the source repo was not read"
+    },
+    {
+      "row": "go-sdk/A3",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/AG1",
+      "exemplar": "stripe-go",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "stripe-go's generated files carry 'File generated from our OpenAPI spec', not the Go convention 'Code generated ... DO NOT EDIT.' that the rule and the go tool read"
+    },
+    {
+      "row": "go-sdk/AG2",
+      "exemplar": "stripe-go",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "the operation methods' doc comments do not name the route"
+    },
+    {
+      "row": "go-sdk/AG3",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/C1",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/C2",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/C3",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/C4",
+      "exemplar": "stripe-go",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "no exported mutable fields; a call makes a channel, which the criterion counts"
+    },
+    {
+      "row": "go-sdk/D1",
+      "exemplar": "stripe-go",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "3,174 of 26,349 exported symbols have no doc comment (88% documented, under the rule's 99%)"
+    },
+    {
+      "row": "go-sdk/D2",
+      "exemplar": "stripe-go",
+      "status": "fail",
+      "ruling": "open",
+      "why": "none of the README's 25 Go blocks is a whole program; they are snippets that assume a client. The criterion asks for a runnable quickstart, which may be stricter than the rule (owner PR 9)"
+    },
+    {
+      "row": "go-sdk/D3",
+      "exemplar": "stripe-go",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "176 services have no Example and the index names 25 of 11,638 types"
+    },
+    {
+      "row": "go-sdk/E1",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/E2",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/E3",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/E4",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/P1",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/P2",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/P3",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/R1",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/R2",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/R3",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/R4",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/T4",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/T7",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/TL1",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/TL2",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/TL3",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the wirekit Go host builds around a Lockstep client (NewClient(opts ...sdk.Option), WithBaseURL); this SDK's constructor does not fit, so behavior rows cannot drive it (K1 change requested)"
+    },
+    {
+      "row": "go-sdk/TL4",
+      "exemplar": "stripe-go",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "no OpenTelemetry support"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "exemplar": "stripe-go",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "gofmt and go vet are clean; golangci-lint (default linters, generated-file exclusion off) reports 13,296 issues"
+    },
+    {
+      "row": "go-sdk/TS2",
+      "exemplar": "stripe-go",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "3 bound operations have no test that calls them, and the shipped module has no CI file"
+    },
+    {
+      "row": "go-sdk/TS3",
+      "exemplar": "stripe-go",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "stripe-go's tests need stripe-mock on localhost:12111, which bench does not run; the failure is the missing mock, not the SDK"
+    },
+    {
+      "row": "go-sdk/TS4",
+      "exemplar": "stripe-go",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "the Example funcs need stripe-mock too; the transport half (no interface-typed option) is a real gap"
+    },
+    {
+      "row": "go-sdk/V1",
+      "exemplar": "stripe-go",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go list -m all needs testify's module graph, which is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/V3",
+      "exemplar": "stripe-go",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "CI and the Go version policy live in the repo; bench judges the published registry artifact, which does not carry the repo's tests, docs site or CI; the source repo was not read"
+    },
+    {
+      "row": "mcp/A1",
+      "exemplar": "sentry-mcp",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "the local credential is read from SENTRY_AUTH_TOKEN; no OAuth protected-resource metadata and no warning about broad keys"
+    },
+    {
+      "row": "mcp/A5",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "56 tools carry no readOnly or destructive hint"
+    },
+    {
+      "row": "mcp/A6",
+      "exemplar": "sentry-mcp",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the two bound operations are reads; there is no destructive role to check"
+    },
+    {
+      "row": "mcp/A7",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "invisible and bidi characters from the API reach the model"
+    },
+    {
+      "row": "mcp/D2",
+      "exemplar": "sentry-mcp",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "2 of 4 properties of the bound tools carry no description"
+    },
+    {
+      "row": "mcp/D4",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the npm package carries no README; bench judges the published registry artifact, which does not carry the repo's tests, docs site or CI; the source repo was not read"
+    },
+    {
+      "row": "mcp/D5",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "no SKILL.md ships"
+    },
+    {
+      "row": "mcp/E2",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "upstream errors give no next step and do not name the bad field"
+    },
+    {
+      "row": "mcp/E3",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "upstream error text reaches the model with control and bidi characters, uncapped"
+    },
+    {
+      "row": "mcp/E4",
+      "exemplar": "sentry-mcp",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the criterion starts the server without a token and this server refuses to start then; the row cannot be read this way"
+    },
+    {
+      "row": "mcp/N2",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "open",
+      "why": "Sentry's tools are verb-first (find_, search_, get_) with no server prefix; the criterion took the commonest first word (get_) as the shared prefix. The rule's prefix expectation may not fit verb-first servers (owner PR 7)"
+    },
+    {
+      "row": "mcp/P3",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "whoami takes no fields selector or response_format"
+    },
+    {
+      "row": "mcp/R3",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "a cancelled call leaves the upstream request running"
+    },
+    {
+      "row": "mcp/R4",
+      "exemplar": "sentry-mcp",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "Retry-After is waited out, but the result does not say the call was limited"
+    },
+    {
+      "row": "mcp/S1",
+      "exemplar": "sentry-mcp",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "the stdio server runs on the official SDK; no Streamable HTTP transport is documented"
+    },
+    {
+      "row": "mcp/S2",
+      "exemplar": "sentry-mcp",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "the server speaks 2025-06-18, not the 2026-07-28 protocol the rule names"
+    },
+    {
+      "row": "mcp/S3",
+      "exemplar": "sentry-mcp",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "72 granular tools by default, over the rule's 25, with no smaller surface documented"
+    },
+    {
+      "row": "mcp/T1",
+      "exemplar": "sentry-mcp",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "2 input schemas accept unknown properties"
+    },
+    {
+      "row": "mcp/T2",
+      "exemplar": "sentry-mcp",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "8 tools have no outputSchema"
+    },
+    {
+      "row": "mcp/T4",
+      "exemplar": "sentry-mcp",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "T4 judges code mode only and this server has no code tool"
+    },
+    {
+      "row": "go-sdk/A3",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/AG1",
+      "exemplar": "go-github",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/AG2",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/AG3",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/C1",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/C2",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/C3",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/C4",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/D1",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/D2",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/D3",
+      "exemplar": "go-github",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/E1",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/E2",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/E3",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/E4",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/N1",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/N3",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/R1",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/R2",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/R3",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/R4",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/T1",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/T4",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/T7",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/TL1",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/TL2",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/TL3",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/TL4",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "no OpenTelemetry support"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/TS2",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/TS3",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/TS4",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/V1",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "go-sdk/V3",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    }
+  ]
+}
