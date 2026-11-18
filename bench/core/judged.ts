@@ -4,6 +4,7 @@
 // No model call in a verdict path.
 import { existsSync, readFileSync } from "node:fs";
 import { defineCriterion, type Criterion, type RunContext, type VerdictDraft } from "./criterion.js";
+import { git } from "./paths.js";
 import type { Area, CriterionId, OwnerPr, SubjectKind } from "./types.js";
 
 export interface JudgedRecord {
@@ -35,8 +36,21 @@ export async function readJudged(ctx: RunContext, id: CriterionId, procedure: st
   if (record.schema !== "bench.judged/v1" || record.criterion !== id || !["pass", "partial", "fail"].includes(record.verdict)) return ctx.unknown(`the judgment file is not a bench.judged/v1 record for ${id}`);
   const age = (Date.now() - Date.parse(record.judgedAt)) / 86_400_000;
   if (!Number.isFinite(age) || age > MAX_AGE_DAYS) return ctx.unknown(`the judgment of ${record.judgedAt} is older than ${MAX_AGE_DAYS} days; judge again`);
+  // A judgment holds for the product it judged: the build under test must be that commit, or no
+  // product file may have changed since it (F1: a pass judged on another commit counted for 90 days).
+  const since = productChangedSince(ctx.subject.root, record.commit);
+  if (since !== false) return ctx.unknown(`the judgment of ${record.judgedAt} is for ${record.commit.slice(0, 12)}, and ${since}; judge again`);
   const evidence = [{ kind: "label" as const, summary: `judged ${record.judgedAt} on ${record.commit.slice(0, 12)}: ${record.evidence.join(", ")}`.slice(0, 300) }];
   return ctx[record.verdict](`judged: ${record.note}`, evidence);
+}
+
+/** false when the tree at root has the same product (src, examples, scripts, action) as commit; else why not. */
+function productChangedSince(root: string, commit: string): false | string {
+  if (!/^[0-9a-f]{7,40}$/i.test(commit)) return "that is not a commit id";
+  const known = git(["cat-file", "-e", `${commit}^{commit}`], root);
+  if (!known.ok) return "that commit is not in this repository";
+  const diff = git(["diff", "--quiet", commit, "--", "src", "examples", "scripts", "action"], root);
+  return diff.ok ? false : "the product changed since";
 }
 
 /** A judged criterion: no red fixture, no machine verdict, the procedure printed when the record is missing. */
