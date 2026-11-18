@@ -98,10 +98,12 @@ export function createRunContext(options: ContextOptions): OwnedRunContext {
     async worker(target, overrides = {}) {
       const recording = await ctx.server();
       const remaining = Math.max(5_000, options.deadline - Date.now());
+      const hostScratch = join(scratch, `host-${target}-${workers.length}-${Math.random().toString(16).slice(2, 6)}`);
+      mkdirSync(hostScratch, { recursive: true });
       const worker = await startWorker(recording, defaultLoadSpec(subject, target, overrides), {
         callTimeoutMs: Math.min(options.callTimeoutMs ?? 60_000, remaining),
         startTimeoutMs: Math.min(120_000, remaining),
-        scratch: join(scratch, `host-${target}-${workers.length}`),
+        scratch: hostScratch,
         cacheDir: join(env.cacheDir, "hosts"),
       });
       workers.push(worker);

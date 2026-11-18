@@ -47,6 +47,10 @@ export interface RoleBinding {
   idempotencyHeader?: string;
   /** One sample item of a list, when the role is a list. */
   item?(): unknown;
+  /** One event of a streaming operation, in this API's own event shape. */
+  event?(): unknown;
+  /** The streaming operation also answers JSON unless the caller asks for the stream. */
+  streamJson?: boolean;
 }
 
 // A local mirror of the kit's ir.json shapes (bench reads the file, it does not import src/ir.ts).
@@ -81,6 +85,8 @@ interface IrOperation {
   successStatus?: number;
   pagination?: PaginationInfo & { currentPagePath?: string; totalPagesPath?: string };
   stream?: boolean;
+  streamEvent?: Schema;
+  streamJson?: boolean;
 }
 interface IrFile {
   schemas: Record<string, Schema>;
@@ -279,6 +285,7 @@ function kitBinding(role: RoleName, key: string, op: IrOperation, schemas: Recor
     error: (code, extra) => errorRespond(code, errorTemplate(schemas, code), extra),
     match,
     ...(idempotency ? { idempotencyHeader: idempotency.name } : {}),
+    ...(op.stream ? { event: () => synth(op.streamEvent, schemas), streamJson: Boolean(op.streamJson) } : {}),
   };
   if (op.pagination) {
     const pagination: PaginationInfo = {
