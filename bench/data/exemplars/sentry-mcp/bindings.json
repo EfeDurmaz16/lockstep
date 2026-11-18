@@ -1,0 +1,49 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Sentry",
+    "version": "0",
+    "baseUrl": "https://sentry.io"
+  },
+  "env": {
+    "mcp": {
+      "credential": "SENTRY_AUTH_TOKEN",
+      "baseUrl": "SENTRY_URL"
+    }
+  },
+  "packages": {
+    "mcp": {
+      "bin": "sentry-mcp",
+      "entry": "package/dist/sentry-mcp.cjs",
+      "mode": "tool"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /api/0/organizations/",
+      "operationId": "find_organizations",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "find_organizations"
+      }
+    },
+    {
+      "key": "GET /api/0/auth/",
+      "operationId": "whoami",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "whoami"
+      }
+    }
+  ]
+}
