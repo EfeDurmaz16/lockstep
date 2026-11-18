@@ -1,0 +1,78 @@
+# Trap spec: the API title ends in "API". Campaign 1 shipped four env names for this one bearer
+# credential across the surfaces (TITLE_API_API_KEY, TITLE_API_TOKEN, LOCKSTEP_TOKEN, ...).
+# The fact credential.env must find exactly one name on every surface.
+openapi: 3.0.3
+info:
+  title: Ledgerline API
+  version: "2026-11"
+servers:
+  - url: https://api.ledgerline.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Account:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        balance: { type: integer }
+    AccountPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Account" }
+        next_cursor: { type: string, nullable: true }
+    NewAccount:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+paths:
+  /accounts:
+    get:
+      operationId: listAccounts
+      summary: List accounts
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer } }
+      x-pagination: { style: cursor, param: cursor, limitParam: limit, itemsPath: "$.data", cursorPath: "$.next_cursor" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountPage" }
+    post:
+      operationId: createAccount
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewAccount" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      summary: Get an account
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
