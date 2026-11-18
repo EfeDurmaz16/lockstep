@@ -1,0 +1,37 @@
+{
+  "schema": "lockstep.check/v2",
+  "ok": false,
+  "result": "FAIL",
+  "operations": [
+    {
+      "operation": "POST /payouts",
+      "operationId": "createPayout",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required field account_id or user_id missing from the request body"
+      ]
+    }
+  ],
+  "operationCount": 389,
+  "oracle": {
+    "status": "fail",
+    "violations": [
+      {
+        "operation": "POST /payouts",
+        "operationId": "createPayout",
+        "kind": "body-field",
+        "message": "required field account_id or user_id missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      }
+    ]
+  }
+}

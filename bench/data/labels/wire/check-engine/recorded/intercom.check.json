@@ -1,0 +1,231 @@
+{
+  "schema": "lockstep.check/v2",
+  "ok": false,
+  "result": "FAIL",
+  "operations": [
+    {
+      "operation": "GET /audiences",
+      "operationId": "listAudiences",
+      "status": "failed",
+      "languages": [
+        "typescript",
+        "python",
+        "python-async"
+      ],
+      "oracle": "pass",
+      "causes": [
+        "list-audiences-page-2 / generated TypeScript / list audiences page 1: pagination: expected 5 items [123,audience_2,audience_3,audience_4,audience_5], observed 2 [123,audience_2]",
+        "list-audiences-page-2 / generated Python / list audiences page 1: pagination: expected 5 items [123,audience_2,audience_3,audience_4,audience_5], observed 2 [123,audience_2]",
+        "list-audiences-page-2 / generated Python async / list audiences page 1: pagination: expected 5 items [123,audience_2,audience_3,audience_4,audience_5], observed 2 [123,audience_2]"
+      ]
+    },
+    {
+      "operation": "POST /contacts",
+      "operationId": "CreateContact",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required field email or external_id or role missing from the request body"
+      ]
+    },
+    {
+      "operation": "GET /content_snippets",
+      "operationId": "listContentSnippets",
+      "status": "failed",
+      "languages": [
+        "typescript",
+        "python",
+        "python-async"
+      ],
+      "oracle": "pass",
+      "causes": [
+        "list-content-snippets-page-2 / generated TypeScript / list content-snippets page 1: pagination: expected 5 items [123,content-snippet_2,content-snippet_3,content-snippet_4,content-snippet_5], observed 2 [123,content-snippet_2]",
+        "list-content-snippets-page-2 / generated Python / list content-snippets page 1: pagination: expected 5 items [123,content-snippet_2,content-snippet_3,content-snippet_4,content-snippet_5], observed 2 [123,content-snippet_2]",
+        "list-content-snippets-page-2 / generated Python async / list content-snippets page 1: pagination: expected 5 items [123,content-snippet_2,content-snippet_3,content-snippet_4,content-snippet_5], observed 2 [123,content-snippet_2]"
+      ]
+    },
+    {
+      "operation": "POST /conversations/attributes",
+      "operationId": "createConversationAttribute",
+      "status": "failed",
+      "languages": [],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required field name and data_type missing from the request body"
+      ]
+    },
+    {
+      "operation": "POST /data_attributes",
+      "operationId": "createDataAttribute",
+      "status": "failed",
+      "languages": [],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required fields name, model, data_type missing from the request body"
+      ]
+    },
+    {
+      "operation": "POST /events",
+      "operationId": "createDataEvent",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required fields event_name, created_at, id missing from the request body"
+      ]
+    },
+    {
+      "operation": "POST /fin/escalate",
+      "operationId": "escalateFinConversation",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required field conversation_id or user missing from the request body"
+      ]
+    },
+    {
+      "operation": "POST /messages",
+      "operationId": "createMessage",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required fields message_type, body, from, to missing from the request body"
+      ]
+    },
+    {
+      "operation": "PUT /visitors",
+      "operationId": "updateVisitor",
+      "status": "failed",
+      "languages": [],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required field id or user_id missing from the request body"
+      ]
+    },
+    {
+      "operation": "POST /visitors/convert",
+      "operationId": "convertVisitor",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required fields user.id or user.user_id, visitor.id or visitor.user_id or visitor.email missing from the request body"
+      ]
+    }
+  ],
+  "operationCount": 238,
+  "oracle": {
+    "status": "fail",
+    "violations": [
+      {
+        "operation": "POST /contacts",
+        "operationId": "CreateContact",
+        "kind": "body-field",
+        "message": "required field email or external_id or role missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      },
+      {
+        "operation": "POST /conversations/attributes",
+        "operationId": "createConversationAttribute",
+        "kind": "body-field",
+        "message": "required field name and data_type missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      },
+      {
+        "operation": "POST /data_attributes",
+        "operationId": "createDataAttribute",
+        "kind": "body-field",
+        "message": "required fields name, model, data_type missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      },
+      {
+        "operation": "POST /events",
+        "operationId": "createDataEvent",
+        "kind": "body-field",
+        "message": "required fields event_name, created_at, id missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      },
+      {
+        "operation": "POST /fin/escalate",
+        "operationId": "escalateFinConversation",
+        "kind": "body-field",
+        "message": "required field conversation_id or user missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      },
+      {
+        "operation": "POST /messages",
+        "operationId": "createMessage",
+        "kind": "body-field",
+        "message": "required fields message_type, body, from, to missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      },
+      {
+        "operation": "PUT /visitors",
+        "operationId": "updateVisitor",
+        "kind": "body-field",
+        "message": "required field id or user_id missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      },
+      {
+        "operation": "POST /visitors/convert",
+        "operationId": "convertVisitor",
+        "kind": "body-field",
+        "message": "required fields user.id or user.user_id, visitor.id or visitor.user_id or visitor.email missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      }
+    ]
+  }
+}

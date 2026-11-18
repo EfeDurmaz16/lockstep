@@ -1,0 +1,11 @@
+{
+  "schema": "lockstep.check/v2",
+  "ok": true,
+  "result": "PASS",
+  "operations": [],
+  "operationCount": 28,
+  "oracle": {
+    "status": "pass",
+    "violations": []
+  }
+}
