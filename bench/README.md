@@ -11,6 +11,7 @@ pnpm bench grade --area ts-sdk
 pnpm bench selftest [--area a] [--id x]
 pnpm bench lint
 pnpm bench ledger verify|show|accept --row id --from s --to s --why text --by name
+pnpm bench ledger stick-change --base <ref> --why text --by name
 pnpm bench guard --base <ref> [--pr N]
 pnpm bench lab <command>    # lab instruments moved out of the lockstep CLI
 pnpm bench journey [--id J03]   # the stranger journeys J01 to J05 through the CLI under test
@@ -29,7 +30,8 @@ the journey unknown, never red.
 
 Facts (`facts/`) read one property from every surface and are false when two readings differ:
 `credential.env`, `base-url.env`, `user-agent`, `package.version`, `release.bump`, `operation.set`,
-`kit.compiles`. They run on the tier's fact kits.
+`kit.compiles`. They run on the tier's fact kits; `kit.compiles` also runs on every surface tier kit,
+the ones whose generate failed included. `operation.set`'s bar is bench's own reading of the spec.
 
 Replay (`train/`) builds an old commit with `git archive` into `<cache>/builds/<sha>` (linking this
 worktree's `node_modules`, never installing) and runs one check through that build. Perf (`perf/`,
@@ -51,13 +53,23 @@ criterion is unknown and counts against the area. A run over house fixtures and 
 ungraded.
 
 The ledger (`ledger/ledger.jsonl`) is append-only: each line carries the sha256 of the line before.
-Only merge and nightly runs with `--record` write run entries. The ratchet refuses a recorded run in
-which a row went from pass to anything else, or from partial to fail or unknown, unless an `accept`
-entry names that row, the move, the reason and a person.
+Only merge and nightly runs with `--record` write run entries, and only from a clean tree with the
+repo's own fresh build, a full plan (facts, journeys and perf included) and every subject resolved.
+A run entry keeps the area rows, a cell per row and kit, criterion versions, the kit set, facts,
+journeys, perf and truth scores. The ratchet refuses a run in which a row or a cell went from pass to
+anything else (or partial to fail or unknown), a fact or journey went false, a perf budget failed or
+its anchor ratio rose above the recorded one, or a live truth score fell below the recorded interval,
+unless an `accept` entry names that key, the move, the reason and a person. A changed instrument,
+kit set or criterion version needs its ledger entry too. Merge runs print the ratchet even when not
+recording. Truth runs live at the merge tier where its input is on disk; the rest are recorded
+outputs of 9338690, which the ratchet does not hold (they cannot move).
 
 The guard: a diff may change the product (`src`, `examples`, `scripts`, `action`) or the stick that
-measures it (criteria, rubrics, labels, traps, corpus locks, policy, tiers, budgets, kernel debt, the
-policy and scorecard code), not both. Wire labels are frozen; surface labels change only through the
-relabel procedure. See `core/guard.ts` for rules G1 to G8.
+measures it (all of `bench` except `lab`, `test`, the ledger and prose, plus `src/data/precision.json`),
+not both. Criteria are checked one by one; any other changed measuring file needs a `stick-change`
+ledger entry with its before and after sha256; wire labels are frozen whatever key holds their items;
+surface labels change only through the relabel procedure; a frozen policy changes alone, behind a new
+`policy-freeze` entry, and `loadPolicy` refuses a policy.json the latest freeze does not name. See
+`core/guard.ts` for rules G1 to G10. CI runs the guard on every pull request once the base has the bench.
 
 Writing criteria: `AUTHORING.md`.

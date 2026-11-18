@@ -26,7 +26,17 @@ write criteria: what a criterion is, the helper API, how to run one area, and th
 8. No model call anywhere in a verdict path. A judged row reads a result file; without one it is
    `unknown`.
 9. Never edit a row's rule, owner or buyer-first flag, and never edit a criterion in place after
-   PR 1 merges: bump `version` and add a `criterion-change` ledger entry (`bench guard` checks).
+   PR 1 merges: bump `version` and add a `criterion-change` ledger entry (`bench guard` checks, per
+   criterion: each `export const x = defineCriterion({` up to its `});` is one criterion with its own
+   version). Changed helper code (support files, code outside the criterion calls, data and red
+   fixtures) needs a `stick-change` entry: `pnpm bench ledger stick-change --base <ref> --why .. --by ..`.
+10. The spec is the truth, read by bench (`bench/core/spec.ts`), never the subject's model. Roles carry
+   `spec`, the spec's own reading of their operation. Every call a criterion makes through
+   `ctx.worker()` on a spec operation is checked against the spec (method, path, declared content type,
+   the query values the caller passed), and a role the spec has but the subject lost is still handed
+   out, with the spec's operation key. A mismatch, or a spec operation the subject does not serve,
+   fails the criterion whatever it concluded. Adapter and probe bindings (`probe:call`) are bench's own
+   and are not checked. `ctx.spec()` gives the model; it is undefined for exemplars and fixtures.
 
 ## Ids
 
@@ -141,8 +151,17 @@ part failed.
 - Idempotency rows use `idempotentCreate(ctx)` from `bench/core/roles.ts`, not `role("create")`: it is the
   POST that declares an idempotency header when the API has one (Resend: `POST /emails`), else the create role.
 - Judged rows use `judgedCriterion` from `bench/core/judged.ts`. The result is
-  `bench/data/judged/<area>/<ROW>.json` (`schema: "bench.judged/v1"`, at most 90 days old); without it the
-  row is unknown and the note prints the procedure.
+  `bench/data/judged/<area>/<ROW>.json` (`schema: "bench.judged/v1"`, at most 90 days old, and only while
+  src, examples, scripts and action are unchanged from its commit); without it the row is unknown and the
+  note prints the procedure.
+- Wire correctness has its own row in each SDK area (`<area>/W1`, `bench/criteria/wire-correctness.ts`):
+  every role is called with each optional scalar query parameter at its falsy value (0, false) where the
+  schema allows it, and the request and the returned value are compared with the spec and the script.
+- A kit whose generate failed is a subject: every criterion of its area fails on it without running,
+  and `kit.compiles` runs on it. Only a spec that is not pinned or not fetched is unresolved, and an
+  unresolved subject blocks `--record`.
+- A temp-dir row measures its own commands with `TMPDIR` in its scratch (`architecture/AR-13`), never the
+  shared system temp dir, which other processes and other criteria write to.
 - Wire timing. Node's fetch sends a request on an idle keep-alive socket late (measured on Node 26.7.0:
   lag = server keepAliveTimeout minus idle time minus 2 s, so 2 s after 1 s idle with the default 5 s).
   A row that reads gaps between attempts answers with `connection: close`, or reads the SDK's own timers
@@ -164,6 +183,7 @@ pnpm bench grade --area ts-sdk                  # the area's rows on the stage k
 pnpm bench stage                                # every stage-tier criterion and every fact; prints the scorecard
 pnpm bench stage --owner 6                      # only the rows PR 6 owns (reported, never graded)
 pnpm bench merge --record                       # merge tier; appends a run entry if the ratchet holds
+                                                # (clean tree, the repo's fresh build, full plan, every subject)
 pnpm bench lint && pnpm bench ledger verify && pnpm bench guard --base <ref>
 pnpm exec vitest run --project bench            # bench's own tests
 ```
