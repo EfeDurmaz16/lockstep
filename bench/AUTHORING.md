@@ -174,6 +174,11 @@ part failed.
 - A double that needs state (a GitHub REST fake) or a proxy that forwards and counts is the `responder`
   of `startRecordingServer` (src/wirekit/server.ts), never a second `createServer`: its requests are
   recorded as exchanges with `stepIndex` -2. `bench lint` (rule one-server) enforces it.
+- A row that must judge an operation with a property (an enum field, a date field, a get of the list's
+  own items) asks `roleWhere(ctx, role, test)` from `bench/core/roles.ts`, never only `ctx.role(...)`:
+  policy rule 6 allows not-applicable only when no operation of the API has the property.
+- A criterion whose rule needs longer than its tier's per-criterion deadline (a full check of a large
+  spec) sets `timeoutMs` (`check-engine/CE-01`: 12 minutes).
 - A row defined "when the prerequisites are installed" provisions them through `bench/core/toolchain.ts`
   (one venv in the bench cache made with uv: build 1.3.0 and twine 6.2.0), so it is judged on any
   machine with uv instead of coming back unknown (`cold-start/CS-04`, the journeys' release step).
