@@ -192,6 +192,7 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   if (plan.tier !== "stage" && full) {
     const entries = readLedger();
     const check = ratchet(latestRun(entries, plan.tier), ratchetInput(result, env.repoRoot), entries);
+    if (check.legacy !== undefined) process.stderr.write(`ratchet: run entry ${check.legacy} was recorded before F1 (no kit set, cells or versions); this run is compared with nothing and, recorded, starts the new baseline\n`);
     for (const problem of check.problems) process.stderr.write(`ratchet: ${problem}\n`);
     for (const regression of check.regressions) process.stderr.write(`ratchet: ${regression.row} ${regression.from} -> ${regression.to}${regression.accepted ? " (accepted)" : ""}\n`);
     if (!check.ok) exit = 1;

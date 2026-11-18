@@ -199,6 +199,8 @@ export interface RatchetRegression {
 }
 export interface RatchetResult {
   ok: boolean;
+  /** The previous run was recorded before F1 (no kit set, cells or versions): this run starts a new baseline. */
+  legacy?: number;
   regressions: RatchetRegression[];
   improvements: number;
   /** Hashes that differ from the previous run. */
@@ -255,6 +257,10 @@ const field = (record: unknown, name: string, key: string): number | undefined =
  */
 export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput, entries: readonly LedgerEntry[]): RatchetResult {
   if (!previous || previous.kind !== "run") return { ok: true, regressions: [], improvements: 0, incomparable: [], problems: [] };
+  // A run recorded before F1 carries no kit set, cells or versions and was recorded under rules F1
+  // refuses (unresolved kits dropped from the grade). It cannot be compared soundly; the next
+  // recorded run is the new baseline. Every later run carries a kit set, so this happens once.
+  if (!previous.kitSet) return { ok: true, legacy: previous.seq, regressions: [], improvements: 0, incomparable: [], problems: [] };
   const since = entries.filter((entry) => entry.seq > previous.seq);
   const accepted = (key: string, from: string, to: string): boolean => since.some((entry) => entry.kind === "accept" && entry.row === key && entry.from === from && entry.to === to);
   const problems: string[] = [];

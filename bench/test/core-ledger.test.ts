@@ -37,8 +37,15 @@ describe("ledger", () => {
     expect(() => readLedger(path)).toThrow(LedgerBroken);
   });
 
+  it("a run recorded before F1 (no kit set) starts a new baseline instead of being compared", () => {
+    run({ "ts-sdk/A1": "pass" });
+    const entries = readLedger(path);
+    const result = ratchet(latestRun(entries, "merge"), { hashes, areas: [{ area: "ts-sdk" as const, perRow: { "ts-sdk/A1": "fail" as const } }] }, entries);
+    expect(result).toMatchObject({ ok: true, legacy: 1, regressions: [] });
+  });
+
   it("the ratchet flags pass to partial and partial to fail, and an accept entry allows exactly that move", () => {
-    run({ "ts-sdk/A1": "pass", "ts-sdk/B1": "partial", "ts-sdk/C1": "fail" });
+    appendLedger({ kind: "run", at: "2026-11-18T00:00:00Z", commit: "c", tier: "merge", hashes, areas: [{ area: "ts-sdk", score: 0, buyerFirst: [0, 0], grade: "F", perRow: { "ts-sdk/A1": "pass", "ts-sdk/B1": "partial", "ts-sdk/C1": "fail" } }], tools: [], perf: [], wallMs: 1, kitSet: [] }, path);
     const entries = readLedger(path);
     const previous = latestRun(entries, "merge");
     const current = { hashes, areas: [{ area: "ts-sdk" as const, perRow: { "ts-sdk/A1": "partial" as const, "ts-sdk/B1": "fail" as const, "ts-sdk/C1": "pass" as const } }] };
