@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile, writeFile } from "../../core/mutation.js";
+import { readIr, roleWhere } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest } from "../../core/wire.js";
 import { NO_EGRESS } from "./auth.js";
@@ -249,10 +250,34 @@ export const p2 = defineCriterion({
   ],
 });
 
+const pathOf = (opKey: string): string => opKey.split(" ")[1]?.split("#")[0] ?? "";
+const holes = (path: string): number => (path.match(/\{[^}]+\}/g) ?? []).length;
+/** A get that reads one item of the collection at listPath. */
+const itemGet = (listPath: string) => (opKey: string, op: { method: string; kind?: string; pathParams: unknown[] }): boolean =>
+  op.method === "get" && op.kind !== "list" && pathOf(opKey).startsWith(`${listPath}/`) && op.pathParams.length === holes(listPath) + 1;
+
+/**
+ * A pageable list and a get of one item of that same collection (policy rule 6): the list role when
+ * it has such a get, else the first pageable list that does.
+ */
+function listWithGet(ctx: Pick<RunContext, "role" | "subject">) {
+  const ir = readIr(ctx.subject.root);
+  const ops = ir?.resources.flatMap((resource) => resource.operations) ?? [];
+  const hasGet = (listPath: string): boolean => ops.some((op) => itemGet(listPath)(`${op.method.toUpperCase()} ${op.path}`, op));
+  const list = roleWhere(ctx, "list", (opKey, op) => op.kind === "list" && op.method === "get" && Boolean(op.pagination) && hasGet(pathOf(opKey)));
+  return list?.pagesScript ? list : undefined;
+}
+
+/** The get role when it reads one item of the list's collection, else such a get (policy rule 6). */
+function getOf(ctx: Pick<RunContext, "role" | "subject">, listKey: string) {
+  return roleWhere(ctx, "get", itemGet(pathOf(listKey)));
+}
+
 export const p3 = defineCriterion({
   id: "py-sdk/P3",
   area: "py-sdk",
-  version: 1,
+  // v2: picks a pageable list with a get of its own items (roleWhere) instead of not-applicable when the list and get roles are on different resources.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -261,16 +286,16 @@ export const p3 = defineCriterion({
   exemplarRefs: [ref.openai("src/openai/resources/batches.py", 184, "SyncCursorPage[Batch] yields Batch, the type retrieve() returns")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    const list = listOf(ctx);
-    const get = ctx.role("get");
+    const list = listWithGet(ctx);
+    const get = list ? getOf(ctx, list.opKey) : undefined;
     if (!list || !get) return { na: "the API has no pageable list and get of one resource" };
     const listPath = list.opKey.split(" ")[1]?.split("#")[0] ?? "";
     const getPath = get.opKey.split(" ")[1] ?? "";
-    return getPath.startsWith(`${listPath}/`) ? true : { na: "the list and get roles are on different resources" };
+    return getPath.startsWith(`${listPath}/`) ? true : { na: "no get operation sits under the pageable list's collection" };
   },
   async run(ctx) {
-    const list = listOf(ctx)!;
-    const get = ctx.role("get")!;
+    const list = listWithGet(ctx)!;
+    const get = getOf(ctx, list.opKey)!;
     const listBinding = pyBinding(ctx, list.opKey);
     const getBinding = pyBinding(ctx, get.opKey);
     const pkg = pyPackage(ctx.subject);
