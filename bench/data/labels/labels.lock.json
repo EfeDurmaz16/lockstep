@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "331ce5f43a5047a03a2ecd1cc17f7a400e533f35cacad00aac8855543c05499f",
+  "corpusHash": "7743a9a500a40db6c267d72ab0f26dd64b0f5505636abc8432cab390d9a9c1ce",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -234,6 +234,8 @@
     "wire/reader/handwritten/buyer/livechat-lc-sdk-go.json": "475710172428c515899b5e0abe9494d549d39249b9c32e32d93083e1967fa1e1",
     "wire/reader/handwritten/buyer/livechat-lc-sdk-python.json": "98a6a972296a1f2a9f09c40ba61d776e0c4b3bf7f8e48a99cd2c8e9672ae1b02",
     "wire/reader/handwritten/buyer/selection.json": "05212e94e4e45749728186454cd7ba05ab84dc88b1f4f774a1a708d8ea1e116c",
+    "wire/reader/handwritten/buyer/zendesk-api-client-php.json": "3d1ed7b0fe50c9bb890da01c3fa31e2b251c73da934dbc376f5a2d18b94ca4df",
+    "wire/reader/handwritten/buyer/zendesk-api-client-rb.json": "eaefe4592474fde90d9823c590e5bae37f87b18486cdb6ea12a8a2aca3334f98",
     "wire/reader/handwritten/well-known/auth0-python.json": "f73c6e6d4accb93d1eaeaeccf26313f06936b43a91792bbda8d84a2fa2f0aef6",
     "wire/reader/handwritten/well-known/go-auth0.json": "ca05a8cc8a87f7f16367869159649adb1fd9cd59e6a99ba1944f3108c6541b62",
     "wire/reader/handwritten/well-known/huggingface-hub-python.json": "c5fc0d2a236a9d052fae558eb2aa1fd7bc2c81a4ecd01b22055a164fa8d61212",
