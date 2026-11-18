@@ -136,6 +136,8 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     const hasNames = query.length + body.length > 0;
     const site: CallSite = {
       verb,
+      // A callee that is nothing but a verb names the request it sends; any other name-derived verb is a guess.
+      verbFrom: literal !== undefined || bare ? "literal" : "name",
       path: cleaned.path,
       shape: routeShape(verb, cleaned.path),
       pathParams: pathParams(cleaned.path),

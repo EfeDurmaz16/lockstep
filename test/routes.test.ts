@@ -242,6 +242,11 @@ describe("routes: shared rules", () => {
     expect(cleanPath("{a}{b}")).toBeUndefined();
   });
 
+  it("says where each verb came from: a literal or a verb-named callee, or the words of a longer name", () => {
+    const result = js("class A { a() { return this.client.get('/a'); } b() { return this.request('POST', '/b'); } c() { return this.client.postForm('/c'); } d() { return this.client.executeGetRequest('/d'); } }");
+    expect(result.callSites.map((site) => `${site.shape} ${site.verbFrom}`)).toEqual(["GET /a literal", "POST /b literal", "POST /c name", "GET /d name"]);
+  });
+
   it("reports a transport call with a real path and no readable verb", () => {
     const result = js("class A { a() { return this.request('/a', { method: 'GET' }); } b(m) { return this.request('/b', { method: m }); } }");
     expect(result.callSites.map((site) => site.shape)).toEqual(["GET /a"]);
@@ -278,7 +283,7 @@ describe("lockstep routes command", () => {
     const parsed = JSON.parse(result.stdout) as { schema: string; callSites: Record<string, unknown>[]; confidence: { level: string } };
     expect(result.exitCode).toBe(0);
     expect(parsed.schema).toBe("lockstep.routes/v1");
-    expect(Object.keys(parsed.callSites[0]!).sort()).toEqual(["body", "callee", "confidence", "file", "language", "line", "method", "paramsEvidence", "paramsOpen", "path", "pathParams", "query", "shape", "verb"]);
+    expect(Object.keys(parsed.callSites[0]!).sort()).toEqual(["body", "callee", "confidence", "file", "language", "line", "method", "paramsEvidence", "paramsOpen", "path", "pathParams", "query", "shape", "verb", "verbFrom"]);
     expect(parsed.confidence.level).toBe("high");
   });
 });

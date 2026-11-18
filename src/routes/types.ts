@@ -29,6 +29,12 @@ export type Confidence = "high" | "medium" | "low";
 
 export interface CallSite {
   verb: HttpVerb;
+  /**
+   * Where the verb came from. "literal": written at the call, as a string, a constant or a method:
+   * property, or as the whole callee name (`client.get`, `requests.post`). "name": read from the words
+   * of a longer identifier (`postForm`, `getAPIList`, `get_resource_url`), which is a guess.
+   */
+  verbFrom: "literal" | "name";
   /** Path template with named holes and a leading slash, for example /form/{formID}/webhooks. */
   path: string;
   /** Verb plus path with holes anonymized, for example "GET /form/{}/webhooks". The join key. */

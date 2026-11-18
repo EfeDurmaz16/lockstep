@@ -1112,7 +1112,7 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
             }
             if (!path) continue;
             const pseudo: CallSite = {
-              verb, path, shape: routeShape(verb, path), pathParams: [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!), query: [], body: [],
+              verb, verbFrom: "literal", path, shape: routeShape(verb, path), pathParams: [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!), query: [], body: [],
               paramsEvidence: "none", paramsOpen: true, file: info.file, line: site.line, method: key, callee: site.callee, confidence: "medium", language: "js",
             };
             out.push({ verb, path, shape: pseudo.shape, file: info.file, line: site.line, binding: bindSite(tracer, helper, info.source, pseudo, env), via: [helperName] });
