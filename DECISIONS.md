@@ -1240,3 +1240,39 @@ for byte. Paging flags (`--limit`, `--all`) are the one place the CLI owns the J
 What would flip it: a buyer whose existing hand-written CLI already ships different env names
 can override them once an overlay field exists; the derivation stays the default.
 
+
+## The source reader parses with tree-sitter (2026-11-18). This amends "No parser dependency"
+
+"No parser dependency" kept `graphql-js` out because one grammar is small enough to hand-write. That
+still holds for GraphQL. It does not hold for the source reader (`src/read`), which reads SDKs, CLIs
+and MCP servers written in seven languages. The old readers are five hand tokenizers and a `python3`
+subprocess; none of them can represent an assignment, so a verb kept in a local, an enum member or a
+helper in another file is lost, and a Python SDK can hang the reader. One walker over real syntax
+trees replaces them, language by language (PR 4 landing A: Python and Go; landing B: Java, PHP, Ruby,
+C#). TypeScript keeps the TypeScript compiler, already a dependency.
+
+Added, exact-pinned in `dependencies`:
+
+| Package | Version | Unpacked | License | What is used |
+| --- | --- | --- | --- | --- |
+| `web-tree-sitter` | 0.27.2 | 4.7 MB | MIT | the runtime and `web-tree-sitter.wasm` |
+| `tree-sitter-python` | 0.25.0 | 7.5 MB | MIT | `tree-sitter-python.wasm` (458 KB) only |
+| `tree-sitter-go` | 0.25.0 | 3.8 MB | MIT | `tree-sitter-go.wasm` (217 KB) only |
+
+The two grammar packages also bring `node-addon-api` 8.9.2 (420 KB) and `node-gyp-build` 4.8.4
+(14 KB) for a native addon Lockstep never loads. Their install script is denied in
+`pnpm-workspace.yaml` (`allowBuilds: false`), so nothing is compiled at install time. Everything runs
+in process as WebAssembly: no child process, no native build, the same on every OS.
+
+`src/read/frontends/grammars.ts` reads each `.wasm` file from `node_modules`, checks its sha256
+against the value pinned in that file, and only then loads it; the runtime is handed the checked
+bytes and never locates its own file. A grammar that is not installed, whose file changed, or whose
+ABI the runtime refuses is a typed result, not a throw: the files of that language are listed as
+skipped with reason `grammar-missing` and the language abstains `unsupported-language`. Other
+languages are read as before. Raising a version means updating the pin and its sha256 in the same
+commit. Checked on Node 26.7.0 and Node 22.23.2 by `test/read-grammars.test.ts`.
+
+Considered: `@vscode/tree-sitter-wasm` 0.3.1 (22.1 MB, every grammar in one package). Not chosen:
+it is larger than the three packages above together, and one package means the grammars cannot be
+pinned or raised one at a time. What would flip it: an official grammar package that stops shipping
+its `.wasm` file.
