@@ -1,0 +1,194 @@
+{
+  "format": 1,
+  "ok": false,
+  "kit": ".",
+  "spec": "openapi.yaml",
+  "specSha256": {
+    "current": "30d0ae290d3c",
+    "recorded": "30d0ae290d3c"
+  },
+  "record": "artifact-manifest.json",
+  "generator": {
+    "recorded": {
+      "name": "lockstep",
+      "version": "0.2.0",
+      "action": "EfeDurmaz16/lockstep@66af559ab7dd981af7141da0b59c00ed5fe72378"
+    },
+    "running": "0.2.0"
+  },
+  "actionPin": {
+    "committed": "EfeDurmaz16/lockstep@66af559ab7dd981af7141da0b59c00ed5fe72378",
+    "recorded": "EfeDurmaz16/lockstep@66af559ab7dd981af7141da0b59c00ed5fe72378",
+    "trusted": true
+  },
+  "inputs": {
+    "spec": "unchanged",
+    "project": "unchanged",
+    "lockfile": "unchanged",
+    "actionPin": "unchanged"
+  },
+  "lockfile": {
+    "status": "consistent",
+    "detail": "lockstep.lock matches regeneration"
+  },
+  "files": {
+    "expected": 131,
+    "inSync": 106,
+    "drifted": 25
+  },
+  "drift": [
+    {
+      "path": "CHANGELOG.md",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "421 bytes committed, 120 regenerated"
+    },
+    {
+      "path": "MAINTAINING.md",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "3972 bytes committed, 3972 regenerated"
+    },
+    {
+      "path": "README.md",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "9808 bytes committed, 9808 regenerated"
+    },
+    {
+      "path": "artifact-manifest.json",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "20479 bytes committed, 20479 regenerated"
+    },
+    {
+      "path": "bin/harbor.mjs",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "172176 bytes committed, 172176 regenerated"
+    },
+    {
+      "path": "cli.ts",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "97929 bytes committed, 97929 regenerated"
+    },
+    {
+      "path": "dist/cli.mjs",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "98354 bytes committed, 98354 regenerated"
+    },
+    {
+      "path": "dist/mcp-server.mjs",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "110269 bytes committed, 110269 regenerated"
+    },
+    {
+      "path": "dist/sdk.cjs",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "75433 bytes committed, 75433 regenerated"
+    },
+    {
+      "path": "dist/sdk.d.cts",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "20892 bytes committed, 20892 regenerated"
+    },
+    {
+      "path": "dist/sdk.d.mts",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "20892 bytes committed, 20892 regenerated"
+    },
+    {
+      "path": "dist/sdk.mjs",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "73771 bytes committed, 73771 regenerated"
+    },
+    {
+      "path": "dist/sdk/core/options.d.mts",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "5389 bytes committed, 5389 regenerated"
+    },
+    {
+      "path": "dist/sdk/core/options.mjs",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "1940 bytes committed, 1940 regenerated"
+    },
+    {
+      "path": "go/client.go",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "22469 bytes committed, 22469 regenerated"
+    },
+    {
+      "path": "go/version.go",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "272 bytes committed, 272 regenerated"
+    },
+    {
+      "path": "llms-full.txt",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "23140 bytes committed, 22839 regenerated"
+    },
+    {
+      "path": "mcp-server.ts",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "114740 bytes committed, 114740 regenerated"
+    },
+    {
+      "path": "package.json",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "1856 bytes committed, 1856 regenerated"
+    },
+    {
+      "path": "pyproject.toml",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "1804 bytes committed, 1804 regenerated"
+    },
+    {
+      "path": "release-manifest.json",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "4233 bytes committed, 4233 regenerated"
+    },
+    {
+      "path": "sdk.py",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "192021 bytes committed, 192021 regenerated"
+    },
+    {
+      "path": "sdk.ts",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "80798 bytes committed, 80798 regenerated"
+    },
+    {
+      "path": "sdk/core/options.ts",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "6309 bytes committed, 6309 regenerated"
+    },
+    {
+      "path": "src/harbor/_version.py",
+      "state": "stale",
+      "cause": "generator",
+      "detail": "155 bytes committed, 155 regenerated"
+    }
+  ],
+  "fix": [
+    "lockstep generate"
+  ]
+}

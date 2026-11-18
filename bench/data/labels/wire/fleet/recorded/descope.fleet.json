@@ -1,0 +1,113 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:ts",
+      "label": "ts",
+      "judged": false
+    },
+    {
+      "id": "sdk:py",
+      "label": "py",
+      "judged": false
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": false
+    },
+    {
+      "id": "sdk:java",
+      "label": "java",
+      "judged": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "java: source is 547 days ahead of the last release",
+      "detail": "The last commit is dated 2026-11-12 but maven still serves 1.0.41, released 2025-05-14. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.descope+AND+a:java-sdk&rows=1&wt=json",
+          "line": 0,
+          "where": "1.0.41 released 2025-05-14"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "java: last release is 546 days behind ts",
+      "detail": "maven latest is 1.0.41, released 2025-05-14. The newest release in this fleet is dated 2026-11-11.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.descope+AND+a:java-sdk&rows=1&wt=json",
+          "line": 0,
+          "where": "1.0.41 released 2025-05-14"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "go: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from go, so its gaps are not reported as drift. Run lockstep routes corpus/clones/descope/go-sdk to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F04",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "java: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from java, so its gaps are not reported as drift. Run lockstep routes corpus/clones/descope/descope-java to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F05",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "py: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from py, so its gaps are not reported as drift. Run lockstep routes corpus/clones/descope/python-sdk to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F06",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ts: not compared, extraction confidence is low: 291 of 292 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from ts, so its gaps are not reported as drift. Run lockstep routes corpus/clones/descope/node-sdk to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ts"
+      ],
+      "evidence": []
+    }
+  ]
+}

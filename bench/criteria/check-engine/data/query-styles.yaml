@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info: { title: Shared, version: "1" }
+servers: [ { url: http://127.0.0.1:1 } ]
+paths:
+  /v1/items:
+    get:
+      operationId: listItems
+      parameters:
+        - name: filter
+          in: query
+          style: deepObject
+          explode: true
+          schema:
+            type: object
+            properties:
+              status: { type: string }
+              owner: { type: string }
+          example: { status: open, owner: ada }
+        - name: tags
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { type: string } }
+          example: [a, b]
+        - name: ids
+          in: query
+          style: pipeDelimited
+          explode: false
+          schema: { type: array, items: { type: integer } }
+          example: [1, 2]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: { type: string }
+                    name: { type: string }

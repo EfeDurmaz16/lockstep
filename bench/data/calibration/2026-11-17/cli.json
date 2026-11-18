@@ -1,0 +1,697 @@
+{
+  "schema": "bench.calibration/v1",
+  "area": "cli",
+  "report": "experiments/research/2026-11-17/regrade/grade-cli.md",
+  "extractedBy": "bench/truth/import/calibration.mjs",
+  "note": "One cell per rubric row and regrade column. Columns are the regrade's kits or its worst-of column, as the table header names them.",
+  "rows": 49,
+  "rowsWithCells": 49,
+  "cells": [
+    {
+      "row": "cli/NAM-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:70"
+    },
+    {
+      "row": "cli/NAM-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:70"
+    },
+    {
+      "row": "cli/NAM-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:71"
+    },
+    {
+      "row": "cli/NAM-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:71"
+    },
+    {
+      "row": "cli/NAM-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:72"
+    },
+    {
+      "row": "cli/NAM-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:72"
+    },
+    {
+      "row": "cli/NAM-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:73"
+    },
+    {
+      "row": "cli/NAM-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:73"
+    },
+    {
+      "row": "cli/NAM-5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:74"
+    },
+    {
+      "row": "cli/NAM-5",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:74"
+    },
+    {
+      "row": "cli/INP-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:80"
+    },
+    {
+      "row": "cli/INP-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:80"
+    },
+    {
+      "row": "cli/INP-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:81"
+    },
+    {
+      "row": "cli/INP-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:81"
+    },
+    {
+      "row": "cli/INP-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:82"
+    },
+    {
+      "row": "cli/INP-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:82"
+    },
+    {
+      "row": "cli/INP-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:83"
+    },
+    {
+      "row": "cli/INP-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:83"
+    },
+    {
+      "row": "cli/INP-5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:84"
+    },
+    {
+      "row": "cli/INP-5",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:84"
+    },
+    {
+      "row": "cli/HLP-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:90"
+    },
+    {
+      "row": "cli/HLP-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:90"
+    },
+    {
+      "row": "cli/HLP-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:91"
+    },
+    {
+      "row": "cli/HLP-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:91"
+    },
+    {
+      "row": "cli/HLP-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:92"
+    },
+    {
+      "row": "cli/HLP-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:92"
+    },
+    {
+      "row": "cli/HLP-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:93"
+    },
+    {
+      "row": "cli/HLP-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:93"
+    },
+    {
+      "row": "cli/HLP-5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:94"
+    },
+    {
+      "row": "cli/HLP-5",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:94"
+    },
+    {
+      "row": "cli/OUT-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:100"
+    },
+    {
+      "row": "cli/OUT-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:100"
+    },
+    {
+      "row": "cli/OUT-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:101"
+    },
+    {
+      "row": "cli/OUT-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:101"
+    },
+    {
+      "row": "cli/OUT-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:102"
+    },
+    {
+      "row": "cli/OUT-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:102"
+    },
+    {
+      "row": "cli/OUT-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:103"
+    },
+    {
+      "row": "cli/OUT-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:103"
+    },
+    {
+      "row": "cli/ERR-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:109"
+    },
+    {
+      "row": "cli/ERR-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:109"
+    },
+    {
+      "row": "cli/ERR-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:110"
+    },
+    {
+      "row": "cli/ERR-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:110"
+    },
+    {
+      "row": "cli/ERR-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:111"
+    },
+    {
+      "row": "cli/ERR-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:111"
+    },
+    {
+      "row": "cli/ERR-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:112"
+    },
+    {
+      "row": "cli/ERR-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:112"
+    },
+    {
+      "row": "cli/PAG-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:118"
+    },
+    {
+      "row": "cli/PAG-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:118"
+    },
+    {
+      "row": "cli/PAG-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "na",
+      "source": "regrade/grade-cli.md:119"
+    },
+    {
+      "row": "cli/PAG-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:119"
+    },
+    {
+      "row": "cli/RTY-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:125"
+    },
+    {
+      "row": "cli/RTY-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:125"
+    },
+    {
+      "row": "cli/RTY-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:126"
+    },
+    {
+      "row": "cli/RTY-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:126"
+    },
+    {
+      "row": "cli/RTY-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:127"
+    },
+    {
+      "row": "cli/RTY-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:127"
+    },
+    {
+      "row": "cli/RTY-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:128"
+    },
+    {
+      "row": "cli/RTY-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:128"
+    },
+    {
+      "row": "cli/AUT-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:134"
+    },
+    {
+      "row": "cli/AUT-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:134"
+    },
+    {
+      "row": "cli/AUT-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "na",
+      "source": "regrade/grade-cli.md:135"
+    },
+    {
+      "row": "cli/AUT-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:135"
+    },
+    {
+      "row": "cli/AUT-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:136"
+    },
+    {
+      "row": "cli/AUT-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:136"
+    },
+    {
+      "row": "cli/AUT-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:137"
+    },
+    {
+      "row": "cli/AUT-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:137"
+    },
+    {
+      "row": "cli/SAF-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:138"
+    },
+    {
+      "row": "cli/SAF-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:138"
+    },
+    {
+      "row": "cli/CFG-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:144"
+    },
+    {
+      "row": "cli/CFG-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:144"
+    },
+    {
+      "row": "cli/CFG-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:145"
+    },
+    {
+      "row": "cli/CFG-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:145"
+    },
+    {
+      "row": "cli/TEL-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:151"
+    },
+    {
+      "row": "cli/TEL-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:151"
+    },
+    {
+      "row": "cli/TEL-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:152"
+    },
+    {
+      "row": "cli/TEL-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:152"
+    },
+    {
+      "row": "cli/AGT-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:158"
+    },
+    {
+      "row": "cli/AGT-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:158"
+    },
+    {
+      "row": "cli/AGT-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:159"
+    },
+    {
+      "row": "cli/AGT-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:159"
+    },
+    {
+      "row": "cli/AGT-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:160"
+    },
+    {
+      "row": "cli/AGT-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:160"
+    },
+    {
+      "row": "cli/AGT-4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:161"
+    },
+    {
+      "row": "cli/AGT-4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-cli.md:161"
+    },
+    {
+      "row": "cli/TST-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:167"
+    },
+    {
+      "row": "cli/TST-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:167"
+    },
+    {
+      "row": "cli/TST-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:168"
+    },
+    {
+      "row": "cli/TST-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:168"
+    },
+    {
+      "row": "cli/DOC-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:169"
+    },
+    {
+      "row": "cli/DOC-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:169"
+    },
+    {
+      "row": "cli/DOC-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:170"
+    },
+    {
+      "row": "cli/DOC-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:170"
+    },
+    {
+      "row": "cli/VER-1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:171"
+    },
+    {
+      "row": "cli/VER-1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:171"
+    },
+    {
+      "row": "cli/VER-2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-cli.md:172"
+    },
+    {
+      "row": "cli/VER-2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:172"
+    },
+    {
+      "row": "cli/VER-3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:173"
+    },
+    {
+      "row": "cli/VER-3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-cli.md:173"
+    }
+  ]
+}

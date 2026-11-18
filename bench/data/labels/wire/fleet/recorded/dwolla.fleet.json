@@ -1,0 +1,317 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-v2-node",
+      "release": {
+        "status": "ok",
+        "latestVersion": "3.4.2",
+        "releasedAt": "2026-06-23T12:21:20.633Z"
+      }
+    },
+    {
+      "id": "sdk:python",
+      "label": "python",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-v2-python",
+      "release": {
+        "status": "ok",
+        "latestVersion": "2.3.0",
+        "releasedAt": "2025-09-16T18:23:30.526Z"
+      }
+    },
+    {
+      "id": "sdk:ruby",
+      "label": "ruby",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-v2-ruby",
+      "release": {
+        "status": "ok",
+        "latestVersion": "4.0.0",
+        "releasedAt": "2023-10-04T14:05:40.535Z"
+      }
+    },
+    {
+      "id": "sdk:csharp",
+      "label": "csharp",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-v2-csharp"
+    },
+    {
+      "id": "sdk:kotlin",
+      "label": "kotlin",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-v2-kotlin"
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "v0.0.1-beta.6",
+        "releasedAt": "2026-10-01T08:30:49.000Z"
+      }
+    },
+    {
+      "id": "sdk:typescript",
+      "label": "typescript",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-typescript",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.3.2",
+        "releasedAt": "2026-10-01T08:52:14.650Z"
+      }
+    },
+    {
+      "id": "sdk:swagger-php",
+      "label": "swagger-php",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-swagger-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.9.1",
+        "releasedAt": "2025-04-01T15:05:40.000Z"
+      }
+    },
+    {
+      "id": "sdk:cli",
+      "label": "cli",
+      "judged": false,
+      "source": "github:Dwolla/dwolla-cli",
+      "release": {
+        "status": "ok",
+        "latestVersion": "v0.1.0-beta.1",
+        "releasedAt": "2026-08-14T14:45:21.000Z"
+      }
+    },
+    {
+      "id": "docs",
+      "label": "docs",
+      "judged": false,
+      "source": "https://developers.dwolla.com/docs/api-reference"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "ruby: source is 1023 days ahead of the last release",
+      "detail": "The last commit is dated 2026-07-23 but rubygems still serves 4.0.0, released 2023-10-04. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "https://rubygems.org/api/v1/gems/dwolla_v2.json",
+          "line": 0,
+          "where": "4.0.0 released 2023-10-04"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "swagger-php: source is 296 days ahead of the last release",
+      "detail": "The last commit is dated 2026-01-22 but packagist still serves 1.9.1, released 2025-04-01. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:swagger-php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:swagger-php",
+          "file": "https://repo.packagist.org/p2/dwolla/dwollaswagger.json",
+          "line": 0,
+          "where": "1.9.1 released 2025-04-01"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "stale-release",
+      "severity": "medium",
+      "title": "ruby: last release is 1093 days behind typescript",
+      "detail": "rubygems latest is 4.0.0, released 2023-10-04. The newest release in this fleet is dated 2026-10-01.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "https://rubygems.org/api/v1/gems/dwolla_v2.json",
+          "line": 0,
+          "where": "4.0.0 released 2023-10-04"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "python: last release is 380 days behind typescript",
+      "detail": "pypi latest is 2.3.0, released 2025-09-16. The newest release in this fleet is dated 2026-10-01.",
+      "operations": [],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "https://pypi.org/pypi/dwollav2/json",
+          "line": 0,
+          "where": "2.3.0 released 2025-09-16"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "swagger-php: last release is 548 days behind typescript",
+      "detail": "packagist latest is 1.9.1, released 2025-04-01. The newest release in this fleet is dated 2026-10-01.",
+      "operations": [],
+      "surfaces": [
+        "sdk:swagger-php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:swagger-php",
+          "file": "https://repo.packagist.org/p2/dwolla/dwollaswagger.json",
+          "line": 0,
+          "where": "1.9.1 released 2025-04-01"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "cli: not compared, extraction confidence is low: 8 of 17 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from cli, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-cli to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F07",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "csharp: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from csharp, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-v2-csharp to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:csharp"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F08",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "docs: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from docs, so its gaps are not reported as drift. Run lockstep routes https://developers.dwolla.com/docs/api-reference to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "docs"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F09",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "kotlin: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from kotlin, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-v2-kotlin to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:kotlin"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F10",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "node: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from node, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-v2-node to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F11",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "php: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from php, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F12",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "python: not compared, extraction confidence is low: 6 of 29 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from python, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-v2-python to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F13",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ruby: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from ruby, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-v2-ruby to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F14",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "swagger-php: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from swagger-php, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-swagger-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:swagger-php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F15",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "typescript: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from typescript, so its gaps are not reported as drift. Run lockstep routes github:Dwolla/dwolla-typescript to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:typescript"
+      ],
+      "evidence": []
+    }
+  ]
+}

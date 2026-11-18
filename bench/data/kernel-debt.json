@@ -1,0 +1,17 @@
+{
+  "schema": "bench.kernel-debt/v1",
+  "pr1Count": 3,
+  "entries": [
+    { "symbol": "Finding", "file": "src/routes/fleet.ts", "ownerPr": 10, "why": "fleet's own finding shape; PR 10 moves the fleet report onto the kernel Finding" },
+    { "symbol": "evidenceLocation", "file": "src/routes/fleet.ts", "ownerPr": 10, "why": "fleet's own evidence location helper, a name clash with src/findings/evidence.ts" },
+    { "symbol": "Finding", "file": "src/docs-check/types.ts", "ownerPr": 9, "why": "docs-check's own finding shape; PR 9 moves docs-check onto the kernel Finding" }
+  ],
+  "forTheRecord": [
+    { "symbol": "AuditFinding", "file": "src/audit.ts", "ownerPr": 5 },
+    { "symbol": "Mismatch", "file": "src/harness.ts", "ownerPr": 5 },
+    { "symbol": "OracleViolation", "file": "src/raw-oracle.ts", "ownerPr": 5 },
+    { "symbol": "TrustFinding", "file": "src/trust.ts", "ownerPr": 5 },
+    { "symbol": "DriftRow", "file": "src/verify.ts", "ownerPr": 8 },
+    { "symbol": "Change", "file": "src/impact.ts", "ownerPr": 8 }
+  ]
+}

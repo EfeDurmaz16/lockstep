@@ -111,6 +111,9 @@ describe("release package", () => {
     const leaked = checkPackedFiles([...REQUIRED_PACKED_FILES, "test/install.test.ts", "src/cli.ts", ".env.local", "experiments/patrol/x.json", "lockstep-0.1.0.tgz"], listed);
     expect(leaked.status).toBe("failed");
     expect(leaked.detail.split("; ")).toHaveLength(5);
+    // The precision table is the one file under src that ships; nothing else under src does.
+    expect(checkPackedFiles([...REQUIRED_PACKED_FILES, "src/data/precision.json"], listed).status).toBe("ok");
+    expect(checkPackedFiles([...REQUIRED_PACKED_FILES, "src/data/other.json"], listed).detail).toBe("must not ship src/data/other.json");
   });
 
   it("refuses key, dotfile and source map paths inside shipped folders, and paths outside package.json files", () => {

@@ -1,5 +1,6 @@
 import ts from "typescript";
-import { asVerb, holeFromChain } from "./normalize.js";
+import { asVerb } from "../match/route.js";
+import { holeFromChain } from "./normalize.js";
 import type { Candidate, FileExtraction, MethodDecl, ParamEvidence, RouteLanguage } from "./types.js";
 
 /** Property names of interfaces and object type aliases, collected across every file of one SDK. */

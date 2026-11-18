@@ -1,0 +1,5 @@
+{
+  "name": "@lockstep/bench",
+  "private": true,
+  "type": "module"
+}

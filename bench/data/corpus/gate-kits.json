@@ -1,0 +1,389 @@
+{
+  "schema": "bench.gate-kits/v1",
+  "note": "Pins merged over corpus/gate/manifest.json by bench/core/kits.ts. Which kits each tier grades is in bench/data/tiers.json (stage: resend; merge: resend, pagerduty, hetzner-cloud, openai, all from the gate manifest). This file adds the ids the 53-spec table (AR-03) and the label sets name.",
+  "tiers": {
+    "stage": [
+      "resend"
+    ],
+    "merge": [
+      "resend",
+      "pagerduty",
+      "hetzner-cloud",
+      "openai"
+    ],
+    "nightly": [
+      "resend",
+      "pagerduty",
+      "hetzner-cloud",
+      "openai",
+      "github",
+      "stripe"
+    ]
+  },
+  "specs": [
+    {
+      "id": "s53-guru-exchangerate-api.com",
+      "url": "https://api.apis.guru/v2/specs/exchangerate-api.com/4/openapi.json",
+      "sha256": "a69342b5210c50e246b716275e71654cf3f10714e03e24ca28c5c8fc255c8eae",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-clickup.com",
+      "url": "https://api.apis.guru/v2/specs/clickup.com/1.0.0/openapi.json",
+      "sha256": "62e8866b8bf9147759442557b8457409582dad98967ee1377a8c400334d7156a",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-amadeus.com_amadeus-flight-busiest-traveling-period",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/amadeus-flight-busiest-traveling-period/1.0.2/swagger.json",
+      "sha256": "89f7da05c37f0336bcdac6e2921bd7b0ebdae1d9e1717ddf964fe7122e8b7e60",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-evemarketer.com",
+      "url": "https://api.apis.guru/v2/specs/evemarketer.com/1.0.1/swagger.json",
+      "sha256": "ef6d6c47a30864afe36bf2b2c77ed68856962b2c874853970bfa8e7dd435e1c2",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-amadeus.com_amadeus-flight-price-analysis",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/amadeus-flight-price-analysis/1.0.1/openapi.json",
+      "sha256": "5958cb272e4eaa44c89c68db56b90de22ac7257d8ee8cd507f5d40fb2269799f",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-javatpoint.com",
+      "url": "https://api.apis.guru/v2/specs/javatpoint.com/v1/openapi.json",
+      "sha256": "bf4b8804b53f75e7cdd3ceae77fec65e2d72d2e5bb2503084f145652cd27ded5",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-hubapi.com_crm",
+      "url": "https://api.apis.guru/v2/specs/hubapi.com/crm/v3/openapi.json",
+      "sha256": "c50664180ea1357f5d0245f75be14119ebf26d0e8dbb5f04b9390cf0f682c617",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-azure.com_iotcentral",
+      "url": "https://api.apis.guru/v2/specs/azure.com/iotcentral/2018-09-01/swagger.json",
+      "sha256": "c23068732aa012bcae93dff6b6bfa201cd39b60be263c4a849e01d5333414c1b",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-link.fish",
+      "url": "https://api.apis.guru/v2/specs/link.fish/2018-07-05/swagger.json",
+      "sha256": "f65cca7bcab276f94734f99cf212866f50023132e9548009b3b1ccaaf8fc5521",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-apisetu.gov.in_bajajallianz",
+      "url": "https://api.apis.guru/v2/specs/apisetu.gov.in/bajajallianz/3.0.0/openapi.json",
+      "sha256": "5ec628e922f7cf6b913d81f52c92217bc3441e2f12c21ce42bb69708955a5a78",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-crucible.local",
+      "url": "https://api.apis.guru/v2/specs/crucible.local/1.0.0/swagger.json",
+      "sha256": "f2ae668d17d1b0f504234cd7a07de3e6633288e624de793122222d70c7d9cebb",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-funtranslations.com_index",
+      "url": "https://api.apis.guru/v2/specs/funtranslations.com/index/2.3/swagger.json",
+      "sha256": "423a31f02c6bb26eff43c6e91f79b23bcaa9c4278bbd8b52f30fcab426c96eac",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-elevenlabs.io",
+      "url": "https://api.apis.guru/v2/specs/elevenlabs.io/1.0/openapi.json",
+      "sha256": "beafed07a89c0d1ffdf5f2308d6da8e86a11f090a868c13fe44cd9ade22757f3",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-contentgroove.com",
+      "url": "https://api.apis.guru/v2/specs/contentgroove.com/1.0.0/openapi.json",
+      "sha256": "1969ec783d36e923f9ce132208a669060cf48baae7c624531a9c235669022a9b",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-apisetu.gov.in_transporttn",
+      "url": "https://api.apis.guru/v2/specs/apisetu.gov.in/transporttn/3.0.0/openapi.json",
+      "sha256": "7f5c8281f9e5421a2ea8447f51542b3f4a3e53f2d7a883f959d6b17f5999bd24",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-notion",
+      "url": "https://raw.githubusercontent.com/makenotion/notion-mcp-server/1be339ca6598c26a22ff4e279717d07edf33f367/scripts/notion-openapi.json",
+      "sha256": "d33548174dfc6ebad012fc73b1483532c7887d8c97fd6deb62d56c742e96baba",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-traccar.org",
+      "url": "https://api.apis.guru/v2/specs/traccar.org/5.6/openapi.json",
+      "sha256": "1680cfab5f3335f78c71ce383a3692fdba5747661eadfcab19b1fe19ec7090e4",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-netlify.com",
+      "url": "https://api.apis.guru/v2/specs/netlify.com/2.15.0/swagger.json",
+      "sha256": "ab6f6264cc78efbccb5f0978c830269e579a97e993f31b3ede3f0c763582a8e0",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-launchdarkly.com",
+      "url": "https://api.apis.guru/v2/specs/launchdarkly.com/5.3.0/swagger.json",
+      "sha256": "1976546b4f8f8906728e7abd7a0a43e1dc058c3ef9b326c15160409f3bb701d6",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-googleapis.com_sql",
+      "url": "https://api.apis.guru/v2/specs/googleapis.com/sql/v1beta4/openapi.json",
+      "sha256": "256e80e2991dfe6be496fc94ab9459304892a7d6a81e9aee366dac563d2a4fb3",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-frankiefinancial.io",
+      "url": "https://api.apis.guru/v2/specs/frankiefinancial.io/1.5.3/swagger.json",
+      "sha256": "78178da04429d2e4b037dca913b32e44d989b4251b35f30f6bdf05045fad7ea4",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-spotify.com_sonallux",
+      "url": "https://api.apis.guru/v2/specs/spotify.com/sonallux/2023.2.27/openapi.json",
+      "sha256": "d71eff045735eb3304322d03d0632d2742addcd05cd676b7d61d718c2664b244",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-twitter.com_current",
+      "url": "https://api.apis.guru/v2/specs/twitter.com/current/2.61/openapi.json",
+      "sha256": "8e912c4f563b3bdbec0213054bf85dda4c33659cd4378527567883c8fa6ea469",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-amazonaws.com_lex-models",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/lex-models/2017-04-19/openapi.json",
+      "sha256": "81d232520f988d4aa3e8691f5ab599b1f81b1592a94dec0702d766dfbbb0e566",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-intercom",
+      "url": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/e8078d859b52de7579dc31c144466458b9dab24f/descriptions/2.11/api.intercom.io.yaml",
+      "sha256": "0624d034b3fd096e99efba8e968243c9a2820d0c05c709a0b5cc5fe3227dc92f",
+      "format": "yaml",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-xero.com_xero_accounting",
+      "url": "https://api.apis.guru/v2/specs/xero.com/xero_accounting/2.9.4/openapi.json",
+      "sha256": "1c72bca077fc62931fe2be34f717f4cf6c10475768f3e3f7d55f48e9beb6ac12",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-lob",
+      "url": "https://raw.githubusercontent.com/lob/lob-openapi/b796c8238e87326d8b93803f265159d30d794f2a/dist/lob-api-bundled.yml",
+      "sha256": "dd725a9f981b653e3a35068ad95a1f83ede3a7c00a73f7cea2b37cfb30fed2f6",
+      "format": "yaml",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-openai",
+      "url": "https://raw.githubusercontent.com/openai/openai-openapi/498c71ddf6f1c45b983f972ccabca795da211a3e/openapi.yaml",
+      "sha256": "6a6c681b182002de4ad335fa80214158f2d8f383a418f865c87876c3ed67cad9",
+      "format": "yaml",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-box",
+      "url": "https://api.apis.guru/v2/specs/box.com/2.0.0/openapi.json",
+      "sha256": "d377227c5cf71625eb9d7567dd096ba2507568712c5e3fb5691b5d13c11e6a58",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-adyen-management-v3",
+      "url": "https://raw.githubusercontent.com/Adyen/adyen-openapi/ee0cdd3511442c12c49394636e75be31e46cd915/json/ManagementService-v3.json",
+      "sha256": "94e389e51340d2701445084cc270dca5a75211d48d59716dba2730cf8235b391",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-digitalocean-bundled",
+      "url": "https://api.apis.guru/v2/specs/digitalocean.com/2.0/openapi.json",
+      "sha256": "21c7fd1ddfb7476410fe75934acb74be59e0747b27361a0e67da7f396ef861c5",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-jira",
+      "url": "https://api.apis.guru/v2/specs/atlassian.com/jira/1001.0.0-SNAPSHOT/openapi.json",
+      "sha256": "866a6ae6a8d5b292a7b2477f6e1fa95bffbf133c4f848b28dac8989a0c6e309a",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-guru-docusign.net",
+      "url": "https://api.apis.guru/v2/specs/docusign.net/v2.1/openapi.json",
+      "sha256": "bcdba766a39b7760e00c7822946879192a63db1f440f91f2d57335c9b78ffaef",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-zoom",
+      "url": "https://api.apis.guru/v2/specs/zoom.us/2.0.0/openapi.json",
+      "sha256": "cdfd27047bb0e4f7038135605d9aa4e72eeb17d86f2195b5f92f09f76191ce18",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "s53-stripe",
+      "url": "https://raw.githubusercontent.com/stripe/openapi/bcfd59f49dcac84a84d63d304c62793dff6e5916/openapi/spec3.json",
+      "sha256": "7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    },
+    {
+      "id": "stripe-2026-11-17",
+      "url": "https://raw.githubusercontent.com/stripe/openapi/bcfd59f49dcac84a84d63d304c62793dff6e5916/openapi/spec3.json",
+      "sha256": "7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776",
+      "format": "json",
+      "real": true,
+      "set": "labels",
+      "why": "the Stripe spec the published-SDK audit and the 53-spec table read (stripe/openapi spec3.json on 2026-11-17); the gate's stripe id is a newer file"
+    },
+    {
+      "id": "adyen-checkout-v70",
+      "url": "https://raw.githubusercontent.com/Adyen/adyen-openapi/aad1cc0bc1b27ad14146574de64a0f35eb9f3be9/json/CheckoutService-v70.json",
+      "sha256": "4b37a4a82a4cebd0bb623ed8519be1bdb818504d271db6c2b83a761e54b4cfcb",
+      "format": "json",
+      "real": true,
+      "set": "labels",
+      "why": "change-impact real pair, base"
+    },
+    {
+      "id": "clerk-bapi-2024-10-01",
+      "url": "https://raw.githubusercontent.com/clerk/openapi-specs/af85fe9443c550f6de08634ab26abe95d78e6f7e/bapi/2024-10-01.yml",
+      "sha256": "9f2a0d680435d2a4a7d4daee0ae65e2739f7d771d8b2c426a056d4f466f78343",
+      "format": "yaml",
+      "real": true,
+      "set": "labels",
+      "why": "change-impact real pair, base"
+    },
+    {
+      "id": "clerk-bapi-2026-05-12",
+      "url": "https://raw.githubusercontent.com/clerk/openapi-specs/af85fe9443c550f6de08634ab26abe95d78e6f7e/bapi/2026-05-12.yml",
+      "sha256": "25ba7590a005e8de7bfd2808a5b30d237bf8726666ced9cc6ea3dfdf06283d6b",
+      "format": "yaml",
+      "real": true,
+      "set": "labels",
+      "why": "change-impact real pair, head; also the Clerk spec of the check-engine false reds"
+    },
+    {
+      "id": "intercom-2.14",
+      "url": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/cbdddf6fe6992a7ead895661fe52c6cc5dded06f/descriptions/2.14/api.intercom.io.yaml",
+      "sha256": "9d52eb6ef7cce18d11e3234bbbd351a170feb4ab6cfdc58281deb3dbc4c9024b",
+      "format": "yaml",
+      "real": true,
+      "set": "labels",
+      "why": "change-impact real pair, base (the head is the gate's intercom)"
+    },
+    {
+      "id": "whop",
+      "url": "https://raw.githubusercontent.com/whopio/whop-mcp-server/f4e42f90cf149b2a319807e509c07c7610d9bdc4/packages/server/inputs/openapi.json",
+      "sha256": "b681d9c343657a936119cc99f12ed97a9a14ef620eb97e57704e77415ef4c2c1",
+      "format": "json",
+      "real": true,
+      "set": "labels",
+      "why": "the check-engine Whop spec: Whop's full OpenAPI 3.1 (389 operations): the file whopio/whop-mcp-server packages/server/inputs/openapi.json held at f4e42f90 (2026-08-18), byte-identical to the regrade's whop-full.json (git blob 91b65ed9). Whop publishes no OpenAPI of its own; experiments/whop/REPORT.md names this file."
+    },
+    {
+      "id": "s53-whop",
+      "url": "https://raw.githubusercontent.com/whopio/whop-mcp-server/f4e42f90cf149b2a319807e509c07c7610d9bdc4/packages/server/inputs/openapi.json",
+      "sha256": "b681d9c343657a936119cc99f12ed97a9a14ef620eb97e57704e77415ef4c2c1",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
+    }
+  ],
+  "notPinned": [
+    {
+      "id": "s53-digitalocean-multifile",
+      "pin": "git-tree",
+      "note": "multi-file: ensureSpec cannot fetch it by one URL; check out the commit and pass the entry path"
+    },
+    {
+      "id": "s53-supermemory",
+      "pin": "none",
+      "note": "a local copy with no public URL recorded"
+    },
+    {
+      "id": "s53-steel",
+      "pin": "none",
+      "note": "a local copy with no public URL recorded"
+    },
+    {
+      "id": "s53-vercel",
+      "pin": "none",
+      "note": "https://openapi.vercel.sh/ now serves other bytes (526e591dec47)"
+    }
+  ]
+}

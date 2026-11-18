@@ -1,0 +1,1033 @@
+{
+  "schema": "bench.calibration/v1",
+  "area": "mcp",
+  "report": "experiments/research/2026-11-17/regrade/grade-mcp.md",
+  "extractedBy": "bench/truth/import/calibration.mjs",
+  "note": "One cell per rubric row and regrade column. Columns are the regrade's kits or its worst-of column, as the table header names them.",
+  "rows": 49,
+  "rowsWithCells": 49,
+  "cells": [
+    {
+      "row": "mcp/S1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:123"
+    },
+    {
+      "row": "mcp/S1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:123"
+    },
+    {
+      "row": "mcp/S2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:124"
+    },
+    {
+      "row": "mcp/S2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:124"
+    },
+    {
+      "row": "mcp/S3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:125"
+    },
+    {
+      "row": "mcp/S3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:125"
+    },
+    {
+      "row": "mcp/S4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:126"
+    },
+    {
+      "row": "mcp/S4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:126"
+    },
+    {
+      "row": "mcp/N1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:132"
+    },
+    {
+      "row": "mcp/N1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:132"
+    },
+    {
+      "row": "mcp/N2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:133"
+    },
+    {
+      "row": "mcp/N2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:133"
+    },
+    {
+      "row": "mcp/N3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:134"
+    },
+    {
+      "row": "mcp/N3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:134"
+    },
+    {
+      "row": "mcp/N4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:135"
+    },
+    {
+      "row": "mcp/N4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:135"
+    },
+    {
+      "row": "mcp/D1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:141"
+    },
+    {
+      "row": "mcp/D1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:141"
+    },
+    {
+      "row": "mcp/D2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:142"
+    },
+    {
+      "row": "mcp/D2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:142"
+    },
+    {
+      "row": "mcp/D3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:143"
+    },
+    {
+      "row": "mcp/D3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:143"
+    },
+    {
+      "row": "mcp/D4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:144"
+    },
+    {
+      "row": "mcp/D4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:144"
+    },
+    {
+      "row": "mcp/D5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:145"
+    },
+    {
+      "row": "mcp/D5",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:145"
+    },
+    {
+      "row": "mcp/T1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:151"
+    },
+    {
+      "row": "mcp/T1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:151"
+    },
+    {
+      "row": "mcp/T2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:152"
+    },
+    {
+      "row": "mcp/T2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:152"
+    },
+    {
+      "row": "mcp/T3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:153"
+    },
+    {
+      "row": "mcp/T3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:153"
+    },
+    {
+      "row": "mcp/T4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:154"
+    },
+    {
+      "row": "mcp/T4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:154"
+    },
+    {
+      "row": "mcp/E1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:160"
+    },
+    {
+      "row": "mcp/E1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:160"
+    },
+    {
+      "row": "mcp/E2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:161"
+    },
+    {
+      "row": "mcp/E2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:161"
+    },
+    {
+      "row": "mcp/E3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:162"
+    },
+    {
+      "row": "mcp/E3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:162"
+    },
+    {
+      "row": "mcp/E4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:163"
+    },
+    {
+      "row": "mcp/E4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:163"
+    },
+    {
+      "row": "mcp/P1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:169"
+    },
+    {
+      "row": "mcp/P1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:169"
+    },
+    {
+      "row": "mcp/P2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:170"
+    },
+    {
+      "row": "mcp/P2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:170"
+    },
+    {
+      "row": "mcp/P3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:171"
+    },
+    {
+      "row": "mcp/P3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:171"
+    },
+    {
+      "row": "mcp/R1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:177"
+    },
+    {
+      "row": "mcp/R1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:177"
+    },
+    {
+      "row": "mcp/R2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:178"
+    },
+    {
+      "row": "mcp/R2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:178"
+    },
+    {
+      "row": "mcp/R3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:179"
+    },
+    {
+      "row": "mcp/R3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:179"
+    },
+    {
+      "row": "mcp/R4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:180"
+    },
+    {
+      "row": "mcp/R4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:180"
+    },
+    {
+      "row": "mcp/A1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:186"
+    },
+    {
+      "row": "mcp/A1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:186"
+    },
+    {
+      "row": "mcp/A2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:187"
+    },
+    {
+      "row": "mcp/A2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:187"
+    },
+    {
+      "row": "mcp/A3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:188"
+    },
+    {
+      "row": "mcp/A3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:188"
+    },
+    {
+      "row": "mcp/A4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:189"
+    },
+    {
+      "row": "mcp/A4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:189"
+    },
+    {
+      "row": "mcp/A5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:190"
+    },
+    {
+      "row": "mcp/A5",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:190"
+    },
+    {
+      "row": "mcp/A6",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:191"
+    },
+    {
+      "row": "mcp/A6",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:191"
+    },
+    {
+      "row": "mcp/A7",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:192"
+    },
+    {
+      "row": "mcp/A7",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:192"
+    },
+    {
+      "row": "mcp/L1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:198"
+    },
+    {
+      "row": "mcp/L1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:198"
+    },
+    {
+      "row": "mcp/L2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:199"
+    },
+    {
+      "row": "mcp/L2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:199"
+    },
+    {
+      "row": "mcp/C1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:205"
+    },
+    {
+      "row": "mcp/C1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:205"
+    },
+    {
+      "row": "mcp/C2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:206"
+    },
+    {
+      "row": "mcp/C2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:206"
+    },
+    {
+      "row": "mcp/O1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:207"
+    },
+    {
+      "row": "mcp/O1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:207"
+    },
+    {
+      "row": "mcp/O2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:208"
+    },
+    {
+      "row": "mcp/O2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:208"
+    },
+    {
+      "row": "mcp/Q1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:214"
+    },
+    {
+      "row": "mcp/Q1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:214"
+    },
+    {
+      "row": "mcp/Q2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:215"
+    },
+    {
+      "row": "mcp/Q2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:215"
+    },
+    {
+      "row": "mcp/Q3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:216"
+    },
+    {
+      "row": "mcp/Q3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:216"
+    },
+    {
+      "row": "mcp/Q4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:217"
+    },
+    {
+      "row": "mcp/Q4",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:217"
+    },
+    {
+      "row": "mcp/Q5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:218"
+    },
+    {
+      "row": "mcp/Q5",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:218"
+    },
+    {
+      "row": "mcp/V1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:219"
+    },
+    {
+      "row": "mcp/V1",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:219"
+    },
+    {
+      "row": "mcp/V2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:220"
+    },
+    {
+      "row": "mcp/V2",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:220"
+    },
+    {
+      "row": "mcp/V3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:221"
+    },
+    {
+      "row": "mcp/V3",
+      "subject": "Now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:221"
+    },
+    {
+      "row": "mcp/S1",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:293"
+    },
+    {
+      "row": "mcp/S1",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:293"
+    },
+    {
+      "row": "mcp/S1",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:293"
+    },
+    {
+      "row": "mcp/S1",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:293"
+    },
+    {
+      "row": "mcp/S1",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:293"
+    },
+    {
+      "row": "mcp/A1",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:294"
+    },
+    {
+      "row": "mcp/A1",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:294"
+    },
+    {
+      "row": "mcp/A1",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:294"
+    },
+    {
+      "row": "mcp/A1",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:294"
+    },
+    {
+      "row": "mcp/A1",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:294"
+    },
+    {
+      "row": "mcp/A5",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:295"
+    },
+    {
+      "row": "mcp/A5",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:295"
+    },
+    {
+      "row": "mcp/A5",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:295"
+    },
+    {
+      "row": "mcp/A5",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:295"
+    },
+    {
+      "row": "mcp/A5",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:295"
+    },
+    {
+      "row": "mcp/S3",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:296"
+    },
+    {
+      "row": "mcp/S3",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:296"
+    },
+    {
+      "row": "mcp/S3",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:296"
+    },
+    {
+      "row": "mcp/S3",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:296"
+    },
+    {
+      "row": "mcp/S3",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:296"
+    },
+    {
+      "row": "mcp/D1",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:297"
+    },
+    {
+      "row": "mcp/D1",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:297"
+    },
+    {
+      "row": "mcp/D1",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:297"
+    },
+    {
+      "row": "mcp/D1",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:297"
+    },
+    {
+      "row": "mcp/D1",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:297"
+    },
+    {
+      "row": "mcp/E2",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:298"
+    },
+    {
+      "row": "mcp/E2",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:298"
+    },
+    {
+      "row": "mcp/E2",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:298"
+    },
+    {
+      "row": "mcp/E2",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:298"
+    },
+    {
+      "row": "mcp/P2",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:299"
+    },
+    {
+      "row": "mcp/P2",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:299"
+    },
+    {
+      "row": "mcp/P2",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:299"
+    },
+    {
+      "row": "mcp/P2",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:299"
+    },
+    {
+      "row": "mcp/A4",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:300"
+    },
+    {
+      "row": "mcp/A4",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:300"
+    },
+    {
+      "row": "mcp/A4",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:300"
+    },
+    {
+      "row": "mcp/A4",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:300"
+    },
+    {
+      "row": "mcp/A4",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:300"
+    },
+    {
+      "row": "mcp/T2",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:301"
+    },
+    {
+      "row": "mcp/T2",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:301"
+    },
+    {
+      "row": "mcp/T2",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:301"
+    },
+    {
+      "row": "mcp/T2",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:301"
+    },
+    {
+      "row": "mcp/T2",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-mcp.md:301"
+    },
+    {
+      "row": "mcp/V3",
+      "subject": "Lockstep now",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:302"
+    },
+    {
+      "row": "mcp/V3",
+      "subject": "Lockstep before",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:302"
+    },
+    {
+      "row": "mcp/V3",
+      "subject": "Stainless 0.5.0",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:302"
+    },
+    {
+      "row": "mcp/V3",
+      "subject": "GitHub MCP",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-mcp.md:302"
+    },
+    {
+      "row": "mcp/V3",
+      "subject": "Sentry MCP",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-mcp.md:302"
+    }
+  ]
+}

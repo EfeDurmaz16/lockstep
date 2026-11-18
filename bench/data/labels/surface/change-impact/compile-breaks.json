@@ -1,0 +1,515 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "surface/change-impact/compile-breaks",
+  "level": "surface",
+  "tool": "bump",
+  "source": "regrade-evidence/change-impact/runs/lang-scored.json (compile_ts.sh, compile_py.sh, compile_go.sh with the callers in compile/{ts,py,go}-src, kits generated at 9338690); imported by bench/truth/import/change-impact.mjs",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "relabel": "surface-v1",
+  "generatedBy": "9338690",
+  "callers": "compile/{ts,py,go}-src in the regrade evidence: one fixed v1 caller per language, used the way each SDK's README does",
+  "cases": [
+    {
+      "id": "T01",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T02",
+      "bucket": "safe",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "minor",
+        "python": "minor",
+        "go": "minor"
+      }
+    },
+    {
+      "id": "T03",
+      "bucket": "sdk-break",
+      "typescript": 0,
+      "python": 2,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T04",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T05",
+      "bucket": "break",
+      "typescript": 3,
+      "python": 2,
+      "go": 2,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T06",
+      "bucket": "warn",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T07",
+      "bucket": "sdk-break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T08",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T09",
+      "bucket": "break",
+      "typescript": 0,
+      "python": 1,
+      "go": 2,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T10",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T11",
+      "bucket": "warn",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T12",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T13",
+      "bucket": "safe",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "minor",
+        "python": "minor",
+        "go": "minor"
+      }
+    },
+    {
+      "id": "T14a",
+      "bucket": "sdk-break",
+      "typescript": 1,
+      "python": null,
+      "go": 1,
+      "untested": [
+        "python"
+      ],
+      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T14b",
+      "bucket": "sdk-break",
+      "typescript": 1,
+      "python": null,
+      "go": 1,
+      "untested": [
+        "python"
+      ],
+      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T15",
+      "bucket": "break",
+      "typescript": 1,
+      "python": null,
+      "go": 1,
+      "untested": [
+        "python"
+      ],
+      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T16",
+      "bucket": "break",
+      "typescript": 1,
+      "python": null,
+      "go": 1,
+      "untested": [
+        "python"
+      ],
+      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T17",
+      "bucket": "warn",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "minor",
+        "python": "minor",
+        "go": "minor"
+      }
+    },
+    {
+      "id": "T18",
+      "bucket": "safe",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "minor",
+        "python": "minor",
+        "go": "minor"
+      }
+    },
+    {
+      "id": "T19",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "minor",
+        "python": "minor",
+        "go": "minor"
+      }
+    },
+    {
+      "id": "T20",
+      "bucket": "warn",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "none",
+        "python": "none",
+        "go": "none"
+      }
+    },
+    {
+      "id": "T21",
+      "bucket": "safe",
+      "typescript": 1,
+      "python": 0,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T22",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T23",
+      "bucket": "warn",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T24",
+      "bucket": "warn",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "none",
+        "python": "none",
+        "go": "none"
+      }
+    },
+    {
+      "id": "T25",
+      "bucket": "break",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "none",
+        "python": "none",
+        "go": "none"
+      }
+    },
+    {
+      "id": "T26",
+      "bucket": "break",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "none",
+        "python": "none",
+        "go": "none"
+      }
+    },
+    {
+      "id": "T27",
+      "bucket": "break",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T28",
+      "bucket": "warn",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "none",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T29",
+      "bucket": "sdk-break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T30",
+      "bucket": "safe",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "none",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T31",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 0,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    },
+    {
+      "id": "T32",
+      "bucket": "warn",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "none",
+        "python": "none",
+        "go": "none"
+      }
+    },
+    {
+      "id": "T33",
+      "bucket": "warn",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "none",
+        "python": "none",
+        "go": "none"
+      }
+    },
+    {
+      "id": "T34",
+      "bucket": "break",
+      "typescript": 1,
+      "python": 1,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T35",
+      "bucket": "break",
+      "typescript": 1,
+      "python": null,
+      "go": 2,
+      "untested": [
+        "python"
+      ],
+      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T36",
+      "bucket": "safe",
+      "typescript": 0,
+      "python": 0,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T37",
+      "bucket": "safe",
+      "typescript": 0,
+      "python": 0,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "minor",
+        "python": "minor",
+        "go": "minor"
+      }
+    },
+    {
+      "id": "T38",
+      "bucket": "safe",
+      "typescript": 0,
+      "python": 0,
+      "go": 1,
+      "recordedBump": {
+        "typescript": "major",
+        "python": "major",
+        "go": "major"
+      }
+    },
+    {
+      "id": "T40",
+      "bucket": "break",
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
+      "recordedBump": {
+        "typescript": "patch",
+        "python": "patch",
+        "go": "patch"
+      }
+    }
+  ]
+}

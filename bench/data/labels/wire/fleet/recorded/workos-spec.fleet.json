@@ -1,0 +1,691 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:ts",
+      "label": "ts",
+      "judged": false
+    },
+    {
+      "id": "sdk:py",
+      "label": "py",
+      "judged": false
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": true
+    },
+    {
+      "id": "sdk:rb",
+      "label": "rb",
+      "judged": false
+    },
+    {
+      "id": "spec",
+      "label": "spec",
+      "judged": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/user_management: 15 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /user_management/authkit_oauth_resources",
+        "GET /user_management/authorize",
+        "GET /user_management/cors_origins",
+        "GET /user_management/invitations",
+        "GET /user_management/organization_memberships",
+        "GET /user_management/organization_memberships/{}/groups",
+        "GET /user_management/redirect_uris",
+        "GET /user_management/sessions/logout",
+        "GET /user_management/users",
+        "GET /user_management/users/{}/api_keys",
+        "GET /user_management/users/{}/auth_factors",
+        "GET /user_management/users/{}/authorized_applications",
+        "GET /user_management/users/{}/feature-flags",
+        "GET /user_management/users/{}/sessions",
+        "GET /user_management/waitlists/{}/entries"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthkitOauthResourcesController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandSsoController_authorize"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "CorsOriginsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandUserInvitesController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandUserOrganizationMembershipsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "OrganizationMembershipGroupsController_listGroups"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "RedirectUrisController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandSessionsController_logout"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandUsersController_list[0]"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserApiKeysController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandUserAuthenticationFactorsController_list[0]"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizedApplicationsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandUserFeatureFlagsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "UserlandUserSessionsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "WaitlistsController_listEntries"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/authorization: 11 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /authorization/groups/{}/role_assignments",
+        "GET /authorization/organization_memberships/{}/resources",
+        "GET /authorization/organization_memberships/{}/resources/{}/{}/permissions",
+        "GET /authorization/organization_memberships/{}/resources/{}/permissions",
+        "GET /authorization/organization_memberships/{}/role_assignments",
+        "GET /authorization/organizations/{}/resources/{}/{}/organization_memberships",
+        "GET /authorization/organizations/{}/resources/{}/{}/role_assignments",
+        "GET /authorization/permissions",
+        "GET /authorization/resources",
+        "GET /authorization/resources/{}/organization_memberships",
+        "GET /authorization/resources/{}/role_assignments"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationGroupRoleAssignmentsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationController_listResourcesForMembership"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationController_listEffectivePermissionsByExternalId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationController_listEffectivePermissions"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationRoleAssignmentsController_listRoleAssignments"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationResourcesByExternalIdController_listOrganizationMembershipsForResourceByExternalId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationRoleAssignmentsController_listRoleAssignmentsForResourceByExternalId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationPermissionsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationResourcesController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationResourcesController_listOrganizationMembershipsForResource"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuthorizationRoleAssignmentsController_listRoleAssignmentsForResource"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/organizations: 6 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /organizations",
+        "GET /organizations/{}/api_keys",
+        "GET /organizations/{}/authorized_applications",
+        "GET /organizations/{}/feature-flags",
+        "GET /organizations/{}/groups",
+        "GET /organizations/{}/groups/{}/organization-memberships"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "OrganizationsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "OrganizationApiKeysController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "OrganizationAuthorizedApplicationsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "OrganizationFeatureFlagsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "GroupsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "GroupMembershipsController_listMembers"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/agents: 3 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /agents/blueprints",
+        "GET /agents/instances",
+        "GET /agents/sessions"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AgentBlueprintsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AgentInstancesController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AgentInstanceSessionsController_list"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/directories: 3 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /directories",
+        "GET /directories/{}/groups",
+        "GET /directories/{}/users"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DirectoriesController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DirectoriesGroupsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DirectoriesUsersController_list"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/audit_logs: 2 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /audit_logs/actions",
+        "GET /audit_logs/actions/{}/schemas"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuditLogValidatorsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "AuditLogValidatorVersionsController_schemas"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/directory_groups: 2 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /directory_groups",
+        "GET /directory_groups/{}"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DirectoryGroupsController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DirectoryGroupsController_find"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/directory_users: 2 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /directory_users",
+        "GET /directory_users/{}"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DirectoryUsersController_list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DirectoryUsersController_find"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/sso: 2 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /sso/authorize",
+        "GET /sso/logout"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "SsoController_authorize"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "SsoController_logout"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /connect/applications in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /connect/applications"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "ApplicationsController_list"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /connections in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /connections"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "ConnectionsController_list"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /data-integrations in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /data-integrations"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "DataIntegrationsManagementController_listDataIntegrations"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /events in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /events"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "EventsController_list"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /feature-flags in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /feature-flags"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "FeatureFlagsController_list"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /vault/v1/kv in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /vault/v1/kv"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "JumpWireWeb.DataVaultController.index"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /webhook_endpoints in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /webhook_endpoints"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/workos.yaml",
+          "line": 0,
+          "where": "WebhookEndpointsController_list"
+        }
+      ]
+    },
+    {
+      "id": "F17",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "/passwordless: 2 operations called by go, not in the spec",
+      "detail": "Either the spec is missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /passwordless/sessions",
+        "POST /passwordless/sessions/{}/send"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:go",
+          "file": "passwordless.go",
+          "line": 43,
+          "where": "PasswordlessService.CreateSession"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "passwordless.go",
+          "line": 52,
+          "where": "PasswordlessService.SendSession"
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "py: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from py, so its gaps are not reported as drift. Run lockstep routes corpus/clones/workos/workos-python to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F19",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "rb: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from rb, so its gaps are not reported as drift. Run lockstep routes corpus/clones/workos/workos-ruby to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:rb"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F20",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ts: not compared, extraction confidence is low: 73 of 283 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from ts, so its gaps are not reported as drift. Run lockstep routes corpus/clones/workos/workos-node to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ts"
+      ],
+      "evidence": []
+    }
+  ]
+}

@@ -34,7 +34,6 @@ export const SLOW_SUITE: readonly string[] = [
   "test/check-robustness.test.ts", // 7.8
   "test/check.test.ts", // 139.3
   "test/cold-start-probe.test.ts", // 8.6
-  "test/compare-tasks.test.ts", // 6.4
   "test/corpus-aggregate.test.ts", // 23.5
   "test/corpus-compile.test.ts", // 6.1
   "test/corpus-launcher.test.ts", // 33.7
@@ -47,7 +46,6 @@ export const SLOW_SUITE: readonly string[] = [
   "test/harbor.test.ts", // 18.3
   "test/idempotency.test.ts", // 21.0
   "test/install.test.ts", // 55.9
-  "test/kit-benchmark.test.ts", // 16.2
   "test/kit-deliverable.test.ts", // 12.3
   "test/mcp-classic.test.ts", // 7.5
   "test/mcp-sandbox.test.ts", // 5.2

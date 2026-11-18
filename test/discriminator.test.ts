@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { detectionRates } from "../src/detect.js";
 import { clientClassName, generateSurfaces, validateValue } from "../src/generate.js";
-import { inventorySpec, scoreParser } from "../src/generation-lab.js";
+import { inventorySpec, scoreParser } from "../bench/lab/generation-lab.js";
 import { compare, runHttp, runTs, type Step } from "../src/harness.js";
 import { parseOpenApi } from "../src/parse.js";
 import { countIrDiscriminators } from "../src/schema.js";

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-parameter-enum-value-removed",
+    "text": "removed the enum value `archived` from the `query` request parameter `status`",
+    "level": 3,
+    "operation": "GET",
+    "operationId": "listWidgets",
+    "path": "/v1/widgets",
+    "section": "paths"
+  }
+]

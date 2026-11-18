@@ -8,7 +8,7 @@
 //   3. a segment shaped like an id: digits, a UUID, long hex, prefix_123.
 // A segment that is none of these stays static, so /v1/customers and
 // /v1/orders are never folded into /v1/{param}.
-import { pathShape } from "../routes/normalize.js";
+import { pathShape } from "../match/route.js";
 import { REDACTED } from "../redact.js";
 
 const ID_SHAPES: RegExp[] = [

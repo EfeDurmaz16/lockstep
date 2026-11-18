@@ -6,8 +6,9 @@ import { RELEASE_SUITE, SLOW_SUITE } from "./test/suites.js";
 // single worker keeps the green-build gate deterministic and avoids hiding
 // resource exhaustion behind per-test timeout increases.
 //
-// Three projects split the files (see test/suites.ts). `vitest run` runs all
-// three; `--project default` is the fast set `pnpm test` runs. A file path
+// Four projects split the files (see test/suites.ts). `vitest run` runs all
+// four; `--project default` is the fast set `pnpm test` runs. `bench` holds the
+// private bench package's own tests, the moved lab tests among them. A file path
 // filter still finds a file in whichever project owns it.
 export default defineConfig({
   test: {
@@ -34,6 +35,10 @@ export default defineConfig({
           include: [...RELEASE_SUITE],
           globalSetup: ["test/helpers/release-toolchain.ts"],
         },
+      },
+      {
+        extends: true,
+        test: { name: "bench", include: ["bench/test/**/*.test.ts"] },
       },
     ],
   },

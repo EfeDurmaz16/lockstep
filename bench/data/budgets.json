@@ -1,0 +1,35 @@
+{
+  "schema": "bench.budgets/v1",
+  "note": "Perf budgets (PLAN section 3). Rule 1: head is not slower than base, the stacked head this PR builds on (9338690, integration/campaign-1, for PR 1; each later PR moves base to the head it stacks on). Rule 2: head within maxRatio times anchor fa44b9b, due at dueAtPr. Measured on this machine 2026-11-18, one run each: petstore-expanded 0.62 s anchor, 1.76 s base, 2.29 s head; Polar 1.92 s anchor, 6.45 s base, 6.44 s head; GitHub 7.22 s anchor, 35.8 s head (3.0 GB peak RSS). GitHub is nightly only: its three sides cost about 4 minutes, which the 20-minute merge tier cannot carry next to the criteria.",
+  "base": "9338690",
+  "anchor": "fa44b9b",
+  "budgets": [
+    {
+      "id": "generate-petstore",
+      "command": ["generate", "{spec}", "--out", "{out}"],
+      "specId": "petstore-expanded",
+      "rounds": 5,
+      "warmup": true,
+      "tiers": ["merge", "nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1.15, "dueAtPr": 6 }
+    },
+    {
+      "id": "generate-polar",
+      "command": ["generate", "{spec}", "--out", "{out}"],
+      "specId": "polar",
+      "rounds": 3,
+      "warmup": true,
+      "tiers": ["merge", "nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1.15, "dueAtPr": 6 }
+    },
+    {
+      "id": "generate-github",
+      "command": ["generate", "{spec}", "--out", "{out}"],
+      "specId": "github",
+      "rounds": 2,
+      "warmup": false,
+      "tiers": ["nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1.15, "dueAtPr": 7 }
+    }
+  ]
+}

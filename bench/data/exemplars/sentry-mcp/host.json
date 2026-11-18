@@ -1,0 +1,14 @@
+{
+  "schema": "bench.exemplar-host/v1",
+  "target": "mcp",
+  "client": {
+    "options": {
+      "baseUrlEnv": "SENTRY_URL",
+      "credentialEnv": "SENTRY_AUTH_TOKEN"
+    }
+  },
+  "credentials": {
+    "apiKey": "bench-canary-0"
+  },
+  "note": "The stdio server reads SENTRY_URL (it accepts an http URL) and SENTRY_AUTH_TOKEN. Two tools are bound (find_organizations, whoami); the tool-list rows read every tool the server lists."
+}

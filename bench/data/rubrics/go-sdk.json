@@ -1,0 +1,642 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "go-sdk",
+  "rows": [
+    {
+      "id": "go-sdk/N1",
+      "title": "Ship a go.mod with a module path the customer owns, a /vN suffix from v2 on, and a pack...",
+      "rule": "Ship a `go.mod` with a module path the customer owns, a `/vN` suffix from v2 on, and a package name equal to the product (`stripe`, `openai`, `harbor`). Package leaf dir equals package name.",
+      "section": "Naming",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:70"
+    },
+    {
+      "id": "go-sdk/N2",
+      "title": "Go identifiers follow Go naming: initialisms all caps (ID, URL, HTTP, JSON, API), lower...",
+      "rule": "Go identifiers follow Go naming: initialisms all caps (`ID`, `URL`, `HTTP`, `JSON`, `API`), lower camel params, no stutter (`harbor.HarborClient`).",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:71"
+    },
+    {
+      "id": "go-sdk/N3",
+      "title": "Group operations by resource as service fields: client.Orders.List, client.Customers.Get",
+      "rule": "Group operations by resource as service fields: `client.Orders.List`, `client.Customers.Get`.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:72"
+    },
+    {
+      "id": "go-sdk/N4",
+      "title": "One method per endpoint, consistent verbs (New/Create, Get, Update, List, Delete), name...",
+      "rule": "One method per endpoint, consistent verbs (`New`/`Create`, `Get`, `Update`, `List`, `Delete`), names stable across regenerations, collisions resolved deterministically.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:73"
+    },
+    {
+      "id": "go-sdk/E1",
+      "title": "Non-2xx returns one exported error type (*APIError) with StatusCode, Code, Message, Req...",
+      "rule": "Non-2xx returns one exported error type (`*APIError`) with `StatusCode`, `Code`, `Message`, `RequestID`, raw JSON body, and the `*http.Request`/`*http.Response`. Works with `errors.As`.",
+      "section": "Errors",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:86"
+    },
+    {
+      "id": "go-sdk/E2",
+      "title": "Error() is safe to log: no tokens, no full URLs with secrets, no raw bodies",
+      "rule": "`Error()` is safe to log: no tokens, no full URLs with secrets, no raw bodies. Raw diagnostics are opt-in fields. `slog.LogValuer` and `fmt` verbs keep the safe form.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:87"
+    },
+    {
+      "id": "go-sdk/E3",
+      "title": "Status classes are distinguishable without string matching: helpers or subtypes for 400...",
+      "rule": "Status classes are distinguishable without string matching: helpers or subtypes for 400, 401, 403, 404, 409, 422, 429 (with `RetryAfter`), 5xx.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:88"
+    },
+    {
+      "id": "go-sdk/E4",
+      "title": "Transport errors (*url.Error, net.OpError) and context errors are returned distinct fro...",
+      "rule": "Transport errors (`*url.Error`, `net.OpError`) and context errors are returned distinct from API errors and match `errors.Is(err, context.Canceled)` / `context.DeadlineExceeded`.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:89"
+    },
+    {
+      "id": "go-sdk/P1",
+      "title": "Every paginated list has an item iterator that fetches pages on demand: iter.Seq2[T, er...",
+      "rule": "Every paginated list has an item iterator that fetches pages on demand: `iter.Seq2[T, error]` (Go 1.23+) or `Next/Current/Err`. Driven by the spec's cursor, page or offset style.",
+      "section": "Pagination",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:102"
+    },
+    {
+      "id": "go-sdk/P2",
+      "title": "Page-level access stays available: single-page List returns the page with its fields (h...",
+      "rule": "Page-level access stays available: single-page `List` returns the page with its fields (`has_more`, `next_cursor`, totals); the caller can resume from a saved cursor.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:103"
+    },
+    {
+      "id": "go-sdk/P3",
+      "title": "The pager is lazy (no I/O at construction, no greedy prefetch) and terminates: stops on...",
+      "rule": "The pager is lazy (no I/O at construction, no greedy prefetch) and terminates: stops on empty page, missing cursor, or a repeated cursor; respects ctx.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:104"
+    },
+    {
+      "id": "go-sdk/R1",
+      "title": "Retry by default (2 retries is the common default) on connection errors, 408, 409, 429,...",
+      "rule": "Retry by default (2 retries is the common default) on connection errors, 408, 409, 429, 5xx, with exponential backoff, jitter and a max delay. Send the attempt number in a header.",
+      "section": "Retries and idempotency",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:116"
+    },
+    {
+      "id": "go-sdk/R2",
+      "title": "Honor server hints: Retry-After (seconds or HTTP date), Retry-After-Ms, and explicit sh...",
+      "rule": "Honor server hints: `Retry-After` (seconds or HTTP date), `Retry-After-Ms`, and explicit should-retry headers, capped by a max.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:117"
+    },
+    {
+      "id": "go-sdk/R3",
+      "title": "Unsafe methods (POST, and PATCH where not idempotent) get an auto-generated Idempotency...",
+      "rule": "Unsafe methods (POST, and PATCH where not idempotent) get an auto-generated `Idempotency-Key` (or the spec's key header / request-id field) that is reused on every retry of that call; the caller can set their own.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:118"
+    },
+    {
+      "id": "go-sdk/R4",
+      "title": "Retries are safe and configurable: only replayable bodies retry; a cancelled or expired...",
+      "rule": "Retries are safe and configurable: only replayable bodies retry; a cancelled or expired ctx stops retries; retries and per-attempt timeout settable per client and per call, including off; non-idempotent ops can opt out.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:119"
+    },
+    {
+      "id": "go-sdk/A1",
+      "title": "Credentials come from an explicit option or a documented env var (<PRODUCT>_API_KEY, pl...",
+      "rule": "Credentials come from an explicit option or a documented env var (`<PRODUCT>_API_KEY`, plus `<PRODUCT>_BASE_URL`). Explicit beats env. Never required in source.",
+      "section": "Auth",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:132"
+    },
+    {
+      "id": "go-sdk/A2",
+      "title": "Every security scheme in the spec works (bearer, basic, apiKey in header, query or cook...",
+      "rule": "Every security scheme in the spec works (bearer, basic, apiKey in header, query or cookie), including per-operation requirements and AND/OR alternatives.",
+      "section": "Auth",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:133"
+    },
+    {
+      "id": "go-sdk/A3",
+      "title": "Pluggable credential source for rotation and OAuth (a token func or oauth2.TokenSource)...",
+      "rule": "Pluggable credential source for rotation and OAuth (a token func or `oauth2.TokenSource`), called per attempt.",
+      "section": "Auth",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:134"
+    },
+    {
+      "id": "go-sdk/A4",
+      "title": "If the spec or config defines webhooks, ship a verifier: HMAC check with constant-time...",
+      "rule": "If the spec or config defines webhooks, ship a verifier: HMAC check with constant-time compare, timestamp tolerance, typed event decode.",
+      "section": "Auth",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:135"
+    },
+    {
+      "id": "go-sdk/S1",
+      "title": "Operations whose response is text/event-stream return a stream type with Next() bool, C...",
+      "rule": "Operations whose response is `text/event-stream` return a stream type with `Next() bool`, `Current() T`, `Err() error`, `Close() error`; typed events; an in-stream `error` event becomes an `*APIError`; ctx cancel closes the body.",
+      "section": "Streaming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:148"
+    },
+    {
+      "id": "go-sdk/S2",
+      "title": "Binary bodies stream: uploads accept io.Reader (multipart with filename and content typ...",
+      "rule": "Binary bodies stream: uploads accept `io.Reader` (multipart with filename and content type), downloads return `io.ReadCloser`. No full buffering, no stringify.",
+      "section": "Streaming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:149"
+    },
+    {
+      "id": "go-sdk/T1",
+      "title": "Generate exported structs for every request and response schema, with JSON tags",
+      "rule": "Generate exported structs for every request and response schema, with JSON tags. No `any` or `map[string]any` in exported operation signatures.",
+      "section": "Types and parameters",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:160"
+    },
+    {
+      "id": "go-sdk/T2",
+      "title": "Every parameter in the spec (path, query, header, cookie, body) is reachable from the m...",
+      "rule": "Every parameter in the spec (path, query, header, cookie, body) is reachable from the method. Required ones are positional after ctx; optional ones in a params struct.",
+      "section": "Types and parameters",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:161"
+    },
+    {
+      "id": "go-sdk/T3",
+      "title": "Requests distinguish omitted, explicit null, and zero value",
+      "rule": "Requests distinguish omitted, explicit null, and zero value. Required fields always serialize.",
+      "section": "Types and parameters",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:162"
+    },
+    {
+      "id": "go-sdk/T4",
+      "title": "Responses tolerate change: unknown fields and unknown enum values decode without error...",
+      "rule": "Responses tolerate change: unknown fields and unknown enum values decode without error and stay reachable (raw JSON, extra fields); presence of optional fields is checkable.",
+      "section": "Types and parameters",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:163"
+    },
+    {
+      "id": "go-sdk/T5",
+      "title": "Integers are int64 (or the spec's width), never float64; money is never float; large ID...",
+      "rule": "Integers are `int64` (or the spec's width), never `float64`; money is never float; large IDs round-trip exactly.",
+      "section": "Types and parameters",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:164"
+    },
+    {
+      "id": "go-sdk/T6",
+      "title": "Enums are typed string constants prefixed by the type name with a Values() func; oneOf...",
+      "rule": "Enums are typed string constants prefixed by the type name with a `Values()` func; `oneOf` with a discriminator becomes a union type with `AsX()` accessors and a nil or unknown branch for new variants; `date-time` and `date` map to `time.Time`.",
+      "section": "Types and parameters",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:165"
+    },
+    {
+      "id": "go-sdk/T7",
+      "title": "Required path params are validated client side (empty string is an error before any I/O...",
+      "rule": "Required path params are validated client side (empty string is an error before any I/O); values are escaped, including `.` and `..` dot segments.",
+      "section": "Types and parameters",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:166"
+    },
+    {
+      "id": "go-sdk/C1",
+      "title": "context.Context is the first parameter of every method that does I/O; cancellation and...",
+      "rule": "`context.Context` is the first parameter of every method that does I/O; cancellation and deadlines abort the request (and its retries).",
+      "section": "Config",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:182"
+    },
+    {
+      "id": "go-sdk/C2",
+      "title": "Options at client level and per call: base URL, environment, HTTP client (interface wit...",
+      "rule": "Options at client level and per call: base URL, environment, HTTP client (interface with `Do`), default headers, per-attempt timeout, max retries. Constructor validates and the client does not change after construction.",
+      "section": "Config",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:183"
+    },
+    {
+      "id": "go-sdk/C3",
+      "title": "Extension points: middleware or transport hooks, raw *http.Response capture, and an esc...",
+      "rule": "Extension points: middleware or transport hooks, raw `*http.Response` capture, and an escape hatch for undocumented endpoints and fields (`client.Do/Get/Post`, set extra JSON key).",
+      "section": "Config",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:184"
+    },
+    {
+      "id": "go-sdk/C4",
+      "title": "Clients are safe for concurrent use; no exported mutable fields on the client; no gorou...",
+      "rule": "Clients are safe for concurrent use; no exported mutable fields on the client; no goroutines or channels started inside calls.",
+      "section": "Config",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:185"
+    },
+    {
+      "id": "go-sdk/TL1",
+      "title": "User-Agent names the customer's SDK and its version, plus Go runtime (for example Harbo...",
+      "rule": "`User-Agent` names the customer's SDK and its version, plus Go runtime (for example `Harbor/Go 1.4.0`), with optional structured platform headers.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:198"
+    },
+    {
+      "id": "go-sdk/TL2",
+      "title": "The request ID from response headers is exposed on errors and reachable on successes",
+      "rule": "The request ID from response headers is exposed on errors and reachable on successes.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:199"
+    },
+    {
+      "id": "go-sdk/TL3",
+      "title": "Opt-in logging through log/slog (or a logger interface): method, route, status, attempt...",
+      "rule": "Opt-in logging through `log/slog` (or a logger interface): method, route, status, attempt, duration. Header and query values redacted unless allow-listed; bodies off by default.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:200"
+    },
+    {
+      "id": "go-sdk/TL4",
+      "title": "Optional OpenTelemetry: one span per call named <pkg>.<resource>.<method>, http.route f...",
+      "rule": "Optional OpenTelemetry: one span per call named `<pkg>.<resource>.<method>`, `http.route` from the spec template (not the filled path), trace context propagated. Shipped as a separate module so the core stays stdlib-only.",
+      "section": "Telemetry",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:201"
+    },
+    {
+      "id": "go-sdk/TS1",
+      "title": "Generated code passes gofmt -l (empty), go vet, staticcheck and a pinned golangci-lint...",
+      "rule": "Generated code passes `gofmt -l` (empty), `go vet`, staticcheck and a pinned golangci-lint set with zero suppressions, `go mod tidy -diff`, and `govulncheck`. The generator owns fixes; no post-generation patching.",
+      "section": "Testing",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:214"
+    },
+    {
+      "id": "go-sdk/TS2",
+      "title": "Every operation has a generated test that calls it against a mock server built from the...",
+      "rule": "Every operation has a generated test that calls it against a mock server built from the spec, in CI.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:215"
+    },
+    {
+      "id": "go-sdk/TS3",
+      "title": "Transport behavior has its own tests: User-Agent, retry count, Retry-After and Retry-Af...",
+      "rule": "Transport behavior has its own tests: User-Agent, retry count, Retry-After and Retry-After-Ms, ctx cancel during request and during backoff, deadline, streaming deadline, idempotency key stability.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:216"
+    },
+    {
+      "id": "go-sdk/TS4",
+      "title": "Consumers can test their code without network: per-operation interfaces or documented f...",
+      "rule": "Consumers can test their code without network: per-operation interfaces or documented fake transport; examples are compile-checked `Example` funcs; an external consumer module builds against the published path.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:217"
+    },
+    {
+      "id": "go-sdk/D1",
+      "title": "Every exported type, func and method has a doc comment, from the spec's summary and des...",
+      "rule": "Every exported type, func and method has a doc comment, from the spec's summary and description. Operation docs name the HTTP route, link the API reference, list documented error codes, and carry `// Deprecated:` when the spec says deprecated.",
+      "section": "Docs",
+      "buyerFirst": true,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:230"
+    },
+    {
+      "id": "go-sdk/D2",
+      "title": "README (or Go section) covers: go get, Go version requirement, quickstart that compiles...",
+      "rule": "README (or Go section) covers: `go get`, Go version requirement, quickstart that compiles, request fields (optional and null), responses, errors with `errors.As`, retries, timeouts, pagination, file uploads, raw response, undocumented requests, middleware, versioning policy.",
+      "section": "Docs",
+      "buyerFirst": true,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-go-sdk.md:231"
+    },
+    {
+      "id": "go-sdk/D3",
+      "title": "One runnable example per resource (Go Example funcs) and a machine-readable index of ev...",
+      "rule": "One runnable example per resource (Go `Example` funcs) and a machine-readable index of every method and type (an `api.md` with pkg.go.dev links).",
+      "section": "Docs",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:232"
+    },
+    {
+      "id": "go-sdk/V1",
+      "title": "Module hygiene: semver tags, /vN on major bumps, CHANGELOG, go.mod tidy, core module de...",
+      "rule": "Module hygiene: semver tags, `/vN` on major bumps, CHANGELOG, `go.mod` tidy, core module depends on the standard library only (extras such as OTel in submodules).",
+      "section": "Versioning and drift",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:244"
+    },
+    {
+      "id": "go-sdk/V2",
+      "title": "The SDK pins the API version it was generated from (constant plus header, when the API...",
+      "rule": "The SDK pins the API version it was generated from (constant plus header, when the API versions by header) and exposes its own version constant used in the UA.",
+      "section": "Versioning and drift",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:245"
+    },
+    {
+      "id": "go-sdk/V3",
+      "title": "A written Go version policy: go directive equals the oldest supported Go; CI tests the...",
+      "rule": "A written Go version policy: `go` directive equals the oldest supported Go; CI tests the floor and latest; floor bumps ship in a minor release.",
+      "section": "Versioning and drift",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:246"
+    },
+    {
+      "id": "go-sdk/V4",
+      "title": "Breaking changes are caught before release: public API diff between the old and new gen...",
+      "rule": "Breaking changes are caught before release: public API diff between the old and new generated module (signatures, not just names) fails CI unless the major bumps; the SDK records which spec operations it covers and fails CI on uncovered or unknown ones.",
+      "section": "Versioning and drift",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:247"
+    },
+    {
+      "id": "go-sdk/AG1",
+      "title": "The generated repo has an AGENTS.md that says which files are generated, how to regener...",
+      "rule": "The generated repo has an `AGENTS.md` that says which files are generated, how to regenerate, which gates to run, and what must not change (wire shapes, optional and null semantics, retries).",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:260"
+    },
+    {
+      "id": "go-sdk/AG2",
+      "title": "A machine-readable map from spec operation to Go symbol and HTTP route, in code (//meta...",
+      "rule": "A machine-readable map from spec operation to Go symbol and HTTP route, in code (`//meta:operation GET /v1/orders`) and in the surface manifest.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:261"
+    },
+    {
+      "id": "go-sdk/AG3",
+      "title": "Errors carry actionable data as fields: error code, offending param, doc URL, retryable...",
+      "rule": "Errors carry actionable data as fields: error code, offending param, doc URL, retryable flag, request ID.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-go-sdk.md:262"
+    },
+    {
+      "id": "go-sdk/W1",
+      "title": "Calls send the request the spec describes",
+      "rule": "Every call sends the request the spec describes: the spec's method and path, every query parameter the caller gives (0 and false included) with its value, and a body that is the caller's JSON with a content type the spec declares; and the call returns the scripted 2xx response as a value.",
+      "section": "Wire correctness",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "campaign2/review-f1: instrument review blocker 2 (no SDK row compared the recorded request with the spec)"
+    }
+  ]
+}

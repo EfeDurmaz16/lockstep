@@ -1,6 +1,5 @@
+import { asVerb, cleanPath, pathParams, routeShape } from "../match/route.js";
 import {
-  asVerb,
-  cleanPath,
   identWords,
   isBareVerb,
   isDataReceiver,
@@ -8,8 +7,6 @@ import {
   isServerReceiver,
   isTransportName,
   isTransportReceiver,
-  pathParams,
-  routeShape,
   verbFromName,
 } from "./normalize.js";
 import type { Candidate, CallSite, Confidence, HttpVerb, RouteOperation, UnparsedSite } from "./types.js";

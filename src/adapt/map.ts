@@ -14,7 +14,8 @@
 //     verb, or a path one static segment off. A method that already serves another operation
 //     is that operation's, not a drifted copy of this one.
 import type { ApiIR, Operation } from "../ir.js";
-import { identWords, pathShape } from "../routes/normalize.js";
+import { pathShape } from "../match/route.js";
+import { identWords } from "../routes/normalize.js";
 import type { OperationMapping, SdkMethod, SdkRoute, SdkSurface } from "./types.js";
 import { opaqueFields, planCall } from "./plan.js";
 

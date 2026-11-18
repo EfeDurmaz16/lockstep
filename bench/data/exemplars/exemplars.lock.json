@@ -1,0 +1,144 @@
+{
+  "schema": "bench.exemplars/v1",
+  "pinnedAt": "2026-11-18",
+  "note": "The gold control (PLAN section 3): the same criteria must give these an A. Pinned by registry version and integrity; bindings.json, roles.json and adapters live in bench/data/exemplars/<id>/ (B4). Nothing is installed or run at lock time; npm integrity is the registry's SRI, PyPI the wheel's sha256, Go and gh the sha256 of the downloaded zip.",
+  "exemplars": [
+    {
+      "id": "openai-node",
+      "area": "ts-sdk",
+      "target": "ts",
+      "source": {
+        "registry": "npm",
+        "name": "openai",
+        "version": "7.57.0",
+        "integrity": "sha512-RbmrdE5NdfW6nGq/FaCJ3KFCZpotoExPzruQUSMCTw/ouUFO08vpvVdSmgmPxQMFAiv9EXZCEXvcWYU+n6NzsQ==",
+        "repo": "openai/openai-node",
+        "sha": "a0719fc6c835756cdf76f6c38f19a2240f0f0426"
+      },
+      "entry": "package/index.mjs",
+      "credentials": {
+        "apiKey": "canary"
+      },
+      "note": "no runtime dependency; the version the published-SDK audit read"
+    },
+    {
+      "id": "stripe-node",
+      "area": "ts-sdk",
+      "target": "ts",
+      "source": {
+        "registry": "npm",
+        "name": "stripe",
+        "version": "23.1.0",
+        "integrity": "sha512-fVUfMSfTPoukfoV//MUKAx2+YxyKmYaYtnAL9VkfnHfaPNQylFdWZMD+zgUFerI8rjbaiER8Vzj2XEUQ2AhAsQ==",
+        "repo": "stripe/stripe-node",
+        "sha": "6d5ed967d602224ac3056dc3f0befbb55487ee50"
+      },
+      "entry": "package/cjs/stripe.cjs.node.js",
+      "note": "no runtime dependency; the constructor takes the key as its first argument, so the host needs an adapter (B4)"
+    },
+    {
+      "id": "openai-python",
+      "area": "py-sdk",
+      "target": "python",
+      "source": {
+        "registry": "pypi",
+        "name": "openai",
+        "version": "3.54.0",
+        "integrity": "3cdb7d0d85bb765c7c92e7e2922c4a6cb9beb085b161b03da07f4dff61805916",
+        "repo": "openai/openai-python",
+        "sha": "",
+        "url": "https://files.pythonhosted.org/packages/2d/ab/6bac97ab9be42b02029b61ba7b90e2b79dc9faeafe26c16cddf2fdd9a6ee/openai-3.54.0-py3-none-any.whl"
+      },
+      "entry": ".",
+      "credentials": {
+        "api_key": "canary"
+      },
+      "note": "wheel; 17 declared requirements (httpx, pydantic, ...) must be installed into the bench cache before it imports (design open question 3); sha: the wheel does not name its commit"
+    },
+    {
+      "id": "stripe-python",
+      "area": "py-sdk",
+      "target": "python",
+      "source": {
+        "registry": "pypi",
+        "name": "stripe",
+        "version": "17.0.0",
+        "integrity": "955bd99082dadcaf41b0d2d5075c0da8e6e848df1dccbbfcf7c856d9ac003420",
+        "repo": "stripe/stripe-python",
+        "sha": "",
+        "url": "https://files.pythonhosted.org/packages/28/48/9f6f4f96ba79c5844180e206ad3e7e8decb09f897a570d5f67f3b5f8b361/stripe-17.0.0-py3-none-any.whl"
+      },
+      "entry": ".",
+      "credentials": {
+        "api_key": "canary"
+      },
+      "note": "wheel, the version the published-SDK audit read; 3 declared requirements (requests, typing-extensions, ...)"
+    },
+    {
+      "id": "stripe-go",
+      "area": "go-sdk",
+      "target": "go",
+      "source": {
+        "registry": "go",
+        "name": "github.com/stripe/stripe-go/v87",
+        "version": "v87.1.0",
+        "integrity": "93c5654c311cc84e91c350b8794b580d75d8352b9927bb6714697b586863b4d6",
+        "repo": "stripe/stripe-go",
+        "sha": "9ecb8e65e3f77dd12fdd49bc2d68d44935b57ae1",
+        "url": "https://proxy.golang.org/github.com/stripe/stripe-go/v87/@v/v87.1.0.zip"
+      },
+      "entry": "github.com/stripe/stripe-go/v87@v87.1.0",
+      "credentials": {
+        "apiKey": "canary"
+      },
+      "note": "module zip from proxy.golang.org (sha256 of the zip); the host needs an adapter for the client constructor (B4)"
+    },
+    {
+      "id": "go-github",
+      "area": "go-sdk",
+      "target": "go",
+      "source": {
+        "registry": "go",
+        "name": "github.com/google/go-github/v89",
+        "version": "v89.0.0",
+        "integrity": "a901e09748ec333edcec58c5e7c4849e14c85832993c3dbcadbacc7a496ff744",
+        "repo": "google/go-github",
+        "sha": "8af9bb1a8be4093865855a6919866a5282406ad9",
+        "url": "https://proxy.golang.org/github.com/google/go-github/v89/@v/v89.0.0.zip"
+      },
+      "entry": "github.com/google/go-github/v89@v89.0.0",
+      "note": "module zip from proxy.golang.org; requires github.com/google/go-querystring, so the Go host builds with GOFLAGS=-mod=mod and network once, or a vendored copy (B4)"
+    },
+    {
+      "id": "gh",
+      "area": "cli",
+      "target": "cli",
+      "source": {
+        "registry": "github-release",
+        "name": "cli/cli",
+        "version": "v2.105.0",
+        "integrity": "2a5d03103ae444927383b93d9ffd65579a26e2eb900ce1cf11f55258d5319ded",
+        "repo": "cli/cli",
+        "sha": "e1219499a578b69e3437adaa31cd60614e23c802",
+        "url": "https://github.com/cli/cli/releases/download/v2.105.0/gh_2.105.0_macOS_arm64.zip"
+      },
+      "entry": "gh_2.105.0_macOS_arm64/bin/gh",
+      "note": "macOS arm64 build (the bench machine); sha is the tag ref object. gh writes its token to the OS keychain on auth login: run the auth rows in an isolated account (see the cli criteria notes)"
+    },
+    {
+      "id": "sentry-mcp",
+      "area": "mcp",
+      "target": "mcp",
+      "source": {
+        "registry": "npm",
+        "name": "@sentry/mcp-server",
+        "version": "0.49.0",
+        "integrity": "sha512-pMMJj+MZMDejiVidD3n/acZJMnVrQf+SVdL0frownGAxLM6z7IfHtO6lWk5oT/toRS2piFGMTu7lTEeNQZeFTg==",
+        "repo": "getsentry/toolkit",
+        "sha": ""
+      },
+      "entry": "package/dist/sentry-mcp.cjs",
+      "note": "stdio server, bundled with no runtime dependency; the npm package names getsentry/toolkit as its repository and no commit. How it takes its token (an env name) is left to the bindings (B4)"
+    }
+  ]
+}

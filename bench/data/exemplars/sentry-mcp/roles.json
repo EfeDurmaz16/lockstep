@@ -1,0 +1,61 @@
+{
+  "schema": "bench.roles/v1",
+  "note": "@sentry/mcp-server 0.49.0 (stdio): Sentry API operations behind two of its tools, in Sentry's own shapes (paths under SENTRY_URL).",
+  "roles": {
+    "list": {
+      "opKey": "GET /api/0/organizations/",
+      "args": {},
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": [
+            {
+              "id": "1",
+              "slug": "bench-org",
+              "name": "Bench Org",
+              "links": {
+                "regionUrl": "http://127.0.0.1",
+                "organizationUrl": "http://127.0.0.1"
+              }
+            }
+          ]
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/api/0/organizations/?$"
+      },
+      "error": {
+        "detail": "$message"
+      }
+    },
+    "get": {
+      "opKey": "GET /api/0/auth/",
+      "args": {},
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "1",
+            "name": "Ada",
+            "email": "ada@example.com",
+            "username": "ada"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/api/0/(auth|users/me)/?$"
+      },
+      "error": {
+        "detail": "$message"
+      }
+    }
+  }
+}

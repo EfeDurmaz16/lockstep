@@ -1,0 +1,53 @@
+{
+  "schema": "bench.tiers/v1",
+  "tiers": {
+    "stage": {
+      "budgetMs": 300000,
+      "criterionTimeoutMs": 120000,
+      "kits": {
+        "ts-sdk": ["resend", "harbor"],
+        "py-sdk": ["resend", "harbor"],
+        "go-sdk": ["resend", "harbor"],
+        "cli": ["resend", "harbor"],
+        "mcp": ["resend", "harbor"],
+        "docs": ["resend", "harbor"]
+      },
+      "factKits": ["trap:title-api", "harbor"],
+      "trapSpecs": ["trap:title-api"],
+      "perf": false,
+      "journeys": ["J01", "J05"]
+    },
+    "merge": {
+      "budgetMs": 1200000,
+      "criterionTimeoutMs": 180000,
+      "kits": {
+        "ts-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
+        "py-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
+        "go-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
+        "cli": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
+        "mcp": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
+        "docs": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"]
+      },
+      "factKits": ["trap:title-api", "harbor", "resend"],
+      "trapSpecs": ["trap:title-api"],
+      "perf": true,
+      "journeys": ["J01", "J02", "J03", "J04", "J05"]
+    },
+    "nightly": {
+      "budgetMs": 0,
+      "criterionTimeoutMs": 600000,
+      "kits": {
+        "ts-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "github", "stripe", "harbor"],
+        "py-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "github", "stripe", "harbor"],
+        "go-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "github", "stripe", "harbor"],
+        "cli": ["resend", "pagerduty", "hetzner-cloud", "openai", "github", "stripe", "harbor"],
+        "mcp": ["resend", "pagerduty", "hetzner-cloud", "openai", "github", "stripe", "harbor"],
+        "docs": ["resend", "pagerduty", "hetzner-cloud", "openai", "github", "stripe", "harbor"]
+      },
+      "factKits": ["trap:title-api", "harbor", "resend", "openai"],
+      "trapSpecs": ["trap:title-api"],
+      "perf": true,
+      "journeys": ["J01", "J02", "J03", "J04", "J05"]
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "name": "Harbor",
+  "version": "2026-08",
+  "baseUrl": "http://127.0.0.1:4830",
+  "date": "2026-11-17",
+  "coverage": {
+    "probeable": 3,
+    "probed": 3,
+    "skipped": 0,
+    "limit": 40
+  },
+  "probed": [
+    {
+      "operationId": "getHealth",
+      "method": "GET",
+      "path": "/v1/health",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "operationId": "listCustomers",
+      "method": "GET",
+      "path": "/v1/customers",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "operationId": "listOrders",
+      "method": "GET",
+      "path": "/v1/orders",
+      "status": 200,
+      "ok": true
+    }
+  ],
+  "authClasses": [
+    {
+      "class": {
+        "rule": "public",
+        "operationIds": [
+          "getHealth"
+        ]
+      },
+      "accepted": [
+        "getHealth"
+      ],
+      "refused": [],
+      "nonVoting": [],
+      "state": "insufficient",
+      "reason": "fewer than 4 operations returned 2xx or 401/403"
+    },
+    {
+      "class": {
+        "rule": "bearer",
+        "operationIds": [
+          "listCustomers",
+          "listOrders"
+        ]
+      },
+      "accepted": [
+        "listCustomers",
+        "listOrders"
+      ],
+      "refused": [],
+      "nonVoting": [],
+      "state": "insufficient",
+      "reason": "fewer than 4 operations returned 2xx or 401/403"
+    }
+  ],
+  "findings": [
+    {
+      "kind": "spec-wire",
+      "step": "listOrders",
+      "cause": "spec: $.data[0].total: expected integer, observed string",
+      "severity": "medium"
+    }
+  ],
+  "surfaceLag": [],
+  "verdict": "Live GET evidence disagrees with the spec on 1 point. Do not treat the spec as a complete claim. All 3 probeable GET operations were probed. Auth classes: 2 assessed, 0 uniform, 0 drift, 0 ambiguous, 2 insufficient, 0 unsupported.",
+  "lines": [
+    "LOCKSTEP TRUST",
+    "",
+    "Harbor 2026-08",
+    "base http://127.0.0.1:4830",
+    "GET probes 3 of 3",
+    "GET not probed 0",
+    "spec-vs-wire 1",
+    "auth-class 0",
+    "Auth classes: 2 assessed, 0 uniform, 0 drift, 0 ambiguous, 2 insufficient, 0 unsupported.",
+    "",
+    "Live GET evidence disagrees with the spec on 1 point. Do not treat the spec as a complete claim. All 3 probeable GET operations were probed. Auth classes: 2 assessed, 0 uniform, 0 drift, 0 ambiguous, 2 insufficient, 0 unsupported.",
+    "",
+    "Spec vs wire",
+    "  medium listOrders: spec: $.data[0].total: expected integer, observed string"
+  ]
+}

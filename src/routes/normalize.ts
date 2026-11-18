@@ -1,15 +1,9 @@
-import type { HttpVerb } from "./types.js";
-import { HTTP_VERBS } from "./types.js";
+// Name heuristics for reading SDK source: which identifiers send requests, which receivers
+// are transports. The generic path helpers (cleanPath, pathShape, routeShape, ...) live in
+// src/match/route.ts, the one route matcher.
+import { asVerb, type HttpVerb } from "../match/route.js";
 
-const VERB_SET = new Set<string>(HTTP_VERBS);
 const VERB_ALIASES: Record<string, HttpVerb> = { DEL: "DELETE", DESTROY: "DELETE" };
-
-export function asVerb(text: string | undefined): HttpVerb | undefined {
-  if (!text) return undefined;
-  const upper = text.toUpperCase();
-  if (VERB_SET.has(upper)) return upper as HttpVerb;
-  return undefined;
-}
 
 /** Split an identifier into lowercase words: executeGetRequest, post_form, HTTPGet. */
 export function identWords(name: string): string[] {
@@ -96,98 +90,6 @@ export function isDataReceiver(receiver: string | undefined): boolean {
 /** True when the receiver names a server router: app, router, fastify, this.app. */
 export function isServerReceiver(receiver: string | undefined): boolean {
   return receiver !== undefined && identWords(receiver).some((word) => SERVER_RECEIVER_WORDS.has(word));
-}
-
-/** A leading hole only stands for the host when its name says so: {baseUrl}, {self.api_base}, {BASE}. */
-const HOST_HOLE = /base|url|uri|host|endpoint|origin|server|domain|root|api|prefix|address/i;
-
-export interface CleanPath {
-  path: string;
-  /** Static query keys found after ? in the raw template. */
-  query: string[];
-  /** "absolute" paths started with / or a host; "relative" ones did not. */
-  kind: "absolute" | "relative";
-}
-
-const RELATIVE_PATH = /^[A-Za-z0-9_.~{}-]+(\/[A-Za-z0-9_.~{}:-]*)*$/;
-
-/**
- * Reduce a raw template to a comparable path, or undefined when the text is not
- * a path at all. Handles full URLs, a base-URL hole in front, query suffixes,
- * and a query hole glued to the last segment (`/templates{query}`).
- */
-export function cleanPath(raw: string): CleanPath | undefined {
-  let text = raw.trim();
-  if (!text || /\s/.test(text)) return undefined;
-  let kind: CleanPath["kind"] = "relative";
-  const url = /^https?:\/\/[^/]+(\/.*)?$/i.exec(text);
-  if (url) {
-    text = url[1] ?? "/";
-    kind = "absolute";
-  } else if (/^(\{[^}]+\})+\//.test(text)) {
-    // `${this.baseUrl}/notes/${id}`: the leading hole is the host, not a path parameter. Any other
-    // leading hole (`Inbox::path($id) . '/drafts'`, `${cardId}/orders`) is a path prefix this
-    // reader cannot see, so the path is unknown rather than shorter than it really is.
-    const holes = /^(\{[^}]+\})+/.exec(text)![0];
-    if (!HOST_HOLE.test(holes)) return undefined;
-    text = text.slice(holes.length);
-    kind = "absolute";
-  } else if (text.startsWith("/")) {
-    kind = "absolute";
-  }
-  const [beforeQuery, queryText] = splitOnce(text, "?");
-  const query = queryText
-    ? queryText
-        .split("&")
-        .map((pair) => pair.split("=")[0] ?? "")
-        .filter((key) => /^[A-Za-z_][A-Za-z0-9_.[\]-]*$/.test(key))
-    : [];
-  let path = beforeQuery;
-  // A hole glued to the end of a static segment is a query or suffix, not a path parameter.
-  path = path.replace(/([A-Za-z0-9_-])\{[^}/]+\}$/, "$1");
-  path = path.replace(/\/{2,}/g, "/");
-  if (path.length > 1) path = path.replace(/\/+$/, "");
-  if (kind === "relative") {
-    if (!RELATIVE_PATH.test(path)) return undefined;
-    path = `/${path}`;
-  } else if (!/^\/[A-Za-z0-9_.~{}:@%/$+,;=*()!'-]*$/.test(path)) {
-    return undefined;
-  }
-  // A path that is only holes says nothing about the route.
-  if (!/[A-Za-z0-9]/.test(path.replace(/\{[^}]*\}/g, ""))) return undefined;
-  return { path, query, kind };
-}
-
-function splitOnce(text: string, separator: string): [string, string | undefined] {
-  const index = text.indexOf(separator);
-  return index === -1 ? [text, undefined] : [text.slice(0, index), text.slice(index + 1)];
-}
-
-export function pathParams(path: string): string[] {
-  return [...path.matchAll(/\{([^}]*)\}/g)].map((match) => match[1] ?? "");
-}
-
-/** Convert :id, <id>, [id] and {id} notations to {id}. */
-export function unifyHoles(path: string): string {
-  return path
-    .replace(/\/:([A-Za-z_][A-Za-z0-9_]*)/g, "/{$1}")
-    .replace(/<([A-Za-z_][A-Za-z0-9_ -]*)>/g, "{$1}")
-    .replace(/\[([A-Za-z_][A-Za-z0-9_]*)\]/g, "{$1}");
-}
-
-/** Path with every hole anonymized: /form/{formID}/files to /form/{}/files. */
-export function pathShape(path: string): string {
-  const shaped = unifyHoles(path).replace(/\{[^}]*\}/g, "{}");
-  return shaped.length > 1 ? shaped.replace(/\/+$/, "") : shaped;
-}
-
-export function routeShape(verb: HttpVerb, path: string): string {
-  return `${verb} ${pathShape(path)}`;
-}
-
-/** Parameter names compare without case, underscores or dashes: order_by equals orderBy. */
-export function paramKey(name: string): string {
-  return name.replace(/\[\]$/, "").replace(/[_-]/g, "").toLowerCase();
 }
 
 const HOLE_NOISE = new Set(["to_s", "to_i", "tostring", "string", "value", "text", "str", "id_str", "this", "self", "strconv", "encodeuricomponent"]);

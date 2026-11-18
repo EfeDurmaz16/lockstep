@@ -1,0 +1,262 @@
+{
+  "findings": [
+    {
+      "id": "F05",
+      "title": "harbor-node 2.3.1 (hand-written) disagrees on set phone null",
+      "severity": "critical",
+      "class": "client",
+      "client": "harbor-node 2.3.1 (hand-written)",
+      "clientId": "hand-ts",
+      "scenario": "update-customer-phone",
+      "step": "set phone null",
+      "stepId": "set-phone-null",
+      "operationId": "updateCustomer",
+      "cause": "request method: HTTP PATCH, client PUT",
+      "difference": {
+        "kind": "request.method",
+        "path": "request.method",
+        "http": "PATCH",
+        "client": "PUT",
+        "clientOk": false,
+        "clientStatus": 404
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F11",
+      "title": "harbor_py 1.4.0 (hand-written) disagrees on create shipment",
+      "severity": "critical",
+      "class": "client",
+      "client": "harbor_py 1.4.0 (hand-written)",
+      "clientId": "hand-py",
+      "scenario": "create-shipment",
+      "step": "create shipment",
+      "stepId": "create-shipment",
+      "operationId": "createShipment",
+      "cause": "request path: HTTP /v1/shipments, client /v1/shipment; client got 404",
+      "difference": {
+        "kind": "request.path",
+        "path": "request.path",
+        "http": "/v1/shipments",
+        "client": "/v1/shipment",
+        "clientOk": false,
+        "clientStatus": 404
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F01",
+      "title": "harbor-node 2.3.1 (hand-written) disagrees on health",
+      "severity": "high",
+      "class": "harness",
+      "client": "harbor-node 2.3.1 (hand-written)",
+      "clientId": "hand-ts",
+      "scenario": "health",
+      "step": "health",
+      "stepId": "get-health",
+      "operationId": "getHealth",
+      "cause": "published client did not execute: no adapter for getHealth (health.get)",
+      "difference": {
+        "kind": "harness",
+        "path": "$",
+        "http": "ran",
+        "client": "did not run",
+        "detail": "published client did not execute: no adapter for getHealth (health.get)"
+      },
+      "confidence": "low"
+    },
+    {
+      "id": "F02",
+      "title": "harbor_py 1.4.0 (hand-written) disagrees on health",
+      "severity": "high",
+      "class": "harness",
+      "client": "harbor_py 1.4.0 (hand-written)",
+      "clientId": "hand-py",
+      "scenario": "health",
+      "step": "health",
+      "stepId": "get-health",
+      "operationId": "getHealth",
+      "cause": "published client did not execute: no adapter for getHealth",
+      "difference": {
+        "kind": "harness",
+        "path": "$",
+        "http": "ran",
+        "client": "did not run",
+        "detail": "published client did not execute: no adapter for getHealth"
+      },
+      "confidence": "low"
+    },
+    {
+      "id": "F03",
+      "title": "harbor_py 1.4.0 (hand-written) disagrees on create customer",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor_py 1.4.0 (hand-written)",
+      "clientId": "hand-py",
+      "scenario": "create-customer",
+      "step": "create customer",
+      "stepId": "create-customer",
+      "operationId": "createCustomer",
+      "cause": "request body $.phone: HTTP missing, client null",
+      "difference": {
+        "kind": "request.body",
+        "path": "request.body.phone",
+        "http": "missing",
+        "client": "null",
+        "clientOk": true,
+        "clientStatus": 201
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F04",
+      "title": "harbor_py 1.4.0 (hand-written) disagrees on get seeded customer",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor_py 1.4.0 (hand-written)",
+      "clientId": "hand-py",
+      "scenario": "get-customer",
+      "step": "get seeded customer",
+      "stepId": "get-seeded-customer",
+      "operationId": "getCustomer",
+      "cause": "$.created_at renamed to $.created, value \"2026-08-20T12:00:00Z\" on both sides",
+      "difference": {
+        "kind": "value.renamed",
+        "path": "$.created_at",
+        "detail": "$.created",
+        "http": "\"2026-08-20T12:00:00Z\"",
+        "client": "\"2026-08-20T12:00:00Z\""
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F06",
+      "title": "harbor_py 1.4.0 (hand-written) disagrees on create order",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor_py 1.4.0 (hand-written)",
+      "clientId": "hand-py",
+      "scenario": "create-order",
+      "step": "create order",
+      "stepId": "create-order",
+      "operationId": "createOrder",
+      "cause": "client failed while HTTP succeeded (HTTP 201, client error): create() got an unexpected keyword argument 'status'",
+      "difference": {
+        "kind": "outcome.client-failed",
+        "path": "outcome",
+        "http": "201",
+        "client": "error",
+        "detail": "create() got an unexpected keyword argument 'status'",
+        "clientOk": false
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F07",
+      "title": "harbor-node 2.3.1 (hand-written) disagrees on list page 2",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor-node 2.3.1 (hand-written)",
+      "clientId": "hand-ts",
+      "scenario": "list-orders-page-2",
+      "step": "list page 2",
+      "stepId": "list-page-2",
+      "operationId": "listOrders",
+      "cause": "request query cursor: HTTP \"2\", client missing",
+      "difference": {
+        "kind": "request.query",
+        "path": "request.query.cursor",
+        "http": "\"2\"",
+        "client": "missing",
+        "clientOk": true,
+        "clientStatus": 200
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F08",
+      "title": "harbor-node 2.3.1 (hand-written) disagrees on add item",
+      "severity": "high",
+      "class": "harness",
+      "client": "harbor-node 2.3.1 (hand-written)",
+      "clientId": "hand-ts",
+      "scenario": "add-line-item",
+      "step": "add item",
+      "stepId": "add-item",
+      "operationId": "addOrderItem",
+      "cause": "published client did not execute: no adapter for addOrderItem (orders.addItem)",
+      "difference": {
+        "kind": "harness",
+        "path": "$",
+        "http": "ran",
+        "client": "did not run",
+        "detail": "published client did not execute: no adapter for addOrderItem (orders.addItem)"
+      },
+      "confidence": "low"
+    },
+    {
+      "id": "F09",
+      "title": "harbor_py 1.4.0 (hand-written) disagrees on add item",
+      "severity": "high",
+      "class": "harness",
+      "client": "harbor_py 1.4.0 (hand-written)",
+      "clientId": "hand-py",
+      "scenario": "add-line-item",
+      "step": "add item",
+      "stepId": "add-item",
+      "operationId": "addOrderItem",
+      "cause": "published client did not execute: no adapter for addOrderItem",
+      "difference": {
+        "kind": "harness",
+        "path": "$",
+        "http": "ran",
+        "client": "did not run",
+        "detail": "published client did not execute: no adapter for addOrderItem"
+      },
+      "confidence": "low"
+    },
+    {
+      "id": "F10",
+      "title": "harbor-node 2.3.1 (hand-written) disagrees on create shipment",
+      "severity": "high",
+      "class": "harness",
+      "client": "harbor-node 2.3.1 (hand-written)",
+      "clientId": "hand-ts",
+      "scenario": "create-shipment",
+      "step": "create shipment",
+      "stepId": "create-shipment",
+      "operationId": "createShipment",
+      "cause": "published client did not execute: no adapter for createShipment (shipments.create)",
+      "difference": {
+        "kind": "harness",
+        "path": "$",
+        "http": "ran",
+        "client": "did not run",
+        "detail": "published client did not execute: no adapter for createShipment (shipments.create)"
+      },
+      "confidence": "low"
+    },
+    {
+      "id": "F12",
+      "title": "harbor_py 1.4.0 (hand-written) disagrees on filter paid",
+      "severity": "high",
+      "class": "client",
+      "client": "harbor_py 1.4.0 (hand-written)",
+      "clientId": "hand-py",
+      "scenario": "filter-paid-orders",
+      "step": "filter paid",
+      "stepId": "filter-paid",
+      "operationId": "listOrders",
+      "cause": "request query status: HTTP \"paid\", client missing",
+      "difference": {
+        "kind": "request.query",
+        "path": "request.query.status",
+        "http": "\"paid\"",
+        "client": "missing",
+        "clientOk": true,
+        "clientStatus": 200
+      },
+      "confidence": "high"
+    }
+  ]
+}

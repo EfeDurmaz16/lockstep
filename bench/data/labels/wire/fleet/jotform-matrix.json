@@ -1,0 +1,104 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/jotform-matrix",
+  "level": "wire",
+  "tool": "fleet",
+  "source": "internal/jotform-case.md (hand-made coverage table, 56-operation docs model), regrade/fleet-report.md 3a and its verification; deprecations from jotform-case/jotform-from-docs.openapi.json (5 operations marked deprecated) and coverage_rows.json (which clients call them); imported by bench/truth/import/fleet.mjs",
+  "provenance": "recorded",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "docsOperations": 56,
+  "covered": {
+    "python": 46,
+    "php": 46,
+    "node": 47,
+    "java": 43,
+    "go": 40,
+    "ruby": 22
+  },
+  "coveredNotRead": {
+    "android": 39,
+    "csharp": 46,
+    "scala": 46,
+    "ios": 37
+  },
+  "deprecations": [
+    "DELETE /folder/{}",
+    "GET /folder/{}",
+    "GET /user/folders",
+    "POST /folder",
+    "PUT /folder/{}"
+  ],
+  "deprecatedCalls": [
+    {
+      "operation": "POST /folder",
+      "calledBy": [
+        "python",
+        "php",
+        "csharp",
+        "scala",
+        "go-v1",
+        "nodejs"
+      ],
+      "count": 6
+    },
+    {
+      "operation": "DELETE /folder/{}",
+      "calledBy": [
+        "python",
+        "php",
+        "csharp",
+        "scala",
+        "go-v1",
+        "nodejs"
+      ],
+      "count": 6
+    },
+    {
+      "operation": "GET /folder/{}",
+      "calledBy": [
+        "python",
+        "php",
+        "csharp",
+        "java",
+        "scala",
+        "go-v1",
+        "go-v2",
+        "nodejs",
+        "ruby",
+        "android",
+        "ios"
+      ],
+      "count": 11
+    },
+    {
+      "operation": "PUT /folder/{}",
+      "calledBy": [
+        "python",
+        "php",
+        "csharp",
+        "scala",
+        "go-v1",
+        "nodejs"
+      ],
+      "count": 6
+    },
+    {
+      "operation": "GET /user/folders",
+      "calledBy": [
+        "python",
+        "php",
+        "csharp",
+        "java",
+        "scala",
+        "go-v1",
+        "go-v2",
+        "nodejs",
+        "ruby",
+        "android"
+      ],
+      "count": 10
+    }
+  ],
+  "note": "The rubric row FR-07 counts 11 labeled deprecations; the evidence has 5 deprecated operations (all folder endpoints, live 400) called by 10 of 11 clients. deprecatedCalls lists which clients call each one."
+}

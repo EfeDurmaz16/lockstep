@@ -1,0 +1,254 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/change-impact/real-pairs",
+  "level": "wire",
+  "tool": "diff",
+  "source": "regrade-evidence/change-impact/runs/acme.new.json (combined Acme v1 to v2 at 9338690), rows mapped to the 40 single labels by category and leaf; imported by bench/truth/import/change-impact.mjs",
+  "provenance": "labeled-diff",
+  "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "pairs": [
+    {
+      "id": "acme",
+      "base": "specs/acme-v1.yaml",
+      "head": "specs/acme-v2.yaml",
+      "changes": [
+        {
+          "key": "path-change:getReport",
+          "class": "defect",
+          "labels": [
+            "T04"
+          ],
+          "note": "breaking on T04 (break)"
+        },
+        {
+          "key": "path-change:getUser",
+          "class": "defect",
+          "labels": [
+            "T03"
+          ],
+          "note": "breaking on T03 (sdk-break)"
+        },
+        {
+          "key": "removed-operation:POST /v1/legacy/export",
+          "class": "defect",
+          "labels": [
+            "T01"
+          ],
+          "note": "breaking on T01 (break)"
+        },
+        {
+          "key": "enum-removed:schema.NewWidget.color",
+          "class": "defect",
+          "direction": "request",
+          "labels": [
+            "T12"
+          ],
+          "note": "breaking on T12 (break)"
+        },
+        {
+          "key": "required-added:schema.NewWidget.owner_id",
+          "class": "defect",
+          "direction": "request",
+          "labels": [
+            "T10"
+          ],
+          "note": "breaking on T10 (break)"
+        },
+        {
+          "key": "field-removed:schema.NewWidget.size",
+          "class": "false",
+          "direction": "request",
+          "labels": [
+            "T11"
+          ],
+          "note": "breaking on T11 (warn)"
+        },
+        {
+          "key": "type-change:schema.NewWidget.tags[]",
+          "class": "defect",
+          "direction": "request",
+          "labels": [
+            "T34"
+          ],
+          "note": "breaking on T34 (break)"
+        },
+        {
+          "key": "required-added:schema.WidgetPage.data[].color",
+          "class": "false",
+          "direction": "response",
+          "labels": [
+            "T38"
+          ],
+          "note": "breaking on T38 (safe)"
+        },
+        {
+          "key": "nullable:schema.WidgetPage.data[].description",
+          "class": "defect",
+          "direction": "response",
+          "labels": [
+            "T16",
+            "T36"
+          ],
+          "note": "breaking on T16 (break); rows of T16, T36 merged into this one"
+        },
+        {
+          "key": "field-removed:schema.WidgetPage.data[].legacy_code",
+          "class": "defect",
+          "direction": "response",
+          "labels": [
+            "T14a",
+            "T14b"
+          ],
+          "note": "breaking on T14a (sdk-break); rows of T14a, T14b merged into this one"
+        },
+        {
+          "key": "type-change:schema.WidgetPage.data[].price",
+          "class": "defect",
+          "direction": "response",
+          "labels": [
+            "T15"
+          ],
+          "note": "breaking on T15 (break)"
+        },
+        {
+          "key": "enum-removed:schema.WidgetPage.data[].state",
+          "class": "false",
+          "direction": "response",
+          "labels": [
+            "T21"
+          ],
+          "note": "breaking on T21 (safe)"
+        },
+        {
+          "key": "field-removed:schema.WidgetPage.next_cursor",
+          "class": "defect",
+          "labels": [
+            "T35"
+          ],
+          "note": "breaking on T35 (break)"
+        },
+        {
+          "key": "status-change:createWidget",
+          "class": "true-not-defect",
+          "labels": [
+            "T20"
+          ],
+          "note": "warning on T20 (warn)"
+        },
+        {
+          "key": "deprecated:deleteWidget",
+          "class": "true-not-defect",
+          "labels": [
+            "T28"
+          ],
+          "note": "warning on T28 (warn)"
+        },
+        {
+          "key": "error-status-removed:getWidget",
+          "class": "false",
+          "direction": "response",
+          "labels": [
+            "T30"
+          ],
+          "note": "warning on T30 (safe)"
+        },
+        {
+          "key": "required-removed:schema.NewWidget.name",
+          "class": "false",
+          "direction": "request",
+          "labels": [
+            "T37"
+          ],
+          "note": "warning on T37 (safe)"
+        },
+        {
+          "key": "required-removed:schema.WidgetPage.data[].created_at",
+          "class": "defect",
+          "direction": "response",
+          "labels": [
+            "T19"
+          ],
+          "note": "warning on T19 (break)"
+        },
+        {
+          "key": "added-operation:GET /v1/teams",
+          "class": "true-not-defect",
+          "labels": [
+            "T02"
+          ],
+          "note": "safe on T02 (safe)"
+        },
+        {
+          "key": "enum-added:schema.NewWidget.color",
+          "class": "true-not-defect",
+          "direction": "request",
+          "labels": [
+            "T13"
+          ],
+          "note": "safe on T13 (safe)"
+        },
+        {
+          "key": "enum-added:schema.WidgetPage.data[].state",
+          "class": "true-not-defect",
+          "direction": "response",
+          "labels": [
+            "T17"
+          ],
+          "note": "safe on T17 (warn)"
+        },
+        {
+          "key": "field-added:schema.WidgetPage.data[].updated_at",
+          "class": "true-not-defect",
+          "direction": "response",
+          "labels": [
+            "T18"
+          ],
+          "note": "safe on T18 (safe)"
+        },
+        {
+          "key": "field-added:schema.WidgetPage.next_page_token",
+          "class": "defect",
+          "labels": [
+            "T35"
+          ],
+          "note": "safe on T35 (break)"
+        }
+      ],
+      "notJudged": []
+    }
+  ],
+  "pinnedPairs": [
+    {
+      "id": "adyen",
+      "base": "adyen-checkout-v70",
+      "head": "adyen-checkout",
+      "rows": {
+        "breaking": 32,
+        "warning": 0,
+        "safe": 5
+      }
+    },
+    {
+      "id": "clerk",
+      "base": "clerk-bapi-2024-10-01",
+      "head": "clerk-bapi-2026-05-12",
+      "rows": {
+        "breaking": 40,
+        "warning": 27,
+        "safe": 47
+      }
+    },
+    {
+      "id": "intercom",
+      "base": "intercom-2.14",
+      "head": "intercom",
+      "rows": {
+        "breaking": 30,
+        "warning": 4,
+        "safe": 166
+      },
+      "note": "regrade: 140 of 175 methods marked breaking are reached by no breaking change (attrib_check.py); the affected set itself was not saved"
+    }
+  ]
+}

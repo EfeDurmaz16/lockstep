@@ -1,0 +1,441 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": false
+    },
+    {
+      "id": "sdk:python",
+      "label": "python",
+      "judged": true
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": true
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": false
+    },
+    {
+      "id": "spec",
+      "label": "spec",
+      "judged": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/audiences: 4 operations in the spec, missing in every SDK",
+      "detail": "The spec declare these operations and no SDK can call them. Users of every SDK have to write raw HTTP.",
+      "operations": [
+        "GET /audiences",
+        "POST /audiences",
+        "DELETE /audiences/{}",
+        "GET /audiences/{}"
+      ],
+      "surfaces": [
+        "sdk:python",
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "audiences/list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "audiences/create"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "audiences/remove"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "audiences/get"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /segments/{id}/contacts in the spec, missing in every SDK",
+      "detail": "The spec declare this operation and no SDK can call it. Users of every SDK have to write raw HTTP.",
+      "operations": [
+        "GET /segments/{}/contacts"
+      ],
+      "surfaces": [
+        "sdk:python",
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "segments/list-contacts"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/inboxes: 27 operations in the spec, missing in go",
+      "detail": "go has no call site for these operations, which the spec declare.",
+      "operations": [
+        "DELETE /inboxes/{}",
+        "GET /inboxes/{}",
+        "PATCH /inboxes/{}",
+        "GET /inboxes/{}/agent",
+        "PATCH /inboxes/{}/agent",
+        "GET /inboxes/{}/drafts",
+        "POST /inboxes/{}/drafts",
+        "DELETE /inboxes/{}/drafts/{}",
+        "GET /inboxes/{}/drafts/{}",
+        "PATCH /inboxes/{}/drafts/{}",
+        "POST /inboxes/{}/drafts/{}/send",
+        "GET /inboxes/{}/labels",
+        "POST /inboxes/{}/labels",
+        "DELETE /inboxes/{}/labels/{}",
+        "PATCH /inboxes/{}/labels/{}",
+        "GET /inboxes/{}/threads",
+        "DELETE /inboxes/{}/threads/{}",
+        "GET /inboxes/{}/threads/{}",
+        "PATCH /inboxes/{}/threads/{}",
+        "GET /inboxes/{}/threads/{}/emails",
+        "GET /inboxes/{}/threads/{}/emails/{}",
+        "POST /inboxes/{}/threads/{}/emails/{}/forward",
+        "POST /inboxes/{}/threads/{}/emails/{}/reply",
+        "POST /inboxes/{}/threads/{}/labels",
+        "PUT /inboxes/{}/threads/{}/labels",
+        "DELETE /inboxes/{}/threads/{}/labels/{}",
+        "GET /inboxes/{}/threads/search"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/_inboxes.py",
+          "line": 320,
+          "where": "Inboxes.remove"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/remove"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/_inboxes.py",
+          "line": 282,
+          "where": "Inboxes.get"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/get"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/_inboxes.py",
+          "line": 301,
+          "where": "Inboxes.update"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/update"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/agent/_inbox_agent.py",
+          "line": 90,
+          "where": "InboxAgent.get"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/get-agent"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/agent/_inbox_agent.py",
+          "line": 109,
+          "where": "InboxAgent.update"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/update-agent"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/drafts/_inbox_drafts.py",
+          "line": 409,
+          "where": "InboxDrafts.list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/list-drafts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/drafts/_inbox_drafts.py",
+          "line": 442,
+          "where": "InboxDrafts.create"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/create-draft"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/drafts/_inbox_drafts.py",
+          "line": 506,
+          "where": "InboxDrafts.remove"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/remove-draft"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/drafts/_inbox_drafts.py",
+          "line": 464,
+          "where": "InboxDrafts.get"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/get-draft"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/drafts/_inbox_drafts.py",
+          "line": 486,
+          "where": "InboxDrafts.update"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/update-draft"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/drafts/_inbox_drafts.py",
+          "line": 537,
+          "where": "InboxDrafts.send"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/send-draft"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/labels/_inbox_labels.py",
+          "line": 169,
+          "where": "InboxLabels.list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/list-labels"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/labels/_inbox_labels.py",
+          "line": 189,
+          "where": "InboxLabels.create"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/create-label"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/labels/_inbox_labels.py",
+          "line": 228,
+          "where": "InboxLabels.remove"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/remove-label"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/labels/_inbox_labels.py",
+          "line": 209,
+          "where": "InboxLabels.update"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/update-label"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/threads/_inbox_threads.py",
+          "line": 277,
+          "where": "InboxThreads.list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/list-threads"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/threads/_inbox_threads.py",
+          "line": 372,
+          "where": "InboxThreads.remove"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/remove-thread"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/threads/_inbox_threads.py",
+          "line": 329,
+          "where": "InboxThreads.get"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/get-thread"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/threads/_inbox_threads.py",
+          "line": 351,
+          "where": "InboxThreads.update"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/update-thread"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "resend/inboxes/threads/emails/_inbox_thread_emails.py",
+          "line": 334,
+          "where": "InboxThreadEmails.list"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "inboxes/list-thread-emails"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /contacts/imports in the spec, missing in go",
+      "detail": "go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "POST /contacts/imports"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "resend/contacts/imports/_contact_imports.py",
+          "line": 128,
+          "where": "ContactImports.create"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/resend__resend-openapi/resend.json",
+          "line": 0,
+          "where": "contacts/create-import"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "node: not compared, extraction confidence is low: 45 of 146 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from node, so its gaps are not reported as drift. Run lockstep routes corpus/clones/resend__resend-node to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F06",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "php: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from php, so its gaps are not reported as drift. Run lockstep routes corpus/clones/resend__resend-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F07",
+      "kind": "low-confidence",
+      "severity": "info",
+      "title": "go: 8 call site(s) could not be read",
+      "detail": "Extraction confidence is medium (89%). Routes reported as missing in this SDK may be among the unread call sites; run lockstep routes on it to see them.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    }
+  ]
+}

@@ -1,12 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { webhookSignatureFrom, type WebhookSignature } from "./ir.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import type { NamingOverlay } from "./semantic-name.js";
 import { parseNamesConfig } from "./naming/config.js";
 import type { NamesConfig } from "./naming/engine.js";
+import { packageRoot } from "./package-root.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./generate.js";
 import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server.js";
@@ -82,14 +82,7 @@ type RawProject = {
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
 
-export function packageRoot(from = import.meta.url): string {
-  let dir = dirname(fileURLToPath(from));
-  for (let i = 0; i < 6; i += 1) {
-    if (existsSync(join(dir, "package.json"))) return dir;
-    dir = dirname(dir);
-  }
-  return process.cwd();
-}
+export { packageRoot };
 
 export function findProject(cwd: string, explicit?: string): ProjectConfig | undefined {
   if (explicit) {

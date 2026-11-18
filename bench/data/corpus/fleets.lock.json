@@ -1,0 +1,4059 @@
+{
+  "schema": "bench.fleets-lock/v1",
+  "pinnedAt": "2026-11-18",
+  "seed": "fleets-2026-11-17",
+  "rules": {
+    "strata": "buyer: the 7 fleets the fleet-report regrade ran and hand-checked, the market list's core segment (market/penetration.md, 30 companies) and ShipEngine; well-known: every org of the 9 corpus groups (campaign2/corpus-*.md) not already a buyer",
+    "sources": "labeled fleets keep the regrade's exact source list; corpus orgs keep the sources their routes runs read; market orgs keep their non-archived SDK repos from penetration-data.json, minus test, sample, client-side and helper repos",
+    "pins": "head-at-regrade: the last commit before 2026-11-17T23:59:59Z (what the regrade read); ls-remote-head: HEAD when this lock was built",
+    "heldOut": "10 well-known and 8 buyer orgs, drawn with seededShuffle(seed:stratum) from the orgs no hand-check section of the regrade or the corpus reports names (handChecked false); never used to tune a reader or a rule"
+  },
+  "counts": {
+    "orgs": 110,
+    "sources": 485,
+    "wellKnown": 73,
+    "buyer": 37,
+    "heldOut": {
+      "well-known": 10,
+      "buyer": 8
+    },
+    "handChecked": 74,
+    "notPinned": 2
+  },
+  "notPinned": [
+    {
+      "org": "gitlab",
+      "repo": "https://gitlab.com/gitlab-org/api/client-go.git",
+      "reason": "Command failed: git ls-remote https://github.com/https://gitlab.com/gitlab-org/api/client-go.git.git HEAD"
+    },
+    {
+      "org": "hubspot",
+      "repo": "HubSpot/mcp-server",
+      "reason": "no commit for HubSpot/mcp-server"
+    }
+  ],
+  "orgs": [
+    {
+      "org": "ably",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "ably/ably-pubsub-dotnet",
+          "sha": "e069f6679d472fe402884cb3f0d2a47ff4fe894a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "ably/ably-pubsub-go",
+          "sha": "510259393bd8c15b519e96cb8ff55c4f145b1484",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "ably/ably-pubsub-java",
+          "sha": "fd5873e256ad31e253a96d3ab6298890bef3c10b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "ably/ably-pubsub-js",
+          "sha": "97d6b3655c0914732ab31dab747cf3b86e4d426b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "ably/ably-pubsub-php",
+          "sha": "ae2b07506c8180649b864b4951da7a5d9d52757b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "ably/ably-pubsub-python",
+          "sha": "d4e3e5dd6190b4d311ac22bcf7058d9e09e72a5c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "ably/ably-pubsub-ruby",
+          "sha": "e8c0e4987968085b7ddfd13c99b0e87c93fa60b9",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "activecampaign",
+      "stratum": "buyer",
+      "corpus": "regrade/fleet-report",
+      "docs": "https://developers.activecampaign.com/reference",
+      "labeled": true,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "ActiveCampaign/activecampaign-api-nodejs",
+          "sha": "b52e08777e3d3a5996486e52c4154b0bc958a219",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "php",
+          "repo": "ActiveCampaign/activecampaign-api-php",
+          "sha": "2bf5b72ba8668de8dcb27e194948028276e748c5",
+          "pin": "head-at-regrade"
+        }
+      ]
+    },
+    {
+      "org": "adyen",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "Adyen/adyen-go-api-library",
+          "sha": "12a458cae6524bde564e5e868a0a695af9edef7a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Adyen/adyen-node-api-library",
+          "sha": "1c3c3bfeaf83bbbeb0c58e6dab03fc75f62439ec",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "Adyen/adyen-php-api-library",
+          "sha": "aae2b1eb2118743d4910f8623fba7fc12dd9e595",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Adyen/adyen-python-api-library",
+          "sha": "6aef17702416948afd79ab009eed1037a6f23fce",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "airtable",
+      "stratum": "buyer",
+      "corpus": "regrade/fleet-report",
+      "docs": "https://airtable.com/developers/web/api/introduction",
+      "labeled": true,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cli",
+          "repo": "Airtable/airtable-mcp-cli",
+          "sha": "6847f24e318e366a2afac4967f72b1b976ea9654",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "ruby",
+          "repo": "Airtable/airtable-ruby",
+          "sha": "041a8baf8ae59279630912d6ff329faa64398cb2",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "js",
+          "repo": "Airtable/airtable.js",
+          "sha": "55cc755fa4f54e20927579a954c161ac2fe81135",
+          "pin": "head-at-regrade"
+        }
+      ]
+    },
+    {
+      "org": "algolia",
+      "stratum": "well-known",
+      "corpus": "content-commerce",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "algolia/algoliasearch-client-go",
+          "sha": "42b60ae8b83f0042e04d60578def7449e5d00e8e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "algolia/algoliasearch-client-java",
+          "sha": "93e0710d4723cdbc29358f3e0e693e58c5201002",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "algolia/algoliasearch-client-javascript",
+          "sha": "57e66e4d471c990da5fa6cf248cf2728c50acc94",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "algolia/algoliasearch-client-python",
+          "sha": "5bd3add41502cbeae356460be836bc99daafdf9a",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "amplitude",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "Amplitude-Java",
+          "repo": "amplitude/Amplitude-Java",
+          "sha": "a6ff226656c9b0abda9da548406ac2c3e0324f88",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "Amplitude-Python",
+          "repo": "amplitude/Amplitude-Python",
+          "sha": "c6a935cc5b7f47e08cf06ace3543b6f9ca851cd8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "analytics-go",
+          "repo": "amplitude/analytics-go",
+          "sha": "ee2bd08e4b58ccfe341f9848cb2c211cc3d759fb",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "developer-cli",
+          "repo": "amplitude/developer-cli",
+          "sha": "3f9e3df4ab208532264e463d9ae58ff3204a3f89",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "experiment-python-server",
+          "repo": "amplitude/experiment-python-server",
+          "sha": "4b358c4a30efba7efceff1a2d2ae32f308946ce2",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "anthropics",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cli",
+          "repo": "anthropics/anthropic-cli",
+          "sha": "89b19c3f6397d9c131928626cc93051480f26556",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "anthropics/anthropic-sdk-php",
+          "sha": "eae842ed151924904bf7c080b0064a7fed0350af",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "anthropics/anthropic-sdk-python",
+          "sha": "10c82e8e8a968f624797df48d6115c4cc6b32551",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "anthropics/anthropic-sdk-typescript",
+          "sha": "3f13f60335f8bcf91a782785f4f16e4267c999ad",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "asana",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "mcp",
+          "repo": "Asana/command-mcp",
+          "sha": "c0d5565730e8ab09f8da89603c96aa4e76ae1b52",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "Asana/java-asana",
+          "sha": "4e783532e50e3e733127cb466ebe30c0fa537cae",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Asana/node-asana",
+          "sha": "c3084a0d833a578e5a4c57b9447ab640c897d83e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "Asana/php-asana",
+          "sha": "88868108be00da49fbf0c101d0c078edebc0bf3f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Asana/python-asana",
+          "sha": "a91a7505ca43fcbfebe99d9d7bb35e8dfb13b586",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "Asana/ruby-asana",
+          "sha": "018b3f6b02f3db180948c95eddecce783f4e4d65",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "atlassian",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "atlassian/atlascode",
+          "sha": "5a491be4ce44f0a0c02a1e3ef83221e5e61f7f50",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mcp",
+          "repo": "atlassian/atlassian-mcp-server",
+          "sha": "352a02b05189e2a958a973867cc6eca365cb8fc3",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "cli",
+          "repo": "atlassian/twg-cli",
+          "sha": "35710745f766fd19953d2a8a86e27cd193996598",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "auth0",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "python",
+          "repo": "auth0/auth0-python",
+          "sha": "fb85e792d3c55964f2441a241174b9a2c9c2a6a4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "auth0/go-auth0",
+          "sha": "6b55416bdd2c5168e96450481752d57035d1c18a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "auth0/node-auth0",
+          "sha": "a4eb7afb69a627f0aab8fc1b3124168d4dcf7e25",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "box",
+      "stratum": "well-known",
+      "corpus": "content-commerce",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "box/box-java-sdk",
+          "sha": "7eb2e721c1dffb1fd1d218278b02bfba5aab811b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "box/box-node-sdk",
+          "sha": "4bc1f7e4daefd1474221497a83a6f712d40f9713",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "box/box-python-sdk",
+          "sha": "e488b63e06b8a5a494e1ec5d8455fd386ecffeaa",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "box-windows-sdk-v2",
+          "repo": "box/box-windows-sdk-v2",
+          "sha": "8b2998434e45f8ebcff61545c91760d27181705b",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "braintree",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "braintree/braintree_node",
+          "sha": "5d24276b0a8345735c657c45af13b93af40e945d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "braintree/braintree_php",
+          "sha": "b116668cb1c66b10aceb71e7753a49fbf4e44fd6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "braintree/braintree_python",
+          "sha": "68527e6365c4a0917bf0ba5e402bf14bcf17ddf7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "braintree/braintree_ruby",
+          "sha": "647f4bb8a45a869cb4d664077d28287881d299b1",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "brevo",
+      "stratum": "buyer",
+      "corpus": "regrade/fleet-report",
+      "docs": "https://developers.brevo.com/reference",
+      "labeled": true,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "getbrevo/brevo-csharp",
+          "sha": "75d54c2f829c1f225db37b9c430ce2e971d5b6ca",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "go",
+          "repo": "getbrevo/brevo-go",
+          "sha": "26055debcb4cd113dd0f6ec797fff21ab8ab79a3",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "java",
+          "repo": "getbrevo/brevo-java",
+          "sha": "0ba8f4867fe5a8fca4f599049bafc486ae6c237d",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "node",
+          "repo": "getbrevo/brevo-node",
+          "sha": "4318c60e99e7426f293940a03918b7e61c6924da",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "php",
+          "repo": "getbrevo/brevo-php",
+          "sha": "bca763842f77608ef6b4336f1f47c9ead9a8fb81",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "python",
+          "repo": "getbrevo/brevo-python",
+          "sha": "ec016d229bddbb05e02ceb16b138a6ff79bb59f6",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "ruby",
+          "repo": "getbrevo/brevo-ruby",
+          "sha": "49ca2f0b481a04133da5e746eb0c7da0e06d4d88",
+          "pin": "head-at-regrade"
+        }
+      ]
+    },
+    {
+      "org": "checkout",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "checkout/checkout-sdk-go",
+          "sha": "68558ac7ee78faa45a5a226cb29f4bde43cfbbc4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "checkout/checkout-sdk-java",
+          "sha": "d75ebe3deb6442f36c2136a06546a3c0e6d2d547",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "csharp",
+          "repo": "checkout/checkout-sdk-net",
+          "sha": "44ee5ef8d83d6849cfc9320c1c7494eda996c3b7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "checkout/checkout-sdk-node",
+          "sha": "bc3c1d9fb06b838f2047d4101388a54af42750b1",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "checkout/checkout-sdk-php",
+          "sha": "b79a4a3ba67f0a308fc0fbc73a34192aea98a937",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "checkout/checkout-sdk-python",
+          "sha": "d70063cb41c241f16aa62bfd4010299f96606bed",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "checkout/checkout-sdk-ruby",
+          "sha": "7d26654ca1b63b3753868687435a5b84fc89fc43",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "clerk",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "clerk/clerk-sdk-go",
+          "sha": "ad26a12c325115036494aa9c40b5dafdcbdbc239",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "clerk/clerk-sdk-python",
+          "sha": "66758e907589174f58bccebad22dd664c74194c8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "clerk/clerk-sdk-ruby",
+          "sha": "be1817ef189bc544644d0494136aa090075bfd96",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "clerk/javascript",
+          "sha": "c71b7d389f28393511b92e8d416bb6641d6b0ab0",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "cloudflare",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cf-go",
+          "repo": "cloudflare/cloudflare-go",
+          "sha": "d2f77a066fb7efbdb1572d2b0ac52dc4fa248ffb",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "cf-py",
+          "repo": "cloudflare/cloudflare-python",
+          "sha": "f9186cff279be0930e666b047e09823a3b9fc952",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "cf-ts",
+          "repo": "cloudflare/cloudflare-typescript",
+          "sha": "0eb9ef0ea40c1fe38e4b19be92f41bd7466bc1d6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "cf-wrangler",
+          "repo": "cloudflare/workers-sdk",
+          "sha": "7b72b22ea3355743ef5df3357e459c514672c13d",
+          "pin": "ls-remote-head",
+          "subdir": "packages/wrangler"
+        }
+      ]
+    },
+    {
+      "org": "cloudinary",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "cloudinary/cloudinary_java",
+          "sha": "bd9ca37daa7e2b871ecdb08cee46a17149a7d591",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "cloudinary/cloudinary_js",
+          "sha": "548076f65fbd2c4daf47f6c78d386740dd6ba297",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "cloudinary/cloudinary_php",
+          "sha": "869acef9d7fd43bb3d71950501bb2382f4042848",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "cloudinary/cloudinary-go",
+          "sha": "9837add42a484760322b837a0c33cba1aad80d18",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "cohere-ai",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "cohere-ai/cohere-go",
+          "sha": "63f3b3809b9772ad1421b0fc445a01016af3b879",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "cohere-ai/cohere-java",
+          "sha": "96ac59fd20a42aa8f4f6334aed88666f16cbf1ff",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "cohere-ai/cohere-python",
+          "sha": "a37a6cffd014c3d3835f9a9f4bc963dc83cd9569",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "cohere-ai/cohere-typescript",
+          "sha": "d19894ec9097d58b7dbb5a4210c413f473d265a9",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "coinbase",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "prime-go",
+          "repo": "coinbase/prime-sdk-go",
+          "sha": "2800954fdba82fe2c5f381d27f79d14ae55cb173",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "prime-java",
+          "repo": "coinbase/prime-sdk-java",
+          "sha": "6346f411ef80ea08f604df161ab07e501cfe12f5",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "prime-py",
+          "repo": "coinbase/prime-sdk-py",
+          "sha": "1a231e8fd831ea610938bb88d0c82af5355afefe",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "prime-ts",
+          "repo": "coinbase/prime-sdk-ts",
+          "sha": "d51ece51a18490aefecee8c14e0e53dd4c787798",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "contentful",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "contentful/contentful-management.js",
+          "sha": "328428c4430c7938df8c3f5a55195fd47fcdd128",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "contentful/contentful.js",
+          "sha": "63d616d11c409a8f4e65780eab3adafadc8ece85",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "csharp",
+          "repo": "contentful/contentful.net",
+          "sha": "2ee397e208b32cb118e8027bf6162746eb702e7d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "contentful/contentful.php",
+          "sha": "1c7f5af0bf1d1b3348798042dbf822f29bd691d1",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "contentful/contentful.rb",
+          "sha": "b55b8b7735e9e1be0483839afb76794fa3785dcc",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "cronofy",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "cronofy/cronofy-csharp",
+          "sha": "8b98dd70fc8c4e20ea5cf8a7901d6a51ddd41e7f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "cronofy/cronofy-node",
+          "sha": "fddb056808b1d8e8f16fdab09ab280a3247fe233",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "cronofy/cronofy-php",
+          "sha": "87f68549225b8a99cc9c99a25bccec6bc5ae09a4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "cronofy/cronofy-ruby",
+          "sha": "51165d10ec3c74d2b103b9465378d297a953eb69",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "customerio",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "customerio/customerio-node",
+          "sha": "909f3891ceb0d77653e8192eb79e895e7e35936b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "customerio/customerio-python",
+          "sha": "d998ff63951abd7a8e5a784767e77fa17563fbf7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "customerio/customerio-ruby",
+          "sha": "1f17bbec70c875cb2757f9777a92d1367c1848a0",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "datadog",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "dd-go-datadogV1",
+          "repo": "DataDog/datadog-api-client-go",
+          "sha": "0c84ac0238bcf0e8ef970f5f6999a46bcbad26a4",
+          "pin": "ls-remote-head",
+          "subdir": "api/datadogV1"
+        },
+        {
+          "label": "dd-go-datadogV2",
+          "repo": "DataDog/datadog-api-client-go",
+          "sha": "0c84ac0238bcf0e8ef970f5f6999a46bcbad26a4",
+          "pin": "ls-remote-head",
+          "subdir": "api/datadogV2"
+        },
+        {
+          "label": "dd-python",
+          "repo": "DataDog/datadog-api-client-python",
+          "sha": "fa5d22a539284357f42a929a6259407f5fccb5c7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "dd-typescript",
+          "repo": "DataDog/datadog-api-client-typescript",
+          "sha": "7f208b0871518fd3d7f02211fee9727ea2c42cf1",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "datadogpy",
+          "repo": "DataDog/datadogpy",
+          "sha": "c467cdf5b43d087c9be87c504df27dea420cc6e5",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "pup",
+          "repo": "DataDog/pup",
+          "sha": "5f4e01d201bb129b2cb4d29bd097f89b9ea634a2",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "descope",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "descope/descope-java",
+          "sha": "62c8196a99afaceb0669d5ee68998674a9902ac1",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "descope/go-sdk",
+          "sha": "b2432243b790962c5c4b690763c81d3092f2fe40",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "descope/node-sdk",
+          "sha": "2852c2b69ebf8950a4da5b8f7d8a8f33e1679171",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "descope/python-sdk",
+          "sha": "fbb0e68213547773075d5b0dd69e483527e7c7a6",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "digitalocean",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "do-dots",
+          "repo": "digitalocean/dots",
+          "sha": "ade7045093d812f2f70669c8b82b6c3dcfcf0d4a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "do-droplet-kit",
+          "repo": "digitalocean/droplet_kit",
+          "sha": "6825e707f4bebbb08921c9353fc3d00a5df22f62",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "do-godo",
+          "repo": "digitalocean/godo",
+          "sha": "2c6deccb3ff35468e9f2cd2a088f1507e6d97896",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "do-pydo",
+          "repo": "digitalocean/pydo",
+          "sha": "8858ba18d4d1027a632f9bb69bc75c49eb7876c1",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "discord",
+      "stratum": "well-known",
+      "corpus": "messaging",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "discord/discord-interactions-js",
+          "sha": "8544f938e860017b1216dde8d3c26d5340b60cc7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "discord/discord-interactions-python",
+          "sha": "ab74daa2b597722a09e314c8987e0f8b34bb86dc",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "embedded-app-sdk",
+          "repo": "discord/embedded-app-sdk",
+          "sha": "b5f47744b50161610c7841cb2986a87041db061d",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "docusign",
+      "stratum": "well-known",
+      "corpus": "content-commerce",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "docusign/docusign-esign-java-client",
+          "sha": "1b56ec94a865378dc57d26a5946db10684ba652e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "docusign/docusign-esign-node-client",
+          "sha": "8db7fc506611053011e0193d03f7e551e19e4a31",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "docusign/docusign-esign-php-client",
+          "sha": "b31ffbbb6e956bc7beb4955625def62e5e6bae60",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "docusign/docusign-esign-python-client",
+          "sha": "d73f444502b049ab0ab6bf7e20de65f9b58d1bb1",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "dropbox",
+      "stratum": "well-known",
+      "corpus": "content-commerce",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "dropbox/dropbox-sdk-go-unofficial",
+          "sha": "ab7ecfd267ff46f7d1c011f2494d42cd8d444b60",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "dropbox/dropbox-sdk-java",
+          "sha": "409b94338fcf6c3b21c4fa81e8e04db1601603a0",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "dropbox/dropbox-sdk-js",
+          "sha": "a4e59c12eb2c26fd0d2bf5675307a56d39ef7744",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "dropbox/dropbox-sdk-python",
+          "sha": "f2fa594ba54d14ec09238208eee7914c43271f1e",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "dwolla",
+      "stratum": "buyer",
+      "corpus": "regrade/fleet-report",
+      "docs": "https://developers.dwolla.com/docs/api-reference",
+      "labeled": true,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cli",
+          "repo": "Dwolla/dwolla-cli",
+          "sha": "72e8a290fd214524049d71bbc3a5edb38398af18",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "php",
+          "repo": "Dwolla/dwolla-php",
+          "sha": "48f6131c69cf06982910718f3437cb1bc7e0a461",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "swagger-php",
+          "repo": "Dwolla/dwolla-swagger-php",
+          "sha": "cd8e6fbf8a3e3e9b82b222eca21af16df3d3a241",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "typescript",
+          "repo": "Dwolla/dwolla-typescript",
+          "sha": "0c72e8f7b26db46f86ea7af7c10b38bbb5558134",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "csharp",
+          "repo": "Dwolla/dwolla-v2-csharp",
+          "sha": "91261b6c720c62236c5ae4278dbcf97e0e91b6f7",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "kotlin",
+          "repo": "Dwolla/dwolla-v2-kotlin",
+          "sha": "c8d5098dc1d5b8c439f671a6bf646c9dce374de1",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "node",
+          "repo": "Dwolla/dwolla-v2-node",
+          "sha": "0cc6aa994a7a72336cf75fa9aa628536fb8ca274",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "python",
+          "repo": "Dwolla/dwolla-v2-python",
+          "sha": "3d28c5239996c3d070768dd9b6ff6eb3742d0bfc",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "ruby",
+          "repo": "Dwolla/dwolla-v2-ruby",
+          "sha": "261f523040cc31eee79d2198fd48e826f4041c3d",
+          "pin": "head-at-regrade"
+        }
+      ]
+    },
+    {
+      "org": "easypost",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "EasyPost/easypost-csharp",
+          "sha": "ce3fea815dbcafb4f352ac7c6290069cf7dbaa26",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "EasyPost/easypost-go",
+          "sha": "93b111e28a894957e0ce04d0fd7d95703e47ea5f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "EasyPost/easypost-java",
+          "sha": "35a0755873b1248ffa62191222dc22de4887ac05",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "EasyPost/easypost-node",
+          "sha": "a8c55049d9257330bd6518fbc98644fbd647993b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "EasyPost/easypost-php",
+          "sha": "bd2419ef143bf4055c71c99c093b75c6b51d169b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "EasyPost/easypost-python",
+          "sha": "7e788d1b92272bbe4e899eab5c923e53f13df778",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "EasyPost/easypost-ruby",
+          "sha": "16d18a4121be61f9e428f4a45e01c6e2f4a6b4b8",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "elevenlabs",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "elevenlabs/elevenlabs-go",
+          "sha": "0d59646f47b7c55c3c76e1a05c79815309e2903c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "elevenlabs/elevenlabs-js",
+          "sha": "29ed48ee55fd5b8d7f4ed3979bd2ea2b4b637fcf",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "elevenlabs/elevenlabs-python",
+          "sha": "bc814005e4319298b3c9ae5c301c7d326f630dbd",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "elevenlabs/elevenlabs-ruby",
+          "sha": "418cae086f29c6623e50b688820d438ae0e95e97",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "firebase",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "firebase/firebase-admin-go",
+          "sha": "bb5befc191adcab6dda37f81b6f3e82a46049da0",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "firebase/firebase-admin-java",
+          "sha": "e2b2aa0ba2c16d8e6ff4da5c25081169c48c7875",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "firebase/firebase-admin-node",
+          "sha": "485cc363567085bea2ea8673907ae7fd29fbec9a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "firebase/firebase-admin-python",
+          "sha": "740b9eea8b463cb7f335cc0ee2b3d190d8af0337",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "firecrawl",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "firecrawl/firecrawl-go",
+          "sha": "101dd314faf08efa7ee004b02956ff9becfdde2d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "firecrawl/firecrawl-java-sdk",
+          "sha": "168322638733a95ffc353e4717a126bf19be25a9",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "firecrawl/firecrawl-php",
+          "sha": "992a68f908526ae7e3c62eaee81618c6e203e35e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "firecrawl/firecrawl-py",
+          "sha": "e8c3201419621157ba6e1526ad00946ecdb258b1",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "flagsmith",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "Flagsmith/flagsmith-dotnet-client",
+          "sha": "29749cc7076e3dcfc9fe2ff78ea037851e2a416c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "Flagsmith/flagsmith-go-client",
+          "sha": "139a6c12e54f09bdc46875f103f4a651e894c6b8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "Flagsmith/flagsmith-java-client",
+          "sha": "ccf733cd8e94935483d515c58d636ea5ee9f0d7c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Flagsmith/flagsmith-js-client",
+          "sha": "c5be81963f456441e5f0736b0a6ceb6155d802b8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "Flagsmith/flagsmith-nodejs-client",
+          "sha": "059b90ea7461ffd6955713cfdda1e524f0aff22a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "Flagsmith/flagsmith-php-client",
+          "sha": "0ebcca7f21156de96db2123424042163ff7bd0ed",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Flagsmith/flagsmith-python-client",
+          "sha": "c0bd2e9dd65cb95fc93ac046d0b2909e2cd057af",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "Flagsmith/flagsmith-ruby-client",
+          "sha": "9a53b084c6205c7d1d78a52b2157c9ecf2e3cc4c",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "fly",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "fly-go",
+          "repo": "superfly/fly-go",
+          "sha": "8fa65b43c66126fa93e1c88e65d33c247fd5340c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "fly-flyctl",
+          "repo": "superfly/flyctl",
+          "sha": "23da327392fa656fa77433b18fc37bbbd164e88b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "fly-sprites-js",
+          "repo": "superfly/sprites-js",
+          "sha": "d043d962294c53a896a1e2fed133db0ab87c72a0",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "fly-sprites-py",
+          "repo": "superfly/sprites-py",
+          "sha": "9cc6d8df0021c4d5b24ccb49bfb4383d85deadab",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "forcedotcom",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "mcp",
+          "repo": "forcedotcom/mcp-hosted",
+          "sha": "7c962c7c2f5451105157a4b0ab8d070bc6400f3a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "salesforcemobilesdk-android",
+          "repo": "forcedotcom/SalesforceMobileSDK-Android",
+          "sha": "5f3e61386c2cfbc6a0f880e9670aa1e2853c5fc4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "salesforcepy",
+          "repo": "forcedotcom/SalesforcePy",
+          "sha": "49425ec64d4d816c936bd32f5f7d3291b186085e",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "fusionauth",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "python",
+          "repo": "FusionAuth/fusionauth-python-client",
+          "sha": "69a72c37f3493e33691442252665329aad3d1392",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "FusionAuth/fusionauth-ruby-client",
+          "sha": "8836a420bece3dfad404041ab42e2eea149510c1",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "FusionAuth/fusionauth-typescript-client",
+          "sha": "7ff85da6a0e426f6f00ce5b4f4593ab5be329ab0",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "FusionAuth/go-client",
+          "sha": "d0974e7ece4081965d8e8064d8721d0ec68c54fb",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "getresponse",
+      "stratum": "buyer",
+      "corpus": "regrade/fleet-report",
+      "docs": "https://apireference.getresponse.com/",
+      "labeled": true,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "android",
+          "repo": "GetResponse/Android-Developer-Kit",
+          "sha": "4f1fd81b008cd82be3e1f047435d8753b1c0e5b8",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "api-sdk-php",
+          "repo": "GetResponse/api-sdk-php",
+          "sha": "1b86a14fa681860a81e0881241d5c8edda24d367",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "php",
+          "repo": "GetResponse/getresponse-api-php",
+          "sha": "58f13c201902153b0d48a3111470e1062daa3d48",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "ios",
+          "repo": "GetResponse/iOS-Developer-Kit",
+          "sha": "ee00d9637e484128560c2258f9455bddc884105e",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "sdk-php",
+          "repo": "GetResponse/sdk-php",
+          "sha": "a255de23ede4f9cf83b893e63e0770975f9ca4ce",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "sdk-php-client",
+          "repo": "GetResponse/sdk-php-client",
+          "sha": "363323335cb558837856db8238a10999a6215fbd",
+          "pin": "head-at-regrade"
+        }
+      ]
+    },
+    {
+      "org": "getsentry",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "sentry-cli",
+          "repo": "getsentry/sentry-cli",
+          "sha": "7214fdcad61985fc9082ae8c9417ddf89da56428",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "sentry-go",
+          "repo": "getsentry/sentry-go",
+          "sha": "c85a1c37851dd427e3acd8eaf0a51df6e2cad2ee",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "sentry-python",
+          "repo": "getsentry/sentry-python",
+          "sha": "99bbb77add5a99a25e660e8a42ecacdd89eda4a7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "toolkit",
+          "repo": "getsentry/toolkit",
+          "sha": "4a1802ae069162179e90e6f6b70b7162fcb91ca6",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "github",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "gh-mcp-server",
+          "repo": "github/github-mcp-server",
+          "sha": "4e6e6c053e48aac182f7768162fef2ad42fe7d5f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "gh-go-sdk",
+          "repo": "octokit/go-sdk",
+          "sha": "5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "gh-octokit-rb",
+          "repo": "octokit/octokit.rb",
+          "sha": "6d02a4b506aaf6a6b6b1a04e065dd23c697275ce",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "gh-rest-endpoint-methods",
+          "repo": "octokit/plugin-rest-endpoint-methods.js",
+          "sha": "72b969439000425a16b46c61f369a3c9d52c2b0f",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "gitlab",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "gl-glab",
+          "repo": "gitlabhq/cli",
+          "sha": "f065c95732695724fe6500c75fe5fca901cb190e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "gl-python-gitlab",
+          "repo": "python-gitlab/python-gitlab",
+          "sha": "a4053bf1aac7bc6bd9d20f947e37c1be2e7cea60",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "goshippo",
+      "stratum": "well-known",
+      "corpus": "content-commerce",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "goshippo/shippo-java-sdk",
+          "sha": "890a515a2fa34170c19ce2e80604a002d4c1eecc",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "goshippo/shippo-javascript-sdk",
+          "sha": "5b10d0673ce6171947d507979904216d8dabae2c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "goshippo/shippo-php-sdk",
+          "sha": "1304884ce3c0a9848d8cb3cccb33060ba330cf97",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "goshippo/shippo-python-sdk",
+          "sha": "865e45f2086c63c2d6e2cdcecea4aef34ce031ef",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "grafana",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "gcx",
+          "repo": "grafana/gcx",
+          "sha": "e45950664cd3a7ed6954e683bb1693c45459ddbf",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "grafana-asserts-public-clients",
+          "repo": "grafana/grafana-asserts-public-clients",
+          "sha": "a1491bb5ceec688d1270aeecfb8547e55891797b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "grafana-openapi-client-go",
+          "repo": "grafana/grafana-openapi-client-go",
+          "sha": "fcf0a80b71e91692524fa887f8e1197ad63cb41e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mcp-grafana",
+          "repo": "grafana/mcp-grafana",
+          "sha": "337b187158c4d695965cc1ea4d8723cd9d51b339",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "greipio",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "Greipio/go",
+          "sha": "b78edf85e765455b965c2ad6a4255664ea38bdc6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Greipio/node",
+          "sha": "c61be2df81da0798cbc3d088eededecf2dbc76c6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "Greipio/php",
+          "sha": "a91262b2f30ad2876e14bbbea9fa5b908f482c53",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Greipio/python",
+          "sha": "ae277d694c22ea86731a654c476bb21c7e6aa543",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "groq",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "mcp",
+          "repo": "groq/groq-mcp-server",
+          "sha": "34da4ef1f97c362eff5f02d297cee3aece112fb0",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "groq/groq-python",
+          "sha": "55066d94acca028c3cb74e050f2711b80ade6298",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "groq/groq-typescript",
+          "sha": "c0f7d7dea69659edb64486f4a53aea9ae541d957",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "hashicorp",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "hc-go-tfe",
+          "repo": "hashicorp/go-tfe",
+          "sha": "55fa43504b980ba9a50d73a3e69772d1d6819239",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "hc-python-tfe",
+          "repo": "hashicorp/python-tfe",
+          "sha": "6648dac282cc7dc7d753e5f54ad746038b36c754",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "hc-vault-client-go",
+          "repo": "hashicorp/vault-client-go",
+          "sha": "a0f17ccb92501f7b7ad1bf5188b404383f08a45f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "hc-vault-ruby",
+          "repo": "hashicorp/vault-ruby",
+          "sha": "dfc35fc6c5557d498a59eae7a91220151f8162a5",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "hubspot",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "HubSpot/hubspot-api-nodejs",
+          "sha": "568703577905e19a0c2708e1beb06bdc016feb9e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "HubSpot/hubspot-api-php",
+          "sha": "bf2a661f3843ae86f4972a17202d369d971061f7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "HubSpot/hubspot-api-python",
+          "sha": "b5b6c114ec02644443409c70cb732e00ec4b0a92",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "HubSpot/hubspot-api-ruby",
+          "sha": "fafd0f6d4dc0b940f0f8ec3133610898c2f94481",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "cli",
+          "repo": "HubSpot/hubspot-cli",
+          "sha": "e5740a69086c637295e005c5dd4213ca16d5924f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "HubSpot/hubspot-sdk-typescript",
+          "sha": "edcf5045382143c1b62e2fbca4276624c2663f63",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "huggingface",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "mcp",
+          "repo": "huggingface/hf-mcp-server",
+          "sha": "16ebc9579c25266032ac2234414b9dd98fd96cf4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "huggingface/huggingface_hub",
+          "sha": "e0362b934eb8b73149db5cdaf528093c3eac4de4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "huggingface/huggingface.js",
+          "sha": "f5bfb6b3cb443540be907c33a4818ec43c177dd8",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "intercom",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "intercom/intercom-dotnet",
+          "sha": "5a7bbb14c4600ff8bb45051b7239545cea88c675",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "intercom/intercom-go",
+          "sha": "2bd1af0ce4b2148380ce0f7482c6b81663977b93",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "intercom/intercom-java",
+          "sha": "92e33b8109c52dbd1b2c8ed60cacb801e8cad91f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mcp",
+          "repo": "intercom/intercom-mcp-server",
+          "sha": "96140be28cf8eeb2ae4a4c860ca1eddcdfb006d9",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "intercom/intercom-node",
+          "sha": "73d8c5351663c2c6b1fc3556b2f2e95c451b92a2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "intercom/intercom-php",
+          "sha": "97747bb186608a621f072ec3b76a5f55685cc037",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "intercom/intercom-ruby",
+          "sha": "8f429396f9b07d99b6500754b7b1bd34402dd8a3",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "intercom/python-intercom",
+          "sha": "6364f101f452bfeb2beb9e5157dc0d0d4cb06a45",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "intuit",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "intuit/QuickBooks-V3-DotNET-SDK",
+          "sha": "57a6abfbe92d6e1d20165026062b276b4f38be01",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "intuit/QuickBooks-V3-Java-SDK",
+          "sha": "c4d5dfad23ffebf0302356876d0dc389708513a9",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "intuit/QuickBooks-V3-PHP-SDK",
+          "sha": "8bf471f08c39dffc4851f4d0714d43366a1ae857",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "jotform",
+      "stratum": "buyer",
+      "corpus": "regrade/fleet-report",
+      "docs": "https://api.jotform.com/docs/",
+      "labeled": true,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "android",
+          "repo": "jotform/jotform-api-android",
+          "sha": "372731c715650e8f18d48cfcb4cf9ebdf4e4f627",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "csharp",
+          "repo": "jotform/jotform-api-csharp",
+          "sha": "b5cdd8cba641bcc5792f558877211ed747a68d60",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "go",
+          "repo": "jotform/jotform-api-go",
+          "sha": "035fd932c865bcc97e9d54a8273f0518a2929812",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "ios",
+          "repo": "jotform/jotform-api-ios",
+          "sha": "1dccd2339896906a8b701fd26bf3009b50d50c80",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "java",
+          "repo": "jotform/jotform-api-java",
+          "sha": "98cf4753146f3153c0cca2ae99d5738672c87777",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "node",
+          "repo": "jotform/jotform-api-nodejs",
+          "sha": "2d5f235414a16815a08e5c640abd1fc752dc4747",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "php",
+          "repo": "jotform/jotform-api-php",
+          "sha": "1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "python",
+          "repo": "jotform/jotform-api-python",
+          "sha": "492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "ruby",
+          "repo": "jotform/jotform-api-ruby",
+          "sha": "4dab968eac37d499d19c1830ac18b819a34e490d",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "scala",
+          "repo": "jotform/jotform-api-scala",
+          "sha": "9bab32e464322a70a5117f0611ea51ac81ccc7bb",
+          "pin": "head-at-regrade"
+        }
+      ]
+    },
+    {
+      "org": "kinde-oss",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "kinde-oss/kinde-go",
+          "sha": "0e4403b71b2cb8f34d9617221eeb117b5f145f62",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "kinde-oss/kinde-php-sdk",
+          "sha": "28ac78036d201ead1a13f8042a1832148d3357ca",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "kinde-oss/kinde-python-sdk",
+          "sha": "0c35fd422151da175cb30680275fa0e483ae6e27",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "kinde-oss/management-api-js",
+          "sha": "f73777c3d20dfb30926e8e96bb899cb53198e988",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "launchdarkly",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "api-client-go",
+          "repo": "launchdarkly/api-client-go",
+          "sha": "93f4404acec9a3b250179b3be73c00d164188be6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "api-client-python",
+          "repo": "launchdarkly/api-client-python",
+          "sha": "5d51188621671e7d13f9448923b8aab7cd662d05",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "api-client-typescript",
+          "repo": "launchdarkly/api-client-typescript",
+          "sha": "3fa05e779180f4d79f3d9cd865f0b91d723a93bf",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ldcli",
+          "repo": "launchdarkly/ldcli",
+          "sha": "9b9f5c5bb60344b3c5dd7bae0909773a89519586",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mcp-server",
+          "repo": "launchdarkly/mcp-server",
+          "sha": "a169b3623f9ba76fb36a289a54cad8bba1aa33b4",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "linear",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "linear/linear",
+          "sha": "4a8d94a542298412c543945e7da29e4cbc2a3326",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "linear-release",
+          "repo": "linear/linear-release",
+          "sha": "b147a06516f23de9a84ae65153a3358c01011578",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "livechat",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "livechat/lc-sdk-go",
+          "sha": "d718aba3d03ddeb5d7a2929b06d78a3f298b08c8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "livechat/lc-sdk-js",
+          "sha": "0f55e1f0d639e5b3c0049d0fafbc5cb702a51291",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "livechat/lc-sdk-python",
+          "sha": "01e7f23b31d5166008bc8fb5375bb77ecef754bb",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "livekit",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "livekit/client-sdk-js",
+          "sha": "cb7fbad8895409a517b72e4344bd895915db4f75",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "livekit/node-sdks",
+          "sha": "b0087f24380c8b7e8f42e2d0ea059dc9636af9b4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "livekit/python-sdks",
+          "sha": "e8ae9768836c3eb6296461e44bff9b97cf9588d6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "rust",
+          "repo": "livekit/rust-sdks",
+          "sha": "5c4e25fd8e4b1d19d092a161a32d44096256e50a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "livekit/server-sdk-go",
+          "sha": "7c335b21bac3f7cb542357aa6402423d5465084e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "kotlin",
+          "repo": "livekit/server-sdk-kotlin",
+          "sha": "ef9a1accd43866bb4bd897af4b6421676952286d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "livekit/server-sdk-ruby",
+          "sha": "3ec7d5f475b783cb37a08adf50753af9efd20058",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "lob",
+      "stratum": "well-known",
+      "corpus": "content-commerce",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "lob/lob-go",
+          "sha": "52ca9c5f6508523dd0e953026567127cd7042b8a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "lob/lob-python",
+          "sha": "fd29e18a87074cdc84c2c3f0888c2d8917263f7a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "lob/lob-ruby",
+          "sha": "75ea680fb38896ab36075d975dc344c9b2365d4b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "lob/lob-typescript-sdk",
+          "sha": "df781d7850a62837c7c623a50c9d969dc798decb",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "loops-so",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "loops-so/loops-go",
+          "sha": "bdb7a2c463b6efbe888f4616aeef5b0790674d5f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "loops-so/loops-js",
+          "sha": "1f6b8f5ac3e6b32f2661bead8570fc8e7eacdfe2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "loops-so/loops-php",
+          "sha": "1c83b14363589c0d9b2429854288fabf61ea16e3",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "loops-so/loops-rb",
+          "sha": "b3766714fb2dad636ce0a5cba4b44abedeb8a088",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "mailchimp",
+      "stratum": "well-known",
+      "corpus": "messaging",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "mailchimp/mailchimp-marketing-node",
+          "sha": "7c1edd292e2d4732a0ea209de6b6dd38f968bf9d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "mailchimp/mailchimp-marketing-python",
+          "sha": "3305fa45b3f436767a539c5fba9cb2b0a083d761",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python-2",
+          "repo": "mailchimp/mailchimp-marketing-python-sdk",
+          "sha": "82774c9e146a1f8198530713ba14190984c68688",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "mailchimp/mailchimp-marketing-typescript-sdk",
+          "sha": "a7f78251cd1e8ee8c97c20491299274d802ccfef",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "mailgun",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "mailgun/mailgun-go",
+          "sha": "6f69b24b2a052973761e6d4f271a6e88b5549caf",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "mailgun/mailgun-java",
+          "sha": "857c059890b99fe922067254173e18d2123d4cdd",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "mailgun/mailgun-js-boland",
+          "sha": "0190873362bf0b79d2813d711f6492e0d351047e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "mailgun/mailgun-php",
+          "sha": "181ddb699c5f3de16a0e8b8cd2c3ace2483d7426",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "mailgun/mailgun-python",
+          "sha": "8a0ffdc7851eda152d6156f295621fc6fad77409",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "mailgun/mailgun-ruby",
+          "sha": "6d05e8971f13722d237a19c0ca2283cf18c9fcab",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "mailgun/mailgun.js",
+          "sha": "11a1b5dd6b9b1ec7d24a8e2e465375123a1d6191",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "makenotion",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "makenotion/notion-agents-sdk-js",
+          "sha": "c58ba2f9896f92e47ae133068bed887741a45bc8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mcp",
+          "repo": "makenotion/notion-mcp-server",
+          "sha": "cf16e5c20bfbfb98ecec1227f210ef0ae3abebe5",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "makenotion/notion-sdk-js",
+          "sha": "40f499c34a43fe8f964c1c6b3f3c16738bd647c0",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "mercurytechnologies",
+      "stratum": "well-known",
+      "corpus": "forms-finance",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cli",
+          "repo": "MercuryTechnologies/mercury-cli",
+          "sha": "52f547e9011246d5d8263978eaa2ea2027744020",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "MercuryTechnologies/mercury-go",
+          "sha": "5cfe79b07b76a49607bfa3d911cfd4245a8e8c62",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "MercuryTechnologies/n8n-nodes-mercury",
+          "sha": "01892df68517bbaefdd3714a478c3b7e6375e80e",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "messagebird",
+      "stratum": "well-known",
+      "corpus": "messaging",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "messagebird/bird-sdk-go",
+          "sha": "90205dbfe08a5db8d51f6e33ff7dcdfc0c524fda",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "messagebird/bird-sdk-php",
+          "sha": "732637a9a4758b0428051136721167057076bb68",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "messagebird/bird-sdk-python",
+          "sha": "0e937d75b93792d9209d51ceef5a449c7b1818ea",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "messagebird/bird-sdk-typescript",
+          "sha": "f9c7ca181c6d8324bf1497dfc3cc1a2e907176dd",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "mistralai",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "mistralai/client-js",
+          "sha": "6793b8ba73792093d791d446c252f3aba84cc036",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "mistralai/client-python",
+          "sha": "d3da3bd3c63d0502449e1e765bc2d3c16d0d2f1d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "mistralai/client-ts",
+          "sha": "3e87497eea3ae73f482cd683b043469e72f12389",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "mixpanel",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "mixpanel-go",
+          "repo": "mixpanel/mixpanel-go",
+          "sha": "53cf50d4c036c7ecb96335fd957432d7e5d1f5a3",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mixpanel-headless",
+          "repo": "mixpanel/mixpanel-headless",
+          "sha": "83a0cf8298e3c35778ec5151b6e80bcb4f4f7b0e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mixpanel-node",
+          "repo": "mixpanel/mixpanel-node",
+          "sha": "a33c6bca7b49bcfccc47ec706f70bb05aa598b8c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mixpanel-python",
+          "repo": "mixpanel/mixpanel-python",
+          "sha": "091b0569eb5df69e9f5e9122bb763f92169d85e2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mixpanel-ruby",
+          "repo": "mixpanel/mixpanel-ruby",
+          "sha": "3fdee83ecdccdcfd800574fe66b77f2a7bd932bb",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "modern-treasury",
+      "stratum": "well-known",
+      "corpus": "forms-finance",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "Modern-Treasury/modern-treasury-go",
+          "sha": "b21cef188504c991016240308b71a927dfdd7448",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "Modern-Treasury/modern-treasury-java",
+          "sha": "a8e60984da5e62175e81e4f40cc5d3c6820baa57",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Modern-Treasury/modern-treasury-node",
+          "sha": "a2b06ff433335d188eb2136dd6c182619123b18d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Modern-Treasury/modern-treasury-python",
+          "sha": "871b520c8bbe3ac6a0c40416cea5afe9e001c429",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "mollie",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "mollie/mollie-api-golang",
+          "sha": "e2ac0c0556ab79d5f2c203446ccc3f93b8427a3c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "mollie/mollie-api-node",
+          "sha": "b210b067c0847ad27d975f52974e81921b8bfcf8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "mollie/mollie-api-php",
+          "sha": "cf647f74292d096f57b04d9ac3d86aa2e636ba3c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "py",
+          "repo": "mollie/mollie-api-py",
+          "sha": "2345d47c98d4e30414f2329dd6c131f6700c9655",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "netlify",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "nf-js-client",
+          "repo": "netlify/build",
+          "sha": "dee2dd2fb2773192e3cf4a0c75edecf0a661eaed",
+          "pin": "ls-remote-head",
+          "subdir": "packages/js-client"
+        },
+        {
+          "label": "nf-cli",
+          "repo": "netlify/cli",
+          "sha": "ddad5fa28a92adce4137ef44d654cec375d8d932",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "nf-mcp",
+          "repo": "netlify/netlify-mcp",
+          "sha": "8b733c65566af1ccb2a92987211802c98388f926",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "nf-open-api",
+          "repo": "netlify/open-api",
+          "sha": "96b688490fa406c71e4453e041ec5a0587d35f0b",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "newrelic",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "newrelic-cli",
+          "repo": "newrelic/newrelic-cli",
+          "sha": "a695901e7876bd3386c3dbaf1e7df9d24aca8ef2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "newrelic-client-go",
+          "repo": "newrelic/newrelic-client-go",
+          "sha": "6956fa2a7949cedaf5e99f8c3dc099d2e5e95040",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "newrelic-lambda-cli",
+          "repo": "newrelic/newrelic-lambda-cli",
+          "sha": "0485dd12b4ed7d89fc44d500f515f9cd9416438f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "newrelic-telemetry-sdk-python",
+          "repo": "newrelic/newrelic-telemetry-sdk-python",
+          "sha": "7c185d334482c8fc4e2dfd0b336bfe95e394c0aa",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "okta",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "okta/okta-sdk-golang",
+          "sha": "3926996023472119e0aa9a3ca33151a511709fed",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "okta/okta-sdk-java",
+          "sha": "1c19c93b37f9d7e10c7ff1caaa2a81778d6a908c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "okta/okta-sdk-nodejs",
+          "sha": "f4794e3e2d61da08c37c8c348bdb2fc698e90e4a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "okta/okta-sdk-python",
+          "sha": "380294d2d00e7b6cfa5ce28b4ba40a5dff9d6f7f",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "openai",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "openai/openai-go",
+          "sha": "30e06c74cd98e828c895bb1731f0b85180da677d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "openai/openai-node",
+          "sha": "015ddc917420df528d19866c135634cd7e5f8e3a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "openai/openai-python",
+          "sha": "f56a67f1f0c844135261ece304a90d2ec2571d4b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "openai/openai-ruby",
+          "sha": "57eb631064d53686f179750a16f4d792b91d3e49",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "ory",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "ory/client-go",
+          "sha": "5b3efa6b5b9ac1a7c140d7cd8b14ac51ab21d687",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "ory/client-java",
+          "sha": "cc2c7eb7bafadaf20b20c9d8831c065454451399",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "ory/client-js",
+          "sha": "f2c5a958c24b09a4bef5e4044521b2da95aacb1a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "ory/client-python",
+          "sha": "350faa55bd5b9318b13f75ae95b9c113fccf3ced",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "pagerduty",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go-pagerduty",
+          "repo": "PagerDuty/go-pagerduty",
+          "sha": "e4de2e38c6fadfa0d52269f8171e68773ca3e74a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go-terraform-client",
+          "repo": "PagerDuty/go-terraform-client",
+          "sha": "628ac36dcbe9478aafde49168704805f8d7f1fc5",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "pdjs",
+          "repo": "PagerDuty/pdjs",
+          "sha": "a10d3f18565a55bfc97168dbab4a63d7bae6bb26",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python-pagerduty",
+          "repo": "PagerDuty/python-pagerduty",
+          "sha": "2791763da87327e2b5c5d00bca3229ad153ec4c1",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "paypal",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "paypal/PayPal-Java-Server-SDK",
+          "sha": "a398c965aa3b5bca7dc9d48e90a059461c65e3ae",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "paypal/PayPal-Python-Server-SDK",
+          "sha": "778277d9e4f23f80a2c150433af2f49754c76a66",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "paypal/PayPal-Ruby-Server-SDK",
+          "sha": "9ef35d42672ee10de7e82f2b808f3dac9b059ff6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ts",
+          "repo": "paypal/PayPal-TypeScript-Server-SDK",
+          "sha": "b02a9b9c8f53418d6278928fa41b174803037277",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "pinecone-io",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "pinecone-io/go-pinecone",
+          "sha": "dd230f279996971cc7b9cd107ed4b0be0051ab66",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "pinecone-io/pinecone-java-client",
+          "sha": "b28e8bd9b308af2d1cb684bd355f5d5ed2977963",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "pinecone-io/pinecone-ts-client",
+          "sha": "67cbaf68a6464ce5bd9998abb80bbfbca07fd635",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "pinecone-io/python-sdk",
+          "sha": "ccc6562f5f2ca2ab4de540712b84b09576f44f78",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "plaid",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "plaid/plaid-go",
+          "sha": "bbde826c4d98d33fea1ed44c2c3a4a3f60eb8318",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "plaid/plaid-node",
+          "sha": "7f2b2f80772ff4f227f1cbf9562ba0c6faf9a190",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "plaid/plaid-python",
+          "sha": "a7deb7b5298a4154c17cef39769450a68eb14351",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "plaid/plaid-ruby",
+          "sha": "e7fd63864d3af328883ae4489776ecc190e2ef74",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "planetscale",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "ps-cli",
+          "repo": "planetscale/cli",
+          "sha": "48817e75a58151e931cf7dfc792f919c837858b5",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ps-mcp",
+          "repo": "planetscale/mcp-server",
+          "sha": "169a641ecabecdc52e92824a49b334903fa551bb",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ps-go",
+          "repo": "planetscale/planetscale-go",
+          "sha": "9f93a8f48a82674c39254b036345184b8fe0d0a6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ps-tf",
+          "repo": "planetscale/terraform-provider-planetscale",
+          "sha": "64c2ce003195ed46ed7a2d07c5a5a3192c882399",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "plivo",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "plivo/plivo-java",
+          "sha": "53520abf8aec08679ed4cf9145783d97f7b09a48",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "plivo/plivo-node",
+          "sha": "30311ff8c456371860f13c1b8d86e61053d20974",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "plivo/plivo-php",
+          "sha": "0f3296109e68bd68a4c2178761a44cc3a3979e68",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "plivo/plivo-python",
+          "sha": "af02c2a70926235a3166cf8b0cd0a4056b90ea85",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "plivo/plivo-ruby",
+          "sha": "52737a894c1de9cc1256d431bf74e45f11579042",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "posthog",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "posthog-go",
+          "repo": "PostHog/posthog-go",
+          "sha": "b17c59b1dfe562492f31c6ddb4fedf239b819c6b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "posthog-js",
+          "repo": "PostHog/posthog-js",
+          "sha": "90d489087866a3c3506e92c484f1b3bf2b85e5dc",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "posthog-python",
+          "repo": "PostHog/posthog-python",
+          "sha": "7c87c8ea152845a2514dd9caf59641539ce83d6b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "posthog-ruby",
+          "repo": "PostHog/posthog-ruby",
+          "sha": "7189e2a16d14eb99fc4d84b1ba7d2bacefb102f9",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "postmark",
+      "stratum": "buyer",
+      "corpus": "regrade/fleet-report",
+      "docs": "https://postmarkapp.com/developer/api/overview",
+      "labeled": true,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cli",
+          "repo": "ActiveCampaign/postmark-cli",
+          "sha": "41f256e4027bd06773f208434398cb20497767d0",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "dotnet",
+          "repo": "ActiveCampaign/postmark-dotnet",
+          "sha": "b4249c5b7715183f11bc2b92b9a9035b3b4feadb",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "ruby",
+          "repo": "ActiveCampaign/postmark-gem",
+          "sha": "a50ff395d04b1c0050d11ce0ece70543c31f7f8f",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "java",
+          "repo": "ActiveCampaign/postmark-java",
+          "sha": "c6c5eb68bedb71596121474bcada3598667fdf84",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "php",
+          "repo": "ActiveCampaign/postmark-php",
+          "sha": "c295dc2c26e3d5ffd7bd1d0fe1ec8ccdcdc11cb7",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "python",
+          "repo": "ActiveCampaign/postmark-python",
+          "sha": "2baa7682f6ec78ea32dbaf121eb8cc0ed0b8252b",
+          "pin": "head-at-regrade"
+        },
+        {
+          "label": "node",
+          "repo": "ActiveCampaign/postmark.js",
+          "sha": "dc6e49a48eea1a1b3445258befa09e0365e60160",
+          "pin": "head-at-regrade"
+        }
+      ]
+    },
+    {
+      "org": "pusher",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "pusher/pusher-http-go",
+          "sha": "da1cab54cb9c78e204ecf98c0f514b7f2da65a11",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "pusher/pusher-http-node",
+          "sha": "076bc1ffa80e4b8ad969bc4505b314ebb70dcf9b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "pusher/pusher-http-php",
+          "sha": "058d8464246118110a341fc2e6e70c7c8b6a7f2c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "pusher/pusher-http-python",
+          "sha": "e53a70fc638c0d1e3c555faf9264115e54ce9aec",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "pusher/pusher-http-ruby",
+          "sha": "97b4912eb77f93f7e9da749389287aa00d8e44a2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "pusher/pusher-js",
+          "sha": "6ea9e1597cc4633af8f4041172a4cca47604bcfc",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "pusher/pusher-websocket-java",
+          "sha": "031f11abf111eb3c50c43ca701547527a6fdbb16",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "ramp-public",
+      "stratum": "well-known",
+      "corpus": "forms-finance",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "mcp",
+          "repo": "ramp-public/ramp_mcp",
+          "sha": "b31c0b409cf167c2012e0b12f166397a3f302d2d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "cli",
+          "repo": "ramp-public/ramp-cli",
+          "sha": "d1dc30b6073c3cf7291d125e5194ae9970e006c7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "ramp-public/ramp-python",
+          "sha": "21dcf421a7fa0754f77f4ca532ccbdd91f0db21b",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "razorpay",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "razorpay/razorpay-go",
+          "sha": "23677d8c4eb27673b2eeff06317cd12f7a7cf6ad",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "razorpay/razorpay-java",
+          "sha": "ad9ab7b6e6f045b782dfd7608da04de9f930ad97",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "razorpay/razorpay-node",
+          "sha": "b9e8527225a7322ba2671a3bc0b848fd019d2d8c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "razorpay/razorpay-php",
+          "sha": "5db430659870e4232040142c6be2820971170fce",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "razorpay/razorpay-python",
+          "sha": "8960507a29854c8a484d130139179c2429c2f45c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "razorpay/razorpay-ruby",
+          "sha": "807e80eb25572823ebb1872529747fb9af97282e",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "replicate",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cli",
+          "repo": "replicate/cli",
+          "sha": "a865c187d03798b5d2cf63837a27e43ec9b301d7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "replicate/replicate-javascript",
+          "sha": "2fd6f3944f5e252f2eb7cd4e9e5416786b9c4861",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "replicate/replicate-python",
+          "sha": "d2956ff9c3e26ef434bc839cc5c87a50c49dfe20",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "resend",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "resend-chat-sdk",
+          "repo": "resend/resend-chat-sdk",
+          "sha": "a392a69c1a304d9a4cde0f944b73088fe742c4d5",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "csharp",
+          "repo": "resend/resend-dotnet",
+          "sha": "aa1721f49cd2558f8b471843075ab9e2c9680fdd",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "resend/resend-go",
+          "sha": "f5f95e4813a8f7afda12fb1d4295c86259f2b631",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "resend/resend-node",
+          "sha": "ebbf51acba963b06a7028f0f636d427d790fea82",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "resend/resend-php",
+          "sha": "f615aaa9bde31a0235dd2f9856cbbea63bf14ac9",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "resend/resend-python",
+          "sha": "11cb1ee50a26301182b752f10a88ce029a4e42e8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "resend/resend-ruby",
+          "sha": "ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "rust",
+          "repo": "resend/resend-rust",
+          "sha": "414b61559ecd40eebc15fa3814990567f62be08d",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "salesforcecli",
+      "stratum": "well-known",
+      "corpus": "saas",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "cli",
+          "repo": "salesforcecli/cli",
+          "sha": "8058da4eea98ba0c4f1c1fdb43483451e73de94b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mcp",
+          "repo": "salesforcecli/mcp",
+          "sha": "9bc98ba22f0efe4a901904db7d0c76ebdf09525d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "plugin-api",
+          "repo": "salesforcecli/plugin-api",
+          "sha": "74f34f1e2058e464d854b43227ba39f56bfdf715",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "sanity-io",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "client",
+          "repo": "sanity-io/client",
+          "sha": "6350f697b13f362fe9d11209066eda93f8b8a35e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "sanity-io/client-go",
+          "sha": "57f529fe19f3433e7bc258a7730ab88e5e5bfd88",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "sanity-io/sanity-php",
+          "sha": "3a0c437333d00388fc7c086a873b79f800398eda",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "sdk",
+          "repo": "sanity-io/sdk",
+          "sha": "1faea5eefddb1ac24579205622b6cbe54b88a6a2",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "segmentio",
+      "stratum": "well-known",
+      "corpus": "observability",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "analytics-python",
+          "repo": "segmentio/analytics-python",
+          "sha": "8b218acf8f6b666e7e1068dde8133890e8d1d78d",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "seg-go",
+          "repo": "segmentio/public-api-sdk-go",
+          "sha": "6e997ebcf065c62f4ec0e11d49fedf131cfe54f4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "seg-java",
+          "repo": "segmentio/public-api-sdk-java",
+          "sha": "9336f6fd19c994c7643086021aed0080050a773f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "seg-python",
+          "repo": "segmentio/public-api-sdk-python",
+          "sha": "7fdd4ced8178a3c10f7f4b04bee1de9c7e620370",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "seg-ts",
+          "repo": "segmentio/public-api-sdk-typescript",
+          "sha": "8d3829306f624b85d99f78587d3fd930738eeeaa",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "sendgrid",
+      "stratum": "well-known",
+      "corpus": "messaging",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "sendgrid/sendgrid-go",
+          "sha": "0f2bb79e71b9d73e40cb19a827089ed1252ab1d1",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "sendgrid/sendgrid-nodejs",
+          "sha": "498e2329e87d804d83f4a7b519d33fa09198d0ca",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "sendgrid/sendgrid-php",
+          "sha": "1ed29bffffaec0216dc1330bb437d3b305428a11",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "sendgrid/sendgrid-python",
+          "sha": "76788e70a76b11ce2990821f190e52f887ab9ed6",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "shipengine",
+      "stratum": "buyer",
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "java",
+          "repo": "ShipEngine/shipengine-java",
+          "sha": "724c1aecf21ee4923a2d8268dc2f722e19d1544a",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "ShipEngine/shipengine-js",
+          "sha": "dfe8a6f1e3b291fcaac1365658978c0812cc7c13",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "ShipEngine/shipengine-python",
+          "sha": "c53515a86729381bb2907a855d15a2bc194f62ee",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "ShipEngine/shipengine-ruby",
+          "sha": "7694af828f44ae3962fc6c7b6568e2e0b8abce6f",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "shopify",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "ruby",
+          "repo": "Shopify/shopify-api-ruby",
+          "sha": "bf75c566c9bd961550ec78a96264b13e12d8afaf",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Shopify/shopify-app-js",
+          "sha": "a489041f8d0a6d358034cfdda3f3924dcf034c74",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "Shopify/shopify-app-php",
+          "sha": "0b7fee3bc70e35ea05a7e821d248652eaa4c561f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Shopify/shopify-app-python",
+          "sha": "8ea2f0db500aa0d90586e91f34eae29241057cba",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "slackapi",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "deno-slack-api",
+          "repo": "slackapi/deno-slack-api",
+          "sha": "c48f3a759629c1caaa4b34f85114401588d718d7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "deno-slack-sdk",
+          "repo": "slackapi/deno-slack-sdk",
+          "sha": "037cbaed5c5a25615a79e301cc1ce035be24cc03",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "slackapi/java-slack-sdk",
+          "sha": "8fa0566f6d155f4c0ac0985ee5e69d4f9a434a77",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "slackapi/node-slack-sdk",
+          "sha": "3c473ca2d7d29be34f0502d565fba7ed90ec967b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "slackapi/python-slack-sdk",
+          "sha": "1b59fea31c3cb2278ff26f076b1fa4af782b1c85",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "smartsheet",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "smartsheet/smartsheet-csharp-sdk",
+          "sha": "ac0a75cf689850bf20e38c73e06c7ffd570fe3ff",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "smartsheet/smartsheet-java-sdk",
+          "sha": "acffac8a61bd6ccd5a6c73a73b763ffd40df9689",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "smartsheet/smartsheet-javascript-sdk",
+          "sha": "7c11ba78987eba76058f2f0886bf584b8b606397",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "smartsheet/smartsheet-python-sdk",
+          "sha": "e860edcf4fed69cdd62ceccaee4b4b99f3122dac",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "square",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "square/square-go-sdk",
+          "sha": "58b2314139df17cdeed0196c5702005b422ac601",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "square/square-nodejs-sdk",
+          "sha": "5e484507548ce8ffdc55752395a290ecc2d26771",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "square/square-python-sdk",
+          "sha": "42a14b077c208817cc8bec118e38066ac01a4d07",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "square/square-ruby-sdk",
+          "sha": "45dea256470b24b9c6789673cfcca2a41a78d0b6",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "stripe",
+      "stratum": "well-known",
+      "corpus": "payments",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "stripe/stripe-go",
+          "sha": "2e403fa4d00bc29a5c5cde2bff36415d8327fb84",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "stripe/stripe-node",
+          "sha": "6237106099542b8e0a3b52ef78308b3f678e93a6",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "stripe/stripe-python",
+          "sha": "a970e4aa5d816e6a9618157d46e87e9bbd2c4896",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "stripe/stripe-ruby",
+          "sha": "e2ae313b7825007d806b0187a185fbf3799163b6",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "stytchauth",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "stytchauth/stytch-go",
+          "sha": "f9d86e20c3eb41cdddd531b3eb1de65616b98aca",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "stytchauth/stytch-node",
+          "sha": "d5e9dd6d78b7508798c461486f41110fcc901200",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "stytchauth/stytch-python",
+          "sha": "4e1bf1bc8fc6bfbf216649b61033cd9cb710022c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "stytchauth/stytch-ruby",
+          "sha": "85b1a64616a552065449f71938dea04885afff44",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "supabase",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "gcp-bigquery-client",
+          "repo": "supabase/gcp-bigquery-client",
+          "sha": "8035bcd1a7c3f08f8679326c40200b11901e38ed",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "sdk",
+          "repo": "supabase/sdk",
+          "sha": "81c8f93e9d72fbd8dc801fb93d8fa5de05586258",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "csharp",
+          "repo": "supabase/supabase-csharp",
+          "sha": "5cc4e564fa60b5908d73159c034fcfc64cc52e95",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "supabase/supabase-go",
+          "sha": "6c9ff70bcf621f1f728e507e67e9d651459e4c4b",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "supabase/supabase-js",
+          "sha": "f5013780c00ae1796922a103f659ded2e2503c00",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "supabase/supabase-py",
+          "sha": "b3d4810ddf3e0fb0d72583bf5d171e8f232307ec",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "surveymonkey",
+      "stratum": "well-known",
+      "corpus": "forms-finance",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "surveymonkey-android-sdk",
+          "repo": "SurveyMonkey/surveymonkey-android-sdk",
+          "sha": "ceb6bb411dff8846b73240544b847039f992fe66",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "togethercomputer",
+      "stratum": "well-known",
+      "corpus": "ai",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "togethercomputer/together-go",
+          "sha": "501ef0bb10afced81289f3107b9c5c0659ab2733",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "togethercomputer/together-py",
+          "sha": "31da6a44f6b22bd655586977e894387cbd1cab89",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python-2",
+          "repo": "togethercomputer/together-python",
+          "sha": "807b79024fdcc4c3d37f49cc65b8d885322ae6b4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "togethercomputer/together-typescript",
+          "sha": "f6afe87499a6183e74c571d1c958889515313996",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "truelayer",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "TrueLayer/truelayer-dotnet",
+          "sha": "fb26533db3baf856a06f088e0864602892ab39bf",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "TrueLayer/truelayer-java",
+          "sha": "d4173ee2f1a2da4b5b77c7af1eb4e81d882b14eb",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "TrueLayer/truelayer-php",
+          "sha": "016c885a15b581435c0390c1785beb03f6eb3010",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "rust",
+          "repo": "TrueLayer/truelayer-rust",
+          "sha": "4a5957bb84b2a7ddf752a3582a5e459ae59c2992",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "twilio",
+      "stratum": "well-known",
+      "corpus": "messaging",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "twilio/twilio-go",
+          "sha": "908647cd417a8872b07d14889bd847bf17b7c4fd",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "twilio/twilio-node",
+          "sha": "8cae57864b1b6bc3f8ce42204bfa7aee1cf4da31",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "twilio/twilio-python",
+          "sha": "f7c7e134fa552b12acfa7162d1c6f7747125d9cc",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "twilio/twilio-ruby",
+          "sha": "d9fbc889213650ae87126197646459790a2e5683",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "typeform",
+      "stratum": "well-known",
+      "corpus": "forms-finance",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "ruby",
+          "repo": "Typeform/create-api-gem",
+          "sha": "7ec3c1ad1bbacaeec678b246353cf609c9b3dca7",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Typeform/js-api-client",
+          "sha": "f972095a73c402bf60187ddbbe7e1b6d9ef20f4f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Typeform/typeform-python-sdk",
+          "sha": "21dfaa464e92ba189e9afe05dec210a8c204a9ff",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "vercel",
+      "stratum": "well-known",
+      "corpus": "infra",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "vc-sdk",
+          "repo": "vercel/sdk",
+          "sha": "c6ec66707ea3b2da9001609c7186d0c18b763ac4",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "vc-tf",
+          "repo": "vercel/terraform-provider-vercel",
+          "sha": "ddd7c6b5139893ca2d5c75ab92ae2b5d09f44788",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "vc-cli",
+          "repo": "vercel/vercel",
+          "sha": "155eacfa16840e68ae54bc50ee72fc8e16733857",
+          "pin": "ls-remote-head",
+          "subdir": "packages/cli"
+        },
+        {
+          "label": "vc-py",
+          "repo": "vercel/vercel-py",
+          "sha": "112be61c42d6abe6fed377121dbe9c8150f46feb",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "vonage",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "Vonage/vonage-dotnet-sdk",
+          "sha": "8cad0859af710634ac70c2a5cd2f03c7b11903b9",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "Vonage/vonage-java-sdk",
+          "sha": "bc451ea7655377bc4e31931d5df4cdc12bc83c71",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "kotlin",
+          "repo": "Vonage/vonage-kotlin-sdk",
+          "sha": "2146f6646d57480b9024d7c0160eb9ec0344e7dd",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "Vonage/vonage-node-sdk",
+          "sha": "ec5a075258a5ca11839eb3fde895fa438835e952",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "Vonage/vonage-php-sdk",
+          "sha": "c4c95095e0db4dc1d2cb6e931eb2ac43f4348ef2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "Vonage/vonage-python-sdk",
+          "sha": "49081ee01ef5911839d3ba9f6afcce8ec4bc451f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "Vonage/vonage-ruby-sdk",
+          "sha": "7567ae4911f3660a15ae971e6bb932c869937b5b",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "weaviate",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "weaviate/csharp-client",
+          "sha": "18ecbbd4ebeacbcb09b8b0e189d9624d67082e65",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "weaviate/java-client",
+          "sha": "ff57caed14df5778ef715132d618383da559c1cc",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "weaviate/typescript-client",
+          "sha": "654e772df95045575a815dbc4e118967e9481d89",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "weaviate/weaviate-go-client",
+          "sha": "e8ebd744d07ef7245e6bf39cf13e9e3ccebfb0a8",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "weaviate/weaviate-python-client",
+          "sha": "2ec127a3afcce49400df27d18dea3d04cea3e0d2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "rust",
+          "repo": "weaviate/weaviate-rust-client",
+          "sha": "8cace4e29b9b341ef28bc921dfd5bdd767a4a782",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "webscraping-ai",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "csharp",
+          "repo": "webscraping-ai/webscraping-ai-dotnet",
+          "sha": "81863a3b6cf4ed9850977302e50167e680c12177",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "go",
+          "repo": "webscraping-ai/webscraping-ai-go",
+          "sha": "0b2aeca4fad74d899d6f8bdc5bff0c0926f2bfc3",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "java",
+          "repo": "webscraping-ai/webscraping-ai-java",
+          "sha": "e55318f2e80356c758cc5f8696f982848e918e83",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "webscraping-ai/webscraping-ai-js",
+          "sha": "480b52a9b99f54f2128f1ad34875b476eed3700e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "webscraping-ai/webscraping-ai-php",
+          "sha": "f6d77efeef7281ff974c3834368b6231f559b50e",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "webscraping-ai/webscraping-ai-python",
+          "sha": "5f34b3c1c26e67eb9faa801328b67e32034e80fa",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "webscraping-ai/webscraping-ai-ruby",
+          "sha": "53213533455c54cd478c0b6613394cdd514d65ef",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "workos",
+      "stratum": "well-known",
+      "corpus": "identity",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "go",
+          "repo": "workos/workos-go",
+          "sha": "fad4f4ec5a0531e4702ee1ae737bb2abe509a438",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node",
+          "repo": "workos/workos-node",
+          "sha": "f85e8be8a6bd97bc875a596b19b5c3875f72ed9f",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "workos/workos-python",
+          "sha": "abf30bf62e1341b42a310ebc70b3623c954ba836",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "workos/workos-ruby",
+          "sha": "6acba86197711eebfdd208bd516cadd6904ea035",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "xeroapi",
+      "stratum": "well-known",
+      "corpus": "forms-finance",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "XeroAPI/xero-command-line",
+          "sha": "ae346db7406b41c455d786c5f1a2b1ca6e62bd6c",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "mcp",
+          "repo": "XeroAPI/xero-mcp-server",
+          "sha": "fb4a4bb88e7095e99830314a517adae6bc58ffc2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "csharp",
+          "repo": "XeroAPI/Xero-NetStandard",
+          "sha": "0d9d88f5a7094bcb4d7a860a224760c0fac9f0ec",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "node-2",
+          "repo": "XeroAPI/xero-node",
+          "sha": "3cfcc6cf2a3bea8dd26d4f6007356c8709910f14",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "php",
+          "repo": "XeroAPI/xero-php-oauth2",
+          "sha": "aeba509e3b7e541ac0cc9de60f2ac4e8495469a2",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "python",
+          "repo": "XeroAPI/xero-python",
+          "sha": "dc16b8f183e87066b023b5e0e5eca90b3a9ab527",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "zendesk",
+      "stratum": "buyer",
+      "corpus": "market/penetration-data.json",
+      "labeled": false,
+      "handChecked": false,
+      "heldOut": true,
+      "sources": [
+        {
+          "label": "php",
+          "repo": "zendesk/zendesk_api_client_php",
+          "sha": "707e238eb5e1fdf32195f5df050c022c57e563b9",
+          "pin": "ls-remote-head"
+        },
+        {
+          "label": "ruby",
+          "repo": "zendesk/zendesk_api_client_rb",
+          "sha": "220766b14319b6b46a9d8d6033706942dcc38ba1",
+          "pin": "ls-remote-head"
+        }
+      ]
+    },
+    {
+      "org": "zoom",
+      "stratum": "well-known",
+      "corpus": "forms-finance",
+      "labeled": false,
+      "handChecked": true,
+      "heldOut": false,
+      "sources": [
+        {
+          "label": "node",
+          "repo": "zoom/rivet-javascript",
+          "sha": "7309ea34e6f8931ff0f02908ed684db88799e45a",
+          "pin": "ls-remote-head"
+        }
+      ]
+    }
+  ]
+}

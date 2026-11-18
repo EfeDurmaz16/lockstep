@@ -585,28 +585,6 @@ describe("unsupported formats name themselves", () => {
   });
 });
 
-describe("types takes its value flags", () => {
-  it("runs types --type --url instead of refusing --url as unknown", async () => {
-    // input-breadth.md section 1: "exits 2 unknown flag --url".
-    const dir = project("types");
-    writeFileSync(join(dir, "note.d.ts"), "export interface Note {\n  id: string;\n  title: string;\n}\n");
-    const server = createServer((_req, res) => {
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ id: 7 }));
-    });
-    const url = await listen(server);
-    try {
-      const run = await lockstep(dir, ["types", "note.d.ts", "--type", "Note", "--url", `${url}/notes/7`]);
-      expect(run.stderr).not.toContain("unknown flag");
-      expect(run.status).toBe(1);
-      expect(run.stdout).toContain("title");
-    } finally {
-      await close(server);
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
 describe("a closed pipe", () => {
   it("inspect | head stops quietly instead of a stack trace", () => {
     // input-breadth.md PR 10: "inspect | head" crashed with an unhandled EPIPE.

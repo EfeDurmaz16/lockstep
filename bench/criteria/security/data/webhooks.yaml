@@ -1,0 +1,48 @@
+# Bench spec for security/SEC-12: one webhook event. webhooks-project.yaml declares how deliveries
+# are signed, so the generated SDKs carry a verifier.
+openapi: 3.1.0
+info:
+  title: Hookline
+  version: "1.0.0"
+servers:
+  - url: https://api.hookline.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Ping:
+      type: object
+      required: [id, type]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [ping.sent] }
+paths:
+  /pings/{ping_id}:
+    get:
+      operationId: getPing
+      parameters:
+        - name: ping_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The ping.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ping" }
+webhooks:
+  ping.sent:
+    post:
+      operationId: pingSent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Ping" }
+      responses:
+        "200": { description: Received. }

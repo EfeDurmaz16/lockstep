@@ -1,0 +1,133 @@
+// The command registry: one table row per command (src/commands/index.ts), each loading its
+// module only when it runs. dispatch() keeps the order and behavior of the old if-chain in cli.ts.
+// Only --version runs on the static imports below; help, flags, the project file and the spec
+// shortcut load when a path needs them (architecture/AR-06 counts the modules --version loads).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { packageRoot } from "../package-root.js";
+import { COMMANDS } from "./index.js";
+
+export type CommandGroup = "provider" | "no-spec" | "integrator" | "also" | "infra" | "demo";
+
+export interface FlagSpec {
+  name: `--${string}`;
+  kind: "boolean" | "value";
+  summary?: string;
+}
+
+export interface CommandContext {
+  /** The name as typed (an alias stays an alias). */
+  command: string;
+  /** Everything after the command. */
+  argv: string[];
+  stdout: NodeJS.WriteStream;
+  stderr: NodeJS.WriteStream;
+}
+
+export interface CommandModule {
+  run(ctx: CommandContext): Promise<number | void>;
+}
+
+export interface Command {
+  name: string;
+  aliases?: readonly string[];
+  group: CommandGroup;
+  /** One line. */
+  summary: string;
+  /**
+   * "legacy-global": accept the shared flag sets in flags.ts (today's behavior). "own": the command parses and
+   * checks its own flags (docs-check). A list: accept only these plus --help.
+   */
+  flags: "legacy-global" | "own" | readonly FlagSpec[];
+  /** record: arguments after "--" belong to the customer's command and are not checked. */
+  rawAfterDoubleDash?: boolean;
+  /** Left out of help --all. */
+  hidden?: boolean;
+  load: () => Promise<CommandModule>;
+}
+
+export function findCommand(name: string, table: readonly Command[] = COMMANDS): Command | undefined {
+  return table.find((command) => command.name === name || command.aliases?.includes(name));
+}
+
+/** `lockstep <version>` from the package.json next to dist/src (or src). */
+export function lockstepVersion(): string {
+  const pkg = JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as { version?: string };
+  return pkg.version ?? "0.0.0";
+}
+
+/**
+ * The help a command gets when help.ts has no page for it: its usage line from the table row, so a
+ * command that exists is never reported as unknown (publish, artifact-proof, stats, ingest and the
+ * corpus-* commands had no page and printed "unknown command").
+ */
+export function commandUsage(entry: Command): string {
+  const flags = Array.isArray(entry.flags) ? entry.flags.map((flag) => `  ${flag.name}${flag.kind === "value" ? " <value>" : ""}${flag.summary ? `  ${flag.summary}` : ""}`) : [];
+  const aliases = entry.aliases?.length ? ` (also ${entry.aliases.join(", ")})` : "";
+  return [`lockstep ${entry.name}${aliases}`, `  ${entry.summary}`, ...(flags.length ? ["", "Flags:", ...flags] : []), "", "Run lockstep help --all for every command.", ""].join("\n");
+}
+
+function context(command: string, argv: string[]): CommandContext {
+  return { command, argv, stdout: process.stdout, stderr: process.stderr };
+}
+
+/** The exit code of a finished command: what it returned, else what it set on process.exitCode. */
+function exitOf(returned: number | void): number {
+  if (typeof returned === "number") return returned;
+  return typeof process.exitCode === "number" ? process.exitCode : 0;
+}
+
+/** Returns the exit code. Never calls process.exit itself except through a command that already did. */
+export async function dispatch(argv: readonly string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  if (command === "--version" || command === "-V") {
+    process.stdout.write(`lockstep ${lockstepVersion()}\n`);
+    return 0;
+  }
+  const { formatHelp, hasHelpTopic, wantsHelp } = await import("../help.js");
+  if (!command) {
+    const [{ findProject }, { printProjectHint }] = await Promise.all([import("../project.js"), import("./shared.js")]);
+    process.stdout.write(formatHelp());
+    printProjectHint(findProject(process.cwd()));
+    return 0;
+  }
+  const args = [...rest];
+  const allHelp = args.includes("--all") || command === "--all";
+  if (command === "help" || command === "--help" || command === "-h") {
+    const topic = args.find((value) => value !== "--all" && value !== "--help" && value !== "-h");
+    const row = topic && !hasHelpTopic(topic) ? findCommand(topic) : undefined;
+    process.stdout.write(row ? commandUsage(row) : formatHelp(topic, allHelp));
+    return 0;
+  }
+  if (wantsHelp(args)) {
+    // `lockstep <unknown> --help` is still an unknown command: name it on stderr and exit 2.
+    const row = findCommand(command);
+    if (!hasHelpTopic(command) && !row) {
+      process.stderr.write(formatHelp(command));
+      return 2;
+    }
+    process.stdout.write(hasHelpTopic(command) ? formatHelp(command) : commandUsage(row!));
+    return 0;
+  }
+  const { rejectFlagsOutside, rejectUnknownFlags, usage } = await import("./flags.js");
+  const entry = findCommand(command);
+  if (entry?.flags === "own") return exitOf(await (await entry.load()).run(context(command, args)));
+  if (entry?.rawAfterDoubleDash) {
+    // record runs the customer's test command after "--"; its flags are not ours to check.
+    const split = args.indexOf("--");
+    rejectUnknownFlags(command, split === -1 ? args : args.slice(0, split));
+    return exitOf(await (await entry.load()).run(context(command, args)));
+  }
+  if (entry && Array.isArray(entry.flags)) rejectFlagsOutside(command, args, entry.flags);
+  else rejectUnknownFlags(command, args);
+  const { fetchRemoteDocsFor, looksLikeSpec, prefetchSpecs, runSpec } = await import("./shared.js");
+  await prefetchSpecs(command, args);
+  if (args.includes("--fetch-refs")) await fetchRemoteDocsFor(args);
+  if (entry) return exitOf(await (await entry.load()).run(context(command, args)));
+  if (looksLikeSpec(command)) {
+    await runSpec(command);
+    return exitOf(undefined);
+  }
+  process.stderr.write(`unknown command ${command}\n\n`);
+  return usage();
+}

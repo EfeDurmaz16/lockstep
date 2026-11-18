@@ -1,0 +1,13 @@
+# Bench project file for security/SEC-12: the webhook signature scheme of webhooks.yaml.
+name: Hookline
+api:
+  spec: ./webhooks.yaml
+webhooks:
+  signature:
+    algorithm: hmac-sha256
+    header: Hookline-Signature
+    timestampHeader: Hookline-Timestamp
+    prefix: "v1="
+    signedPayload: "{timestamp}.{body}"
+    toleranceSeconds: 300
+    secretEnv: HOOKLINE_WEBHOOK_SECRET

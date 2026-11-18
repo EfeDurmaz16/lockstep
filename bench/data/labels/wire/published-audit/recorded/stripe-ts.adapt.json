@@ -1,0 +1,4550 @@
+{
+  "coverage": {
+    "total": 612,
+    "byRoute": 550,
+    "missing": [
+      {
+        "operationId": "PostPaymentMethodsPaymentMethodAttach",
+        "method": "POST",
+        "path": "/v1/payment_methods/{payment_method}/attach"
+      },
+      {
+        "operationId": "PostAccountsAccountBankAccounts",
+        "method": "POST",
+        "path": "/v1/accounts/{account}/bank_accounts"
+      },
+      {
+        "operationId": "GetAccountsAccountBankAccountsId",
+        "method": "GET",
+        "path": "/v1/accounts/{account}/bank_accounts/{id}"
+      },
+      {
+        "operationId": "PostAccountsAccountBankAccountsId",
+        "method": "POST",
+        "path": "/v1/accounts/{account}/bank_accounts/{id}"
+      },
+      {
+        "operationId": "DeleteAccountsAccountBankAccountsId",
+        "method": "DELETE",
+        "path": "/v1/accounts/{account}/bank_accounts/{id}"
+      },
+      {
+        "operationId": "GetCustomersCustomerBankAccounts",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/bank_accounts"
+      },
+      {
+        "operationId": "PostCustomersCustomerBankAccounts",
+        "method": "POST",
+        "path": "/v1/customers/{customer}/bank_accounts"
+      },
+      {
+        "operationId": "GetCustomersCustomerBankAccountsId",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/bank_accounts/{id}"
+      },
+      {
+        "operationId": "PostCustomersCustomerBankAccountsId",
+        "method": "POST",
+        "path": "/v1/customers/{customer}/bank_accounts/{id}"
+      },
+      {
+        "operationId": "DeleteCustomersCustomerBankAccountsId",
+        "method": "DELETE",
+        "path": "/v1/customers/{customer}/bank_accounts/{id}"
+      },
+      {
+        "operationId": "GetCustomersCustomerCards",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/cards"
+      },
+      {
+        "operationId": "PostCustomersCustomerCards",
+        "method": "POST",
+        "path": "/v1/customers/{customer}/cards"
+      },
+      {
+        "operationId": "GetCustomersCustomerCardsId",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/cards/{id}"
+      },
+      {
+        "operationId": "PostCustomersCustomerCardsId",
+        "method": "POST",
+        "path": "/v1/customers/{customer}/cards/{id}"
+      },
+      {
+        "operationId": "DeleteCustomersCustomerCardsId",
+        "method": "DELETE",
+        "path": "/v1/customers/{customer}/cards/{id}"
+      },
+      {
+        "operationId": "PostChargesChargeDisputeClose",
+        "method": "POST",
+        "path": "/v1/charges/{charge}/dispute/close"
+      },
+      {
+        "operationId": "PostTestHelpersIssuingSettlementsSettlementComplete",
+        "method": "POST",
+        "path": "/v1/test_helpers/issuing/settlements/{settlement}/complete"
+      },
+      {
+        "operationId": "GetBillingCreditBalanceSummary",
+        "method": "GET",
+        "path": "/v1/billing/credit_balance_summary"
+      },
+      {
+        "operationId": "PostPaymentMethodsPaymentMethodDetach",
+        "method": "POST",
+        "path": "/v1/payment_methods/{payment_method}/detach"
+      },
+      {
+        "operationId": "PostLinkedAccountsAccountDisconnect",
+        "method": "POST",
+        "path": "/v1/linked_accounts/{account}/disconnect"
+      },
+      {
+        "operationId": "GetCustomersCustomerDiscount",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/discount"
+      },
+      {
+        "operationId": "GetCustomersCustomerSubscriptionsSubscriptionExposedIdDiscount",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount"
+      },
+      {
+        "operationId": "DeleteCustomersCustomerSubscriptionsSubscriptionExposedIdDiscount",
+        "method": "DELETE",
+        "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount"
+      },
+      {
+        "operationId": "GetChargesChargeDispute",
+        "method": "GET",
+        "path": "/v1/charges/{charge}/dispute"
+      },
+      {
+        "operationId": "PostChargesChargeDispute",
+        "method": "POST",
+        "path": "/v1/charges/{charge}/dispute"
+      },
+      {
+        "operationId": "PostExternalAccountsId",
+        "method": "POST",
+        "path": "/v1/external_accounts/{id}"
+      },
+      {
+        "operationId": "GetBalanceHistory",
+        "method": "GET",
+        "path": "/v1/balance/history"
+      },
+      {
+        "operationId": "GetBalanceHistoryId",
+        "method": "GET",
+        "path": "/v1/balance/history/{id}"
+      },
+      {
+        "operationId": "PostLinkAccountSessions",
+        "method": "POST",
+        "path": "/v1/link_account_sessions"
+      },
+      {
+        "operationId": "GetLinkAccountSessionsSession",
+        "method": "GET",
+        "path": "/v1/link_account_sessions/{session}"
+      },
+      {
+        "operationId": "GetLinkedAccounts",
+        "method": "GET",
+        "path": "/v1/linked_accounts"
+      },
+      {
+        "operationId": "GetLinkedAccountsAccount",
+        "method": "GET",
+        "path": "/v1/linked_accounts/{account}"
+      },
+      {
+        "operationId": "GetSourcesSourceMandateNotificationsMandateNotification",
+        "method": "GET",
+        "path": "/v1/sources/{source}/mandate_notifications/{mandate_notification}"
+      },
+      {
+        "operationId": "GetLinkedAccountsAccountOwners",
+        "method": "GET",
+        "path": "/v1/linked_accounts/{account}/owners"
+      },
+      {
+        "operationId": "GetPaymentMethods",
+        "method": "GET",
+        "path": "/v1/payment_methods"
+      },
+      {
+        "operationId": "PostPaymentMethods",
+        "method": "POST",
+        "path": "/v1/payment_methods"
+      },
+      {
+        "operationId": "GetPaymentMethodsPaymentMethod",
+        "method": "GET",
+        "path": "/v1/payment_methods/{payment_method}"
+      },
+      {
+        "operationId": "PostPaymentMethodsPaymentMethod",
+        "method": "POST",
+        "path": "/v1/payment_methods/{payment_method}"
+      },
+      {
+        "operationId": "GetAccountsAccountPeople",
+        "method": "GET",
+        "path": "/v1/accounts/{account}/people"
+      },
+      {
+        "operationId": "PostAccountsAccountPeople",
+        "method": "POST",
+        "path": "/v1/accounts/{account}/people"
+      },
+      {
+        "operationId": "GetAccountsAccountPeoplePerson",
+        "method": "GET",
+        "path": "/v1/accounts/{account}/people/{person}"
+      },
+      {
+        "operationId": "PostAccountsAccountPeoplePerson",
+        "method": "POST",
+        "path": "/v1/accounts/{account}/people/{person}"
+      },
+      {
+        "operationId": "DeleteAccountsAccountPeoplePerson",
+        "method": "DELETE",
+        "path": "/v1/accounts/{account}/people/{person}"
+      },
+      {
+        "operationId": "PostLinkedAccountsAccountRefresh",
+        "method": "POST",
+        "path": "/v1/linked_accounts/{account}/refresh"
+      },
+      {
+        "operationId": "PostApplicationFeesIdRefund",
+        "method": "POST",
+        "path": "/v1/application_fees/{id}/refund"
+      },
+      {
+        "operationId": "PostChargesChargeRefund",
+        "method": "POST",
+        "path": "/v1/charges/{charge}/refund"
+      },
+      {
+        "operationId": "GetChargesChargeRefunds",
+        "method": "GET",
+        "path": "/v1/charges/{charge}/refunds"
+      },
+      {
+        "operationId": "PostChargesChargeRefunds",
+        "method": "POST",
+        "path": "/v1/charges/{charge}/refunds"
+      },
+      {
+        "operationId": "GetChargesChargeRefundsRefund",
+        "method": "GET",
+        "path": "/v1/charges/{charge}/refunds/{refund}"
+      },
+      {
+        "operationId": "PostChargesChargeRefundsRefund",
+        "method": "POST",
+        "path": "/v1/charges/{charge}/refunds/{refund}"
+      },
+      {
+        "operationId": "PostTerminalRefunds",
+        "method": "POST",
+        "path": "/v1/terminal/refunds"
+      },
+      {
+        "operationId": "PostSigmaSavedQueriesId",
+        "method": "POST",
+        "path": "/v1/sigma/saved_queries/{id}"
+      },
+      {
+        "operationId": "GetIssuingSettlementsSettlement",
+        "method": "GET",
+        "path": "/v1/issuing/settlements/{settlement}"
+      },
+      {
+        "operationId": "PostIssuingSettlementsSettlement",
+        "method": "POST",
+        "path": "/v1/issuing/settlements/{settlement}"
+      },
+      {
+        "operationId": "PostTestHelpersIssuingSettlements",
+        "method": "POST",
+        "path": "/v1/test_helpers/issuing/settlements"
+      },
+      {
+        "operationId": "GetSourcesSourceSourceTransactionsSourceTransaction",
+        "method": "GET",
+        "path": "/v1/sources/{source}/source_transactions/{source_transaction}"
+      },
+      {
+        "operationId": "GetCustomersCustomerSubscriptions",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/subscriptions"
+      },
+      {
+        "operationId": "PostCustomersCustomerSubscriptions",
+        "method": "POST",
+        "path": "/v1/customers/{customer}/subscriptions"
+      },
+      {
+        "operationId": "GetCustomersCustomerSubscriptionsSubscriptionExposedId",
+        "method": "GET",
+        "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}"
+      },
+      {
+        "operationId": "PostCustomersCustomerSubscriptionsSubscriptionExposedId",
+        "method": "POST",
+        "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}"
+      },
+      {
+        "operationId": "DeleteCustomersCustomerSubscriptionsSubscriptionExposedId",
+        "method": "DELETE",
+        "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}"
+      },
+      {
+        "operationId": "PostCustomersCustomerBankAccountsIdVerify",
+        "method": "POST",
+        "path": "/v1/customers/{customer}/bank_accounts/{id}/verify"
+      }
+    ],
+    "sdkOnly": [],
+    "readable": {
+      "sending": 550,
+      "routed": 550,
+      "ratio": 1,
+      "verdict": "read"
+    },
+    "version": "23.1.0"
+  },
+  "mappings": [
+    {
+      "method": "POST",
+      "path": "/v1/quotes/{quote}/accept",
+      "target": "quotes.accept",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/account",
+      "target": "accounts.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/account_links",
+      "target": "accountLinks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/account_sessions",
+      "target": "accountSessions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts",
+      "target": "accounts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts",
+      "target": "accounts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}",
+      "target": "accounts.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}",
+      "target": "accounts.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/accounts/{account}",
+      "target": "accounts.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/financial_connections/accounts",
+      "target": "financialConnections.accounts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/financial_connections/accounts/{account}",
+      "target": "financialConnections.accounts.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/alerts/{id}/activate",
+      "target": "billing.alerts.activate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/personalization_designs/{personalization_design}/activate",
+      "target": "testHelpers.issuing.personalizationDesigns.activate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/entitlements/active_entitlements",
+      "target": "entitlements.activeEntitlements.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/entitlements/active_entitlements/{id}",
+      "target": "entitlements.activeEntitlements.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/add_lines",
+      "target": "invoices.addLines",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/test_clocks/{test_clock}/advance",
+      "target": "testHelpers.testClocks.advance",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/alerts",
+      "target": "billing.alerts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/alerts",
+      "target": "billing.alerts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/alerts/{id}",
+      "target": "billing.alerts.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_intents/{intent}/amount_details_line_items",
+      "target": "paymentIntents.listAmountDetailsLineItems",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/application_fees",
+      "target": "applicationFees.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/application_fees/{id}",
+      "target": "applicationFees.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents/{intent}/apply_customer_balance",
+      "target": "paymentIntents.applyCustomerBalance",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/authorizations/{authorization}/approve",
+      "target": "issuing.authorizations.approve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/reviews/{review}/approve",
+      "target": "reviews.approve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/alerts/{id}/archive",
+      "target": "billing.alerts.archive",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoice_rendering_templates/{template}/archive",
+      "target": "invoiceRenderingTemplates.archive",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/associations/find",
+      "target": "tax.associations.find",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_methods/{payment_method}/attach",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/attach_payment",
+      "target": "invoices.attachPayment",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/three_d_secure/authentications",
+      "target": "threeDSecure.authentications.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/three_d_secure/authentications",
+      "target": "threeDSecure.authentications.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/three_d_secure/authentications/{authentication}",
+      "target": "threeDSecure.authentications.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/authorizations",
+      "target": "issuing.authorizations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/authorizations/{authorization}",
+      "target": "issuing.authorizations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/authorizations/{authorization}",
+      "target": "issuing.authorizations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/authorizations",
+      "target": "testHelpers.issuing.authorizations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/balance",
+      "target": "balance.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/balance_settings",
+      "target": "balanceSettings.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/balance_settings",
+      "target": "balanceSettings.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/balance_transactions",
+      "target": "balanceTransactions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/balance_transactions/{id}",
+      "target": "balanceTransactions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/balance_transactions",
+      "target": "customers.listBalanceTransactions",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/balance_transactions",
+      "target": "customers.createBalanceTransaction",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/balance_transactions/{transaction}",
+      "target": "customers.retrieveBalanceTransaction",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/balance_transactions/{transaction}",
+      "target": "customers.updateBalanceTransaction",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/bank_accounts",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/bank_accounts/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/bank_accounts/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/accounts/{account}/bank_accounts/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/bank_accounts",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/bank_accounts",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/bank_accounts/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/bank_accounts/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}/bank_accounts/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax/calculations",
+      "target": "tax.calculations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/calculations/{calculation}",
+      "target": "tax.calculations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/climate/orders/{order}/cancel",
+      "target": "climate.orders.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/identity/verification_sessions/{session}/cancel",
+      "target": "identity.verificationSessions.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents/{intent}/cancel",
+      "target": "paymentIntents.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payouts/{payout}/cancel",
+      "target": "payouts.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotes/{quote}/cancel",
+      "target": "quotes.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/refunds/{refund}/cancel",
+      "target": "refunds.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/setup_intents/{intent}/cancel",
+      "target": "setupIntents.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscription_schedules/{schedule}/cancel",
+      "target": "subscriptionSchedules.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/three_d_secure/authentications/{authentication}/cancel",
+      "target": "threeDSecure.authentications.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/topups/{topup}/cancel",
+      "target": "topups.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/inbound_transfers/{inbound_transfer}/cancel",
+      "target": "treasury.inboundTransfers.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/outbound_payments/{id}/cancel",
+      "target": "treasury.outboundPayments.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/outbound_transfers/{outbound_transfer}/cancel",
+      "target": "treasury.outboundTransfers.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/cancel_action",
+      "target": "terminal.readers.cancelAction",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/capabilities",
+      "target": "accounts.listCapabilities",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/capabilities/{capability}",
+      "target": "accounts.retrieveCapability",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/capabilities/{capability}",
+      "target": "accounts.updateCapability",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges/{charge}/capture",
+      "target": "charges.capture",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents/{intent}/capture",
+      "target": "paymentIntents.capture",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/authorizations/{authorization}/capture",
+      "target": "testHelpers.issuing.authorizations.capture",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/cardholders",
+      "target": "issuing.cardholders.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/cardholders",
+      "target": "issuing.cardholders.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/cardholders/{cardholder}",
+      "target": "issuing.cardholders.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/cardholders/{cardholder}",
+      "target": "issuing.cardholders.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/cards",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/cards",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/cards/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/cards/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}/cards/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/cards",
+      "target": "issuing.cards.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/cards",
+      "target": "issuing.cards.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/cards/{card}",
+      "target": "issuing.cards.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/cards/{card}",
+      "target": "issuing.cards.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/cash_balance",
+      "target": "customers.retrieveCashBalance",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/cash_balance",
+      "target": "customers.updateCashBalance",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/cash_balance_transactions",
+      "target": "customers.listCashBalanceTransactions",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/cash_balance_transactions/{transaction}",
+      "target": "customers.retrieveCashBalanceTransaction",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/charges",
+      "target": "charges.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges",
+      "target": "charges.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/charges/search",
+      "target": "charges.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/charges/{charge}",
+      "target": "charges.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges/{charge}",
+      "target": "charges.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges/{charge}/dispute/close",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/disputes/{dispute}/close",
+      "target": "disputes.close",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/financial_accounts/{financial_account}/close",
+      "target": "treasury.financialAccounts.close",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/collect_inputs",
+      "target": "terminal.readers.collectInputs",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/collect_payment_method",
+      "target": "terminal.readers.collectPaymentMethod",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/settlements/{settlement}/complete",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotes/{quote}/computed_upfront_line_items",
+      "target": "quotes.listComputedUpfrontLineItems",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing_portal/configurations",
+      "target": "billingPortal.configurations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing_portal/configurations",
+      "target": "billingPortal.configurations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing_portal/configurations/{configuration}",
+      "target": "billingPortal.configurations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing_portal/configurations/{configuration}",
+      "target": "billingPortal.configurations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/terminal/configurations",
+      "target": "terminal.configurations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/configurations",
+      "target": "terminal.configurations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/terminal/configurations/{configuration}",
+      "target": "terminal.configurations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/configurations/{configuration}",
+      "target": "terminal.configurations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/terminal/configurations/{configuration}",
+      "target": "terminal.configurations.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents/{intent}/confirm",
+      "target": "paymentIntents.confirm",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/setup_intents/{intent}/confirm",
+      "target": "setupIntents.confirm",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/confirm_payment_intent",
+      "target": "terminal.readers.confirmPaymentIntent",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/confirmation_tokens/{confirmation_token}",
+      "target": "confirmationTokens.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/confirmation_tokens",
+      "target": "testHelpers.confirmationTokens.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/connection_tokens",
+      "target": "terminal.connectionTokens.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/country_specs",
+      "target": "countrySpecs.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/country_specs/{country}",
+      "target": "countrySpecs.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/coupons",
+      "target": "coupons.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/coupons",
+      "target": "coupons.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/coupons/{coupon}",
+      "target": "coupons.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/coupons/{coupon}",
+      "target": "coupons.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/coupons/{coupon}",
+      "target": "coupons.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/transactions/create_force_capture",
+      "target": "testHelpers.issuing.transactions.createForceCapture",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax/transactions/create_from_calculation",
+      "target": "tax.transactions.createFromCalculation",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/create_preview",
+      "target": "invoices.createPreview",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax/transactions/create_reversal",
+      "target": "tax.transactions.createReversal",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/transactions/create_unlinked_refund",
+      "target": "testHelpers.issuing.transactions.createUnlinkedRefund",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/credit_balance_summary",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/credit_balance_transactions",
+      "target": "billing.creditBalanceTransactions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/credit_balance_transactions/{id}",
+      "target": "billing.creditBalanceTransactions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/credit_grants",
+      "target": "billing.creditGrants.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/credit_grants",
+      "target": "billing.creditGrants.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/credit_grants/{id}",
+      "target": "billing.creditGrants.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/credit_grants/{id}",
+      "target": "billing.creditGrants.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/credit_notes",
+      "target": "creditNotes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/credit_notes",
+      "target": "creditNotes.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/credit_notes/{id}",
+      "target": "creditNotes.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/credit_notes/{id}",
+      "target": "creditNotes.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/credit_reversals",
+      "target": "treasury.creditReversals.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/credit_reversals",
+      "target": "treasury.creditReversals.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/credit_reversals/{credit_reversal}",
+      "target": "treasury.creditReversals.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customer_sessions",
+      "target": "customerSessions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers",
+      "target": "customers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers",
+      "target": "customers.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/search",
+      "target": "customers.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}",
+      "target": "customers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}",
+      "target": "customers.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}",
+      "target": "customers.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/alerts/{id}/deactivate",
+      "target": "billing.alerts.deactivate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/feedback_options/{id}/deactivate",
+      "target": "billing.feedbackOptions.deactivate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/meters/{id}/deactivate",
+      "target": "billing.meters.deactivate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/personalization_designs/{personalization_design}/deactivate",
+      "target": "testHelpers.issuing.personalizationDesigns.deactivate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/debit_reversals",
+      "target": "treasury.debitReversals.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/debit_reversals",
+      "target": "treasury.debitReversals.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/debit_reversals/{debit_reversal}",
+      "target": "treasury.debitReversals.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/authorizations/{authorization}/decline",
+      "target": "issuing.authorizations.decline",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/cards/{card}/shipping/deliver",
+      "target": "testHelpers.issuing.cards.deliverCard",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_methods/{payment_method}/detach",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/financial_connections/accounts/{account}/disconnect",
+      "target": "financialConnections.accounts.disconnect",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/linked_accounts/{account}/disconnect",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/discount",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}/discount",
+      "target": "customers.deleteDiscount",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/subscriptions/{subscription_exposed_id}/discount",
+      "target": "subscriptions.deleteDiscount",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/charges/{charge}/dispute",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges/{charge}/dispute",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/disputes",
+      "target": "disputes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/disputes/{dispute}",
+      "target": "disputes.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/disputes/{dispute}",
+      "target": "disputes.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/disputes",
+      "target": "issuing.disputes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/disputes",
+      "target": "issuing.disputes.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/disputes/{dispute}",
+      "target": "issuing.disputes.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/disputes/{dispute}",
+      "target": "issuing.disputes.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apple_pay/domains",
+      "target": "applePayDomains.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apple_pay/domains",
+      "target": "applePayDomains.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apple_pay/domains/{domain}",
+      "target": "applePayDomains.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/apple_pay/domains/{domain}",
+      "target": "applePayDomains.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/radar/early_fraud_warnings",
+      "target": "radar.earlyFraudWarnings.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/radar/early_fraud_warnings/{early_fraud_warning}",
+      "target": "radar.earlyFraudWarnings.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ephemeral_keys",
+      "target": "ephemeralKeys.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/ephemeral_keys/{key}",
+      "target": "ephemeralKeys.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/meters/{id}/event_summaries",
+      "target": "billing.meters.listEventSummaries",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/events",
+      "target": "events.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/events/{id}",
+      "target": "events.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/exchange_rates",
+      "target": "exchangeRates.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/exchange_rates/{rate_id}",
+      "target": "exchangeRates.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/credit_grants/{id}/expire",
+      "target": "billing.creditGrants.expire",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/checkout/sessions/{session}/expire",
+      "target": "checkout.sessions.expire",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/authorizations/{authorization}/expire",
+      "target": "testHelpers.issuing.authorizations.expire",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/refunds/{refund}/expire",
+      "target": "testHelpers.refunds.expire",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/external_accounts",
+      "target": "accounts.listExternalAccounts",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/external_accounts",
+      "target": "accounts.createExternalAccount",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/external_accounts/{id}",
+      "target": "accounts.retrieveExternalAccount",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/external_accounts/{id}",
+      "target": "accounts.updateExternalAccount",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/accounts/{account}/external_accounts/{id}",
+      "target": "accounts.deleteExternalAccount",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/external_accounts/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/cards/{card}/shipping/fail",
+      "target": "testHelpers.issuing.cards.failCard",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/inbound_transfers/{id}/fail",
+      "target": "testHelpers.treasury.inboundTransfers.fail",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_payments/{id}/fail",
+      "target": "testHelpers.treasury.outboundPayments.fail",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_transfers/{outbound_transfer}/fail",
+      "target": "testHelpers.treasury.outboundTransfers.fail",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/entitlements/features",
+      "target": "entitlements.features.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/entitlements/features",
+      "target": "entitlements.features.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/entitlements/features/{id}",
+      "target": "entitlements.features.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/entitlements/features/{id}",
+      "target": "entitlements.features.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/products/{product}/features",
+      "target": "products.listFeatures",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/products/{product}/features",
+      "target": "products.createFeature",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/products/{product}/features/{id}",
+      "target": "products.retrieveFeature",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/products/{product}/features/{id}",
+      "target": "products.deleteFeature",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/financial_accounts/{financial_account}/features",
+      "target": "treasury.financialAccounts.retrieveFeatures",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/financial_accounts/{financial_account}/features",
+      "target": "treasury.financialAccounts.updateFeatures",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/feedback_options",
+      "target": "billing.feedbackOptions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/feedback_options",
+      "target": "billing.feedbackOptions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/feedback_options/{id}",
+      "target": "billing.feedbackOptions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/feedback_options/{id}",
+      "target": "billing.feedbackOptions.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/file_links",
+      "target": "fileLinks.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/file_links",
+      "target": "fileLinks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/file_links/{link}",
+      "target": "fileLinks.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/file_links/{link}",
+      "target": "fileLinks.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/files",
+      "target": "files.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/files",
+      "target": "files.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/files/{file}",
+      "target": "files.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/finalize",
+      "target": "invoices.finalizeInvoice",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotes/{quote}/finalize",
+      "target": "quotes.finalizeQuote",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/authorizations/{authorization}/finalize_amount",
+      "target": "testHelpers.issuing.authorizations.finalizeAmount",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/financial_accounts",
+      "target": "treasury.financialAccounts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/financial_accounts",
+      "target": "treasury.financialAccounts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/financial_accounts/{financial_account}",
+      "target": "treasury.financialAccounts.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/financial_accounts/{financial_account}",
+      "target": "treasury.financialAccounts.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/customers/{customer}/fund_cash_balance",
+      "target": "testHelpers.customers.fundCashBalance",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/funding_instructions",
+      "target": "customers.createFundingInstructions",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/balance/history",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/balance/history/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/inbound_transfers",
+      "target": "treasury.inboundTransfers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/inbound_transfers",
+      "target": "treasury.inboundTransfers.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/inbound_transfers/{id}",
+      "target": "treasury.inboundTransfers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/authorizations/{authorization}/increment",
+      "target": "testHelpers.issuing.authorizations.increment",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents/{intent}/increment_authorization",
+      "target": "paymentIntents.incrementAuthorization",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apps/installs",
+      "target": "apps.installs.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apps/installs",
+      "target": "apps.installs.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apps/installs/{id}",
+      "target": "apps.installs.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apps/installs/{id}",
+      "target": "apps.installs.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoice_payments",
+      "target": "invoicePayments.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoice_payments/{invoice_payment}",
+      "target": "invoicePayments.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoice_rendering_templates",
+      "target": "invoiceRenderingTemplates.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoice_rendering_templates/{template}",
+      "target": "invoiceRenderingTemplates.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoiceitems",
+      "target": "invoiceItems.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoiceitems",
+      "target": "invoiceItems.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoiceitems/{invoiceitem}",
+      "target": "invoiceItems.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoiceitems/{invoiceitem}",
+      "target": "invoiceItems.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/invoiceitems/{invoiceitem}",
+      "target": "invoiceItems.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoices",
+      "target": "invoices.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices",
+      "target": "invoices.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoices/search",
+      "target": "invoices.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoices/{invoice}",
+      "target": "invoices.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "target": "invoices.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/invoices/{invoice}",
+      "target": "invoices.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/checkout/sessions/{session}/line_items",
+      "target": "checkout.sessions.listLineItems",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_links/{payment_link}/line_items",
+      "target": "paymentLinks.listLineItems",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotes/{quote}/line_items",
+      "target": "quotes.listLineItems",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/calculations/{calculation}/line_items",
+      "target": "tax.calculations.listLineItems",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/transactions/{transaction}/line_items",
+      "target": "tax.transactions.listLineItems",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/credit_notes/preview/lines",
+      "target": "creditNotes.listPreviewLineItems",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/credit_notes/{credit_note}/lines",
+      "target": "creditNotes.listLineItems",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoices/{invoice}/lines",
+      "target": "invoices.listLineItems",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/lines/{line_item_id}",
+      "target": "invoices.updateLineItem",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/link_account_sessions",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/link_account_sessions/{session}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/linked_accounts",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/linked_accounts/{account}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/locations",
+      "target": "tax.locations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax/locations",
+      "target": "tax.locations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/locations/{location}",
+      "target": "tax.locations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/terminal/locations",
+      "target": "terminal.locations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/locations",
+      "target": "terminal.locations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/terminal/locations/{location}",
+      "target": "terminal.locations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/locations/{location}",
+      "target": "terminal.locations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/terminal/locations/{location}",
+      "target": "terminal.locations.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/login_links",
+      "target": "accounts.createLoginLink",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sources/{source}/mandate_notifications/{mandate_notification}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/mandates/{mandate}",
+      "target": "mandates.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/mark_uncollectible",
+      "target": "invoices.markUncollectible",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/meter_event_adjustments",
+      "target": "billing.meterEventAdjustments.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/meter_events",
+      "target": "billing.meterEvents.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/meters",
+      "target": "billing.meters.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/meters",
+      "target": "billing.meters.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/billing/meters/{id}",
+      "target": "billing.meters.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/meters/{id}",
+      "target": "billing.meters.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscriptions/{subscription}/migrate",
+      "target": "subscriptions.migrate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/onboarding_links",
+      "target": "terminal.onboardingLinks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/climate/orders",
+      "target": "climate.orders.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/climate/orders",
+      "target": "climate.orders.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/climate/orders/{order}",
+      "target": "climate.orders.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/climate/orders/{order}",
+      "target": "climate.orders.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_payments/{id}",
+      "target": "testHelpers.treasury.outboundPayments.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_payments/{id}/post",
+      "target": "testHelpers.treasury.outboundPayments.post",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/outbound_payments",
+      "target": "treasury.outboundPayments.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/outbound_payments",
+      "target": "treasury.outboundPayments.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/outbound_payments/{id}",
+      "target": "treasury.outboundPayments.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_transfers/{outbound_transfer}",
+      "target": "testHelpers.treasury.outboundTransfers.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_transfers/{outbound_transfer}/post",
+      "target": "testHelpers.treasury.outboundTransfers.post",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/outbound_transfers",
+      "target": "treasury.outboundTransfers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/treasury/outbound_transfers",
+      "target": "treasury.outboundTransfers.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/outbound_transfers/{outbound_transfer}",
+      "target": "treasury.outboundTransfers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/financial_connections/accounts/{account}/owners",
+      "target": "financialConnections.accounts.listOwners",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/linked_accounts/{account}/owners",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscriptions/{subscription}/pause",
+      "target": "subscriptions.pause",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/pay",
+      "target": "invoices.pay",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_attempt_records",
+      "target": "paymentAttemptRecords.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_attempt_records/{id}",
+      "target": "paymentAttemptRecords.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/radar/payment_evaluations",
+      "target": "radar.paymentEvaluations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_intents",
+      "target": "paymentIntents.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "target": "paymentIntents.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_intents/search",
+      "target": "paymentIntents.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_intents/{intent}",
+      "target": "paymentIntents.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents/{intent}",
+      "target": "paymentIntents.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_links",
+      "target": "paymentLinks.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_links",
+      "target": "paymentLinks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_links/{payment_link}",
+      "target": "paymentLinks.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_links/{payment_link}",
+      "target": "paymentLinks.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_method_configurations",
+      "target": "paymentMethodConfigurations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_method_configurations",
+      "target": "paymentMethodConfigurations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_method_configurations/{configuration}",
+      "target": "paymentMethodConfigurations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_method_configurations/{configuration}",
+      "target": "paymentMethodConfigurations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_method_domains",
+      "target": "paymentMethodDomains.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_method_domains",
+      "target": "paymentMethodDomains.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_method_domains/{payment_method_domain}",
+      "target": "paymentMethodDomains.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_method_domains/{payment_method_domain}",
+      "target": "paymentMethodDomains.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/payment_methods",
+      "target": "customers.listPaymentMethods",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/payment_methods/{payment_method}",
+      "target": "customers.retrievePaymentMethod",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_methods",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_methods",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_methods/{payment_method}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_methods/{payment_method}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_records",
+      "target": "paymentRecords.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_records/{id}",
+      "target": "paymentRecords.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payouts",
+      "target": "payouts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payouts",
+      "target": "payouts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payouts/{payout}",
+      "target": "payouts.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payouts/{payout}",
+      "target": "payouts.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotes/{quote}/pdf",
+      "target": "quotes.pdf",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/people",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/people",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/people/{person}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/people/{person}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/accounts/{account}/people/{person}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/personalization_designs",
+      "target": "issuing.personalizationDesigns.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/personalization_designs",
+      "target": "issuing.personalizationDesigns.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/personalization_designs/{personalization_design}",
+      "target": "issuing.personalizationDesigns.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/personalization_designs/{personalization_design}",
+      "target": "issuing.personalizationDesigns.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/persons",
+      "target": "accounts.listPersons",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/persons",
+      "target": "accounts.createPerson",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{account}/persons/{person}",
+      "target": "accounts.retrievePerson",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/persons/{person}",
+      "target": "accounts.updatePerson",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/accounts/{account}/persons/{person}",
+      "target": "accounts.deletePerson",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/physical_bundles",
+      "target": "issuing.physicalBundles.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/physical_bundles/{physical_bundle}",
+      "target": "issuing.physicalBundles.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/plans",
+      "target": "plans.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/plans",
+      "target": "plans.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/plans/{plan}",
+      "target": "plans.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/plans/{plan}",
+      "target": "plans.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/plans/{plan}",
+      "target": "plans.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/terminal/readers/{reader}/present_payment_method",
+      "target": "testHelpers.terminal.readers.presentPaymentMethod",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/credit_notes/preview",
+      "target": "creditNotes.preview",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/prices",
+      "target": "prices.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/prices",
+      "target": "prices.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/prices/search",
+      "target": "prices.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/prices/{price}",
+      "target": "prices.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/prices/{price}",
+      "target": "prices.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/process_payment_intent",
+      "target": "terminal.readers.processPaymentIntent",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/process_setup_intent",
+      "target": "terminal.readers.processSetupIntent",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/climate/products",
+      "target": "climate.products.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/climate/products/{product}",
+      "target": "climate.products.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/products",
+      "target": "products.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/products",
+      "target": "products.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/products/search",
+      "target": "products.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/products/{id}",
+      "target": "products.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/products/{id}",
+      "target": "products.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/products/{id}",
+      "target": "products.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/promotion_codes",
+      "target": "promotionCodes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "target": "promotionCodes.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/promotion_codes/{promotion_code}",
+      "target": "promotionCodes.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/promotion_codes/{promotion_code}",
+      "target": "promotionCodes.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotes",
+      "target": "quotes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotes",
+      "target": "quotes.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotes/{quote}",
+      "target": "quotes.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotes/{quote}",
+      "target": "quotes.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/meters/{id}/reactivate",
+      "target": "billing.meters.reactivate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/terminal/readers",
+      "target": "terminal.readers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers",
+      "target": "terminal.readers.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/terminal/readers/{reader}",
+      "target": "terminal.readers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}",
+      "target": "terminal.readers.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/terminal/readers/{reader}",
+      "target": "terminal.readers.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/received_credits",
+      "target": "testHelpers.treasury.receivedCredits.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/received_credits",
+      "target": "treasury.receivedCredits.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/received_credits/{id}",
+      "target": "treasury.receivedCredits.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/received_debits",
+      "target": "testHelpers.treasury.receivedDebits.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/received_debits",
+      "target": "treasury.receivedDebits.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/received_debits/{id}",
+      "target": "treasury.receivedDebits.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/identity/verification_sessions/{session}/redact",
+      "target": "identity.verificationSessions.redact",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/financial_connections/accounts/{account}/refresh",
+      "target": "financialConnections.accounts.refresh",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/linked_accounts/{account}/refresh",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/application_fees/{id}/refund",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges/{charge}/refund",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/transactions/{transaction}/refund",
+      "target": "testHelpers.issuing.transactions.refund",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/refund_payment",
+      "target": "terminal.readers.refundPayment",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/application_fees/{fee}/refunds/{id}",
+      "target": "applicationFees.retrieveRefund",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/application_fees/{fee}/refunds/{id}",
+      "target": "applicationFees.updateRefund",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/application_fees/{id}/refunds",
+      "target": "applicationFees.listRefunds",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/application_fees/{id}/refunds",
+      "target": "applicationFees.createRefund",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/charges/{charge}/refunds",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges/{charge}/refunds",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/charges/{charge}/refunds/{refund}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/charges/{charge}/refunds/{refund}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/refunds",
+      "target": "refunds.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/refunds",
+      "target": "refunds.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/refunds/{refund}",
+      "target": "refunds.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/refunds/{refund}",
+      "target": "refunds.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/refunds",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/registrations",
+      "target": "tax.registrations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax/registrations",
+      "target": "tax.registrations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/registrations/{id}",
+      "target": "tax.registrations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax/registrations/{id}",
+      "target": "tax.registrations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/reject",
+      "target": "accounts.reject",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/personalization_designs/{personalization_design}/reject",
+      "target": "testHelpers.issuing.personalizationDesigns.reject",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscription_schedules/{schedule}/release",
+      "target": "subscriptionSchedules.release",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/remove_lines",
+      "target": "invoices.removeLines",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_records/report_payment",
+      "target": "paymentRecords.reportPayment",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_records/{id}/report_payment_attempt",
+      "target": "paymentRecords.reportPaymentAttempt",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_records/{id}/report_payment_attempt_canceled",
+      "target": "paymentRecords.reportPaymentAttemptCanceled",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_records/{id}/report_payment_attempt_failed",
+      "target": "paymentRecords.reportPaymentAttemptFailed",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_records/{id}/report_payment_attempt_guaranteed",
+      "target": "paymentRecords.reportPaymentAttemptGuaranteed",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_records/{id}/report_payment_attempt_informational",
+      "target": "paymentRecords.reportPaymentAttemptInformational",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_records/{id}/report_refund",
+      "target": "paymentRecords.reportRefund",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reporting/report_runs",
+      "target": "reporting.reportRuns.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/reporting/report_runs",
+      "target": "reporting.reportRuns.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reporting/report_runs/{report_run}",
+      "target": "reporting.reportRuns.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reporting/report_types",
+      "target": "reporting.reportTypes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reporting/report_types/{report_type}",
+      "target": "reporting.reportTypes.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/forwarding/requests",
+      "target": "forwarding.requests.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/forwarding/requests",
+      "target": "forwarding.requests.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/forwarding/requests/{id}",
+      "target": "forwarding.requests.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/authorizations/{authorization}/fraud_challenges/respond",
+      "target": "testHelpers.issuing.authorizations.respond",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscriptions/{subscription}/resume",
+      "target": "subscriptions.resume",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/cards/{card}/shipping/return",
+      "target": "testHelpers.issuing.cards.returnCard",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/inbound_transfers/{id}/return",
+      "target": "testHelpers.treasury.inboundTransfers.returnInboundTransfer",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_payments/{id}/return",
+      "target": "testHelpers.treasury.outboundPayments.returnOutboundPayment",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/outbound_transfers/{outbound_transfer}/return",
+      "target": "testHelpers.treasury.outboundTransfers.returnOutboundTransfer",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/transfers/{id}/reversals",
+      "target": "transfers.listReversals",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/transfers/{id}/reversals",
+      "target": "transfers.createReversal",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/transfers/{transfer}/reversals/{id}",
+      "target": "transfers.retrieveReversal",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/transfers/{transfer}/reversals/{id}",
+      "target": "transfers.updateReversal",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payouts/{payout}/reverse",
+      "target": "payouts.reverse",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/authorizations/{authorization}/reverse",
+      "target": "testHelpers.issuing.authorizations.reverse",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reviews",
+      "target": "reviews.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reviews/{review}",
+      "target": "reviews.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sigma/saved_queries/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sigma/scheduled_query_runs",
+      "target": "sigma.scheduledQueryRuns.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sigma/scheduled_query_runs/{scheduled_query_run}",
+      "target": "sigma.scheduledQueryRuns.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apps/secrets",
+      "target": "apps.secrets.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apps/secrets",
+      "target": "apps.secrets.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apps/secrets/delete",
+      "target": "apps.secrets.deleteWhere",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apps/secrets/find",
+      "target": "apps.secrets.find",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/send",
+      "target": "invoices.sendInvoice",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing_portal/sessions",
+      "target": "billingPortal.sessions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/checkout/sessions",
+      "target": "checkout.sessions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/checkout/sessions",
+      "target": "checkout.sessions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/checkout/sessions/{session}",
+      "target": "checkout.sessions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/checkout/sessions/{session}",
+      "target": "checkout.sessions.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/financial_connections/sessions",
+      "target": "financialConnections.sessions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/financial_connections/sessions/{session}",
+      "target": "financialConnections.sessions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/terminal/readers/{reader}/set_reader_display",
+      "target": "terminal.readers.setReaderDisplay",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/settings",
+      "target": "tax.settings.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax/settings",
+      "target": "tax.settings.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/settlements/{settlement}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/settlements/{settlement}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/settlements",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/setup_attempts",
+      "target": "setupAttempts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/setup_intents",
+      "target": "setupIntents.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/setup_intents",
+      "target": "setupIntents.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/setup_intents/{intent}",
+      "target": "setupIntents.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/setup_intents/{intent}",
+      "target": "setupIntents.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/cards/{card}/shipping/ship",
+      "target": "testHelpers.issuing.cards.shipCard",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/shipping_rates",
+      "target": "shippingRates.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/shipping_rates",
+      "target": "shippingRates.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/shipping_rates/{shipping_rate_token}",
+      "target": "shippingRates.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/shipping_rates/{shipping_rate_token}",
+      "target": "shippingRates.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sources/{source}/source_transactions",
+      "target": "sources.listSourceTransactions",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sources/{source}/source_transactions/{source_transaction}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/sources",
+      "target": "customers.listSources",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/sources",
+      "target": "customers.createSource",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/sources/{id}",
+      "target": "customers.retrieveSource",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/sources/{id}",
+      "target": "customers.updateSource",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}/sources/{id}",
+      "target": "customers.deleteSource",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sources",
+      "target": "sources.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sources/{source}",
+      "target": "sources.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sources/{source}",
+      "target": "sources.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/disputes/{dispute}/submit",
+      "target": "issuing.disputes.submit",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/issuing/cards/{card}/shipping/submit",
+      "target": "testHelpers.issuing.cards.submitCard",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/three_d_secure/authentications/{authentication}/submit",
+      "target": "threeDSecure.authentications.submit",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/financial_connections/accounts/{account}/subscribe",
+      "target": "financialConnections.accounts.subscribe",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/subscription_items",
+      "target": "subscriptionItems.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscription_items",
+      "target": "subscriptionItems.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/subscription_items/{item}",
+      "target": "subscriptionItems.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscription_items/{item}",
+      "target": "subscriptionItems.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/subscription_items/{item}",
+      "target": "subscriptionItems.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/subscription_schedules",
+      "target": "subscriptionSchedules.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscription_schedules",
+      "target": "subscriptionSchedules.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/subscription_schedules/{schedule}",
+      "target": "subscriptionSchedules.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscription_schedules/{schedule}",
+      "target": "subscriptionSchedules.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/subscriptions",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/subscriptions",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/subscriptions",
+      "target": "subscriptions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscriptions",
+      "target": "subscriptions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/subscriptions/search",
+      "target": "subscriptions.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/subscriptions/{subscription_exposed_id}",
+      "target": "subscriptions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/subscriptions/{subscription_exposed_id}",
+      "target": "subscriptions.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/subscriptions/{subscription_exposed_id}",
+      "target": "subscriptions.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/treasury/inbound_transfers/{id}/succeed",
+      "target": "testHelpers.treasury.inboundTransfers.succeed",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/terminal/readers/{reader}/succeed_input_collection",
+      "target": "testHelpers.terminal.readers.succeedInputCollection",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/climate/suppliers",
+      "target": "climate.suppliers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/climate/suppliers/{supplier}",
+      "target": "climate.suppliers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax_codes",
+      "target": "taxCodes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax_codes/{id}",
+      "target": "taxCodes.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/tax_ids",
+      "target": "customers.listTaxIds",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/tax_ids",
+      "target": "customers.createTaxId",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/{customer}/tax_ids/{id}",
+      "target": "customers.retrieveTaxId",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/customers/{customer}/tax_ids/{id}",
+      "target": "customers.deleteTaxId",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax_ids",
+      "target": "taxIds.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax_ids",
+      "target": "taxIds.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax_ids/{id}",
+      "target": "taxIds.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/tax_ids/{id}",
+      "target": "taxIds.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax_rates",
+      "target": "taxRates.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax_rates",
+      "target": "taxRates.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax_rates/{tax_rate}",
+      "target": "taxRates.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tax_rates/{tax_rate}",
+      "target": "taxRates.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/test_helpers/test_clocks",
+      "target": "testHelpers.testClocks.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/test_clocks",
+      "target": "testHelpers.testClocks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/test_helpers/test_clocks/{test_clock}",
+      "target": "testHelpers.testClocks.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/test_helpers/test_clocks/{test_clock}",
+      "target": "testHelpers.testClocks.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/test_helpers/terminal/readers/{reader}/timeout_input_collection",
+      "target": "testHelpers.terminal.readers.timeoutInputCollection",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/tokens",
+      "target": "issuing.tokens.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/tokens/{token}",
+      "target": "issuing.tokens.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/tokens/{token}",
+      "target": "issuing.tokens.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tokens",
+      "target": "tokens.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tokens/{token}",
+      "target": "tokens.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/topups",
+      "target": "topups.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/topups",
+      "target": "topups.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/topups/{topup}",
+      "target": "topups.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/topups/{topup}",
+      "target": "topups.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/transaction_entries",
+      "target": "treasury.transactionEntries.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/transaction_entries/{id}",
+      "target": "treasury.transactionEntries.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/financial_connections/transactions",
+      "target": "financialConnections.transactions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/financial_connections/transactions/{transaction}",
+      "target": "financialConnections.transactions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/transactions",
+      "target": "issuing.transactions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/issuing/transactions/{transaction}",
+      "target": "issuing.transactions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/issuing/transactions/{transaction}",
+      "target": "issuing.transactions.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tax/transactions/{transaction}",
+      "target": "tax.transactions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/transactions",
+      "target": "treasury.transactions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/treasury/transactions/{id}",
+      "target": "treasury.transactions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/transfers",
+      "target": "transfers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/transfers",
+      "target": "transfers.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/transfers/{transfer}",
+      "target": "transfers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/transfers/{transfer}",
+      "target": "transfers.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/product_catalog/trial_offers",
+      "target": "productCatalog.trialOffers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/product_catalog/trial_offers",
+      "target": "productCatalog.trialOffers.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/product_catalog/trial_offers/{id}",
+      "target": "productCatalog.trialOffers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/product_catalog/trial_offers/{id}",
+      "target": "productCatalog.trialOffers.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoice_rendering_templates/{template}/unarchive",
+      "target": "invoiceRenderingTemplates.unarchive",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apps/installs/{id}/uninstall",
+      "target": "apps.installs.uninstall",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/accounts/{account}/unreject",
+      "target": "accounts.unreject",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/financial_connections/accounts/{account}/unsubscribe",
+      "target": "financialConnections.accounts.unsubscribe",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/update_lines",
+      "target": "invoices.updateLines",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_method_domains/{payment_method_domain}/validate",
+      "target": "paymentMethodDomains.validate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/radar/value_list_items",
+      "target": "radar.valueListItems.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/radar/value_list_items",
+      "target": "radar.valueListItems.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/radar/value_list_items/{item}",
+      "target": "radar.valueListItems.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/radar/value_list_items/{item}",
+      "target": "radar.valueListItems.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/radar/value_lists",
+      "target": "radar.valueLists.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/radar/value_lists",
+      "target": "radar.valueLists.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/radar/value_lists/{value_list}",
+      "target": "radar.valueLists.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/radar/value_lists/{value_list}",
+      "target": "radar.valueLists.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/radar/value_lists/{value_list}",
+      "target": "radar.valueLists.del",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/identity/verification_reports",
+      "target": "identity.verificationReports.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/identity/verification_reports/{report}",
+      "target": "identity.verificationReports.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/identity/verification_sessions",
+      "target": "identity.verificationSessions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/identity/verification_sessions",
+      "target": "identity.verificationSessions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/identity/verification_sessions/{session}",
+      "target": "identity.verificationSessions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/identity/verification_sessions/{session}",
+      "target": "identity.verificationSessions.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/bank_accounts/{id}/verify",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/{customer}/sources/{id}/verify",
+      "target": "customers.verifySource",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sources/{source}/verify",
+      "target": "sources.verify",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents/{intent}/verify_microdeposits",
+      "target": "paymentIntents.verifyMicrodeposits",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/setup_intents/{intent}/verify_microdeposits",
+      "target": "setupIntents.verifyMicrodeposits",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/credit_grants/{id}/void",
+      "target": "billing.creditGrants.voidGrant",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/credit_notes/{id}/void",
+      "target": "creditNotes.voidCreditNote",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/void",
+      "target": "invoices.voidInvoice",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/webhook_endpoints",
+      "target": "webhookEndpoints.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/webhook_endpoints",
+      "target": "webhookEndpoints.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/webhook_endpoints/{webhook_endpoint}",
+      "target": "webhookEndpoints.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/webhook_endpoints/{webhook_endpoint}",
+      "target": "webhookEndpoints.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/webhook_endpoints/{webhook_endpoint}",
+      "target": "webhookEndpoints.del",
+      "confidence": "high",
+      "evidence": "route"
+    }
+  ]
+}

@@ -1,0 +1,1028 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/known-drift",
+  "level": "wire",
+  "tool": "fleet",
+  "source": "regrade/fleet-report.md, regrade/published-sdk-audit.md, internal/jotform-case.md, and the 'drift a human can confirm in two minutes' sections of campaign2/corpus-*.md (9 groups); imported by bench/truth/import/fleet.mjs",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "frozen": true,
+  "note": "Frozen on 2026-11-17: a new case is added with a new id, an existing case is never edited. operation is a substring the fleet --json output must contain for the item to count as reported; items with no operation (matchable false) can only be checked by hand. inLock: the org is pinned in bench/data/corpus/fleets.lock.json.",
+  "counts": {
+    "items": 76,
+    "matchable": 53,
+    "inLock": 75
+  },
+  "items": [
+    {
+      "id": "regrade-brevo-whatsapp-typo",
+      "org": "brevo",
+      "operation": "POST /whatsppCampaigns/template",
+      "kind": "path-drift",
+      "title": "brevo-ruby and brevo-java call POST /whatsppCampaigns/template, python calls whatsappCampaigns/template",
+      "sources": [
+        "regrade/fleet-report.md 4c (lib/brevo/api/whats_app_campaigns_api.rb:106, WhatsAppCampaignsApi.java:193)"
+      ],
+      "foundByLockstep": "no (ruby and java not judged)",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "regrade-jotform-labels-missing",
+      "org": "jotform",
+      "operation": "/label",
+      "kind": "missing-in-sdk",
+      "title": "the 8 documented label endpoints are missing in every SDK",
+      "sources": [
+        "internal/jotform-case.md",
+        "regrade/fleet-report.md 4a F04"
+      ],
+      "foundByLockstep": "yes (F04 and F05)",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "regrade-jotform-go-post-for-get",
+      "org": "jotform",
+      "operation": "GET /form/{formId}/properties/{key}",
+      "kind": "verb-drift",
+      "title": "jotform-api-go sends POST for GET /form/{id}/properties/{key}",
+      "sources": [
+        "regrade/fleet-report.md 4a F01 (v2/JotForm.go:435)"
+      ],
+      "foundByLockstep": "yes (F01)",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "regrade-jotform-node-history-verb",
+      "org": "jotform",
+      "operation": "/user/history",
+      "kind": "verb-drift",
+      "title": "jotform-api-nodejs sends POST for /user/history",
+      "sources": [
+        "regrade/fleet-report.md 4a F02 (lib/user.ts:137)"
+      ],
+      "foundByLockstep": "yes (F02)",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "regrade-jotform-go-dead-route",
+      "org": "jotform",
+      "operation": "/user/report/{reportId}",
+      "kind": "dead-route",
+      "title": "jotform-api-go calls /user/report/{id}, which answers 404",
+      "sources": [
+        "internal/jotform-case.md",
+        "regrade/fleet-report.md 3b"
+      ],
+      "foundByLockstep": "partial (F12 plus F26, not linked)",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "regrade-jotform-folders-deprecated",
+      "org": "jotform",
+      "operation": "/folder",
+      "kind": "deprecated-but-called",
+      "title": "folder endpoints are deprecated (live 400) and still called by 10 of 11 clients",
+      "sources": [
+        "internal/jotform-case.md section 2"
+      ],
+      "foundByLockstep": "no",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "regrade-resend-audiences",
+      "org": "resend",
+      "operation": "/audiences",
+      "kind": "path-drift",
+      "title": "resend npm 6.38.1 and PyPI 2.51.0 send /segments for the /audiences operations",
+      "sources": [
+        "regrade/published-sdk-audit.md (F02, F03)"
+      ],
+      "foundByLockstep": "yes (audit F02/F03; fleet F01)",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-ai-01",
+      "org": "openai",
+      "kind": "missing-in-sdk",
+      "title": "openai-go lacks the Evals API (12 endpoints) that the public spec, openai-python and openai-node have. Removed one day after it was added, in \"chore: workaround build errors (#366)\", 2025-04-09, never restored; openai-go 3.101.0 (2026-11-17). Go `api.md` has 374 routes, python and node 386.",
+      "sources": [
+        "https://github.com/openai/openai-go/commit/4e42dd39d9ad6d9deb8c75d9131fb636edf93ae9"
+      ],
+      "foundByLockstep": "no (openai-go not judged)",
+      "corpus": "campaign2/corpus-ai.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-ai-02",
+      "org": "groq",
+      "operation": "POST /openai/v1/responses",
+      "kind": "missing-in-sdk",
+      "title": "API reference documents `POST /openai/v1/responses` and `POST /openai/v1/reranking`; groq-python 1.7.0 and groq-typescript 1.6.0 (both 2026-08-26) have neither (17 endpoints each).",
+      "sources": [
+        "https://console.groq.com/docs/api-reference",
+        "https://github.com/groq/groq-python/blob/main/api.md"
+      ],
+      "foundByLockstep": "no: with `--docs` it read both SDKs 17/17 and the docs, listed reranking and responses as docs-only rows in the matrix, then emitted 0 findings because both SDKs were gated \"low\" (`fleet/groq-docs/`)",
+      "corpus": "campaign2/corpus-ai.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-ai-03",
+      "org": "pinecone-io",
+      "kind": "missing-in-sdk",
+      "title": "pinecone-java-client is generated from API 2025-10; python, TS and Go target 2026-07. Java lacks the documents API, namespace aliases, backup schedules and conversion jobs: 21 endpoints in db_control and db_data. The Python README quick start uses `index.documents`.",
+      "sources": [],
+      "foundByLockstep": "no (\"cannot judge\")",
+      "corpus": "campaign2/corpus-ai.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-ai-04",
+      "org": "elevenlabs",
+      "operation": "/v1/reception",
+      "kind": "release-state",
+      "title": "elevenlabs-ruby 1.0.0 (RubyGems, 2026-11-13) lacks 107 of the 543 endpoints in elevenlabs-python 2.79.0: 75 under `/v1/reception`, 14 `/v1/dubbing`, 12 `/v1/convai`. elevenlabs-js has `reception`. Also: `elevenlabs-go` and `elevenlabs-java`, described as \"Official ElevenLabs Go/Java SDK\", contain only README and LICENSE (single \"Initial commit\", 2026-11-11). The official MCP repo is archived.",
+      "sources": [
+        "https://github.com/elevenlabs/elevenlabs-go"
+      ],
+      "foundByLockstep": "no (ruby and go \"no routes\", js gated)",
+      "corpus": "campaign2/corpus-ai.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-ai-05",
+      "org": "togethercomputer",
+      "kind": "missing-in-sdk",
+      "title": "together-py has 36 post-training endpoints (`/v1/rl/*`, `/v1/shaping/*`) that together-typescript and together-go do not. `.stats.yml`: 179 vs 144 vs 145. May be deliberate (Python first); the repos do not say.",
+      "sources": [
+        "https://github.com/togethercomputer/together-py/blob/main/api.md"
+      ],
+      "foundByLockstep": "yes, as \"low\", and in the full-org run below 28 false \"high\" findings",
+      "corpus": "campaign2/corpus-ai.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-ai-06",
+      "org": "replicate",
+      "kind": "release-state",
+      "title": "Three published packages point to repos that 404: PyPI `replicate` 2.0.0b4 (2025-12-18) to `github.com/replicate/replicate-python-beta`; npm `replicate` 2.0.0-alpha.74 (2025-12-18) to `replicate-typescript-stainless`; Go module `replicate-go` v0.26.0 (proxy.golang.org, 2024-10-11). The public CLI pins `replicate-go v0.21.0` and was last released v0.8.0, 2024-06-20. Stable PyPI is still 1.0.7 (2025",
+      "sources": [
+        "https://pypi.org/pypi/replicate/2.0.0b4/json",
+        "https://registry.npmjs.org/replicate/2.0.0-alpha.74",
+        "https://github.com/replicate/replicate-go"
+      ],
+      "foundByLockstep": "no (only \"cli release lag\" and a docs-only \"unreleased changes\")",
+      "corpus": "campaign2/corpus-ai.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-content-commerce-01",
+      "org": "docusign",
+      "operation": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_send",
+      "kind": "missing-in-sdk",
+      "title": "The PHP SDK v10.0.0 (Packagist, 2026-10-29) lacks 12 eSignature operations that Node 10.1.0, Java 6.9.0 and Python 8.0.0 have, e.g. `POST /v2.1/accounts/{accountId}/envelopes/generate_and_send`, `generate_and_convert`, `archive_metadata`, `recommendations`. The changelogs say why: PHP 10.0.0 targets \"eSignature API v2.1-26.2.01.01\", Node 10.1.0 targets \"v2.1-26.3.01.02\". Separately, the public `es",
+      "sources": [
+        "https://github.com/docusign/docusign-esign-node-client/blob/8db7fc5/src/api/EnvelopesApi.js#L1850",
+        "https://github.com/docusign/docusign-esign-php-client/blob/b31ffbb/CHANGELOG.md#L6",
+        "https://github.com/docusign/docusign-esign-node-client/blob/8db7fc5/CHANGELOG.md#L5"
+      ],
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-content-commerce-02",
+      "org": "shipengine",
+      "operation": "GET /v1/labels/{id}/void",
+      "kind": "drift",
+      "title": "Java SDK: the overload `voidLabelWithLabelId(String labelId, Map config)` sends `GET /v1/labels/{id}/void`; the other overload and the spec use `PUT`. Lockstep read this call site but did not judge Java. Separately, every SDK wraps 8 or 9 of the 97 spec operations.",
+      "sources": [
+        "https://github.com/ShipEngine/shipengine-java/blob/724c1ae/src/main/java/com/shipengine/ShipEngine.java#L334-L337"
+      ],
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-content-commerce-03",
+      "org": "easypost",
+      "operation": "PUT /users/{id}",
+      "kind": "drift",
+      "title": "Ruby 7.8.1 sends `PUT /users/{id}` and `PUT /carrier_accounts/{id}`; the docs, Node, Python and Go use `PATCH`.",
+      "sources": [
+        "https://github.com/EasyPost/easypost-ruby/blob/16d18a4/lib/easypost/services/user.rb#L29",
+        "https://docs.easypost.com/docs/users"
+      ],
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-content-commerce-04",
+      "org": "goshippo",
+      "kind": "release-state",
+      "title": "The Speakeasy PHP SDK cannot be installed as documented: the README tells users to add a repository with `\"url\": \"<UNSET>.git\"` and require `\"Shippo\": \"*\"`; `composer.json` names it `shippo/api`, which is not on Packagist (404). The only Packagist package is the legacy `shippo/shippo-php` v2.0.0 (2022-01-19). The Java README gives `com.goshippo:shippoSDK:1.0.0-beta.1` (404 on Maven Central); the r",
+      "sources": [
+        "https://github.com/goshippo/shippo-php-sdk/blob/1304884/README.md#L37-L50",
+        "https://repo.packagist.org/p2/shippo/api.json",
+        "https://github.com/goshippo/shippo-java-sdk/blob/890a515/README.md#L54-L65",
+        "https://repo1.maven.org/maven2/com/goshippo/shippo-sdk/maven-metadata.xml"
+      ],
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-content-commerce-05",
+      "org": "lob",
+      "operation": "POST /campaigns/{id}/send",
+      "kind": "missing-in-sdk",
+      "title": "Three spec resources are absent from all four Lob SDKs I cloned (TS 1.4.2, Python, Go 1.1.2, Ruby 6.1.0): Booklets (in the spec since 2024-07-03), URL Shortener `/links` and `/domains` (since 2023-04-11), Informed Delivery campaigns (since 2024-09-10), plus `POST /campaigns/{id}/send`. Ruby covers 83 of the spec's 105 operations.",
+      "sources": [
+        "https://github.com/lob/lob-openapi/tree/main/resources/booklets",
+        "https://github.com/lob/lob-typescript-sdk"
+      ],
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-content-commerce-06",
+      "org": "contentful",
+      "kind": "drift",
+      "title": "The official Python, Ruby and PHP Management SDKs have no Releases, Workflows, Tasks, Comments, Scheduled Actions or App Definitions resources; the official JS Management SDK calls all of them (405 operations).",
+      "sources": [
+        "https://github.com/contentful/contentful-management.js/tree/328428c/lib/adapters/REST/endpoints",
+        "https://github.com/contentful/contentful-management.py/tree/6384b17/contentful_management"
+      ],
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-content-commerce-07",
+      "org": "sanity-io",
+      "operation": "/data/query",
+      "kind": "drift",
+      "title": "`sanity-php` has had no code change since its last release (v1.5.2, 2024-01-27; one README commit after) and calls only `/data/query`, `/data/doc`, `/data/mutate` and `/assets`; the JS client also sends `actions` (`dataMethods.ts:750`).",
+      "sources": [
+        "https://github.com/sanity-io/sanity-php/blob/3a0c437/lib/Client.php#L75"
+      ],
+      "corpus": "campaign2/corpus-content-commerce.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-identity-01",
+      "org": "okta",
+      "operation": "/api/v1/telephony-providers",
+      "kind": "missing-in-sdk",
+      "title": "`okta-sdk-python` 3.4.7 (PyPI 2026-10-27) has no Custom Telephony Provider API. The public spec has it (`okta-management-openapi-spec/dist/current/management-minimal.yaml:23574` `/api/v1/telephony-providers`), Node has had it since 2026-02-02 (`src/generated/apis/CustomTelephonyProviderApi.js`), Go since 2026-03-24 (`okta/api_custom_telephony_provider.go:389`). Python is generated from its own cop",
+      "sources": [],
+      "foundByLockstep": "No. Python read 707 ops, gate said low",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-identity-02",
+      "org": "ory",
+      "operation": "GET /.well-known/webauthn",
+      "kind": "stale-release",
+      "title": "npm `@ory/client` and `@ory/client-fetch` latest is 1.22.66 (2026-07-28). PyPI `ory-client`, Go `client-go` and Maven `ory-client` are 1.22.94 (2026-11-16). Spec v1.22.94 has 8 operations v1.22.66 lacks: the SAML self-service methods (`/self-service/methods/saml/...`, 6 ops), `GET /.well-known/webauthn`, `POST /projects/{project_id}/opl/validate`. `ory/client-js` README says \"package repository is",
+      "sources": [],
+      "foundByLockstep": "Partly: table shows js lag 111 d, no finding; npm source read 0 sites",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-identity-03",
+      "org": "kinde-oss",
+      "operation": "GET /api/v1/identities",
+      "kind": "missing-in-sdk",
+      "title": "Spec commit `97d8a4c1` (2026-10-07) in `management-api-js` added `GET /api/v1/identities` (`spec/kinde-mgmt-api-specs.yaml:5175`), `GET /api/v1/billing/one_time_purchases` (`:1759`), `DELETE /api/v1/billing/agreements/{agreement_id}` (`:2007`), `POST /api/v1/directories/{directory_id}/rotate_secret` (`:4388`); `GET /api/v1/billing/meter_usage` is also in the spec. JS and PHP SDKs have them; `kinde",
+      "sources": [],
+      "foundByLockstep": "No. Python read 201 ops, gate said low",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-identity-04",
+      "org": "clerk",
+      "operation": "PATCH /sessions/{session_id}",
+      "kind": "drift",
+      "title": "`PATCH /sessions/{session_id}` (UpdateSession) added to the public spec on 2026-11-05; Speakeasy SDKs `clerk-sdk-python` 7.1.0 (generated 2026-11-02) and `clerk-sdk-ruby` 8.0.2 lack it; hand-written Go (`session/client.go:89`) and JS (`packages/backend/src/api/endpoints/SessionApi.ts:101`) have it. A 12 day window, the normal weekly regen may close it.",
+      "sources": [],
+      "foundByLockstep": "Yes, python only (spec mode, F01)",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-identity-05",
+      "org": "descope",
+      "operation": "/v1/mgmt/flow/run",
+      "kind": "stale-release",
+      "title": "`descope-java` lacks about 70 management routes that node, python and go all define. Examples: `/v1/mgmt/flow/run` (node `lib/management/paths.ts:230`, python `descope/management/common.py:300`, go `descope/api/client.go:233`), `/v1/mgmt/tenant/patch` (`paths.ts:93`, `common.py:130`, `client.go:95`), project snapshot export, import and validate, management keys, lists, families. None in `descope-j",
+      "sources": [],
+      "foundByLockstep": "No. 0 routes read in all 4 SDKs",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-identity-06",
+      "org": "workos",
+      "operation": "/directory_users",
+      "kind": "release-state",
+      "title": "The public spec lacks the passwordless endpoints every SDK calls (`workos-python/src/workos/passwordless.py:2` \"not yet in the OpenAPI spec\"). Node and python still call `/directory_users` and `/directory_groups`, which the spec marks deprecated, while go migrated. `workos-node` also calls `/flag_rules`, `/flag_targets` (`src/feature-flags/feature-flags.ts:43`), absent from the spec and from the o",
+      "sources": [],
+      "foundByLockstep": "Passwordless yes (as T-weak); deprecation framed backwards",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-identity-07",
+      "org": "auth0",
+      "kind": "stale-release",
+      "title": "Management SDKs are in step (section 3a). `auth0-mcp-server` `package.json:62` depends on `\"auth0\": \"^4.37.0\"`, which npm tags `legacy-v4`; latest is 7.8.0 (three majors).",
+      "sources": [],
+      "foundByLockstep": "No",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-identity-08",
+      "org": "firebase",
+      "operation": "PATCH /config",
+      "kind": "missing-in-sdk",
+      "title": "Feature parity gap, not API drift: Identity Toolkit project config (`GET`/`PATCH /config`) is in node (`src/auth/auth-api-request.ts:2039`) and go (`auth/project_config_mgt.go:35`), absent in python and java (grep).",
+      "sources": [],
+      "foundByLockstep": "No (the go call was not read)",
+      "corpus": "campaign2/corpus-identity.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-01",
+      "org": "github",
+      "operation": "GET /agents/repos/{owner}/{repo}/automations",
+      "kind": "stale-release",
+      "title": "octokit's REST endpoint table has not taken a spec update since 2026-08-01. The bot PR \"GitHub OpenAPI specifications changed\" has been open and blocked since 2026-08-29. 308 operations in GitHub's current spec are not in the table (for example `GET /agents/repos/{owner}/{repo}/automations`), and 42 table routes are not in the current spec (for example team discussions, `POST /orgs/{org}/teams/{te",
+      "sources": [
+        "https://github.com/octokit/plugin-rest-endpoint-methods.js/pull/866",
+        "https://github.com/github/rest-api-description"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-02",
+      "org": "vercel",
+      "operation": "POST /v3/certs",
+      "kind": "drift",
+      "title": "Two official surfaces call different versions of the same endpoint. The CLI issues certificates with `POST /v3/certs` and deletes them with `DELETE /v5/certs/{id}`; the public spec and `@vercel/sdk` use `/v8/certs`. The CLI deletes domains with `DELETE /v3/domains/{domain}`; the spec documents `DELETE /v6/domains/{domain}`. 28 CLI calls in total target a version the spec does not document.",
+      "sources": [
+        "https://github.com/vercel/vercel/blob/155eacfa16840e68ae54bc50ee72fc8e16733857/packages/cli/src/util/certs/issue-cert.ts#L13"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-03",
+      "org": "netlify",
+      "operation": "PUT /api/v1/sites/{site_id}",
+      "kind": "missing-in-sdk",
+      "title": "The official MCP server updates a site with `PUT /api/v1/sites/{site_id}`; the public spec documents only GET, PATCH and DELETE on that path. The CLI also uses `POST /api/v1/live_sessions`, which is not in the spec.",
+      "sources": [
+        "https://github.com/netlify/netlify-mcp/blob/8b733c65566af1ccb2a92987211802c98388f926/src/tools/project-tools/update-project-forms.ts#L36",
+        "https://github.com/netlify/cli/blob/ddad5fa28a92adce4137ef44d654cec375d8d932/src/utils/live-tunnel.ts#L39",
+        "https://github.com/netlify/open-api/blob/master/swagger.yml"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-04",
+      "org": "cloudflare",
+      "operation": "GET /zones/{zone_id}/smart_shield",
+      "kind": "drift",
+      "title": "Whole GA product areas in the public spec have no method in any of the three official SDKs: Smart Shield (`GET /zones/{zone_id}/smart_shield` and 9 more, `x-fern-availability: generally-available`) and Workers Builds (40 operations under `/accounts/{account_id}/builds/`). A search for `smart_shield` in cloudflare-typescript, -python and -go returns nothing.",
+      "sources": [
+        "https://github.com/cloudflare/api-schemas",
+        "https://github.com/cloudflare/cloudflare-typescript"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-05",
+      "org": "digitalocean",
+      "operation": "GET /v2/droplet_upgrades",
+      "kind": "missing-in-sdk",
+      "title": "droplet_kit calls `GET /v2/droplet_upgrades`, which is in neither DigitalOcean's public spec nor godo nor pydo. Separately, the deprecation notice is committed but unreleased: RubyGems still serves 3.22.0 as \"the official Ruby library for DigitalOcean's API\".",
+      "sources": [
+        "https://github.com/digitalocean/droplet_kit/blob/6825e707f4bebbb08921c9353fc3d00a5df22f62/lib/droplet_kit/resources/droplet_upgrade_resource.rb#L8",
+        "https://rubygems.org/gems/droplet_kit"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-06",
+      "org": "fly",
+      "operation": "POST /v1/apps/{app_name}/machines/{machine_id}/memory/reclaim",
+      "kind": "drift",
+      "title": "The Machines spec has `POST /v1/apps/{app_name}/machines/{machine_id}/memory/reclaim`, `GET /v1/postgres/{id}/queries/slow` and `/queries/active`. The strings `reclaim`, `queries/slow` and `queries/active` appear in no Go file of fly-go or flyctl.",
+      "sources": [
+        "https://docs.machines.dev/openapi.json",
+        "https://github.com/superfly/fly-go"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-07",
+      "org": "supabase",
+      "operation": "POST /factors",
+      "kind": "missing-in-sdk",
+      "title": "The public Auth spec lags the SDK: `auth_v1_openapi.json` has 16 paths, with no MFA factors and no passkeys. auth-js calls 58 distinct auth operations, 43 of them not in that spec, for example `POST /factors`.",
+      "sources": [
+        "https://github.com/supabase/supabase/blob/master/apps/docs/spec/auth_v1_openapi.json",
+        "https://github.com/supabase/supabase-js/blob/f5013780c00ae1796922a103f659ded2e2503c00/packages/core/auth-js/src/GoTrueClient.ts#L5882"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-infra-08",
+      "org": "planetscale",
+      "kind": "drift",
+      "title": "planetscale-go's last tag is v0.178.0 (2026-07-09). main is 81 commits ahead, including \"Sync API client from planetscale/cli@...\" merges up to 2026-10-21, so Go module users miss three months of API client changes.",
+      "sources": [
+        "https://github.com/planetscale/planetscale-go/compare/v0.178.0...main"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-infra-09",
+      "org": "hashicorp",
+      "kind": "drift",
+      "title": "vault-client-go, the generated Go client, is still \"BETA\". Its last release is v0.4.3 (2023-12-18) and its committed spec is Vault 1.15.0, while the hand-written `vault/api` module is at v1.23.0 (2026-03-23).",
+      "sources": [
+        "https://github.com/hashicorp/vault-client-go"
+      ],
+      "corpus": "campaign2/corpus-infra.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-messaging-01",
+      "org": "postmark",
+      "operation": "POST /email/bulk",
+      "kind": "missing-in-sdk",
+      "title": "Bulk email (`POST /email/bulk`, `GET /email/bulk/{id}`) is in postmark.js and postmark-python, absent from postmark-php (last release v7.0.0, 2025-07-11) and postmark-java (source has no `email/bulk`)",
+      "sources": [
+        "https://github.com/ActiveCampaign/postmark.js/blob/main/src/client/ServerClient.ts#L162",
+        "https://github.com/ActiveCampaign/postmark-python/blob/main/postmark/models/outbound/manager.py#L159",
+        "https://github.com/ActiveCampaign/postmark-php",
+        "https://postmarkapp.com/developer/api/bulk-email"
+      ],
+      "foundByLockstep": "yes for php (F01); java not judged",
+      "corpus": "campaign2/corpus-messaging.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-messaging-02",
+      "org": "vonage",
+      "kind": "missing-in-sdk",
+      "title": "Python SDK v4 has no `conversations`, `media`, `audit`, `redact`, `reports`, `pricing`, `number-insight-v2` packages; the Node SDK ships all seven",
+      "sources": [
+        "https://github.com/Vonage/vonage-python-sdk",
+        "https://github.com/Vonage/vonage-node-sdk/tree/main/packages"
+      ],
+      "foundByLockstep": "yes (F01, F03, F06), mixed with 7 false items",
+      "corpus": "campaign2/corpus-messaging.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-messaging-03",
+      "org": "mailchimp",
+      "operation": "/3.0/sms-campaigns",
+      "kind": "drift",
+      "title": "The only published Marketing SDKs are from 2022-11-02 (npm `@mailchimp/mailchimp_marketing` 3.0.80, PyPI `mailchimp-marketing` 3.0.80). The current public spec has 37 operations they lack (all of `/3.0/sms-campaigns`, `/3.0/audiences/{id}/contacts`, list surveys, `/3.0/segments`). The new Fern SDKs (Oct 2026) are not published and still miss `/3.0/segments`",
+      "sources": [
+        "https://github.com/mailchimp/fern-marketing-api-docs/blob/main/fern/apis/mailchimp-openapi/openapi.json",
+        "https://github.com/mailchimp/mailchimp-marketing-python",
+        "https://pypi.org/project/mailchimp-marketing/"
+      ],
+      "foundByLockstep": "segments yes (F01); the 37-op gap was buried under 25 false prefix findings",
+      "corpus": "campaign2/corpus-messaging.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-messaging-04",
+      "org": "sendgrid",
+      "operation": "PATCH /mail_settings/spam_check",
+      "kind": "missing-in-sdk",
+      "title": "`sendgrid-python/USAGE.md` documents 16 operations that are not in Twilio's own `sendgrid-oai` spec, e.g. `PATCH /mail_settings/spam_check` (USAGE.md line 2551), `/mail_settings/bcc`, `/mail_settings/plain_content`, `/partner_settings/new_relic`, `/subusers/{id}/monitor`; the spec's `tsg_mail_settings_v3.json` has no such paths. 176 spec operations (mostly `/marketing/*`) are not in USAGE.md",
+      "sources": [
+        "https://github.com/sendgrid/sendgrid-python/blob/main/USAGE.md",
+        "https://github.com/twilio/sendgrid-oai/blob/main/spec/json/tsg_mail_settings_v3.json"
+      ],
+      "foundByLockstep": "no (docs drift; `docs-check` not run here)",
+      "corpus": "campaign2/corpus-messaging.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-messaging-05",
+      "org": "mailgun",
+      "operation": "POST /v1/analytics/logs",
+      "kind": "drift",
+      "title": "Logs API `POST /v1/analytics/logs` is in mailgun.js (`lib/Classes/Logs/LogsClient.ts:97`) and in the MCP server's spec, with no reference in mailgun-go or mailgun-php source (grep, needs a human confirm)",
+      "sources": [
+        "https://github.com/mailgun/mailgun.js/blob/master/lib/Classes/Logs/LogsClient.ts#L97",
+        "https://github.com/mailgun/mailgun-go",
+        "https://github.com/mailgun/mailgun-php"
+      ],
+      "foundByLockstep": "no (js, go not judged)",
+      "corpus": "campaign2/corpus-messaging.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-messaging-06",
+      "org": "slackapi",
+      "kind": "release-state",
+      "title": "The only public OpenAPI spec (archived 2021-09-07) has 174 methods; python-slack-sdk's WebClient calls 347 method names, 183 of them not in the spec (e.g. `canvases.create`, `assistant.threads.setSuggestedPrompts`, `admin.apps.mcp.servers.list`)",
+      "sources": [
+        "https://github.com/slackapi/slack-api-specs",
+        "https://github.com/slackapi/python-slack-sdk/blob/main/slack_sdk/web/client.py"
+      ],
+      "foundByLockstep": "no",
+      "corpus": "campaign2/corpus-messaging.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-messaging-07",
+      "org": "discord",
+      "kind": "drift",
+      "title": "Spec `InteractionCallbackTypes` has 1, 4 to 9, 12 `LAUNCH_ACTIVITY`, 13 `SOCIAL_LAYER_SKU_PURCHASE_ELIGIBILITY`; discord-interactions-python (PyPI 0.4.0, 2022-05-17, last commit same day) stops at 9; discord-interactions-js has 12 but not 13, and still has 10 `PREMIUM_REQUIRED`, which the spec dropped",
+      "sources": [
+        "https://github.com/discord/discord-interactions-python/blob/main/discord_interactions/__init__.py#L15",
+        "https://github.com/discord/discord-interactions-js/blob/main/src/index.ts",
+        "https://github.com/discord/discord-api-spec/blob/main/specs/openapi.json"
+      ],
+      "foundByLockstep": "no (enum, not a route)",
+      "corpus": "campaign2/corpus-messaging.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-observability-01",
+      "org": "launchdarkly",
+      "kind": "drift",
+      "title": "The production spec removed the \"Release policies (beta)\" tag. `ldcli` synced today and dropped the command group; the five REST clients (v25.2.0, 2026-11-12) and the MCP server (v0.7.2) still ship the 6 release-policies operations (`api-client-go/api_release_policies_beta.go`) and lack 18 new ones (flag release plans, environment release plans, segment scheduled changes).",
+      "sources": [
+        "https://github.com/launchdarkly/ldcli/commit/85f30b2",
+        "https://github.com/launchdarkly/api-client-go/blob/93f4404ace/api/openapi.yaml",
+        "https://github.com/launchdarkly/mcp-server/blob/a169b3623f/schemas/openapi.json"
+      ],
+      "foundByLockstep": "no (cannot judge)",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-observability-02",
+      "org": "datadog",
+      "operation": "GET /api/v2/cloud_auth/aws/persona_mapping",
+      "kind": "release-state",
+      "title": "PyPI `datadog-api-client` 2.62.0 (2026-10-13) is 5 weeks and at least 100 \"Regenerate client\" commits behind `master`. The v2 spec on `master` has 187 operations the release lacks and lacks 34 the release still exposes (for example `GET /api/v2/cloud_auth/aws/persona_mapping`, `DELETE /api/v2/security_monitoring/cloud_workload_security/agent_rules/{}`); in v1, 11 operations became deprecated.",
+      "sources": [
+        "https://github.com/DataDog/datadog-api-client-python/blob/2.62.0/.generator/schemas/v2/openapi.yaml",
+        "https://github.com/DataDog/datadog-api-client-python/blob/fa5d22a539/.generator/schemas/v2/openapi.yaml",
+        "https://pypi.org/pypi/datadog-api-client/json"
+      ],
+      "foundByLockstep": "no (crash, then cannot judge)",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-observability-03",
+      "org": "pagerduty",
+      "operation": "/response_plays",
+      "kind": "release-state",
+      "title": "`go-pagerduty` still exposes 6 Response Play methods (`ListResponsePlays` ... `RunResponsePlay`, `response_play.go:60-118`, no deprecation marker); the current public spec has no `/response_plays` path, only a deprecated `response_play_id` parameter and property. Its last tag is v1.8.0 (2024-01-09), with 53 commits since.",
+      "sources": [
+        "https://github.com/PagerDuty/go-pagerduty/blob/e4de2e38c6/response_play.go",
+        "https://github.com/PagerDuty/api-schema/blob/5eead297/reference/REST/openapiv3.json"
+      ],
+      "foundByLockstep": "**yes**, F54 (medium, ranked 54 of 71)",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-observability-04",
+      "org": "grafana",
+      "operation": "POST /folders",
+      "kind": "release-state",
+      "title": "The official MCP server calls ops the Grafana spec marks deprecated with a replacement: `CreateFolder` (`POST /folders`, spec says use `/apis/folder.grafana.app/v1/...`) at `tools/folder.go:32`, dashboard version history (`GET /dashboards/uid/{uid}/versions`) at `tools/dashboard_versions.go:52,106`, `GET /datasources/name/{name}` at `internal/datasource/datasource.go:97`. Root cause: `grafana-open",
+      "sources": [
+        "https://github.com/grafana/mcp-grafana/blob/7c329321c7/tools/folder.go",
+        "https://github.com/grafana/grafana/blob/main/public/api-merged.json"
+      ],
+      "foundByLockstep": "no",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-observability-05",
+      "org": "segmentio",
+      "kind": "stale-release",
+      "title": "`terraform-provider-segment` pins `github.com/segmentio/public-api-sdk-go v0.0.0-20250113195817-34106b6e08dd`, which is API 57.3.0; the SDK is at 74.0.1, with 5 API groups added since (activations, credentials, customer insights, live plugins, space schema).",
+      "sources": [
+        "https://github.com/segmentio/terraform-provider-segment/blob/4a26ba1f35/go.mod"
+      ],
+      "foundByLockstep": "no (not in scope of `fleet`)",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-observability-06",
+      "org": "getsentry",
+      "operation": "GET /organizations/{org}/issues-stats",
+      "kind": "release-state",
+      "title": "The public spec repo was archived on 2026-11-14. The REST SDK `@sentry/api` 2.10.1 already sends 11 operations the last public spec does not list: `GET /organizations/{org}/issues-stats`, `monitors-stats`, `uptime-stats`, `open-periods`, `dashboards/starred`, `explore/saved`, `POST /agent-handoff`, a monitor environment `DELETE`, and others.",
+      "sources": [
+        "https://github.com/getsentry/sentry-api-schema/blob/d8e95f7f3c/openapi-derefed.json"
+      ],
+      "foundByLockstep": "no (good read rejected by the gate)",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-observability-07",
+      "org": "posthog",
+      "operation": "/api/projects/{project_id}/llm_prompts/name/{prompt_name}/",
+      "kind": "missing-in-sdk",
+      "title": "`posthog-python` (`posthog/ai/prompts.py:903`) and `posthog-js` (`packages/ai/src/prompts.ts:636`) call `/api/environments/@current/llm_prompts/name/{name}/`; the public schema documents only `/api/projects/{project_id}/llm_prompts/name/{prompt_name}/` and has no `/api/environments/` path at all. Probably an undocumented alias that works.",
+      "sources": [
+        "https://us.posthog.com/api/schema/",
+        "https://github.com/PostHog/posthog-python/blob/933c3c7369/posthog/ai/prompts.py",
+        "https://github.com/PostHog/posthog-js/blob/019218ea74/packages/ai/src/prompts.ts"
+      ],
+      "foundByLockstep": "no",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-observability-08",
+      "org": "mixpanel",
+      "operation": "GET /track",
+      "kind": "drift",
+      "title": "`mixpanel-node` sends `GET /track` (`lib/mixpanel-node.js:238`) and `GET /engage` (`lib/people.js:124,184`) with base64 `data` in the query; the ingestion spec models only `POST`. Its prose allows \"POST or GET\" for engage and groups (`ingestion.openapi.yaml:820,1366`), so this is a spec-model gap more than a bug.",
+      "sources": [
+        "https://github.com/mixpanel/mixpanel-node/blob/a33c6bca7b/packages/mixpanel/lib/people.js",
+        "https://github.com/mixpanel/docs/blob/main/openapi/ingestion.openapi.yaml"
+      ],
+      "foundByLockstep": "no",
+      "corpus": "campaign2/corpus-observability.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-payments-01",
+      "org": "adyen",
+      "kind": "missing-in-sdk",
+      "title": "Go SDK is on Checkout API v71, the other SDKs on v72; `adyen-openapi` has `CheckoutService-v72.json`. Go has no `checkout` entry in its `sdk-generation-log/`, node's says generated 2026-10-22.",
+      "sources": [],
+      "foundByLockstep": "no (no Adyen source read)",
+      "corpus": "campaign2/corpus-payments.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-payments-02",
+      "org": "square",
+      "operation": "GET /reporting/v1/meta",
+      "kind": "missing-in-sdk",
+      "title": "Public spec lags the SDKs: node and python call `GET /reporting/v1/meta`, `POST /reporting/v1/load`, `GET /oauth2/authorize`, which `connect-api-specification/api.json` (release 2026-09-16, same day as the SDKs) does not declare. Separately, the Ruby gem ships the old APIMatic client in `lib/square_legacy/`, which lacks 20 current endpoints (bank-accounts create, channels, ...).",
+      "sources": [],
+      "foundByLockstep": "no (all sources not judged)",
+      "corpus": "campaign2/corpus-payments.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-payments-03",
+      "org": "paypal",
+      "operation": "POST /v2/payments/find-eligible-methods",
+      "kind": "missing-in-sdk",
+      "title": "(1) `POST /v2/payments/find-eligible-methods` is in `payments_payment_v2.json` (spec repo updated 2026-04-07) and in none of the PayPal Server SDKs (string absent in ts, python, java, ruby; last SDK release 2026-08-21). (2) The SDKs call `GET /v1/billing/subscriptions` (`list_subscriptions`), which `billing_subscriptions_v1.json` does not declare (only POST).",
+      "sources": [],
+      "foundByLockstep": "no",
+      "corpus": "campaign2/corpus-payments.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-payments-04",
+      "org": "plaid",
+      "operation": "/user/transfer/limits/get",
+      "kind": "missing-in-sdk",
+      "title": "Python 46.0.0, Ruby 53.0.0 and Java 47.0.0 are built from OAS `2020-09-14_1.778.0`; Node 51.0.0 and Go v50 from `1.799.0`; the spec repo is at `1.822.2`. `/user/transfer/limits/get` (public since 1.796.1) is in node and go, absent from python and ruby.",
+      "sources": [],
+      "foundByLockstep": "no (all sources not judged; with `--spec` it would also have reported 4 false misses in ruby)",
+      "corpus": "campaign2/corpus-payments.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-payments-05",
+      "org": "razorpay",
+      "operation": "PUT /v1/customers/{id}/tokens/{token_id}/cancel",
+      "kind": "drift",
+      "title": "`PUT /v1/customers/{id}/tokens/{token_id}/cancel` exists only in the Python SDK (`Token.cancel`). Go, Node and PHP lack it, and Razorpay's own MCP server, built on razorpay-go, hand-builds the URL to work around it.",
+      "sources": [],
+      "foundByLockstep": "no (MCP read shows the raw call, but nothing joins it to the SDK)",
+      "corpus": "campaign2/corpus-payments.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-payments-06",
+      "org": "transferwise",
+      "kind": "drift",
+      "title": "n/a (no SDK)",
+      "sources": [],
+      "foundByLockstep": "n/a",
+      "corpus": "campaign2/corpus-payments.md",
+      "inLock": false,
+      "matchable": false
+    },
+    {
+      "id": "corpus-payments-07",
+      "org": "coinbase",
+      "operation": "POST /v1/portfolios/{p}/wallets/{w}/transactions",
+      "kind": "missing-in-sdk",
+      "title": "Prime python `create_onchain_transaction` sends `POST /v1/portfolios/{p}/wallets/{w}/transactions`; the spec shipped in the same repo, and the Go, TS and Java SDKs, use `POST .../onchain_transaction`; the spec has only GET on `/transactions`. Also: webhook API (13 ops) only in Go and TS; `POST /api-keys/rotate` missing in Go.",
+      "sources": [],
+      "foundByLockstep": "partly: listed as a low `sdk-only` line plus \"onchain_transaction missing in py\"; not linked as one wrong-path defect",
+      "corpus": "campaign2/corpus-payments.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-01",
+      "org": "intercom",
+      "operation": "POST /fin/start",
+      "kind": "drift",
+      "title": "The Fin Agent API (7 ops: `POST /fin/start`, `/fin/reply`, `/fin/ask`, ...) is in the 2.14 spec that the Fern config generates from, and in none of the 4 Fern SDKs. intercom-node 7.1.0 shipped 2026-11-03 without it.",
+      "sources": [
+        "https://github.com/intercom/Intercom-OpenAPI/blob/main/descriptions/2.14/api.intercom.io.yaml#L1811",
+        "https://github.com/intercom/Intercom-OpenAPI/blob/main/fern/generators.yml#L4"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-02",
+      "org": "intercom",
+      "kind": "drift",
+      "title": "SDKs default to `Intercom-Version: 2.14` (`intercom-node src/BaseClient.ts:142`) while 2.15 to 2.18 are published (2.15 present by 2026-02-09); 2.18 has 277 ops vs 154 in 2.14 (office hours, content snippets, data connectors, audiences: 0 files in any SDK).",
+      "sources": [
+        "https://github.com/intercom/Intercom-OpenAPI/tree/main/descriptions"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-saas-03",
+      "org": "intercom",
+      "operation": "POST /conversations/{id}/run_assignment_rules",
+      "kind": "drift",
+      "title": "python-intercom calls `POST /conversations/{id}/run_assignment_rules` (`src/intercom/conversations/raw_client.py:1217`), present only in specs 2.7 to 2.11 and re-added by `fern/openapi-overrides.yml:602`; and `custom_channel_events/notify_new_conversation` (`custom_channel_events/raw_client.py:60`), which no spec version in the repo declares.",
+      "sources": [],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-04",
+      "org": "intercom",
+      "operation": "GET /users",
+      "kind": "drift",
+      "title": "intercom-go (default branch `v2`, last commit 2021-05-04, README badge \"API Version 1.3\") calls `GET /users`, `GET /users/scroll`, `GET /companies/{id}/users`; no published spec 2.7 to 2.18 has a `/users` path.",
+      "sources": [
+        "https://github.com/intercom/intercom-go/blob/v2/user_api.go#L55"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-05",
+      "org": "hubspot",
+      "operation": "GET /cms/site-search/2026-03/search",
+      "kind": "drift",
+      "title": "`@hubspot/sdk` targets 2026-03 but omits 21 of the 977 ops HubSpot publishes for 2026-03, e.g. `GET /cms/site-search/2026-03/search`, `GET /files/2026-03/files/stat/{path}`, `POST /crm/objects/2026-03/{objectType}/gdpr-delete`, `GET /marketing/emails/2026-03/{emailId}`. 2026-09 adds 228 more ops.",
+      "sources": [
+        "https://github.com/HubSpot/hubspot-sdk-typescript/blob/main/src/resources/cms/site-search.ts#L24"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-06",
+      "org": "zendesk",
+      "operation": "/api/v2/custom_objects",
+      "kind": "missing-in-sdk",
+      "title": "Custom Objects API (31 ops under `/api/v2/custom_objects`, OAS line 4537) is in neither official client: 0 hits for `custom_object` in `zendesk_api_client_rb/lib` or `zendesk_api_client_php/src`. PHP's last Packagist release is v4.1.0, 2025-01-16.",
+      "sources": [
+        "https://developer.zendesk.com/zendesk/oas.yaml",
+        "https://github.com/zendesk/zendesk_api_client_php"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-07",
+      "org": "zendesk",
+      "operation": "GET /v2/apps/{appId}/users",
+      "kind": "release-state",
+      "title": "`GET /v2/apps/{appId}/users` (ListUsers) is in spec 17.15.0 and in neither archived SDK (17.0.x): python has only POST (`users_api.py:319`), JS only POST (`UsersApi.js:75`).",
+      "sources": [
+        "https://github.com/zendesk/sunshine-conversations-api-spec/blob/master/openapi.yaml#L2759"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-08",
+      "org": "asana",
+      "operation": "PUT /teams",
+      "kind": "drift",
+      "title": "ruby-asana `update_team` and php-asana `updateTeam` send `PUT /teams`; the spec only has `PUT /teams/{team_gid}`. Ruby/PHP/Java also miss `/tables`, `/workspaces/{}/agents` and ~90 other spec ops (README: no longer supported; last releases 2023-04-03 rubygems, 2023-03-03 packagist, 2022-09-09 maven).",
+      "sources": [
+        "https://github.com/Asana/ruby-asana/blob/master/lib/asana/resources/gen/teams_base.rb#L109",
+        "https://github.com/Asana/php-asana/blob/master/src/Asana/Resources/Gen/TeamsBase.php#L98",
+        "https://github.com/Asana/openapi/blob/master/defs/asana_oas.yaml#L64752"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-saas-09",
+      "org": "salesforcecli",
+      "kind": "drift",
+      "title": "Two official clients, 29 API versions apart: SalesforcePy defaults to API `37.0` (`SalesforcePy/commons.py:17`), the Android Mobile SDK uses `v66.0` (`ApiVersionStrings.java:42`).",
+      "sources": [
+        "https://github.com/forcedotcom/SalesforcePy/blob/master/SalesforcePy/commons.py#L17",
+        "https://github.com/forcedotcom/SalesforceMobileSDK-Android/blob/dev/libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/ApiVersionStrings.java#L42"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-saas-10",
+      "org": "shopify",
+      "kind": "release-state",
+      "title": "shopify_python_api's newest API version is `2024-10` (`shopify/api_version.py:45`); shopify-api-ruby ships `2026_07` resources. Python is archived and marked deprecated.",
+      "sources": [
+        "https://github.com/Shopify/shopify_python_api/blob/main/shopify/api_version.py#L45"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-saas-11",
+      "org": "airtable",
+      "kind": "missing-in-sdk",
+      "title": "airtable.js last npm release 0.12.2 on 2023-08-16; neither airtable.js nor airtable-ruby references `meta/bases` or webhooks (0 files).",
+      "sources": [
+        "https://www.npmjs.com/package/airtable"
+      ],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-saas-12",
+      "org": "makenotion",
+      "kind": "missing-in-sdk",
+      "title": "Local notion-mcp-server exposes 24 ops; notion-sdk-js has 79 (file uploads, views, comment update/delete absent from the MCP). README steers users to the hosted MCP, so this may be intended.",
+      "sources": [],
+      "corpus": "campaign2/corpus-saas.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-forms-finance-01",
+      "org": "zoom",
+      "operation": "GET /users/{userId}/meeting_summaries",
+      "kind": "missing-in-sdk",
+      "title": " - Zoom's Meetings OpenAPI has `GET /users/{userId}/meeting_summaries` (`ListUserMeetingSummaries`); `@zoom/rivet` 0.4.0 has only `GET /meetings/meeting_summaries` (`meetings/meetings.mjs:1003`). Overall 138 of 865 spec operations across 7 products are not in Rivet 0.4.0 (phone 79, accounts 33, commerce 12, users 6, meetings 4, video-sdk 2, marketplace 2). Links: `https://developers.zoom.us/api/zo",
+      "sources": [
+        "https://developers.zoom.us/api/zoap/meetings/methods/",
+        "https://www.npmjs.com/package/@zoom/rivet"
+      ],
+      "corpus": "campaign2/corpus-forms-finance.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-forms-finance-02",
+      "org": "typeform",
+      "kind": "release-state",
+      "title": "`pip install typeform` installs 1.1.0 from 2019; the code is archived and lacks workspaces, webhooks, insights, theme delete and image delete that the TS client has. Links: `https://pypi.org/project/typeform/`, `https://github.com/Typeform/typeform-python-sdk`.",
+      "sources": [
+        "https://pypi.org/project/typeform/",
+        "https://github.com/Typeform/typeform-python-sdk"
+      ],
+      "corpus": "campaign2/corpus-forms-finance.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-forms-finance-03",
+      "org": "xeroapi",
+      "kind": "stale-release",
+      "title": "the official CLI `@xeroapi/xero-command-line` declares `\"xero-node\": \"^13\"` (`package.json:138`) and its lockfile resolves 13.4.0 (`package-lock.json:6327`); `xero-node` latest is 20.3.0 (2026-11-15) and the official MCP server uses `^20.0.0`. Two official agent surfaces sit on SDK majors 7 apart. Whether this hides missing operations in the CLI is INFERRED.",
+      "sources": [],
+      "corpus": "campaign2/corpus-forms-finance.md",
+      "inLock": true,
+      "matchable": false
+    },
+    {
+      "id": "corpus-forms-finance-04",
+      "org": "ramp-public",
+      "operation": "GET /developer/v1/transactions",
+      "kind": "drift",
+      "title": " - The README says the SDK \"provides synchronous and asynchronous clients for Ramp's Developer API and Agent Tools APIs\", but it wraps 8 of the 278 operations in Ramp's public Developer API spec (`https://docs.ramp.com/openapi/developer-api.json`). There is no `GET /developer/v1/transactions`, no cards, no users, no bills; there is `PATCH /developer/v1/transactions/{id}`. - The CLI's bundled spec ",
+      "sources": [
+        "https://docs.ramp.com/openapi/developer-api.json"
+      ],
+      "corpus": "campaign2/corpus-forms-finance.md",
+      "inLock": true,
+      "matchable": true
+    },
+    {
+      "id": "corpus-forms-finance-05",
+      "org": "modern-treasury",
+      "operation": "GET /api/documents/{id}/download",
+      "kind": "release-state",
+      "title": "`GET /api/documents/{id}/download` (`mt_openapi_spec_v1.yaml:1660`, not deprecated) is in none of node, python, go or java. The deprecated `POST /api/internal_accounts/{id}/request_closure` is still in Node (`src/resources/internal-accounts/internal-accounts.ts:124`) and Java (`InternalAccountServiceImpl.kt`) but not in Python or Go; the `.stats.yml` counts (183 for node, java, kotlin; 182 for pyt",
+      "sources": [],
+      "corpus": "campaign2/corpus-forms-finance.md",
+      "inLock": true,
+      "matchable": true
+    }
+  ]
+}

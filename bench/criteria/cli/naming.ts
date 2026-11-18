@@ -1,0 +1,368 @@
+// cli naming rows. NAM-3 (buyer-first): path params are positional args in path order, and the flag
+// form sends the same request. NAM-5 (buyer-first): the binary, env vars, config dir and User-Agent
+// carry the product's name, never the generator's, and two kits from one build share no variable.
+import { readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { defineCriterion, type RunContext } from "../../core/criterion.js";
+import { editJson, replaceInFile } from "../../core/mutation.js";
+import type { EvidenceRef } from "../../core/types.js";
+import { describeRequest, requestHeader, wireCarries } from "../../core/wire.js";
+import { ref } from "./refs.js";
+import { argvFor, CANARY, cliBindingFor, cliTarget, commandTree, freshHome, GENERATOR_NAMES, hasCli, kebab, productWord, runCli } from "./support.js";
+
+export const nam3 = defineCriterion({
+  id: "cli/NAM-3",
+  area: "cli",
+  version: 1,
+  owner: 7,
+  mode: "machine",
+  buyerFirst: true,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.gh("pkg/cmd/issue/view/view.go", 51, 'Use: "view {<number> | <url>}"'), ref.stripe("pkg/cmd/resource/operation.go", 177, "validators.ExactArgs(len(urlParams))")],
+  applies(ctx) {
+    if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
+    const get = ctx.role("get");
+    if (!get) return { na: "the API has no get-by-id operation" };
+    return Object.keys(get.args.path).length ? true : { na: "the get operation has no path parameter" };
+  },
+  async run(ctx) {
+    const get = ctx.role("get")!;
+    const binding = cliBindingFor(ctx.subject, get.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${get.opKey}`);
+    const values = Object.entries(get.args.path).map(([name, value]) => [name, String(value)] as const);
+    const script = { steps: [{ match: get.match, respond: [get.ok()] }] };
+    const evidence: EvidenceRef[] = [];
+    const carries = (path: string) => values.every(([, value]) => path.includes(encodeURIComponent(value)));
+    const positional = await runCli(ctx, [...binding.argv, ...values.map(([, value]) => value), "--json"], { script });
+    const posPath = positional.wire[0]?.request.path ?? "";
+    evidence.push({ kind: "wire", summary: `${positional.line}: exit ${positional.exit}, ${positional.wire.map(describeRequest).join(" | ") || "no request"}` });
+    if (!positional.wire.length || !carries(posPath)) return ctx.fail(`${binding.argv.join(" ")} <${values.map(([name]) => name).join("> <")}> does not put the positional values in the path (exit ${positional.exit})`, evidence);
+    const flagged = await runCli(ctx, [...binding.argv, ...values.flatMap(([name, value]) => [`--${kebab(name)}`, value]), "--json"], { script });
+    evidence.push({ kind: "wire", summary: `${flagged.line}: exit ${flagged.exit}, ${flagged.wire.map(describeRequest).join(" | ") || "no request"}` });
+    if (!flagged.wire.length || flagged.wire[0]!.request.path !== posPath) return ctx.partial("path params work as positionals; the flag form does not send the same request", evidence);
+    return ctx.pass(`${binding.argv.join(" ")} takes ${values.map(([name]) => `<${name}>`).join(" ")} positionally, and the flag form sends the same ${describeRequest(positional.wire[0]!)}`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "positionals-ignored",
+      describe: "the CLI binds path params only from flags and treats a positional as a stray argument",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("bin/harbor.mjs", "const raw = fromFlag ?? free.shift();", "const raw = fromFlag;", "ignore positional path values"));
+      },
+    },
+  ],
+});
+
+/** Env var names a CLI documents: `help environment` text plus the manifest's names. */
+async function envNames(ctx: RunContext): Promise<{ names: string[]; source: string }> {
+  const names = new Set<string>();
+  const env = ctx.subject.manifest?.env.cli;
+  if (env?.credential) names.add(env.credential);
+  if (env?.baseUrl) names.add(env.baseUrl);
+  const help = await runCli(ctx, ["help", "environment"]);
+  const standard = new Set(["NO_COLOR", "CI", "TERM", "HOME", "XDG_CONFIG_HOME", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "DO_NOT_TRACK", "APPDATA", "PATH", "NODE_USE_ENV_PROXY", "CLICOLOR", "FORCE_COLOR"]);
+  if (help.exit === 0) for (const match of help.stdout.matchAll(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g)) if (!standard.has(match[0])) names.add(match[0]);
+  return { names: [...names], source: help.exit === 0 ? "help environment and the manifest" : "the manifest" };
+}
+
+function filesUnder(dir: string, root = dir, out: string[] = []): string[] {
+  let entries: string[] = [];
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    return out;
+  }
+  for (const name of entries) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) filesUnder(path, root, out);
+    else out.push(relative(root, path));
+  }
+  return out;
+}
+
+const normalized = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export const nam5 = defineCriterion({
+  id: "cli/NAM-5",
+  area: "cli",
+  version: 1,
+  owner: 7,
+  mode: "machine",
+  buyerFirst: true,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.gh("pkg/cmd/root/help_topic.go", 45, "GH_TOKEN"), ref.flyctl("internal/config/config.go", 26, "FLY_ACCESS_TOKEN")],
+  applies(ctx) {
+    if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
+    return ctx.role("get") ?? ctx.role("list") ? true : { na: "the API has no get or list operation to call" };
+  },
+  async run(ctx) {
+    const target = cliTarget(ctx);
+    if (!target) return ctx.unknown("the subject has no CLI load spec");
+    const role = (ctx.role("get") ?? ctx.role("list"))!;
+    const binding = cliBindingFor(ctx.subject, role.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${role.opKey}`);
+    const product = productWord(ctx.subject);
+    const evidence: EvidenceRef[] = [];
+    const fails: string[] = [];
+    const partials: string[] = [];
+    const generatorIn = (text: string) => GENERATOR_NAMES.find((name) => normalized(text).includes(normalized(name)));
+
+    // Binary name.
+    if (generatorIn(target.bin)) fails.push(`the binary ${target.bin} carries a generator's name`);
+    else if (product && !normalized(target.bin).includes(product)) partials.push(`the binary ${target.bin} is not named after ${product}`);
+    evidence.push({ kind: "text", summary: `binary ${target.bin}` });
+
+    // Env vars: product prefix, no generator prefix.
+    const { names, source } = await envNames(ctx);
+    evidence.push({ kind: "text", summary: `env vars from ${source}: ${names.join(", ") || "none"}` });
+    for (const name of names) if (generatorIn(name.split("_")[0]!)) fails.push(`${name} is named after a generator`);
+    if (fails.length) return ctx.fail(fails.join("; "), evidence);
+    const prefix = product?.toUpperCase();
+    const unprefixed = names.filter((name) => prefix && !normalized(name).startsWith(product!) && !generatorIn(name.split("_")[0]!));
+    if (unprefixed.length) partials.push(`${unprefixed.join(", ")} not prefixed with ${prefix}_`);
+
+    // User-Agent and a generator-named credential that must not be used.
+    const script = { steps: [{ match: role.match, respond: [role.ok()] }] };
+    const call = await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script });
+    const ua = call.wire[0] ? requestHeader(call.wire[0], "user-agent") : undefined;
+    evidence.push({ kind: "wire", summary: `User-Agent: ${ua ?? "none"} (exit ${call.exit})` });
+    if (!call.wire.length) return ctx.unknown(`the CLI sent no request for ${role.opKey} (exit ${call.exit}): ${call.stderr.slice(0, 160)}`, evidence);
+    if (ua && generatorIn(ua)) fails.push(`the User-Agent ${ua} names a generator`);
+    else if (!ua || (product && !normalized(ua).includes(product))) partials.push(`the User-Agent ${ua ?? "(none)"} does not name ${product ?? "the product"}`);
+    const foreign = await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script, credential: null, env: { LOCKSTEP_TOKEN: "bench-canary-generator", STAINLESS_API_KEY: "bench-canary-generator", SPEAKEASY_API_KEY: "bench-canary-generator" } });
+    const leaked = foreign.wire.some((exchange) => wireCarries(exchange, "bench-canary-generator"));
+    evidence.push({ kind: "wire", summary: `only generator-named credential vars set: ${foreign.wire.length} requests, canary sent ${leaked}` });
+    if (leaked) fails.push("a credential in a generator-named env var is sent to the API");
+
+    // Config dir: where auth login stores the key.
+    const home = freshHome(ctx);
+    const login = await runCli(ctx, ["auth", "login", "--with-token"], { home, stdin: `${CANARY}\n`, credential: null });
+    if (login.exit === 0) {
+      const files = filesUnder(home);
+      evidence.push({ kind: "file", summary: `auth login wrote ${files.join(", ") || "nothing"} under HOME` });
+      if (files.some((file) => generatorIn(file))) fails.push(`the config path ${files.find((file) => generatorIn(file))} names a generator`);
+      else if (product && files.length && !files.some((file) => normalized(file).includes(product))) partials.push(`the config dir (${files[0]}) is not named after ${product}`);
+    } else evidence.push({ kind: "exit", summary: `auth login --with-token exit ${login.exit}; config dir not checked` });
+
+    // Two kits from one build share no variable (kit subjects only).
+    if (ctx.subject.kind === "kit" && ctx.subject.lockstepCli) {
+      const otherSpec = ctx.subject.specId === "widget" ? "harbor" : "widget";
+      try {
+        const other = await ctx.kit(otherSpec);
+        const otherNames = [other.manifest?.env.cli?.credential, other.manifest?.env.cli?.baseUrl].filter((name): name is string => Boolean(name));
+        const shared = otherNames.filter((name) => names.includes(name));
+        evidence.push({ kind: "text", summary: `the ${otherSpec} kit from the same build reads ${otherNames.join(", ")}; shared: ${shared.join(", ") || "none"}` });
+        if (shared.length) fails.push(`this kit and the ${otherSpec} kit both read ${shared.join(", ")}`);
+      } catch (error) {
+        evidence.push({ kind: "text", summary: `second kit not built: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}` });
+      }
+    }
+    if (fails.length) return ctx.fail(fails.join("; "), evidence);
+    if (partials.length) return ctx.partial(partials.join("; "), evidence);
+    return ctx.pass(`binary, env vars (${names.join(", ")}), config dir and User-Agent carry the product name; no generator-named variable is read`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "generator-token-var",
+      describe: "the CLI reads its key from LOCKSTEP_TOKEN instead of a product-named variable",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("bin/harbor.mjs", '"apiKey": "HARBOR_API_KEY"', '"apiKey": "LOCKSTEP_TOKEN"', "read LOCKSTEP_TOKEN"));
+      },
+    },
+  ],
+});
+
+const STANDARD_VERBS = new Set(["list", "get", "create", "update", "delete"]);
+
+function cliRows(ctx: RunContext | { subject: RunContext["subject"] }) {
+  return (ctx.subject.manifest?.operations ?? []).flatMap((row) => (row.cli ? [{ key: row.key, cli: row.cli }] : []));
+}
+
+export const nam1 = defineCriterion({
+  id: "cli/NAM-1",
+  area: "cli",
+  version: 1,
+  owner: 7,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.vercel("packages/cli/.agents/skills/cli-ux/references/guidelines.md", undefined, "never fuse a verb with a noun, such as create-store"), ref.heroku("src/lib/confirm-command.ts", undefined, "style guide: topics are plural nouns, commands are verbs")],
+  applies(ctx) {
+    if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
+    return cliRows(ctx).length ? true : { na: "the manifest binds no CLI command" };
+  },
+  async run(ctx) {
+    const rows = cliRows(ctx);
+    const shape: string[] = [];
+    const fused: string[] = [];
+    const stutter: string[] = [];
+    for (const { cli } of rows) {
+      const [resource, verb, ...rest] = cli.argv;
+      if (!resource || !verb || rest.length) {
+        shape.push(cli.argv.join(" "));
+        continue;
+      }
+      if (!/^[a-z]+(-[a-z]+)*$/.test(verb)) shape.push(cli.argv.join(" "));
+      else if (!STANDARD_VERBS.has(verb) && [...STANDARD_VERBS].some((std) => verb.startsWith(`${std}-`))) fused.push(cli.argv.join(" "));
+      const parts = verb.split("-");
+      if (parts.length > 1 && parts.every((part) => part === parts[0])) stutter.push(cli.argv.join(" "));
+      else if (resource.replace(/s$/, "") === verb.replace(/s$/, "")) stutter.push(cli.argv.join(" "));
+    }
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${rows.length} commands; off the <resource> <verb> shape: ${shape.length}; fused verb-noun: ${fused.length}${fused.length ? ` (${fused.slice(0, 3).join(", ")})` : ""}; stutter: ${stutter.length}` }];
+    if (shape.length > rows.length / 2) return ctx.fail(`${shape.length} of ${rows.length} commands do not read <resource> <verb>: ${shape.slice(0, 3).join(", ")}`, evidence);
+    const problems = [shape.length ? `${shape.length} commands off the grammar` : "", fused.length ? `${fused.length} fused verb-noun commands (${fused.slice(0, 2).join(", ")})` : "", stutter.length ? `${stutter.length} stuttered commands (${stutter.slice(0, 2).join(", ")})` : ""].filter(Boolean);
+    if (problems.length) return ctx.partial(problems.join("; "), evidence);
+    return ctx.pass(`all ${rows.length} commands read <resource> <verb> with standard or kebab-case action verbs`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "verb-noun-words",
+      describe: "commands become one fused camelCase word per operation",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        const fuse = (value: unknown) => {
+          const manifest = value as { operations: Array<{ cli?: { argv: string[] } }> };
+          for (const row of manifest.operations) if (row.cli) row.cli.argv = [`${row.cli.argv[1]}${row.cli.argv[0]}`.replace(/-(\w)/g, (_, char: string) => char.toUpperCase())];
+          return manifest;
+        };
+        return fx.mutate(base, editJson("surface-manifest.v2.json", fuse, "fuse resource and verb"));
+      },
+    },
+  ],
+});
+
+export const nam2 = defineCriterion({
+  id: "cli/NAM-2",
+  area: "cli",
+  version: 1,
+  owner: 7,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.stripe("pkg/cmd/resource/operation.go", 183, 'flagName := strings.ReplaceAll(prop, "_", "-")')],
+  applies(ctx) {
+    if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
+    return cliRows(ctx).length ? true : { na: "the manifest binds no CLI command" };
+  },
+  async run(ctx) {
+    const rows = cliRows(ctx);
+    const words = new Set<string>();
+    const flags = new Set<string>();
+    for (const { cli } of rows) {
+      for (const word of cli.argv) words.add(word);
+      for (const flag of Object.values(cli.flags)) flags.add(flag.replace(/^-+/, ""));
+      if (cli.bodyFlag) flags.add(cli.bodyFlag.replace(/^-+/, ""));
+    }
+    const tree = await commandTree(ctx);
+    for (const command of tree?.commands ?? []) for (const flag of command.flags ?? []) flags.add(flag.name.replace(/^-+/, ""));
+    const bad = [...words].filter((word) => !/^[a-z][a-z0-9-]*$/.test(word) || /-$|_/.test(word));
+    const badFlags = [...flags].filter((flag) => !/^[a-z][a-z0-9-]*$/.test(flag) || /_/.test(flag));
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${words.size} command words, ${flags.size} flags; not kebab-case: ${[...bad, ...badFlags.map((flag) => `--${flag}`)].slice(0, 6).join(", ") || "none"}` }];
+    const total = words.size + flags.size;
+    const wrong = bad.length + badFlags.length;
+    if (wrong > total * 0.1) return ctx.fail(`${wrong} of ${total} command and flag names are not lowercase kebab-case`, evidence);
+    if (wrong) return ctx.partial(`${wrong} names are not lowercase kebab-case: ${[...bad, ...badFlags].slice(0, 3).join(", ")}`, evidence);
+    return ctx.pass(`all ${words.size} command words and ${flags.size} flags are lowercase kebab-case`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "camel-and-snake",
+      describe: "verbs are camelCase and flags snake_case",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        const bend = (value: unknown) => {
+          const manifest = value as { operations: Array<{ cli?: { argv: string[]; flags: Record<string, string> } }> };
+          for (const row of manifest.operations) {
+            if (!row.cli) continue;
+            row.cli.argv = row.cli.argv.map((word, index) => (index === 1 ? `${word}Item` : `${word}_`));
+            row.cli.flags = Object.fromEntries(Object.entries(row.cli.flags).map(([wire]) => [wire, `--${wire}_x`]));
+          }
+          return manifest;
+        };
+        return fx.mutate(base, editJson("surface-manifest.v2.json", bend, "camelCase verbs, snake_case flags"));
+      },
+    },
+  ],
+});
+
+const STANDARD_FLAGS: Array<{ flag: string; short?: string }> = [
+  { flag: "help", short: "h" },
+  { flag: "version" },
+  { flag: "json" },
+  { flag: "limit" },
+  { flag: "all" },
+  { flag: "yes", short: "y" },
+  { flag: "dry-run" },
+  { flag: "no-input" },
+  { flag: "debug" },
+  { flag: "quiet", short: "q" },
+  { flag: "no-color" },
+  { flag: "base-url" },
+  { flag: "profile" },
+];
+
+export const nam4 = defineCriterion({
+  id: "cli/NAM-4",
+  area: "cli",
+  version: 1,
+  owner: 7,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.clig("content/_index.md", 762, "use standard names for flags"), ref.flyctl("internal/flag/flag.go", 350, "Yes() with shorthand y")],
+  applies(ctx) {
+    if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
+    return ctx.role("list") ?? ctx.role("get") ? true : { na: "the API has no list or get operation to try flags on" };
+  },
+  async run(ctx) {
+    const list = ctx.role("list");
+    const role = (list ?? ctx.role("get"))!;
+    const binding = cliBindingFor(ctx.subject, role.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${role.opKey}`);
+    const script = { steps: list?.pagesScript ? list.pagesScript(1, 2) : [{ match: role.match, respond: [role.ok()] }] };
+    const server = await ctx.server();
+    const missing: string[] = [];
+    const tried: string[] = [];
+    for (const { flag, short } of STANDARD_FLAGS) {
+      if ((flag === "limit" || flag === "all") && !list?.pagesScript) continue;
+      const values = flag === "limit" ? ["2"] : flag === "base-url" ? [server.url] : flag === "profile" ? ["default"] : [];
+      const forms = [`--${flag}`, ...(short ? [`-${short}`] : [])];
+      for (const form of forms) {
+        tried.push(form);
+        const argv = flag === "help" || flag === "version" ? [form] : [...argvFor(binding, role.args), form, ...values, ...(flag === "json" ? [] : ["--json"])];
+        const run = await runCli(ctx, argv, { script });
+        const unknownFlag = run.exit === 2 && /unknown (flag|option)|unrecognized/i.test(run.stderr);
+        if (unknownFlag || (["help", "version"].includes(flag) && run.exit !== 0)) missing.push(form);
+      }
+    }
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${tried.length - missing.length} of ${tried.length} standard flags accepted; missing: ${missing.join(", ") || "none"}` }];
+    if (missing.length > 4) return ctx.fail(`${missing.length} standard flags are missing: ${missing.join(", ")}`, evidence);
+    if (missing.length) return ctx.partial(`missing standard flags: ${missing.join(", ")}`, evidence);
+    return ctx.pass(`all ${tried.length} standard flag forms are accepted`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "nonstandard-flag-names",
+      describe: "standard flags are spelled their own way (--nocolor, --dryrun, --api-base, --assume-yes)",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(
+          base,
+          replaceInFile("bin/harbor.mjs", '{ flag: "no-color", type: "boolean"', '{ flag: "nocolor", type: "boolean"', "rename --no-color"),
+          replaceInFile("bin/harbor.mjs", '{ flag: "dry-run", type: "boolean"', '{ flag: "dryrun", type: "boolean"', "rename --dry-run"),
+          replaceInFile("bin/harbor.mjs", '{ flag: "base-url", type: "string"', '{ flag: "api-base", type: "string"', "rename --base-url"),
+          replaceInFile("bin/harbor.mjs", '{ flag: "yes", short: "y", type: "boolean"', '{ flag: "assume-yes", type: "boolean"', "rename --yes and drop -y"),
+        );
+      },
+    },
+  ],
+});
+
+export const criteria = [nam1, nam2, nam3, nam4, nam5];

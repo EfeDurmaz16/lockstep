@@ -135,14 +135,14 @@ Live third-party traffic stays GET only. Writes run against a reference server b
 **Family.** no-sdk
 **Artifact.** TypeScript `fetch` wrappers produced from the same IR as the Lockstep pair. One exported function per operation. Name is HTTP method plus sanitized path. No resource object, no retries, no typed errors. This is the honest floor, not a product surface.
 **Version.** raw-0.1
-**Command.** `pnpm lockstep compare-raw --lang ts --spec <spec> --out experiments/compare/raw-ts/<id>` (emitter lands in C3; the rule above is frozen now)
+**Command.** `pnpm bench lab compare-raw --lang ts --spec <spec> --out experiments/compare/raw-ts/<id>` (emitter lands in C3; the rule above is frozen now)
 
 ### CMP-raw-requests
 
 **Family.** no-sdk
 **Artifact.** Python `requests` wrappers produced from the same IR as the Lockstep pair. One function per operation. Name is HTTP method plus sanitized path. No resource object, no retries, no typed errors.
 **Version.** raw-0.1
-**Command.** `pnpm lockstep compare-raw --lang py --spec <spec> --out experiments/compare/raw-py/<id>` (emitter lands in C3; the rule above is frozen now)
+**Command.** `pnpm bench lab compare-raw --lang py --spec <spec> --out experiments/compare/raw-py/<id>` (emitter lands in C3; the rule above is frozen now)
 
 ### CMP-lockstep
 
@@ -237,8 +237,8 @@ Vendor cells on a spec-derived reference server print NOT COMPARABLE. They are n
 
 ## C4 run
 
-Instruments D, F, G, H, and I run for every frozen opponent from `lockstep compare-mech`. Spec pairing is Harbor for lockstep, raw, and openapi-generator; the matching K10 slice when the opponent id is a frozen K10 vendor; otherwise no spec. Vendor G and H cells on the spec-derived reference server print NOT COMPARABLE.
+Instruments D, F, G, H, and I run for every frozen opponent from `pnpm bench lab compare-mech`. Spec pairing is Harbor for lockstep, raw, and openapi-generator; the matching K10 slice when the opponent id is a frozen K10 vendor; otherwise no spec. Vendor G and H cells on the spec-derived reference server print NOT COMPARABLE.
 
 ## C5 run
 
-Instrument E runs from `lockstep compare-fresh`. Public changelog HTML or GitHub releases versus npm publish times. A pair counts only when the SDK release notes or version name the API change. Fewer than two pairs is no number and stays in the table. Lockstep, raw-fetch, and raw-requests report Harbor generate wall-clock, not days. GET only.
+Instrument E runs from `pnpm bench lab compare-fresh`. Public changelog HTML or GitHub releases versus npm publish times. A pair counts only when the SDK release notes or version name the API change. Fewer than two pairs is no number and stays in the table. Lockstep, raw-fetch, and raw-requests report Harbor generate wall-clock, not days. GET only.

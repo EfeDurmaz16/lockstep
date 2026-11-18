@@ -4,7 +4,7 @@
 // of routes (verb + path shape); the matrix says which surface has which route,
 // and the findings name the disagreements with file:line evidence on each side.
 import type { DocsExtraction } from "./docs.js";
-import { paramKey, pathShape } from "./normalize.js";
+import { paramKey, pathShape } from "../match/route.js";
 import type { ReleaseInfo } from "./registry.js";
 import type { ExtractionConfidence, HttpVerb, PackageIdentity, RouteExtraction, RouteLanguage } from "./types.js";
 

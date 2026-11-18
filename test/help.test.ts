@@ -18,26 +18,19 @@ describe("cli help", () => {
     expect(help).not.toContain("patrol");
   });
 
-  it("hides lab commands until --all", () => {
+  // Behavior changed on purpose (PR 1, K2): lab instruments moved to `pnpm bench lab`, so help --all
+  // lists only the infra and demo commands that stay in the CLI. The lab texts are pinned in
+  // bench/test/lab/lab-help.test.ts.
+  it("shows infra commands under --all and points at bench for the lab", () => {
     const help = formatHelp(undefined, true);
-    expect(help).toContain("polar-read");
-    expect(help).toContain("campaign");
-    expect(help).toContain("generation-lab");
     expect(help).toContain("quality-pass");
-    expect(help).toContain("learning-score");
-    expect(help).toContain("types <file.d.ts|.pyi>");
-    expect(help).toContain("patrol [--date");
-    expect(help).toContain("ci-proof");
-    expect(help).toContain("mcp-bakeoff");
-    expect(help).toContain("docs-run");
-    expect(help).toContain("kit-benchmark");
-    expect(help).toContain("kit-panel");
-    expect(help).toContain("dx-score");
-    expect(help).toContain("incident-rules");
-    expect(help).toContain("compare-raw");
-    expect(help).toContain("compare-b");
-    expect(help).toContain("compare-mech");
-    expect(help).toContain("compare-fresh");
+    expect(help).toContain("corpus-check <manifest.json>");
+    expect(help).toContain("surface-manifest [spec]");
+    expect(help).toContain("demo-lies");
+    expect(help).toContain("pnpm bench lab help");
+    for (const moved of ["polar-read", "generation-lab", "learning-score", "patrol [--date", "kit-benchmark", "dx-score", "compare-mech"]) {
+      expect(help).not.toContain(moved);
+    }
   });
 
   it("explains a single command", () => {
@@ -57,7 +50,6 @@ describe("cli help", () => {
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");
     expect(formatHelp("quality-pass")).toContain("never invokes a model");
-    expect(formatHelp("learning-score")).toContain("No result can promote");
     expect(formatHelp("nope")).toContain("unknown command nope");
   });
 });

@@ -1,0 +1,117 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/check-engine/false-reds",
+  "level": "wire",
+  "tool": "check",
+  "source": "regrade-evidence/check-engine/cov/*.json (check --json at 9338690, default --limit 20) and the hand triage in regrade/check-engine.md section 4; imported by bench/truth/import/check-engine.mjs",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (check-engine) by mutation and hand triage; the verifying agent re-ran the mutation sets",
+  "labeledAt": "2026-11-17",
+  "note": "cause check-built: the oracle judged a body check's own sweep built from a model that drops required-only anyOf or oneOf branches, while the kit's types carry every needed field. reference-server-pagination: the reference server writes total_count 0 on every page. The one defect: the model lost name, model, description and messenger_writable from POST /data_attributes. The spec each row was seen on is the regrade's copy (sha256 prefix); CE-01 runs the gate spec of the same id, which for clerk-backend is an older Clerk version.",
+  "rows": [
+    {
+      "spec": "clerk-backend",
+      "specSha256Prefix": "25ba7590a005",
+      "operation": "POST /saml_connections",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required field domain or domains missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "GET /audiences",
+      "cause": "reference-server-pagination",
+      "class": "false",
+      "message": "list-audiences-page-2 / generated TypeScript / list audiences page 1: pagination: expected 5 items [123,audience_2,audience_3,audience_4,audience_5], observed 2 [123,audience_2]; list-audiences-page-2 / generated Python / list audiences pag"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "POST /contacts",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required field email or external_id or role missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "GET /content_snippets",
+      "cause": "reference-server-pagination",
+      "class": "false",
+      "message": "list-content-snippets-page-2 / generated TypeScript / list content-snippets page 1: pagination: expected 5 items [123,content-snippet_2,content-snippet_3,content-snippet_4,content-snippet_5], observed 2 [123,content-snippet_2]; list-content"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "POST /conversations/attributes",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required field name and data_type missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "POST /data_attributes",
+      "cause": "model-lost-request-fields",
+      "class": "defect",
+      "message": "oracle: required fields name, model, data_type missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "POST /events",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required fields event_name, created_at, id missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "POST /fin/escalate",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required field conversation_id or user missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "POST /messages",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required fields message_type, body, from, to missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "PUT /visitors",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required field id or user_id missing from the request body"
+    },
+    {
+      "spec": "intercom",
+      "specSha256Prefix": "b0f818d5a9e5",
+      "operation": "POST /visitors/convert",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required fields user.id or user.user_id, visitor.id or visitor.user_id or visitor.email missing from the request body"
+    },
+    {
+      "spec": "whop",
+      "specSha256Prefix": "b681d9c34365",
+      "operation": "POST /payouts",
+      "cause": "check-built",
+      "class": "false",
+      "message": "oracle: required field account_id or user_id missing from the request body"
+    }
+  ],
+  "claims": [
+    {
+      "spec": "whop",
+      "claim": "generated sdk.ts does not typecheck (TS2339 Property 'pages' does not exist on type 'PaymentMethodsResource')",
+      "class": "defect",
+      "note": "claims 2 and 3 true: a generator regression check caught"
+    }
+  ]
+}

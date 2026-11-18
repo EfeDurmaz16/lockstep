@@ -58,6 +58,7 @@ describe("tarball install", () => {
       "docs/security.md",
       "docs/limitations.md",
       "docs/change-impact.md",
+      "src/data/precision.json",
     ]) {
       expect(pkg.files).toContain(path);
     }

@@ -1,0 +1,126 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "cold-start",
+  "rows": [
+    {
+      "id": "cold-start/CS-01",
+      "title": "From a clean directory with the Resend spec: init, generate, check reach exit 0 with no...",
+      "rule": "From a clean directory with the Resend spec: `init`, `generate`, `check` reach exit 0 with no manual edit, inside 5 minutes of machine time.",
+      "section": "cold-start",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1351"
+    },
+    {
+      "id": "cold-start/CS-02",
+      "title": "init without a spec and run <docs url> each print the next command for the no-spec path...",
+      "rule": "`init` without a spec and `run <docs url>` each print the next command for the no-spec path (`fleet` or `recover`).",
+      "section": "cold-start",
+      "buyerFirst": true,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1352"
+    },
+    {
+      "id": "cold-start/CS-03",
+      "title": "The first audit on the Resend SDK shows at most 10 findings and meets PA-02 on them",
+      "rule": "The first `audit` on the Resend SDK shows at most 10 findings and meets PA-02 on them.",
+      "section": "cold-start",
+      "buyerFirst": true,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1353"
+    },
+    {
+      "id": "cold-start/CS-04",
+      "title": "publish --npm --pypi --initial-release as a dry run on the Resend kit exits 0 when the...",
+      "rule": "`publish --npm --pypi --initial-release` as a dry run on the Resend kit exits 0 when the prerequisites are installed (today it fails because `ir.json` is left out above 1.5 MB).",
+      "section": "cold-start",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1354"
+    },
+    {
+      "id": "cold-start/CS-05",
+      "title": "With a prerequisite missing, publish prints one line that names the tool and the instal...",
+      "rule": "With a prerequisite missing, `publish` prints one line that names the tool and the install command, and exits 2.",
+      "section": "cold-start",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1355"
+    },
+    {
+      "id": "cold-start/CS-06",
+      "title": "A kit holds 0 LOCKSTEP_ strings outside lockstep.yaml and lockstep.lock, and the fact c...",
+      "rule": "A kit holds 0 `LOCKSTEP_` strings outside `lockstep.yaml` and `lockstep.lock`, and the fact `credential.env` holds across the TypeScript SDK, Python, Go, the CLI, the MCP server, the `mcp` module, the README and the `serve` banner.",
+      "section": "cold-start",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1356"
+    },
+    {
+      "id": "cold-start/CS-07",
+      "title": "No finding text states an expected value equal to its observed value",
+      "rule": "No finding text states an expected value equal to its observed value.",
+      "section": "cold-start",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1357"
+    },
+    {
+      "id": "cold-start/CS-08",
+      "title": "lockstep help <command> exits 0 with non-empty text for every non-hidden command in the...",
+      "rule": "`lockstep help <command>` exits 0 with non-empty text for every non-hidden command in the registry.",
+      "section": "cold-start",
+      "buyerFirst": false,
+      "owner": 1,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1358"
+    },
+    {
+      "id": "cold-start/CS-09",
+      "title": "lockstep <spec> on the Resend spec ends inside 120 s wall",
+      "rule": "`lockstep <spec>` on the Resend spec ends inside 120 s wall.",
+      "section": "cold-start",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1359"
+    },
+    {
+      "id": "cold-start/CS-10",
+      "title": "the README's first example uses a real resource name and a plausible value",
+      "rule": "the README's first example uses a real resource name and a plausible value.",
+      "section": "cold-start",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "judged",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1360"
+    }
+  ]
+}

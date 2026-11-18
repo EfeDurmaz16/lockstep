@@ -1,0 +1,162 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "architecture",
+  "rows": [
+    {
+      "id": "architecture/AR-01",
+      "title": "inspect, generate and check on the Stripe spec each end without a crash exit, under 3 G...",
+      "rule": "`inspect`, `generate` and `check` on the Stripe spec each end without a crash exit, under 3 GB resident memory.",
+      "section": "architecture",
+      "buyerFirst": true,
+      "owner": 3,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1383"
+    },
+    {
+      "id": "architecture/AR-02",
+      "title": "generate is within 1.15 times anchor fa44b9b, paired A/B, on petstore, Polar and GitHub...",
+      "rule": "`generate` is within 1.15 times anchor `fa44b9b`, paired A/B, on petstore, Polar and GitHub (reads the perf result; `unknown` until perf has run).",
+      "section": "architecture",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1384"
+    },
+    {
+      "id": "architecture/AR-03",
+      "title": "At least 45 of the 53 pinned specs pass inspect, generate and check with exit 0 (nightl...",
+      "rule": "At least 45 of the 53 pinned specs pass `inspect`, `generate` and `check` with exit 0 (nightly tier; `unknown` in other tiers).",
+      "section": "architecture",
+      "buyerFirst": true,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1385"
+    },
+    {
+      "id": "architecture/AR-04",
+      "title": "One kernel: bench lint rule one-kernel passes and bench/data/kernel-debt.json has no en...",
+      "rule": "One kernel: `bench lint` rule one-kernel passes and `bench/data/kernel-debt.json` has no entry that is not in the PR 1 list. Pass needs an empty debt list; a non-empty list that only shrank is partial.",
+      "section": "architecture",
+      "buyerFirst": true,
+      "owner": 1,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1386"
+    },
+    {
+      "id": "architecture/AR-05",
+      "title": "No src file imports bench/; dist/src holds no file of lab piles 1 and 3; npm pack --dry...",
+      "rule": "No `src` file imports `bench/`; `dist/src` holds no file of lab piles 1 and 3; `npm pack --dry-run --json` lists no `bench/` path.",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 1,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1387"
+    },
+    {
+      "id": "architecture/AR-06",
+      "title": "src/cli.ts is at most 200 lines; every command is a registry row with a lazy load; lock...",
+      "rule": "`src/cli.ts` is at most 200 lines; every command is a registry row with a lazy `load`; `lockstep --version` loads at most 12 modules of `dist/src` (counted with a loader hook).",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 1,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1388"
+    },
+    {
+      "id": "architecture/AR-07",
+      "title": "No src file is above 2,000 lines and src is at most 185,000 lines",
+      "rule": "No `src` file is above 2,000 lines and `src` is at most 185,000 lines.",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1389"
+    },
+    {
+      "id": "architecture/AR-08",
+      "title": "Exactly one exported language id type in src (a fixed list of today's eight is the red...",
+      "rule": "Exactly one exported language id type in `src` (a fixed list of today's eight is the red baseline).",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1390"
+    },
+    {
+      "id": "architecture/AR-09",
+      "title": "The static import graph of src has no cycle (own walk, value imports only)",
+      "rule": "The static import graph of `src` has no cycle (own walk, value imports only).",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 3,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1391"
+    },
+    {
+      "id": "architecture/AR-10",
+      "title": "Every fetch( and http(s).request call site in src is in the one network module or in an...",
+      "rule": "Every `fetch(` and `http(s).request` call site in `src` is in the one network module or in an allowlist that only shrinks.",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 2,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1392"
+    },
+    {
+      "id": "architecture/AR-11",
+      "title": "At most 60 function names are defined in more than one src file (177 today)",
+      "rule": "At most 60 function names are defined in more than one `src` file (177 today).",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 3,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1393"
+    },
+    {
+      "id": "architecture/AR-12",
+      "title": "generate on the GitHub spec ends inside 60 s and under 2 GB; the Cloudflare kit has 0 T...",
+      "rule": "`generate` on the GitHub spec ends inside 60 s and under 2 GB; the Cloudflare kit has 0 TypeScript errors.",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1394"
+    },
+    {
+      "id": "architecture/AR-13",
+      "title": "The stage tier run leaves no new directory in the system temp dir",
+      "rule": "The stage tier run leaves no new directory in the system temp dir.",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1395"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Stripe API",
+    "version": "2025-11-17",
+    "baseUrl": "https://api.stripe.com"
+  },
+  "env": {},
+  "packages": {
+    "ts": {
+      "name": "stripe",
+      "entry": "package/cjs/stripe.cjs.node.js",
+      "clientExport": "Stripe"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/customers",
+      "operationId": "GetCustomers",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /v1/customers/{customer}",
+      "operationId": "GetCustomersCustomer",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "retrieve"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "customer"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /v1/customers",
+      "operationId": "PostCustomers",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      }
+    },
+    {
+      "key": "DELETE /v1/customers/{customer}",
+      "operationId": "DeleteCustomersCustomer",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "del"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "customer"
+          }
+        ]
+      }
+    }
+  ]
+}

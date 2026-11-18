@@ -1,0 +1,37 @@
+{
+  "schema": "lockstep.check/v2",
+  "ok": false,
+  "result": "FAIL",
+  "operations": [
+    {
+      "operation": "POST /saml_connections",
+      "operationId": "CreateSAMLConnection",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "fail",
+      "causes": [
+        "oracle: required field domain or domains missing from the request body"
+      ]
+    }
+  ],
+  "operationCount": 264,
+  "oracle": {
+    "status": "fail",
+    "violations": [
+      {
+        "operation": "POST /saml_connections",
+        "operationId": "CreateSAMLConnection",
+        "kind": "body-field",
+        "message": "required field domain or domains missing from the request body",
+        "phase": "sweep",
+        "agents": [
+          "HTTP harness",
+          "generated client"
+        ],
+        "count": 2
+      }
+    ]
+  }
+}

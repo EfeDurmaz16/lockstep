@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
-import { scoreDirectory } from "../src/dx-score.js";
+import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { pythonArgv } from "../src/python-floor.js";

@@ -7,7 +7,8 @@ import { extractRoutes } from "../src/routes/extract.js";
 import { extractJsFile } from "../src/routes/extract-js.js";
 import { extractLexicalFile, type LexLanguage } from "../src/routes/extract-lexical.js";
 import { finalizeCandidates } from "../src/routes/finalize.js";
-import { cleanPath, verbFromName } from "../src/routes/normalize.js";
+import { cleanPath } from "../src/match/route.js";
+import { verbFromName } from "../src/routes/normalize.js";
 
 const FIXTURES = resolve("test/fixtures/fleet");
 

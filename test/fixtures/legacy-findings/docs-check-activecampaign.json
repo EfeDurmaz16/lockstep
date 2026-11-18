@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "source": "https://developers.activecampaign.com/reference",
+  "spec": "/private/tmp/lockstep-research/regrade-out/fleet-report/activecampaign/recover/openapi.json",
+  "sdks": [],
+  "counts": {
+    "pages": 50,
+    "examples": 105,
+    "checked": 0,
+    "ok": 0,
+    "drift": 0,
+    "skipped": 105,
+    "paramDocs": 0,
+    "findings": 5,
+    "errors": 5,
+    "warnings": 0
+  },
+  "examples": [],
+  "prose": [
+    {
+      "kind": "unknown-endpoint",
+      "severity": "error",
+      "file": "https://developers.activecampaign.com/reference/pagination.md",
+      "line": 22,
+      "language": "prose",
+      "message": "GET /3/contacts is named in the docs but is not in the spec",
+      "found": "GET /3/contacts"
+    },
+    {
+      "kind": "unknown-endpoint",
+      "severity": "error",
+      "file": "https://developers.activecampaign.com/reference/update-an-association-1.md",
+      "line": 9,
+      "language": "prose",
+      "message": "PATCH /accountContacts/{id} is named in the docs but is not in the spec",
+      "found": "PATCH /accountContacts/{id}"
+    },
+    {
+      "kind": "unknown-endpoint",
+      "severity": "error",
+      "file": "https://developers.activecampaign.com/reference/create-a-custom-field-value.md",
+      "line": 9,
+      "language": "prose",
+      "message": "PUT /accountCustomFieldData/{id} is named in the docs but is not in the spec",
+      "found": "PUT /accountCustomFieldData/{id}"
+    },
+    {
+      "kind": "unknown-endpoint",
+      "severity": "error",
+      "file": "https://developers.activecampaign.com/reference/list-all-addresslists.md",
+      "line": 11,
+      "language": "prose",
+      "message": "GET /api/3/addresses/{id}/addressList is named in the docs but is not in the spec",
+      "found": "GET /api/3/addresses/{id}/addressList"
+    },
+    {
+      "kind": "unknown-endpoint",
+      "severity": "error",
+      "file": "https://developers.activecampaign.com/reference/list-all-addressgroups.md",
+      "line": 11,
+      "language": "prose",
+      "message": "GET /api/3/addresses/{id}/addressGroup is named in the docs but is not in the spec",
+      "found": "GET /api/3/addresses/{id}/addressGroup"
+    }
+  ],
+  "crawl": {
+    "start": "https://developers.activecampaign.com/reference",
+    "fetched": 50,
+    "skippedByRobots": 0,
+    "failed": [],
+    "limitHit": true,
+    "index": "https://developers.activecampaign.com/reference/llms.txt"
+  },
+  "unmatchedHost": {
+    "host": "123456demo.api-us1.com",
+    "skipped": 1,
+    "requests": 1
+  },
+  "notes": [
+    "stopped at --max-pages 50; more pages exist in scope",
+    "1 of 1 curl and HTTP examples call 123456demo.api-us1.com, which no spec server names, so they were not checked. If it is this API, rerun with --host 123456demo.api-us1.com",
+    "no TypeScript --sdk given: TypeScript and JavaScript SDK calls were not checked",
+    "no Python --sdk given: Python SDK calls were not checked"
+  ]
+}

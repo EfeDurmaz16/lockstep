@@ -1,0 +1,460 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Recovered forms API",
+  "version": "0.0.0-draft"
+ },
+ "servers": [
+  {
+   "url": "https://api.forms.test"
+  }
+ ],
+ "paths": {
+  "/folder": {
+   "post": {
+    "operationId": "createFolder",
+    "tags": [
+     "folder"
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateFolderRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Not observed. The response shape is unknown."
+     }
+    }
+   }
+  },
+  "/form": {
+   "post": {
+    "operationId": "createForm",
+    "tags": [
+     "form"
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateFormRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Not observed. The response shape is unknown."
+     }
+    }
+   }
+  },
+  "/form/{formID}/properties": {
+   "post": {
+    "operationId": "setFormProperties",
+    "tags": [
+     "form"
+    ],
+    "parameters": [
+     {
+      "name": "formID",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/SetFormPropertiesRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Not observed. The response shape is unknown."
+     }
+    }
+   }
+  },
+  "/form/{formID}/question/{qid}": {
+   "post": {
+    "operationId": "editFormQuestion",
+    "tags": [
+     "form"
+    ],
+    "parameters": [
+     {
+      "name": "formID",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "qid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/EditFormQuestionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Not observed. The response shape is unknown."
+     }
+    }
+   }
+  },
+  "/form/{formID}/questions": {
+   "post": {
+    "operationId": "createFormQuestion",
+    "tags": [
+     "form"
+    ],
+    "parameters": [
+     {
+      "name": "formID",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateFormQuestionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Not observed. The response shape is unknown."
+     }
+    }
+   }
+  },
+  "/form/{formID}/reports": {
+   "post": {
+    "operationId": "createReport",
+    "tags": [
+     "form"
+    ],
+    "parameters": [
+     {
+      "name": "formID",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateReportRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Not observed. The response shape is unknown."
+     }
+    }
+   }
+  },
+  "/user": {
+   "get": {
+    "operationId": "getUser",
+    "tags": [
+     "user"
+    ],
+    "responses": {
+     "200": {
+      "description": "Not observed. The response shape is unknown."
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "CreateFolderRequest": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "parent": {
+      "type": "string"
+     },
+     "color": {
+      "type": "string"
+     }
+    }
+   },
+   "UpdateFolderRequest": {
+    "type": "object",
+    "properties": {
+     "path": {},
+     "forms": {},
+     "name": {},
+     "parent": {},
+     "color": {}
+    }
+   },
+   "CreateFormRequest": {
+    "type": "object",
+    "properties": {
+     "questions": {
+      "type": "string"
+     },
+     "properties": {
+      "type": "string"
+     },
+     "emails": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateFormJSONRequest": {
+    "type": "object",
+    "properties": {
+     "questions": {},
+     "properties": {},
+     "emails": {}
+    }
+   },
+   "CloneFormRequest": {
+    "type": "object",
+    "properties": {
+     "method": {}
+    }
+   },
+   "SetFormPropertiesRequest": {
+    "type": "object",
+    "properties": {
+     "properties": {
+      "type": "string"
+     }
+    }
+   },
+   "SetMultipleFormPropertiesRequest": {
+    "type": "object",
+    "properties": {
+     "properties": {}
+    }
+   },
+   "EditFormQuestionRequest": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateFormQuestionRequest": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateFormQuestionsRequest": {
+    "type": "object",
+    "properties": {
+     "questions": {}
+    }
+   },
+   "CreateReportRequest": {
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "list_type": {
+      "type": "string"
+     },
+     "fields": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateFormSubmissionRequest": {
+    "type": "object",
+    "properties": {
+     "submission": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateFormWebhookRequest": {
+    "type": "object",
+    "properties": {
+     "webhookURL": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateLabelRequest": {
+    "type": "object",
+    "properties": {
+     "name": {},
+     "color": {},
+     "parent": {}
+    }
+   },
+   "ReplaceLabelRequest": {
+    "type": "object",
+    "properties": {
+     "name": {},
+     "color": {}
+    }
+   },
+   "ReplaceAddResourcesRequest": {
+    "type": "object",
+    "properties": {
+     "resources": {}
+    }
+   },
+   "ReplaceRemoveResourcesRequest": {
+    "type": "object",
+    "properties": {
+     "resources": {}
+    }
+   },
+   "EditSubmissionRequest": {
+    "type": "object",
+    "properties": {
+     "submission": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateForm2Request": {
+    "type": "object",
+    "properties": {
+     "questions": {
+      "type": "string"
+     },
+     "properties": {
+      "type": "string"
+     },
+     "emails": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateFormsRequest": {
+    "type": "object",
+    "properties": {
+     "questions": {},
+     "properties": {},
+     "emails": {}
+    }
+   },
+   "CreateHistoryRequest": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string"
+     },
+     "sortBy": {
+      "type": "string"
+     },
+     "startDate": {
+      "type": "string"
+     },
+     "endDate": {
+      "type": "string"
+     }
+    }
+   },
+   "LoginUserRequest": {
+    "type": "object",
+    "properties": {
+     "username": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string"
+     },
+     "appName": {
+      "type": "string"
+     },
+     "access": {
+      "type": "string"
+     }
+    }
+   },
+   "RegisterUserRequest": {
+    "type": "object",
+    "properties": {
+     "username": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     }
+    }
+   },
+   "UpdateSettingsRequest": {
+    "type": "object",
+    "properties": {
+     "email": {
+      "type": "string"
+     },
+     "website": {
+      "type": "string"
+     }
+    }
+   },
+   "CreateWebhookRequest": {
+    "type": "object",
+    "properties": {
+     "webhookURL": {}
+    }
+   }
+  }
+ }
+}

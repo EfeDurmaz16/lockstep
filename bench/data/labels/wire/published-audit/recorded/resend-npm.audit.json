@@ -1,0 +1,466 @@
+{
+  "findings": [
+    {
+      "id": "F03",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on get created audience",
+      "severity": "critical",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "audience-lifecycle",
+      "step": "get created audience",
+      "operationId": "audiences/get",
+      "cause": "request path: HTTP /audiences/audience_6, client /segments/audience_6; client got 404",
+      "difference": {
+        "kind": "request.path",
+        "path": "request.path",
+        "http": "/audiences/audience_6",
+        "client": "/segments/audience_6",
+        "clientOk": false,
+        "clientStatus": 404
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F01",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list broadcasts page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-broadcasts-page-2",
+      "step": "list broadcasts page 1",
+      "operationId": "broadcasts/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F02",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on create audience",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "audience-lifecycle",
+      "step": "create audience",
+      "operationId": "audiences/create",
+      "cause": "request path: HTTP /audiences, client /segments",
+      "difference": {
+        "kind": "request.path",
+        "path": "request.path",
+        "http": "/audiences",
+        "client": "/segments",
+        "clientOk": true,
+        "clientStatus": 201
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F04",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on get created contact-property",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "contact-property-lifecycle",
+      "step": "get created contact-property",
+      "operationId": "contact-properties/get",
+      "cause": "$.fallback_value: HTTP 1, client missing",
+      "difference": {
+        "kind": "value.missing",
+        "path": "$.fallback_value",
+        "http": "1",
+        "client": "missing"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "F05",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on get updated contact-property",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "contact-property-lifecycle",
+      "step": "get updated contact-property",
+      "operationId": "contact-properties/get",
+      "cause": "$.fallback_value: HTTP 1, client missing",
+      "difference": {
+        "kind": "value.missing",
+        "path": "$.fallback_value",
+        "http": "1",
+        "client": "missing"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "F06",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on update email",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "email-lifecycle",
+      "step": "update email",
+      "operationId": "emails/update",
+      "cause": "request header content-type: HTTP absent, client \"application/json\"",
+      "difference": {
+        "kind": "request.header",
+        "path": "request.header.content-type",
+        "http": "absent",
+        "client": "\"application/json\"",
+        "clientOk": true,
+        "clientStatus": 200
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F07",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on get receiving-email from list",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "get-receiving-email-from-list",
+      "step": "get receiving-email from list",
+      "operationId": "emails/get-receiving",
+      "cause": "request path encoding: HTTP /emails/receiving/%24receiving-email_id, client /emails/receiving/$receiving-email_id; client got 404",
+      "difference": {
+        "kind": "request.path-encoding",
+        "path": "request.path",
+        "http": "/emails/receiving/%24receiving-email_id",
+        "client": "/emails/receiving/$receiving-email_id",
+        "clientOk": false,
+        "clientStatus": 404
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F08",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list api-keys page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-api-keys-page-2",
+      "step": "list api-keys page 1",
+      "operationId": "api-keys/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F09",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list automations page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-automations-page-2",
+      "step": "list automations page 1",
+      "operationId": "automations/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F10",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list contact-properties page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-contact-properties-page-2",
+      "step": "list contact-properties page 1",
+      "operationId": "contact-properties/list",
+      "cause": "$.data[0].fallback_value: HTTP 1, client missing",
+      "difference": {
+        "kind": "value.missing",
+        "path": "$.data[0].fallback_value",
+        "http": "1",
+        "client": "missing"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F11",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list contact-properties page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-contact-properties-page-2",
+      "step": "list contact-properties page 1",
+      "operationId": "contact-properties/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F12",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list contacts page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-contacts-page-2",
+      "step": "list contacts page 1",
+      "operationId": "contacts/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F13",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list domains page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-domains-page-2",
+      "step": "list domains page 1",
+      "operationId": "domains/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F14",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list emails page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-emails-page-2",
+      "step": "list emails page 1",
+      "operationId": "emails/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F15",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list events page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-events-page-2",
+      "step": "list events page 1",
+      "operationId": "events/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F16",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list inboxes page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-inboxes-page-2",
+      "step": "list inboxes page 1",
+      "operationId": "inboxes/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F17",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list logs page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-logs-page-2",
+      "step": "list logs page 1",
+      "operationId": "logs/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F18",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list oauth page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-oauth-page-2",
+      "step": "list oauth page 1",
+      "operationId": "oauth/list-grants",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F19",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list segments page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-segments-page-2",
+      "step": "list segments page 1",
+      "operationId": "segments/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F20",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list suppressions page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-suppressions-page-2",
+      "step": "list suppressions page 1",
+      "operationId": "suppressions/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F21",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list templates page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-templates-page-2",
+      "step": "list templates page 1",
+      "operationId": "templates/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F22",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list topics page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-topics-page-2",
+      "step": "list topics page 1",
+      "operationId": "topics/list",
+      "cause": "request query limit: HTTP \"2\", client missing",
+      "difference": {
+        "kind": "request.query",
+        "path": "request.query.limit",
+        "http": "\"2\"",
+        "client": "missing",
+        "clientOk": true,
+        "clientStatus": 200
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F23",
+      "title": "resend npm 6.38.1 (published, adapted) disagrees on list webhooks page 1",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1 (published, adapted)",
+      "clientId": "resend-ts",
+      "scenario": "list-webhooks-page-2",
+      "step": "list webhooks page 1",
+      "operationId": "webhooks/list",
+      "cause": "pagination: generated surface did not produce walk evidence",
+      "difference": {
+        "kind": "pagination",
+        "path": "$",
+        "http": "walk",
+        "client": "walk",
+        "detail": "pagination: generated surface did not produce walk evidence"
+      },
+      "confidence": "high"
+    }
+  ]
+}

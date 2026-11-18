@@ -1,0 +1,915 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": false
+    },
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": true
+    },
+    {
+      "id": "sdk:python",
+      "label": "python",
+      "judged": false
+    },
+    {
+      "id": "sdk:ruby",
+      "label": "ruby",
+      "judged": false
+    },
+    {
+      "id": "spec",
+      "label": "spec",
+      "judged": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/customers: 19 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /customers/{}/bank_accounts",
+        "POST /customers/{}/bank_accounts",
+        "DELETE /customers/{}/bank_accounts/{}",
+        "GET /customers/{}/bank_accounts/{}",
+        "POST /customers/{}/bank_accounts/{}",
+        "POST /customers/{}/bank_accounts/{}/verify",
+        "GET /customers/{}/cards",
+        "POST /customers/{}/cards",
+        "DELETE /customers/{}/cards/{}",
+        "GET /customers/{}/cards/{}",
+        "POST /customers/{}/cards/{}",
+        "GET /customers/{}/discount",
+        "GET /customers/{}/subscriptions",
+        "POST /customers/{}/subscriptions",
+        "DELETE /customers/{}/subscriptions/{}",
+        "GET /customers/{}/subscriptions/{}",
+        "POST /customers/{}/subscriptions/{}",
+        "DELETE /customers/{}/subscriptions/{}/discount",
+        "GET /customers/{}/subscriptions/{}/discount"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerBankAccounts"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostCustomersCustomerBankAccounts"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "DeleteCustomersCustomerBankAccountsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerBankAccountsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostCustomersCustomerBankAccountsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostCustomersCustomerBankAccountsIdVerify"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerCards"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostCustomersCustomerCards"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "DeleteCustomersCustomerCardsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerCardsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostCustomersCustomerCardsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerDiscount"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerSubscriptions"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostCustomersCustomerSubscriptions"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "DeleteCustomersCustomerSubscriptionsSubscriptionExposedId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerSubscriptionsSubscriptionExposedId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostCustomersCustomerSubscriptionsSubscriptionExposedId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "DeleteCustomersCustomerSubscriptionsSubscriptionExposedIdDiscount"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetCustomersCustomerSubscriptionsSubscriptionExposedIdDiscount"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/accounts: 9 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "POST /accounts/{}/bank_accounts",
+        "DELETE /accounts/{}/bank_accounts/{}",
+        "GET /accounts/{}/bank_accounts/{}",
+        "POST /accounts/{}/bank_accounts/{}",
+        "GET /accounts/{}/people",
+        "POST /accounts/{}/people",
+        "DELETE /accounts/{}/people/{}",
+        "GET /accounts/{}/people/{}",
+        "POST /accounts/{}/people/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostAccountsAccountBankAccounts"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "DeleteAccountsAccountBankAccountsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetAccountsAccountBankAccountsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostAccountsAccountBankAccountsId"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetAccountsAccountPeople"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostAccountsAccountPeople"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "DeleteAccountsAccountPeoplePerson"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetAccountsAccountPeoplePerson"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostAccountsAccountPeoplePerson"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/charges: 8 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /charges/{}/dispute",
+        "POST /charges/{}/dispute",
+        "POST /charges/{}/dispute/close",
+        "POST /charges/{}/refund",
+        "GET /charges/{}/refunds",
+        "POST /charges/{}/refunds",
+        "GET /charges/{}/refunds/{}",
+        "POST /charges/{}/refunds/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetChargesChargeDispute"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostChargesChargeDispute"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostChargesChargeDisputeClose"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostChargesChargeRefund"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetChargesChargeRefunds"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostChargesChargeRefunds"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetChargesChargeRefundsRefund"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostChargesChargeRefundsRefund"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/linked_accounts: 5 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /linked_accounts",
+        "GET /linked_accounts/{}",
+        "POST /linked_accounts/{}/disconnect",
+        "GET /linked_accounts/{}/owners",
+        "POST /linked_accounts/{}/refresh"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetLinkedAccounts"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetLinkedAccountsAccount"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostLinkedAccountsAccountDisconnect"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetLinkedAccountsAccountOwners"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostLinkedAccountsAccountRefresh"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/balance: 2 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /balance/history",
+        "GET /balance/history/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetBalanceHistory"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetBalanceHistoryId"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/issuing: 2 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /issuing/settlements/{}",
+        "POST /issuing/settlements/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetIssuingSettlementsSettlement"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostIssuingSettlementsSettlement"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/link_account_sessions: 2 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "POST /link_account_sessions",
+        "GET /link_account_sessions/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostLinkAccountSessions"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetLinkAccountSessionsSession"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/sources: 2 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /sources/{}/mandate_notifications/{}",
+        "GET /sources/{}/source_transactions/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetSourcesSourceMandateNotificationsMandateNotification"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "GetSourcesSourceSourceTransactionsSourceTransaction"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/test_helpers: 2 operations in the spec, missing in node",
+      "detail": "node has no call site for these operations, which the spec declare.",
+      "operations": [
+        "POST /test_helpers/issuing/settlements",
+        "POST /test_helpers/issuing/settlements/{}/complete"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostTestHelpersIssuingSettlements"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostTestHelpersIssuingSettlementsSettlementComplete"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "POST /application_fees/{id}/refund in the spec, missing in node",
+      "detail": "node has no call site for this operation, which the spec declare.",
+      "operations": [
+        "POST /application_fees/{}/refund"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostApplicationFeesIdRefund"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "POST /external_accounts/{id} in the spec, missing in node",
+      "detail": "node has no call site for this operation, which the spec declare.",
+      "operations": [
+        "POST /external_accounts/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostExternalAccountsId"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "POST /sigma/saved_queries/{id} in the spec, missing in node",
+      "detail": "node has no call site for this operation, which the spec declare.",
+      "operations": [
+        "POST /sigma/saved_queries/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostSigmaSavedQueriesId"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "POST /terminal/refunds in the spec, missing in node",
+      "detail": "node has no call site for this operation, which the spec declare.",
+      "operations": [
+        "POST /terminal/refunds"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/stripe.json",
+          "line": 0,
+          "where": "PostTerminalRefunds"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "/oauth: 2 operations called by node, not in the spec",
+      "detail": "Either the spec is missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /oauth/deauthorize",
+        "POST /oauth/token"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/resources/OAuth.ts",
+          "line": 59,
+          "where": "OAuthResource.deauthorize"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "src/resources/OAuth.ts",
+          "line": 46,
+          "where": "OAuthResource.token"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /basePath called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /basePath"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/StripeResource.ts",
+          "line": 48,
+          "where": "StripeResource.constructor"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /host called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /host"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 690,
+          "where": "makeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F17",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /httpClient called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /httpClient"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 707,
+          "where": "makeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /maxNetworkRetries called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /maxNetworkRetries"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/stripe.core.ts",
+          "line": 1435,
+          "where": "Stripe.getMaxNetworkRetries"
+        }
+      ]
+    },
+    {
+      "id": "F19",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /path/123 called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /path/123"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "testProjects/types-cjs/typescriptTest.ts",
+          "line": 316,
+          "where": "<module>"
+        }
+      ]
+    },
+    {
+      "id": "F20",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /port called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /port"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 691,
+          "where": "makeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F21",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /protocol called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /protocol"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 696,
+          "where": "makeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F22",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /stripeAccount called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /stripeAccount"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 833,
+          "where": "prepareAndMakeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F23",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /stripeContext called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /stripeContext"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 836,
+          "where": "prepareAndMakeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F24",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /timeout called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /timeout"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 687,
+          "where": "makeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F25",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /version called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /version"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "src/RequestSender.ts",
+          "line": 819,
+          "where": "prepareAndMakeRequest"
+        }
+      ]
+    },
+    {
+      "id": "F26",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "POST /api.stripe.com called by node, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /api.stripe.com"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "testProjects/types-cjs/typescriptTest.ts",
+          "line": 220,
+          "where": "<module>"
+        }
+      ]
+    },
+    {
+      "id": "F27",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "go: not compared, extraction confidence is low: 1167 of 1610 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from go, so its gaps are not reported as drift. Run lockstep routes corpus/clones/stripe/go/ to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F28",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "python: not compared, extraction confidence is low: 1501 of 3468 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from python, so its gaps are not reported as drift. Run lockstep routes corpus/clones/stripe/python/ to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F29",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ruby: not compared, extraction confidence is low: 353 of 356 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from ruby, so its gaps are not reported as drift. Run lockstep routes corpus/clones/stripe/ruby/ to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": []
+    }
+  ]
+}

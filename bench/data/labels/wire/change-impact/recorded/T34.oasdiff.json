@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-property-type-changed",
+    "text": "the `tags/items` request property `type` changed from `string` to `integer`",
+    "level": 3,
+    "operation": "POST",
+    "operationId": "createWidget",
+    "path": "/v1/widgets",
+    "section": "paths"
+  }
+]

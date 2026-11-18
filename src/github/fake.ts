@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { bodyText, header, startRecordingServer, type RecordingServer, type Respond, type WireRequest } from "../wirekit/index.js";
 import { gitBlobSha } from "./kit.js";
 
 /**
@@ -83,7 +82,7 @@ export class FakeGitHub {
   readonly requests: RecordedRequest[] = [];
   readonly options: FakeGitHubOptions;
   private readonly repos = new Map<string, RepoState>();
-  private server?: Server;
+  private server?: RecordingServer;
   private nextId = 1000;
   url = "";
 
@@ -201,19 +200,17 @@ export class FakeGitHub {
     this.requests.length = 0;
   }
 
+  /** Listens on the one wirekit recording server (src/wirekit/server.ts); the fake is its responder. */
   async start(port = 0): Promise<string> {
-    this.server = createServer((request, response) => {
-      void this.handle(request, response);
-    });
-    await new Promise<void>((done) => this.server?.listen(port, "127.0.0.1", done));
-    this.url = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+    this.server = await startRecordingServer({ port, maxBodyBytes: 64 * 1024 * 1024, responder: (wire) => this.handle(wire) });
+    this.url = this.server.url;
     return this.url;
   }
 
   async stop(): Promise<void> {
     const server = this.server;
     if (!server) return;
-    await new Promise<void>((done) => server.close(() => done()));
+    await server.close();
     this.server = undefined;
   }
 
@@ -231,314 +228,316 @@ export class FakeGitHub {
     return false;
   }
 
-  private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const url = new URL(request.url ?? "/", "http://fake");
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(chunk as Buffer);
-    const raw = Buffer.concat(chunks).toString("utf8");
+  private handle(wire: WireRequest): Respond {
+    const url = new URL(`${wire.path}${wire.query ? `?${wire.query}` : ""}`, "http://fake");
+    const raw = bodyText(wire);
     let body: unknown;
     try {
       body = raw ? JSON.parse(raw) : undefined;
     } catch {
       body = raw;
     }
-    const method = request.method ?? "GET";
+    const method = wire.method;
     const query = Object.fromEntries(url.searchParams);
-    const authorization = typeof request.headers.authorization === "string" ? request.headers.authorization : undefined;
+    const authorization = header(wire, "authorization");
     this.requests.push({ method, path: url.pathname, query, ...(body === undefined ? {} : { body }), ...(authorization ? { authorization } : {}) });
 
+    let answer: Respond = { status: 500, body: { json: { message: "the fake answered nothing" } } };
     const send = (status: number, payload: unknown, headers: Record<string, string> = {}): void => {
-      response.writeHead(status, { "content-type": "application/json", ...headers });
-      response.end(payload === undefined ? "" : JSON.stringify(payload));
+      answer = { status, headers: { "content-type": "application/json", ...headers }, ...(payload === undefined ? {} : { body: { json: payload } }) };
     };
     const fail = (status: number, message: string): void => {
       const bare = authorization?.replace(/^(?:Bearer|token)\s+/i, "");
       send(status, { message: this.options.echoAuthorization ? `${message}: bad credentials ${bare ?? "(none)"}` : message });
     };
 
-    if (!authorization) return fail(401, "Requires authentication");
-    if (method !== "GET" && this.options.readOnly) return fail(403, "Resource not accessible by integration");
+    const route = (): void => {
+      if (!authorization) return fail(401, "Requires authentication");
+      if (method !== "GET" && this.options.readOnly) return fail(403, "Resource not accessible by integration");
 
-    if (url.pathname === "/user" && method === "GET") {
-      return this.options.tokenLogin ? send(200, { login: this.options.tokenLogin, type: "User" }) : fail(403, "Resource not accessible by integration");
-    }
-    const match = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(url.pathname);
-    if (!match) return fail(404, "Not Found");
-    const name = `${match[1]}/${match[2]}`;
-    const state = this.repos.get(name);
-    if (!state) return fail(404, "Not Found");
-    const rest = match[3] ?? "";
-    const record = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-    const htmlBase = `https://github.test/${name}`;
-
-    const page = <T>(rows: T[]): void => {
-      const perPage = Math.min(Number(query.per_page ?? 30) || 30, this.options.maxPerPage ?? 100);
-      const index = Math.max(1, Number(query.page ?? 1) || 1);
-      const slice = rows.slice((index - 1) * perPage, index * perPage);
-      const more = index * perPage < rows.length;
-      send(200, slice, more ? { link: `<${this.url}${url.pathname}?page=${index + 1}>; rel="next"` } : {});
-    };
-    const issueJson = (issue: IssueObject): Record<string, unknown> => ({
-      number: issue.number,
-      title: issue.title,
-      body: issue.body,
-      state: issue.state,
-      labels: issue.labels.map((label) => ({ name: label })),
-      user: issue.user,
-      html_url: `${htmlBase}/issues/${issue.number}`,
-      ...(issue.isPull ? { pull_request: {} } : {}),
-    });
-    const pullJson = (pull: PullObject): Record<string, unknown> => ({
-      number: pull.number,
-      title: pull.title,
-      body: pull.body,
-      state: pull.state,
-      draft: pull.draft,
-      merged_at: pull.merged ? "2026-01-01T00:00:00Z" : null,
-      html_url: `${htmlBase}/pull/${pull.number}`,
-      head: { ref: pull.head, sha: state.refs.get(pull.head) },
-      base: { ref: pull.base },
-    });
-    const commentJson = (comment: CommentObject): Record<string, unknown> => ({
-      id: comment.id,
-      body: comment.body,
-      user: comment.user,
-      html_url: `${htmlBase}/issues/${comment.issue}#issuecomment-${comment.id}`,
-    });
-    const checkJson = (run: CheckRunObject): Record<string, unknown> => ({
-      id: run.id,
-      name: run.name,
-      head_sha: run.head_sha,
-      status: run.status,
-      conclusion: run.conclusion ?? null,
-      html_url: `${htmlBase}/runs/${run.id}`,
-    });
-    const nextNumber = (): number => Math.max(0, ...state.issues.map((issue) => issue.number), ...state.pulls.map((pull) => pull.number)) + 1;
-
-    let m: RegExpExecArray | null;
-
-    if (rest === "" && method === "GET") return send(200, { full_name: name, default_branch: state.defaultBranch });
-
-    // Issue comments
-    if ((m = /^\/issues\/(\d+)\/comments$/.exec(rest))) {
-      const issue = Number(m[1]);
-      if (method === "GET") return page(state.comments.filter((comment) => comment.issue === issue).map(commentJson));
-      if (method === "POST") {
-        if (typeof record.body !== "string") return fail(422, "Validation Failed");
-        const comment: CommentObject = { id: this.nextId++, issue, body: record.body, user: this.writer };
-        state.comments.push(comment);
-        return send(201, commentJson(comment));
+      if (url.pathname === "/user" && method === "GET") {
+        return this.options.tokenLogin ? send(200, { login: this.options.tokenLogin, type: "User" }) : fail(403, "Resource not accessible by integration");
       }
-    }
-    if ((m = /^\/issues\/comments\/(\d+)$/.exec(rest)) && method === "PATCH") {
-      const comment = state.comments.find((row) => row.id === Number(m?.[1]));
-      if (!comment) return fail(404, "Not Found");
-      if (typeof record.body !== "string") return fail(422, "Validation Failed");
-      comment.body = record.body;
-      return send(200, commentJson(comment));
-    }
+      const match = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(url.pathname);
+      if (!match) return fail(404, "Not Found");
+      const name = `${match[1]}/${match[2]}`;
+      const state = this.repos.get(name);
+      if (!state) return fail(404, "Not Found");
+      const rest = match[3] ?? "";
+      const record = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+      const htmlBase = `https://github.test/${name}`;
 
-    // Issues
-    if (rest === "/issues" && method === "GET") {
-      const wantState = query.state ?? "open";
-      const labels = query.labels ? query.labels.split(",") : [];
-      const rows = state.issues
-        .filter((issue) => wantState === "all" || issue.state === wantState)
-        .filter((issue) => labels.every((label) => issue.labels.includes(label)))
-        .sort((a, b) => b.number - a.number);
-      return page(rows.map(issueJson));
-    }
-    if (rest === "/issues" && method === "POST") {
-      if (typeof record.title !== "string") return fail(422, "Validation Failed");
-      const issue: IssueObject = {
-        number: nextNumber(),
-        title: record.title,
-        body: typeof record.body === "string" ? record.body : "",
-        state: "open",
-        labels: Array.isArray(record.labels) ? record.labels.filter((label): label is string => typeof label === "string") : [],
-        isPull: false,
-        user: this.writer,
+      const page = <T>(rows: T[]): void => {
+        const perPage = Math.min(Number(query.per_page ?? 30) || 30, this.options.maxPerPage ?? 100);
+        const index = Math.max(1, Number(query.page ?? 1) || 1);
+        const slice = rows.slice((index - 1) * perPage, index * perPage);
+        const more = index * perPage < rows.length;
+        send(200, slice, more ? { link: `<${this.url}${url.pathname}?page=${index + 1}>; rel="next"` } : {});
       };
-      state.issues.push(issue);
-      return send(201, issueJson(issue));
-    }
-    if ((m = /^\/issues\/(\d+)$/.exec(rest)) && method === "PATCH") {
-      const issue = state.issues.find((row) => row.number === Number(m?.[1]));
-      if (!issue) return fail(404, "Not Found");
-      if (typeof record.title === "string") issue.title = record.title;
-      if (typeof record.body === "string") issue.body = record.body;
-      if (record.state === "open" || record.state === "closed") issue.state = record.state;
-      return send(200, issueJson(issue));
-    }
-
-    // Pull requests
-    if (rest === "/pulls" && method === "GET") {
-      const wantState = query.state ?? "open";
-      const head = query.head?.includes(":") ? query.head.split(":").slice(1).join(":") : query.head;
-      const rows = state.pulls
-        .filter((pull) => wantState === "all" || pull.state === wantState)
-        .filter((pull) => !head || pull.head === head)
-        .filter((pull) => !query.base || pull.base === query.base)
-        .sort((a, b) => b.number - a.number);
-      return page(rows.map(pullJson));
-    }
-    if (rest === "/pulls" && method === "POST") {
-      const head = typeof record.head === "string" ? record.head : "";
-      const base = typeof record.base === "string" ? record.base : "";
-      if (typeof record.title !== "string" || !head || !base) return fail(422, "Validation Failed");
-      if (!state.refs.has(head) || !state.refs.has(base)) return fail(422, "Validation Failed: head or base does not exist");
-      // GitHub answers 422 when the head has nothing the base lacks, which includes head == base.
-      if (head === base || this.isAncestor(state, state.refs.get(head) ?? "", state.refs.get(base) ?? "")) {
-        return send(422, { message: "Validation Failed", errors: [{ resource: "PullRequest", code: "custom", message: `No commits between ${base} and ${head}` }] });
-      }
-      if (state.pulls.some((pull) => pull.state === "open" && pull.head === head && pull.base === base)) {
-        return send(422, { message: "Validation Failed", errors: [{ message: `A pull request already exists for ${match[1]}:${head}.` }] });
-      }
-      const pull: PullObject = { number: nextNumber(), title: record.title, body: typeof record.body === "string" ? record.body : "", state: "open", head, base, draft: record.draft === true, merged: false };
-      state.pulls.push(pull);
-      return send(201, pullJson(pull));
-    }
-    if ((m = /^\/pulls\/(\d+)$/.exec(rest)) && method === "PATCH") {
-      const pull = state.pulls.find((row) => row.number === Number(m?.[1]));
-      if (!pull) return fail(404, "Not Found");
-      if (typeof record.title === "string") pull.title = record.title;
-      if (typeof record.body === "string") pull.body = record.body;
-      if (record.state === "open" || record.state === "closed") pull.state = record.state;
-      return send(200, pullJson(pull));
-    }
-
-    // Git refs
-    if ((m = /^\/git\/ref\/heads\/(.+)$/.exec(rest)) && method === "GET") {
-      const branch = decodeURIComponent(m[1] ?? "");
-      const sha = state.refs.get(branch);
-      if (!sha) return fail(404, "Not Found");
-      return send(200, { ref: `refs/heads/${branch}`, object: { type: "commit", sha } });
-    }
-    if (rest === "/git/refs" && method === "POST") {
-      const ref = typeof record.ref === "string" ? record.ref : "";
-      const sha = typeof record.sha === "string" ? record.sha : "";
-      if (!ref.startsWith("refs/heads/") || !state.commits.has(sha)) return fail(422, "Validation Failed");
-      const branch = ref.slice("refs/heads/".length);
-      if (state.refs.has(branch)) return fail(422, "Reference already exists");
-      state.refs.set(branch, sha);
-      return send(201, { ref, object: { type: "commit", sha } });
-    }
-    if ((m = /^\/git\/refs\/heads\/(.+)$/.exec(rest)) && method === "PATCH") {
-      const branch = decodeURIComponent(m[1] ?? "");
-      const current = state.refs.get(branch);
-      const sha = typeof record.sha === "string" ? record.sha : "";
-      if (!current) return fail(422, "Reference does not exist");
-      const next = state.commits.get(sha);
-      if (!next) return fail(422, "Object does not exist");
-      if (!this.isAncestor(state, current, sha) && record.force !== true) return fail(422, "Update is not a fast forward");
-      state.refs.set(branch, sha);
-      return send(200, { ref: `refs/heads/${branch}`, object: { type: "commit", sha } });
-    }
-
-    // compare/BASE...HEAD: "ahead" when HEAD contains BASE, "behind" when BASE contains HEAD.
-    if ((m = /^\/compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)$/.exec(rest)) && method === "GET") {
-      const from = m[1] ?? "";
-      const to = m[2] ?? "";
-      if (!state.commits.has(from) || !state.commits.has(to)) return fail(404, "Not Found");
-      const status = from === to ? "identical" : this.isAncestor(state, from, to) ? "ahead" : this.isAncestor(state, to, from) ? "behind" : "diverged";
-      return send(200, { status });
-    }
-
-    // Git objects
-    if ((m = /^\/git\/commits\/([0-9a-f]+)$/.exec(rest)) && method === "GET") {
-      const commit = state.commits.get(m[1] ?? "");
-      if (!commit) return fail(404, "Not Found");
-      return send(200, { sha: commit.sha, message: commit.message, tree: { sha: commit.tree }, parents: commit.parents.map((sha) => ({ sha })) });
-    }
-    if (rest === "/git/commits" && method === "POST") {
-      const tree = typeof record.tree === "string" ? record.tree : "";
-      const parents = Array.isArray(record.parents) ? record.parents.filter((parent): parent is string => typeof parent === "string") : [];
-      if (typeof record.message !== "string" || !state.trees.has(tree) || parents.some((parent) => !state.commits.has(parent))) return fail(422, "Validation Failed");
-      const commit: CommitObject = { sha: sha1({ tree, parents, message: record.message }), tree, parents, message: record.message };
-      state.commits.set(commit.sha, commit);
-      return send(201, { sha: commit.sha, message: commit.message, tree: { sha: tree }, parents: parents.map((sha) => ({ sha })) });
-    }
-    if ((m = /^\/git\/trees\/([0-9a-f]+)$/.exec(rest)) && method === "GET") {
-      const entries = state.trees.get(m[1] ?? "");
-      if (!entries) return fail(404, "Not Found");
-      return send(200, {
-        sha: m[1],
-        tree: [...entries].map(([path, entry]) => ({ path, mode: entry.mode, type: "blob", sha: entry.sha })),
-        truncated: this.options.truncateTrees === true,
+      const issueJson = (issue: IssueObject): Record<string, unknown> => ({
+        number: issue.number,
+        title: issue.title,
+        body: issue.body,
+        state: issue.state,
+        labels: issue.labels.map((label) => ({ name: label })),
+        user: issue.user,
+        html_url: `${htmlBase}/issues/${issue.number}`,
+        ...(issue.isPull ? { pull_request: {} } : {}),
       });
-    }
-    if (rest === "/git/trees" && method === "POST") {
-      const base = typeof record.base_tree === "string" ? state.trees.get(record.base_tree) : undefined;
-      if (typeof record.base_tree === "string" && !base) return fail(422, "base_tree does not exist");
-      const entries = new Map(base);
-      for (const item of Array.isArray(record.tree) ? (record.tree as Array<Record<string, unknown>>) : []) {
-        const path = typeof item.path === "string" ? item.path : "";
-        if (!path) return fail(422, "Validation Failed");
-        if (item.sha === null) {
-          if (!entries.delete(path)) return fail(422, `cannot delete ${path}: it is not in the tree`);
-          continue;
+      const pullJson = (pull: PullObject): Record<string, unknown> => ({
+        number: pull.number,
+        title: pull.title,
+        body: pull.body,
+        state: pull.state,
+        draft: pull.draft,
+        merged_at: pull.merged ? "2026-01-01T00:00:00Z" : null,
+        html_url: `${htmlBase}/pull/${pull.number}`,
+        head: { ref: pull.head, sha: state.refs.get(pull.head) },
+        base: { ref: pull.base },
+      });
+      const commentJson = (comment: CommentObject): Record<string, unknown> => ({
+        id: comment.id,
+        body: comment.body,
+        user: comment.user,
+        html_url: `${htmlBase}/issues/${comment.issue}#issuecomment-${comment.id}`,
+      });
+      const checkJson = (run: CheckRunObject): Record<string, unknown> => ({
+        id: run.id,
+        name: run.name,
+        head_sha: run.head_sha,
+        status: run.status,
+        conclusion: run.conclusion ?? null,
+        html_url: `${htmlBase}/runs/${run.id}`,
+      });
+      const nextNumber = (): number => Math.max(0, ...state.issues.map((issue) => issue.number), ...state.pulls.map((pull) => pull.number)) + 1;
+
+      let m: RegExpExecArray | null;
+
+      if (rest === "" && method === "GET") return send(200, { full_name: name, default_branch: state.defaultBranch });
+
+      // Issue comments
+      if ((m = /^\/issues\/(\d+)\/comments$/.exec(rest))) {
+        const issue = Number(m[1]);
+        if (method === "GET") return page(state.comments.filter((comment) => comment.issue === issue).map(commentJson));
+        if (method === "POST") {
+          if (typeof record.body !== "string") return fail(422, "Validation Failed");
+          const comment: CommentObject = { id: this.nextId++, issue, body: record.body, user: this.writer };
+          state.comments.push(comment);
+          return send(201, commentJson(comment));
         }
-        let sha = typeof item.sha === "string" ? item.sha : "";
-        if (typeof item.content === "string") {
-          sha = gitBlobSha(item.content);
-          state.blobs.set(sha, item.content);
-        }
-        if (!state.blobs.has(sha)) return fail(422, `blob ${sha} does not exist`);
-        entries.set(path, { sha, mode: typeof item.mode === "string" ? item.mode : "100644" });
       }
-      const sha = treeSha(entries);
-      state.trees.set(sha, entries);
-      return send(201, { sha });
-    }
-    if ((m = /^\/git\/blobs\/([0-9a-f]+)$/.exec(rest)) && method === "GET") {
-      const content = state.blobs.get(m[1] ?? "");
-      if (content === undefined) return fail(404, "Not Found");
-      return send(200, { sha: m[1], encoding: "base64", content: Buffer.from(content, "utf8").toString("base64") });
-    }
-    if (rest === "/git/blobs" && method === "POST") {
-      if (typeof record.content !== "string") return fail(422, "Validation Failed");
-      const content = record.encoding === "base64" ? Buffer.from(record.content, "base64").toString("utf8") : record.content;
-      const sha = gitBlobSha(content);
-      state.blobs.set(sha, content);
-      return send(201, { sha });
-    }
+      if ((m = /^\/issues\/comments\/(\d+)$/.exec(rest)) && method === "PATCH") {
+        const comment = state.comments.find((row) => row.id === Number(m?.[1]));
+        if (!comment) return fail(404, "Not Found");
+        if (typeof record.body !== "string") return fail(422, "Validation Failed");
+        comment.body = record.body;
+        return send(200, commentJson(comment));
+      }
 
-    // Check runs
-    if ((m = /^\/commits\/([^/]+)\/check-runs$/.exec(rest)) && method === "GET") {
-      const runs = state.checkRuns.filter((run) => run.head_sha === m?.[1] && (!query.check_name || run.name === query.check_name));
-      return send(200, { total_count: runs.length, check_runs: runs.map(checkJson) });
-    }
-    if (rest === "/check-runs" && method === "POST") {
-      if (typeof record.name !== "string" || typeof record.head_sha !== "string") return fail(422, "Validation Failed");
-      const output = (record.output ?? {}) as { title?: string; summary?: string; annotations?: unknown[] };
-      if (Array.isArray(output.annotations) && output.annotations.length > 50) return fail(422, "Only 50 annotations per request");
-      const run: CheckRunObject = {
-        id: this.nextId++,
-        name: record.name,
-        head_sha: record.head_sha,
-        status: typeof record.status === "string" ? record.status : "queued",
-        ...(typeof record.conclusion === "string" ? { conclusion: record.conclusion } : {}),
-        output: { title: output.title, summary: output.summary, annotations: [...(output.annotations ?? [])] },
-      };
-      state.checkRuns.push(run);
-      return send(201, checkJson(run));
-    }
-    if ((m = /^\/check-runs\/(\d+)$/.exec(rest)) && method === "PATCH") {
-      const run = state.checkRuns.find((row) => row.id === Number(m?.[1]));
-      if (!run) return fail(404, "Not Found");
-      const output = (record.output ?? {}) as { title?: string; summary?: string; annotations?: unknown[] };
-      if (Array.isArray(output.annotations) && output.annotations.length > 50) return fail(422, "Only 50 annotations per request");
-      if (typeof record.conclusion === "string") run.conclusion = record.conclusion;
-      if (typeof record.status === "string") run.status = record.status;
-      run.output = {
-        title: output.title ?? run.output?.title,
-        summary: output.summary ?? run.output?.summary,
-        annotations: [...(run.output?.annotations ?? []), ...(output.annotations ?? [])],
-      };
-      return send(200, checkJson(run));
-    }
+      // Issues
+      if (rest === "/issues" && method === "GET") {
+        const wantState = query.state ?? "open";
+        const labels = query.labels ? query.labels.split(",") : [];
+        const rows = state.issues
+          .filter((issue) => wantState === "all" || issue.state === wantState)
+          .filter((issue) => labels.every((label) => issue.labels.includes(label)))
+          .sort((a, b) => b.number - a.number);
+        return page(rows.map(issueJson));
+      }
+      if (rest === "/issues" && method === "POST") {
+        if (typeof record.title !== "string") return fail(422, "Validation Failed");
+        const issue: IssueObject = {
+          number: nextNumber(),
+          title: record.title,
+          body: typeof record.body === "string" ? record.body : "",
+          state: "open",
+          labels: Array.isArray(record.labels) ? record.labels.filter((label): label is string => typeof label === "string") : [],
+          isPull: false,
+          user: this.writer,
+        };
+        state.issues.push(issue);
+        return send(201, issueJson(issue));
+      }
+      if ((m = /^\/issues\/(\d+)$/.exec(rest)) && method === "PATCH") {
+        const issue = state.issues.find((row) => row.number === Number(m?.[1]));
+        if (!issue) return fail(404, "Not Found");
+        if (typeof record.title === "string") issue.title = record.title;
+        if (typeof record.body === "string") issue.body = record.body;
+        if (record.state === "open" || record.state === "closed") issue.state = record.state;
+        return send(200, issueJson(issue));
+      }
 
-    return fail(404, "Not Found");
+      // Pull requests
+      if (rest === "/pulls" && method === "GET") {
+        const wantState = query.state ?? "open";
+        const head = query.head?.includes(":") ? query.head.split(":").slice(1).join(":") : query.head;
+        const rows = state.pulls
+          .filter((pull) => wantState === "all" || pull.state === wantState)
+          .filter((pull) => !head || pull.head === head)
+          .filter((pull) => !query.base || pull.base === query.base)
+          .sort((a, b) => b.number - a.number);
+        return page(rows.map(pullJson));
+      }
+      if (rest === "/pulls" && method === "POST") {
+        const head = typeof record.head === "string" ? record.head : "";
+        const base = typeof record.base === "string" ? record.base : "";
+        if (typeof record.title !== "string" || !head || !base) return fail(422, "Validation Failed");
+        if (!state.refs.has(head) || !state.refs.has(base)) return fail(422, "Validation Failed: head or base does not exist");
+        // GitHub answers 422 when the head has nothing the base lacks, which includes head == base.
+        if (head === base || this.isAncestor(state, state.refs.get(head) ?? "", state.refs.get(base) ?? "")) {
+          return send(422, { message: "Validation Failed", errors: [{ resource: "PullRequest", code: "custom", message: `No commits between ${base} and ${head}` }] });
+        }
+        if (state.pulls.some((pull) => pull.state === "open" && pull.head === head && pull.base === base)) {
+          return send(422, { message: "Validation Failed", errors: [{ message: `A pull request already exists for ${match[1]}:${head}.` }] });
+        }
+        const pull: PullObject = { number: nextNumber(), title: record.title, body: typeof record.body === "string" ? record.body : "", state: "open", head, base, draft: record.draft === true, merged: false };
+        state.pulls.push(pull);
+        return send(201, pullJson(pull));
+      }
+      if ((m = /^\/pulls\/(\d+)$/.exec(rest)) && method === "PATCH") {
+        const pull = state.pulls.find((row) => row.number === Number(m?.[1]));
+        if (!pull) return fail(404, "Not Found");
+        if (typeof record.title === "string") pull.title = record.title;
+        if (typeof record.body === "string") pull.body = record.body;
+        if (record.state === "open" || record.state === "closed") pull.state = record.state;
+        return send(200, pullJson(pull));
+      }
+
+      // Git refs
+      if ((m = /^\/git\/ref\/heads\/(.+)$/.exec(rest)) && method === "GET") {
+        const branch = decodeURIComponent(m[1] ?? "");
+        const sha = state.refs.get(branch);
+        if (!sha) return fail(404, "Not Found");
+        return send(200, { ref: `refs/heads/${branch}`, object: { type: "commit", sha } });
+      }
+      if (rest === "/git/refs" && method === "POST") {
+        const ref = typeof record.ref === "string" ? record.ref : "";
+        const sha = typeof record.sha === "string" ? record.sha : "";
+        if (!ref.startsWith("refs/heads/") || !state.commits.has(sha)) return fail(422, "Validation Failed");
+        const branch = ref.slice("refs/heads/".length);
+        if (state.refs.has(branch)) return fail(422, "Reference already exists");
+        state.refs.set(branch, sha);
+        return send(201, { ref, object: { type: "commit", sha } });
+      }
+      if ((m = /^\/git\/refs\/heads\/(.+)$/.exec(rest)) && method === "PATCH") {
+        const branch = decodeURIComponent(m[1] ?? "");
+        const current = state.refs.get(branch);
+        const sha = typeof record.sha === "string" ? record.sha : "";
+        if (!current) return fail(422, "Reference does not exist");
+        const next = state.commits.get(sha);
+        if (!next) return fail(422, "Object does not exist");
+        if (!this.isAncestor(state, current, sha) && record.force !== true) return fail(422, "Update is not a fast forward");
+        state.refs.set(branch, sha);
+        return send(200, { ref: `refs/heads/${branch}`, object: { type: "commit", sha } });
+      }
+
+      // compare/BASE...HEAD: "ahead" when HEAD contains BASE, "behind" when BASE contains HEAD.
+      if ((m = /^\/compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)$/.exec(rest)) && method === "GET") {
+        const from = m[1] ?? "";
+        const to = m[2] ?? "";
+        if (!state.commits.has(from) || !state.commits.has(to)) return fail(404, "Not Found");
+        const status = from === to ? "identical" : this.isAncestor(state, from, to) ? "ahead" : this.isAncestor(state, to, from) ? "behind" : "diverged";
+        return send(200, { status });
+      }
+
+      // Git objects
+      if ((m = /^\/git\/commits\/([0-9a-f]+)$/.exec(rest)) && method === "GET") {
+        const commit = state.commits.get(m[1] ?? "");
+        if (!commit) return fail(404, "Not Found");
+        return send(200, { sha: commit.sha, message: commit.message, tree: { sha: commit.tree }, parents: commit.parents.map((sha) => ({ sha })) });
+      }
+      if (rest === "/git/commits" && method === "POST") {
+        const tree = typeof record.tree === "string" ? record.tree : "";
+        const parents = Array.isArray(record.parents) ? record.parents.filter((parent): parent is string => typeof parent === "string") : [];
+        if (typeof record.message !== "string" || !state.trees.has(tree) || parents.some((parent) => !state.commits.has(parent))) return fail(422, "Validation Failed");
+        const commit: CommitObject = { sha: sha1({ tree, parents, message: record.message }), tree, parents, message: record.message };
+        state.commits.set(commit.sha, commit);
+        return send(201, { sha: commit.sha, message: commit.message, tree: { sha: tree }, parents: parents.map((sha) => ({ sha })) });
+      }
+      if ((m = /^\/git\/trees\/([0-9a-f]+)$/.exec(rest)) && method === "GET") {
+        const entries = state.trees.get(m[1] ?? "");
+        if (!entries) return fail(404, "Not Found");
+        return send(200, {
+          sha: m[1],
+          tree: [...entries].map(([path, entry]) => ({ path, mode: entry.mode, type: "blob", sha: entry.sha })),
+          truncated: this.options.truncateTrees === true,
+        });
+      }
+      if (rest === "/git/trees" && method === "POST") {
+        const base = typeof record.base_tree === "string" ? state.trees.get(record.base_tree) : undefined;
+        if (typeof record.base_tree === "string" && !base) return fail(422, "base_tree does not exist");
+        const entries = new Map(base);
+        for (const item of Array.isArray(record.tree) ? (record.tree as Array<Record<string, unknown>>) : []) {
+          const path = typeof item.path === "string" ? item.path : "";
+          if (!path) return fail(422, "Validation Failed");
+          if (item.sha === null) {
+            if (!entries.delete(path)) return fail(422, `cannot delete ${path}: it is not in the tree`);
+            continue;
+          }
+          let sha = typeof item.sha === "string" ? item.sha : "";
+          if (typeof item.content === "string") {
+            sha = gitBlobSha(item.content);
+            state.blobs.set(sha, item.content);
+          }
+          if (!state.blobs.has(sha)) return fail(422, `blob ${sha} does not exist`);
+          entries.set(path, { sha, mode: typeof item.mode === "string" ? item.mode : "100644" });
+        }
+        const sha = treeSha(entries);
+        state.trees.set(sha, entries);
+        return send(201, { sha });
+      }
+      if ((m = /^\/git\/blobs\/([0-9a-f]+)$/.exec(rest)) && method === "GET") {
+        const content = state.blobs.get(m[1] ?? "");
+        if (content === undefined) return fail(404, "Not Found");
+        return send(200, { sha: m[1], encoding: "base64", content: Buffer.from(content, "utf8").toString("base64") });
+      }
+      if (rest === "/git/blobs" && method === "POST") {
+        if (typeof record.content !== "string") return fail(422, "Validation Failed");
+        const content = record.encoding === "base64" ? Buffer.from(record.content, "base64").toString("utf8") : record.content;
+        const sha = gitBlobSha(content);
+        state.blobs.set(sha, content);
+        return send(201, { sha });
+      }
+
+      // Check runs
+      if ((m = /^\/commits\/([^/]+)\/check-runs$/.exec(rest)) && method === "GET") {
+        const runs = state.checkRuns.filter((run) => run.head_sha === m?.[1] && (!query.check_name || run.name === query.check_name));
+        return send(200, { total_count: runs.length, check_runs: runs.map(checkJson) });
+      }
+      if (rest === "/check-runs" && method === "POST") {
+        if (typeof record.name !== "string" || typeof record.head_sha !== "string") return fail(422, "Validation Failed");
+        const output = (record.output ?? {}) as { title?: string; summary?: string; annotations?: unknown[] };
+        if (Array.isArray(output.annotations) && output.annotations.length > 50) return fail(422, "Only 50 annotations per request");
+        const run: CheckRunObject = {
+          id: this.nextId++,
+          name: record.name,
+          head_sha: record.head_sha,
+          status: typeof record.status === "string" ? record.status : "queued",
+          ...(typeof record.conclusion === "string" ? { conclusion: record.conclusion } : {}),
+          output: { title: output.title, summary: output.summary, annotations: [...(output.annotations ?? [])] },
+        };
+        state.checkRuns.push(run);
+        return send(201, checkJson(run));
+      }
+      if ((m = /^\/check-runs\/(\d+)$/.exec(rest)) && method === "PATCH") {
+        const run = state.checkRuns.find((row) => row.id === Number(m?.[1]));
+        if (!run) return fail(404, "Not Found");
+        const output = (record.output ?? {}) as { title?: string; summary?: string; annotations?: unknown[] };
+        if (Array.isArray(output.annotations) && output.annotations.length > 50) return fail(422, "Only 50 annotations per request");
+        if (typeof record.conclusion === "string") run.conclusion = record.conclusion;
+        if (typeof record.status === "string") run.status = record.status;
+        run.output = {
+          title: output.title ?? run.output?.title,
+          summary: output.summary ?? run.output?.summary,
+          annotations: [...(run.output?.annotations ?? []), ...(output.annotations ?? [])],
+        };
+        return send(200, checkJson(run));
+      }
+
+      return fail(404, "Not Found");
+    };
+    route();
+    return answer;
   }
 }
 

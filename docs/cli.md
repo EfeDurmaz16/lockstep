@@ -41,7 +41,7 @@ pnpm lockstep help --all
 | `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL |
 | `init` | Write `lockstep.yaml` |
 
-Lab commands stay behind `lockstep help --all`.
+`lockstep help --all` adds the infra and demo commands CI and scripts call. Lab instruments are not lockstep commands; in a checkout they run as `pnpm bench lab <name>` after `pnpm build:bench`.
 
 JSON: `diff --json`.
 

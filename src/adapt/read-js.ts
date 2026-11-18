@@ -10,7 +10,8 @@ import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "typescript";
 import { extractRoutes, sourceFiles } from "../routes/extract.js";
-import { cleanPath, isBareVerb, isTransportName, pathShape, routeShape } from "../routes/normalize.js";
+import { cleanPath, pathShape, routeShape } from "../match/route.js";
+import { isBareVerb, isTransportName } from "../routes/normalize.js";
 import type { CallSite, HttpVerb, RouteExtraction } from "../routes/types.js";
 import type { BodyField, BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
 

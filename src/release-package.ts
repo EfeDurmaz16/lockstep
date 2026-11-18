@@ -61,7 +61,8 @@ export const REQUIRED_PACKED_FILES: readonly string[] = [
  * research and campaign state. */
 export const FORBIDDEN_PACKED: readonly RegExp[] = [
   /^test\//,
-  /^src\//,
+  // Sources never ship; the one data file under src does: findings precision, which loadPrecision reads.
+  /^src\/(?!data\/precision\.json$)/,
   /(^|\/)\./,
   /\.(pem|key|p12|pfx|jks|keystore)$/i,
   /(^|\/)id_(rsa|dsa|ecdsa|ed25519)/,

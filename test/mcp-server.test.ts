@@ -10,7 +10,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces, kitVersion, mcpOperationSeeds, mcpServerAuthSchemes } from "../src/generate.js";
 import { buildMcpServerPlan, parseMcpServerConfig, snakeName, type McpServerConfig } from "../src/mcp-server.js";
 import { connectHttp, connectStdio, type McpToolInfo, type McpToolResult } from "../src/mcp-client.js";
-import { mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "../src/mcp-eval.js";
+import { mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "../bench/lab/mcp-eval.js";
 import { fatIr } from "../src/mcp-budget.js";
 import { startReferenceServer, type ServeHandle } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";

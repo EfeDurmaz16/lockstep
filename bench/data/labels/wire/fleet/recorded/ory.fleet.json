@@ -1,0 +1,113 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:js",
+      "label": "js",
+      "judged": false
+    },
+    {
+      "id": "sdk:py",
+      "label": "py",
+      "judged": false
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": false
+    },
+    {
+      "id": "sdk:java",
+      "label": "java",
+      "judged": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "java: source is 557 days ahead of the last release",
+      "detail": "The last commit is dated 2026-11-16 but maven still serves 1.20.11, released 2025-05-08. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:sh.ory+AND+a:ory-client&rows=1&wt=json",
+          "line": 0,
+          "where": "1.20.11 released 2025-05-08"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "java: last release is 557 days behind go",
+      "detail": "maven latest is 1.20.11, released 2025-05-08. The newest release in this fleet is dated 2026-11-16.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:sh.ory+AND+a:ory-client&rows=1&wt=json",
+          "line": 0,
+          "where": "1.20.11 released 2025-05-08"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "go: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from go, so its gaps are not reported as drift. Run lockstep routes corpus/clones/ory/client-go to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F04",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "java: not compared, extraction confidence is low: 282 of 483 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from java, so its gaps are not reported as drift. Run lockstep routes corpus/clones/ory/client-java to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F05",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "js: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from js, so its gaps are not reported as drift. Run lockstep routes npm:@ory/client to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:js"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F06",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "py: not compared, extraction confidence is low: 351 of 530 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from py, so its gaps are not reported as drift. Run lockstep routes corpus/clones/ory/client-python to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": []
+    }
+  ]
+}

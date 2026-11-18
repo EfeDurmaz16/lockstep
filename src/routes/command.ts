@@ -8,7 +8,7 @@ import { extractDocs } from "./docs.js";
 import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
 import { fetchRelease, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
-import { asVerb } from "./normalize.js";
+import { asVerb } from "../match/route.js";
 import { extractRoutes } from "./extract.js";
 import type { FetchLike } from "./registry.js";
 import { resolveSource, SourceError } from "./source.js";

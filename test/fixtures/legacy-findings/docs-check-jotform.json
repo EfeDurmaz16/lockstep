@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "source": "/private/tmp/lockstep-research/regrade-out/fleet-report/jotform/docs-md",
+  "spec": "/private/tmp/lockstep-research/regrade-out/fleet-report/jotform/recover/openapi.json",
+  "sdks": [
+    "jotform (ts: /private/tmp/lockstep-research/regrade-out/fleet-report/clones/jotform/nodejs/lib/index.ts)",
+    "jotform (python: /private/tmp/lockstep-research/regrade-out/fleet-report/clones/jotform/python/jotform.py)"
+  ],
+  "counts": {
+    "pages": 427,
+    "examples": 427,
+    "checked": 57,
+    "ok": 15,
+    "drift": 42,
+    "skipped": 370,
+    "paramDocs": 0,
+    "findings": 43,
+    "errors": 42,
+    "warnings": 1
+  },
+  "examples": [
+    {
+      "id": "delete-form-id-curl.md:4",
+      "file": "delete-form-id-curl.md",
+      "line": 4,
+      "language": "curl",
+      "status": "drift",
+      "operations": [
+        "DELETE /form/{formId}"
+      ],
+      "checkedAgainst": [
+        "spec"
+      ],
+      "code": "curl -X DELETE \"https://api.jotform.com/form/{formID}?apiKey={apiKey}\"",
+      "findings": [
+        {
+          "kind": "unknown-param",
+          "severity": "error",
+          "file": "delete-form-id-curl.md",
+          "line": 4,
+          "language": "curl",
+          "operation": "DELETE /form/{formId}",
+          "message": "query parameter apiKey is not declared for DELETE /form/{formId}",
+          "found": "apiKey",
+          "blockId": "delete-form-id-curl.md:4"
+        }
+      ],
+      "executions": []
+    },
+    {
+      "id": "delete-form-id-question-id-curl.md:4",
+      "file": "delete-form-id-question-id-curl.md",
+      "line": 4,
+      "language": "curl",
+      "status": "drift",
+      "operations": [
+        "DELETE /form/{formId}/question/{questionId}"
+      ],
+      "checkedAgainst": [
+        "spec"
+      ],
+      "code": "curl -X DELETE \"https://api.jotform.com/form/{formID}/question/{questionID}?apiKey={apiKey}\"",
+      "findings": [
+        {
+          "kind": "unknown-param",
+          "severity": "error",
+          "file": "delete-form-id-question-id-curl.md",
+          "line": 4,
+          "language": "curl",
+          "operation": "DELETE /form/{formId}/question/{questionId}",
+          "message": "query parameter apiKey is not declared for DELETE /form/{formId}/question/{questionId}",
+          "found": "apiKey",
+          "blockId": "delete-form-id-question-id-curl.md:4"
+        }
+      ],
+      "executions": []
+    },
+    {
+      "id": "delete-form-id-webhooks-curl.md:4",
+      "file": "delete-form-id-webhooks-curl.md",
+      "line": 4,
+      "language": "curl",
+      "status": "drift",
+      "operations": [
+        "DELETE /form/{formId}/webhooks/{webhookId}"
+      ],
+      "checkedAgainst": [
+        "spec"
+      ],
+      "code": "curl -X DELETE \"https://api.jotform.com/form/{formID}/webhooks/{webhookID}?apiKey={apiKey}\"",
+      "findings": [
+        {
+          "kind": "unknown-param",
+          "severity": "error",
+          "file": "delete-form-id-webhooks-curl.md",
+          "line": 4,
+          "language": "curl",
+          "operation": "DELETE /form/{formId}/webhooks/{webhookId}",
+          "message": "query parameter apiKey is not declared for DELETE /form/{formId}/webhooks/{webhookId}",
+          "found": "apiKey",
+          "blockId": "delete-form-id-webhooks-curl.md:4"
+        }
+      ],
+      "executions": []
+    }
+  ],
+  "prose": [],
+  "notes": []
+}

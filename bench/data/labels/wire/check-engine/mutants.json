@@ -1,0 +1,831 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/check-engine/mutants",
+  "level": "wire",
+  "tool": "check",
+  "source": "regrade-evidence/check-engine/scripts/mutate.mjs (planted lies on the generated Harbor and PayPal Orders kits) and mutations-*.json (verdicts at 9338690); edits rewritten as find and replace on kit files and checked against the kits of the build in appliesAt; imported by bench/truth/import/check-engine.mjs",
+  "provenance": "planted",
+  "labeledBy": "regrade grader (check-engine) by mutation and hand triage; the verifying agent re-ran the mutation sets",
+  "labeledAt": "2026-11-17",
+  "note": "Every mutant is a real defect check must catch: exit 1 with a finding that names the operation. The README-only mutants (M09, M10) are left out: they test claim 4 of the old check, not the kit's wire behavior. When an emitter change makes an edit stale, add a mutant with a new id; never edit an existing one.",
+  "mutants": [
+    {
+      "id": "M01-go-garbage",
+      "class": "go-compile-break",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "describe": "go/client.go does not compile",
+      "edits": [
+        {
+          "glob": "go/client.go",
+          "find": "package harbor\n",
+          "replace": "package harbor\n\nthis is not go code at all {{{\n"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 1
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M02-ts-uncovered-route",
+      "class": "wrong-route",
+      "spec": "harbor",
+      "operation": "GET /v1/orders/{id}/items",
+      "describe": "TS listOrderItems sends GET /itemz",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "/items`, idempotent: true, check: \"listOrderItems\"",
+          "replace": "/itemz`, idempotent: true, check: \"listOrderItems\""
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "/items`, idempotent: true, check: \"listOrderItems\"",
+          "replace": "/itemz`, idempotent: true, check: \"listOrderItems\""
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "/items`, idempotent: true, check: \"listOrderItems\"",
+          "replace": "/itemz`, idempotent: true, check: \"listOrderItems\""
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "/items`, idempotent: true, check: \"listOrderItems\"",
+          "replace": "/itemz`, idempotent: true, check: \"listOrderItems\""
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "/items`, idempotent: true, check: \"listOrderItems\"",
+          "replace": "/itemz`, idempotent: true, check: \"listOrderItems\""
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M03-ts-create-wrong-id",
+      "class": "wrong-response-value",
+      "spec": "harbor",
+      "operation": "POST /v1/orders",
+      "describe": "every TS create* returns id WRONG-ID",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (/^create/.test(operationId) && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (/^create/.test(operationId) && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (/^create/.test(operationId) && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (/^create/.test(operationId) && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (/^create/.test(operationId) && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M03b-ts-shipment-wrong-id",
+      "class": "wrong-response-value",
+      "spec": "harbor",
+      "operation": "POST /v1/shipments",
+      "describe": "TS createShipment (not in the README) returns id WRONG-ID",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "M04-ts-double-post",
+      "class": "double-post",
+      "spec": "harbor",
+      "operation": "POST /v1/orders",
+      "describe": "every TS POST is sent twice",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\") await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\") await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\") await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\") await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\") await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M04b-ts-double-post-shipments",
+      "class": "double-post",
+      "spec": "harbor",
+      "operation": "POST /v1/shipments",
+      "describe": "TS POST /v1/shipments (not in the README) is sent twice",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/v1/shipments\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/v1/shipments\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/v1/shipments\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/v1/shipments\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/v1/shipments\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "M05-ts-shipment-tracking",
+      "class": "wrong-response-value",
+      "spec": "harbor",
+      "operation": "POST /v1/shipments",
+      "describe": "TS createShipment returns tracking WRONG",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"tracking\", \"WRONG\");"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"tracking\", \"WRONG\");"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"tracking\", \"WRONG\");"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"tracking\", \"WRONG\");"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"createShipment\" && value && typeof value === \"object\") Reflect.set(value, \"tracking\", \"WRONG\");"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "M06-cli-unsampled",
+      "class": "cli-drops-output",
+      "spec": "harbor",
+      "operation": "GET /v1/orders/{id}/items",
+      "describe": "CLI orders list-items and customers create print {}",
+      "edits": [
+        {
+          "glob": "cli.ts",
+          "find": "\"orders list-items\": (client, input) => client.listOrderItems(input.path[0] as never, input.opts),",
+          "replace": "\"orders list-items\": async () => ({}),"
+        },
+        {
+          "glob": "cli.ts",
+          "find": "\"customers create\": (client, input) => client.createCustomer(input.body as never, input.opts),",
+          "replace": "\"customers create\": async () => ({}),"
+        },
+        {
+          "glob": "bin/*.mjs",
+          "find": "\"orders list-items\": (client, input) => client.listOrderItems(input.path[0], input.opts),",
+          "replace": "\"orders list-items\": async () => ({}),"
+        },
+        {
+          "glob": "bin/*.mjs",
+          "find": "\"customers create\": (client, input) => client.createCustomer(input.body, input.opts),",
+          "replace": "\"customers create\": async () => ({}),"
+        },
+        {
+          "glob": "dist/cli.mjs",
+          "find": "\"orders list-items\": (client, input) => client.listOrderItems(input.path[0], input.opts),",
+          "replace": "\"orders list-items\": async () => ({}),"
+        },
+        {
+          "glob": "dist/cli.mjs",
+          "find": "\"customers create\": (client, input) => client.createCustomer(input.body, input.opts),",
+          "replace": "\"customers create\": async () => ({}),"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 3
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "M07-ts-error-no-status",
+      "class": "error-status-lost",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "describe": "a 401 raises AuthenticationError with status 0",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "new AuthenticationError(status, body",
+          "replace": "new AuthenticationError(0, body"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "new AuthenticationError(status, body",
+          "replace": "new AuthenticationError(0, body"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "new AuthenticationError(status, body",
+          "replace": "new AuthenticationError(0, body"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "new AuthenticationError(status, body",
+          "replace": "new AuthenticationError(0, body"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "new AuthenticationError(status, body",
+          "replace": "new AuthenticationError(0, body"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M08-positive-get-email",
+      "class": "wrong-response-value",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "describe": "TS getCustomer upper-cases email",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"getCustomer\" && value && typeof value === \"object\" && typeof Reflect.get(value, \"email\") === \"string\") Reflect.set(value, \"email\", String(Reflect.get(value, \"email\")).toUpperCase());"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"getCustomer\" && value && typeof value === \"object\" && typeof Reflect.get(value, \"email\") === \"string\") Reflect.set(value, \"email\", String(Reflect.get(value, \"email\")).toUpperCase());"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"getCustomer\" && value && typeof value === \"object\" && typeof Reflect.get(value, \"email\") === \"string\") Reflect.set(value, \"email\", String(Reflect.get(value, \"email\")).toUpperCase());"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"getCustomer\" && value && typeof value === \"object\" && typeof Reflect.get(value, \"email\") === \"string\") Reflect.set(value, \"email\", String(Reflect.get(value, \"email\")).toUpperCase());"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"getCustomer\" && value && typeof value === \"object\" && typeof Reflect.get(value, \"email\") === \"string\") Reflect.set(value, \"email\", String(Reflect.get(value, \"email\")).toUpperCase());"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M11-ts-list-drops-rows",
+      "class": "dropped-rows",
+      "spec": "harbor",
+      "operation": "GET /v1/customers",
+      "describe": "TS listCustomers drops rows after the first",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"listCustomers\" && Array.isArray(value)) value.splice(1);"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"listCustomers\" && Array.isArray(value)) value.splice(1);"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"listCustomers\" && Array.isArray(value)) value.splice(1);"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"listCustomers\" && Array.isArray(value)) value.splice(1);"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"listCustomers\" && Array.isArray(value)) value.splice(1);"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M12-ts-update-sends-nothing",
+      "class": "dropped-body-field",
+      "spec": "harbor",
+      "operation": "PATCH /v1/customers/{id}",
+      "describe": "TS updateCustomer sends {}",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "path: urlPath`/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath`/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "path: urlPath`/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath`/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "path: urlPath`/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath`/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "path: urlPath`/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath`/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "path: urlPath`/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath`/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.ts",
+          "find": "path: urlPath `/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath `/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "path: urlPath `/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath `/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "path: urlPath `/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath `/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "path: urlPath `/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath `/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "path: urlPath `/v1/customers/${id}`, body, check: \"updateCustomer\"",
+          "replace": "path: urlPath `/v1/customers/${id}`, body: {}, check: \"updateCustomer\""
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "M13-ts-retry-post-on-500",
+      "class": "keyless-post-retry",
+      "spec": "harbor",
+      "operation": "POST /v1/orders",
+      "describe": "TS retries a POST without an idempotency key 3 times on 5xx",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && baseHeaders[\"idempotency-key\"] !== undefined) ? 2 : 0);",
+          "replace": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (unsafe ? 3 : retry ? 2 : 0);"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && baseHeaders[\"idempotency-key\"] !== undefined) ? 2 : 0);",
+          "replace": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (unsafe ? 3 : retry ? 2 : 0);"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && baseHeaders[\"idempotency-key\"] !== undefined) ? 2 : 0);",
+          "replace": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (unsafe ? 3 : retry ? 2 : 0);"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && baseHeaders[\"idempotency-key\"] !== undefined) ? 2 : 0);",
+          "replace": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (unsafe ? 3 : retry ? 2 : 0);"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && baseHeaders[\"idempotency-key\"] !== undefined) ? 2 : 0);",
+          "replace": "const requested = opts?.maxRetries ?? this.options.maxRetries ?? (unsafe ? 3 : retry ? 2 : 0);"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "M14-py-async-uncovered-route",
+      "class": "wrong-route",
+      "spec": "harbor",
+      "operation": "GET /v1/orders/{id}/items",
+      "describe": "async Python listOrderItems sends GET /itemz",
+      "edits": [
+        {
+          "glob": "**/*.py",
+          "find": "await self._client._arequest(\"GET\", f\"/v1/orders/{_path_param(id, 'id')}/items\"",
+          "replace": "await self._client._arequest(\"GET\", f\"/v1/orders/{_path_param(id, 'id')}/itemz\""
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 2
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "M15-py-sync-covered-positive",
+      "class": "wrong-response-value",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "describe": "sync Python getCustomer returns name X",
+      "edits": [
+        {
+          "glob": "**/*.py",
+          "find": "    def getCustomer(self, id: str, max_retries: Optional[int] = None, timeout: Optional[float] = None, idempotency_key: Optional[str] = None) -> CustomerType:\n        \"\"\"Fetch a customer\n\n        Returns: ok\n        \"\"\"\n        _data: CustomerType = self._client._request(\"GET\", f\"/v1/customers/{_path_param(id, 'id')}\", None, None, True, None, None, max_retries, timeout, idempotency_key, auth_requirements=[{\"schemes\":[{\"name\":\"bearer\",\"scopes\":[]}]}])\n        if self._client._validate:\n            _validate_response(_KIT_VALIDATION[\"responses\"][\"getCustomer\"], _data)\n        return _data",
+          "replace": "    def getCustomer(self, id: str, max_retries: Optional[int] = None, timeout: Optional[float] = None, idempotency_key: Optional[str] = None) -> CustomerType:\n        \"\"\"Fetch a customer\n\n        Returns: ok\n        \"\"\"\n        _data: CustomerType = self._client._request(\"GET\", f\"/v1/customers/{_path_param(id, 'id')}\", None, None, True, None, None, max_retries, timeout, idempotency_key, auth_requirements=[{\"schemes\":[{\"name\":\"bearer\",\"scopes\":[]}]}])\n        if self._client._validate:\n            _validate_response(_KIT_VALIDATION[\"responses\"][\"getCustomer\"], _data)\n        if isinstance(_data, dict): _data['name'] = 'X'\n        return _data"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 2
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "N1-ts-modular-entry-route",
+      "class": "wrong-route",
+      "spec": "harbor",
+      "operation": "GET /v1/orders/{id}/items",
+      "describe": "only the modular TS SDK (the package's ESM import entry) sends listOrderItems to /itemz; flat sdk.ts untouched",
+      "edits": [
+        {
+          "glob": "sdk/**",
+          "find": "/items`, idempotent: true, check: \"listOrderItems\"",
+          "replace": "/itemz`, idempotent: true, check: \"listOrderItems\""
+        },
+        {
+          "glob": "dist/sdk/**",
+          "find": "/items`, idempotent: true, check: \"listOrderItems\"",
+          "replace": "/itemz`, idempotent: true, check: \"listOrderItems\""
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 2
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "N3-mcp-server-tools-empty",
+      "class": "mcp-drops-output",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "describe": "the stdio MCP server answers {} for every tool",
+      "edits": [
+        {
+          "glob": "mcp-server.ts",
+          "find": "let result: unknown = value === undefined ? null : value;",
+          "replace": "let result: unknown = {};"
+        },
+        {
+          "glob": "dist/mcp-server.mjs",
+          "find": "let result = value === undefined ? null : value;",
+          "replace": "let result = {};"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 2
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "C2-go-covered-positive",
+      "class": "wrong-response-value",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "describe": "Go getCustomer prefixes email with X",
+      "edits": [
+        {
+          "glob": "go/customers.go",
+          "find": "func (s *CustomersService) Get(ctx context.Context, id string, opts ...Option) (*Customer, error) {\n\tif id == \"\" {\n\t\treturn nil, fmt.Errorf(\"%w: id\", ErrMissingPathParam)\n\t}\n\tr := &request{\n\t\tmethod:     \"GET\",\n\t\troute:      \"/v1/customers/{id}\",\n\t\tpath:       \"/v1/customers/\" + escapePathParam(id),\n\t\tidempotent: true,\n\t\tauth:       [][]string{{\"bearer\"}},\n\t}\n\tvar out Customer\n\tif err := s.client.call(ctx, r, &out, opts); err != nil {\n\t\treturn nil, err\n\t}\n\treturn &out, nil\n}",
+          "replace": "func (s *CustomersService) Get(ctx context.Context, id string, opts ...Option) (*Customer, error) {\n\tif id == \"\" {\n\t\treturn nil, fmt.Errorf(\"%w: id\", ErrMissingPathParam)\n\t}\n\tr := &request{\n\t\tmethod:     \"GET\",\n\t\troute:      \"/v1/customers/{id}\",\n\t\tpath:       \"/v1/customers/\" + escapePathParam(id),\n\t\tidempotent: true,\n\t\tauth:       [][]string{{\"bearer\"}},\n\t}\n\tvar out Customer\n\tif err := s.client.call(ctx, r, &out, opts); err != nil {\n\t\treturn nil, err\n\t}\n\tout.Email = \"X\" + out.Email\n\treturn &out, nil\n}"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 1
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "P1-capture-wrong-route",
+      "class": "wrong-route",
+      "spec": "paypal-orders",
+      "operation": "POST /v2/checkout/orders/{id}/capture",
+      "describe": "TS orders.capture sends POST /kapture",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "/capture`, body, headers",
+          "replace": "/kapture`, body, headers"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "/capture`, body, headers",
+          "replace": "/kapture`, body, headers"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "/capture`, body, headers",
+          "replace": "/kapture`, body, headers"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "/capture`, body, headers",
+          "replace": "/kapture`, body, headers"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "/capture`, body, headers",
+          "replace": "/kapture`, body, headers"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    },
+    {
+      "id": "P2-authorize-drops-body",
+      "class": "dropped-body-field",
+      "spec": "paypal-orders",
+      "operation": "POST /v2/checkout/orders/{id}/authorize",
+      "describe": "TS orders.authorize sends {} as its body",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "/authorize`, body, headers",
+          "replace": "/authorize`, body: {}, headers"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "/authorize`, body, headers",
+          "replace": "/authorize`, body: {}, headers"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "/authorize`, body, headers",
+          "replace": "/authorize`, body: {}, headers"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "/authorize`, body, headers",
+          "replace": "/authorize`, body: {}, headers"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "/authorize`, body, headers",
+          "replace": "/authorize`, body: {}, headers"
+        }
+      ],
+      "appliesAt": {
+        "commit": "58907d64a6db4e9e3644c5e67aae069f88c8a09f",
+        "files": 6
+      },
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    }
+  ],
+  "irMutants": [
+    {
+      "id": "N2-ir-drops-response-field",
+      "class": "model-drops-response-field",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "describe": "the model loses Customer.email in responses; kit and reference server both built from it",
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "N2b-ir-retypes-response-field",
+      "class": "model-retypes-response-field",
+      "spec": "harbor",
+      "operation": "GET /v1/orders",
+      "describe": "the model reads Order.total as string (spec says integer)",
+      "recorded": {
+        "at": "9338690",
+        "verdict": "PASS",
+        "caught": false
+      }
+    },
+    {
+      "id": "C1-ir-drops-request-field",
+      "class": "model-drops-request-field",
+      "spec": "harbor",
+      "operation": "POST /v1/customers",
+      "describe": "control: the model loses NewCustomer.email (a required request field)",
+      "recorded": {
+        "at": "9338690",
+        "verdict": "FAIL",
+        "caught": true
+      }
+    }
+  ]
+}

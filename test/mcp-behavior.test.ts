@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
-import { scoreDirectory } from "../src/dx-score.js";
+import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
 import { fatIr, measureMcpBudget, writeMcpTokenReport } from "../src/mcp-budget.js";
 import { packageRoot } from "../src/project.js";

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-property-max-decreased",
+    "text": "the `amount` request property's max was decreased to `10000.00`",
+    "level": 3,
+    "operation": "POST",
+    "operationId": "createPayment",
+    "path": "/v1/payments",
+    "section": "paths"
+  }
+]

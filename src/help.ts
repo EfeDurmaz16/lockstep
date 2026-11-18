@@ -50,20 +50,15 @@ Exit codes
 Help
   lockstep help [command]
   lockstep help --all
+  lockstep --version
 `;
 
 const LAB = `
-Lab
+Infra (CI and scripts call these)
   ingest <openapi> --out ir.json
   stats <openapi-or-ir>
-  campaign [--sanitize] [--limit N]
-  generation-lab [--limit N] [--only id] [--skip-runtime] [--claims-max-ops N]
   quality-pass [--json]
-  learning-score <campaign.json> --evidence file --validator file --blind-bundle dir
-  drift
-  live
-  bakeoff
-  demo-lies
+  artifact-proof [dir] [--previous-manifest file|--initial-release] [--json]
   corpus-stats <manifest.json>
   corpus-apis-guru <census-lock.json> [--update-lock] [--accept-removals] [--json]
   corpus-fetch <manifest.json> [--lock file] [--update-lock] [--json]
@@ -71,24 +66,11 @@ Lab
   corpus-compile <manifest.json> [--lock file] [--policy-lock file] [--shard I/N] [--json]
   corpus-check <manifest.json> [--lock file] [--policy-lock file] [--jobs N] [--timeout SECONDS] [--only SUBSTR|--shard I/N] [--json]
   corpus-aggregate <manifest.json> --kind compile|check --input-dir dir [--lock file] [--policy-lock file] [--json]
-  polar-read [--matrix] [--limit N] [--json]
-  polar-compare [--limit N] [--json] [--python]
-  types <file.d.ts|.pyi> --type Name --url <http-url>
-  patrol [--date YYYY-MM-DD] [--out dir]
-  ci-proof
-  mcp-bakeoff
-  mcp-eval [spec] [--mode tools|search|both] [--limit N] [--tasks file] [--json]
-  docs-run
-  kit-benchmark
-  kit-panel
-  dx-score <dir> [--json]
-  dx-score --baseline [--out dir]
-  incident-rules [--out dir]
-  compare-raw --lang ts|py [--spec file] [--out dir]
-  compare-b [--out dir] [--no-generator] [--spec id] [--opponent id] [--k10]
-  compare-mech [--out dir] [--opponent id] [--no-generator] [--no-install]
-  compare-fresh [--out dir]
-  artifact-proof [dir] [--previous-manifest file|--initial-release] [--json]
+  surface-manifest [spec] [--out file]      every operation's binding on each surface
+  version                                   also --version and -V
+  demo-lies
+
+Lab instruments moved to the private bench package: pnpm build:bench, then pnpm bench lab help.
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -453,98 +435,18 @@ Writes harbor-before/, harbor-after/, and harbor-demo.html.
 
 Harbor 2026-08 vs 2026-09 predicted and observed impact.
 `,
-  patrol: `lockstep patrol [--date YYYY-MM-DD] [--out dir] [--only id]
+  "surface-manifest": `lockstep surface-manifest [spec] [--out file] [--config file] [--mcp code|classic] [--no-sanitize]
 
-GET-only loop over Polar, Jikan, Whop, Open Food Facts, and PokeAPI slices.
-Writes dated folders under experiments/patrol/. Redacts tokens. Compares
-the new run to the previous dated folder. Lab command.
+Generate the kit in memory with the project's settings and print surface
+manifest v2: for every operation key, the name and argument order each
+surface (TypeScript, Python, Go, CLI, MCP, docs) gives it, plus each
+surface's credential and base-URL variable as its emitter wrote it. --out
+writes the file instead of printing it. Kits do not ship this file yet.
 `,
-  "ci-proof": `lockstep ci-proof [--out dir]
+  version: `lockstep version
+lockstep --version
 
-Run the leftover audit workflow against Harbor: injected Python lie fails,
-fixed Python passes. Writes experiments/ci/. Lab command.
-`,
-  "mcp-bakeoff": `lockstep mcp-bakeoff
-
-Run the 20 Harbor tasks and 10 polar-slice tasks through generated
-search and execute. Writes experiments/agents/mcp-session.json and
-polar-slice-session.json. Lab command.
-`,
-  "mcp-eval": `lockstep mcp-eval [spec] [--mode tools|search|both] [--limit N] [--tasks file] [--json]
-
-Generate the kit, start the reference server, spawn the kit's own MCP
-server over stdio and run agent tasks through the protocol: call each
-sampled operation, follow a paged list to the end, recover from a 404
-using the server's hint, and fix an argument the server rejected. Scores
-tasks passed, right operation chosen, MCP result equal to the SDK result,
-and tokens used. The driver is scripted; no model is run. Derived tasks
-are worded with each operation's own summary, so "right operation" is
-close to a lookup; --tasks takes a JSON array of { intent, operation,
-values } worded independently of the tool text. A failed task exits 1.
-Lab command.
-`,
-  "docs-run": `lockstep docs-run
-
-Compile and run generated README examples against the reference server.
-Compares printed JSON to the documented output. A mismatch exits 1.
-Writes experiments/docs/REPORT.md. Lab command.
-`,
-  "kit-benchmark": `lockstep kit-benchmark
-
-Score generated kits from the Stripe, Polar, Cloudflare, Square, and
-Adyen public specs against the installed packages. Runs the sampled checks
-on a 16-operation slice. Writes experiments/benchmark/REPORT.md.
-Lab command.
-`,
-  "kit-panel": `lockstep kit-panel [--dir experiments/benchmark/k14]
-
-Prepare the frozen fifteen-pair blind panel. Mechanical excerpt: first IR
-resource in alphabetical order plus the error type, same line count.
-Default writes experiments/benchmark/k14/. --dir writes a rerun folder.
-Does not rewrite the K10 excerpts. Lab command.
-`,
-  "compare-raw": `lockstep compare-raw --lang ts|py [--spec file] [--out dir]
-
-Emit one raw function per operation. Name is HTTP method plus sanitized path.
-No resource object, no retries, no typed errors. Lab command. Emitter for
-instrument B family 5.
-`,
-  "compare-b": `lockstep compare-b [--out dir] [--no-generator] [--spec id] [--opponent id] [--k10]
-
-Run instrument B on the three docs-run specs, or --k10 for the five
-frozen K10 vendor slices. Those slices were frozen before this campaign.
-Vendor cells on a spec-derived reference server print NOT COMPARABLE.
-Comparable cells are lockstep, raw-fetch, and openapi-generator from
-the 7.19.0 jar. Lab command.
-`,
-  "compare-mech": `lockstep compare-mech [--out dir] [--opponent id] [--no-generator] [--no-install]
-
-Run instruments D, F, G, H, and I for every frozen opponent. One
-command. Writes experiments/compare/mech/REPORT.md. Vendor G and H
-cells on a spec-derived reference server are NOT COMPARABLE. D is a
-fact, not a win. F is present or absent. Lab command.
-`,
-  "compare-fresh": `lockstep compare-fresh [--out dir]
-
-Run instrument E for every frozen opponent. Public changelog dates
-versus registry or GitHub release dates. Pair only when the release
-names the change. Unmappable vendors print no number. Lockstep lag
-is Harbor generate wall-clock. Writes experiments/compare/fresh/.
-GET only. Lab command.
-`,
-  "incident-rules": `lockstep incident-rules [--out dir]
-
-Score generated Harbor output against the incident rules.
-Writes experiments/incidents/MI.md. Lab command.
-`,
-  "dx-score": `lockstep dx-score <dir> [--json]
-lockstep dx-score --baseline [--out dir]
-
-Score a generated kit or an installed SDK against docs/dx-spec.md.
-Prints per-surface and total scores plus failing rule ids.
---baseline generates the local scoring set, scores the five exemplar
-packages if present under experiments/dx-score/vendor, and writes
-experiments/dx-score/REPORT.md. Lab command.
+Print the Lockstep version and exit 0.
 `,
   "quality-pass": `lockstep quality-pass [--json]
 
@@ -552,16 +454,6 @@ Regenerate every registered kit twice, compare byte identity with the
 reviewed golden corpus, inspect the sold TypeScript and Python public
 surfaces, and replay artifact proofs bound to the exact output hashes.
 This internal production gate never invokes a model or edits a kit.
-`,
-  "learning-score": `lockstep learning-score <campaign.json> --evidence producer.json --validator validator.json --blind-bundle dir [--source-root dir]
-
-Verify producer and blind-validator evidence against the digests the campaign
-froze, for the exact same case set. Classify found, missed, false-positive,
-clean-control, and unscored cases without writing files. A pass means the two
-runs are internally consistent for the case set the coordinator declared, not
-that the coordinator declared every case it ran. Coordinator-declared,
-content-addressed runs are credential-free, read-only, and measurement-only.
-No result can promote a generator change. Lab command.
 `,
 };
 
@@ -573,6 +465,11 @@ export function wantsHelp(argv: readonly string[]): boolean {
   const split = argv.indexOf("--");
   const own = split === -1 ? argv : argv.slice(0, split);
   return own.includes("--help") || own.includes("-h");
+}
+
+/** True when `lockstep help <topic>` has a page for this name. */
+export function hasHelpTopic(topic: string): boolean {
+  return Object.hasOwn(COMMANDS, topic);
 }
 
 export function formatHelp(topic?: string, all = false): string {

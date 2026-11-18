@@ -1,0 +1,259 @@
+// go-sdk testing rows. TS1 (buyer-first): the generated module passes the checks a buyer's CI runs on
+// it: gofmt -l empty, go vet clean, a pinned golangci-lint set (staticcheck, revive and others) with
+// generated files linted like any other file, go mod tidy -diff clean, and govulncheck when present.
+import { writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { defineCriterion } from "../../core/criterion.js";
+import { replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
+import { runProcess, tail } from "../../core/proc.js";
+import type { EvidenceRef } from "../../core/types.js";
+import { ref } from "./refs.js";
+import { readdirSync, readFileSync as readText } from "node:fs";
+import { GO_ENV, goBindings, goMissing, goModule, goReady, goScan, runGo } from "./support.js";
+
+/** The rubric's pinned set (regrade rubric/golangci-rubric.yml), with the generated-file skip turned off. */
+const GOLANGCI_CONFIG = `version: "2"
+linters:
+  default: none
+  exclusions:
+    generated: disable
+  enable: [govet, staticcheck, revive, noctx, bodyclose, errorlint, usestdlibvars, gocritic, errname]
+  settings:
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: receiver-naming
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+`;
+
+function onPath(binary: string): boolean {
+  return spawnSync(binary, ["--version"], { encoding: "utf8" }).status === 0 || spawnSync(binary, ["-version"], { encoding: "utf8" }).status === 0;
+}
+
+export const ts1 = defineCriterion({
+  id: "go-sdk/TS1",
+  area: "go-sdk",
+  version: 1,
+  owner: 6,
+  mode: "machine",
+  buyerFirst: true,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.openai("GO_CODE_QUALITY_POLICY.md", undefined, "generated code is not blanket-excluded from formatting or static analysis"), ref.openai("AGENTS.md", undefined, "go mod tidy -diff per module and govulncheck ./...")],
+  applies(ctx) {
+    return goModule(ctx.subject) ? true : { na: "the subject has no Go SDK" };
+  },
+  async run(ctx) {
+    const missing = goMissing();
+    if (missing) return ctx.unknown(missing);
+    const mod = goModule(ctx.subject)!;
+    if (!mod.module) return ctx.fail("the Go SDK has no go.mod, so go vet and go mod tidy cannot run");
+    const evidence: EvidenceRef[] = [];
+    const fmt = await runProcess("gofmt", ["-l", "."], { cwd: mod.dir, env: GO_ENV });
+    const dirty = fmt.stdout.split("\n").filter(Boolean);
+    evidence.push({ kind: "exit", summary: `gofmt -l: ${dirty.length ? dirty.slice(0, 5).join(", ") : "clean"}` });
+    const vet = await runGo(["vet", "./..."], mod.dir);
+    evidence.push({ kind: "exit", summary: `go vet ./... exit ${vet.exit}${vet.exit ? `: ${tail(vet.stderr, 3).replace(/\n/g, "; ")}` : ""}` });
+    if (dirty.length || vet.exit !== 0) return ctx.fail(`${dirty.length ? `gofmt lists ${dirty.length} files` : ""}${dirty.length && vet.exit ? "; " : ""}${vet.exit ? "go vet fails" : ""}`, evidence);
+    const problems: string[] = [];
+    const unmeasured: string[] = [];
+    const tidy = await runGo(["mod", "tidy", "-diff"], mod.dir);
+    evidence.push({ kind: "exit", summary: `go mod tidy -diff exit ${tidy.exit}` });
+    if (tidy.exit !== 0) problems.push("go mod tidy -diff reports changes");
+    if (onPath("golangci-lint")) {
+      const config = join(ctx.scratch, "golangci.yml");
+      writeFileSync(config, GOLANGCI_CONFIG);
+      const lint = await runProcess("golangci-lint", ["run", "-c", config, "./..."], { cwd: mod.dir, timeoutMs: 300_000, env: { ...GO_ENV, GOLANGCI_LINT_CACHE: join(ctx.cacheDir, "golangci-lint") } });
+      const issues = /(\d+) issues?[.:]/.exec(lint.stdout)?.[1];
+      const count = issues ? Number(issues) : lint.exit === 0 ? 0 : undefined;
+      evidence.push({ kind: "exit", summary: `golangci-lint (pinned rubric set, generated files linted): ${count ?? "?"} issues${count ? `: ${tail(lint.stdout, 4).replace(/\n/g, " | ").slice(0, 300)}` : ""}` });
+      if (count === undefined) unmeasured.push(`golangci-lint did not report (exit ${lint.exit}: ${tail(lint.stderr, 2).replace(/\n/g, "; ")})`);
+      else if (count > 0) problems.push(`golangci-lint reports ${count} issues`);
+    } else unmeasured.push("golangci-lint is not installed");
+    if (onPath("govulncheck")) {
+      const vuln = await runProcess("govulncheck", ["./..."], { cwd: mod.dir, timeoutMs: 300_000, env: GO_ENV });
+      evidence.push({ kind: "exit", summary: `govulncheck exit ${vuln.exit}` });
+      if (vuln.exit !== 0) problems.push("govulncheck reports findings");
+    } else unmeasured.push("govulncheck is not installed");
+    if (problems.length) return ctx.partial(`gofmt and go vet are clean, but ${problems.join("; ")}`, evidence);
+    if (unmeasured.length) return ctx.unknown(`gofmt, go vet and tidy are clean; not measured: ${unmeasured.join("; ")}`, evidence);
+    return ctx.pass("gofmt, go vet, golangci-lint (generated files included), go mod tidy -diff and govulncheck are clean", evidence);
+  },
+  redFixtures: [
+    {
+      id: "gofmt-dirty",
+      describe: "one generated file is not gofmt clean",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("go/version.go", "package harbor", "package  harbor", "a double space gofmt rewrites"));
+      },
+    },
+  ],
+});
+
+function testSources(dir: string): Array<{ name: string; text: string }> {
+  return readdirSync(dir)
+    .filter((name) => name.endsWith("_test.go"))
+    .map((name) => ({ name, text: readText(join(dir, name), "utf8") }));
+}
+
+function kitCi(root: string): string {
+  const dirs = [join(root, "ci"), join(root, ".github", "workflows")];
+  return dirs
+    .flatMap((dir) => {
+      try {
+        return readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)).map((name) => readText(join(dir, name), "utf8"));
+      } catch {
+        return [];
+      }
+    })
+    .join("\n");
+}
+
+export const ts2 = defineCriterion({
+  id: "go-sdk/TS2",
+  area: "go-sdk",
+  version: 1,
+  owner: 6,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.openai("batch_test.go", 17, "reads TEST_API_BASE_URL, skips without the mock server")],
+  applies(ctx) {
+    if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
+    return goBindings(ctx.subject).length ? true : { na: "the manifest binds no Go operation" };
+  },
+  async run(ctx) {
+    const mod = goModule(ctx.subject)!;
+    // Test and Example funcs both run under go test; either counts as a test that calls the operation.
+    const tests = testSources(mod.dir).filter((file) => /^func (Test|Example)/m.test(file.text));
+    const all = tests.map((file) => file.text).join("\n");
+    const bindings = goBindings(ctx.subject);
+    const covered = bindings.filter(({ binding }) => new RegExp(`\\.${binding.service}\\.${binding.method}\\(`).test(all));
+    const ci = kitCi(ctx.subject.root);
+    const inCi = /\bgo test\b/.test(ci);
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${covered.length} of ${bindings.length} operations are called by a Test or Example function; kit CI runs go test: ${inCi}` }];
+    if (covered.length === 0) return ctx.fail("no generated test calls any operation", evidence);
+    const problems: string[] = [];
+    if (covered.length < bindings.length) problems.push(`${bindings.length - covered.length} operations have no test that calls them`);
+    if (!inCi) problems.push("the kit's CI does not run go test");
+    if (problems.length) return ctx.partial(problems.join("; "), evidence);
+    return ctx.pass(`every one of ${bindings.length} operations has a test, run in the kit's CI`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "no-operation-tests",
+      describe: "the generated tests call no operation",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFiles(["go/*_test.go"], /\.(Customers|Orders|Health|Shipments)\.(\w+)\(/g, ".$1.Bench$2(", "rename every operation call in tests"));
+      },
+    },
+  ],
+});
+
+const TRANSPORT_TOPICS: Array<[string, RegExp]> = [
+  ["User-Agent", /UserAgent/i],
+  ["retry count and backoff", /Retr(y|ies)/],
+  ["Retry-After", /RetryAfter/],
+  ["Retry-After-Ms", /RetryAfterMs|RetryAfterMilli/i],
+  ["context cancel during the request", /Cancel/],
+  ["context cancel during backoff", /Cancel\w*(Backoff|Delay|Sleep)|(Backoff|Delay)\w*Cancel/],
+  ["context deadline", /Deadline|Timeout/],
+  ["streaming deadline", /Stream\w*(Deadline|Timeout)/],
+  ["idempotency key stability", /Idempoten|Key\w*Stable|StableKey/],
+];
+
+export const ts3 = defineCriterion({
+  id: "go-sdk/TS3",
+  area: "go-sdk",
+  version: 1,
+  owner: 6,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.openai("client_test.go", 28, "TestUserAgentHeader, TestRetryAfter, TestRetryAfterMs, TestContextCancel, TestContextCancelDelay, TestContextDeadline, TestContextDeadlineStreaming")],
+  applies(ctx) {
+    return goModule(ctx.subject) ? true : { na: "the subject has no Go SDK" };
+  },
+  async run(ctx) {
+    const missing = goMissing();
+    if (missing) return ctx.unknown(missing);
+    const mod = goModule(ctx.subject)!;
+    const names = testSources(mod.dir).flatMap((file) => [...file.text.matchAll(/^func (Test\w+)\(/gm)].map((match) => match[1]!));
+    const absent = TRANSPORT_TOPICS.filter(([, test]) => !names.some((name) => test.test(name))).map(([topic]) => topic);
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${names.length} Test functions; transport topics without a test: ${absent.join(", ") || "none"}` }];
+    if (names.length === 0) return ctx.fail("the module ships no tests", evidence);
+    const run = await runGo(["test", "-count=1", "./..."], mod.dir, { timeoutMs: 240_000 });
+    evidence.push({ kind: "exit", summary: `go test ./... exit ${run.exit}${run.exit ? `: ${tail(run.stdout + run.stderr, 4).replace(/\n/g, " | ")}` : ""}` });
+    if (run.exit !== 0) return ctx.fail("the shipped tests fail", evidence);
+    if (absent.length > TRANSPORT_TOPICS.length / 2) return ctx.fail(`most transport behaviors have no test: ${absent.join(", ")}`, evidence);
+    if (absent.length) return ctx.partial(`the shipped tests pass; no test for ${absent.join(", ")}`, evidence);
+    return ctx.pass("transport behavior has its own passing tests for every topic", evidence);
+  },
+  redFixtures: [
+    {
+      id: "no-transport-tests",
+      describe: "the module ships no client tests",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, writeFile("go/client_test.go", "package harbor\n", "empty the client tests"));
+      },
+    },
+  ],
+});
+
+export const ts4 = defineCriterion({
+  id: "go-sdk/TS4",
+  area: "go-sdk",
+  version: 1,
+  owner: 6,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [ref.aws("service/s3/api_op_ListObjectsV2.go", 503, "ListObjectsV2APIClient interface for mocks"), ref.google("secretmanager/apiv1/secret_manager_client_example_test.go", undefined, "ExampleNewClient")],
+  applies(ctx) {
+    return goModule(ctx.subject) ? true : { na: "the subject has no Go SDK" };
+  },
+  async run(ctx) {
+    const ready = await goReady(ctx);
+    if ("unknown" in ready) return ctx.unknown(ready.unknown);
+    const withTests = await goScan(ctx.cacheDir, ready.mod.dir, { tests: true });
+    const examples = (withTests.scan?.decls ?? []).filter((decl) => decl.kind === "func" && /^Example/.test(decl.name));
+    const seam = ready.scan.decls.find((decl) => decl.kind === "func" && /^With[A-Z]/.test(decl.name) && (decl.params ?? []).some((param) => ready.scan.decls.some((type) => type.kind === "type" && type.typeKind === "interface" && type.name === param.type.replace(/^\*/, ""))));
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${examples.length} Example funcs; test seam: ${seam ? `${seam.name}(${seam.params?.map((param) => param.type).join(", ")})` : "none"}` }];
+    if (examples.length === 0 && !seam) return ctx.fail("no Example funcs and no interface to swap the transport for tests", evidence);
+    const run = examples.length ? await runGo(["test", "-count=1", "-run", "^Example", "./..."], ready.mod.dir, { timeoutMs: 240_000 }) : undefined;
+    if (run) evidence.push({ kind: "exit", summary: `go test -run ^Example: exit ${run.exit}` });
+    const problems: string[] = [];
+    if (examples.length === 0) problems.push("no Example funcs");
+    else if (run!.exit !== 0) problems.push("the Example funcs fail");
+    if (!seam) problems.push("no interface-typed option to swap the transport");
+    if (problems.length) return ctx.partial(problems.join("; "), evidence);
+    return ctx.pass(`${examples.length} Example funcs compile and pass, and ${seam!.name} takes an interface for tests`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "no-examples-no-seam",
+      describe: "the Example funcs are gone and the HTTP client option takes a concrete type",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(
+          base,
+          writeFile("go/example_test.go", "package harbor_test\n", "drop the examples"),
+          replaceInFile("go/client.go", "func WithHTTPClient(doer HTTPDoer) Option {", "func WithHTTPClient(doer *http.Client) Option {", "take a concrete *http.Client"),
+        );
+      },
+    },
+  ],
+});
+
+export const criteria = [ts1, ts2, ts3, ts4];

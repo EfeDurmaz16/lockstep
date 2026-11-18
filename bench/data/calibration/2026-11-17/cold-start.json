@@ -1,0 +1,10 @@
+{
+  "schema": "bench.calibration/v1",
+  "area": "cold-start",
+  "report": "experiments/research/2026-11-17/regrade/cold-start.md",
+  "extractedBy": "bench/truth/import/calibration.mjs",
+  "note": "The regrade report grades this area by its own findings, not by rubric row (the system rubrics were written from its 'what still blocks an A' table afterwards), so there is no per-row cell to compare. Calibration for this area starts at the first bench run that a second grader reviews.",
+  "rows": 10,
+  "rowsWithCells": 0,
+  "cells": []
+}

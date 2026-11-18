@@ -1,0 +1,1355 @@
+{
+  "schema": "bench.calibration/v1",
+  "area": "docs",
+  "report": "experiments/research/2026-11-17/regrade/grade-docs.md",
+  "extractedBy": "bench/truth/import/calibration.mjs",
+  "note": "One cell per rubric row and regrade column. Columns are the regrade's kits or its worst-of column, as the table header names them.",
+  "rows": 50,
+  "rowsWithCells": 16,
+  "cells": [
+    {
+      "row": "docs/DOC1",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:57"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:57"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:57"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:57"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:57"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:57"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:58"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:58"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:58"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:58"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:58"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:58"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:59"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:59"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:59"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:59"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:59"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:59"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:60"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:60"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:60"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:60"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:60"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:60"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:61"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:61"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:61"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:61"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:61"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:61"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:62"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:62"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:62"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:62"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:62"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:62"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:63"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:63"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:63"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:63"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:63"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:63"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:64"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:64"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:64"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:64"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:64"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:64"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:65"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:65"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:65"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:65"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:65"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:65"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:66"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:66"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:66"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:66"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:66"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:66"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:67"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:67"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:67"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:67"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:67"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:67"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:68"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:68"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:68"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:68"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:68"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:68"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:69"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:69"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:69"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:69"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:69"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:69"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:70"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:70"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:70"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:70"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:70"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:70"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:71"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:71"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:71"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:71"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:71"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:71"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Harbor new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:72"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Hetzner new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:72"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "GitHub new",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:72"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Old (H / Hz / GH) #1",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:72"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Old (H / Hz / GH) #2",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:72"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Old (H / Hz / GH) #3",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:72"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub #1",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub #2",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub #3",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:237"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:238"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:238"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:238"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:238"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:238"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:238"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:239"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:239"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:239"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:239"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:239"
+    },
+    {
+      "row": "docs/DOC3",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:239"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub #1",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub #2",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub #3",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC4",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:240"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:241"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:241"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:241"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:241"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:241"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:241"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:242"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:242"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:242"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:242"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:242"
+    },
+    {
+      "row": "docs/X2",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:242"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:243"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:243"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:243"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:243"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:243"
+    },
+    {
+      "row": "docs/T2",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:243"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:244"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:244"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:244"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:244"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:244"
+    },
+    {
+      "row": "docs/V1",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:244"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:245"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:245"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:245"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:245"
+    },
+    {
+      "row": "docs/V2",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:245"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:246"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:246"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:246"
+    },
+    {
+      "row": "docs/V3",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:246"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:247"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:247"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:247"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:247"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:247"
+    },
+    {
+      "row": "docs/AG1",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:247"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:248"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:248"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:248"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:248"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:248"
+    },
+    {
+      "row": "docs/AG2",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:248"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:249"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:249"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:249"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:249"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:249"
+    },
+    {
+      "row": "docs/AG3",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:249"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:250"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:250"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:250"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:250"
+    },
+    {
+      "row": "docs/AG4",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:250"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-docs.md:251"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:251"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:251"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:251"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:251"
+    },
+    {
+      "row": "docs/N1",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:251"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Lockstep old (best)",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:252"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Lockstep new: Harbor / Hetzner / GitHub",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-docs.md:252"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Stainless default (dbahn)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:252"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "Stainless flagship (openai-node)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:252"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "stripe-node",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:252"
+    },
+    {
+      "row": "docs/N2",
+      "subject": "go-github",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-docs.md:252"
+    }
+  ]
+}

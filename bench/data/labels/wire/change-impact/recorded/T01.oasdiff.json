@@ -1,0 +1,11 @@
+[
+  {
+    "id": "api-path-removed-without-deprecation",
+    "text": "API path removed without deprecation",
+    "level": 3,
+    "operation": "POST",
+    "operationId": "exportLegacy",
+    "path": "/v1/legacy/export",
+    "section": "paths"
+  }
+]

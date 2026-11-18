@@ -1,0 +1,616 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "cli",
+  "rows": [
+    {
+      "id": "cli/NAM-1",
+      "title": "Grammar is <bin> <resource> <verb> [args] [flags]",
+      "rule": "Grammar is `<bin> <resource> <verb> [args] [flags]`. Resources are plural nouns. Verbs come from a fixed set (`list`, `get`, `create`, `update`, `delete`) plus kebab-case custom actions. No fused verb-noun commands.",
+      "section": "Naming and grammar",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:70"
+    },
+    {
+      "id": "cli/NAM-2",
+      "title": "Commands and flags are lowercase kebab-case",
+      "rule": "Commands and flags are lowercase kebab-case. No camelCase, snake_case, or language escape suffixes.",
+      "section": "Naming and grammar",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:71"
+    },
+    {
+      "id": "cli/NAM-3",
+      "title": "Path params are positional args in path order",
+      "rule": "Path params are positional args in path order. `<bin> customers get <ID>`. The flag form is also accepted.",
+      "section": "Naming and grammar",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:72"
+    },
+    {
+      "id": "cli/NAM-4",
+      "title": "Standard flag names mean the standard thing: -h/--help, --version, --json, --limit, --a...",
+      "rule": "Standard flag names mean the standard thing: `-h/--help`, `--version`, `--json`, `--limit`, `--all`, `-y/--yes`, `--dry-run`, `--no-input`, `--debug`, `-q/--quiet`, `--no-color`, `--base-url`, `--profile`.",
+      "section": "Naming and grammar",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:73"
+    },
+    {
+      "id": "cli/NAM-5",
+      "title": "The binary, env vars, config dir, and User-Agent use the customer's product name",
+      "rule": "The binary, env vars, config dir, and User-Agent use the customer's product name. Never the generator's. Two generated CLIs on one machine share no variable.",
+      "section": "Naming and grammar",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:74"
+    },
+    {
+      "id": "cli/INP-1",
+      "title": "Unknown commands, unknown flags, and extra positionals are usage errors: exit 2, before...",
+      "rule": "Unknown commands, unknown flags, and extra positionals are usage errors: exit 2, before any network call, with a did-you-mean suggestion. No prefix abbreviation.",
+      "section": "Parsing and input",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:80"
+    },
+    {
+      "id": "cli/INP-2",
+      "title": "Full GNU-style parsing: --flag=value and --flag value, booleans take no value, --no-fla...",
+      "rule": "Full GNU-style parsing: `--flag=value` and `--flag value`, booleans take no value, `--no-flag`, `--` ends options, repeatable array flags. Never scan argv by hand.",
+      "section": "Parsing and input",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:81"
+    },
+    {
+      "id": "cli/INP-3",
+      "title": "Every input is typed from the schema (integer, number, boolean, enum, format, required)...",
+      "rule": "Every input is typed from the schema (integer, number, boolean, enum, format, required) and checked locally. All problems are reported at once. Exit 2. No request sent.",
+      "section": "Parsing and input",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:82"
+    },
+    {
+      "id": "cli/INP-4",
+      "title": "Request bodies can be built from per-field flags generated from the schema (--email a@x...",
+      "rule": "Request bodies can be built from per-field flags generated from the schema (`--email a@x.com --name A`, nested via dots), from a file (`--data @body.json`), or from stdin (`--data -`). `update` tells omitted (unchanged) apart from explicit null.",
+      "section": "Parsing and input",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:83"
+    },
+    {
+      "id": "cli/INP-5",
+      "title": "Secrets are never argv-only",
+      "rule": "Secrets are never argv-only. Tokens come from env, stdin (`auth login --with-token`), or the keychain. If a `--token` flag exists, help says it leaks to `ps` and shell history.",
+      "section": "Parsing and input",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:84"
+    },
+    {
+      "id": "cli/HLP-1",
+      "title": "--help, -h, and help <path> work at every level",
+      "rule": "`--help`, `-h`, and `help <path>` work at every level. They exit 0, need no network, token, or config, and do no work. A resource with no verb shows its help and exits 0.",
+      "section": "Help and discovery",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:90"
+    },
+    {
+      "id": "cli/HLP-2",
+      "title": "Each leaf command has its own help: the spec summary, usage with positionals, every fla...",
+      "rule": "Each leaf command has its own help: the spec summary, usage with positionals, every flag with type, required, default, enum values, and env var, then 1 to 3 examples that parse against the current command tree, then a docs link.",
+      "section": "Help and discovery",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:91"
+    },
+    {
+      "id": "cli/HLP-3",
+      "title": "Machine-readable help: help --all --json emits the full command tree (commands, args, f...",
+      "rule": "Machine-readable help: `help --all --json` emits the full command tree (commands, args, flags, types, enums, defaults, examples) from the same metadata as human help.",
+      "section": "Help and discovery",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:92"
+    },
+    {
+      "id": "cli/HLP-4",
+      "title": "--version prints only the version to stdout, exits 0, offline, under 200 ms",
+      "rule": "`--version` prints only the version to stdout, exits 0, offline, under 200 ms.",
+      "section": "Help and discovery",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:93"
+    },
+    {
+      "id": "cli/HLP-5",
+      "title": "Shell completion for bash, zsh, fish, and PowerShell covers resources, verbs, flags, an...",
+      "rule": "Shell completion for bash, zsh, fish, and PowerShell covers resources, verbs, flags, and enum values. Completion runs no network calls and never prints secrets.",
+      "section": "Help and discovery",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:94"
+    },
+    {
+      "id": "cli/OUT-1",
+      "title": "stdout carries only the result",
+      "rule": "stdout carries only the result. Progress, warnings, prompts, hints, and errors go to stderr.",
+      "section": "Output",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:100"
+    },
+    {
+      "id": "cli/OUT-2",
+      "title": "Default output on a TTY is for humans: a table for lists (columns picked from the schem...",
+      "rule": "Default output on a TTY is for humans: a table for lists (columns picked from the schema: id, name or title, status, amount, created), a key-value view for one object, relative times. Piped output is tab-separated with a header, no ANSI, no truncation. Color honors `NO_COLOR`, `--no-color`, `TERM=dumb`, and never carries meaning alone.",
+      "section": "Output",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:101"
+    },
+    {
+      "id": "cli/OUT-3",
+      "title": "--json works on every command and emits one JSON document",
+      "rule": "`--json` works on every command and emits one JSON document. Lists use one CLI-owned envelope, `{\"data\": [...], \"next\": \"<cursor>\" or null}`, whatever the API's shape. `--fields a,b` (and ideally `--jq`) select fields. An empty list exits 0 with `\"data\": []` and a human \"No customers found.\"",
+      "section": "Output",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:102"
+    },
+    {
+      "id": "cli/OUT-4",
+      "title": "--jsonl streams one object per line, flushed as pages or events arrive",
+      "rule": "`--jsonl` streams one object per line, flushed as pages or events arrive. Event streams (SSE) print live. A closed pipe (`\\",
+      "section": "Output",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:103"
+    },
+    {
+      "id": "cli/ERR-1",
+      "title": "A documented, stable exit code table: 0 success (including empty and no-op), 1 operatio...",
+      "rule": "A documented, stable exit code table: 0 success (including empty and no-op), 1 operational failure, 2 usage or missing input, 130 Ctrl+C, 128+n for signals. `help exit-codes` prints it.",
+      "section": "Errors and exit codes",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:109"
+    },
+    {
+      "id": "cli/ERR-2",
+      "title": "Human errors have a headline (what failed), detail (why, including the API's field-leve...",
+      "rule": "Human errors have a headline (what failed), detail (why, including the API's field-level message), the resource and id involved, a recovery line that names a command, and the request id. Under 8 lines. No stack trace without `--debug`. HTTP statuses are mapped in one place: 401 names the env var and `auth login`; 403 names the permission; 404 names the id; 409 says re-read; 422 lists fields; 429 says when to retry; a 5xx on a non-idempotent write says \"outcome unknown, check with `get`\", never \"try again\".",
+      "section": "Errors and exit codes",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:110"
+    },
+    {
+      "id": "cli/ERR-3",
+      "title": "With --json, a failure leaves stdout empty and writes one single-line JSON document to...",
+      "rule": "With `--json`, a failure leaves stdout empty and writes one single-line JSON document to stderr: `reason` (stable snake_case), `message`, `status`, `requestId`, `retryable`, `retryAfter`, `next` (commands to run).",
+      "section": "Errors and exit codes",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:111"
+    },
+    {
+      "id": "cli/ERR-4",
+      "title": "--debug (and <PRODUCT>_DEBUG=1 or =api) prints method, URL, status, timing, request id,...",
+      "rule": "`--debug` (and `<PRODUCT>_DEBUG=1` or `=api`) prints method, URL, status, timing, request id, and each retry attempt to stderr. Authorization headers and secret fields are redacted.",
+      "section": "Errors and exit codes",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:112"
+    },
+    {
+      "id": "cli/PAG-1",
+      "title": "--limit N is a total across pages; the CLI pages internally and never over-fetches",
+      "rule": "`--limit N` is a total across pages; the CLI pages internally and never over-fetches. `--all` fetches everything, bounded and cancelable. When more exists, JSON carries `next` and human output prints the full next-page command. Help states default order, default limit, and cap.",
+      "section": "Pagination",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:118"
+    },
+    {
+      "id": "cli/PAG-2",
+      "title": "The cursor is opaque and bound to the filters it was made with",
+      "rule": "The cursor is opaque and bound to the filters it was made with. A conflicting filter with `--next` is a usage error. If page k fails, output reports rows fetched, exits 1, and never claims a complete result.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:119"
+    },
+    {
+      "id": "cli/RTY-1",
+      "title": "Reads retry on network errors, 408, 429, and 5xx with exponential backoff and jitter, h...",
+      "rule": "Reads retry on network errors, 408, 429, and 5xx with exponential backoff and jitter, honoring `Retry-After`. Bounded by `--max-retries` and `--timeout`. Other 4xx never retry. Attempts show under `--debug`.",
+      "section": "Retries, idempotency, timeouts, dry run",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:125"
+    },
+    {
+      "id": "cli/RTY-2",
+      "title": "Writes send an Idempotency-Key when the API supports one: a fresh UUID per invocation,...",
+      "rule": "Writes send an `Idempotency-Key` when the API supports one: a fresh UUID per invocation, overridable with `--idempotency-key`, reused across retries. Without a key, a non-idempotent write is never auto-retried.",
+      "section": "Retries, idempotency, timeouts, dry run",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:126"
+    },
+    {
+      "id": "cli/RTY-3",
+      "title": "--timeout per request with a documented default",
+      "rule": "`--timeout` per request with a documented default. Ctrl+C aborts the in-flight request, exits 130, and for writes reports only the remote state that is known.",
+      "section": "Retries, idempotency, timeouts, dry run",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:127"
+    },
+    {
+      "id": "cli/RTY-4",
+      "title": "--dry-run on every write validates locally, prints the exact request (method, URL, reda...",
+      "rule": "`--dry-run` on every write validates locally, prints the exact request (method, URL, redacted headers, body), and sends nothing. JSON gives `outcome: \"planned\"`.",
+      "section": "Retries, idempotency, timeouts, dry run",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:128"
+    },
+    {
+      "id": "cli/AUT-1",
+      "title": "Credential precedence is documented and enforced: explicit input (stdin or flag) over p...",
+      "rule": "Credential precedence is documented and enforced: explicit input (stdin or flag) over product env var over stored profile. `auth login` (paste key, or device or browser flow when the API declares OAuth), `auth status` (who and which key, redacted), `auth logout`. Only `login` starts a login flow.",
+      "section": "Auth, credentials, and consent",
+      "buyerFirst": true,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:134"
+    },
+    {
+      "id": "cli/AUT-2",
+      "title": "Stored credentials go to the OS keychain",
+      "rule": "Stored credentials go to the OS keychain. Fallback is a file under the XDG config dir with mode 0600. Plain-text storage needs an explicit flag.",
+      "section": "Auth, credentials, and consent",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:135"
+    },
+    {
+      "id": "cli/AUT-3",
+      "title": "Secrets are redacted on every output path: errors, --debug, telemetry, completion, auth...",
+      "rule": "Secrets are redacted on every output path: errors, `--debug`, telemetry, completion, `auth status` (prefix and last 4 only).",
+      "section": "Auth, credentials, and consent",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:136"
+    },
+    {
+      "id": "cli/AUT-4",
+      "title": "Multiple targets: --profile and <PRODUCT>_PROFILE; --base-url and <PRODUCT>_BASE_URL; n...",
+      "rule": "Multiple targets: `--profile` and `<PRODUCT>_PROFILE`; `--base-url` and `<PRODUCT>_BASE_URL`; named environments from the spec's `servers` (production, sandbox); test versus live mode is visible in output.",
+      "section": "Auth, credentials, and consent",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:137"
+    },
+    {
+      "id": "cli/SAF-1",
+      "title": "Destructive operations (DELETE, plus any operation an overlay marks destructive) show w...",
+      "rule": "Destructive operations (DELETE, plus any operation an overlay marks destructive) show what will change and ask y/N on a TTY. In non-interactive mode they fail with exit 2 and `reason: confirmation_required` unless `--yes` is passed. Severe operations need the typed name. Ordinary writes never ask.",
+      "section": "Auth, credentials, and consent",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-cli.md:138"
+    },
+    {
+      "id": "cli/CFG-1",
+      "title": "Settings precedence: flag, then env var, then project file, then user config in $XDG_CO...",
+      "rule": "Settings precedence: flag, then env var, then project file, then user config in `$XDG_CONFIG_HOME/<product>`, then default. An explicit invalid value fails; it never falls back. The CLI never edits files it does not own (shell profiles, other tools' config).",
+      "section": "Configuration",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:144"
+    },
+    {
+      "id": "cli/CFG-2",
+      "title": "Env vars are product-prefixed, uppercase, and listed in help environment",
+      "rule": "Env vars are product-prefixed, uppercase, and listed in `help environment`. Standard vars are honored: `NO_COLOR`, `HTTPS_PROXY`, `NO_PROXY`, `DO_NOT_TRACK`, `XDG_*`.",
+      "section": "Configuration",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:145"
+    },
+    {
+      "id": "cli/TEL-1",
+      "title": "A generated CLI phones home to nothing but the API by default",
+      "rule": "A generated CLI phones home to nothing but the API by default. If telemetry or update checks are added, they are disclosed on first run, honor `DO_NOT_TRACK` and `<PRODUCT>_TELEMETRY=0`, record command paths and reason codes only (never values), and update notices print to stderr at most once a day, never in CI, non-TTY, or `--json`.",
+      "section": "Telemetry and identity",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:151"
+    },
+    {
+      "id": "cli/TEL-2",
+      "title": "The User-Agent names the CLI, its version, the runtime, and the calling agent when dete...",
+      "rule": "The User-Agent names the CLI, its version, the runtime, and the calling agent when detected: `harbor-cli/1.2.0 node/22.23.2 agent/claude_code`.",
+      "section": "Telemetry and identity",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:152"
+    },
+    {
+      "id": "cli/AGT-1",
+      "title": "Non-interactive by construction when stdin is not a TTY, --no-input is set, CI is set,...",
+      "rule": "Non-interactive by construction when stdin is not a TTY, `--no-input` is set, CI is set, or an agent is detected: never prompt, never open a browser, never page. Missing input fails fast with exit 2 and an `action_required` error that lists the exact `next` commands.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:158"
+    },
+    {
+      "id": "cli/AGT-2",
+      "title": "An agent-readable index ships with the CLI: help --all --json plus an AGENTS.md or skil...",
+      "rule": "An agent-readable index ships with the CLI: `help --all --json` plus an `AGENTS.md` or skill files whose every command line parses against the CLI and agrees with the MCP tool names.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:159"
+    },
+    {
+      "id": "cli/AGT-3",
+      "title": "Output is cheap in tokens: --fields (and --jq) cut responses; compact JSON under --json...",
+      "rule": "Output is cheap in tokens: `--fields` (and `--jq`) cut responses; compact JSON under `--json`; a modest default list limit (20 to 30); no banners or tips in machine mode.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:160"
+    },
+    {
+      "id": "cli/AGT-4",
+      "title": "Output is deterministic: schema key order, no timestamps or spinners in non-TTY output,...",
+      "rule": "Output is deterministic: schema key order, no timestamps or spinners in non-TTY output, identical bytes for identical responses. Errors carry `retryable`.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:161"
+    },
+    {
+      "id": "cli/TST-1",
+      "title": "The kit ships tests that spawn the real binary for every command against the reference...",
+      "rule": "The kit ships tests that spawn the real binary for every command against the reference server, in every mode (TTY, piped, `--json`, non-interactive, agent env), and assert the stdout/stderr split and exit codes, including error paths.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:167"
+    },
+    {
+      "id": "cli/TST-2",
+      "title": "A committed CLI surface snapshot (commands, positionals, flags, types, defaults, enums,...",
+      "rule": "A committed CLI surface snapshot (commands, positionals, flags, types, defaults, enums, exit codes, JSON envelopes) is diffed on every regeneration. Removing or renaming any of these is classified breaking.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:168"
+    },
+    {
+      "id": "cli/DOC-1",
+      "title": "The README has a CLI quickstart: install (npm, npx, brew or binary), auth, one read, on...",
+      "rule": "The README has a CLI quickstart: install (npm, npx, brew or binary), auth, one read, one write, one `--json \\",
+      "section": "Docs",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:174"
+    },
+    {
+      "id": "cli/DOC-2",
+      "title": "Per-command reference pages (markdown and man pages) are generated from the same metada...",
+      "rule": "Per-command reference pages (markdown and man pages) are generated from the same metadata as help, never written by hand.",
+      "section": "Docs",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:175"
+    },
+    {
+      "id": "cli/VER-1",
+      "title": "CLI semver follows the surface contract: removing or renaming a command, flag, exit cod...",
+      "rule": "CLI semver follows the surface contract: removing or renaming a command, flag, exit code, or JSON field is a major. Renamed commands keep a deprecated alias for one major that warns once on stderr. Adding fields is fine.",
+      "section": "Versioning and distribution",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:181"
+    },
+    {
+      "id": "cli/VER-2",
+      "title": "The CLI pins the API version it was generated against (header or path), shows it in --v...",
+      "rule": "The CLI pins the API version it was generated against (header or path), shows it in `--version`, and allows an override (`--api-version`).",
+      "section": "Versioning and distribution",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:182"
+    },
+    {
+      "id": "cli/VER-3",
+      "title": "Installable without a toolchain the end user may lack: npm package with bin, plus singl...",
+      "rule": "Installable without a toolchain the end user may lack: npm package with `bin`, plus single-file binaries for macOS, Linux, and Windows with signed checksums, and a Homebrew formula. CI runs the CLI on all three OSes. Startup under 200 ms.",
+      "section": "Versioning and distribution",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-cli.md:183"
+    }
+  ]
+}

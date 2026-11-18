@@ -1,0 +1,626 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "py-sdk",
+  "rows": [
+    {
+      "id": "py-sdk/N1",
+      "title": "Public names follow PEP 8: snake_case callables, PascalCase types, no public camelCase",
+      "rule": "Public names follow PEP 8: snake_case callables, PascalCase types, no public camelCase. No export shadows a builtin (`TimeoutError`, `ConnectionError`).",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:99"
+    },
+    {
+      "id": "py-sdk/N2",
+      "title": "Method names are verbs: list, create, retrieve or get, update, delete, plus explicit cu...",
+      "rule": "Method names are verbs: `list`, `create`, `retrieve` or `get`, `update`, `delete`, plus explicit custom verbs. Never a bare noun, never equal to the resource name. Short.",
+      "section": "Naming",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:100"
+    },
+    {
+      "id": "py-sdk/N3",
+      "title": "One model class per schema, named after the schema (Customer)",
+      "rule": "One model class per schema, named after the schema (`Customer`). Input shapes named after the op (`CustomerCreateParams`). Reused by every op that returns the schema.",
+      "section": "Naming",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:101"
+    },
+    {
+      "id": "py-sdk/N4",
+      "title": "Sub-resources nest: /customers/{id}/bank_accounts/{ba} is client.customers.bank_account...",
+      "rule": "Sub-resources nest: `/customers/{id}/bank_accounts/{ba}` is `client.customers.bank_accounts.delete(customer, ba)`. Sync and async mirror names.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:102"
+    },
+    {
+      "id": "py-sdk/N5",
+      "title": "One obvious way per operation",
+      "rule": "One obvious way per operation. The client's public surface is resources plus a few standard members (`with_options`, `with_raw_response`, `close`). Compatibility layers live under one named namespace.",
+      "section": "Naming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:103"
+    },
+    {
+      "id": "py-sdk/E1",
+      "title": "str(exc) says what went wrong: status, server message, request id",
+      "rule": "`str(exc)` says what went wrong: status, server message, request id. Never empty, never only a number.",
+      "section": "Errors",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:109"
+    },
+    {
+      "id": "py-sdk/E2",
+      "title": "One base class",
+      "rule": "One base class. Status subclasses for 400, 401, 403, 404, 409, 422, 429, 5xx. Connection error with timeout as its subclass. Fields: `status_code`, `headers`, parsed `body`, `code`, `param`, `type`, `request_id`, `message`, httpx `request` and `response`. Causes chained. SDK bugs are never relabeled as API errors.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:110"
+    },
+    {
+      "id": "py-sdk/E3",
+      "title": "Declared error bodies are typed and documented",
+      "rule": "Declared error bodies are typed and documented. The spec's error schema is parsed onto the exception (`e.error.message`). Each method docstring has a Raises section for its documented statuses.",
+      "section": "Errors",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:111"
+    },
+    {
+      "id": "py-sdk/P1",
+      "title": "list() returns a page object",
+      "rule": "`list()` returns a page object. Iterating it walks every item across pages, lazily. Same with `async for`.",
+      "section": "Pagination",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:117"
+    },
+    {
+      "id": "py-sdk/P2",
+      "title": "Page-level control and safety: has_next_page(), next_page(), page iteration (by_page()...",
+      "rule": "Page-level control and safety: `has_next_page()`, `next_page()`, page iteration (`by_page()` or `.pages`), resume from a stored cursor, `max_items` cap. A repeated cursor stops or raises an SDK error.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:118"
+    },
+    {
+      "id": "py-sdk/P3",
+      "title": "Paged items have the same type as get() returns",
+      "rule": "Paged items have the same type as `get()` returns.",
+      "section": "Pagination",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:119"
+    },
+    {
+      "id": "py-sdk/R1",
+      "title": "Two retries by default, exponential backoff with jitter, on connection errors, 408, 409...",
+      "rule": "Two retries by default, exponential backoff with jitter, on connection errors, 408, 409, 429, 5xx. Server hints (`x-should-retry`, or a vendor header named in config) override the heuristics. Per-client and per-call settings.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:125"
+    },
+    {
+      "id": "py-sdk/R2",
+      "title": "Non-idempotent calls retry safely",
+      "rule": "Non-idempotent calls retry safely. When the API supports idempotency keys, the SDK makes one key per logical call, reuses it on every attempt, then retries POST like GET.",
+      "section": "Retries and idempotency",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:126"
+    },
+    {
+      "id": "py-sdk/R3",
+      "title": "Bounded waits",
+      "rule": "Bounded waits. Honor `Retry-After` and `retry-after-ms` up to a cap (60 to 120 s). Above the cap, do not retry; raise with `retry_after` set. Optional total-time budget and retry quota.",
+      "section": "Retries and idempotency",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:127"
+    },
+    {
+      "id": "py-sdk/A1",
+      "title": "Credentials come from the constructor, then a package-specific env var (HARBOR_API_KEY;...",
+      "rule": "Credentials come from the constructor, then a package-specific env var (`HARBOR_API_KEY`; base URL from `HARBOR_BASE_URL`). A missing credential fails at construction, naming the argument and the env var.",
+      "section": "Auth",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:133"
+    },
+    {
+      "id": "py-sdk/A2",
+      "title": "Credential hygiene",
+      "rule": "Credential hygiene. One API's credentials never reach another host: no shared env vars, no auth on cross-origin redirects. Secrets are redacted from errors, reprs, logs and captured requests.",
+      "section": "Auth",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:134"
+    },
+    {
+      "id": "py-sdk/A3",
+      "title": "Every scheme the spec declares works: bearer, basic, API key in header, query or cookie...",
+      "rule": "Every scheme the spec declares works: bearer, basic, API key in header, query or cookie, multi-scheme alternatives, OAuth2 client credentials with refresh. A callable provider supports rotation.",
+      "section": "Auth",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "security"
+      ],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:135"
+    },
+    {
+      "id": "py-sdk/S1",
+      "title": "Streams are read incrementally",
+      "rule": "Streams are read incrementally. The iterator is also a context manager with `close()`. Reconnect resumes with `Last-Event-ID`. Sync and async.",
+      "section": "Streaming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:141"
+    },
+    {
+      "id": "py-sdk/S2",
+      "title": "Stream events are typed and public: Stream[EventModel]",
+      "rule": "Stream events are typed and public: `Stream[EventModel]`. `stream=True` overloads narrow the return type.",
+      "section": "Streaming",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:142"
+    },
+    {
+      "id": "py-sdk/T1",
+      "title": "Default return values are models with attribute access all the way down",
+      "rule": "Default return values are models with attribute access all the way down. Parsing is lenient by default (unknown fields kept, odd values do not crash). Strict validation is opt-in.",
+      "section": "Types",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:148"
+    },
+    {
+      "id": "py-sdk/T2",
+      "title": "100% type completeness under pyright --verifytypes",
+      "rule": "100% type completeness under `pyright --verifytypes`. `py.typed` in wheel and sdist (PEP 561). Public names in `__all__`.",
+      "section": "Types",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:149"
+    },
+    {
+      "id": "py-sdk/T3",
+      "title": "Request params: required ones required, optional ones keyword-only, closed Literal enum...",
+      "rule": "Request params: required ones required, optional ones keyword-only, closed `Literal` enums for inputs, an omit sentinel distinct from `None` so JSON `null` and \"not sent\" differ.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:150"
+    },
+    {
+      "id": "py-sdk/T4",
+      "title": "Response enums are open: typed as Union[Literal[...], str] or validated leniently, so a...",
+      "rule": "Response enums are open: typed as `Union[Literal[...], str]` or validated leniently, so a new server value never raises. Request enums stay closed.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:151"
+    },
+    {
+      "id": "py-sdk/T5",
+      "title": "Formats map to Python types: date-time to datetime, date to date, binary to bytes or fi...",
+      "rule": "Formats map to Python types: `date-time` to `datetime`, `date` to `date`, `binary` to bytes or file-like, `int64` to `int`, decimal strings kept as strings or `Decimal`.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:152"
+    },
+    {
+      "id": "py-sdk/T6",
+      "title": "Models serialize and inspect well: to_dict(), to_json(), model_fields_set (null vs miss...",
+      "rule": "Models serialize and inspect well: `to_dict()`, `to_json()`, `model_fields_set` (null vs missing), `__repr__` with type name and key fields, truncated near 1024 chars.",
+      "section": "Types",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:153"
+    },
+    {
+      "id": "py-sdk/C1",
+      "title": "Keyword-only constructor with standard names: api_key, base_url, timeout, max_retries,...",
+      "rule": "Keyword-only constructor with standard names: `api_key`, `base_url`, `timeout`, `max_retries`, `default_headers`, `default_query`, `http_client`.",
+      "section": "Config and runtime cost",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:159"
+    },
+    {
+      "id": "py-sdk/C2",
+      "title": "Timeouts accept a float or a granular httpx.Timeout (connect, read, write, pool)",
+      "rule": "Timeouts accept a float or a granular `httpx.Timeout` (connect, read, write, pool). Defaults documented. Per-call override.",
+      "section": "Config and runtime cost",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:160"
+    },
+    {
+      "id": "py-sdk/C3",
+      "title": "The client is immutable and thread-safe",
+      "rule": "The client is immutable and thread-safe. `with_options(...)` or `copy(...)` derives a variant without changing the original.",
+      "section": "Config and runtime cost",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:161"
+    },
+    {
+      "id": "py-sdk/C4",
+      "title": "Per-call escape hatches on every method: extra_headers, extra_query, extra_body, timeou...",
+      "rule": "Per-call escape hatches on every method: `extra_headers`, `extra_query`, `extra_body`, `timeout`, `max_retries`. A generic `client.get/post(path, cast_to=...)`. Raw access (`with_raw_response`) and unbuffered access (`with_streaming_response`).",
+      "section": "Config and runtime cost",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:162"
+    },
+    {
+      "id": "py-sdk/C5",
+      "title": "Transport injection and lifecycle: accept a user httpx.Client or AsyncClient, close onl...",
+      "rule": "Transport injection and lifecycle: accept a user `httpx.Client` or `AsyncClient`, close only what the SDK created, sync and async context managers, sane pool limits, hooks or middleware that run once per attempt.",
+      "section": "Config and runtime cost",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:163"
+    },
+    {
+      "id": "py-sdk/C6",
+      "title": "Import stays fast at real API size",
+      "rule": "Import stays fast at real API size. Package split into modules (`_client`, `resources/`, `types/`, `_exceptions`), resources imported lazily, pydantic models built on first use.",
+      "section": "Config and runtime cost",
+      "buyerFirst": true,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:164"
+    },
+    {
+      "id": "py-sdk/L1",
+      "title": "User-Agent names the package, its version and the runtime (Harbor/Python 0.1.0), with a...",
+      "rule": "`User-Agent` names the package, its version and the runtime (`Harbor/Python 0.1.0`), with an optional app id. Each attempt carries a retry-count header. Platform headers optional and documented.",
+      "section": "Telemetry and logging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:170"
+    },
+    {
+      "id": "py-sdk/L2",
+      "title": "Standard logging with a logger named after the package",
+      "rule": "Standard `logging` with a logger named after the package. DEBUG logs request line, status, retries and timing with secrets redacted. An env switch (`HARBOR_LOG=debug`).",
+      "section": "Telemetry and logging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:171"
+    },
+    {
+      "id": "py-sdk/L3",
+      "title": "Request IDs on every success object (obj._request_id) and every error (e.request_id)",
+      "rule": "Request IDs on every success object (`obj._request_id`) and every error (`e.request_id`). Header name from spec or config.",
+      "section": "Telemetry and logging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:172"
+    },
+    {
+      "id": "py-sdk/L4",
+      "title": "Optional OpenTelemetry: one span per SDK call with HTTP semantic-convention attributes...",
+      "rule": "Optional OpenTelemetry: one span per SDK call with HTTP semantic-convention attributes and trace-context propagation. Near-zero cost when no OTel SDK is configured.",
+      "section": "Telemetry and logging",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:173"
+    },
+    {
+      "id": "py-sdk/X1",
+      "title": "The SDK ships its own tests: one per operation, sync and async, against a server built...",
+      "rule": "The SDK ships its own tests: one per operation, sync and async, against a server built from the spec, plus client-behavior tests (retries, timeouts, idempotency, pagination, errors, redirects).",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:179"
+    },
+    {
+      "id": "py-sdk/X2",
+      "title": "CI tests every Python version from the declared floor to the newest, and both pydantic...",
+      "rule": "CI tests every Python version from the declared floor to the newest, and both pydantic majors if both are allowed.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:180"
+    },
+    {
+      "id": "py-sdk/X3",
+      "title": "README and sample code run in CI against a server, so docs cannot drift from the SDK",
+      "rule": "README and sample code run in CI against a server, so docs cannot drift from the SDK.",
+      "section": "Testing",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:181"
+    },
+    {
+      "id": "py-sdk/D1",
+      "title": "The PyPI README is Python-only: pip install <dist>, a five-line quickstart with env-var...",
+      "rule": "The PyPI README is Python-only: `pip install <dist>`, a five-line quickstart with env-var auth, then async, errors, pagination, retries, timeouts, logging, raw responses, undocumented endpoints, versioning, requirements.",
+      "section": "Docs",
+      "buyerFirst": true,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "internal/rubric-py-sdk.md:187"
+    },
+    {
+      "id": "py-sdk/D2",
+      "title": "Every public method has summary, description, Args (every param, from the spec), Return...",
+      "rule": "Every public method has summary, description, Args (every param, from the spec), Returns (type and meaning), Raises, and a short example. One runnable sample per operation, sync and async.",
+      "section": "Docs",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:188"
+    },
+    {
+      "id": "py-sdk/D3",
+      "title": "Every model field carries its schema description as an attribute docstring",
+      "rule": "Every model field carries its schema description as an attribute docstring.",
+      "section": "Docs",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:189"
+    },
+    {
+      "id": "py-sdk/D4",
+      "title": "Deprecated operations and fields carry @typing_extensions.deprecated (PEP 702), warn at...",
+      "rule": "Deprecated operations and fields carry `@typing_extensions.deprecated` (PEP 702), warn at runtime, and say so in the docstring.",
+      "section": "Docs",
+      "buyerFirst": false,
+      "owner": 9,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:190"
+    },
+    {
+      "id": "py-sdk/V1",
+      "title": "pkg.__version__ exists and equals the installed dist version",
+      "rule": "`pkg.__version__` exists and equals the installed dist version. The User-Agent uses it.",
+      "section": "Versioning",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:196"
+    },
+    {
+      "id": "py-sdk/V2",
+      "title": "SemVer policy in the README",
+      "rule": "SemVer policy in the README. Breaking changes caught before release: public-API diff of old vs new SDK, and old tests type-checked against the new SDK. CHANGELOG lists real changes.",
+      "section": "Versioning",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:197"
+    },
+    {
+      "id": "py-sdk/V3",
+      "title": "API version pinned",
+      "rule": "API version pinned. The SDK sends the API version it was generated for (header or path), documents it, and allows an override per client and per call.",
+      "section": "Versioning",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:198"
+    },
+    {
+      "id": "py-sdk/V4",
+      "title": "Packaging metadata and support window",
+      "rule": "Packaging metadata and support window. `requires-python` matches the tested matrix. Classifiers include `Typing :: Typed` and each Python version. License and project URLs set. Wheel and sdist. Dependency ranges, not pins.",
+      "section": "Versioning",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:199"
+    },
+    {
+      "id": "py-sdk/G1",
+      "title": "The wheel ships a machine-readable operation catalog (name, method, path, JSON Schema i...",
+      "rule": "The wheel ships a machine-readable operation catalog (name, method, path, JSON Schema in and out, auth, pagination) and a helper that turns it into tool definitions.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:205"
+    },
+    {
+      "id": "py-sdk/G2",
+      "title": "Failures explain themselves: stable machine code, human message, and a fix hint when th...",
+      "rule": "Failures explain themselves: stable machine `code`, human message, and a fix hint when the SDK knows one (missing credential: which env var; 401: which key; repeated cursor: which param).",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:206"
+    },
+    {
+      "id": "py-sdk/G3",
+      "title": "A consumer-facing AGENTS.md or llms.txt for the Python package: auth, resources, pagina...",
+      "rule": "A consumer-facing `AGENTS.md` or `llms.txt` for the Python package: auth, resources, pagination, errors, under about 2k tokens, generated from the same manifest so it cannot drift.",
+      "section": "Agent friendliness",
+      "buyerFirst": false,
+      "owner": 7,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "internal/rubric-py-sdk.md:207"
+    },
+    {
+      "id": "py-sdk/W1",
+      "title": "Calls send the request the spec describes",
+      "rule": "Every call sends the request the spec describes: the spec's method and path, every query parameter the caller gives (0 and false included) with its value, and a body that is the caller's JSON with a content type the spec declares; and the call returns the scripted 2xx response as a value.",
+      "section": "Wire correctness",
+      "buyerFirst": false,
+      "owner": 6,
+      "mode": "machine",
+      "tags": [
+        "wire"
+      ],
+      "requiredBy": 1,
+      "source": "campaign2/review-f1: instrument review blocker 2 (no SDK row compared the recorded request with the spec)"
+    }
+  ]
+}

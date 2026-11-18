@@ -6,7 +6,7 @@ import { extractJsFile } from "../src/routes/extract-js.js";
 import { extractLexicalFile, type LexLanguage } from "../src/routes/extract-lexical.js";
 import { extractPythonFiles } from "../src/routes/extract-python.js";
 import { finalizeCandidates } from "../src/routes/finalize.js";
-import { cleanPath } from "../src/routes/normalize.js";
+import { cleanPath } from "../src/match/route.js";
 import { extractRoutes } from "../src/routes/extract.js";
 import { runRoutes } from "../src/routes/command.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

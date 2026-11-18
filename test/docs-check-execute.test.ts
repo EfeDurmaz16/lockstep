@@ -8,7 +8,7 @@ import { executeCall, type ExecuteTarget } from "../src/docs-check/execute.js";
 import { runDocsCheck } from "../src/docs-check/index.js";
 import { reportJson } from "../src/docs-check/report.js";
 import { parseCurlCalls } from "../src/docs-check/shell.js";
-import { buildSpecIndex, matchRoute } from "../src/docs-check/spec.js";
+import { buildSpecIndex, routeDocPath as matchRoute } from "../src/docs-check/spec.js";
 
 const specPath = join(import.meta.dirname, "fixtures", "docs-check", "openapi.yaml");
 const specText = readFileSync(specPath, "utf8");

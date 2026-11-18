@@ -1,0 +1,20 @@
+{
+  "schema": "bench.exemplar-host/v1",
+  "target": "python",
+  "client": {
+    "module": "openai",
+    "export": "OpenAI",
+    "asyncExport": "AsyncOpenAI"
+  },
+  "credentials": {
+    "api_key": "bench-canary-0"
+  },
+  "python": {
+    "version": "3.12",
+    "with": [
+      "openai==3.54.0"
+    ]
+  },
+  "note": "The wheel needs Python 3.10 or newer and 6 requirements (anyio, httpx2, jiter, pydantic, sniffio, typing-extensions). uv resolves them once into its own cache from openai==3.54.0; the pinned, integrity-checked wheel in the bench cache is first on sys.path, so its code is what runs. The requirement versions uv picks are not pinned (design open question 3).",
+  "baseUrlEnv": "OPENAI_BASE_URL"
+}

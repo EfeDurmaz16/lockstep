@@ -1,0 +1,162 @@
+{
+  "schema": "bench.rubric/v1",
+  "area": "change-impact",
+  "rows": [
+    {
+      "id": "change-impact/CH-01",
+      "title": "On the 40 single-change cases, pr-check never prints \"No API change\" (or a success with...",
+      "rule": "On the 40 single-change cases, `pr-check` never prints \"No API change\" (or a success with zero changes) when generated SDK, CLI or MCP files differ between the two kits.",
+      "section": "change-impact",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1263"
+    },
+    {
+      "id": "change-impact/CH-02",
+      "title": "diff reports at least 38 of the 40 labeled changes",
+      "rule": "`diff` reports at least 38 of the 40 labeled changes. Partial from 32.",
+      "section": "change-impact",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1264"
+    },
+    {
+      "id": "change-impact/CH-03",
+      "title": "For every labeled compile break (change-impact/compile-breaks: TypeScript, Python, Go)...",
+      "rule": "For every labeled compile break (`change-impact/compile-breaks`: TypeScript, Python, Go) `bump` says major for that language, at least 95% per language.",
+      "section": "change-impact",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1265"
+    },
+    {
+      "id": "change-impact/CH-04",
+      "title": "Every method, flag and tool name that pr-check and bump print for TypeScript, Python, G...",
+      "rule": "Every method, flag and tool name that `pr-check` and `bump` print for TypeScript, Python, Go, the CLI and MCP exists in the new or old kit (resolved through the manifest), at least 98%.",
+      "section": "change-impact",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1266"
+    },
+    {
+      "id": "change-impact/CH-05",
+      "title": "On the Intercom pair, at least 95% of the methods listed as breaking are in the labeled...",
+      "rule": "On the Intercom pair, at least 95% of the methods listed as breaking are in the labeled affected set.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1267"
+    },
+    {
+      "id": "change-impact/CH-06",
+      "title": "Every sentence in the comment and the changelog states the direction of the change corr...",
+      "rule": "Every sentence in the comment and the changelog states the direction of the change correctly on the labeled Acme pair.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1268"
+    },
+    {
+      "id": "change-impact/CH-07",
+      "title": "A newly required parameter is reported with the CLI flag and the Python keyword it becomes",
+      "rule": "A newly required parameter is reported with the CLI flag and the Python keyword it becomes.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1269"
+    },
+    {
+      "id": "change-impact/CH-08",
+      "title": "An operationId change on an existing method and path is reported as a rename with the o...",
+      "rule": "An operationId change on an existing method and path is reported as a rename with the old and new SDK names, not as an added operation.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1270"
+    },
+    {
+      "id": "change-impact/CH-09",
+      "title": "After bump --write then generate, verify exits 0, and a second generate changes no file...",
+      "rule": "After `bump --write` then `generate`, `verify` exits 0, and a second `generate` changes no file (journey J03).",
+      "section": "change-impact",
+      "buyerFirst": true,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1271"
+    },
+    {
+      "id": "change-impact/CH-10",
+      "title": "The fact release.bump holds: bump output, changelog, README and the package files state...",
+      "rule": "The fact `release.bump` holds: `bump` output, changelog, README and the package files state the same next version and the same semver level.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1272"
+    },
+    {
+      "id": "change-impact/CH-11",
+      "title": "diff --json written to a pipe is complete, valid JSON that holds every change",
+      "rule": "`diff --json` written to a pipe is complete, valid JSON that holds every change.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1273"
+    },
+    {
+      "id": "change-impact/CH-12",
+      "title": "In observe mode the counts of observed and predicted failures equal the labels of the o...",
+      "rule": "In observe mode the counts of observed and predicted failures equal the labels of the observe set.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1274"
+    },
+    {
+      "id": "change-impact/CH-13",
+      "title": "On the labeled real version pairs, precision on class defect of shown breaking changes...",
+      "rule": "On the labeled real version pairs, precision on class defect of shown breaking changes is at least 0.9.",
+      "section": "change-impact",
+      "buyerFirst": false,
+      "owner": 8,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": 1,
+      "source": "design-pr1.md:1275"
+    }
+  ]
+}

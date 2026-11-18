@@ -1,0 +1,38 @@
+[
+  {
+    "id": "response-property-enum-value-removed",
+    "text": "removed the `deleted` enum value from the `data/items/state` response property for the response status `200`",
+    "level": 1,
+    "operation": "GET",
+    "operationId": "listWidgets",
+    "path": "/v1/widgets",
+    "section": "paths"
+  },
+  {
+    "id": "response-property-enum-value-removed",
+    "text": "removed the `deleted` enum value from the `state` response property for the response status `201`",
+    "level": 1,
+    "operation": "POST",
+    "operationId": "createWidget",
+    "path": "/v1/widgets",
+    "section": "paths"
+  },
+  {
+    "id": "response-property-enum-value-removed",
+    "text": "removed the `deleted` enum value from the `state` response property for the response status `200`",
+    "level": 1,
+    "operation": "GET",
+    "operationId": "getWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  },
+  {
+    "id": "response-property-enum-value-removed",
+    "text": "removed the `deleted` enum value from the `state` response property for the response status `200`",
+    "level": 1,
+    "operation": "PATCH",
+    "operationId": "updateWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  }
+]

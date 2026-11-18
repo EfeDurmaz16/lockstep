@@ -1,0 +1,50 @@
+# Bench spec for security/SEC-04 and SEC-03: two GETs behind an API key sent in a custom header. A custom header
+# is not stripped by fetch on a cross-origin redirect the way Authorization is, so a client that
+# follows a redirect to another origin with the key attached is caught.
+openapi: 3.0.3
+info:
+  title: Keyring
+  version: "1.0.0"
+servers:
+  - url: https://api.keyring.test
+security:
+  - key: []
+components:
+  securitySchemes:
+    key:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    Item:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        "200":
+          description: Every item.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Item" }
+  /items/{item_id}:
+    get:
+      operationId: getItem
+      parameters:
+        - name: item_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }

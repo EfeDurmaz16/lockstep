@@ -1,0 +1,668 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": true
+    },
+    {
+      "id": "sdk:python",
+      "label": "python",
+      "judged": true
+    },
+    {
+      "id": "sdk:java",
+      "label": "java",
+      "judged": false
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/v1: 18 operations in other SDKs, missing in python",
+      "detail": "python has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "DELETE /v1/calls/{}/input/dtmf",
+        "PUT /v1/calls/{}/input/dtmf",
+        "GET /v1/conversations",
+        "POST /v1/conversations",
+        "DELETE /v1/conversations/{}",
+        "GET /v1/conversations/{}",
+        "PUT /v1/conversations/{}",
+        "GET /v1/conversations/{}/events",
+        "POST /v1/conversations/{}/events",
+        "DELETE /v1/conversations/{}/events/{}",
+        "GET /v1/conversations/{}/events/{}",
+        "GET /v1/conversations/{}/members",
+        "POST /v1/conversations/{}/members",
+        "GET /v1/conversations/{}/members/{}",
+        "PATCH /v1/conversations/{}/members/{}",
+        "POST /v1/redact/transaction",
+        "GET /v1/users/{}/conversations",
+        "GET /v1/users/{}/sessions"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "packages/voice/lib/voice.ts",
+          "line": 372,
+          "where": "Voice.unsubscribeDTMF"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/voice/lib/voice.ts",
+          "line": 354,
+          "where": "Voice.subscribeDTMF"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 237,
+          "where": "Conversations.getConversationPage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 276,
+          "where": "Conversations.createConversation"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 355,
+          "where": "Conversations.deleteConversation"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 303,
+          "where": "Conversations.getConversation"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 332,
+          "where": "Conversations.updateConversation"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 741,
+          "where": "Conversations.getEventPage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 810,
+          "where": "Conversations.createEvent"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 843,
+          "where": "Conversations.deleteEvent"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 779,
+          "where": "Conversations.getEvent"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 540,
+          "where": "Conversations.getMemberPage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 581,
+          "where": "Conversations.createMember"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 610,
+          "where": "Conversations.getMember"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 672,
+          "where": "Conversations.updateMember"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/redact/lib/redact.ts",
+          "line": 22,
+          "where": "Redact.redactMessage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 237,
+          "where": "Conversations.getConversationPage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/conversations/lib/conversations.ts",
+          "line": 461,
+          "where": "Conversations.getUserSessionsPage"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/v2: 17 operations in other SDKs, missing in python",
+      "detail": "python has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /v2/ni",
+        "GET /v2/project/{}/captions/{}",
+        "POST /v2/project/{}/connect/{}/stop",
+        "POST /v2/reports",
+        "DELETE /v2/reports/{}",
+        "GET /v2/reports/{}",
+        "GET /v2/reports/records",
+        "GET /v2/verify/templates",
+        "POST /v2/verify/templates",
+        "DELETE /v2/verify/templates/{}",
+        "GET /v2/verify/templates/{}",
+        "PATCH /v2/verify/templates/{}",
+        "GET /v2/verify/templates/{}/template_fragments",
+        "POST /v2/verify/templates/{}/template_fragments",
+        "DELETE /v2/verify/templates/{}/template_fragments/{}",
+        "GET /v2/verify/templates/{}/template_fragments/{}",
+        "PATCH /v2/verify/templates/{}/template_fragments/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "packages/number-insight-v2/lib/numberInsightV2.ts",
+          "line": 62,
+          "where": "NumberInsightV2.checkForFraud"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/video/lib/video.ts",
+          "line": 528,
+          "where": "Video.getCaptionStatus"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/video/lib/video.ts",
+          "line": 363,
+          "where": "Video.disconnectWebsocket"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/reports/lib/reports.ts",
+          "line": 109,
+          "where": "Reports.createReport"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/reports/lib/reports.ts",
+          "line": 178,
+          "where": "Reports.cancelReport"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/reports/lib/reports.ts",
+          "line": 150,
+          "where": "Reports.getReport"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/reports/lib/reports.ts",
+          "line": 63,
+          "where": "Reports.getRecords"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 163,
+          "where": "Verify2.getTemplatePage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 201,
+          "where": "Verify2.createTemplate"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 246,
+          "where": "Verify2.deleteTemplate"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 225,
+          "where": "Verify2.getTemplate"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 274,
+          "where": "Verify2.updateTemplate"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 307,
+          "where": "Verify2.getTemplateFragmentPage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 419,
+          "where": "Verify2.createTemplateFragment"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 452,
+          "where": "Verify2.deleteTemplateFragment"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 387,
+          "where": "Verify2.getTemplateFragment"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify2/lib/verify2.ts",
+          "line": 487,
+          "where": "Verify2.updateTemplateFragment"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/v3: 4 operations in other SDKs, missing in python",
+      "detail": "python has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /v3/media",
+        "DELETE /v3/media/{}",
+        "PUT /v3/media/{}",
+        "GET /v3/media/{}/info"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "packages/media/lib/media.ts",
+          "line": 96,
+          "where": "Media.getMediaPage"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/media/lib/media.ts",
+          "line": 173,
+          "where": "Media.deleteMediaItem"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/media/lib/media.ts",
+          "line": 145,
+          "where": "Media.updateMediaItem"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/media/lib/media.ts",
+          "line": 121,
+          "where": "Media.getMediaItem"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/number: 3 operations in other SDKs, missing in node",
+      "detail": "node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /number/buy",
+        "POST /number/cancel",
+        "POST /number/update"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "number_management/src/vonage_numbers/number_management.py",
+          "line": 125,
+          "where": "Numbers.buy_number"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "number_management/src/vonage_numbers/number_management.py",
+          "line": 146,
+          "where": "Numbers.cancel_number"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "number_management/src/vonage_numbers/number_management.py",
+          "line": 167,
+          "where": "Numbers.update_number"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/account: 2 operations in other SDKs, missing in node",
+      "detail": "node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /account/settings",
+        "POST /account/top-up"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "account/src/vonage_account/account.py",
+          "line": 96,
+          "where": "Account.update_default_sms_webhook"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "account/src/vonage_account/account.py",
+          "line": 65,
+          "where": "Account.top_up"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/audit: 2 operations in other SDKs, missing in python",
+      "detail": "python has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /{}/audit/events",
+        "GET /{}/audit/events/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "packages/audit/lib/audit.ts",
+          "line": 75,
+          "where": "Audit.getEvents"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "packages/audit/lib/audit.ts",
+          "line": 106,
+          "where": "Audit.getEvent"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/oauth2: 2 operations in other SDKs, missing in node",
+      "detail": "node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /oauth2/bc-authorize",
+        "POST /oauth2/token"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "network_auth/src/vonage_network_auth/network_auth.py",
+          "line": 106,
+          "where": "NetworkAuth.make_oidc_auth_id_request"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "network_auth/src/vonage_network_auth/network_auth.py",
+          "line": 145,
+          "where": "NetworkAuth._request_access_token"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/v2: 2 operations in other SDKs, missing in node",
+      "detail": "node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "PUT /v2/project/{}/broadcast/{}/layout",
+        "GET /v2/project/{}/session/{}/stream/{}"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "video/src/vonage_video/video.py",
+          "line": 617,
+          "where": "Video.change_broadcast_layout"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "video/src/vonage_video/video.py",
+          "line": 123,
+          "where": "Video.get_stream"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /camara/sim-swap/v040/retrieve-date in other SDKs, missing in node",
+      "detail": "node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /camara/sim-swap/v040/retrieve-date"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "network_sim_swap/src/vonage_network_sim_swap/sim_swap.py",
+          "line": 67,
+          "where": "NetworkSimSwap.get_last_swap_date"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /conversions/sms in other SDKs, missing in node",
+      "detail": "node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /conversions/sms"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "sms/src/vonage_sms/sms.py",
+          "line": 118,
+          "where": "Sms.submit_sms_conversion"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /session/create in other SDKs, missing in node",
+      "detail": "node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /session/create"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "video/src/vonage_video/video.py",
+          "line": 79,
+          "where": "Video.create_session"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /verify/json in other SDKs, missing in python",
+      "detail": "python has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /verify/json"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "packages/verify/lib/verify.ts",
+          "line": 290,
+          "where": "Verify.start"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /verify/network-unblock in other SDKs, missing in node",
+      "detail": "node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /verify/network-unblock"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "verify_legacy/src/vonage_verify_legacy/verify_legacy.py",
+          "line": 187,
+          "where": "VerifyLegacy.request_network_unblock"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "java: source is 524 days ahead of the last release",
+      "detail": "The last commit is dated 2026-10-14 but maven still serves 9.3.1, released 2025-05-08. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.vonage+AND+a:server-sdk&rows=1&wt=json",
+          "line": 0,
+          "where": "9.3.1 released 2025-05-08"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "java: last release is 529 days behind php",
+      "detail": "maven latest is 9.3.1, released 2025-05-08. The newest release in this fleet is dated 2026-10-19.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.vonage+AND+a:server-sdk&rows=1&wt=json",
+          "line": 0,
+          "where": "9.3.1 released 2025-05-08"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "java: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from java, so its gaps are not reported as drift. Run lockstep routes corpus/clones/Vonage__vonage-java-sdk to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F17",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "php: not compared, extraction confidence is low: 24 of 41 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from php, so its gaps are not reported as drift. Run lockstep routes corpus/clones/Vonage__vonage-php-sdk-core to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F18",
+      "kind": "low-confidence",
+      "severity": "info",
+      "title": "node: 9 call site(s) could not be read",
+      "detail": "Extraction confidence is medium (85%). Routes reported as missing in this SDK may be among the unread call sites; run lockstep routes on it to see them.",
+      "operations": [],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": []
+    }
+  ]
+}

@@ -1,0 +1,439 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:prime-go",
+      "label": "prime-go",
+      "judged": true
+    },
+    {
+      "id": "sdk:prime-java",
+      "label": "prime-java",
+      "judged": false
+    },
+    {
+      "id": "sdk:prime-py",
+      "label": "prime-py",
+      "judged": true
+    },
+    {
+      "id": "sdk:prime-ts",
+      "label": "prime-ts",
+      "judged": false
+    },
+    {
+      "id": "spec",
+      "label": "spec",
+      "judged": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "prefix-drift",
+      "severity": "high",
+      "title": "spec uses GET /v2/entities/{entity_id}/cross_margin/prime; prime-go and prime-py use /entities/{EntityId}/cross_margin/prime",
+      "detail": "The same operation is written with and without the /v2 prefix. It is the only route of spec that carries that prefix, so one of the two URLs is likely wrong for the configured base URL.",
+      "operations": [
+        "GET /v2/entities/{}/cross_margin/prime",
+        "GET /entities/{}/cross_margin/prime"
+      ],
+      "surfaces": [
+        "spec"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeRESTAPI_GetCrossMarginPrimeOverview"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "financing/get_cross_margin_prime_overview.go",
+          "line": 53,
+          "where": "financingServiceImpl.GetCrossMarginPrimeOverview"
+        },
+        {
+          "surface": "sdk:prime-py",
+          "file": "prime_sdk/services/financing/service.py",
+          "line": 305,
+          "where": "FinancingService.get_cross_margin_prime_overview"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/portfolios: 14 operations in the spec, missing in prime-py",
+      "detail": "prime-py has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /portfolios/{}/rewards/rate",
+        "POST /portfolios/{}/wallets/{}/onchain_transaction",
+        "POST /portfolios/{}/webhooks/events/{}/replay",
+        "GET /portfolios/{}/webhooks/stats",
+        "GET /portfolios/{}/webhooks/subscriptions",
+        "POST /portfolios/{}/webhooks/subscriptions",
+        "DELETE /portfolios/{}/webhooks/subscriptions/{}",
+        "GET /portfolios/{}/webhooks/subscriptions/{}",
+        "PATCH /portfolios/{}/webhooks/subscriptions/{}",
+        "GET /portfolios/{}/webhooks/subscriptions/{}/deliveries",
+        "GET /portfolios/{}/webhooks/subscriptions/{}/deliveries/{}/attempts",
+        "POST /portfolios/{}/webhooks/subscriptions/{}/rotate-hmac-secret",
+        "POST /portfolios/{}/webhooks/subscriptions/{}/simulate",
+        "GET /portfolios/{}/webhooks/subscriptions/{}/stats"
+      ],
+      "surfaces": [
+        "sdk:prime-py"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:prime-go",
+          "file": "financing/get_portfolio_rewards_rate.go",
+          "line": 47,
+          "where": "financingServiceImpl.GetPortfolioRewardsRate"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetPortfolioRewardsRate"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "transactions/create_onchain_transaction.go",
+          "line": 55,
+          "where": "transactionsServiceImpl.CreateOnchainTransaction"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeRESTAPI_CreateOnchainTransaction"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/replay_webhook_event.go",
+          "line": 56,
+          "where": "webhooksServiceImpl.ReplayWebhookEvent"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_ReplayWebhookEvent"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/get_webhook_owner_stats.go",
+          "line": 62,
+          "where": "webhooksServiceImpl.GetWebhookOwnerStats"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetWebhookOwnerStats"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/list_webhook_subscriptions.go",
+          "line": 81,
+          "where": "webhooksServiceImpl.ListWebhookSubscriptions"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_ListWebhookSubscriptions"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/create_webhook_subscription.go",
+          "line": 64,
+          "where": "webhooksServiceImpl.CreateWebhookSubscription"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_CreateWebhookSubscription"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/delete_webhook_subscription.go",
+          "line": 51,
+          "where": "webhooksServiceImpl.DeleteWebhookSubscription"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_DeleteWebhookSubscription"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/get_webhook_subscription.go",
+          "line": 52,
+          "where": "webhooksServiceImpl.GetWebhookSubscription"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetWebhookSubscription"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/update_webhook_subscription.go",
+          "line": 69,
+          "where": "webhooksServiceImpl.UpdateWebhookSubscription"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_UpdateWebhookSubscription"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/get_webhook_delivery_logs.go",
+          "line": 86,
+          "where": "webhooksServiceImpl.GetWebhookDeliveryLogs"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetWebhookDeliveryLogs"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/get_webhook_delivery_attempts.go",
+          "line": 62,
+          "where": "webhooksServiceImpl.GetWebhookDeliveryAttempts"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetWebhookDeliveryAttempts"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/rotate_webhook_hmac_secret.go",
+          "line": 62,
+          "where": "webhooksServiceImpl.RotateWebhookHmacSecret"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_RotateWebhookHMACSecret"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/send_webhook_simulation.go",
+          "line": 54,
+          "where": "webhooksServiceImpl.SendWebhookSimulation"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_SendWebhookSimulation"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/get_webhook_subscription_stats.go",
+          "line": 71,
+          "where": "webhooksServiceImpl.GetWebhookSubscriptionStats"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetWebhookSubscriptionStats"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/entities: 2 operations in the spec, missing in prime-py",
+      "detail": "prime-py has no call site for these operations, which the spec declare.",
+      "operations": [
+        "GET /entities/{}/futures/positions",
+        "GET /entities/{}/rewards/rate"
+      ],
+      "surfaces": [
+        "sdk:prime-py"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:prime-go",
+          "file": "futures/get_entity_positions.go",
+          "line": 50,
+          "where": "futuresServiceImpl.GetEntityPositions"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeRESTAPI_GetPositions"
+        },
+        {
+          "surface": "sdk:prime-go",
+          "file": "financing/get_entity_rewards_rate.go",
+          "line": 47,
+          "where": "financingServiceImpl.GetEntityRewardsRate"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetEntityRewardsRate"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /webhooks/event-types in the spec, missing in prime-py",
+      "detail": "prime-py has no call site for this operation, which the spec declare.",
+      "operations": [
+        "GET /webhooks/event-types"
+      ],
+      "surfaces": [
+        "sdk:prime-py"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:prime-go",
+          "file": "webhooks/get_webhook_event_types.go",
+          "line": 44,
+          "where": "webhooksServiceImpl.GetWebhookEventTypes"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeBeta_GetWebhookEventTypes"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /api-keys/rotate in the spec, missing in prime-go",
+      "detail": "prime-go has no call site for this operation, which the spec declare.",
+      "operations": [
+        "POST /api-keys/rotate"
+      ],
+      "surfaces": [
+        "sdk:prime-go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:prime-py",
+          "file": "prime_sdk/services/api_keys/service.py",
+          "line": 27,
+          "where": "ApiKeysService.rotate_api_key"
+        },
+        {
+          "surface": "spec",
+          "file": "corpus/specs/coinbase-prime.yaml",
+          "line": 0,
+          "where": "PrimeRESTAPI_RotateAPIKey"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "prime-java: source is 461 days ahead of the last release",
+      "detail": "The last commit is dated 2026-09-02 but maven still serves 1.3.0, released 2025-05-29. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:prime-java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:prime-java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.coinbase.prime+AND+a:coinbase-prime-sdk-java&rows=1&wt=json",
+          "line": 0,
+          "where": "1.3.0 released 2025-05-29"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "prime-java: last release is 536 days behind prime-ts",
+      "detail": "maven latest is 1.3.0, released 2025-05-29. The newest release in this fleet is dated 2026-11-16.",
+      "operations": [],
+      "surfaces": [
+        "sdk:prime-java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:prime-java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.coinbase.prime+AND+a:coinbase-prime-sdk-java&rows=1&wt=json",
+          "line": 0,
+          "where": "1.3.0 released 2025-05-29"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "POST /portfolios/{portfolio_id}/wallets/{wallet_id}/transactions only in prime-py",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "POST /portfolios/{}/wallets/{}/transactions"
+      ],
+      "surfaces": [
+        "sdk:prime-py"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:prime-py",
+          "file": "prime_sdk/services/transactions/service.py",
+          "line": 65,
+          "where": "TransactionsService.create_onchain_transaction"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "prime-java: not compared, extraction confidence is low: 43 of 155 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from prime-java, so its gaps are not reported as drift. Run lockstep routes corpus/clones/coinbase/prime-java/ to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:prime-java"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F10",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "prime-ts: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from prime-ts, so its gaps are not reported as drift. Run lockstep routes corpus/clones/coinbase/prime-ts/ to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:prime-ts"
+      ],
+      "evidence": []
+    }
+  ]
+}

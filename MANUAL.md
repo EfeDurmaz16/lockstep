@@ -10,7 +10,7 @@ Record what a human still does. Classify each step. Do not guess the future prod
 | Point `lockstep.yaml` at spec, base URL, adapters | human | keep human | Customer should not learn Lockstep internals. We fill this. |
 | Write adapters for official SDKs | human | review draft | `lockstep adapt` drafts from a sandbox install. A human reviews before audit. |
 | Patch a lying customer spec | human | keep human | `overlay` in lockstep.yaml fixes auth, servers, operationIds, and local `$ref` maps. Remote `$ref` URLs stay refused. |
-| Types-only compare | machine | automate immediately | `lockstep types` vs a GET URL. The published client is not executed. |
+| Types-only compare | machine | automate immediately | `pnpm bench lab types` vs a GET URL. The published client is not executed. |
 | `lockstep propose` candidate scenarios | machine | automate immediately | Done. IR → ranked YAML with `TODO_*`. |
 | `lockstep diff` two specs | machine | automate immediately | Done. Semantic IR diff + surface hit list. Humans still judge whether a breaking change is intended. |
 | Replace `TODO_*` with real ids and bodies | human | keep human | Machine cannot know their fixture data. |

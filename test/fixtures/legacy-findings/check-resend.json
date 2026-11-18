@@ -1,0 +1,142 @@
+{
+  "schema": "lockstep.check/v2",
+  "ok": false,
+  "result": "FAIL",
+  "summary": "Proven: 1 operation in 3 languages over 21 runnable of 35 proposed scenarios. Swept: 81 operations in TypeScript only. Failed: 14 operations. Sampled: CLI and MCP on 2 selected calls, README examples. Skipped: 3 modeled operations not exercised. Omitted: 0 of 99 declared, not modeled and not verified. Oracle: 485 requests checked against the raw spec, 0 violations.",
+  "coverage": {
+    "declared": 99,
+    "modeled": 99,
+    "proven": 1,
+    "swept": 81,
+    "failed": 14,
+    "skipped": 3,
+    "omitted": 0,
+    "waived": 0,
+    "percent": 82.8,
+    "omittedPercent": 0,
+    "threshold": "10%",
+    "withinThreshold": true
+  },
+  "claims": [
+    {
+      "id": "1",
+      "title": "generated SDKs match HTTP on proposed runnable scenarios",
+      "ok": false,
+      "detail": "14 findings\n  list-broadcasts-page-2 / generated Go / list broadcasts page 1: pagination: expected 5 items [broadcast_1,broadcast_2,broadcast_3,broadcast_4,broadcast_5], observed 2 [broadcast_1,broadcast_2]\n  list-api-keys-page-2 / generated Go / list api-keys page 1: pagination: expected 5 items [api-key_1,api-key_2,api-key_3,api-key_4,api-key_5], observed 2 [api-key_1,api-key_2]\n  list-automations-page-2 / generated Go / list automations page 1: pagination: expected 5 items [automation_1,automation_2,automation_3,automation_4,automation_5], observed 2 [automation_1,automation_2]\n  list-contact-properties-page-2 / generated Go / list contact-properties page 1: pagination: expected 5 items [contact-property_1,contact-property_2,contact-property_3,contact-property_4,contact-property_5], observed 2 [contact-property_1,contact-property_2]\n  list-domains-page-2 / generated Go / list domains page 1: pagination: expected 5 items [domain_1,domain_2,domain_3,domain_4,domain_5], observed 2 [domain_1,domain_2]\n  list-emails-page-2 / generated Go / list emails page 1: pagination: expected 5 items [email_1,email_2,email_3,email_4,email_5], observed 2 [email_1,email_2]\n  list-events-page-2 / generated Go / list events page 1: pagination: expected 5 items [event_1,event_2,event_3,event_4,event_5], observed 2 [event_1,event_2]\n  list-logs-page-2 / generated Go / list logs page 1: pagination: expected 5 items [log_1,log_2,log_3,log_4,log_5], observed 2 [log_1,log_2]"
+    },
+    {
+      "id": "2",
+      "title": "selected CLI JSON calls match the SDK",
+      "ok": true,
+      "detail": "2 CLI --json calls matched JSON.stringify of the SDK, strict typecheck clean"
+    },
+    {
+      "id": "3",
+      "title": "selected direct mcp.ts execute calls match the SDK",
+      "ok": true,
+      "detail": "2 execute calls matched the SDK, strict typecheck clean"
+    },
+    {
+      "id": "4",
+      "title": "generated README examples match documented JSON",
+      "ok": true,
+      "detail": "12 examples matched documented JSON"
+    }
+  ],
+  "oracle": {
+    "status": "pass",
+    "dialect": "openapi",
+    "requests": 485,
+    "operationsObserved": 99,
+    "violations": []
+  },
+  "operations": [
+    {
+      "operation": "GET /api-keys",
+      "operationId": "api-keys/list",
+      "resource": "api-keys",
+      "status": "failed",
+      "languages": [
+        "typescript",
+        "python",
+        "python-async"
+      ],
+      "oracle": "pass",
+      "causes": [
+        "list-api-keys-page-2 / generated Go / list api-keys page 1: pagination: expected 5 items [api-key_1,api-key_2,api-key_3,api-key_4,api-key_5], observed 2 [api-key_1,api-key_2]"
+      ]
+    },
+    {
+      "operation": "GET /automations",
+      "operationId": "automations/list",
+      "resource": "automations",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "pass",
+      "causes": [
+        "list-automations-page-2 / generated Go / list automations page 1: pagination: expected 5 items [automation_1,automation_2,automation_3,automation_4,automation_5], observed 2 [automation_1,automation_2]"
+      ]
+    },
+    {
+      "operation": "GET /broadcasts",
+      "operationId": "broadcasts/list",
+      "resource": "broadcasts",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "pass",
+      "causes": [
+        "list-broadcasts-page-2 / generated Go / list broadcasts page 1: pagination: expected 5 items [broadcast_1,broadcast_2,broadcast_3,broadcast_4,broadcast_5], observed 2 [broadcast_1,broadcast_2]"
+      ]
+    },
+    {
+      "operation": "GET /contact-properties",
+      "operationId": "contact-properties/list",
+      "resource": "contact-properties",
+      "status": "failed",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "pass",
+      "causes": [
+        "list-contact-properties-page-2 / generated Go / list contact-properties page 1: pagination: expected 5 items [contact-property_1,contact-property_2,contact-property_3,contact-property_4,contact-property_5], observed 2 [contact-property_1,contact-property_2]"
+      ]
+    },
+    {
+      "operation": "POST /api-keys",
+      "operationId": "api-keys/create",
+      "resource": "api-keys",
+      "status": "swept",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "pass",
+      "causes": []
+    },
+    {
+      "operation": "DELETE /api-keys/{api_key_id}",
+      "operationId": "api-keys/remove",
+      "resource": "api-keys",
+      "status": "swept",
+      "languages": [
+        "typescript"
+      ],
+      "oracle": "pass",
+      "causes": []
+    }
+  ],
+  "omissions": [],
+  "reducedFidelity": {
+    "degraded": 2,
+    "reach": [],
+    "byConstruct": [
+      {
+        "construct": "schema.additionalPropertiesType",
+        "count": 2
+      }
+    ]
+  }
+}
