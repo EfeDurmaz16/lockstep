@@ -1,3 +1,4 @@
+// @ts-nocheck: a scanner fixture, read as text and never compiled.
 // Synthetic. "/v1/comments/in/a/comment" must not be indexed.
 import { Base } from "./base/client";
 import type { Page } from "../pagination/page";

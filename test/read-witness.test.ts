@@ -18,10 +18,10 @@ describe("buildWitness", () => {
   });
 
   it("turns template, f-string, Ruby and PHP interpolations into holes, and joins concatenated runs", () => {
-    expect(texts(index.search(["customers"]))).toEqual(["client.ts:8 /v1/customers/{id}", "client.ts:11 /v1/customers/", "client.ts:11 /v1/customers/{}/sources"]);
-    expect(texts(index.search(["customers", "sources"]))).toEqual(["client.ts:11 /v1/customers/{}/sources"]);
+    expect(texts(index.search(["customers"]))).toEqual(["client.ts:9 /v1/customers/{id}", "client.ts:12 /v1/customers/", "client.ts:12 /v1/customers/{}/sources"]);
+    expect(texts(index.search(["customers", "sources"]))).toEqual(["client.ts:12 /v1/customers/{}/sources"]);
     expect(texts(index.search(["emails"]))).toEqual(["client.py:7 /emails/{email_id}", "client.py:10 /emails", "client.py:10 /emails/batch"]);
-    expect(texts(index.search(["charges"]))).toEqual(["client.rb:8 /v1/charges/{id}", "client.rb:18 /v1/charges", "client.ts:17 https://api.example.com/v1/charges"]);
+    expect(texts(index.search(["charges"]))).toEqual(["client.rb:8 /v1/charges/{id}", "client.rb:18 /v1/charges", "client.ts:18 https://api.example.com/v1/charges"]);
     expect(texts(index.search(["charges"]))).toContain("client.rb:8 /v1/charges/{id}");
     expect(texts(index.search(["contacts", "lists"]))).toEqual(["Client.php:8 /contacts/{id}/lists"]);
     expect(texts(index.search(["contacts", "notes"]))).toEqual(["Client.php:13 /contacts/{id}/notes"]);
@@ -53,7 +53,7 @@ describe("buildWitness", () => {
 
 describe("witnessFor", () => {
   it("leaves a declared base path and a version segment out of the search", () => {
-    expect(texts(witnessFor(index, "/v1/terminal/refunds", ["/v1"]))).toEqual(["client.ts:17 terminal/refunds"]);
+    expect(texts(witnessFor(index, "/v1/terminal/refunds", ["/v1"]))).toEqual(["client.ts:18 terminal/refunds"]);
     expect(texts(witnessFor(index, "/v2/inboxes/{id}/drafts"))).toEqual(["client.go:13 /v2/inboxes/%s/drafts"]);
     expect(witnessFor(index, "/v1/terminal/readers", ["/v1"])).toEqual([]);
   });
