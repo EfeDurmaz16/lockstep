@@ -1,0 +1,11 @@
+{
+  "schema": "bench.known-drift-pointer/v1",
+  "note": "The frozen known-drift list lives with the wire truth so labels.lock.json pins it and the guard freezes it (G6). This file names it and its sha256.",
+  "labels": "bench/data/labels/wire/fleet/known-drift.json",
+  "sha256": "26ee5802a93d2afded8e524cc8855f62d8f33b6188c346efd760c096b28520f6",
+  "counts": {
+    "items": 76,
+    "matchable": 53,
+    "inLock": 75
+  }
+}
