@@ -130,7 +130,8 @@ export async function runRoutes(args: RoutesArgs): Promise<CommandResult> {
   }
   const stdout = args.json ? json : formatRoutesText(extraction);
   if (extraction.callSites.length === 0) {
-    stderr += `lockstep routes: no HTTP call sites were found in ${args.source}. Cannot judge this source.\n`;
+    const reason = extraction.confidence.basis.startsWith("Not judged") ? ` ${extraction.confidence.basis}` : "";
+    stderr += `lockstep routes: no HTTP call sites were found in ${args.source}. Cannot judge this source.${reason}\n`;
     return { exitCode: 2, stdout, stderr };
   }
   return { exitCode: 0, stdout, stderr };
