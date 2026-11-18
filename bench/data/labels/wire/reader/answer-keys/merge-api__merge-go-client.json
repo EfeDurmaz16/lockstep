@@ -1,0 +1,2045 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/merge-api__merge-go-client",
+  "level": "wire",
+  "tool": "read",
+  "source": "merge-api/merge-go-client@61f4a37bacb47670688c619a4acf9584ca912ca7 wiremock/wiremock-mappings.json: rows of the generated endpoint table; 508 rows, 508 after dedupe by verb and route shape; skipped {\"unreadable\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "merge-api__merge-go-client",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/account-details"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/account-token/{public_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/account-token/regenerate"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/accounting-periods"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/accounting-periods/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/accounts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/accounts/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/addresses/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/async-passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/async-passthrough/{async_passthrough_receipt_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/async-tasks/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/attachments"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/attachments"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/attachments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/attachments/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/audit-trail"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/available-actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/balance-sheets"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/balance-sheets/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/bank-feed-accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/bank-feed-accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/bank-feed-accounts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/bank-feed-accounts/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/bank-feed-transactions"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/bank-feed-transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/bank-feed-transactions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/bank-feed-transactions/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/cash-flow-statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/cash-flow-statements/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/company-info"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/company-info/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/contacts"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/contacts"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/contacts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounting/v1/contacts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/contacts/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/contacts/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/contacts/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/credit-notes"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/credit-notes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/credit-notes/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounting/v1/credit-notes/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/credit-notes/{id}/application"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/credit-notes/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/credit-notes/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/default-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/delete-account"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/employees"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/employees/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expense-reports"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/expense-reports"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expense-reports/{expense_report_id}/lines"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expense-reports/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expense-reports/lines/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expense-reports/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expense-reports/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expenses"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/expenses"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expenses/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/expenses/bulk"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expenses/bulk/{batch_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expenses/lines/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expenses/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/expenses/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/field-mappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/field-mappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounting/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounting/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/general-ledger-transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/general-ledger-transactions/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/generate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/income-statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/income-statements/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/invoices"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/invoices"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/invoices/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounting/v1/invoices/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/invoices/bulk"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/invoices/bulk/{batch_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/invoices/line-items/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/invoices/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/invoices/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/invoices/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/issues"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/issues/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/item-fulfillments"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/item-fulfillments"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/item-fulfillments/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/item-fulfillments/bulk"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/item-fulfillments/bulk/{batch_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/item-fulfillments/lines/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/item-fulfillments/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/item-fulfillments/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/items"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/items"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/items/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounting/v1/items/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/items/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/items/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/journal-entries"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/journal-entries"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/journal-entries/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/journal-entries/lines/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/journal-entries/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/journal-entries/remote-field-classes"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/link-token"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/linked-account-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/linked-account-scopes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/linked-accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payment-methods"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payment-methods/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payment-terms"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payment-terms/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payments"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/payments"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payments/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounting/v1/payments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payments/line-items/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payments/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payments/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/payments/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/phone-numbers/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/projects"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/projects/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/purchase-orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/purchase-orders"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/purchase-orders/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/purchase-orders/line-items/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/purchase-orders/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/purchase-orders/remote-field-classes"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/regenerate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/remote-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/sales-orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/sales-orders"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/sales-orders/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/sales-orders/bulk"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/sales-orders/bulk/{batch_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/sales-orders/lines/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/sales-orders/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/sales-orders/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/sync-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/sync-status/resync"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/target-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/tax-rates"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/tax-rates/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/tracking-categories"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/tracking-categories/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/transactions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/vendor-credits"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/vendor-credits"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/vendor-credits/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounting/v1/vendor-credits/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/vendor-credits/{id}/application"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/vendor-credits/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/vendor-credits/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounting/v1/webhook-receivers"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounting/v1/webhook-receivers"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/account-details"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/account-token/{public_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/account-token/regenerate"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/activities"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/activities"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/activities/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/activities/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/applications"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/applications"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/applications/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/applications/{id}/change-stage"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/applications/meta/post"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/async-passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/async-passthrough/{async_passthrough_receipt_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/attachments"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/attachments"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/attachments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/attachments/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/audit-trail"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/available-actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/candidates"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/candidates"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/candidates/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ats/v1/candidates/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/candidates/ignore/{model_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/candidates/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/candidates/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/default-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/delete-account"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/departments"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/departments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/eeocs"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/eeocs/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/field-mappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/field-mappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ats/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ats/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/generate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/interviews"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/interviews"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/interviews/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/interviews/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/issues"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/issues/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/job-interview-stages"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/job-interview-stages/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/job-postings"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/job-postings/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/jobs"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/jobs/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/jobs/{job_id}/screening-questions"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/link-token"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/linked-account-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/linked-account-scopes"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/linked-accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/offers"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/offers/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/offices"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/offices/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/passthrough"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/regenerate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/reject-reasons"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/reject-reasons/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/remote-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/scorecards"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/scorecards/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/sync-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/sync-status/resync"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/tags"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/target-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/users/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ats/v1/webhook-receivers"
+    },
+    {
+      "verb": "POST",
+      "path": "/ats/v1/webhook-receivers"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/account-details"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/account-token/{public_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/account-token/regenerate"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/accounts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/v1/accounts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/accounts/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/accounts/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/accounts/remote-field-classes"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/async-passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/async-passthrough/{async_passthrough_receipt_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/audit-trail"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/available-actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/contacts"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/contacts"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/contacts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/v1/contacts/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/contacts/ignore/{model_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/contacts/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/contacts/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/contacts/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/association-types"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/association-types"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/association-types/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/association-types/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/custom-objects"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/custom-objects"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/custom-objects/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/custom-objects/{object_id}/associations"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{custom_object_class_id}/custom-objects/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/crm/v1/custom-object-classes/{source_class_id}/custom-objects/{source_object_id}/associations/{target_class_id}/{target_object_id}/{association_type_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/custom-object-classes/custom-objects/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/default-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/delete-account"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagement-types"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagement-types/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagement-types/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagements"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/engagements"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagements/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/v1/engagements/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagements/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagements/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/engagements/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/field-mappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/field-mappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/crm/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/generate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/issues"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/issues/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/leads"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/leads"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/leads/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/leads/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/leads/remote-field-classes"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/link-token"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/linked-account-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/linked-account-scopes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/linked-accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/notes"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/notes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/notes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/notes/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/notes/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/opportunities"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/opportunities"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/opportunities/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/v1/opportunities/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/opportunities/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/opportunities/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/opportunities/remote-field-classes"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/passthrough"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/regenerate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/remote-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/stages"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/stages/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/stages/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/sync-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/sync-status/resync"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/target-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/tasks"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/tasks"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/tasks/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/v1/tasks/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/tasks/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/tasks/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/tasks/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/users/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/users/ignore/{model_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/users/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/v1/webhook-receivers"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/v1/webhook-receivers"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/account-details"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/account-token/{public_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/account-token/regenerate"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/async-passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/async-passthrough/{async_passthrough_receipt_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/audit-trail"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/available-actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/default-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/delete-account"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/drives"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/drives/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/field-mappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/field-mappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/filestorage/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/filestorage/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/files"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/files"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/files/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/files/{id}/download/request-meta"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/files/download/request-meta"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/files/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/folders"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/folders"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/folders/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/folders/meta/post"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/generate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/groups/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/issues"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/issues/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/link-token"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/linked-account-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/linked-account-scopes"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/linked-accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/passthrough"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/regenerate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/remote-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/sync-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/sync-status/resync"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/target-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/users/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/filestorage/v1/webhook-receivers"
+    },
+    {
+      "verb": "POST",
+      "path": "/filestorage/v1/webhook-receivers"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/account-details"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/account-token/{public_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/account-token/regenerate"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/async-passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/async-passthrough/{async_passthrough_receipt_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/audit-trail"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/available-actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/bank-info"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/bank-info/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/benefits"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/benefits/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/companies"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/companies/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/default-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/delete-account"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/dependents"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/dependents/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employee-payroll-runs"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employee-payroll-runs/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employees"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/employees"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employees/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/employees/ignore/{model_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employees/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employer-benefits"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employer-benefits/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employments"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/employments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/field-mappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/field-mappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/hris/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/hris/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/generate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/groups/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/groups/types"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/issues"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/issues/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/link-token"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/linked-account-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/linked-account-scopes"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/linked-accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/locations"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/locations/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/pay-groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/pay-groups/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/payroll-runs"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/payroll-runs/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/regenerate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/remote-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/sync-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/sync-status/resync"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/target-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/teams"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/teams/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/time-off"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/time-off"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/time-off-balances"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/time-off-balances/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/time-off/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/time-off/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/timesheet-entries"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/timesheet-entries"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/timesheet-entries/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/timesheet-entries/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/hris/v1/webhook-receivers"
+    },
+    {
+      "verb": "POST",
+      "path": "/hris/v1/webhook-receivers"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/account-details"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/account-token/{public_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/account-token/regenerate"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/accounts/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/async-passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/async-passthrough/{async_passthrough_receipt_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/attachments"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/attachments"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/attachments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/attachments/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/audit-trail"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/available-actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/collections"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/collections/{collection_id}/viewers"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/collections/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/comments"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/comments"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/comments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/comments/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/contacts"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/contacts"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/contacts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/contacts/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/default-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/delete-account"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/field-mappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/field-mappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ticketing/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ticketing/v1/field-mappings/{field_mapping_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/generate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/issues"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/issues/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/link-token"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/linked-account-scopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/linked-account-scopes"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/linked-accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/passthrough"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/projects"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/projects/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/projects/{parent_id}/users"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/regenerate-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/remote-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/roles"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/roles/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/sync-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/sync-status/resync"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tags"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tags/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/target-fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/teams"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/teams/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tickets"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/tickets"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tickets/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ticketing/v1/tickets/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tickets/{ticket_id}/viewers"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tickets/meta/patch/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tickets/meta/post"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/tickets/remote-field-classes"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/users/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ticketing/v1/webhook-receivers"
+    },
+    {
+      "verb": "POST",
+      "path": "/ticketing/v1/webhook-receivers"
+    }
+  ]
+}

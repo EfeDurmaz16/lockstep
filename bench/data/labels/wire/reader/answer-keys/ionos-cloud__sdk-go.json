@@ -1,0 +1,1077 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/ionos-cloud__sdk-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "ionos-cloud/sdk-go@14c0cedd05647627a937d67ab75f6afdf9649f47 README.md: rows of the generated endpoint table; 266 rows, 266 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "ionos-cloud__sdk-go",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/"
+    },
+    {
+      "verb": "GET",
+      "path": "/backupunits"
+    },
+    {
+      "verb": "POST",
+      "path": "/backupunits"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/backupunits/{backupunitId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/backupunits/{backupunitId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/backupunits/{backupunitId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/backupunits/{backupunitId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/backupunits/{backupunitId}/ssourl"
+    },
+    {
+      "verb": "GET",
+      "path": "/contracts"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/flowlogs"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/flowlogs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/forwardingrules"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/forwardingrules"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/applicationloadbalancers/{applicationLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/labels"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/labels"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/labels/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/lans"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/lans"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/lans/{lanId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/lans/{lanId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/lans/{lanId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/lans/{lanId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/lans/{lanId}/nics"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/lans/{lanId}/nics"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/lans/{lanId}/nics/{nicId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/loadbalancers"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/loadbalancers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}/balancednics"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}/balancednics"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}/balancednics/{nicId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/loadbalancers/{loadbalancerId}/balancednics/{nicId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/natgateways"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/natgateways"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/flowlogs"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/flowlogs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/rules"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/rules"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/rules/{natGatewayRuleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/rules/{natGatewayRuleId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/rules/{natGatewayRuleId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/natgateways/{natGatewayId}/rules/{natGatewayRuleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/flowlogs"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/flowlogs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/flowlogs/{flowLogId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/forwardingrules"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/forwardingrules"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/networkloadbalancers/{networkLoadBalancerId}/forwardingrules/{forwardingRuleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/securitygroups"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/securitygroups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}/rules"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}/rules"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}/rules/{ruleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}/rules/{ruleId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}/rules/{ruleId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/securitygroups/{securityGroupId}/rules/{ruleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/cdroms"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/cdroms"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/cdroms/{cdromId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/cdroms/{cdromId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/gpus"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/gpus/{gpuId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/labels"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/labels"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/labels/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/firewallrules"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/firewallrules"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/firewallrules/{firewallruleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/firewallrules/{firewallruleId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/firewallrules/{firewallruleId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/firewallrules/{firewallruleId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/flowlogs"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/flowlogs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/flowlogs/{flowlogId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/flowlogs/{flowlogId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/flowlogs/{flowlogId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/flowlogs/{flowlogId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/nics/{nicId}/securitygroups"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/reboot"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/remoteconsole"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/resume"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/securitygroups"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/start"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/stop"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/suspend"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/token"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/upgrade"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/volumes"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/volumes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/volumes/{volumeId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/servers/{serverId}/volumes/{volumeId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/volumes"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/volumes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}/create-snapshot"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}/labels"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}/labels"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}/labels/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}/labels/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/datacenters/{datacenterId}/volumes/{volumeId}/restore-snapshot"
+    },
+    {
+      "verb": "GET",
+      "path": "/images"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/images/{imageId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/images/{imageId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/images/{imageId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/images/{imageId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/images/{imageId}/labels"
+    },
+    {
+      "verb": "POST",
+      "path": "/images/{imageId}/labels"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/images/{imageId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/images/{imageId}/labels/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/images/{imageId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ipblocks"
+    },
+    {
+      "verb": "POST",
+      "path": "/ipblocks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ipblocks/{ipblockId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ipblocks/{ipblockId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ipblocks/{ipblockId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/ipblocks/{ipblockId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ipblocks/{ipblockId}/labels"
+    },
+    {
+      "verb": "POST",
+      "path": "/ipblocks/{ipblockId}/labels"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ipblocks/{ipblockId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ipblocks/{ipblockId}/labels/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/ipblocks/{ipblockId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s"
+    },
+    {
+      "verb": "POST",
+      "path": "/k8s"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/k8s/{k8sClusterId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/{k8sClusterId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/k8s/{k8sClusterId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/{k8sClusterId}/kubeconfig"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/{k8sClusterId}/nodepools"
+    },
+    {
+      "verb": "POST",
+      "path": "/k8s/{k8sClusterId}/nodepools"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/k8s/{k8sClusterId}/nodepools/{nodepoolId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/{k8sClusterId}/nodepools/{nodepoolId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/k8s/{k8sClusterId}/nodepools/{nodepoolId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/{k8sClusterId}/nodepools/{nodepoolId}/nodes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/k8s/{k8sClusterId}/nodepools/{nodepoolId}/nodes/{nodeId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/{k8sClusterId}/nodepools/{nodepoolId}/nodes/{nodeId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/k8s/{k8sClusterId}/nodepools/{nodepoolId}/nodes/{nodeId}/replace"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/k8s/versions/default"
+    },
+    {
+      "verb": "GET",
+      "path": "/labels"
+    },
+    {
+      "verb": "GET",
+      "path": "/labels/{labelurn}"
+    },
+    {
+      "verb": "GET",
+      "path": "/locations"
+    },
+    {
+      "verb": "GET",
+      "path": "/locations/{regionId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/locations/{regionId}/{locationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/pccs"
+    },
+    {
+      "verb": "POST",
+      "path": "/pccs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/pccs/{pccId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/pccs/{pccId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/pccs/{pccId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/requests"
+    },
+    {
+      "verb": "GET",
+      "path": "/requests/{requestId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/requests/{requestId}/status"
+    },
+    {
+      "verb": "GET",
+      "path": "/snapshots"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/snapshots/{snapshotId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/snapshots/{snapshotId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/snapshots/{snapshotId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/snapshots/{snapshotId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/snapshots/{snapshotId}/labels"
+    },
+    {
+      "verb": "POST",
+      "path": "/snapshots/{snapshotId}/labels"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/snapshots/{snapshotId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/snapshots/{snapshotId}/labels/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/snapshots/{snapshotId}/labels/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/targetgroups"
+    },
+    {
+      "verb": "POST",
+      "path": "/targetgroups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/targetgroups/{targetGroupId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/targetgroups/{targetGroupId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/targetgroups/{targetGroupId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/targetgroups/{targetGroupId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates/{templateId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/um/groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/um/groups/{groupId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/groups/{groupId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/um/groups/{groupId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/groups/{groupId}/resources"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/groups/{groupId}/shares"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/um/groups/{groupId}/shares/{resourceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/groups/{groupId}/shares/{resourceId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/um/groups/{groupId}/shares/{resourceId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/um/groups/{groupId}/shares/{resourceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/groups/{groupId}/users"
+    },
+    {
+      "verb": "POST",
+      "path": "/um/groups/{groupId}/users"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/um/groups/{groupId}/users/{userId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/resources"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/resources/{resourceType}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/resources/{resourceType}/{resourceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/users"
+    },
+    {
+      "verb": "POST",
+      "path": "/um/users"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/um/users/{userId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/users/{userId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/um/users/{userId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/users/{userId}/groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/users/{userId}/owns"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/users/{userId}/s3keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/um/users/{userId}/s3keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/um/users/{userId}/s3keys/{keyId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/users/{userId}/s3keys/{keyId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/um/users/{userId}/s3keys/{keyId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/um/users/{userId}/s3ssourl"
+    }
+  ]
+}
