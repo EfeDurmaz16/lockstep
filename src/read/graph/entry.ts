@@ -16,6 +16,7 @@ import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import type { LanguageId } from "../../lang.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
+import { isSkippedDir } from "../files.js";
 import type { EntryPlan } from "../model.js";
 
 type CtorArg = NonNullable<EntryPlan["ctor"]>[number];
@@ -498,13 +499,149 @@ function typescriptDeclared(root: string, options: DeclaredOptions): DeclaredSur
   return { exports: read?.exports ?? [], callPaths, ...(best ? { root: best.name } : {}), ...(ctor ? { ctor } : {}), ...(keywords ? { keywords } : {}) };
 }
 
-/** Declared-surface readers by language. Python is added by its stage (design 5.5); others have none. */
+// ---- Python: the package __init__ and the client class signature ------------------------------
+
+/** A folder that cannot be the importable package: one the source walk skips, or a build output. */
+function notPackageDir(name: string): boolean {
+  return name.startsWith(".") || isSkippedDir(name) || name === "build" || name === "dist";
+}
+
+function readText(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+/** The importable package folder: the pyproject name under the root or src/, else the first folder with an __init__.py. */
+function pythonPackageDir(root: string): string | undefined {
+  const named = /^\s*name\s*=\s*["']([^"']+)["']/m.exec(readText(join(root, "pyproject.toml")) ?? "")?.[1];
+  const bases = [root, join(root, "src")];
+  if (named) {
+    const module = named.toLowerCase().replace(/[-.]+/g, "_");
+    for (const base of bases) if (existsSync(join(base, module, "__init__.py"))) return join(base, module);
+  }
+  for (const base of bases) {
+    let entries: string[];
+    try {
+      entries = readdirSync(base).sort();
+    } catch {
+      continue;
+    }
+    for (const name of entries) if (!notPackageDir(name) && existsSync(join(base, name, "__init__.py"))) return join(base, name);
+  }
+  return existsSync(join(root, "__init__.py")) ? root : undefined;
+}
+
+/** Names an __init__.py exports: its imports and definitions, filtered by __all__ when it has one; with the module each import names. */
+function pythonExports(text: string): { names: string[]; from: Map<string, string> } {
+  const code = text.replace(/#[^\n]*/g, "");
+  const from = new Map<string, string>();
+  const names: string[] = [];
+  const add = (name: string, module?: string): void => {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || names.includes(name)) return;
+    names.push(name);
+    if (module) from.set(name, module);
+  };
+  for (const match of code.matchAll(/^[ \t]*from\s+([.\w]+)\s+import\s+(\([^)]*\)|[^\n]+)/gm)) {
+    for (const part of match[2]!.replace(/[()\\]/g, " ").split(",")) {
+      const words = part.trim().split(/\s+/);
+      const name = words[2] && words[1] === "as" ? words[2] : words[0];
+      if (name && name !== "*") add(name, match[1]!);
+    }
+  }
+  for (const match of code.matchAll(/^(?:class|def)\s+([A-Za-z_]\w*)/gm)) add(match[1]!);
+  const all = /^__all__\s*(?::[^=]*)?=\s*[[(]([^\])]*)[\])]/m.exec(code)?.[1];
+  if (all) {
+    const listed = new Set([...all.matchAll(/["']([^"']+)["']/g)].map((match) => match[1]!));
+    return { names: names.filter((name) => listed.has(name)), from };
+  }
+  return { names, from };
+}
+
+/** The file a relative or package-absolute module of the package names. */
+function pythonModuleFile(packageDir: string, module: string): string | undefined {
+  const top = packageDir.split(/[\\/]/).pop() ?? "";
+  let base = packageDir;
+  let rest = module;
+  if (module.startsWith(".")) {
+    const dots = /^\.+/.exec(module)![0].length;
+    for (let up = 1; up < dots; up += 1) base = join(base, "..");
+    rest = module.slice(dots);
+  } else if (module === top || module.startsWith(`${top}.`)) {
+    rest = module.slice(top.length + 1);
+  } else {
+    return undefined;
+  }
+  const path = rest ? join(base, ...rest.split(".")) : base;
+  return [`${path}.py`, join(path, "__init__.py")].find((file) => existsSync(file));
+}
+
+/** The parameters of `def __init__(self, ...)` of a class in a file, as written (names after self, no splats). */
+function pythonInitParams(text: string, className: string): string[] | undefined {
+  const start = new RegExp(`^class\\s+${className}\\b[^\\n]*:`, "m").exec(text);
+  if (!start) return undefined;
+  const after = text.slice(start.index + start[0].length);
+  const end = /^\S/m.exec(after);
+  const body = end ? after.slice(0, end.index) : after;
+  const init = /def\s+__init__\s*\(/.exec(body);
+  if (!init) return undefined;
+  let depth = 1;
+  let at = init.index + init[0].length;
+  const from = at;
+  for (; at < body.length && depth > 0; at += 1) {
+    if (body[at] === "(" || body[at] === "[" || body[at] === "{") depth += 1;
+    else if (body[at] === ")" || body[at] === "]" || body[at] === "}") depth -= 1;
+  }
+  const inside = body.slice(from, at - 1).replace(/#[^\n]*/g, "");
+  const params: string[] = [];
+  let level = 0;
+  let current = "";
+  for (const char of inside) {
+    if (char === "(" || char === "[" || char === "{") level += 1;
+    if (char === ")" || char === "]" || char === "}") level -= 1;
+    if (char === "," && level === 0) {
+      params.push(current);
+      current = "";
+    } else current += char;
+  }
+  params.push(current);
+  return params
+    .map((param) => /^\s*([A-Za-z_]\w*)/.exec(param)?.[1])
+    .filter((name): name is string => name !== undefined && name !== "self" && name !== "cls");
+}
+
+/** Python: the package __init__ exports and the client class's __init__ signature, read as text. Nothing is imported. */
+function pythonDeclared(root: string): DeclaredSurface | undefined {
+  const packageDir = pythonPackageDir(root);
+  const init = packageDir ? readText(join(packageDir, "__init__.py")) : undefined;
+  if (!packageDir || init === undefined) return undefined;
+  const { names, from } = pythonExports(init);
+  const candidates = names.filter((name) => /^[A-Z]/.test(name) && /(Client|API|Api|Sdk|SDK)$/.test(name));
+  for (const name of candidates) {
+    const module = from.get(name);
+    const file = module ? pythonModuleFile(packageDir, module) : join(packageDir, "__init__.py");
+    const text = file ? readText(file) : undefined;
+    const params = text ? pythonInitParams(text, name) : undefined;
+    if (!params) continue;
+    const ctor = params.map((param) => ctorArgOf(param, new Set()));
+    const token = params.find((param) => TOKEN_KEY.test(param) || /^(api_key|token|access_token|bearer_token|auth_token)$/.test(param));
+    const baseUrl = params.find((param) => BASE_URL_KEY.test(param) || /^(base_url|api_url|server_url|host)$/.test(param));
+    const keywords = token || baseUrl ? { ...(token ? { token } : {}), ...(baseUrl ? { baseUrl } : {}) } : undefined;
+    return { exports: names, callPaths: [], root: name, ctor, ...(keywords ? { keywords } : {}) };
+  }
+  return { exports: names, callPaths: [] };
+}
+
+/** Declared-surface readers by language. Landing B adds its languages here. */
 const DECLARED_READERS: Partial<Record<LanguageId, (root: string, options: DeclaredOptions) => DeclaredSurface | undefined>> = {
   ts: typescriptDeclared,
   js: typescriptDeclared,
+  python: (root) => pythonDeclared(root),
 };
 
-/** TypeScript and JavaScript: from the package's .d.ts entry. Undefined when nothing is declared or no reader exists for the language. */
+/** TypeScript and JavaScript: from the package's .d.ts entry. Python: __init__ exports and the client class signature. Undefined when nothing is declared or no reader exists for the language. */
 export function declaredSurface(root: string, language: LanguageId, options: DeclaredOptions = {}): DeclaredSurface | undefined {
   const reader = DECLARED_READERS[language];
   if (!reader) return undefined;
@@ -517,8 +654,8 @@ export function declaredSurface(root: string, language: LanguageId, options: Dec
 
 // ---- entryOf: the client among the program facts ---------------------------------------------
 
-/** Every Expr reachable from the roots, iteratively. */
-function* exprsOf(roots: readonly Expr[]): Generator<Expr> {
+/** Every Expr reachable from the roots, iteratively (the client graph reads it too). */
+export function* exprsOf(roots: readonly Expr[]): Generator<Expr> {
   const stack = [...roots];
   while (stack.length > 0) {
     const expr = stack.pop()!;
@@ -654,6 +791,13 @@ export function entryOf(facts: ProgramFacts, declared: DeclaredSurface | undefin
       a.name.localeCompare(b.name),
   );
   const best = ranked[0];
+  // A module SDK (resend-python: resend.Emails.send) exports resource classes called on the class itself;
+  // a client class that builds nothing is then one export among them, not the entry.
+  const staticResources = fromEntry.filter((cls) => {
+    const methods = cls.methods.map((id) => fnById.get(id)).filter((fn): fn is FnIR => fn !== undefined && fn.visibility === "public" && fn.name !== "constructor" && fn.name !== "__init__");
+    return methods.length > 0 && methods.every((fn) => fn.isStatic);
+  });
+  if (best && reach(best) === 0 && (staticResources.length >= 2 || (facts.language === "python" && staticResources.length >= 1))) return { kind: "module" };
   if (best && (reach(best) > 0 || best.methods.length > 1)) return classPlan(facts, best, exportOf(best), declared);
   const exportedFns = [...exportedIds].filter((id) => fnById.get(id)?.visibility === "public");
   if (exportedFns.length > 0) return { kind: "functions" };
