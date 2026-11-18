@@ -27,7 +27,7 @@ const editTsPath = (key: string, path: string[]) => (value: unknown): unknown =>
 export const n1 = defineCriterion({
   id: "ts-sdk/N1",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -64,13 +64,24 @@ export const n1 = defineCriterion({
     evidence.push({ kind: "text", summary: `${byCollection.size} collections; namespaces: ${[...byCollection].map(([collection, namespaces]) => `${collection || "/"}=${[...namespaces].join("|")}`).join(", ").slice(0, 400)}` });
     if (splits.length) return ctx.fail(`a collection is split across sibling namespaces: ${splits.slice(0, 4).join("; ")}`, evidence);
     const loose: string[] = [];
+    // v2: one sub-collection may sit flat on its parent as a compound verb (Stripe's
+    // customers.listPaymentMethods, Harbor's orders.listItems), but a collection two or more levels
+    // below its root must nest at least one level (client.inboxes.threads.emails, not
+    // client.inboxes.replyThreadEmail). v1 accepted any flattening; calibration against the TypeScript
+    // regrade (Resend N1 PARTIAL, MEASURED with tsc; Harbor PASS) caught it.
+    // A literal prefix every collection shares (/api/...) is not a level of the resource tree.
+    const keys = [...byCollection.keys()].filter(Boolean).map((key) => key.split("/"));
+    let shared = 0;
+    while (keys.length > 1 && keys.every((key) => key.length > shared + 1 && key[shared] === keys[0]![shared])) shared += 1;
     for (const [collection, namespaces] of byCollection) {
-      const parent = collection.split("/").slice(0, -1).join("/");
-      const parentNs = parent ? byCollection.get(parent) : undefined;
-      if (!parentNs) continue;
+      const segments = collection.split("/");
+      const depth = segments.length - shared;
+      let parentNs: Set<string> | undefined;
+      for (let cut = segments.length - 1; cut > 0 && !parentNs; cut -= 1) parentNs = byCollection.get(segments.slice(0, cut).join("/"));
       const child = [...namespaces][0]!;
-      const home = [...parentNs][0]!;
+      const home = parentNs ? [...parentNs][0]! : undefined;
       if (home && !(child === home || child.startsWith(`${home}.`))) loose.push(`${collection} at client.${child || "(root)"}, not under client.${home}`);
+      else if (depth >= 3 && child.split(".").filter(Boolean).length < depth - 1) loose.push(`${collection} is ${depth - 1} levels below its root but sits flat at client.${child || "(root)"}`);
     }
     if (loose.length) return ctx.partial(`every operation is reachable and no collection is split, but sub-resources do not nest: ${loose.slice(0, 4).join("; ")}`, evidence);
     return ctx.pass(`all ${rows.length} operations are reachable, each collection has one namespace and sub-resources nest`, evidence);
