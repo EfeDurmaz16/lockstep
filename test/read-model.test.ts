@@ -140,7 +140,7 @@ describe("answer keys and references", () => {
     expect(referenceBasePaths(reference)).toEqual([]);
     const match = matchTemplate(referenceTable(reference), "GET", "/user/{x}")[0];
     expect(match?.kind === "exact" ? match.value : undefined).toMatchObject({ key: "GET /user/{id}", queryParams: ["fields"], source: { url: "https://docs.ledger.test/users" } });
-    expect(() => referenceFromConsensus([])).toThrow(/stage s3-tables/);
+    expect(referenceFromConsensus([])).toEqual({ kind: "sdk-consensus", operations: [], quorum: 2, members: [] });
   });
 
   it("references a spec through its view, x-path and base paths included", () => {

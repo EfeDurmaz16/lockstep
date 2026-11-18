@@ -56,8 +56,21 @@ export interface FnIR {
   isStatic: boolean;
   isAsync: boolean;
   params: ParamIR[];
-  /** In source order. `branch` groups assignments made in different arms of one conditional. */
-  assigns: Array<{ target: string; value: Expr; at: SourceRef; branch?: number; append?: boolean }>;
+  /**
+   * In source order. Assignments inside a conditional carry `branch`, in one of two encodings:
+   * - with `arm`: `branch` numbers the conditional and `arm` numbers its arm (the tree-sitter walker);
+   * - without `arm`: `branch` numbers the arm, unique in the function, and assignments to one name in arms
+   *   that follow each other with no plain assignment to the name between them are arms of one conditional
+   *   (the TypeScript frontend, which also writes `T = T` in an arm that leaves T alone).
+   * Each arm starts from the value the name had before the conditional. When only one arm assigns a name,
+   * that earlier value stays an alternative (an `if` with no `else`, a loop body that may not run).
+   */
+  assigns: Array<{ target: string; value: Expr; at: SourceRef; branch?: number; append?: boolean; arm?: number }>;
+  /**
+   * The name the body uses for its own instance when it is not this, self or $this (a Go method receiver
+   * such as `c` in `func (c *Client) Get()`). Optional; this, self and $this are the instance in any method.
+   */
+  selfName?: string;
   calls: Array<{ expr: Extract<Expr, { k: "call" | "new" }>; at: SourceRef }>;
   returns: Expr[];
   /** @GET("x"), [HttpGet("x")], #[Route] */

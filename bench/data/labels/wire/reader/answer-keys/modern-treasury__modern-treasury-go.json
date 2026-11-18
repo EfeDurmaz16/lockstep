@@ -1,0 +1,742 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/modern-treasury__modern-treasury-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "Modern-Treasury/modern-treasury-go@b21cef188504c991016240308b71a927dfdd7448 api.md: route titles of the generated method reference, configured_endpoints 182; 182 rows, 182 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "modern-treasury__modern-treasury-go",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/api/{accounts_type}/{account_id}/account_details"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/{accounts_type}/{account_id}/account_details"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/{accounts_type}/{account_id}/account_details/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/{accounts_type}/{account_id}/account_details/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/{accounts_type}/{account_id}/routing_details"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/{accounts_type}/{account_id}/routing_details"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/{accounts_type}/{account_id}/routing_details/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/{accounts_type}/{account_id}/routing_details/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/{itemizable_type}/{itemizable_id}/line_items"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/{itemizable_type}/{itemizable_id}/line_items/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/{itemizable_type}/{itemizable_id}/line_items/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/account_collection_flows"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/account_collection_flows"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/account_collection_flows/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/account_collection_flows/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/bulk_requests"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/bulk_requests"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/bulk_requests/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/bulk_results"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/bulk_results/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/cases"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/cases/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/connection_legal_entities"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/connection_legal_entities"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/connection_legal_entities/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/connection_legal_entities/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/connections"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/counterparties"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/counterparties"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/counterparties/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/counterparties/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/counterparties/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/counterparties/{id}/collect_account"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/documents"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/documents"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/documents/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/embeddable_flows"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/embeddable_flows"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/embeddable_flows/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/embeddable_flows/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/events/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/expected_payments"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/expected_payments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/expected_payments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/expected_payments/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/expected_payments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/external_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/external_accounts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/external_accounts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/external_accounts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/external_accounts/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/external_accounts/{id}/complete_verification"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/external_accounts/{id}/verify"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/foreign_exchange_quotes"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/foreign_exchange_quotes"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/foreign_exchange_quotes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/holds"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/holds"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/holds/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/holds/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/identifications"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/identifications/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/identifications/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/incoming_payment_details"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/incoming_payment_details/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/incoming_payment_details/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/internal_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/internal_accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/internal_accounts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/internal_accounts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/internal_accounts/{internal_account_id}/account_capabilities/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/internal_accounts/{internal_account_id}/balance_reports"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/internal_accounts/{internal_account_id}/balance_reports"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/internal_accounts/{internal_account_id}/balance_reports/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/internal_accounts/{internal_account_id}/balance_reports/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/invoices"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/invoices"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/invoices/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/invoices/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/invoices/{id}/payment_orders/{payment_order_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/invoices/{invoice_id}/invoice_line_items"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/invoices/{invoice_id}/invoice_line_items"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/invoices/{invoice_id}/invoice_line_items/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/invoices/{invoice_id}/invoice_line_items/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/invoices/{invoice_id}/invoice_line_items/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/journal_entries"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/journal_entries/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/journal_reports"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/journal_reports/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/journal_reports/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/journal_sources"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/journal_sources/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_account_balance_monitors"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_account_balance_monitors"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/ledger_account_balance_monitors/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_account_balance_monitors/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledger_account_balance_monitors/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_account_categories"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_account_categories"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/ledger_account_categories/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_account_categories/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledger_account_categories/{id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/ledger_account_categories/{id}/ledger_account_categories/{sub_category_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/ledger_account_categories/{id}/ledger_account_categories/{sub_category_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/ledger_account_categories/{id}/ledger_accounts/{ledger_account_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/ledger_account_categories/{id}/ledger_accounts/{ledger_account_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_account_settlements"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_account_settlements"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_account_settlements/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledger_account_settlements/{id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/ledger_account_settlements/{id}/ledger_entries"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledger_account_settlements/{id}/ledger_entries"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_account_statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_account_statements/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_accounts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/ledger_accounts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_accounts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledger_accounts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_entries"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_entries/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledger_entries/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_transaction_versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_transactions"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledger_transactions/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledger_transactions/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_transactions/{id}/partial_post"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledger_transactions/{id}/reversal"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledgers"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/ledgers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/ledgers/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ledgers/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/ledgers/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/legal_entities"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/legal_entities"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/legal_entities/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/legal_entities/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/legal_entity_associations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/legal_entity_associations/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_actions"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/payment_actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_actions/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/payment_actions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_flows"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/payment_flows"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_flows/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/payment_flows/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/payment_orders"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_orders/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/payment_orders/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_orders/{payment_order_id}/reversals"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/payment_orders/{payment_order_id}/reversals"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_orders/{payment_order_id}/reversals/{reversal_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/payment_orders/create_async"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_references"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/payment_references/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/ping"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/returns"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/returns"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/returns/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/simulations/incoming_payment_details/create_async"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/simulations/legal_entities/{id}/update_status"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/transaction_line_items"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/transaction_line_items"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/transaction_line_items/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/transaction_line_items/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/transactions"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/transactions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/transactions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/transactions/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/transactions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/validations/routing_numbers"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/virtual_account_settings"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/virtual_account_settings"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/virtual_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/virtual_accounts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/virtual_accounts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/virtual_accounts/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/virtual_accounts/{id}"
+    }
+  ],
+  "endpointCount": 182
+}

@@ -1,0 +1,240 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/ably-pubsub-js",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic re-derivation pending (group 3)",
+  "labeledAt": "2026-11-18",
+  "sdk": {
+    "id": "ably-pubsub-js",
+    "org": "ably",
+    "repo": "ably/ably-pubsub-js",
+    "sha": "97d6b3655c0914732ab31dab747cf3b86e4d426b",
+    "language": "ts",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://raw.githubusercontent.com/ably/open-specs/98111bb20075c1beba3b66412d0c7791cbd0f168/definitions/platform-v1.yaml"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/ably-pubsub-js",
+  "cases": [
+    {
+      "id": "ably-pubsub-js/01",
+      "operationKey": "GET /channels/{channel_id}/messages",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httpchannelmixin.ts",
+        "line": 34
+      },
+      "note": "channel.history(); PaginatedResource sends GET through .get(params) (line 44)."
+    },
+    {
+      "id": "ably-pubsub-js/02",
+      "operationKey": "GET /channels/{channel_id}",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httpchannelmixin.ts",
+        "line": 53
+      },
+      "note": "channel.status(); Resource.get on line 51."
+    },
+    {
+      "id": "ably-pubsub-js/03",
+      "operationKey": "GET /channels",
+      "expect": {
+        "sends": false,
+        "ruling": "No method enumerates channels: the REST client has no channel list call; the route is reachable only through the generic request(method, path) method."
+      }
+    },
+    {
+      "id": "ably-pubsub-js/04",
+      "operationKey": "GET /channels/{channel_id}/presence",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httppresence.ts",
+        "line": 30
+      },
+      "note": "presence.get(); basePath appends /presence (httppresencemixin.ts:11); GET through .get(params) (line 40)."
+    },
+    {
+      "id": "ably-pubsub-js/05",
+      "operationKey": "GET /channels/{channel_id}/presence/history",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httppresencemixin.ts",
+        "line": 27
+      },
+      "note": "presence.history(); GET through .get(params) (line 37)."
+    },
+    {
+      "id": "ably-pubsub-js/06",
+      "operationKey": "POST /channels/{channel_id}/messages",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httpchannel.ts",
+        "line": 165
+      },
+      "note": "channel.publish(); Resource.post on line 163."
+    },
+    {
+      "id": "ably-pubsub-js/07",
+      "operationKey": "POST /keys/{keyName}/requestToken",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/auth.ts",
+        "line": 650
+      },
+      "note": "auth.requestToken() default token request; the path is built here and sent with HttpMethods.Post by httpRequester.do (lines 664 to 665)."
+    },
+    {
+      "id": "ably-pubsub-js/08",
+      "operationKey": "POST /push/deviceRegistrations",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/plugins/push/pushactivation.ts",
+        "line": 744
+      },
+      "note": "Push activation registers the local device (push plugin, part of the package)."
+    },
+    {
+      "id": "ably-pubsub-js/09",
+      "operationKey": "POST /push/publish",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 229
+      },
+      "note": "push.admin.publish()."
+    },
+    {
+      "id": "ably-pubsub-js/10",
+      "operationKey": "GET /push/deviceRegistrations",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 417
+      },
+      "note": "push.admin.deviceRegistrations.list(); GET through .get(params) (line 427)."
+    },
+    {
+      "id": "ably-pubsub-js/11",
+      "operationKey": "GET /push/channels",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 555
+      },
+      "note": "push.admin.channelSubscriptions.listChannels(); GET through .get(params) (line 564)."
+    },
+    {
+      "id": "ably-pubsub-js/12",
+      "operationKey": "DELETE /push/deviceRegistrations",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 469
+      },
+      "note": "push.admin.deviceRegistrations.removeWhere(). Push deactivation also sends it (plugins/push/pushactivation.ts:471)."
+    },
+    {
+      "id": "ably-pubsub-js/13",
+      "operationKey": "GET /push/channelSubscriptions",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 517
+      },
+      "note": "push.admin.channelSubscriptions.list(); GET through .get(params) (line 527)."
+    },
+    {
+      "id": "ably-pubsub-js/14",
+      "operationKey": "GET /push/deviceRegistrations/{device_id}/resetUpdateToken",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: neither the admin API nor push activation calls resetUpdateToken; the route is reachable only through the generic request(method, path) method."
+      }
+    },
+    {
+      "id": "ably-pubsub-js/15",
+      "operationKey": "PUT /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 360
+      },
+      "note": "push.admin.deviceRegistrations.save(); Resource.put on line 358."
+    },
+    {
+      "id": "ably-pubsub-js/16",
+      "operationKey": "DELETE /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 452
+      },
+      "note": "push.admin.deviceRegistrations.remove(); Resource['delete'] on line 450."
+    },
+    {
+      "id": "ably-pubsub-js/17",
+      "operationKey": "PATCH /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/plugins/push/pushactivation.ts",
+        "line": 438
+      },
+      "note": "Push activation syncs the local device registration; Resource.patch on line 436."
+    },
+    {
+      "id": "ably-pubsub-js/18",
+      "operationKey": "POST /push/channelSubscriptions",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 494
+      },
+      "note": "push.admin.channelSubscriptions.save(); Resource.post on line 492. Also sent by channel.push.subscribeDevice (plugins/push/pushchannel.ts:26)."
+    },
+    {
+      "id": "ably-pubsub-js/19",
+      "operationKey": "GET /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 395
+      },
+      "note": "push.admin.deviceRegistrations.get(); Resource.get on line 393."
+    },
+    {
+      "id": "ably-pubsub-js/20",
+      "operationKey": "DELETE /push/channelSubscriptions",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 539
+      },
+      "note": "push.admin.channelSubscriptions.removeWhere()."
+    },
+    {
+      "id": "ably-pubsub-js/21",
+      "operationKey": "GET /stats",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/http.ts",
+        "line": 65
+      },
+      "note": "client.stats(); GET through .get(params) (line 71)."
+    },
+    {
+      "id": "ably-pubsub-js/22",
+      "operationKey": "GET /time",
+      "expect": {
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/http.ts",
+        "line": 78
+      },
+      "note": "client.time(); sent with HttpMethods.Get by httpRequester.do (lines 81 to 82)."
+    }
+  ]
+}

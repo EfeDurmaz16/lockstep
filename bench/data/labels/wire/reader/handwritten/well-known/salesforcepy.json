@@ -1,0 +1,389 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/well-known/salesforcepy",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand read of forcedotcom/SalesforcePy at 49425ec64d4d816c936bd32f5f7d3291b186085e (codeload tarball) against the truth named in sdk.truth; draw and rulings by stage c0-labels-handwritten-a (design-pr4.md 9.2 PA-14, 9.4)",
+  "provenance": "observed-live",
+  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5): every case read by hand in the SDK source at the pinned sha; no reader or lockstep run was used; skeptic pass pending (group 3)",
+  "labeledAt": "2026-11-18",
+  "note": "Truth: the vendor's public Postman collection (CC0, Salesforce API v50, the last commit that still holds the request files). It is a request list, not an OpenAPI spec, so the kind is docs-model. Operation keys are normalized from the collection URLs: the host variables ({{_endpoint}}, {{url}}{{site}}) dropped, {{x}} and <X> written as {x}, the query string and a trailing slash dropped; 232 requests give 209 distinct VERB /path keys. Collection entries for a named sobject (for example /sobjects/PlatformAction) count as sent when the SDK has a method whose object name is a caller argument. Almost every operation starts with /services, so the stratum 'services' holds 205 of 209 operations. expect.line is the line that writes this route's path (the string literal or template, or the call that joins its segments). When the call that sends it is on another line, the case note names that line. Files are relative to the repository root at the pinned sha. A case with sends false carries the ruling: no method sends it, or the SDK sends a different path, named.",
+  "sdk": {
+    "id": "salesforcepy",
+    "org": "forcedotcom",
+    "repo": "forcedotcom/SalesforcePy",
+    "sha": "49425ec64d4d816c936bd32f5f7d3291b186085e",
+    "language": "python",
+    "truth": {
+      "kind": "docs-model",
+      "file": "github:forcedotcom/postman-salesforce-apis@83bd942db3449f52a71777c2ac09bc0294466cb2 src/collections/salesforce_apis/**/*.json",
+      "operations": 209
+    },
+    "scope": "SalesforcePy/ (tests excluded)"
+  },
+  "seed": "20261117:salesforcepy",
+  "draw": {
+    "method": "Draw: stratifiedSample(operations, stratum = first static path segment, {seed, total: 40}) from src/stats (the kernel, built copy dist/src/stats), over every operation of the truth source; with fewer than 40 operations every operation is a case.",
+    "population": 209,
+    "strata": [
+      {
+        "key": ".well-known",
+        "population": 2,
+        "drawn": 1
+      },
+      {
+        "key": "id",
+        "population": 2,
+        "drawn": 1
+      },
+      {
+        "key": "services",
+        "population": 205,
+        "drawn": 38
+      }
+    ]
+  },
+  "counts": {
+    "cases": 40,
+    "sendsTrue": 8,
+    "sendsFalse": 32
+  },
+  "cases": [
+    {
+      "id": "salesforcepy/01",
+      "operationKey": "GET /.well-known/openid-configuration",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no OpenID discovery route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/02",
+      "operationKey": "GET /id/{_orgId}/{_userId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no identity URL (/id/...) route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/03",
+      "operationKey": "PATCH /services/data/v{version}/ui-api/apps/{APP_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: SalesforcePy has no UI API routes."
+      }
+    },
+    {
+      "id": "salesforcepy/04",
+      "operationKey": "GET /services/data/v{version}/sobjects/{SOBJECT_API_NAME}/listviews/{QUERY_LOCATOR}/describe",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no listviews route. SObjectController.get_service (SalesforcePy/sfdc.py:838) only builds /{type}, /{type}/{id} and /{type}/{external_id}/{id}."
+      }
+    },
+    {
+      "id": "salesforcepy/05",
+      "operationKey": "GET /services/data/v{version}/knowledgeManagement/settings",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no knowledgeManagement route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/06",
+      "operationKey": "GET /services/data/v{version}/chatter/users/{USER_ID}/following",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only Chatter routes are POST chatter/feed-elements and its comments items (SalesforcePy/chatter.py:13-14)."
+      }
+    },
+    {
+      "id": "salesforcepy/07",
+      "operationKey": "GET /services/data/v{version}/search/suggestions",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK's search sends GET /services/data/v{version}/search/?q= (SalesforcePy/sfdc.py:34), not search/suggestions."
+      }
+    },
+    {
+      "id": "salesforcepy/08",
+      "operationKey": "POST /services/oauth2/register",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the OAuth routes are /services/oauth2/token and /services/oauth2/revoke only."
+      }
+    },
+    {
+      "id": "salesforcepy/09",
+      "operationKey": "POST /services/data/v{version}/tooling/sobjects/SandboxInfo",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only Tooling route is GET tooling/executeAnonymous (SalesforcePy/sfdc.py:35)."
+      }
+    },
+    {
+      "id": "salesforcepy/10",
+      "operationKey": "GET /services/data/v{version}/async-queries/{_jobId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no async-queries route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/11",
+      "operationKey": "GET /services/data/v{version}/tooling/sobjects",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only Tooling route is GET tooling/executeAnonymous (SalesforcePy/sfdc.py:35)."
+      }
+    },
+    {
+      "id": "salesforcepy/12",
+      "operationKey": "GET /services/data/v{version}/chatter/feeds/user-profile/{USER_ID}/feed-elements",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Chatter feeds route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/13",
+      "operationKey": "GET /services/data/v{version}/sobjects/LightningExitByPageMetrics",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/sfdc.py",
+        "line": 30
+      },
+      "note": "Generic sobject GET: SOBJ_SERVICE '/services/data/v%s/sobjects%s' with resource_id '/LightningExitByPageMetrics' from get_service (line 854) when client.sobjects(object_type='LightningExitByPageMetrics').query() runs; GET in SObjects.request (line 1110). The object name is a caller argument, not a literal."
+    },
+    {
+      "id": "salesforcepy/14",
+      "operationKey": "GET /services/data/v{version}/sobjects/User/{ID}/password",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends the password resource. The SDK's only three-segment sobject GET is the external-id lookup /sobjects/{type}/{external_id}/{id} (SalesforcePy/sfdc.py:851), a different route with the same template shape."
+      }
+    },
+    {
+      "id": "salesforcepy/15",
+      "operationKey": "GET /services/data/v{version}/appMenu",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no appMenu route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/16",
+      "operationKey": "GET /services/data/v{version}/sobjects/LightningUsageByBrowserMetrics",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/sfdc.py",
+        "line": 30
+      },
+      "note": "Generic sobject GET with object_type 'LightningUsageByBrowserMetrics' (get_service line 854, SObjectController.query line 971, GET at line 1110)."
+    },
+    {
+      "id": "salesforcepy/17",
+      "operationKey": "GET /services/data/v{version}/sobjects",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/sfdc.py",
+        "line": 30
+      },
+      "note": "describe_global (line 1019) with no object_type: get_service returns '' (line 853), so the path is /services/data/v{version}/sobjects; GET at line 1110."
+    },
+    {
+      "id": "salesforcepy/18",
+      "operationKey": "POST /services/data/v{version}/chatter/feed-elements",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/chatter.py",
+        "line": 14
+      },
+      "note": "FEED_ITEM_SERVICE; ChatterFeedItem sets http_method 'POST' and the service at lines 81-82; sent by BaseRequest.request (SalesforcePy/commons.py:241)."
+    },
+    {
+      "id": "salesforcepy/19",
+      "operationKey": "POST /services/data/v{version}/chatter/users/{USER_ID}/following",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no chatter/users route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/20",
+      "operationKey": "GET /services/data/v{version}/search/layout",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK's search sends search/?q= only (SalesforcePy/sfdc.py:34)."
+      }
+    },
+    {
+      "id": "salesforcepy/21",
+      "operationKey": "DELETE /services/data/v{version}/chatter/subscriptions/{SUBSCRIPTION_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Chatter subscriptions route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/22",
+      "operationKey": "GET /services/data/v{version}/ui-api/apps",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: SalesforcePy has no UI API routes."
+      }
+    },
+    {
+      "id": "salesforcepy/23",
+      "operationKey": "GET /services/data/v{version}/actions/standard",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no invocable actions route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/24",
+      "operationKey": "POST /services/data/v{version}/ui-api/records",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: SalesforcePy has no UI API routes; record create is POST /sobjects/{type}."
+      }
+    },
+    {
+      "id": "salesforcepy/25",
+      "operationKey": "GET /services/data/v{version}/ui-api/actions/flexipage/{FLEXIPAGE_NAMES}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: SalesforcePy has no UI API routes."
+      }
+    },
+    {
+      "id": "salesforcepy/26",
+      "operationKey": "POST /services/data/v{version}/chatter/feed-elements/batch",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: ChatterFeedItem posts to chatter/feed-elements, never to its batch route."
+      }
+    },
+    {
+      "id": "salesforcepy/27",
+      "operationKey": "GET /services/data/v{version}/sobjects/{SOBJECT_API_NAME}/{RECORD_ID}/{RELATIONSHIP_FIELD_NAME}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends relationship traversal. The SDK's only three-segment sobject GET is the external-id lookup /sobjects/{type}/{external_id}/{id} (SalesforcePy/sfdc.py:851), a different route with the same template shape."
+      }
+    },
+    {
+      "id": "salesforcepy/28",
+      "operationKey": "POST /services/data/v{version}/composite/sobjects",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no composite route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/29",
+      "operationKey": "GET /services/data/v{version}/chatter/groups",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Chatter groups route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/30",
+      "operationKey": "GET /services/data/v{version}/scheduling",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no scheduling route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/31",
+      "operationKey": "GET /services/data/v{version}/ui-api/actions/record/{RECORD_IDS}/record-edit",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: SalesforcePy has no UI API routes."
+      }
+    },
+    {
+      "id": "salesforcepy/32",
+      "operationKey": "GET /services/data/v{version}/sobjects/{SOBJECT_API_NAME}/listviews/{LIST_VIEW_ID}/results",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no listviews route in SalesforcePy/."
+      }
+    },
+    {
+      "id": "salesforcepy/33",
+      "operationKey": "GET /services/data/v{version}/query",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/sfdc.py",
+        "line": 33
+      },
+      "note": "QUERY_SERVICE '/services/data/v%s/query/?%s' (trailing slash before the query string); Query sets it at line 615 and sends GET through BaseRequest.request (SalesforcePy/commons.py:261). Reached from Client.query (line 284)."
+    },
+    {
+      "id": "salesforcepy/34",
+      "operationKey": "GET /services/data/v{version}/sobjects/LightningUsageByAppTypeMetrics",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/sfdc.py",
+        "line": 30
+      },
+      "note": "Generic sobject GET with object_type 'LightningUsageByAppTypeMetrics' (get_service line 854, GET at line 1110)."
+    },
+    {
+      "id": "salesforcepy/35",
+      "operationKey": "GET /services/data/v{version}/sobjects/PlatformAction",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/sfdc.py",
+        "line": 30
+      },
+      "note": "Generic sobject GET with object_type 'PlatformAction' (get_service line 854, GET at line 1110)."
+    },
+    {
+      "id": "salesforcepy/36",
+      "operationKey": "GET /services/data/v{version}/sobjects/LightningToggleMetrics",
+      "expect": {
+        "sends": true,
+        "file": "SalesforcePy/sfdc.py",
+        "line": 30
+      },
+      "note": "Generic sobject GET with object_type 'LightningToggleMetrics' (get_service line 854, GET at line 1110)."
+    },
+    {
+      "id": "salesforcepy/37",
+      "operationKey": "POST /services/oauth2/introspect",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the OAuth routes are /services/oauth2/token and /services/oauth2/revoke only."
+      }
+    },
+    {
+      "id": "salesforcepy/38",
+      "operationKey": "GET /services/data/v{version}/sobjects/SelfServiceUser/{ID}/password",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends the password resource. The SDK's only three-segment sobject GET is the external-id lookup /sobjects/{type}/{external_id}/{id} (SalesforcePy/sfdc.py:851), a different route with the same template shape."
+      }
+    },
+    {
+      "id": "salesforcepy/39",
+      "operationKey": "DELETE /services/data/v{version}/ui-api/records/{RECORD_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: SalesforcePy has no UI API routes; record delete is DELETE /sobjects/{type}/{id}."
+      }
+    },
+    {
+      "id": "salesforcepy/40",
+      "operationKey": "GET /services/data/v{version}/ui-api/object-info/{SOBJECT_API_NAME}/picklist-values/{RECORD_TYPE_ID}/{FIELD_API_NAME}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: SalesforcePy has no UI API routes."
+      }
+    }
+  ]
+}

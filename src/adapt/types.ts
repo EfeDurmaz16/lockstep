@@ -198,8 +198,10 @@ export interface CoverageReport {
   byRoute: number;
   /** Mapped by name only, because the method's route could not be read. Unverified. */
   byName: number;
-  /** In the spec, and no SDK method sends the route or carries a matching name. */
+  /** In the spec, no SDK method sends the route or carries a matching name, and the reader proved the absence. */
   missing: { operationId: string; method: string; path: string }[];
+  /** In the spec, no route read for it, and the absence is not proven: not confirmed absent, never drift. */
+  unproven: { operationId: string; method: string; path: string }[];
   /** Routes the SDK sends that the spec does not declare. */
   sdkOnly: SdkOnlyRoute[];
   high: number;
@@ -208,12 +210,14 @@ export interface CoverageReport {
   /** Operations whose adapter call could not be planned. */
   unplanned: string[];
   /**
-   * How much of the SDK the reader could see. `sending` counts public methods that put a
-   * request on the wire (a route read, or a call site whose route could not be read);
-   * `routed` the ones whose route was read. Below half, "missing" would be a guess about
-   * code the reader did not see, so the verdict is unreadable and adapt exits 1.
+   * How much of the package the reader could see, from its model of the same root: `sending` counts the
+   * sites that look like requests (read, unread, or named by a literal and not read), `routed` the ones
+   * read, `ratio` the graph share. The verdict is "read" when the reader judged the source; otherwise
+   * "missing" would be a guess about code it did not see, so it is unreadable and adapt exits 2.
    */
   readable: { sending: number; routed: number; ratio: number; verdict: "read" | "unreadable" };
+  /** The reader's judgment in its own words; `code` names why it is not judged. */
+  judgment: { judged: boolean; basis: string; code?: string };
 }
 
 export interface AdaptRun {

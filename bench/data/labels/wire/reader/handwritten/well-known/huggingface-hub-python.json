@@ -1,0 +1,445 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/well-known/huggingface-hub-python",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand read of huggingface/huggingface_hub at e0362b934eb8b73149db5cdaf528093c3eac4de4 (codeload tarball) against the truth named in sdk.truth; draw and rulings by stage c0-labels-handwritten-a (design-pr4.md 9.2 PA-14, 9.4)",
+  "provenance": "observed-live",
+  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5): every case read by hand in the SDK source at the pinned sha; no reader or lockstep run was used; skeptic pass pending (group 3)",
+  "labeledAt": "2026-11-18",
+  "note": "Operation keys are the spec's paths as written. Per-repo-type routes (/api/models/..., /api/datasets/..., /api/spaces/...) count as sent when the SDK writes /api/{repo_type}s/{repo_id}/... and the repo type is a caller argument. Almost every operation starts with /api, so the stratum 'api' holds 370 of 383 operations. expect.line is the line that writes this route's path (the string literal or template, or the call that joins its segments). When the call that sends it is on another line, the case note names that line. Files are relative to the repository root at the pinned sha. A case with sends false carries the ruling: no method sends it, or the SDK sends a different path, named.",
+  "sdk": {
+    "id": "huggingface-hub-python",
+    "org": "huggingface",
+    "repo": "huggingface/huggingface_hub",
+    "sha": "e0362b934eb8b73149db5cdaf528093c3eac4de4",
+    "language": "python",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://huggingface.co/.well-known/openapi.json",
+      "sha256": "9ed3d66c32e7d8f35215dd8bd22e3a9b6cd983e0ca8ab70f6c9d98c3c0cc102f",
+      "fetchedAt": "2026-11-18",
+      "operations": 383
+    },
+    "scope": "src/huggingface_hub (the hf CLI under src/huggingface_hub/cli included; tests excluded)"
+  },
+  "seed": "20261117:huggingface-hub-python",
+  "draw": {
+    "method": "Draw: stratifiedSample(operations, stratum = first static path segment, {seed, total: 40}) from src/stats (the kernel, built copy dist/src/stats), over every operation of the truth source; with fewer than 40 operations every operation is a case.",
+    "population": 383,
+    "strata": [
+      {
+        "key": "api",
+        "population": 370,
+        "drawn": 32
+      },
+      {
+        "key": "ask-access",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "buckets",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "containers",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "datasets",
+        "population": 3,
+        "drawn": 1
+      },
+      {
+        "key": "oauth",
+        "population": 4,
+        "drawn": 1
+      },
+      {
+        "key": "resolve",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "spaces",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "user-access-report",
+        "population": 1,
+        "drawn": 1
+      }
+    ]
+  },
+  "counts": {
+    "cases": 40,
+    "sendsTrue": 20,
+    "sendsFalse": 20
+  },
+  "cases": [
+    {
+      "id": "huggingface-hub-python/01",
+      "operationKey": "POST /api/partners/{provider}/models",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no inference-provider partner routes (no 'partners' literal anywhere under src/)."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/02",
+      "operationKey": "GET /api/papers",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends GET /api/papers. The SDK sends GET /api/papers/search (src/huggingface_hub/hf_api.py:11928) and GET /api/papers/{id} (hf_api.py:11958) instead."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/03",
+      "operationKey": "POST /api/models/{namespace}/{repo}/lfs-files/duplicate",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 5570
+      },
+      "note": "duplicate_url f\"{self.endpoint}/api/{src_repo_type}s/{src_repo_id}/lfs-files/duplicate\"; sent by get_session().post at line 5572. The models route is the repo_type='model' case."
+    },
+    {
+      "id": "huggingface-hub-python/04",
+      "operationKey": "GET /api/kernels/{namespace}/{repo}/scan",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no kernel scan route under src/ (kernel_info sends GET /api/kernels/{repo_id} only)."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/05",
+      "operationKey": "GET /api/containers/{namespace}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no containers route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/06",
+      "operationKey": "POST /api/models/{namespace}/{repo}/commit/{rev}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/_commit_api.py",
+        "line": 1056
+      },
+      "note": "url f\"{endpoint}/api/{repo_type}s/{repo_id}/commit/{revision}\" in _upload_commit; sent by http_backoff('POST', ...) at line 1065 or get_session().post at line 1067. Reached from HfApi.create_commit."
+    },
+    {
+      "id": "huggingface-hub-python/07",
+      "operationKey": "DELETE /api/{repoType}/{namespace}/{repo}/settings/trusted-publishers/{publisherId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no trusted-publishers settings route under src/ (_oidc.py only exchanges tokens)."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/08",
+      "operationKey": "GET /api/organizations/{name}/scim/v2/ServiceProviderConfig",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no SCIM route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/09",
+      "operationKey": "GET /api/datasets/{namespace}/{repo}/likers",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 3145
+      },
+      "note": "list_repo_likers: path f\"{self.endpoint}/api/{repo_type}s/{repo_id}/likers\"; sent with GET by paginate() at line 3146 (utils/_pagination.py)."
+    },
+    {
+      "id": "huggingface-hub-python/10",
+      "operationKey": "POST /api/blog/{slug}/comment/{commentId}/reply",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no blog routes under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/11",
+      "operationKey": "DELETE /api/organizations/{name}/service-accounts/{serviceAccountId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no service-accounts route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/12",
+      "operationKey": "POST /api/datasets/{namespace}/{repo}/user-access-request/handle",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 11015
+      },
+      "note": "_handle_access_request: get_session().post at line 11014 to f\"{self.endpoint}/api/{repo_type}s/{repo_id}/user-access-request/handle\"."
+    },
+    {
+      "id": "huggingface-hub-python/13",
+      "operationKey": "GET /api/datasets/{namespace}/{repo}/xet-read-token/{rev}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/utils/_xet.py",
+        "line": 244
+      },
+      "note": "xet_connection_info_refresh_url builds f\"{endpoint}/api/{repo_type}s/{repo_id}/xet-{token_type.value}-token\" and appends /{revision} at line 250; the read token is XetTokenType.READ (file_download.py:1917). Sent with GET by http_backoff in _fetch_xet_connection_info_with_url at line 176."
+    },
+    {
+      "id": "huggingface-hub-python/14",
+      "operationKey": "PATCH /api/settings/watch",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no settings/watch route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/15",
+      "operationKey": "GET /api/spaces/{namespace}/{repo}/notebook/{rev}/{path}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no notebook route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/16",
+      "operationKey": "POST /api/{repoType}/{namespace}/{repo}/discussions",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 7517
+      },
+      "note": "create_discussion: get_session().post at line 7516 to f\"{self.endpoint}/api/{repo_type}s/{repo_id}/discussions\"."
+    },
+    {
+      "id": "huggingface-hub-python/17",
+      "operationKey": "POST /api/jobs/{namespace}/auth-check/{perms}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it. The only auth-check the SDK sends is GET /api/{repo_type}s/{repo_id}/auth-check (hf_api.py:12121, auth_check), a repo route, not the jobs route."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/18",
+      "operationKey": "POST /api/repos/create",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 4668
+      },
+      "note": "create_repo: path f\"{self.endpoint}/api/repos/create\"; sent by get_session().post(path, ...) at line 4757."
+    },
+    {
+      "id": "huggingface-hub-python/19",
+      "operationKey": "DELETE /api/organizations/{name}/service-accounts/{serviceAccountId}/tokens/{tokenId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no service-accounts route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/20",
+      "operationKey": "GET /api/spaces/{namespace}/{repo}/resource-group",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only resource-group route is POST /api/collections/{collection_slug}/resource-group (hf_api.py:10371); resource_group_id on repos is a create_repo payload field."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/21",
+      "operationKey": "POST /api/jobs/{namespace}/{jobId}/auth-check/{perms}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no jobs auth-check route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/22",
+      "operationKey": "PATCH /api/collections/{namespace}/{slug}-{id}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 10329
+      },
+      "note": "update_collection_metadata: get_session().patch at line 10328 to f\"{self.endpoint}/api/collections/{collection_slug}\"; collection_slug is namespace/slug-id, one hole for the spec's {namespace}/{slug}-{id}."
+    },
+    {
+      "id": "huggingface-hub-python/23",
+      "operationKey": "DELETE /api/settings/webhooks/{webhookId}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 11556
+      },
+      "note": "delete_webhook: get_session().delete at line 11555."
+    },
+    {
+      "id": "huggingface-hub-python/24",
+      "operationKey": "POST /api/spaces/{namespace}/{repo}/branch/{rev}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 7024
+      },
+      "note": "create_branch: branch_url f\"{self.endpoint}/api/{repo_type}s/{repo_id}/branch/{branch}\"; sent by get_session().post at line 7031. The spaces route is the repo_type='space' case."
+    },
+    {
+      "id": "huggingface-hub-python/25",
+      "operationKey": "PUT /api/organizations/{name}/scim/v2/Groups/{groupId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no SCIM route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/26",
+      "operationKey": "POST /api/buckets/{namespace}/{repo}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 14040
+      },
+      "note": "create_bucket: get_session().post at line 14039 to f\"{self.endpoint}/api/buckets/{namespace}/{name}\"."
+    },
+    {
+      "id": "huggingface-hub-python/27",
+      "operationKey": "GET /api/organizations/{name}/members",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 11830
+      },
+      "note": "list_organization_members: paginate(path=...) at line 11829 sends GET."
+    },
+    {
+      "id": "huggingface-hub-python/28",
+      "operationKey": "DELETE /api/containers/{namespace}/{repo}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no containers route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/29",
+      "operationKey": "GET /api/spaces/semantic-search",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 2927
+      },
+      "note": "search_spaces: path at line 2927; sent by get_session().get(path, ...) at line 2937."
+    },
+    {
+      "id": "huggingface-hub-python/30",
+      "operationKey": "PUT /api/scheduled-jobs/{namespace}/{jobId}/labels",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 13549
+      },
+      "note": "get_session().put at line 13548 to f\"{self.endpoint}/api/scheduled-jobs/{namespace}/{scheduled_job_id}/labels\"."
+    },
+    {
+      "id": "huggingface-hub-python/31",
+      "operationKey": "POST /api/collections/{namespace}/{slug}/resource-group",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_api.py",
+        "line": 10371
+      },
+      "note": "get_session().post at line 10370 to f\"{self.endpoint}/api/collections/{collection_slug}/resource-group\"; collection_slug covers the spec's {namespace}/{slug}."
+    },
+    {
+      "id": "huggingface-hub-python/32",
+      "operationKey": "POST /api/datasets/{namespace}/{repo}/preupload/{rev}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/_commit_api.py",
+        "line": 764
+      },
+      "note": "_fetch_upload_modes: http_backoff('POST', ...) at line 762. The datasets route is the repo_type='dataset' case."
+    },
+    {
+      "id": "huggingface-hub-python/33",
+      "operationKey": "POST /{namespace}/{repo}/ask-access",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no ask-access route under src/ (gated access is handled through user-access-request routes)."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/34",
+      "operationKey": "GET /buckets/{namespace}/{repo}/resolve/{path}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/hf_file_system.py",
+        "line": 1420
+      },
+      "note": "HfFileSystem.url() builds f\"{self.endpoint}/buckets/{bucket_id}/resolve/{path}\"; sent with GET by http_get in get_file (line 1517) and by http_backoff('GET', ...) in HfFileSystemFile._fetch_range (line 1582). HfApi.get_bucket_file_metadata sends HEAD, not GET, to the same path (hf_api.py:15057)."
+    },
+    {
+      "id": "huggingface-hub-python/35",
+      "operationKey": "GET /containers/{namespace}/{repo}/resolve/{path}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no containers route under src/."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/36",
+      "operationKey": "GET /datasets/{namespace}/{repo}/resolve/{rev}/{path}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/constants.py",
+        "line": 70
+      },
+      "note": "HUGGINGFACE_CO_URL_TEMPLATE \"/{repo_id}/resolve/{revision}/{filename}\"; hf_hub_url prefixes 'datasets/' for repo_type='dataset' (constants.py:124, file_download.py:285) and formats it at file_download.py:289; sent with GET by http_get (file_download.py:392) from hf_hub_download."
+    },
+    {
+      "id": "huggingface-hub-python/37",
+      "operationKey": "GET /oauth/userinfo",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the optional OAuth helper (_oauth.py) registers authlib with the OpenID discovery URL (line 286); authlib, a third-party library, fetches userinfo. No SDK code names the route."
+      }
+    },
+    {
+      "id": "huggingface-hub-python/38",
+      "operationKey": "GET /{namespace}/{repo}/resolve/{rev}/{path}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/constants.py",
+        "line": 70
+      },
+      "note": "HUGGINGFACE_CO_URL_TEMPLATE; model repos get no prefix in hf_hub_url (file_download.py:284). Formatted at file_download.py:289; sent with GET by http_get (file_download.py:392) from hf_hub_download."
+    },
+    {
+      "id": "huggingface-hub-python/39",
+      "operationKey": "GET /spaces/{namespace}/{repo}/resolve/{rev}/{path}",
+      "expect": {
+        "sends": true,
+        "file": "src/huggingface_hub/constants.py",
+        "line": 70
+      },
+      "note": "HUGGINGFACE_CO_URL_TEMPLATE with the 'spaces/' prefix for repo_type='space' (constants.py:125, file_download.py:285); sent with GET by http_get (file_download.py:392)."
+    },
+    {
+      "id": "huggingface-hub-python/40",
+      "operationKey": "GET /{namespace}/{repo}/user-access-report",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no user-access-report route under src/. Access requests use /api/{repo_type}s/{repo_id}/user-access-request/* routes."
+      }
+    }
+  ]
+}

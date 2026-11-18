@@ -1,0 +1,1151 @@
+// The value domain of the reader: a string is a set of alternative templates, each a list of literal
+// parts, holes (named after the parameter or field that fills them) and unknown parts. Alternatives
+// come from branches (a ? b : c, if/elif assignments) and are capped at MAX_ALTS. Every value carries
+// the weakest provenance used to compute it: only literals give literal, a local gives local, an enum
+// member or a constant gives constant, a function summary gives summary. Nothing here guesses from a
+// name: an identifier the evaluator cannot follow is a hole or an unknown part, never a verb.
+import type { Arg, ClassIR, EnumIR, Expr, FnIR, ProgramFacts } from "../facts.js";
+import { weakestProvenance, type ParamRef, type Provenance, type ViaStep } from "../model.js";
+import { dottedText, isClassSelfExpr, isSelfExpr, isSuperExpr, programIndex } from "./program.js";
+import type { Summary } from "./summaries.js";
+
+export type Part = { lit: string } | { hole: string; param?: ParamRef } | { unknown: string };
+
+export interface StrVal {
+  /** Alternative values, each a list of parts. At most MAX_ALTS; `open` is true when more were cut. */
+  alts: Part[][];
+  open: boolean;
+  /** Weakest provenance used to compute this value. */
+  from: Provenance;
+  chain: ViaStep[];
+}
+
+export const MAX_ALTS = 16;
+export const MAX_DEPTH = 12;
+
+export type Value =
+  | { t: "str"; v: StrVal }
+  | { t: "obj"; entries: Record<string, Value>; open: boolean }
+  | { t: "arr"; items: Value[]; open: boolean }
+  | { t: "param"; ref: ParamRef }
+  /** ClassIR.id: an instance, or the class itself when a static member is read through it. */
+  | { t: "instance"; cls: string }
+  | { t: "fn"; fn: string }
+  | { t: "unknown"; why: string };
+
+export type CallExpr = Extract<Expr, { k: "call" | "new" }>;
+
+export interface EvalEnv {
+  fn: FnIR;
+  facts: ProgramFacts;
+  summaries: ReadonlyMap<string, Summary>;
+  bindings: ReadonlyMap<string, Value>;
+  depth: number;
+  /**
+   * How a call to a function of the package is instantiated (summaries.ts passes it): the callee's return
+   * value with the call's arguments bound, provenance summary. Undefined when the call binds to no function;
+   * the evaluator then folds a pure string builtin or reads the object a lambda argument returns.
+   */
+  instantiate?: (call: CallExpr, env: EvalEnv) => Value | undefined;
+}
+
+/** Why a value is unknown because a cap was reached. */
+export const BUDGET = "budget";
+/** A value that is not there: a missing argument, null, undefined, None. Dropped from alternatives. */
+const ABSENT = "absent";
+const NULL = "null";
+const MAX_CHAIN = 8;
+
+/** An own entry of a record, never one inherited from Object.prototype (`constructor`, `toString`). */
+export function own<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/** A record with no prototype, so a source key named `__proto__` or `constructor` is an ordinary key. */
+export function record<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
+}
+
+// ---------------------------------------------------------------------------
+// Strings
+
+function partKey(part: Part): string {
+  if ("lit" in part) return `l${part.lit}`;
+  if ("hole" in part) return `h${part.hole}${part.param ? `@${part.param.index}.${part.param.name}.${(part.param.keyPath ?? []).join(".")}` : ""}`;
+  return `u${part.unknown}`;
+}
+
+function altKey(alt: readonly Part[]): string {
+  return alt.map(partKey).join("\u0001");
+}
+
+/** Adjacent literals merged, empty literals dropped. */
+function normalizeAlt(alt: readonly Part[]): Part[] {
+  const out: Part[] = [];
+  for (const part of alt) {
+    if ("lit" in part) {
+      if (part.lit === "") continue;
+      const last = out[out.length - 1];
+      if (last && "lit" in last) out[out.length - 1] = { lit: last.lit + part.lit };
+      else out.push({ lit: part.lit });
+    } else {
+      out.push(part);
+    }
+  }
+  return out;
+}
+
+function capChain(chain: readonly ViaStep[]): ViaStep[] {
+  return chain.length > MAX_CHAIN ? chain.slice(0, MAX_CHAIN) : [...chain];
+}
+
+/** A string value from alternatives: normalized, deduplicated, cut at MAX_ALTS. */
+export function makeStr(alts: readonly (readonly Part[])[], open: boolean, from: Provenance, chain: readonly ViaStep[] = []): StrVal {
+  const seen = new Set<string>();
+  const out: Part[][] = [];
+  let cut = open;
+  for (const alt of alts) {
+    const normal = normalizeAlt(alt);
+    const key = altKey(normal);
+    if (seen.has(key)) continue;
+    if (out.length >= MAX_ALTS) {
+      cut = true;
+      break;
+    }
+    seen.add(key);
+    out.push(normal);
+  }
+  return { alts: out, open: cut, from, chain: capChain(chain) };
+}
+
+export function litStr(text: string, from: Provenance = "literal", chain: readonly ViaStep[] = []): StrVal {
+  return makeStr([[{ lit: text }]], false, from, chain);
+}
+
+function strValue(v: StrVal): Value {
+  return { t: "str", v };
+}
+
+/** Cross product of two strings, cut at MAX_ALTS (open true when cut). */
+export function concatStr(a: StrVal, b: StrVal): StrVal {
+  const alts: Part[][] = [];
+  let open = a.open || b.open;
+  outer: for (const left of a.alts) {
+    for (const right of b.alts) {
+      if (alts.length >= MAX_ALTS) {
+        open = true;
+        break outer;
+      }
+      alts.push([...left, ...right]);
+    }
+  }
+  return makeStr(alts, open, weakestProvenance([a.from, b.from]), [...a.chain, ...b.chain]);
+}
+
+export function concatAll(values: readonly StrVal[]): StrVal {
+  let out = litStr("");
+  for (const value of values) out = concatStr(out, value);
+  return out;
+}
+
+/** The hole name a parameter reference gives: the last key, else the parameter name. */
+export function holeName(ref: ParamRef): string {
+  const keys = ref.keyPath ?? [];
+  return keys.length ? keys[keys.length - 1]! : ref.name;
+}
+
+/** Any value seen as a string: a parameter is a hole, anything not a string is an unknown part. */
+export function toStr(value: Value): StrVal {
+  switch (value.t) {
+    case "str":
+      return value.v;
+    case "param":
+      return makeStr([[{ hole: holeName(value.ref), param: value.ref }]], false, "literal");
+    case "unknown":
+      return makeStr([[{ unknown: value.why }]], false, "literal");
+    default:
+      return makeStr([[{ unknown: value.t }]], false, "literal");
+  }
+}
+
+/** True when the alternative holds no unknown part. */
+export function isKnownAlt(alt: readonly Part[]): boolean {
+  return alt.every((part) => !("unknown" in part));
+}
+
+/** The text of an all-literal alternative, or undefined. */
+export function litText(alt: readonly Part[]): string | undefined {
+  let text = "";
+  for (const part of alt) {
+    if (!("lit" in part)) return undefined;
+    text += part.lit;
+  }
+  return text;
+}
+
+/** One literal text when every alternative of the value is the same literal. */
+export function singleLiteral(value: Value): string | undefined {
+  if (value.t !== "str" || value.v.alts.length !== 1) return undefined;
+  return litText(value.v.alts[0]!);
+}
+
+function isAbsent(value: Value): boolean {
+  return value.t === "unknown" && (value.why === ABSENT || value.why === NULL);
+}
+
+export function absent(): Value {
+  return { t: "unknown", why: ABSENT };
+}
+
+function unknown(why: string): Value {
+  return { t: "unknown", why: why.length > 80 ? `${why.slice(0, 77)}...` : why };
+}
+
+/** The value with its provenance made no stronger than `from`, and a step added to its chain. */
+export function weaken(value: Value, from: Provenance, step?: ViaStep): Value {
+  switch (value.t) {
+    case "str":
+      return strValue({ ...value.v, from: weakestProvenance([value.v.from, from]), chain: capChain(step ? [...value.v.chain, step] : value.v.chain) });
+    case "obj": {
+      const entries = record<Value>();
+      for (const [key, entry] of Object.entries(value.entries)) entries[key] = weaken(entry, from, step);
+      return { t: "obj", entries, open: value.open };
+    }
+    case "arr":
+      return { t: "arr", items: value.items.map((item) => weaken(item, from, step)), open: value.open };
+    default:
+      return value;
+  }
+}
+
+/** The weakest provenance of every string inside the value; undefined when it holds none. */
+export function provenanceOf(value: Value): Provenance | undefined {
+  switch (value.t) {
+    case "str":
+      return value.v.from;
+    case "obj": {
+      const all = Object.values(value.entries).map(provenanceOf).filter((item): item is Provenance => item !== undefined);
+      return all.length ? weakestProvenance(all) : undefined;
+    }
+    case "arr": {
+      const all = value.items.map(provenanceOf).filter((item): item is Provenance => item !== undefined);
+      return all.length ? weakestProvenance(all) : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** The value of `a ? b : c`, `a ?? b`, or a name assigned in several arms: the union of the branches. */
+export function joinValues(values: readonly Value[]): Value {
+  const present = values.filter((value) => !isAbsent(value));
+  if (present.length === 0) return values[0] ?? absent();
+  if (present.length === 1) return present[0]!;
+  if (present.every((value) => value.t === "str" || value.t === "param" || value.t === "unknown")) {
+    const strs = present.map(toStr);
+    return strValue(makeStr(strs.flatMap((item) => item.alts), strs.some((item) => item.open), weakestProvenance(strs.map((item) => item.from)), strs.flatMap((item) => item.chain)));
+  }
+  if (present.every((value) => value.t === "obj")) {
+    const objs = present as Array<Extract<Value, { t: "obj" }>>;
+    const keys = new Set(objs.flatMap((obj) => Object.keys(obj.entries)));
+    const entries = record<Value>();
+    let open = objs.some((obj) => obj.open);
+    for (const key of keys) {
+      const branch = objs.map((obj) => own(obj.entries, key) ?? absent());
+      if (branch.some(isAbsent)) open = true;
+      entries[key] = joinValues(branch);
+    }
+    return { t: "obj", entries, open };
+  }
+  const params = present.filter((value) => value.t === "param");
+  const rest = present.filter((value) => value.t !== "param");
+  // options ?? {}: the parameter is the value; an empty literal object adds nothing.
+  if (params.length === 1 && rest.every((value) => value.t === "obj" && Object.keys(value.entries).length === 0)) return params[0]!;
+  const first = present[0]!;
+  if (first.t === "instance" && present.every((value) => value.t === "instance" && value.cls === first.cls)) return first;
+  if (first.t === "fn" && present.every((value) => value.t === "fn" && value.fn === first.fn)) return first;
+  return unknown("branches of different kinds");
+}
+
+/** The value under a key path: an object entry, or a parameter with the key added to its path. */
+export function navigate(value: Value, keyPath: readonly string[] | undefined): Value {
+  let at = value;
+  for (const key of keyPath ?? []) {
+    if (at.t === "obj") at = own(at.entries, key) ?? (at.open ? unknown(`open object without ${key}`) : absent());
+    else if (at.t === "param") at = { t: "param", ref: { ...at.ref, keyPath: [...(at.ref.keyPath ?? []), key] } };
+    else if (isAbsent(at)) return at;
+    else return unknown(`no key ${key}`);
+  }
+  return at;
+}
+
+/**
+ * Replace the parameters inside a value by what `bind` gives for them (a summary instantiated at a call).
+ * A parameter `bind` leaves undefined stays as it is.
+ */
+export function substitute(value: Value, bind: (ref: ParamRef) => Value | undefined): Value {
+  switch (value.t) {
+    case "param": {
+      const base = bind({ index: value.ref.index, name: value.ref.name });
+      return base === undefined ? value : navigate(base, value.ref.keyPath);
+    }
+    case "str": {
+      let alts: Part[][] = [];
+      let open = value.v.open;
+      const froms: Provenance[] = [value.v.from];
+      for (const alt of value.v.alts) {
+        let partial: Part[][] = [[]];
+        for (const part of alt) {
+          if ("hole" in part && part.param) {
+            const bound = substitute({ t: "param", ref: part.param }, bind);
+            const asStr = toStr(bound);
+            froms.push(asStr.from);
+            if (asStr.open) open = true;
+            const next: Part[][] = [];
+            for (const head of partial) for (const tail of asStr.alts) if (next.length < MAX_ALTS) next.push([...head, ...tail]);
+            if (partial.length * asStr.alts.length > MAX_ALTS) open = true;
+            partial = next;
+          } else {
+            partial = partial.map((head) => [...head, part]);
+          }
+        }
+        alts = alts.concat(partial);
+      }
+      return strValue(makeStr(alts, open, weakestProvenance(froms), value.v.chain));
+    }
+    case "obj": {
+      const entries = record<Value>();
+      for (const [key, entry] of Object.entries(value.entries)) entries[key] = substitute(entry, bind);
+      return { t: "obj", entries, open: value.open };
+    }
+    case "arr":
+      return { t: "arr", items: value.items.map((item) => substitute(item, bind)), open: value.open };
+    default:
+      return value;
+  }
+}
+
+/** A stable text of a value without its chains, for memo keys and fixpoint comparison. */
+export function valueKey(value: Value | undefined): string {
+  if (value === undefined) return "-";
+  switch (value.t) {
+    case "str":
+      return `s[${value.v.alts.map(altKey).sort().join("|")}${value.v.open ? "+" : ""}:${value.v.from}]`;
+    case "obj":
+      return `o{${Object.keys(value.entries)
+        .sort()
+        .map((key) => `${key}=${valueKey(own(value.entries, key))}`)
+        .join(",")}${value.open ? "+" : ""}}`;
+    case "arr":
+      return `a[${value.items.map(valueKey).join(",")}${value.open ? "+" : ""}]`;
+    case "param":
+      return `p${value.ref.index}.${value.ref.name}.${(value.ref.keyPath ?? []).join(".")}`;
+    case "instance":
+      return `i${value.cls}`;
+    case "fn":
+      return `f${value.fn}`;
+    case "unknown":
+      return `u${value.why}`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Format strings
+
+type FmtPiece = { lit: string } | { arg: number | string } | { slot: string };
+
+const PRINTF = /^%(?:\[(\d+)\])?[-+# 0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?([a-zA-Z])/;
+const PERCENT_NAMED = /^%\(([A-Za-z_][A-Za-z0-9_]*)\)[-+# 0]*\d*(?:\.\d+)?[a-zA-Z]/;
+
+/** Split a format template into literal pieces and argument references. */
+function fmtPieces(style: "printf" | "brace" | "percent" | "template", text: string): FmtPiece[] {
+  const pieces: FmtPiece[] = [];
+  let lit = "";
+  let next = 0;
+  const flush = (): void => {
+    if (lit) pieces.push({ lit });
+    lit = "";
+  };
+  for (let i = 0; i < text.length; ) {
+    const ch = text[i]!;
+    if ((style === "printf" || style === "percent") && ch === "%") {
+      if (text[i + 1] === "%") {
+        lit += "%";
+        i += 2;
+        continue;
+      }
+      const rest = text.slice(i);
+      const named = style === "percent" ? PERCENT_NAMED.exec(rest) : null;
+      if (named) {
+        flush();
+        pieces.push({ arg: named[1]! });
+        i += named[0].length;
+        continue;
+      }
+      const match = PRINTF.exec(rest);
+      if (match) {
+        flush();
+        const index = match[1] ? Number(match[1]) - 1 : next;
+        next = index + 1;
+        pieces.push({ arg: index });
+        i += match[0].length;
+        continue;
+      }
+    }
+    if ((style === "brace" || style === "template") && ch === "{") {
+      if (text[i + 1] === "{") {
+        lit += "{";
+        i += 2;
+        continue;
+      }
+      const close = text.indexOf("}", i);
+      if (close > i) {
+        flush();
+        const inner = text.slice(i + 1, close);
+        i = close + 1;
+        if (style === "template") {
+          if (inner.startsWith("?") || inner.startsWith("&")) continue; // a query expansion adds no path segment
+          const name = inner.replace(/^[+#./;]/, "").split(/[,:*]/)[0] ?? "";
+          pieces.push({ slot: name });
+          continue;
+        }
+        const head = inner.split(/[:!]/)[0]!.split(/[.[]/)[0]!.trim();
+        if (head === "") {
+          pieces.push({ arg: next });
+          next += 1;
+        } else if (/^\d+$/.test(head)) {
+          pieces.push({ arg: Number(head) });
+        } else {
+          pieces.push({ arg: head });
+        }
+        continue;
+      }
+    }
+    if ((style === "brace" || style === "template") && ch === "}" && text[i + 1] === "}") {
+      lit += "}";
+      i += 2;
+      continue;
+    }
+    if (style === "template" && ch === "$" && text[i + 1] === "{") {
+      const close = text.indexOf("}", i);
+      if (close > i) {
+        flush();
+        pieces.push({ arg: next });
+        next += 1;
+        i = close + 1;
+        continue;
+      }
+    }
+    lit += ch;
+    i += 1;
+  }
+  flush();
+  return pieces;
+}
+
+function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv): Value {
+  const template = toStr(evaluate(expr.template, env));
+  const { positional, named } = splitArgs(expr.args, env);
+  const alts: Part[][] = [];
+  let open = template.open;
+  const froms: Provenance[] = [template.from];
+  const chain: ViaStep[] = [...template.chain];
+  for (const alt of template.alts) {
+    const text = litText(alt);
+    if (text === undefined) {
+      alts.push([{ unknown: "format template not a literal" }]);
+      continue;
+    }
+    const pieces = fmtPieces(expr.style, text);
+    let slot = 0;
+    const strs: StrVal[] = pieces.map((piece) => {
+      if ("lit" in piece) return litStr(piece.lit);
+      if ("slot" in piece) {
+        const byName = named.get(piece.slot);
+        if (byName) return toStr(byName);
+        const byOrder = positional[slot];
+        slot += 1;
+        return byOrder ? toStr(byOrder) : makeStr([[{ hole: piece.slot || "param" }]], false, "literal");
+      }
+      const value = typeof piece.arg === "number" ? positional[piece.arg] : named.get(piece.arg);
+      return value ? toStr(value) : makeStr([[{ unknown: `format argument ${String(piece.arg)}` }]], false, "literal");
+    });
+    const joined = concatAll(strs);
+    froms.push(joined.from);
+    chain.push(...joined.chain);
+    if (joined.open) open = true;
+    for (const part of joined.alts) alts.push(part);
+  }
+  return strValue(makeStr(alts, open, weakestProvenance(froms), chain));
+}
+
+/** Positional and keyword argument values; a lone tuple or dict argument is spread (Python `%`). */
+function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; named: Map<string, Value> } {
+  const positional: Value[] = [];
+  const named = new Map<string, Value>();
+  for (const arg of args) {
+    const value = evaluate(arg.value, env);
+    if (arg.spread) {
+      if (value.t === "arr") positional.push(...value.items);
+      else if (value.t === "obj") for (const [key, entry] of Object.entries(value.entries)) named.set(key, entry);
+      else positional.push(unknown("spread argument"));
+    } else if (arg.name !== undefined) {
+      named.set(arg.name, value);
+    } else {
+      positional.push(value);
+    }
+  }
+  if (positional.length === 1 && named.size === 0) {
+    const only = positional[0]!;
+    if (only.t === "arr") return { positional: [...only.items], named };
+    if (only.t === "obj") return { positional: [], named: new Map(Object.entries(only.entries)) };
+  }
+  return { positional, named };
+}
+
+// ---------------------------------------------------------------------------
+// Pure string builtins
+
+type Builtin = "identity" | "upper" | "lower" | "trim" | "printf" | "brace" | "path-join" | "url-join" | "concat" | "join-go" | "join-php";
+
+/** Module functions, matched on the last two (or one) segments of the dotted callee. */
+const MODULE_BUILTINS = new Map<string, Builtin>([
+  ["strings.ToUpper", "upper"],
+  ["strings.ToLower", "lower"],
+  ["strings.TrimSpace", "trim"],
+  ["strings.Join", "join-go"],
+  ["fmt.Sprintf", "printf"],
+  ["fmt.Sprint", "concat"],
+  ["url.PathEscape", "identity"],
+  ["url.QueryEscape", "identity"],
+  ["strconv.Itoa", "identity"],
+  ["strconv.FormatInt", "identity"],
+  ["path.Join", "path-join"],
+  ["path.join", "path-join"],
+  ["posixpath.join", "path-join"],
+  ["url.join", "path-join"],
+  ["parse.quote", "identity"],
+  ["parse.quote_plus", "identity"],
+  ["urllib.quote", "identity"],
+  ["parse.urljoin", "url-join"],
+  ["String.format", "printf"],
+  ["String.Format", "brace"],
+  ["Uri.EscapeDataString", "identity"],
+  ["HttpUtility.UrlEncode", "identity"],
+  ["WebUtility.UrlEncode", "identity"],
+  ["URLEncoder.encode", "identity"],
+  ["CGI.escape", "identity"],
+]);
+
+/** Receiverless functions. */
+const FREE_BUILTINS = new Map<string, Builtin>([
+  ["encodeURIComponent", "identity"],
+  ["encodeURI", "identity"],
+  ["quote", "identity"],
+  ["quote_plus", "identity"],
+  ["rawurlencode", "identity"],
+  ["urlencode", "identity"],
+  ["str", "identity"],
+  ["String", "identity"],
+  ["strval", "identity"],
+  ["sprintf", "printf"],
+  ["strtoupper", "upper"],
+  ["strtolower", "lower"],
+  ["trim", "trim"],
+  ["implode", "join-php"],
+  ["urljoin", "url-join"],
+]);
+
+/** Methods on a string (or array) value. */
+const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join" | "replace" | "concat-method" | "receiver">([
+  ["toUpperCase", "upper"],
+  ["upper", "upper"],
+  ["ToUpper", "upper"],
+  ["upcase", "upper"],
+  ["toLowerCase", "lower"],
+  ["lower", "lower"],
+  ["ToLower", "lower"],
+  ["downcase", "lower"],
+  ["trim", "trim"],
+  ["strip", "trim"],
+  ["Trim", "trim"],
+  ["toString", "receiver"],
+  ["to_s", "receiver"],
+  ["ToString", "receiver"],
+  ["format", "format"],
+  ["formatted", "formatted"],
+  ["join", "join"],
+  ["replace", "replace"],
+  ["replaceAll", "replace"],
+  ["Replace", "replace"],
+  ["sub", "replace"],
+  ["gsub", "replace"],
+  ["concat", "concat-method"],
+]);
+
+function mapLits(value: StrVal, fn: (text: string) => string): StrVal {
+  return makeStr(
+    value.alts.map((alt) => alt.map((part) => ("lit" in part ? { lit: fn(part.lit) } : part))),
+    value.open,
+    value.from,
+    value.chain,
+  );
+}
+
+function trimStr(value: StrVal): StrVal {
+  return makeStr(
+    value.alts.map((alt) =>
+      alt.map((part, index) => {
+        if (!("lit" in part)) return part;
+        let text = part.lit;
+        if (index === 0) text = text.trimStart();
+        if (index === alt.length - 1) text = text.trimEnd();
+        return { lit: text };
+      }),
+    ),
+    value.open,
+    value.from,
+    value.chain,
+  );
+}
+
+/** a + sep + b with no doubled separator at the joint (path.join, url.join). */
+function joinPair(a: StrVal, b: StrVal, sep: string): StrVal {
+  const alts: Part[][] = [];
+  let open = a.open || b.open;
+  for (const left of a.alts) {
+    for (const right of b.alts) {
+      if (alts.length >= MAX_ALTS) {
+        open = true;
+        break;
+      }
+      const l = [...left];
+      const r = [...right];
+      const lastLeft = l[l.length - 1];
+      const firstRight = r[0];
+      const leftEnds = lastLeft !== undefined && "lit" in lastLeft && lastLeft.lit.endsWith(sep);
+      const rightStarts = firstRight !== undefined && "lit" in firstRight && firstRight.lit.startsWith(sep);
+      if (l.length === 0) alts.push(r);
+      else if (r.length === 0) alts.push(l);
+      else if (leftEnds && rightStarts) alts.push([...l, { lit: (firstRight as { lit: string }).lit.slice(sep.length) }, ...r.slice(1)]);
+      else if (leftEnds || rightStarts) alts.push([...l, ...r]);
+      else alts.push([...l, { lit: sep }, ...r]);
+    }
+  }
+  return makeStr(alts, open, weakestProvenance([a.from, b.from]), [...a.chain, ...b.chain]);
+}
+
+function joinItems(items: readonly Value[], sep: string, open: boolean): Value {
+  if (open) return unknown("join of an open list");
+  let out: StrVal | undefined;
+  for (const item of items) {
+    const part = toStr(item);
+    out = out === undefined ? part : concatStr(concatStr(out, litStr(sep)), part);
+  }
+  return strValue(out ?? litStr(""));
+}
+
+function replaceStr(receiver: StrVal, search: string, replacement: StrVal): StrVal {
+  if (search === "") return receiver;
+  const alts: Part[][] = [];
+  let open = receiver.open || replacement.open;
+  for (const alt of receiver.alts) {
+    for (const value of replacement.alts) {
+      if (alts.length >= MAX_ALTS) {
+        open = true;
+        break;
+      }
+      const out: Part[] = [];
+      for (const part of alt) {
+        if (!("lit" in part)) {
+          out.push(part);
+          continue;
+        }
+        const pieces = part.lit.split(search);
+        pieces.forEach((piece, index) => {
+          if (index > 0) out.push(...value);
+          out.push({ lit: piece });
+        });
+      }
+      alts.push(out);
+    }
+  }
+  return makeStr(alts, open, weakestProvenance([receiver.from, replacement.from]), [...receiver.chain, ...replacement.chain]);
+}
+
+function applyBuiltin(kind: Builtin, args: readonly Value[], call: CallExpr, env: EvalEnv): Value {
+  const first = args[0] ?? absent();
+  switch (kind) {
+    case "identity":
+      return isAbsent(first) ? first : strValue(toStr(first));
+    case "upper":
+      return strValue(mapLits(toStr(first), (text) => text.toUpperCase()));
+    case "lower":
+      return strValue(mapLits(toStr(first), (text) => text.toLowerCase()));
+    case "trim":
+      return strValue(trimStr(toStr(first)));
+    case "printf":
+    case "brace": {
+      const [template, ...rest] = call.args;
+      if (!template) return unknown("format without a template");
+      return evalFmt({ k: "fmt", style: kind, template: template.value, args: rest }, env);
+    }
+    case "concat":
+      return strValue(concatAll(args.map(toStr)));
+    case "path-join": {
+      let out: StrVal | undefined;
+      for (const arg of args) out = out === undefined ? toStr(arg) : joinPair(out, toStr(arg), "/");
+      return strValue(out ?? litStr(""));
+    }
+    case "url-join": {
+      const base = toStr(first);
+      const path = toStr(args[1] ?? absent());
+      // urljoin(base, "/x") keeps only the path; a relative path is added under the base.
+      const absolutePath = path.alts.length > 0 && path.alts.every((alt) => alt[0] !== undefined && "lit" in alt[0] && alt[0].lit.startsWith("/"));
+      return strValue(absolutePath ? path : joinPair(base, path, "/"));
+    }
+    case "join-go": {
+      const sep = singleLiteral(args[1] ?? absent());
+      return first.t === "arr" && sep !== undefined ? joinItems(first.items, sep, first.open) : unknown("join");
+    }
+    case "join-php": {
+      const sep = singleLiteral(first);
+      const list = args[1] ?? absent();
+      return list.t === "arr" && sep !== undefined ? joinItems(list.items, sep, list.open) : unknown("join");
+    }
+  }
+}
+
+function argValues(call: CallExpr, env: EvalEnv): Value[] {
+  const values: Value[] = [];
+  for (const arg of call.args) {
+    const value = evaluate(arg.value, env);
+    if (arg.spread) {
+      if (value.t === "arr") values.push(...value.items);
+      else values.push(unknown("spread argument"));
+    } else {
+      values.push(value);
+    }
+  }
+  return values;
+}
+
+/** True when the first name of a dotted callee is a value in scope (a local or a parameter), not a module. */
+function headIsValue(callee: Expr, env: EvalEnv): boolean {
+  let at = callee;
+  while (at.k === "field") at = at.obj;
+  if (at.k === "param") return true;
+  if (at.k !== "var") return true;
+  return env.bindings.has(at.name) || env.fn.params.some((param) => param.name === at.name) || isSelfExpr(at, env.fn);
+}
+
+function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call") return undefined;
+  const callee = call.callee;
+  if (callee.k === "var") {
+    const kind = FREE_BUILTINS.get(callee.name);
+    if (!kind || env.bindings.has(callee.name)) return undefined;
+    return applyBuiltin(kind, argValues(call, env), call, env);
+  }
+  if (callee.k !== "field") return undefined;
+  const text = dottedText(callee);
+  if (text && !headIsValue(callee, env)) {
+    const segments = text.split(".");
+    const kind = MODULE_BUILTINS.get(segments.slice(-2).join("."));
+    if (kind) return applyBuiltin(kind, argValues(call, env), call, env);
+  }
+  const method = METHOD_BUILTINS.get(callee.name);
+  if (!method) return undefined;
+  const receiver = evaluate(callee.obj, env);
+  if (receiver.t !== "str" && receiver.t !== "param" && receiver.t !== "arr") return undefined;
+  const args = argValues(call, env);
+  switch (method) {
+    case "receiver":
+      return receiver.t === "arr" ? unknown("list as text") : strValue(toStr(receiver));
+    case "format":
+      return evalFmt({ k: "fmt", style: "brace", template: callee.obj, args: call.args }, env);
+    case "formatted":
+      return evalFmt({ k: "fmt", style: "printf", template: callee.obj, args: call.args }, env);
+    case "join": {
+      if (receiver.t === "arr") return joinItems(receiver.items, singleLiteral(args[0] ?? absent()) ?? ",", receiver.open);
+      const sep = singleLiteral(receiver);
+      const list = args[0] ?? absent();
+      return sep !== undefined && list.t === "arr" ? joinItems(list.items, sep, list.open) : unknown("join");
+    }
+    case "replace": {
+      if (receiver.t === "arr") return undefined;
+      const search = singleLiteral(args[0] ?? absent());
+      if (search === undefined) return unknown("replace with a computed pattern");
+      return strValue(replaceStr(toStr(receiver), search, toStr(args[1] ?? absent())));
+    }
+    case "concat-method":
+      return receiver.t === "arr" ? undefined : strValue(concatAll([toStr(receiver), ...args.map(toStr)]));
+    default:
+      return receiver.t === "arr" ? undefined : applyBuiltin(method, [receiver, ...args], call, env);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Names: locals, parameters, constants, enums, class members
+
+const fieldCache = new WeakMap<ProgramFacts, Map<string, Value>>();
+
+function memo(facts: ProgramFacts, key: string, compute: () => Value): Value {
+  let map = fieldCache.get(facts);
+  if (!map) {
+    map = new Map();
+    fieldCache.set(facts, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  // A placeholder first, so a member that refers to itself ends instead of looping.
+  map.set(key, unknown("cycle"));
+  const value = compute();
+  // A value cut by the depth cap depends on where it was first read; it is not kept for other readers.
+  if (hasBudget(value)) map.delete(key);
+  else map.set(key, value);
+  return value;
+}
+
+function hasBudget(value: Value): boolean {
+  switch (value.t) {
+    case "unknown":
+      return value.why === BUDGET;
+    case "str":
+      return value.v.alts.some((alt) => alt.some((part) => "unknown" in part && part.unknown === BUDGET));
+    case "obj":
+      return Object.values(value.entries).some(hasBudget);
+    case "arr":
+      return value.items.some(hasBudget);
+    default:
+      return false;
+  }
+}
+
+/** An environment for a class-level or module-level expression of a file. */
+function staticEnv(env: EvalEnv, file: string, owner?: string): EvalEnv {
+  const index = programIndex(env.facts);
+  return { fn: index.stubFn(file, owner), facts: env.facts, summaries: env.summaries, bindings: new Map(), depth: env.depth + 1, ...(env.instantiate ? { instantiate: env.instantiate } : {}) };
+}
+
+/**
+ * A value read where no argument binds it (a field set from the constructor's options): its parameters
+ * become holes named after the field, and alternatives with an unknown part are dropped when a known one
+ * is left (`options.baseURL ?? "https://api.example.com/v1"` keeps the literal).
+ */
+function settle(value: Value, name: string): Value {
+  if (value.t === "param") return strValue(makeStr([[{ hole: name }]], false, "literal"));
+  if (value.t === "unknown") return strValue(makeStr([[{ hole: name }]], false, "literal"));
+  if (value.t !== "str") return value;
+  const alts = value.v.alts.map((alt) => alt.map((part): Part => ("hole" in part ? { hole: part.hole } : part)));
+  const known = alts.filter((alt) => isKnownAlt(alt) && !(alt.length === 1 && "hole" in alt[0]!));
+  if (known.length) return strValue(makeStr(known, value.v.open, value.v.from, value.v.chain));
+  return strValue(makeStr([[{ hole: name }]], false, "literal"));
+}
+
+function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; line: number }): Value {
+  const index = programIndex(env.facts);
+  const constant = index.constantOf(cls, name);
+  if (constant) {
+    const value = memo(env.facts, `c:${constant.cls.id}#${name}`, () => evaluate(constant.expr, staticEnv(env, constant.cls.file, constant.cls.name)));
+    return weaken(value, "constant", { at, symbol: `${constant.cls.name}.${name}`, rule: "constant" });
+  }
+  const field = index.fieldOf(cls, name);
+  if (field) {
+    return memo(env.facts, `f:${field.cls.id}#${name}`, () => {
+      if (field.field.value) return settle(evaluate(field.field.value, staticEnv(env, field.cls.file, field.cls.name)), name);
+      const typed = field.field.type ? index.classByName(field.field.type, field.cls.file) : undefined;
+      return typed ? { t: "instance", cls: typed.id } : strValue(makeStr([[{ hole: name }]], false, "literal"));
+    });
+  }
+  const getter = index.getterOf(cls, name);
+  if (getter) {
+    return memo(env.facts, `g:${getter.cls.id}#${name}`, () => settle(joinValues(getter.getter.returns.map((expr) => evaluate(expr, staticEnv(env, getter.cls.file, getter.cls.name)))), name));
+  }
+  const method = index.methodOf(cls, name);
+  if (method) return { t: "fn", fn: method.id };
+  return strValue(makeStr([[{ hole: name }]], false, "literal"));
+}
+
+/** A static entity a name or a dotted name refers to, without evaluating any value. */
+type StaticRef = { enumIR: EnumIR } | { cls: ClassIR } | undefined;
+
+function staticRef(expr: Expr, env: EvalEnv): StaticRef {
+  const index = programIndex(env.facts);
+  if (expr.k === "var") {
+    if (env.bindings.has(expr.name) || env.fn.params.some((param) => param.name === expr.name)) return undefined;
+    if (isClassSelfExpr(expr, env.fn) && !isSelfExpr(expr, env.fn)) {
+      const cls = index.classOf(env.fn);
+      if (cls) return { cls };
+    }
+    const enumIR = index.enumByName(expr.name, env.fn.file);
+    if (enumIR) return { enumIR };
+    const cls = index.classByName(expr.name, env.fn.file);
+    if (cls && cls.name === expr.name) return { cls };
+    return undefined;
+  }
+  if (expr.k === "field" && expr.obj.k === "var" && !env.bindings.has(expr.obj.name)) {
+    const member = index.namespaceMember(env.fn.file, expr.obj.name, expr.name);
+    if (member?.enumIR) return { enumIR: member.enumIR };
+    if (member?.cls) return { cls: member.cls };
+    // ClientOptions.HttpMethod.GET: an enum nested in a namespace or a class the package defines once.
+    const outer = staticRef(expr.obj, env);
+    if (outer && "cls" in outer) {
+      const nested = index.enumByName(expr.name, outer.cls.file) ?? index.enumByName(expr.name, env.fn.file);
+      if (nested) return { enumIR: nested };
+    }
+    if (!outer) {
+      const nested = index.enumByName(expr.name, env.fn.file);
+      if (nested && nested.name === expr.name) return { enumIR: nested };
+    }
+  }
+  return undefined;
+}
+
+function evalVar(expr: Extract<Expr, { k: "var" }>, env: EvalEnv): Value {
+  const index = programIndex(env.facts);
+  const bound = env.bindings.get(expr.name);
+  if (bound) return bound;
+  if (isSelfExpr(expr, env.fn) || isSuperExpr(expr)) {
+    const cls = index.classOf(env.fn);
+    return cls ? { t: "instance", cls: cls.id } : unknown("self outside a class");
+  }
+  const constant = index.constantNamed(env.fn.file, expr.name);
+  if (constant) {
+    const value = memo(env.facts, `m:${constant.file}#${expr.name}`, () => evaluate(constant.expr, staticEnv(env, constant.file)));
+    return weaken(value, "constant", { at: expr.at, symbol: expr.name, rule: "constant" });
+  }
+  const ref = staticRef(expr, env);
+  if (ref && "cls" in ref) return { t: "instance", cls: ref.cls.id };
+  const fn = index.moduleFn(env.fn.file, expr.name) ?? index.importedFn(env.fn.file, expr.name);
+  if (fn) return { t: "fn", fn: fn.id };
+  // A name nothing in the package defines (a destructured parameter, a closure variable): a hole.
+  return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
+}
+
+function evalParam(expr: Extract<Expr, { k: "param" }>, env: EvalEnv): Value {
+  const bound = env.bindings.get(expr.name);
+  if (bound) return bound;
+  if (isSelfExpr(expr, env.fn)) {
+    const cls = programIndex(env.facts).classOf(env.fn);
+    if (cls) return { t: "instance", cls: cls.id };
+  }
+  return { t: "param", ref: { index: expr.index, name: expr.name } };
+}
+
+function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
+  const index = programIndex(env.facts);
+  const ref = staticRef(expr.obj, env);
+  if (ref && "enumIR" in ref) {
+    const member = own(ref.enumIR.members, expr.name);
+    if (member !== undefined) {
+      // Only the member's value is read, never its name: a numeric member of a verb enum is no verb.
+      return weaken(strValue(litStr(String(member))), "constant", { at: expr.at, symbol: `${ref.enumIR.name}.${expr.name}`, rule: "constant" });
+    }
+  }
+  if (expr.obj.k === "var" && !env.bindings.has(expr.obj.name)) {
+    const member = index.namespaceMember(env.fn.file, expr.obj.name, expr.name);
+    if (member?.constant) {
+      const constant = member.constant;
+      const value = memo(env.facts, `m:${constant.file}#${expr.name}`, () => evaluate(constant.expr, staticEnv(env, constant.file)));
+      return weaken(value, "constant", { at: expr.at, symbol: `${expr.obj.name}.${expr.name}`, rule: "constant" });
+    }
+    if (member?.fn) return { t: "fn", fn: member.fn.id };
+  }
+  const obj = isSuperExpr(expr.obj) ? superOf(env) : evaluate(expr.obj, env);
+  switch (obj.t) {
+    case "obj":
+      return own(obj.entries, expr.name) ?? (obj.open ? unknown(`open object without ${expr.name}`) : absent());
+    case "param":
+      return { t: "param", ref: { ...obj.ref, keyPath: [...(obj.ref.keyPath ?? []), expr.name] } };
+    case "instance": {
+      const cls = index.classById.get(obj.cls);
+      return cls ? memberOf(cls, expr.name, env, expr.at) : unknown("class");
+    }
+    case "str":
+      // A free name's member (`opts.path` where opts is not read): still a hole, named after the member.
+      if (obj.v.alts.length === 1 && obj.v.alts[0]!.length === 1 && "hole" in obj.v.alts[0]![0]! && !obj.v.alts[0]![0]!.param) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
+      return unknown(`member ${expr.name} of a string`);
+    default:
+      return isAbsent(obj) ? obj : unknown(`member ${expr.name}`);
+  }
+}
+
+function superOf(env: EvalEnv): Value {
+  const index = programIndex(env.facts);
+  const cls = index.classOf(env.fn);
+  const base = cls ? index.basesOf(cls)[0] : undefined;
+  return base ? { t: "instance", cls: base.id } : unknown("super");
+}
+
+// ---------------------------------------------------------------------------
+// Calls
+
+/** The object a lambda returns when its body is an object literal: `(o) => ({ method: 'post' })`. */
+export function lambdaObject(fnId: string, env: EvalEnv): Extract<Value, { t: "obj" }> | undefined {
+  const index = programIndex(env.facts);
+  const fn = index.fnById.get(fnId);
+  if (!fn) return undefined;
+  const bindings = new Map(env.bindings);
+  for (const param of fn.params) bindings.set(param.name, unknown("lambda parameter"));
+  const inner: EvalEnv = { ...env, fn, bindings, depth: env.depth + 1 };
+  const objects = fn.returns.filter((expr) => expr.k === "obj").map((expr) => evaluate(expr, inner)).filter((value): value is Extract<Value, { t: "obj" }> => value.t === "obj");
+  if (!objects.length) return undefined;
+  const joined = joinValues(objects);
+  return joined.t === "obj" ? joined : undefined;
+}
+
+function evalCall(expr: CallExpr, env: EvalEnv): Value {
+  const instantiated = env.instantiate?.(expr, env);
+  if (instantiated) return instantiated;
+  if (expr.k === "new") {
+    // A record literal with named fields (Go &Request{Method: "GET", Path: p}): the fields are the value.
+    if (expr.args.some((arg) => arg.name !== undefined && !arg.spread)) {
+      const fields = record<Value>();
+      fields.$type = strValue(litStr(expr.type));
+      for (const arg of expr.args) if (arg.name !== undefined && !arg.spread) fields[arg.name] = evaluate(arg.value, env);
+      return { t: "obj", entries: fields, open: true };
+    }
+    const cls = programIndex(env.facts).classByName(expr.type, env.fn.file);
+    if (cls) return { t: "instance", cls: cls.id };
+    // A library object (new Request(verb, url)): its constructor arguments, for a sink row's receiverCtor.
+    const entries = record<Value>();
+    entries.$type = strValue(litStr(expr.type));
+    argValues(expr, env).forEach((value, at) => {
+      entries[`$${at}`] = value;
+    });
+    return { t: "obj", entries, open: true };
+  }
+  const folded = builtin(expr, env);
+  if (folded) return folded;
+  // An options helper this package does not define, handed a lambda that returns an object literal
+  // (openai resolveResourceRequestOptions(options, (o) => ({ method: 'post' }))): the call's value is that
+  // object merged with the object arguments, open because the helper may add more.
+  const objects: Array<Extract<Value, { t: "obj" }>> = [];
+  for (const arg of expr.args) {
+    if (arg.value.k === "lambda") {
+      const obj = lambdaObject(arg.value.fn, env);
+      if (obj) objects.push(obj);
+    }
+  }
+  if (objects.length) {
+    for (const arg of expr.args) {
+      if (arg.value.k !== "obj") continue;
+      const obj = evaluate(arg.value, env);
+      if (obj.t === "obj") objects.unshift(obj);
+    }
+    const entries = record<Value>();
+    for (const obj of objects) Object.assign(entries, obj.entries);
+    return { t: "obj", entries, open: true };
+  }
+  return unknown(`call ${dottedText(expr.callee) ?? expr.callee.k}`);
+}
+
+/** Bind the loop variable of a loopJoin: the first name in `each` that is not already bound. */
+function loopVariable(each: Expr, env: EvalEnv): string | undefined {
+  const stack: Expr[] = [each];
+  while (stack.length) {
+    const expr = stack.pop()!;
+    switch (expr.k) {
+      case "var":
+        if (!env.bindings.has(expr.name)) return expr.name;
+        break;
+      case "param":
+        return expr.name;
+      case "concat":
+        for (let i = expr.parts.length - 1; i >= 0; i -= 1) stack.push(expr.parts[i]!);
+        break;
+      case "fmt":
+        for (let i = expr.args.length - 1; i >= 0; i -= 1) stack.push(expr.args[i]!.value);
+        break;
+      case "call":
+        for (let i = expr.args.length - 1; i >= 0; i -= 1) stack.push(expr.args[i]!.value);
+        break;
+      case "field":
+        stack.push(expr.obj);
+        break;
+      default:
+        break;
+    }
+  }
+  return undefined;
+}
+
+function evalLoopJoin(expr: Extract<Expr, { k: "loopJoin" }>, env: EvalEnv): Value {
+  const seed = toStr(evaluate(expr.seed, env));
+  const over = evaluate(expr.over, env);
+  const name = loopVariable(expr.each, env);
+  const sep = litStr(expr.sep);
+  if (over.t === "arr") {
+    let out = seed;
+    for (const item of over.items) {
+      const bindings = new Map(env.bindings);
+      if (name) bindings.set(name, item);
+      out = concatStr(concatStr(out, sep), toStr(evaluate(expr.each, { ...env, bindings })));
+    }
+    if (over.open) out = { ...concatStr(concatStr(out, sep), makeStr([[{ unknown: "more elements" }]], false, "literal")), open: true };
+    return strValue(out);
+  }
+  // The collection is not known here (a parameter of the summarized helper): the seed plus one hole for it.
+  const hole: Part = over.t === "param" ? { hole: holeName(over.ref), param: over.ref } : { hole: name ?? "segments" };
+  const out = concatStr(concatStr(seed, sep), makeStr([[hole]], false, "literal"));
+  return strValue({ ...out, open: true });
+}
+
+function evalObj(expr: Extract<Expr, { k: "obj" }>, env: EvalEnv): Value {
+  const entries = record<Value>();
+  let open = false;
+  // Explicit entries win over spread ones: `{ ...options, method: 'post' }` and `{ method: 'post', ...options }`
+  // both send post unless the caller overrides it, which a reader of the package cannot see.
+  for (const spread of expr.spreads) {
+    const value = evaluate(spread, env);
+    if (value.t === "obj") {
+      Object.assign(entries, value.entries);
+      if (value.open) open = true;
+    } else if (!isAbsent(value)) {
+      open = true;
+    }
+  }
+  for (const entry of expr.entries) entries[entry.key] = evaluate(entry.value, env);
+  return { t: "obj", entries, open };
+}
+
+/** The value of an expression in the environment. Depth above MAX_DEPTH is unknown, reason budget. */
+export function evaluate(expr: Expr, env: EvalEnv): Value {
+  if (env.depth > MAX_DEPTH) return { t: "unknown", why: BUDGET };
+  switch (expr.k) {
+    case "lit":
+      return strValue(litStr(expr.v));
+    case "num":
+      return strValue(litStr(String(expr.v)));
+    case "bool":
+      return strValue(litStr(String(expr.v)));
+    case "null":
+      return { t: "unknown", why: NULL };
+    case "concat":
+      return strValue(concatAll(expr.parts.map((part) => toStr(evaluate(part, env)))));
+    case "fmt":
+      return evalFmt(expr, env);
+    case "var":
+      return evalVar(expr, env);
+    case "param":
+      return evalParam(expr, env);
+    case "field":
+      return evalField(expr, env);
+    case "call":
+    case "new":
+      return evalCall(expr, env);
+    case "cond":
+      return joinValues(expr.branches.map((branch) => evaluate(branch, env)));
+    case "obj":
+      return evalObj(expr, env);
+    case "arr":
+      return { t: "arr", items: expr.items.map((item) => evaluate(item, env)), open: false };
+    case "loopJoin":
+      return evalLoopJoin(expr, env);
+    case "lambda":
+      return { t: "fn", fn: expr.fn };
+    case "unknown":
+      return unknown(expr.text);
+  }
+}

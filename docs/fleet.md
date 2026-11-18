@@ -96,23 +96,31 @@ One rule set for every language (`src/routes/finalize.ts`):
   one-segment relative path on a bare verb unless the same transport reached a
   full path elsewhere, and server route registration (`app.get("/health", handler)`).
 
-Extraction confidence has two independent parts, and the level is the lower:
+Whether a source is judged is one rule, the reader's (`src/read/judge.ts`), the
+same for `routes`, `fleet`, `adapt` and `read`:
 
-- **Read ratio**: `extracted / (extracted + unparsed)`. High at 95% or more,
-  medium at 80%, low below. It cannot see a call style the reader does not
-  know, because such calls are neither read nor reported.
-- **Method ratio**: public SDK methods (counted from declarations, a different
-  rule) that reach a call site or an unparsed site, directly or through another
-  method of the same type. High at 60% or more, medium at 35%, low below.
-  Getters, `toString`-like methods, the transport itself, private methods and
-  anything under `internal/` or a `_`-prefixed folder are not counted.
+- **Judged** when at least 80% of the sites that look like requests were read
+  (graph share: read sites over read sites, unread sites and path literals that
+  no read request accounts for), or when the answer key the source ships (an
+  embedded spec, an endpoint table) is read at 90% or more.
+- Otherwise **not judged**, with a typed reason: GraphQL, a generic client that
+  takes raw URLs, dynamic dispatch, compiled artifacts only, no source, a code
+  generator that runs at build time, an unsupported language, a call style the
+  reader does not read, no request sites at all, a timeout, or a reader failure.
+  A source with nothing read never ends without a reason.
+- A verb or path guessed from the words of a name is kept and marked, counted as
+  an unread site, and never a call site, a match or a finding.
 
-`routes` prints both ratios and the files that declare public methods but hold
-no call site, which is where a missed call style shows.
+`routes` prints the judgment instead of a confidence percentage:
+`Judged: 412 of 430 sites read.` or `Not judged (call-style-unread): ...`. The
+`confidence.level` of the JSON is `high` when judged with 95% or more read,
+`medium` when judged below that, `low` when not judged; there is no method ratio.
 
-Measured on public SDKs (2026-11-17, `lockstep routes <source> --json`). The
-second vendor per language is the honest number; the reader was not tuned for
-the low ones.
+Measured on public SDKs (2026-11-17, `lockstep routes <source> --json`), with
+the two-part confidence (read ratio and public-method ratio) that the judgment
+above replaced; kept for the record of what each call style reads. The second
+vendor per language is the honest number; the reader was not tuned for the low
+ones.
 
 | Source | Call sites | Unparsed | Read ratio | Methods reached | Level |
 | --- | --- | --- | --- | --- | --- |
@@ -178,7 +186,7 @@ not be read.
   "unparsed": [{ "file": "lib/x.ts", "line": 9, "callee": "client.get", "method": "X.raw", "reason": "dynamic-path", "snippet": "build()", "language": "ts" }],
   "wrappers": ["Client.get", "Client.postForm"],
   "coverage": { "publicMethods": 52, "reached": 49, "ratio": 0.9423, "unreached": [{ "file": "lib/x.ts", "line": 3, "method": "X.raw" }], "silentFiles": [] },
-  "confidence": { "ratio": 0.9423, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "methodRatio": 0.9423, "basis": "49 of 52 public methods reach a call site, and 49 of 49 calls were read." },
+  "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "basis": "Judged: 49 of 49 sites read." },
   "notes": []
 }
 ```
@@ -220,13 +228,25 @@ It writes three files to `--out` (default `lockstep-fleet/`):
    `/system/plan/FREE`) is joined to the SDK route that has a parameter in that
    position, when exactly one fits.
 4. The reference is the spec if given, else the docs, else the majority of SDKs.
-5. A surface is **not judged** when nothing was read from it, when its
-   extraction confidence is low, or when it reads fewer than 30% of the fleet's
-   median operation count. Its column stays in the matrix with the reason, but
+5. A surface is **not judged** when the reader does not judge it (the rule
+   under `lockstep routes`) or when nothing was read from it; it is marked
+   `not judged: <reason>`. Its column stays in the matrix with the reason, but
    no missing, only-in, verb or parameter finding is built from it. Drift
    between the judged surfaces is still drift (exit 1); "no drift" needs every
-   surface judged, otherwise the verdict is cannot judge (exit 2).
-6. Two SDKs with the same package name get their language in the label
+   surface judged, otherwise the verdict is cannot judge (exit 2). The fleet
+   median no longer decides: a small SDK the reader read well is judged.
+6. An SDK lacks a reference operation (`missing-in-sdk`) only when the absence
+   is proven: the source is judged, the region that would hold the operation is
+   fully read (no unread site could hold it), no string literal anywhere in the
+   source names its path segments (other than the path of a request read for
+   another route), and the answer key the source ships, if any, omits it. The other gaps are
+   counted in one `low-confidence` line per SDK ("N operation(s) not confirmed
+   absent"), never reported as drift.
+7. With docs (or SDK consensus) as the reference, `undocumented` and `sdk-only`
+   are reported only when the reference lists at least 80% as many operations
+   as the judged SDKs send distinct requests. One landing page naming one route
+   does not make the rest of an SDK undocumented.
+8. Two SDKs with the same package name get their language in the label
    (`jotform (ts)`, `jotform (python)`), and their source when that is not enough.
 
 ### Findings
@@ -241,7 +261,7 @@ It writes three files to `--out` (default `lockstep-fleet/`):
 | `param-drift` | Parameter names differ between SDKs whose lists were read completely | medium |
 | `unreleased-changes` | Last commit is more than 30 days after the latest registry release | medium |
 | `stale-release` | Latest release is more than `--stale-days` (default 365) behind the newest release in the fleet | low, medium past twice the threshold |
-| `not-published`, `low-confidence` | The registry has no such package; some call sites were unread | info, does not affect the exit code |
+| `not-published`, `low-confidence` | The registry has no such package; operations not confirmed absent in an SDK | info, does not affect the exit code |
 
 Every route finding carries `file:line` evidence for each side. Evidence from
 an HTML docs page names the nearest heading or id (`api.html #create-user`)
@@ -293,8 +313,8 @@ A failed lookup is shown as a status in the report; it never fails the run.
       "releaseLagDays": 0,                          // behind the newest release in the fleet
       "releaseAgeDays": 1056,                       // behind the report date
       "unreleasedDays": 719,                        // commits after the latest release
-      "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "methodRatio": 1, "basis": "..." },
-      "judged": true                                // false with "notJudged": "<reason>" when left out
+      "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "basis": "Judged: 49 of 49 sites read." },
+      "judged": true                                // false with "notJudged": "not judged: <reason>" when left out
     }
   ],
   "matrix": [

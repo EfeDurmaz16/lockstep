@@ -1,0 +1,3728 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/missing",
+  "level": "wire",
+  "tool": "read",
+  "source": "regrade-evidence/published-sdk-audit/grades/{resend,openai,stripe,resend-py}.json with the rulings of regrade/published-sdk-audit.md ('What the missing list still gets wrong' and the stripe alias paragraph), and the missing-in-sdk findings of bench/data/labels/wire/fleet/findings.json (regrade regrade/fleet-report.md section 4 and the corpus hand checks of campaign2/corpus-*.md); imported by bench/truth/import/reader-labels.mjs",
+  "provenance": "recorded",
+  "labeledBy": "regrade grader (published-sdk-audit and fleet-report) and the corpus agents, against SDK source; imported without new judgment",
+  "labeledAt": "2026-11-18",
+  "keyRule": "operationKey is METHOD plus a path. adapt cases carry the spec template ('GET /v1/payment_methods/{payment_method}'); fleet cases carry the route shape the fleet run printed, holes anonymous ('GET /users/{}'). Compare both through routeShape. source is a registry package (adapt) or 'owner/repo@sha12' from fleets.lock (fleet); the fleet runs read the corpus clones of 2026-11-17, the lock pins HEAD of 2026-11-18.",
+  "classRule": "defect: the SDK does not send it and the owner should act (resend /audiences moved to /segments, a hand-checked real gap). true-not-defect: the SDK does not send it, benignly (legacy alias, deprecated route, alternate route). false: the SDK sends it.",
+  "counts": {
+    "cases": 442,
+    "byClass": {
+      "defect": 114,
+      "false": 187,
+      "true-not-defect": 141
+    },
+    "adaptNpm": {
+      "cases": 75,
+      "byClass": {
+        "defect": 4,
+        "false": 16,
+        "true-not-defect": 55
+      },
+      "regradeHeadline": "49 on the old operation sets (4 + 9 + 36), 13 false; this file holds today's full specs: 4 + 9 + 62"
+    },
+    "workosGo": {
+      "cases": 53,
+      "byClass": {
+        "false": 49,
+        "true-not-defect": 4
+      },
+      "plan": "53 (49 false, 4 deprecated)"
+    },
+    "easypost": {
+      "cases": 51,
+      "byClass": {
+        "false": 51
+      },
+      "plan": "30 findings (28 false); the 27 missing-in-sdk findings split into these operation cases, the 2 verb-drift and 1 param-drift findings are not missing claims"
+    }
+  },
+  "groups": [
+    {
+      "group": "adapt",
+      "sdk": "resend-ts",
+      "source": "npm:resend@6.38.1",
+      "cases": 4,
+      "oldSet": "all 142 (row 58)"
+    },
+    {
+      "group": "adapt",
+      "sdk": "openai-ts",
+      "source": "npm:openai@7.57.0",
+      "cases": 9,
+      "oldSet": "all 9 unmapped rows are in the old 374 (row 59)"
+    },
+    {
+      "group": "adapt",
+      "sdk": "stripe-ts",
+      "source": "npm:stripe@23.1.0",
+      "cases": 62,
+      "oldSet": "36 of these 62 are in the old 339 (row 60); membership is not marked per row in the evidence"
+    },
+    {
+      "group": "adapt",
+      "sdk": "resend-py",
+      "source": "pypi:resend==2.51.0",
+      "cases": 5,
+      "oldSet": "not part of the 49 (PyPI)"
+    },
+    {
+      "group": "fleet",
+      "org": "jotform",
+      "run": "jotform",
+      "cases": 75
+    },
+    {
+      "group": "fleet",
+      "org": "brevo",
+      "run": "brevo",
+      "cases": 1
+    },
+    {
+      "group": "fleet",
+      "org": "postmark",
+      "run": "postmark",
+      "cases": 29
+    },
+    {
+      "group": "fleet",
+      "org": "openai",
+      "run": "openai",
+      "cases": 4
+    },
+    {
+      "group": "fleet",
+      "org": "easypost",
+      "run": "easypost",
+      "cases": 51
+    },
+    {
+      "group": "fleet",
+      "org": "clerk",
+      "run": "clerk-spec",
+      "cases": 1
+    },
+    {
+      "group": "fleet",
+      "org": "workos",
+      "run": "workos-spec",
+      "cases": 53
+    },
+    {
+      "group": "fleet",
+      "org": "stytchauth",
+      "run": "stytchauth",
+      "cases": 1
+    },
+    {
+      "group": "fleet",
+      "org": "vonage",
+      "run": "vonage",
+      "cases": 36
+    },
+    {
+      "group": "fleet",
+      "org": "resend",
+      "run": "resend",
+      "cases": 38
+    },
+    {
+      "group": "fleet",
+      "org": "stripe",
+      "run": "stripe-spec",
+      "cases": 55
+    },
+    {
+      "group": "fleet",
+      "org": "coinbase",
+      "run": "coinbase-spec",
+      "cases": 18
+    }
+  ],
+  "notImported": [
+    {
+      "org": "jotform",
+      "finding": "F05",
+      "operations": 3,
+      "reason": "Partial verdict: the hand check does not say which operations hold",
+      "from": "regrade/fleet-report.md:175"
+    },
+    {
+      "org": "jotform",
+      "finding": "F08",
+      "operations": 5,
+      "reason": "Partial verdict: the hand check does not say which operations hold",
+      "from": "regrade/fleet-report.md:178"
+    },
+    {
+      "org": "postmark",
+      "finding": "F01",
+      "operations": 11,
+      "reason": "Partial verdict: the hand check does not say which operations hold",
+      "from": "regrade/fleet-report.md:242"
+    },
+    {
+      "org": "vonage",
+      "finding": "F02",
+      "operations": 17,
+      "reason": "Partial verdict: the hand check does not say which operations hold",
+      "from": "campaign2/corpus-messaging.md:179"
+    },
+    {
+      "org": "vonage",
+      "finding": "F08",
+      "operations": 2,
+      "reason": "Partial verdict: the hand check does not say which operations hold",
+      "from": "campaign2/corpus-messaging.md:185"
+    },
+    {
+      "org": "stripe",
+      "finding": "stripe PyPI adapt",
+      "operations": 596,
+      "reason": "covered by published-audit/PA-05 (538 of 596 sent by StripeClient services); no per-row hand ruling in the evidence",
+      "from": "regrade/published-sdk-audit.md:78"
+    }
+  ],
+  "cases": [
+    {
+      "id": "adapt/resend-ts/GET /audiences",
+      "source": "npm:resend@6.38.1",
+      "operationKey": "GET /audiences",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-ts.json:119 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/resend-ts/POST /audiences",
+      "source": "npm:resend@6.38.1",
+      "operationKey": "POST /audiences",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-ts.json:133 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/resend-ts/GET /audiences/{id}",
+      "source": "npm:resend@6.38.1",
+      "operationKey": "GET /audiences/{id}",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-ts.json:147 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/resend-ts/DELETE /audiences/{id}",
+      "source": "npm:resend@6.38.1",
+      "operationKey": "DELETE /audiences/{id}",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-ts.json:161 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/openai-ts/GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items",
+      "class": "false",
+      "note": "the recorder saw the method send it",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:440 (grader class false-stale); regrade/published-sdk-audit.md:103"
+    },
+    {
+      "id": "adapt/openai-ts/POST /agents/sessions",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /agents/sessions",
+      "class": "false",
+      "note": "the recorder saw beta.agents.sessions.create send it",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:633 (grader class false-stale); regrade/published-sdk-audit.md:103"
+    },
+    {
+      "id": "adapt/openai-ts/POST /organization/certificates/activate",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /organization/certificates/activate",
+      "class": "false",
+      "note": "this._client.getAPIList(path, Page, { method: 'post', body }): the verb is in the options object",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:1568 (grader class false-stale); regrade/published-sdk-audit.md:102"
+    },
+    {
+      "id": "adapt/openai-ts/POST /organization/certificates/deactivate",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /organization/certificates/deactivate",
+      "class": "false",
+      "note": "verb in the getAPIList options object",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:1584 (grader class false-stale); regrade/published-sdk-audit.md:102"
+    },
+    {
+      "id": "adapt/openai-ts/POST /organization/projects/{project_id}/certificates/activate",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /organization/projects/{project_id}/certificates/activate",
+      "class": "false",
+      "note": "verb in the getAPIList options object",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:1665 (grader class false-stale); regrade/published-sdk-audit.md:102"
+    },
+    {
+      "id": "adapt/openai-ts/POST /organization/projects/{project_id}/certificates/deactivate",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /organization/projects/{project_id}/certificates/deactivate",
+      "class": "false",
+      "note": "verb in the getAPIList options object",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:1681 (grader class false-stale); regrade/published-sdk-audit.md:102"
+    },
+    {
+      "id": "adapt/openai-ts/POST /embeddings",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /embeddings",
+      "class": "false",
+      "note": "embeddings.create calls createEmbedding(this._client, ...) in another module",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:2111 (grader class false-stale); regrade/published-sdk-audit.md:101"
+    },
+    {
+      "id": "adapt/openai-ts/POST /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions",
+      "class": "false",
+      "note": "verb in the getAPIList options object",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:2703 (grader class false-stale); regrade/published-sdk-audit.md:102"
+    },
+    {
+      "id": "adapt/openai-ts/POST /vector_stores/{vector_store_id}/search",
+      "source": "npm:openai@7.57.0",
+      "operationKey": "POST /vector_stores/{vector_store_id}/search",
+      "class": "false",
+      "note": "verb in the getAPIList options object",
+      "from": "regrade-evidence/published-sdk-audit/grades/openai-ts.json:5858 (grader class false-stale); regrade/published-sdk-audit.md:102"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/payment_methods/{payment_method}/attach",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/payment_methods/{payment_method}/attach",
+      "class": "false",
+      "note": "PaymentMethods.js:51",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:491 (grader class true-stale); regrade/published-sdk-audit.md:104"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/accounts/{account}/bank_accounts",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/accounts/{account}/bank_accounts",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:759 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/accounts/{account}/bank_accounts/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/accounts/{account}/bank_accounts/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:772 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/accounts/{account}/bank_accounts/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/accounts/{account}/bank_accounts/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:785 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/DELETE /v1/accounts/{account}/bank_accounts/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "DELETE /v1/accounts/{account}/bank_accounts/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:798 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/bank_accounts",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/bank_accounts",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:811 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/customers/{customer}/bank_accounts",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/customers/{customer}/bank_accounts",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:824 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/bank_accounts/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/bank_accounts/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:837 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/customers/{customer}/bank_accounts/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/customers/{customer}/bank_accounts/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:850 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/DELETE /v1/customers/{customer}/bank_accounts/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "DELETE /v1/customers/{customer}/bank_accounts/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:863 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/cards",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/cards",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:1266 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/customers/{customer}/cards",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/customers/{customer}/cards",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:1279 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/cards/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/cards/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:1292 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/customers/{customer}/cards/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/customers/{customer}/cards/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:1305 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/DELETE /v1/customers/{customer}/cards/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "DELETE /v1/customers/{customer}/cards/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:1318 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/charges/{charge}/dispute/close",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/charges/{charge}/dispute/close",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:1526 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/test_helpers/issuing/settlements/{settlement}/complete",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/test_helpers/issuing/settlements/{settlement}/complete",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:1599 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/billing/credit_balance_summary",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/billing/credit_balance_summary",
+      "class": "false",
+      "note": "Billing/CreditBalanceSummary.js:11",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2032 (grader class true-stale); regrade/published-sdk-audit.md:105"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/payment_methods/{payment_method}/detach",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/payment_methods/{payment_method}/detach",
+      "class": "false",
+      "note": "PaymentMethods.js:11-57",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2480 (grader class true-stale); regrade/published-sdk-audit.md:104"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/linked_accounts/{account}/disconnect",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/linked_accounts/{account}/disconnect",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2506 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/discount",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/discount",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2519 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2547 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/DELETE /v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "DELETE /v1/customers/{customer}/subscriptions/{subscription_exposed_id}/discount",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2560 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/charges/{charge}/dispute",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/charges/{charge}/dispute",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2588 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/charges/{charge}/dispute",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/charges/{charge}/dispute",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:2601 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/external_accounts/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/external_accounts/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:3047 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/balance/history",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/balance/history",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:3568 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/balance/history/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/balance/history/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:3581 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/link_account_sessions",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/link_account_sessions",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:4093 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/link_account_sessions/{session}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/link_account_sessions/{session}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:4106 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/linked_accounts",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/linked_accounts",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:4119 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/linked_accounts/{account}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/linked_accounts/{account}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:4132 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/sources/{source}/mandate_notifications/{mandate_notification}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/sources/{source}/mandate_notifications/{mandate_notification}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:4280 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/linked_accounts/{account}/owners",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/linked_accounts/{account}/owners",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:4668 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/payment_methods",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/payment_methods",
+      "class": "false",
+      "note": "PaymentMethods.js:11-57 sends it (resource class PaymentMethodResource)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5041 (grader class true-stale); regrade/published-sdk-audit.md:104"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/payment_methods",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/payment_methods",
+      "class": "false",
+      "note": "PaymentMethods.js:11-57",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5054 (grader class true-stale); regrade/published-sdk-audit.md:104"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/payment_methods/{payment_method}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/payment_methods/{payment_method}",
+      "class": "false",
+      "note": "PaymentMethods.js:11-57",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5067 (grader class true-stale); regrade/published-sdk-audit.md:104"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/payment_methods/{payment_method}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/payment_methods/{payment_method}",
+      "class": "false",
+      "note": "PaymentMethods.js:11-57",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5080 (grader class true-stale); regrade/published-sdk-audit.md:104"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/accounts/{account}/people",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/accounts/{account}/people",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5198 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/accounts/{account}/people",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/accounts/{account}/people",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5211 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/accounts/{account}/people/{person}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/accounts/{account}/people/{person}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5224 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/accounts/{account}/people/{person}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/accounts/{account}/people/{person}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5237 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/DELETE /v1/accounts/{account}/people/{person}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "DELETE /v1/accounts/{account}/people/{person}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:5250 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/linked_accounts/{account}/refresh",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/linked_accounts/{account}/refresh",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6088 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/application_fees/{id}/refund",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/application_fees/{id}/refund",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6101 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/charges/{charge}/refund",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/charges/{charge}/refund",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6114 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/charges/{charge}/refunds",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/charges/{charge}/refunds",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6217 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/charges/{charge}/refunds",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/charges/{charge}/refunds",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6230 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/charges/{charge}/refunds/{refund}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/charges/{charge}/refunds/{refund}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6243 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/charges/{charge}/refunds/{refund}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/charges/{charge}/refunds/{refund}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6256 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/terminal/refunds",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/terminal/refunds",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6329 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/sigma/saved_queries/{id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/sigma/saved_queries/{id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:6897 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/issuing/settlements/{settlement}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/issuing/settlements/{settlement}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7166 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/issuing/settlements/{settlement}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/issuing/settlements/{settlement}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7179 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/test_helpers/issuing/settlements",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/test_helpers/issuing/settlements",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7192 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/sources/{source}/source_transactions/{source_transaction}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/sources/{source}/source_transactions/{source_transaction}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7370 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/subscriptions",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/subscriptions",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7698 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/customers/{customer}/subscriptions",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/customers/{customer}/subscriptions",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7711 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/GET /v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "GET /v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7724 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7737 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/DELETE /v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "DELETE /v1/customers/{customer}/subscriptions/{subscription_exposed_id}",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:7750 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/stripe-ts/POST /v1/customers/{customer}/bank_accounts/{id}/verify",
+      "source": "npm:stripe@23.1.0",
+      "operationKey": "POST /v1/customers/{customer}/bank_accounts/{id}/verify",
+      "class": "true-not-defect",
+      "note": "no method sends it: a legacy spec alias or a real gap; no literal in cjs/ (logs/stripe-ts-missing-grep.json)",
+      "from": "regrade-evidence/published-sdk-audit/grades/stripe-ts.json:8918 (grader class true-stale); regrade/published-sdk-audit.md:109"
+    },
+    {
+      "id": "adapt/resend-py/GET /audiences",
+      "source": "pypi:resend==2.51.0",
+      "operationKey": "GET /audiences",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-py.json:113 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/resend-py/POST /audiences",
+      "source": "pypi:resend==2.51.0",
+      "operationKey": "POST /audiences",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-py.json:126 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/resend-py/GET /audiences/{id}",
+      "source": "pypi:resend==2.51.0",
+      "operationKey": "GET /audiences/{id}",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-py.json:139 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/resend-py/DELETE /audiences/{id}",
+      "source": "pypi:resend==2.51.0",
+      "operationKey": "DELETE /audiences/{id}",
+      "class": "defect",
+      "note": "the SDK sends /segments for this /audiences operation (the API moved the route)",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-py.json:152 (grader class true-stale); regrade/published-sdk-audit.md:58"
+    },
+    {
+      "id": "adapt/resend-py/GET /segments/{id}/contacts",
+      "source": "pypi:resend==2.51.0",
+      "operationKey": "GET /segments/{id}/contacts",
+      "class": "false",
+      "note": "contacts/_contacts.py: if segment_id: base_path = f\"/segments/{segment_id}/contacts\"",
+      "from": "regrade-evidence/published-sdk-audit/grades/resend-py.json:1663 (grader class true-stale); regrade/published-sdk-audit.md:106"
+    },
+    {
+      "id": "fleet/jotform/F04/node/POST /label",
+      "source": "jotform/jotform-api-nodejs@2d5f235414a1",
+      "operationKey": "POST /label",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/node/DELETE /label/{}",
+      "source": "jotform/jotform-api-nodejs@2d5f235414a1",
+      "operationKey": "DELETE /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/node/GET /label/{}",
+      "source": "jotform/jotform-api-nodejs@2d5f235414a1",
+      "operationKey": "GET /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/node/PUT /label/{}",
+      "source": "jotform/jotform-api-nodejs@2d5f235414a1",
+      "operationKey": "PUT /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/node/PUT /label/{}/add-resources",
+      "source": "jotform/jotform-api-nodejs@2d5f235414a1",
+      "operationKey": "PUT /label/{}/add-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/node/PUT /label/{}/remove-resources",
+      "source": "jotform/jotform-api-nodejs@2d5f235414a1",
+      "operationKey": "PUT /label/{}/remove-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/node/GET /label/{}/resources",
+      "source": "jotform/jotform-api-nodejs@2d5f235414a1",
+      "operationKey": "GET /label/{}/resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/python/POST /label",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "POST /label",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/python/DELETE /label/{}",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "DELETE /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/python/GET /label/{}",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "GET /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/python/PUT /label/{}",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "PUT /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/python/PUT /label/{}/add-resources",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "PUT /label/{}/add-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/python/PUT /label/{}/remove-resources",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "PUT /label/{}/remove-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/python/GET /label/{}/resources",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "GET /label/{}/resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/php/POST /label",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "POST /label",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/php/DELETE /label/{}",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "DELETE /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/php/GET /label/{}",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "GET /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/php/PUT /label/{}",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "PUT /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/php/PUT /label/{}/add-resources",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "PUT /label/{}/add-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/php/PUT /label/{}/remove-resources",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "PUT /label/{}/remove-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/php/GET /label/{}/resources",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "GET /label/{}/resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/go/POST /label",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "POST /label",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/go/DELETE /label/{}",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "DELETE /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/go/GET /label/{}",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "GET /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/go/PUT /label/{}",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "PUT /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/go/PUT /label/{}/add-resources",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "PUT /label/{}/add-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/go/PUT /label/{}/remove-resources",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "PUT /label/{}/remove-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/go/GET /label/{}/resources",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "GET /label/{}/resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/java/POST /label",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "POST /label",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/java/DELETE /label/{}",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "DELETE /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/java/GET /label/{}",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "GET /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/java/PUT /label/{}",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "PUT /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/java/PUT /label/{}/add-resources",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "PUT /label/{}/add-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/java/PUT /label/{}/remove-resources",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "PUT /label/{}/remove-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/java/GET /label/{}/resources",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "GET /label/{}/resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/ruby/POST /label",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /label",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/ruby/DELETE /label/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "DELETE /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/ruby/GET /label/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "GET /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/ruby/PUT /label/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /label/{}",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/ruby/PUT /label/{}/add-resources",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /label/{}/add-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/ruby/PUT /label/{}/remove-resources",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /label/{}/remove-resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F04/ruby/GET /label/{}/resources",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "GET /label/{}/resources",
+      "class": "defect",
+      "note": "T: /label: 7 operations in the docs, missing in every SDK",
+      "from": "regrade/fleet-report.md:174; bench/data/labels/wire/fleet/findings.json jotform F04"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/DELETE /form/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "DELETE /form/{}",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/POST /form/{}/clone",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /form/{}/clone",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/PUT /form/{}/properties",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /form/{}/properties",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/DELETE /form/{}/question/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "DELETE /form/{}/question/{}",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/POST /form/{}/question/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /form/{}/question/{}",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/POST /form/{}/questions",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /form/{}/questions",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/PUT /form/{}/questions",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /form/{}/questions",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/GET /form/{}/reports",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "GET /form/{}/reports",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/POST /form/{}/reports",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /form/{}/reports",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/PUT /form/{}/submissions",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /form/{}/submissions",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F06/ruby/DELETE /form/{}/webhooks/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "DELETE /form/{}/webhooks/{}",
+      "class": "defect",
+      "note": "T: /form: 11 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:176; bench/data/labels/wire/fleet/findings.json jotform F06"
+    },
+    {
+      "id": "fleet/jotform/F07/python/POST /form",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "POST /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/python/PUT /form",
+      "source": "jotform/jotform-api-python@492db1de6a38",
+      "operationKey": "PUT /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/php/POST /form",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "POST /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/php/PUT /form",
+      "source": "jotform/jotform-api-php@1abac89b83bb",
+      "operationKey": "PUT /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/go/POST /form",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "POST /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/go/PUT /form",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "PUT /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/java/POST /form",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "POST /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/java/PUT /form",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "PUT /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/ruby/POST /form",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F07/ruby/PUT /form",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /form",
+      "class": "true-not-defect",
+      "note": "T-weak: /form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "from": "regrade/fleet-report.md:177; bench/data/labels/wire/fleet/findings.json jotform F07"
+    },
+    {
+      "id": "fleet/jotform/F09/go/POST /folder",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "POST /folder",
+      "class": "true-not-defect",
+      "note": "T-weak: /folder: 2 operations in the docs, missing in go, java and ruby",
+      "from": "regrade/fleet-report.md:179; bench/data/labels/wire/fleet/findings.json jotform F09"
+    },
+    {
+      "id": "fleet/jotform/F09/go/PUT /folder/{}",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "PUT /folder/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /folder: 2 operations in the docs, missing in go, java and ruby",
+      "from": "regrade/fleet-report.md:179; bench/data/labels/wire/fleet/findings.json jotform F09"
+    },
+    {
+      "id": "fleet/jotform/F09/java/POST /folder",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "POST /folder",
+      "class": "true-not-defect",
+      "note": "T-weak: /folder: 2 operations in the docs, missing in go, java and ruby",
+      "from": "regrade/fleet-report.md:179; bench/data/labels/wire/fleet/findings.json jotform F09"
+    },
+    {
+      "id": "fleet/jotform/F09/java/PUT /folder/{}",
+      "source": "jotform/jotform-api-java@98cf4753146f",
+      "operationKey": "PUT /folder/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /folder: 2 operations in the docs, missing in go, java and ruby",
+      "from": "regrade/fleet-report.md:179; bench/data/labels/wire/fleet/findings.json jotform F09"
+    },
+    {
+      "id": "fleet/jotform/F09/ruby/POST /folder",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /folder",
+      "class": "true-not-defect",
+      "note": "T-weak: /folder: 2 operations in the docs, missing in go, java and ruby",
+      "from": "regrade/fleet-report.md:179; bench/data/labels/wire/fleet/findings.json jotform F09"
+    },
+    {
+      "id": "fleet/jotform/F09/ruby/PUT /folder/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "PUT /folder/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /folder: 2 operations in the docs, missing in go, java and ruby",
+      "from": "regrade/fleet-report.md:179; bench/data/labels/wire/fleet/findings.json jotform F09"
+    },
+    {
+      "id": "fleet/jotform/F10/ruby/DELETE /submission/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "DELETE /submission/{}",
+      "class": "defect",
+      "note": "T: /submission: 2 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:180; bench/data/labels/wire/fleet/findings.json jotform F10"
+    },
+    {
+      "id": "fleet/jotform/F10/ruby/POST /submission/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "POST /submission/{}",
+      "class": "defect",
+      "note": "T: /submission: 2 operations in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:180; bench/data/labels/wire/fleet/findings.json jotform F10"
+    },
+    {
+      "id": "fleet/jotform/F11/ruby/DELETE /report/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "DELETE /report/{}",
+      "class": "defect",
+      "note": "T: DELETE /report/{reportId} in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:181; bench/data/labels/wire/fleet/findings.json jotform F11"
+    },
+    {
+      "id": "fleet/jotform/F12/go/GET /report/{}",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "GET /report/{}",
+      "class": "defect",
+      "note": "T: GET /report/{reportId} in the docs, missing in go",
+      "from": "regrade/fleet-report.md:182; bench/data/labels/wire/fleet/findings.json jotform F12"
+    },
+    {
+      "id": "fleet/jotform/F13/go/GET /submission/{}",
+      "source": "jotform/jotform-api-go@035fd932c865",
+      "operationKey": "GET /submission/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: GET /submission/{submissionId} in the docs, missing in go",
+      "from": "regrade/fleet-report.md:183; bench/data/labels/wire/fleet/findings.json jotform F13"
+    },
+    {
+      "id": "fleet/jotform/F14/ruby/GET /system/plan/{}",
+      "source": "jotform/jotform-api-ruby@4dab968eac37",
+      "operationKey": "GET /system/plan/{}",
+      "class": "defect",
+      "note": "T: GET /system/plan/{plan} in the docs, missing in ruby",
+      "from": "regrade/fleet-report.md:184; bench/data/labels/wire/fleet/findings.json jotform F14"
+    },
+    {
+      "id": "fleet/brevo/F01/python/GET /v3",
+      "source": "getbrevo/brevo-python@ec016d229bdd",
+      "operationKey": "GET /v3",
+      "class": "false",
+      "note": "F: GET /v3 in the docs, missing in python",
+      "from": "regrade/fleet-report.md:212; bench/data/labels/wire/fleet/findings.json brevo F01"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/bounces",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/bounces",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/clicks",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/clicks",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/clicks/browserfamilies",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/clicks/browserfamilies",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/clicks/location",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/clicks/location",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/clicks/platforms",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/clicks/platforms",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/opens",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/opens",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/opens/emailclients",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/opens/emailclients",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/opens/platforms",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/opens/platforms",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/sends",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/sends",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/spam",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/spam",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F02/ruby/GET /stats/outbound/tracked",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /stats/outbound/tracked",
+      "class": "false",
+      "note": "F: /stats: 11 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:243; bench/data/labels/wire/fleet/findings.json postmark F02"
+    },
+    {
+      "id": "fleet/postmark/F03/ruby/GET /domains",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /domains",
+      "class": "false",
+      "note": "F: /domains: 3 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:244; bench/data/labels/wire/fleet/findings.json postmark F03"
+    },
+    {
+      "id": "fleet/postmark/F03/ruby/PUT /domains/{}/verifyDkim",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "PUT /domains/{}/verifyDkim",
+      "class": "false",
+      "note": "F: /domains: 3 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:244; bench/data/labels/wire/fleet/findings.json postmark F03"
+    },
+    {
+      "id": "fleet/postmark/F03/ruby/PUT /domains/{}/verifyReturnPath",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "PUT /domains/{}/verifyReturnPath",
+      "class": "false",
+      "note": "F: /domains: 3 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:244; bench/data/labels/wire/fleet/findings.json postmark F03"
+    },
+    {
+      "id": "fleet/postmark/F04/ruby/GET /triggers/inboundrules",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /triggers/inboundrules",
+      "class": "false",
+      "note": "F: /triggers: 3 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:245; bench/data/labels/wire/fleet/findings.json postmark F04"
+    },
+    {
+      "id": "fleet/postmark/F04/ruby/POST /triggers/inboundrules",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "POST /triggers/inboundrules",
+      "class": "false",
+      "note": "F: /triggers: 3 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:245; bench/data/labels/wire/fleet/findings.json postmark F04"
+    },
+    {
+      "id": "fleet/postmark/F04/ruby/DELETE /triggers/inboundrules/{}",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "DELETE /triggers/inboundrules/{}",
+      "class": "false",
+      "note": "F: /triggers: 3 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:245; bench/data/labels/wire/fleet/findings.json postmark F04"
+    },
+    {
+      "id": "fleet/postmark/F05/ruby/GET /message-streams",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /message-streams",
+      "class": "false",
+      "note": "F: /message-streams: 2 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:246; bench/data/labels/wire/fleet/findings.json postmark F05"
+    },
+    {
+      "id": "fleet/postmark/F05/ruby/GET /message-streams/{}/suppressions/dump",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /message-streams/{}/suppressions/dump",
+      "class": "false",
+      "note": "F: /message-streams: 2 operations in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:246; bench/data/labels/wire/fleet/findings.json postmark F05"
+    },
+    {
+      "id": "fleet/postmark/F06/php/POST /senders/{}/requestnewdkim",
+      "source": "ActiveCampaign/postmark-php@c295dc2c26e3",
+      "operationKey": "POST /senders/{}/requestnewdkim",
+      "class": "true-not-defect",
+      "note": "T-weak: /senders: 2 operations in other SDKs, missing in php",
+      "from": "regrade/fleet-report.md:247; bench/data/labels/wire/fleet/findings.json postmark F06"
+    },
+    {
+      "id": "fleet/postmark/F06/php/POST /senders/{}/verifyspf",
+      "source": "ActiveCampaign/postmark-php@c295dc2c26e3",
+      "operationKey": "POST /senders/{}/verifyspf",
+      "class": "true-not-defect",
+      "note": "T-weak: /senders: 2 operations in other SDKs, missing in php",
+      "from": "regrade/fleet-report.md:247; bench/data/labels/wire/fleet/findings.json postmark F06"
+    },
+    {
+      "id": "fleet/postmark/F07/ruby/GET /bounces",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /bounces",
+      "class": "false",
+      "note": "F: GET /bounces in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:248; bench/data/labels/wire/fleet/findings.json postmark F07"
+    },
+    {
+      "id": "fleet/postmark/F08/ruby/GET /senders",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /senders",
+      "class": "false",
+      "note": "F: GET /senders in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:248; bench/data/labels/wire/fleet/findings.json postmark F08"
+    },
+    {
+      "id": "fleet/postmark/F09/ruby/GET /servers",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /servers",
+      "class": "false",
+      "note": "F: GET /servers in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:248; bench/data/labels/wire/fleet/findings.json postmark F09"
+    },
+    {
+      "id": "fleet/postmark/F10/ruby/GET /templates",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /templates",
+      "class": "false",
+      "note": "F: GET /templates in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:248; bench/data/labels/wire/fleet/findings.json postmark F10"
+    },
+    {
+      "id": "fleet/postmark/F11/ruby/GET /webhooks",
+      "source": "ActiveCampaign/postmark-gem@a50ff395d04b",
+      "operationKey": "GET /webhooks",
+      "class": "false",
+      "note": "F: GET /webhooks in other SDKs, missing in ruby",
+      "from": "regrade/fleet-report.md:248; bench/data/labels/wire/fleet/findings.json postmark F11"
+    },
+    {
+      "id": "fleet/postmark/F12/php/POST /domains/{}/verifyspf",
+      "source": "ActiveCampaign/postmark-php@c295dc2c26e3",
+      "operationKey": "POST /domains/{}/verifyspf",
+      "class": "defect",
+      "note": "T: POST /domains/{domain_id}/verifyspf in other SDKs, missing in php",
+      "from": "regrade/fleet-report.md:249; bench/data/labels/wire/fleet/findings.json postmark F12"
+    },
+    {
+      "id": "fleet/postmark/F13/php/PUT /templates/push",
+      "source": "ActiveCampaign/postmark-php@c295dc2c26e3",
+      "operationKey": "PUT /templates/push",
+      "class": "defect",
+      "note": "T: PUT /templates/push in other SDKs, missing in php",
+      "from": "regrade/fleet-report.md:250; bench/data/labels/wire/fleet/findings.json postmark F13"
+    },
+    {
+      "id": "fleet/postmark/F14/python/PUT /webhooks/{}",
+      "source": "ActiveCampaign/postmark-python@2baa7682f6ec",
+      "operationKey": "PUT /webhooks/{}",
+      "class": "false",
+      "note": "F: PUT /webhooks/{id} in other SDKs, missing in python",
+      "from": "regrade/fleet-report.md:251; bench/data/labels/wire/fleet/findings.json postmark F14"
+    },
+    {
+      "id": "fleet/openai/F06/openai-node/GET /computeMetadata/v1/instance/service-accounts/default/identity",
+      "source": "openai/openai-node@015ddc917420",
+      "operationKey": "GET /computeMetadata/v1/instance/service-accounts/default/identity",
+      "class": "false",
+      "note": "F: GET /computeMetadata/v1/instance/service-accounts/default/identity in other SDKs, missing in openai-node",
+      "from": "campaign2/corpus-ai.md:211; bench/data/labels/wire/fleet/findings.json openai F06"
+    },
+    {
+      "id": "fleet/openai/F07/openai-node/GET /metadata/identity/oauth2/token",
+      "source": "openai/openai-node@015ddc917420",
+      "operationKey": "GET /metadata/identity/oauth2/token",
+      "class": "false",
+      "note": "F: GET /metadata/identity/oauth2/token in other SDKs, missing in openai-node",
+      "from": "campaign2/corpus-ai.md:211; bench/data/labels/wire/fleet/findings.json openai F07"
+    },
+    {
+      "id": "fleet/openai/F08/openai-python/GET /samples/mp3/blizzard_biased/sample-1.mp3",
+      "source": "openai/openai-python@f56a67f1f0c8",
+      "operationKey": "GET /samples/mp3/blizzard_biased/sample-1.mp3",
+      "class": "false",
+      "note": "F: GET /samples/mp3/blizzard_biased/sample-1.mp3 in other SDKs, missing in openai-python",
+      "from": "campaign2/corpus-ai.md:212; bench/data/labels/wire/fleet/findings.json openai F08"
+    },
+    {
+      "id": "fleet/openai/F09/openai-node/POST /fine_tuning/checkpoints/{}/permissions",
+      "source": "openai/openai-node@015ddc917420",
+      "operationKey": "POST /fine_tuning/checkpoints/{}/permissions",
+      "class": "false",
+      "note": "F: POST /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions in other SDKs, missing in openai-node",
+      "from": "campaign2/corpus-ai.md:213; bench/data/labels/wire/fleet/findings.json openai F09"
+    },
+    {
+      "id": "fleet/easypost/F03/easypost-ruby/POST /beta/financial_connections_sessions",
+      "source": "EasyPost/easypost-ruby@16d18a4121be",
+      "operationKey": "POST /beta/financial_connections_sessions",
+      "class": "false",
+      "note": "F: /beta: 5 operations in other SDKs, missing in easypost-ruby",
+      "from": "campaign2/corpus-content-commerce.md:162; bench/data/labels/wire/fleet/findings.json easypost F03"
+    },
+    {
+      "id": "fleet/easypost/F03/easypost-ruby/POST /beta/rates",
+      "source": "EasyPost/easypost-ruby@16d18a4121be",
+      "operationKey": "POST /beta/rates",
+      "class": "false",
+      "note": "F: /beta: 5 operations in other SDKs, missing in easypost-ruby",
+      "from": "campaign2/corpus-content-commerce.md:162; bench/data/labels/wire/fleet/findings.json easypost F03"
+    },
+    {
+      "id": "fleet/easypost/F03/easypost-ruby/POST /beta/referral_customers/payment_method",
+      "source": "EasyPost/easypost-ruby@16d18a4121be",
+      "operationKey": "POST /beta/referral_customers/payment_method",
+      "class": "false",
+      "note": "F: /beta: 5 operations in other SDKs, missing in easypost-ruby",
+      "from": "campaign2/corpus-content-commerce.md:162; bench/data/labels/wire/fleet/findings.json easypost F03"
+    },
+    {
+      "id": "fleet/easypost/F03/easypost-ruby/POST /beta/referral_customers/refunds",
+      "source": "EasyPost/easypost-ruby@16d18a4121be",
+      "operationKey": "POST /beta/referral_customers/refunds",
+      "class": "false",
+      "note": "F: /beta: 5 operations in other SDKs, missing in easypost-ruby",
+      "from": "campaign2/corpus-content-commerce.md:162; bench/data/labels/wire/fleet/findings.json easypost F03"
+    },
+    {
+      "id": "fleet/easypost/F03/easypost-ruby/POST /beta/setup_intents",
+      "source": "EasyPost/easypost-ruby@16d18a4121be",
+      "operationKey": "POST /beta/setup_intents",
+      "class": "false",
+      "note": "F: /beta: 5 operations in other SDKs, missing in easypost-ruby",
+      "from": "campaign2/corpus-content-commerce.md:162; bench/data/labels/wire/fleet/findings.json easypost F03"
+    },
+    {
+      "id": "fleet/easypost/F04/easypost-node/POST /claims",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /claims",
+      "class": "false",
+      "note": "F: /claims: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F04"
+    },
+    {
+      "id": "fleet/easypost/F04/easypost-node/GET /claims/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /claims/{}",
+      "class": "false",
+      "note": "F: /claims: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F04"
+    },
+    {
+      "id": "fleet/easypost/F04/easypost-node/POST /claims/{}/cancel",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /claims/{}/cancel",
+      "class": "false",
+      "note": "F: /claims: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F04"
+    },
+    {
+      "id": "fleet/easypost/F05/easypost-node/GET /end_shippers",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /end_shippers",
+      "class": "false",
+      "note": "F: /end_shippers: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F05"
+    },
+    {
+      "id": "fleet/easypost/F05/easypost-node/POST /end_shippers",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /end_shippers",
+      "class": "false",
+      "note": "F: /end_shippers: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F05"
+    },
+    {
+      "id": "fleet/easypost/F05/easypost-node/GET /end_shippers/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /end_shippers/{}",
+      "class": "false",
+      "note": "F: /end_shippers: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F05"
+    },
+    {
+      "id": "fleet/easypost/F06/easypost-node/POST /referral_customers",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /referral_customers",
+      "class": "false",
+      "note": "F: /referral_customers: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F06"
+    },
+    {
+      "id": "fleet/easypost/F06/easypost-node/POST /referral_customers/payment_method",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /referral_customers/payment_method",
+      "class": "false",
+      "note": "F: /referral_customers: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F06"
+    },
+    {
+      "id": "fleet/easypost/F06/easypost-node/POST /referral_customers/refunds",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /referral_customers/refunds",
+      "class": "false",
+      "note": "F: /referral_customers: 3 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F06"
+    },
+    {
+      "id": "fleet/easypost/F07/easypost-node/POST /addresses",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /addresses",
+      "class": "false",
+      "note": "F: /addresses: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F07"
+    },
+    {
+      "id": "fleet/easypost/F07/easypost-node/GET /addresses/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /addresses/{}",
+      "class": "false",
+      "note": "F: /addresses: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F07"
+    },
+    {
+      "id": "fleet/easypost/F08/easypost-node/POST /batches",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /batches",
+      "class": "false",
+      "note": "F: /batches: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F08"
+    },
+    {
+      "id": "fleet/easypost/F08/easypost-node/GET /batches/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /batches/{}",
+      "class": "false",
+      "note": "F: /batches: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F08"
+    },
+    {
+      "id": "fleet/easypost/F09/easypost-node/POST /customs_infos",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /customs_infos",
+      "class": "false",
+      "note": "F: /customs_infos: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F09"
+    },
+    {
+      "id": "fleet/easypost/F09/easypost-node/GET /customs_infos/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /customs_infos/{}",
+      "class": "false",
+      "note": "F: /customs_infos: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F09"
+    },
+    {
+      "id": "fleet/easypost/F10/easypost-node/POST /customs_items",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /customs_items",
+      "class": "false",
+      "note": "F: /customs_items: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F10"
+    },
+    {
+      "id": "fleet/easypost/F10/easypost-node/GET /customs_items/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /customs_items/{}",
+      "class": "false",
+      "note": "F: /customs_items: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F10"
+    },
+    {
+      "id": "fleet/easypost/F11/easypost-node/POST /insurances",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /insurances",
+      "class": "false",
+      "note": "F: /insurances: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F11"
+    },
+    {
+      "id": "fleet/easypost/F11/easypost-node/GET /insurances/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /insurances/{}",
+      "class": "false",
+      "note": "F: /insurances: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F11"
+    },
+    {
+      "id": "fleet/easypost/F12/easypost-node/POST /orders",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /orders",
+      "class": "false",
+      "note": "F: /orders: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F12"
+    },
+    {
+      "id": "fleet/easypost/F12/easypost-node/GET /orders/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /orders/{}",
+      "class": "false",
+      "note": "F: /orders: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F12"
+    },
+    {
+      "id": "fleet/easypost/F13/easypost-node/POST /parcels",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /parcels",
+      "class": "false",
+      "note": "F: /parcels: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F13"
+    },
+    {
+      "id": "fleet/easypost/F13/easypost-node/GET /parcels/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /parcels/{}",
+      "class": "false",
+      "note": "F: /parcels: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F13"
+    },
+    {
+      "id": "fleet/easypost/F14/easypost-node/POST /pickups",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /pickups",
+      "class": "false",
+      "note": "F: /pickups: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F14"
+    },
+    {
+      "id": "fleet/easypost/F14/easypost-node/GET /pickups/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /pickups/{}",
+      "class": "false",
+      "note": "F: /pickups: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F14"
+    },
+    {
+      "id": "fleet/easypost/F15/easypost-node/POST /rates",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /rates",
+      "class": "false",
+      "note": "F: /rates: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F15"
+    },
+    {
+      "id": "fleet/easypost/F15/easypost-node/GET /rates/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /rates/{}",
+      "class": "false",
+      "note": "F: /rates: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F15"
+    },
+    {
+      "id": "fleet/easypost/F16/easypost-node/POST /refunds",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /refunds",
+      "class": "false",
+      "note": "F: /refunds: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F16"
+    },
+    {
+      "id": "fleet/easypost/F16/easypost-node/GET /refunds/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /refunds/{}",
+      "class": "false",
+      "note": "F: /refunds: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F16"
+    },
+    {
+      "id": "fleet/easypost/F17/easypost-node/POST /scan_forms",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /scan_forms",
+      "class": "false",
+      "note": "F: /scan_forms: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F17"
+    },
+    {
+      "id": "fleet/easypost/F17/easypost-node/GET /scan_forms/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /scan_forms/{}",
+      "class": "false",
+      "note": "F: /scan_forms: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F17"
+    },
+    {
+      "id": "fleet/easypost/F18/easypost-node/POST /shipments",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /shipments",
+      "class": "false",
+      "note": "F: /shipments: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F18"
+    },
+    {
+      "id": "fleet/easypost/F18/easypost-node/GET /shipments/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /shipments/{}",
+      "class": "false",
+      "note": "F: /shipments: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F18"
+    },
+    {
+      "id": "fleet/easypost/F19/easypost-node/POST /trackers",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /trackers",
+      "class": "false",
+      "note": "F: /trackers: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F19"
+    },
+    {
+      "id": "fleet/easypost/F19/easypost-node/GET /trackers/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /trackers/{}",
+      "class": "false",
+      "note": "F: /trackers: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F19"
+    },
+    {
+      "id": "fleet/easypost/F20/easypost-node/POST /webhooks",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /webhooks",
+      "class": "false",
+      "note": "F: /webhooks: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F20"
+    },
+    {
+      "id": "fleet/easypost/F20/easypost-node/GET /webhooks/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /webhooks/{}",
+      "class": "false",
+      "note": "F: /webhooks: 2 operations in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F20"
+    },
+    {
+      "id": "fleet/easypost/F21/easypost-node/GET /events/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "GET /events/{}",
+      "class": "false",
+      "note": "F: GET /events/{id} in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F21"
+    },
+    {
+      "id": "fleet/easypost/F23/easypost-node/POST /api_keys",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /api_keys",
+      "class": "false",
+      "note": "F: POST /api_keys in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F23"
+    },
+    {
+      "id": "fleet/easypost/F24/easypost-node/POST /bank_accounts",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /bank_accounts",
+      "class": "false",
+      "note": "F: POST /bank_accounts in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F24"
+    },
+    {
+      "id": "fleet/easypost/F25/easypost-node/POST /credit_cards",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /credit_cards",
+      "class": "false",
+      "note": "F: POST /credit_cards in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F25"
+    },
+    {
+      "id": "fleet/easypost/F26/easypost-node/POST /financial_connections_sessions",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /financial_connections_sessions",
+      "class": "false",
+      "note": "F: POST /financial_connections_sessions in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F26"
+    },
+    {
+      "id": "fleet/easypost/F27/easypost-node/POST /reports/{}",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /reports/{}",
+      "class": "false",
+      "note": "F: POST /reports/{type} in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F27"
+    },
+    {
+      "id": "fleet/easypost/F28/easypost-node/POST /setup_intents",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /setup_intents",
+      "class": "false",
+      "note": "F: POST /setup_intents in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F28"
+    },
+    {
+      "id": "fleet/easypost/F29/easypost-node/POST /users",
+      "source": "EasyPost/easypost-node@a8c55049d925",
+      "operationKey": "POST /users",
+      "class": "false",
+      "note": "F: POST /users in other SDKs, missing in easypost-node",
+      "from": "campaign2/corpus-content-commerce.md:163; bench/data/labels/wire/fleet/findings.json easypost F29"
+    },
+    {
+      "id": "fleet/easypost/F22/easypost-ruby/GET /users/children",
+      "source": "EasyPost/easypost-ruby@16d18a4121be",
+      "operationKey": "GET /users/children",
+      "class": "false",
+      "note": "F: GET /users/children in other SDKs, missing in easypost-ruby",
+      "from": "campaign2/corpus-content-commerce.md:164; bench/data/labels/wire/fleet/findings.json easypost F22"
+    },
+    {
+      "id": "fleet/clerk-spec/F01/py/PATCH /sessions/{}",
+      "source": "clerk/clerk-sdk-python@66758e907589",
+      "operationKey": "PATCH /sessions/{}",
+      "class": "defect",
+      "note": "T: PATCH /sessions/{session_id} in the spec, missing in py",
+      "from": "campaign2/corpus-identity.md:172; bench/data/labels/wire/fleet/findings.json clerk F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/authkit_oauth_resources",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/authkit_oauth_resources",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/authorize",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/authorize",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/cors_origins",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/cors_origins",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/invitations",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/invitations",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/organization_memberships",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/organization_memberships",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/organization_memberships/{}/groups",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/organization_memberships/{}/groups",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/redirect_uris",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/redirect_uris",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/sessions/logout",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/sessions/logout",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/users",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/users",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/users/{}/api_keys",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/users/{}/api_keys",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/users/{}/auth_factors",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/users/{}/auth_factors",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/users/{}/authorized_applications",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/users/{}/authorized_applications",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/users/{}/feature-flags",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/users/{}/feature-flags",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/users/{}/sessions",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/users/{}/sessions",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F01/go/GET /user_management/waitlists/{}/entries",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /user_management/waitlists/{}/entries",
+      "class": "false",
+      "note": "F: /user_management: 15 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F01"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/groups/{}/role_assignments",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/groups/{}/role_assignments",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/organization_memberships/{}/resources",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/organization_memberships/{}/resources",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/organization_memberships/{}/resources/{}/{}/permissions",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/organization_memberships/{}/resources/{}/{}/permissions",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/organization_memberships/{}/resources/{}/permissions",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/organization_memberships/{}/resources/{}/permissions",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/organization_memberships/{}/role_assignments",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/organization_memberships/{}/role_assignments",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/organizations/{}/resources/{}/{}/organization_memberships",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/organizations/{}/resources/{}/{}/organization_memberships",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/organizations/{}/resources/{}/{}/role_assignments",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/organizations/{}/resources/{}/{}/role_assignments",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/permissions",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/permissions",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/resources",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/resources",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/resources/{}/organization_memberships",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/resources/{}/organization_memberships",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F02/go/GET /authorization/resources/{}/role_assignments",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /authorization/resources/{}/role_assignments",
+      "class": "false",
+      "note": "F: /authorization: 11 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F02"
+    },
+    {
+      "id": "fleet/workos-spec/F03/go/GET /organizations",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /organizations",
+      "class": "false",
+      "note": "F: /organizations: 6 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F03"
+    },
+    {
+      "id": "fleet/workos-spec/F03/go/GET /organizations/{}/api_keys",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /organizations/{}/api_keys",
+      "class": "false",
+      "note": "F: /organizations: 6 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F03"
+    },
+    {
+      "id": "fleet/workos-spec/F03/go/GET /organizations/{}/authorized_applications",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /organizations/{}/authorized_applications",
+      "class": "false",
+      "note": "F: /organizations: 6 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F03"
+    },
+    {
+      "id": "fleet/workos-spec/F03/go/GET /organizations/{}/feature-flags",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /organizations/{}/feature-flags",
+      "class": "false",
+      "note": "F: /organizations: 6 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F03"
+    },
+    {
+      "id": "fleet/workos-spec/F03/go/GET /organizations/{}/groups",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /organizations/{}/groups",
+      "class": "false",
+      "note": "F: /organizations: 6 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F03"
+    },
+    {
+      "id": "fleet/workos-spec/F03/go/GET /organizations/{}/groups/{}/organization-memberships",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /organizations/{}/groups/{}/organization-memberships",
+      "class": "false",
+      "note": "F: /organizations: 6 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F03"
+    },
+    {
+      "id": "fleet/workos-spec/F04/go/GET /agents/blueprints",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /agents/blueprints",
+      "class": "false",
+      "note": "F: /agents: 3 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F04"
+    },
+    {
+      "id": "fleet/workos-spec/F04/go/GET /agents/instances",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /agents/instances",
+      "class": "false",
+      "note": "F: /agents: 3 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F04"
+    },
+    {
+      "id": "fleet/workos-spec/F04/go/GET /agents/sessions",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /agents/sessions",
+      "class": "false",
+      "note": "F: /agents: 3 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F04"
+    },
+    {
+      "id": "fleet/workos-spec/F05/go/GET /directories",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /directories",
+      "class": "false",
+      "note": "F: /directories: 3 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F05"
+    },
+    {
+      "id": "fleet/workos-spec/F05/go/GET /directories/{}/groups",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /directories/{}/groups",
+      "class": "false",
+      "note": "F: /directories: 3 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F05"
+    },
+    {
+      "id": "fleet/workos-spec/F05/go/GET /directories/{}/users",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /directories/{}/users",
+      "class": "false",
+      "note": "F: /directories: 3 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F05"
+    },
+    {
+      "id": "fleet/workos-spec/F06/go/GET /audit_logs/actions",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /audit_logs/actions",
+      "class": "false",
+      "note": "F: /audit_logs: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F06"
+    },
+    {
+      "id": "fleet/workos-spec/F06/go/GET /audit_logs/actions/{}/schemas",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /audit_logs/actions/{}/schemas",
+      "class": "false",
+      "note": "F: /audit_logs: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F06"
+    },
+    {
+      "id": "fleet/workos-spec/F09/go/GET /sso/authorize",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /sso/authorize",
+      "class": "false",
+      "note": "F: /sso: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F09"
+    },
+    {
+      "id": "fleet/workos-spec/F09/go/GET /sso/logout",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /sso/logout",
+      "class": "false",
+      "note": "F: /sso: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F09"
+    },
+    {
+      "id": "fleet/workos-spec/F10/go/GET /connect/applications",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /connect/applications",
+      "class": "false",
+      "note": "F: GET /connect/applications in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F10"
+    },
+    {
+      "id": "fleet/workos-spec/F11/go/GET /connections",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /connections",
+      "class": "false",
+      "note": "F: GET /connections in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F11"
+    },
+    {
+      "id": "fleet/workos-spec/F12/go/GET /data-integrations",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /data-integrations",
+      "class": "false",
+      "note": "F: GET /data-integrations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F12"
+    },
+    {
+      "id": "fleet/workos-spec/F13/go/GET /events",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /events",
+      "class": "false",
+      "note": "F: GET /events in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F13"
+    },
+    {
+      "id": "fleet/workos-spec/F14/go/GET /feature-flags",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /feature-flags",
+      "class": "false",
+      "note": "F: GET /feature-flags in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F14"
+    },
+    {
+      "id": "fleet/workos-spec/F15/go/GET /vault/v1/kv",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /vault/v1/kv",
+      "class": "false",
+      "note": "F: GET /vault/v1/kv in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F15"
+    },
+    {
+      "id": "fleet/workos-spec/F16/go/GET /webhook_endpoints",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /webhook_endpoints",
+      "class": "false",
+      "note": "F: GET /webhook_endpoints in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:174; bench/data/labels/wire/fleet/findings.json workos F16"
+    },
+    {
+      "id": "fleet/workos-spec/F07/go/GET /directory_groups",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /directory_groups",
+      "class": "true-not-defect",
+      "note": "T-weak: /directory_groups: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:175; bench/data/labels/wire/fleet/findings.json workos F07"
+    },
+    {
+      "id": "fleet/workos-spec/F07/go/GET /directory_groups/{}",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /directory_groups/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /directory_groups: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:175; bench/data/labels/wire/fleet/findings.json workos F07"
+    },
+    {
+      "id": "fleet/workos-spec/F08/go/GET /directory_users",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /directory_users",
+      "class": "true-not-defect",
+      "note": "T-weak: /directory_users: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:175; bench/data/labels/wire/fleet/findings.json workos F08"
+    },
+    {
+      "id": "fleet/workos-spec/F08/go/GET /directory_users/{}",
+      "source": "workos/workos-go@fad4f4ec5a05",
+      "operationKey": "GET /directory_users/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /directory_users: 2 operations in the spec, missing in go",
+      "from": "campaign2/corpus-identity.md:175; bench/data/labels/wire/fleet/findings.json workos F08"
+    },
+    {
+      "id": "fleet/stytchauth/F01/ts/POST /saml/validate",
+      "source": "stytchauth/stytch-node@d5e9dd6d78b7",
+      "operationKey": "POST /saml/validate",
+      "class": "false",
+      "note": "F: POST /saml/validate in other SDKs, missing in ts",
+      "from": "campaign2/corpus-identity.md:177; bench/data/labels/wire/fleet/findings.json stytchauth F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/DELETE /v1/calls/{}/input/dtmf",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "DELETE /v1/calls/{}/input/dtmf",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/PUT /v1/calls/{}/input/dtmf",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "PUT /v1/calls/{}/input/dtmf",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/conversations",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/conversations",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/POST /v1/conversations",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "POST /v1/conversations",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/DELETE /v1/conversations/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "DELETE /v1/conversations/{}",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/conversations/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/conversations/{}",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/PUT /v1/conversations/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "PUT /v1/conversations/{}",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/conversations/{}/events",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/conversations/{}/events",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/POST /v1/conversations/{}/events",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "POST /v1/conversations/{}/events",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/DELETE /v1/conversations/{}/events/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "DELETE /v1/conversations/{}/events/{}",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/conversations/{}/events/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/conversations/{}/events/{}",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/conversations/{}/members",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/conversations/{}/members",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/POST /v1/conversations/{}/members",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "POST /v1/conversations/{}/members",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/conversations/{}/members/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/conversations/{}/members/{}",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/PATCH /v1/conversations/{}/members/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "PATCH /v1/conversations/{}/members/{}",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/POST /v1/redact/transaction",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "POST /v1/redact/transaction",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/users/{}/conversations",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/users/{}/conversations",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F01/python/GET /v1/users/{}/sessions",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v1/users/{}/sessions",
+      "class": "defect",
+      "note": "T: /v1: 18 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:178; bench/data/labels/wire/fleet/findings.json vonage F01"
+    },
+    {
+      "id": "fleet/vonage/F03/python/GET /v3/media",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v3/media",
+      "class": "defect",
+      "note": "T: /v3: 4 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:180; bench/data/labels/wire/fleet/findings.json vonage F03"
+    },
+    {
+      "id": "fleet/vonage/F03/python/DELETE /v3/media/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "DELETE /v3/media/{}",
+      "class": "defect",
+      "note": "T: /v3: 4 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:180; bench/data/labels/wire/fleet/findings.json vonage F03"
+    },
+    {
+      "id": "fleet/vonage/F03/python/PUT /v3/media/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "PUT /v3/media/{}",
+      "class": "defect",
+      "note": "T: /v3: 4 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:180; bench/data/labels/wire/fleet/findings.json vonage F03"
+    },
+    {
+      "id": "fleet/vonage/F03/python/GET /v3/media/{}/info",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /v3/media/{}/info",
+      "class": "defect",
+      "note": "T: /v3: 4 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:180; bench/data/labels/wire/fleet/findings.json vonage F03"
+    },
+    {
+      "id": "fleet/vonage/F04/node/POST /number/buy",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /number/buy",
+      "class": "false",
+      "note": "F: /number: 3 operations in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:181; bench/data/labels/wire/fleet/findings.json vonage F04"
+    },
+    {
+      "id": "fleet/vonage/F04/node/POST /number/cancel",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /number/cancel",
+      "class": "false",
+      "note": "F: /number: 3 operations in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:181; bench/data/labels/wire/fleet/findings.json vonage F04"
+    },
+    {
+      "id": "fleet/vonage/F04/node/POST /number/update",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /number/update",
+      "class": "false",
+      "note": "F: /number: 3 operations in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:181; bench/data/labels/wire/fleet/findings.json vonage F04"
+    },
+    {
+      "id": "fleet/vonage/F05/node/POST /account/settings",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /account/settings",
+      "class": "false",
+      "note": "F: /account: 2 operations in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:182; bench/data/labels/wire/fleet/findings.json vonage F05"
+    },
+    {
+      "id": "fleet/vonage/F05/node/POST /account/top-up",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /account/top-up",
+      "class": "false",
+      "note": "F: /account: 2 operations in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:182; bench/data/labels/wire/fleet/findings.json vonage F05"
+    },
+    {
+      "id": "fleet/vonage/F06/python/GET /{}/audit/events",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /{}/audit/events",
+      "class": "defect",
+      "note": "T: /audit: 2 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:183; bench/data/labels/wire/fleet/findings.json vonage F06"
+    },
+    {
+      "id": "fleet/vonage/F06/python/GET /{}/audit/events/{}",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "GET /{}/audit/events/{}",
+      "class": "defect",
+      "note": "T: /audit: 2 operations in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:183; bench/data/labels/wire/fleet/findings.json vonage F06"
+    },
+    {
+      "id": "fleet/vonage/F07/node/POST /oauth2/bc-authorize",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /oauth2/bc-authorize",
+      "class": "false",
+      "note": "F: /oauth2: 2 operations in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:184; bench/data/labels/wire/fleet/findings.json vonage F07"
+    },
+    {
+      "id": "fleet/vonage/F07/node/POST /oauth2/token",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /oauth2/token",
+      "class": "false",
+      "note": "F: /oauth2: 2 operations in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:184; bench/data/labels/wire/fleet/findings.json vonage F07"
+    },
+    {
+      "id": "fleet/vonage/F09/node/POST /camara/sim-swap/v040/retrieve-date",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /camara/sim-swap/v040/retrieve-date",
+      "class": "defect",
+      "note": "T: POST /camara/sim-swap/v040/retrieve-date in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:186; bench/data/labels/wire/fleet/findings.json vonage F09"
+    },
+    {
+      "id": "fleet/vonage/F10/node/POST /conversions/sms",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /conversions/sms",
+      "class": "defect",
+      "note": "T: POST /conversions/sms in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:187; bench/data/labels/wire/fleet/findings.json vonage F10"
+    },
+    {
+      "id": "fleet/vonage/F11/node/POST /session/create",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /session/create",
+      "class": "false",
+      "note": "F: POST /session/create in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:188; bench/data/labels/wire/fleet/findings.json vonage F11"
+    },
+    {
+      "id": "fleet/vonage/F12/python/POST /verify/json",
+      "source": "Vonage/vonage-python-sdk@49081ee01ef5",
+      "operationKey": "POST /verify/json",
+      "class": "false",
+      "note": "F: POST /verify/json in other SDKs, missing in python",
+      "from": "campaign2/corpus-messaging.md:189; bench/data/labels/wire/fleet/findings.json vonage F12"
+    },
+    {
+      "id": "fleet/vonage/F13/node/POST /verify/network-unblock",
+      "source": "Vonage/vonage-node-sdk@ec5a075258a5",
+      "operationKey": "POST /verify/network-unblock",
+      "class": "defect",
+      "note": "T: POST /verify/network-unblock in other SDKs, missing in node",
+      "from": "campaign2/corpus-messaging.md:190; bench/data/labels/wire/fleet/findings.json vonage F13"
+    },
+    {
+      "id": "fleet/resend/F01/python/GET /audiences",
+      "source": "resend/resend-python@11cb1ee50a26",
+      "operationKey": "GET /audiences",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F01/python/POST /audiences",
+      "source": "resend/resend-python@11cb1ee50a26",
+      "operationKey": "POST /audiences",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F01/python/DELETE /audiences/{}",
+      "source": "resend/resend-python@11cb1ee50a26",
+      "operationKey": "DELETE /audiences/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F01/python/GET /audiences/{}",
+      "source": "resend/resend-python@11cb1ee50a26",
+      "operationKey": "GET /audiences/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F01/go/GET /audiences",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /audiences",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F01/go/POST /audiences",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /audiences",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F01/go/DELETE /audiences/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "DELETE /audiences/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F01/go/GET /audiences/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /audiences/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /audiences: 4 operations in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:208; bench/data/labels/wire/fleet/findings.json resend F01"
+    },
+    {
+      "id": "fleet/resend/F02/python/GET /segments/{}/contacts",
+      "source": "resend/resend-python@11cb1ee50a26",
+      "operationKey": "GET /segments/{}/contacts",
+      "class": "false",
+      "note": "F: GET /segments/{id}/contacts in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:209; bench/data/labels/wire/fleet/findings.json resend F02"
+    },
+    {
+      "id": "fleet/resend/F02/go/GET /segments/{}/contacts",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /segments/{}/contacts",
+      "class": "false",
+      "note": "F: GET /segments/{id}/contacts in the spec, missing in every SDK",
+      "from": "campaign2/corpus-messaging.md:209; bench/data/labels/wire/fleet/findings.json resend F02"
+    },
+    {
+      "id": "fleet/resend/F03/go/DELETE /inboxes/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "DELETE /inboxes/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/PATCH /inboxes/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "PATCH /inboxes/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/agent",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/agent",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/PATCH /inboxes/{}/agent",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "PATCH /inboxes/{}/agent",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/drafts",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/drafts",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/POST /inboxes/{}/drafts",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /inboxes/{}/drafts",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/DELETE /inboxes/{}/drafts/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "DELETE /inboxes/{}/drafts/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/drafts/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/drafts/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/PATCH /inboxes/{}/drafts/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "PATCH /inboxes/{}/drafts/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/POST /inboxes/{}/drafts/{}/send",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /inboxes/{}/drafts/{}/send",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/labels",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/labels",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/POST /inboxes/{}/labels",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /inboxes/{}/labels",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/DELETE /inboxes/{}/labels/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "DELETE /inboxes/{}/labels/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/PATCH /inboxes/{}/labels/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "PATCH /inboxes/{}/labels/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/threads",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/threads",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/DELETE /inboxes/{}/threads/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "DELETE /inboxes/{}/threads/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/threads/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/threads/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/PATCH /inboxes/{}/threads/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "PATCH /inboxes/{}/threads/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/threads/{}/emails",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/threads/{}/emails",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/threads/{}/emails/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/threads/{}/emails/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/POST /inboxes/{}/threads/{}/emails/{}/forward",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /inboxes/{}/threads/{}/emails/{}/forward",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/POST /inboxes/{}/threads/{}/emails/{}/reply",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /inboxes/{}/threads/{}/emails/{}/reply",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/POST /inboxes/{}/threads/{}/labels",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /inboxes/{}/threads/{}/labels",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/PUT /inboxes/{}/threads/{}/labels",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "PUT /inboxes/{}/threads/{}/labels",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/DELETE /inboxes/{}/threads/{}/labels/{}",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "DELETE /inboxes/{}/threads/{}/labels/{}",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F03/go/GET /inboxes/{}/threads/search",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "GET /inboxes/{}/threads/search",
+      "class": "false",
+      "note": "F: /inboxes: 27 operations in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:210; bench/data/labels/wire/fleet/findings.json resend F03"
+    },
+    {
+      "id": "fleet/resend/F04/go/POST /contacts/imports",
+      "source": "resend/resend-go@f5f95e4813a8",
+      "operationKey": "POST /contacts/imports",
+      "class": "false",
+      "note": "F: POST /contacts/imports in the spec, missing in go",
+      "from": "campaign2/corpus-messaging.md:211; bench/data/labels/wire/fleet/findings.json resend F04"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/bank_accounts",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/bank_accounts",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/POST /customers/{}/bank_accounts",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /customers/{}/bank_accounts",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/DELETE /customers/{}/bank_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "DELETE /customers/{}/bank_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/bank_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/bank_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/POST /customers/{}/bank_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /customers/{}/bank_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/POST /customers/{}/bank_accounts/{}/verify",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /customers/{}/bank_accounts/{}/verify",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/cards",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/cards",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/POST /customers/{}/cards",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /customers/{}/cards",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/DELETE /customers/{}/cards/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "DELETE /customers/{}/cards/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/cards/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/cards/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/POST /customers/{}/cards/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /customers/{}/cards/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/discount",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/discount",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/subscriptions",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/subscriptions",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/POST /customers/{}/subscriptions",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /customers/{}/subscriptions",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/DELETE /customers/{}/subscriptions/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "DELETE /customers/{}/subscriptions/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/subscriptions/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/subscriptions/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/POST /customers/{}/subscriptions/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /customers/{}/subscriptions/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/DELETE /customers/{}/subscriptions/{}/discount",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "DELETE /customers/{}/subscriptions/{}/discount",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F01/node/GET /customers/{}/subscriptions/{}/discount",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /customers/{}/subscriptions/{}/discount",
+      "class": "true-not-defect",
+      "note": "T-weak: /customers: 19 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F01"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/POST /accounts/{}/bank_accounts",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /accounts/{}/bank_accounts",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/DELETE /accounts/{}/bank_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "DELETE /accounts/{}/bank_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/GET /accounts/{}/bank_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /accounts/{}/bank_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/POST /accounts/{}/bank_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /accounts/{}/bank_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/GET /accounts/{}/people",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /accounts/{}/people",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/POST /accounts/{}/people",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /accounts/{}/people",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/DELETE /accounts/{}/people/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "DELETE /accounts/{}/people/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/GET /accounts/{}/people/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /accounts/{}/people/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F02/node/POST /accounts/{}/people/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /accounts/{}/people/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /accounts: 9 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F02"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/GET /charges/{}/dispute",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /charges/{}/dispute",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/POST /charges/{}/dispute",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /charges/{}/dispute",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/POST /charges/{}/dispute/close",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /charges/{}/dispute/close",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/POST /charges/{}/refund",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /charges/{}/refund",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/GET /charges/{}/refunds",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /charges/{}/refunds",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/POST /charges/{}/refunds",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /charges/{}/refunds",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/GET /charges/{}/refunds/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /charges/{}/refunds/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F03/node/POST /charges/{}/refunds/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /charges/{}/refunds/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /charges: 8 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F03"
+    },
+    {
+      "id": "fleet/stripe-spec/F04/node/GET /linked_accounts",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /linked_accounts",
+      "class": "true-not-defect",
+      "note": "T-weak: /linked_accounts: 5 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F04"
+    },
+    {
+      "id": "fleet/stripe-spec/F04/node/GET /linked_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /linked_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /linked_accounts: 5 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F04"
+    },
+    {
+      "id": "fleet/stripe-spec/F04/node/POST /linked_accounts/{}/disconnect",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /linked_accounts/{}/disconnect",
+      "class": "true-not-defect",
+      "note": "T-weak: /linked_accounts: 5 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F04"
+    },
+    {
+      "id": "fleet/stripe-spec/F04/node/GET /linked_accounts/{}/owners",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /linked_accounts/{}/owners",
+      "class": "true-not-defect",
+      "note": "T-weak: /linked_accounts: 5 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F04"
+    },
+    {
+      "id": "fleet/stripe-spec/F04/node/POST /linked_accounts/{}/refresh",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /linked_accounts/{}/refresh",
+      "class": "true-not-defect",
+      "note": "T-weak: /linked_accounts: 5 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F04"
+    },
+    {
+      "id": "fleet/stripe-spec/F05/node/GET /balance/history",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /balance/history",
+      "class": "true-not-defect",
+      "note": "T-weak: /balance: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F05"
+    },
+    {
+      "id": "fleet/stripe-spec/F05/node/GET /balance/history/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /balance/history/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /balance: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F05"
+    },
+    {
+      "id": "fleet/stripe-spec/F06/node/GET /issuing/settlements/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /issuing/settlements/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /issuing: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F06"
+    },
+    {
+      "id": "fleet/stripe-spec/F06/node/POST /issuing/settlements/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /issuing/settlements/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /issuing: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F06"
+    },
+    {
+      "id": "fleet/stripe-spec/F07/node/POST /link_account_sessions",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /link_account_sessions",
+      "class": "true-not-defect",
+      "note": "T-weak: /link_account_sessions: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F07"
+    },
+    {
+      "id": "fleet/stripe-spec/F07/node/GET /link_account_sessions/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /link_account_sessions/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /link_account_sessions: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F07"
+    },
+    {
+      "id": "fleet/stripe-spec/F08/node/GET /sources/{}/mandate_notifications/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /sources/{}/mandate_notifications/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /sources: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F08"
+    },
+    {
+      "id": "fleet/stripe-spec/F08/node/GET /sources/{}/source_transactions/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "GET /sources/{}/source_transactions/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: /sources: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F08"
+    },
+    {
+      "id": "fleet/stripe-spec/F09/node/POST /test_helpers/issuing/settlements",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /test_helpers/issuing/settlements",
+      "class": "true-not-defect",
+      "note": "T-weak: /test_helpers: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F09"
+    },
+    {
+      "id": "fleet/stripe-spec/F09/node/POST /test_helpers/issuing/settlements/{}/complete",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /test_helpers/issuing/settlements/{}/complete",
+      "class": "true-not-defect",
+      "note": "T-weak: /test_helpers: 2 operations in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F09"
+    },
+    {
+      "id": "fleet/stripe-spec/F10/node/POST /application_fees/{}/refund",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /application_fees/{}/refund",
+      "class": "true-not-defect",
+      "note": "T-weak: POST /application_fees/{id}/refund in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F10"
+    },
+    {
+      "id": "fleet/stripe-spec/F11/node/POST /external_accounts/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /external_accounts/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: POST /external_accounts/{id} in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F11"
+    },
+    {
+      "id": "fleet/stripe-spec/F12/node/POST /sigma/saved_queries/{}",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /sigma/saved_queries/{}",
+      "class": "true-not-defect",
+      "note": "T-weak: POST /sigma/saved_queries/{id} in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F12"
+    },
+    {
+      "id": "fleet/stripe-spec/F13/node/POST /terminal/refunds",
+      "source": "stripe/stripe-node@623710609954",
+      "operationKey": "POST /terminal/refunds",
+      "class": "true-not-defect",
+      "note": "T-weak: POST /terminal/refunds in the spec, missing in node",
+      "from": "campaign2/corpus-payments.md:216; bench/data/labels/wire/fleet/findings.json stripe F13"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/GET /portfolios/{}/rewards/rate",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /portfolios/{}/rewards/rate",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/POST /portfolios/{}/wallets/{}/onchain_transaction",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "POST /portfolios/{}/wallets/{}/onchain_transaction",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/POST /portfolios/{}/webhooks/events/{}/replay",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "POST /portfolios/{}/webhooks/events/{}/replay",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/GET /portfolios/{}/webhooks/stats",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /portfolios/{}/webhooks/stats",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/GET /portfolios/{}/webhooks/subscriptions",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /portfolios/{}/webhooks/subscriptions",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/POST /portfolios/{}/webhooks/subscriptions",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "POST /portfolios/{}/webhooks/subscriptions",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/DELETE /portfolios/{}/webhooks/subscriptions/{}",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "DELETE /portfolios/{}/webhooks/subscriptions/{}",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/GET /portfolios/{}/webhooks/subscriptions/{}",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /portfolios/{}/webhooks/subscriptions/{}",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/PATCH /portfolios/{}/webhooks/subscriptions/{}",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "PATCH /portfolios/{}/webhooks/subscriptions/{}",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/GET /portfolios/{}/webhooks/subscriptions/{}/deliveries",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /portfolios/{}/webhooks/subscriptions/{}/deliveries",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/GET /portfolios/{}/webhooks/subscriptions/{}/deliveries/{}/attempts",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /portfolios/{}/webhooks/subscriptions/{}/deliveries/{}/attempts",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/POST /portfolios/{}/webhooks/subscriptions/{}/rotate-hmac-secret",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "POST /portfolios/{}/webhooks/subscriptions/{}/rotate-hmac-secret",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/POST /portfolios/{}/webhooks/subscriptions/{}/simulate",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "POST /portfolios/{}/webhooks/subscriptions/{}/simulate",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F02/prime-py/GET /portfolios/{}/webhooks/subscriptions/{}/stats",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /portfolios/{}/webhooks/subscriptions/{}/stats",
+      "class": "defect",
+      "note": "T: /portfolios: 14 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:220; bench/data/labels/wire/fleet/findings.json coinbase F02"
+    },
+    {
+      "id": "fleet/coinbase-spec/F03/prime-py/GET /entities/{}/futures/positions",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /entities/{}/futures/positions",
+      "class": "defect",
+      "note": "T: /entities: 2 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:221; bench/data/labels/wire/fleet/findings.json coinbase F03"
+    },
+    {
+      "id": "fleet/coinbase-spec/F03/prime-py/GET /entities/{}/rewards/rate",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /entities/{}/rewards/rate",
+      "class": "defect",
+      "note": "T: /entities: 2 operations in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:221; bench/data/labels/wire/fleet/findings.json coinbase F03"
+    },
+    {
+      "id": "fleet/coinbase-spec/F04/prime-py/GET /webhooks/event-types",
+      "source": "coinbase/prime-sdk-py@1a231e8fd831",
+      "operationKey": "GET /webhooks/event-types",
+      "class": "defect",
+      "note": "T: GET /webhooks/event-types in the spec, missing in prime-py",
+      "from": "campaign2/corpus-payments.md:222; bench/data/labels/wire/fleet/findings.json coinbase F04"
+    },
+    {
+      "id": "fleet/coinbase-spec/F05/prime-go/POST /api-keys/rotate",
+      "source": "coinbase/prime-sdk-go@2800954fdba8",
+      "operationKey": "POST /api-keys/rotate",
+      "class": "defect",
+      "note": "T: POST /api-keys/rotate in the spec, missing in prime-go",
+      "from": "campaign2/corpus-payments.md:223; bench/data/labels/wire/fleet/findings.json coinbase F05"
+    }
+  ]
+}

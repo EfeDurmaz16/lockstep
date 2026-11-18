@@ -1276,3 +1276,53 @@ Considered: `@vscode/tree-sitter-wasm` 0.3.1 (22.1 MB, every grammar in one pack
 it is larger than the three packages above together, and one package means the grammars cannot be
 pinned or raised one at a time. What would flip it: an official grammar package that stops shipping
 its `.wasm` file.
+
+## The fleet report asks the reader, in one bounded seam (2026-11-18, founder default D4)
+
+`src/routes/fleet.ts` belongs to PR 10, but the gate PR 4 must remove lives inside it: rule 2b
+judged a surface by its confidence level and by 30% of the fleet's median operation count, and
+`missing-in-sdk` came from set logic. Both turned reader gaps into drift (Postmark 11 of 15
+drift findings false, Resend 4 of 5) and refused accurately read small SDKs.
+
+`FleetOptions.reader` takes three hooks: `judged(surface)` replaces the confidence level and the
+median; `absent(surface, shape)` decides whether a gap is reported as `missing-in-sdk` (a proven
+absence) or counted in one `low-confidence` line per SDK ("N operation(s) not confirmed absent");
+`referenceCovers()` withholds `undocumented` and `sdk-only` when the docs (or SDK consensus) list
+fewer than 80% as many operations as the judged SDKs send distinct requests. The edit is 42
+changed lines, removes no type, and without the option `buildFleet` behaves exactly as before
+(`test/fleet.test.ts` is unchanged). `render.ts` is untouched. The CLI passes the hooks, built
+from one read of each source (`readSdkIsolated`) in `routes/command.ts`.
+
+What would flip it: PR 10 rebuilding the fleet report on claims with measured precision per
+finding, which replaces the seam.
+
+## A verb read from a name never yields a call site (2026-11-18, founder default D5)
+
+A reviewed sink row (`axios.get` sends GET, a callee that is exactly a verb, `HttpGet`) is a
+source of the verb. A word list applied to any identifier (`getAPIList`, `get_resource_url`) is
+a guess: it made 478 phantom sites on xero-python and 7 wrong verbs on openai npm. A request whose
+verb or path was guessed that way is kept in the model with provenance `name-guess`, counted as an
+unread site with reason `name-guess-only`, and is never a call site, never matched against a
+reference and never part of a finding. A verb read one level down, in the body of the package's
+own pass-through wrapper, is provenance `summary`, not a guess.
+
+Cost: `routes` shows fewer call sites on some SDKs (openai npm's `getAPIList` list methods move to
+unread until the TypeScript evaluator reads the options object), and an operation sent only
+through such a method is "not confirmed absent", never missing.
+
+## Not judged is cannot judge (2026-11-18, founder default D6)
+
+`adapt` decided "could not read this SDK" from the share of the chosen client's public methods
+with a readable route (`READABLE_FLOOR`, 0.5) and exited 1. A client sub-graph that reads well can
+sit in a package that does not: stripe on PyPI mapped 16 of 612 with verdict "read" and called
+538 operations missing. The verdict is now the reader's judgment of the whole package (`src/read`,
+the same rule `routes`, `fleet` and `read` use), an operation is missing only with an absence
+proof, the others are "not confirmed absent" (`coverage.unproven`), and an SDK the reader does not
+judge exits 2 (cannot judge) instead of 1 or 0, with `not judged: <reason>`. `routes` and `fleet`
+print the judgment ("Judged: 412 of 430 sites read." or "not judged: <reason>") where they printed
+a confidence percentage.
+
+Cost, measured on the adapt fixtures with the S1 reader: the Stainless and Fern TypeScript
+fixtures map as before but are not judged yet (the transport's own calls count as unread sites,
+3 of 5 and 3 of 6 read), so they exit 2 where they exited 0. A dialect pack or the TypeScript
+evaluator reads those sites.

@@ -231,23 +231,177 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
   return { files: selected, skipped, otherLanguages, artifacts };
 }
 
-/** The line of a root build file that wires a source generator into the build, if any. */
-function codegenPluginLine(path: string): number | undefined {
-  let text: string;
+/** A small text file read whole up to `cap` bytes, or undefined when it cannot be read. */
+function readCapped(path: string, cap: number): string | undefined {
   try {
-    // Build files are small; read the whole file, capped, to find the plugin line.
-    const bytes = Math.min(statSync(path).size, 256 * 1024);
+    const bytes = Math.min(statSync(path).size, cap);
     const fd = openSync(path, "r");
     try {
       const buffer = Buffer.alloc(bytes);
-      text = buffer.subarray(0, readSync(fd, buffer, 0, bytes, 0)).toString("utf8");
+      return buffer.subarray(0, readSync(fd, buffer, 0, bytes, 0)).toString("utf8");
     } finally {
       closeSync(fd);
     }
   } catch {
     return undefined;
   }
+}
+
+/** The line of a root build file that wires a source generator into the build, if any. */
+function codegenPluginLine(path: string): number | undefined {
+  // Build files are small; read the whole file, capped, to find the plugin line.
+  const text = readCapped(path, 256 * 1024);
+  if (text === undefined) return undefined;
   const lines = text.split("\n");
   const index = lines.findIndex((line) => CODEGEN_PLUGIN.test(line));
   return index === -1 ? undefined : index + 1;
+}
+
+const MANIFEST_BYTES = 1024 * 1024;
+
+/** A PEP 508 requirement's distribution name: "requests[socks]>=2; python_version<'4'" is "requests". */
+function requirementName(spec: string): string | undefined {
+  const egg = /#egg=([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(spec);
+  if (egg) return egg[1];
+  if (/^\s*(?:-|https?:|git\+|file:|\.)/.test(spec)) return undefined;
+  return /^\s*([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(spec)?.[1];
+}
+
+function packageJsonDependencies(text: string): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!parsed || typeof parsed !== "object") return [];
+  const out: string[] = [];
+  for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+    const table = (parsed as Record<string, unknown>)[field];
+    if (table && typeof table === "object" && !Array.isArray(table)) for (const name of Object.keys(table)) out.push(name);
+  }
+  return out;
+}
+
+/** require lines of go.mod, single or in a block; the module's own line and replace directives are not dependencies. */
+function goModDependencies(text: string): string[] {
+  const out: string[] = [];
+  let block = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\/\/.*$/, "").trim();
+    if (block) {
+      if (line === ")") block = false;
+      else if (line) out.push(line.split(/\s+/)[0]!);
+    } else if (/^require\s*\($/.test(line)) block = true;
+    else {
+      const single = /^require\s+(\S+)\s+\S+/.exec(line);
+      if (single) out.push(single[1]!);
+    }
+  }
+  return out;
+}
+
+/**
+ * [project] dependencies and optional-dependencies arrays, [dependency-groups] arrays, and the keys of
+ * [tool.poetry.dependencies] and [tool.poetry.group.<name>.dependencies] (python itself excluded).
+ */
+function pyprojectDependencies(text: string): string[] {
+  const out: string[] = [];
+  let table = "";
+  let inArray = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/(^|\s)#.*$/, "").trim();
+    const header = /^\[\[?\s*([^\]]+?)\s*\]\]?$/.exec(line);
+    if (header && !inArray) {
+      table = header[1]!;
+      continue;
+    }
+    const arrays = table === "project" || table === "project.optional-dependencies" || table === "dependency-groups";
+    if (inArray || (arrays && /^[\w"'.-]+\s*=\s*\[/.test(line) && (table !== "project" || /^dependencies\s*=/.test(line)))) {
+      for (const match of line.matchAll(/["']([^"']+)["']/g)) {
+        const name = requirementName(match[1]!);
+        if (name) out.push(name);
+      }
+      // Extras hold brackets ("requests[socks]"), so the closing bracket is looked for outside the strings.
+      inArray = !line.replace(/"[^"]*"|'[^']*'/g, "").includes("]");
+      continue;
+    }
+    if (/^tool\.poetry(\.group\.[^.]+)?\.(dev-)?dependencies$/.test(table)) {
+      const key = /^["']?([A-Za-z0-9][A-Za-z0-9._-]*)["']?\s*=/.exec(line)?.[1];
+      if (key && key.toLowerCase() !== "python") out.push(key);
+    }
+  }
+  return out;
+}
+
+function requirementsDependencies(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/(^|\s)#(?!egg=).*$/, "").trim();
+    if (!line || line.startsWith("-r") || line.startsWith("-c") || line.startsWith("--")) continue;
+    const name = requirementName(line);
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+function gemfileDependencies(text: string): string[] {
+  return [...text.matchAll(/^\s*gem\s+["']([^"']+)["']/gm)].map((match) => match[1]!);
+}
+
+/** groupId:artifactId of each <dependency>, the way the routes reader names a Maven package. */
+function pomDependencies(text: string): string[] {
+  const out: string[] = [];
+  for (const match of text.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
+    const group = /<groupId>\s*([^<\s]+)\s*<\/groupId>/.exec(match[1]!)?.[1];
+    const artifact = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/.exec(match[1]!)?.[1];
+    if (group && artifact) out.push(`${group}:${artifact}`);
+  }
+  return out;
+}
+
+const MANIFEST_READERS: Array<{ test: (name: string) => boolean; read: (text: string) => string[] }> = [
+  { test: (name) => name === "package.json", read: packageJsonDependencies },
+  { test: (name) => name === "go.mod", read: goModDependencies },
+  { test: (name) => name === "pyproject.toml", read: pyprojectDependencies },
+  { test: (name) => /^requirements[\w.-]*\.txt$/i.test(name), read: requirementsDependencies },
+  { test: (name) => name === "Gemfile", read: gemfileDependencies },
+  { test: (name) => name === "pom.xml", read: pomDependencies },
+];
+
+/**
+ * The packages a source depends on, by name as its manifests write them: package.json (every dependency
+ * field), go.mod, pyproject.toml, requirements*.txt, Gemfile and pom.xml, at the root and one folder down
+ * (a cli/ or go/ folder; never examples, tests, docs or vendored code). Read as text with line parsers;
+ * nothing is installed or resolved. Sorted, each name once.
+ */
+export function dependenciesOf(root: string): string[] {
+  const absolute = resolve(root);
+  let dirs: string[];
+  try {
+    if (!statSync(absolute).isDirectory()) return [];
+    dirs = [absolute];
+    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+      if (entry.isDirectory() && !entry.name.startsWith(".") && !isSkippedDir(entry.name) && !BUILD_DIRS.has(entry.name)) dirs.push(join(absolute, entry.name));
+    }
+  } catch {
+    return [];
+  }
+  const names = new Set<string>();
+  for (const dir of dirs) {
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const reader = MANIFEST_READERS.find((candidate) => candidate.test(entry.name));
+      if (!reader) continue;
+      const text = readCapped(join(dir, entry.name), MANIFEST_BYTES);
+      if (text !== undefined) for (const name of reader.read(text)) names.add(name);
+    }
+  }
+  return [...names].sort();
 }

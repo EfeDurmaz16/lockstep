@@ -1,0 +1,10 @@
+{
+  "name": "exports-map",
+  "version": "1.0.0",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  }
+}

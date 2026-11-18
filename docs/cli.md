@@ -37,6 +37,7 @@ pnpm lockstep help --all
 | `audit --demo` | Harbor before/after folders and `harbor-demo.html` |
 | `trust` | Integrator folder: response and auth-class drift vs live GET, plus published-SDK lag and explicit coverage |
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
+| `read` | The requests one SDK, CLI or MCP source sends, how each field was read, and whether the source is judged. `--claims` compares it with `--spec` or `--docs`. See [The read command](#the-read-command) |
 | `docs-check` | Docs examples (curl, HTTP, TS, JS, Python, CLI, JSON samples) vs the spec, SDK sources and CLI source. See `docs/docs-check.md` |
 | `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL |
 | `init` | Write `lockstep.yaml` |
@@ -65,9 +66,62 @@ A run with no evidence is never a pass. Each of these exits 2 and prints `lockst
 | `check --against`, `check --emulate` | the comparison is INCONCLUSIVE: no covered operation, or `--limit` left eligible reads unprobed |
 | `audit` | the spec has operations Lockstep cannot model (unless waived), no audit mode (only `mode: live` runs scenarios), 0 scenarios, no step that expects success got a 2xx from HTTP (every step a 404, refused, or redirected), no client configured, or the harness could not drive any client |
 | `trust` | the spec has operations Lockstep cannot model (unless waived), no probeable GET, `--limit 0`, no HTTP response, or no GET returned a readable 2xx on the URL it asked (every probe a 404, refused with 401 or 403, or redirected, for example to a login page) |
-| `adapt` | the package mapped 0 operations; no registry entry is written |
+| `adapt` | the package mapped 0 operations (no registry entry is written), or the reader did not judge the SDK it mapped: nothing is called missing |
+| `read`, `routes`, `fleet` | the source is not judged (the reason is printed as `not judged: <reason>`), or cannot be resolved; `fleet` also when fewer than two surfaces can be compared |
 
 Operations Lockstep cannot model mean different things per command. `check` judges the kit it generates, so a spec with omitted operations is a finding about that kit: FAIL, exit 1 (and `check --against` reports the omissions, exit 1). `audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2: nothing was compared. A bot reading `check` sees 1; reading `audit` or `trust`, 2 and the omissions named in the message. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
+
+## The read command
+
+```
+lockstep read <path | npm:pkg | pypi:pkg | github:org/repo>
+  [--spec <file>]... | [--docs <url or dir>]     the reference; without one the model alone is printed
+  [--claims]                                     print claims and findings (needs a reference)
+  [--lang <id>]... [--kind sdk|cli|mcp] [--deadline <seconds>] [--json] [--out <file>]
+```
+
+`read` prints the reader's model of one source. Each request has its verb, path
+template, the function that sends it, the file and line, and how each field was
+read: `literal`, `local`, `constant`, `summary` (through a helper),
+`dialect` (a generator pack), `manifest` (the generator's own spec or endpoint
+table), or `name-guess`. A field guessed from the words of a name is kept and
+marked; it is never matched and never reaches a finding. Sites that look like
+requests and could not be read are listed with the reason, never guessed.
+
+The source is **judged** when at least 80% of its request sites were read, or
+when the answer key it ships is read at 90% or more. Otherwise it is **not
+judged**, with a typed reason (`graphql`, `generic-client`, `dynamic-dispatch`,
+`binary-distribution`, `no-source-in-repo`, `build-time-generated`,
+`unsupported-language`, `call-style-unread`, `no-http-sites`, `timeout`,
+`reader-failed`). Each source is read in a worker with a deadline (`--deadline`,
+default 60 s) and a 1 GB heap; a reader that hangs or fails ends as `timeout` or
+`reader-failed`, never a crash.
+
+With `--claims`, each reference operation is one of: sent; differs (verb, path,
+or parameter names the source sends and the reference does not declare);
+undocumented (only when the docs or consensus reference covers at least 80% of
+what the source sends); absent, only with a proof (the region that would hold
+it is fully read, no string literal in the source names its path segments other
+than the path of a request read for another route, and the answer key, if any,
+omits it); or not confirmed absent, which is never drift. A deprecated reference operation the source does not send is skipped.
+Each claim other than `sends` is a finding in the kernel shape (code, kind,
+blame, evidence with file, line and the source line, evidence class, severity,
+confidence, fingerprint).
+
+`--json` prints `lockstep.read/v1`:
+
+```jsonc
+{
+  "schema": "lockstep.read/v1",
+  "model": { "schema": "lockstep.sdk-model/v1", "requests": [], "unread": [], "graphShare": 0.94 },  // plus "abstain": { "code", "detail", "evidence" } when not judged
+  "claims": { "surface": "...", "judged": true, "claims": [], "unproven": [], "skipped": [] },   // with --claims
+  "findings": []                                                                                  // with --claims
+}
+```
+
+Exit 0 when the source was read (and, with `--claims`, no finding is high or
+medium), 1 when such a finding exists, 2 when the source is not judged or
+cannot be resolved.
 
 ## Spec input
 

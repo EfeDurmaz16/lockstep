@@ -1,0 +1,1353 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/square__square-go-sdk",
+  "level": "wire",
+  "tool": "read",
+  "source": "square/square-go-sdk@58b2314139df17cdeed0196c5702005b422ac601 wiremock/wiremock-mappings.json: rows of the generated endpoint table; 335 rows, 335 after dedupe by verb and route shape; skipped {\"unreadable\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "square__square-go-sdk",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/oauth2/authorize"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth2/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth2/token"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth2/token/status"
+    },
+    {
+      "verb": "POST",
+      "path": "/reporting/v1/load"
+    },
+    {
+      "verb": "GET",
+      "path": "/reporting/v1/meta"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/{location_id}/orders"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/{location_id}/orders/{order_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v1/{location_id}/orders/{order_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/apple-pay/domains"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bank-accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bank-accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bank-accounts/{bank_account_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bank-accounts/{bank_account_id}/disable"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bank-accounts/by-v1-id/{v1_bank_account_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/{booking_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/bookings/{booking_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings/{booking_id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/{booking_id}/custom-attributes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/bookings/{booking_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/{booking_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/bookings/{booking_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings/availability/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings/bulk-retrieve"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/business-booking-profile"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/custom-attribute-definitions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings/custom-attribute-definitions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/bookings/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/bookings/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings/custom-attributes/bulk-delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings/custom-attributes/bulk-upsert"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/location-booking-profiles"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/location-booking-profiles/{location_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/team-member-booking-profiles"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/bookings/team-member-booking-profiles/{team_member_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/bookings/team-member-booking-profiles/bulk-retrieve"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/cards"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/cards/{card_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/cards/{card_id}/disable"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/cash-drawers/shifts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/cash-drawers/shifts/{shift_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/cash-drawers/shifts/{shift_id}/events"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/batch-delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/batch-retrieve"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/batch-upsert"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/images"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/catalog/images/{image_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/catalog/info"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/catalog/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/object"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/catalog/object/{object_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/catalog/object/{object_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/search-catalog-items"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/update-item-modifier-lists"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/catalog/update-item-taxes"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/channels"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/channels/{channel_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/channels/bulk-retrieve"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/customers/{customer_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/{customer_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/customers/{customer_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/{customer_id}/cards"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/customers/{customer_id}/cards/{card_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/{customer_id}/custom-attributes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/customers/{customer_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/{customer_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/{customer_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/customers/{customer_id}/groups/{group_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/customers/{customer_id}/groups/{group_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/bulk-create"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/bulk-delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/bulk-retrieve"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/bulk-update"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/custom-attribute-definitions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/custom-attribute-definitions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/customers/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/customers/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/custom-attributes/bulk-upsert"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/customers/groups/{group_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/groups/{group_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/customers/groups/{group_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/customers/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/segments"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/customers/segments/{segment_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/devices"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/devices/{device_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/devices/codes"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/devices/codes"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/devices/codes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/disputes"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/disputes/{dispute_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/disputes/{dispute_id}/accept"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/disputes/{dispute_id}/evidence"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/disputes/{dispute_id}/evidence-files"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/disputes/{dispute_id}/evidence-text"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/disputes/{dispute_id}/evidence/{evidence_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/disputes/{dispute_id}/evidence/{evidence_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/disputes/{dispute_id}/submit-evidence"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/employees"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/employees/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/events"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/events/disable"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/events/enable"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/events/types"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/gift-cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/gift-cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/gift-cards/{gift_card_id}/link-customer"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/gift-cards/{gift_card_id}/unlink-customer"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/gift-cards/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/gift-cards/activities"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/gift-cards/activities"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/gift-cards/from-gan"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/gift-cards/from-nonce"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/inventory/{catalog_object_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/inventory/{catalog_object_id}/changes"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/inventory/adjustment-reasons"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/adjustment-reasons/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/adjustment-reasons/delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/adjustment-reasons/restore"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/adjustment-reasons/retrieve"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/inventory/adjustment-reasons/update"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/inventory/adjustment/{adjustment_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/inventory/adjustments/{adjustment_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/inventory/adjustments/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/batch-change"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/batch-retrieve-changes"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/batch-retrieve-counts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/changes/batch-create"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/changes/batch-retrieve"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/inventory/counts/batch-retrieve"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/inventory/physical-count/{physical_count_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/inventory/physical-counts/{physical_count_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/invoices"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/invoices"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/invoices/{invoice_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/invoices/{invoice_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/invoices/{invoice_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/invoices/{invoice_id}/attachments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/invoices/{invoice_id}/attachments/{attachment_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/invoices/{invoice_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/invoices/{invoice_id}/publish"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/invoices/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/break-types"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/break-types"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/labor/break-types/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/break-types/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/labor/break-types/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/employee-wages"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/employee-wages/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/scheduled-shifts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/scheduled-shifts/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/labor/scheduled-shifts/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/scheduled-shifts/{id}/publish"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/scheduled-shifts/bulk-publish"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/scheduled-shifts/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/shifts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/labor/shifts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/shifts/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/labor/shifts/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/shifts/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/team-member-wages"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/team-member-wages/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/timecards"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/labor/timecards/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/timecards/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/labor/timecards/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/labor/timecards/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/labor/workweek-configs"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/labor/workweek-configs/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/locations"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations/{location_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/locations/{location_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/locations/{location_id}/checkouts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations/{location_id}/custom-attributes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/locations/{location_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations/{location_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/locations/{location_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations/{location_id}/transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations/{location_id}/transactions/{transaction_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations/custom-attribute-definitions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/locations/custom-attribute-definitions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/locations/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/locations/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/locations/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/locations/custom-attributes/bulk-delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/locations/custom-attributes/bulk-upsert"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/loyalty/accounts/{account_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/accounts/{account_id}/accumulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/accounts/{account_id}/adjust"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/accounts/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/events/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/loyalty/programs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/loyalty/programs/{program_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/programs/{program_id}/calculate"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/loyalty/programs/{program_id}/promotions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/programs/{program_id}/promotions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/loyalty/programs/{program_id}/promotions/{promotion_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/programs/{program_id}/promotions/{promotion_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/rewards"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/loyalty/rewards/{reward_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/loyalty/rewards/{reward_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/rewards/{reward_id}/redeem"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/loyalty/rewards/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/merchants"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/merchants/{merchant_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/merchants/{merchant_id}/custom-attributes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/merchants/{merchant_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/merchants/{merchant_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/merchants/{merchant_id}/custom-attributes/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/merchants/custom-attribute-definitions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/merchants/custom-attribute-definitions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/merchants/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/merchants/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/merchants/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/merchants/custom-attributes/bulk-delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/merchants/custom-attributes/bulk-upsert"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/online-checkout/location-settings/{location_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/online-checkout/location-settings/{location_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/online-checkout/merchant-settings"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/online-checkout/merchant-settings"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/online-checkout/payment-links"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/online-checkout/payment-links"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/online-checkout/payment-links/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/online-checkout/payment-links/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/online-checkout/payment-links/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/orders/{order_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/orders/{order_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/orders/{order_id}/custom-attributes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/orders/{order_id}/custom-attributes/{custom_attribute_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/orders/{order_id}/custom-attributes/{custom_attribute_key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/{order_id}/custom-attributes/{custom_attribute_key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/{order_id}/pay"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/batch-retrieve"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/calculate"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/clone"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/orders/custom-attribute-definitions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/custom-attribute-definitions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/orders/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/orders/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/orders/custom-attribute-definitions/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/custom-attributes/bulk-delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/custom-attributes/bulk-upsert"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/orders/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/payments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/payments"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/payments/{payment_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/payments/{payment_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/payments/{payment_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/payments/{payment_id}/complete"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/payments/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/payouts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/payouts/{payout_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/payouts/{payout_id}/payout-entries"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/refunds"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/refunds"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/refunds/{refund_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/sites"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/sites/{site_id}/snippet"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/sites/{site_id}/snippet"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/sites/{site_id}/snippet"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/subscriptions/{subscription_id}/actions/{action_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions/{subscription_id}/billing-anchor"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions/{subscription_id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/subscriptions/{subscription_id}/events"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions/{subscription_id}/pause"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions/{subscription_id}/resume"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions/{subscription_id}/swap-plan"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions/bulk-swap-plan"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/subscriptions/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/team-members"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/team-members/{team_member_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/team-members/{team_member_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/team-members/{team_member_id}/wage-setting"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/team-members/{team_member_id}/wage-setting"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/team-members/bulk-create"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/team-members/bulk-update"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/team-members/jobs"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/team-members/jobs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/team-members/jobs/{job_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/team-members/jobs/{job_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/team-members/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/actions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/terminals/actions/{action_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/actions/{action_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/actions/{action_id}/dismiss"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/actions/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/checkouts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/terminals/checkouts/{checkout_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/checkouts/{checkout_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/checkouts/{checkout_id}/dismiss"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/checkouts/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/refunds"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/terminals/refunds/{terminal_refund_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/refunds/{terminal_refund_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/refunds/{terminal_refund_id}/dismiss"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/terminals/refunds/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/transfer-orders"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/transfer-orders/{transfer_order_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/transfer-orders/{transfer_order_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/transfer-orders/{transfer_order_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/transfer-orders/{transfer_order_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/transfer-orders/{transfer_order_id}/receive"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/transfer-orders/{transfer_order_id}/start"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/transfer-orders/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/vendors/{vendor_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/vendors/{vendor_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/vendors/bulk-create"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/vendors/bulk-retrieve"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/vendors/bulk-update"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/vendors/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/vendors/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/webhooks/event-types"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/webhooks/subscriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/webhooks/subscriptions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/webhooks/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/webhooks/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v2/webhooks/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/webhooks/subscriptions/{subscription_id}/signature-key"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/webhooks/subscriptions/{subscription_id}/test"
+    }
+  ]
+}

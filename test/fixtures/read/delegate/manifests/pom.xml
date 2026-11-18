@@ -1,0 +1,12 @@
+<project>
+  <groupId>com.acme</groupId>
+  <artifactId>acme-cli</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>com.acme</groupId>
+      <artifactId>acme-java</artifactId>
+      <version>5.0.0</version>
+    </dependency>
+    <!-- <dependency><groupId>com.old</groupId><artifactId>gone</artifactId></dependency> -->
+  </dependencies>
+</project>

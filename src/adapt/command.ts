@@ -11,7 +11,9 @@ import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkIn
 import { readJsSurface } from "./read-js.js";
 import { readPySurface } from "./read-py.js";
 import { prepareSandbox, SandboxRefusedError, sealSandbox } from "./sandbox.js";
-import { coverageOf, formatCoverageMarkdown, formatCoverageText } from "./report.js";
+import { readSdkIsolated } from "../read/index.js";
+import { answerKeysOf, generatorOf } from "../read/inputs.js";
+import { coverageOf, formatCoverageMarkdown, formatCoverageText, judgmentText, type CoverageInput } from "./report.js";
 import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
 import type { AdaptEcosystem, AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
 
@@ -344,10 +346,23 @@ function realPathOf(path: string): string {
   return parent === absolute ? absolute : join(realPathOf(parent), basename(absolute));
 }
 
-/** Map, write and record one SDK. Exposed for tests that read a fixture instead of installing. */
-export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkSurface, single: boolean): { run: AdaptRun; wrote: string[] } {
+/**
+ * The reader's model of the folder the surface was read from: its judgment decides whether anything may be
+ * called missing. Read in a worker, so a reader that throws or hangs becomes "not judged", never a crash.
+ */
+export async function readModelOf(surface: Pick<SdkSurface, "root" | "language" | "package">): Promise<CoverageInput> {
+  const read = await readSdkIsolated(surface.root, { label: surface.package, languages: surface.language === "ts" ? ["ts", "js"] : ["python"] });
+  const answerKeys = read.model.answerKey ? await answerKeysOf(surface.root, await generatorOf(surface.root)) : undefined;
+  return { read, ...(answerKeys ? { answerKeys } : {}) };
+}
+
+/**
+ * Map, write and record one SDK. Exposed for tests that read a fixture instead of installing. Without the
+ * reader's model (`input.read`) nothing is judged, so no operation is called missing.
+ */
+export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkSurface, single: boolean, input: CoverageInput = {}): { run: AdaptRun; wrote: string[] } {
   const mappings = mapSurface(args.ir, surface);
-  const coverage = coverageOf(args.ir, surface, mappings);
+  const coverage = coverageOf(args.ir, surface, mappings, input);
   const id = clientId(surface);
   const className = args.className ?? adapterClassName(surface);
   const ext = surface.language === "ts" ? ".ts" : ".py";
@@ -384,8 +399,10 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   const out: string[] = [];
   /** Lines for stderr: failures and warnings. */
   const errors: string[] = [];
-  /** A requested target that failed for a real reason: an install error, an SDK the reader could not read. */
+  /** A requested target that failed for a real reason: an install error. */
   let failed = false;
+  /** An adapted SDK the reader did not judge: nothing could be called missing (D6: cannot judge, exit 2). */
+  let notJudged = false;
   /** Refused before anything ran: a --sandbox that holds someone else's files. */
   let refused = false;
   const single = targets.length === 1;
@@ -412,12 +429,12 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
       errors.push(`adapt ${target.package} (${target.ecosystem}): no client methods with HTTP calls were found. ${located.surface.notes.join(" ")}`.trim());
       continue;
     }
-    const { run, wrote } = adaptSurface(args, located.surface, single);
+    const { run, wrote } = adaptSurface(args, located.surface, single, await readModelOf(located.surface));
     runs.push(run);
     out.push(formatCoverageText(run.coverage, run.mappings, wrote).trimEnd());
-    if (run.coverage.readable.verdict === "unreadable") {
-      failed = true;
-      errors.push(`adapt ${located.surface.package} (${target.ecosystem}): could not read this SDK. ${run.coverage.readable.routed} of ${run.coverage.readable.sending} public methods that send a request have a route the reader could read, so operations without a row are unknown, not missing. Rows mapped by name are unverified.`);
+    if (!run.coverage.judgment.judged) {
+      notJudged = true;
+      errors.push(`adapt ${located.surface.package} (${target.ecosystem}): could not read this SDK, ${judgmentText(run.coverage)}. Operations without a row are unknown, not missing (${run.coverage.unproven.length} not confirmed absent). Rows mapped by name are unverified.`);
     }
     if (!located.surface.version && located.surface.ecosystem !== "local") {
       errors.push(`${located.surface.package}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.`);
@@ -426,7 +443,8 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   const stdout = args.json
     ? `${JSON.stringify(runs.map((run) => ({ coverage: run.coverage, notes: run.surface.notes, mappings: run.mappings })), null, 2)}\n`
     : out.length ? `${out.join("\n\n")}\n` : "";
-  // 0 only when every requested target was adapted (or, in a bare-name run, is simply not on one registry).
-  const exitCode: AdaptResult["exitCode"] = refused || runs.length === 0 ? 2 : failed ? 1 : 0;
+  // 0 only when every requested target was adapted and judged (or, in a bare-name run, is simply not on one
+  // registry). 2 when nothing could be mapped, or the reader did not judge an SDK it mapped (cannot judge).
+  const exitCode: AdaptResult["exitCode"] = refused || runs.length === 0 || notJudged ? 2 : failed ? 1 : 0;
   return { exitCode, stdout, stderr: errors.length ? `${errors.join("\n")}\n` : "", runs };
 }

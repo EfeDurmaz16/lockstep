@@ -1,0 +1,2813 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/hashicorp__vault-client-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "hashicorp/vault-client-go@a0f17ccb92501f7b7ad1bf5188b404383f08a45f docs: rows of the generated endpoint table; 907 rows, 700 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "hashicorp__vault-client-go",
+  "operations": [
+    {
+      "verb": "DELETE",
+      "path": "/{alicloud_mount_path}/config"
+    },
+    {
+      "verb": "GET",
+      "path": "/{alicloud_mount_path}/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/{alicloud_mount_path}/config"
+    },
+    {
+      "verb": "GET",
+      "path": "/{alicloud_mount_path}/creds/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{alicloud_mount_path}/role/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{alicloud_mount_path}/role/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{alicloud_mount_path}/role/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{alicloud_mount_path}/role/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{aws_mount_path}/config/lease"
+    },
+    {
+      "verb": "POST",
+      "path": "/{aws_mount_path}/config/lease"
+    },
+    {
+      "verb": "GET",
+      "path": "/{aws_mount_path}/config/root"
+    },
+    {
+      "verb": "POST",
+      "path": "/{aws_mount_path}/config/root"
+    },
+    {
+      "verb": "POST",
+      "path": "/{aws_mount_path}/config/rotate-root"
+    },
+    {
+      "verb": "POST",
+      "path": "/{aws_mount_path}/creds/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{aws_mount_path}/roles/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{aws_mount_path}/roles/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{aws_mount_path}/roles/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{aws_mount_path}/roles/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{aws_mount_path}/static-creds/{name}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{aws_mount_path}/static-roles/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{aws_mount_path}/static-roles/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{aws_mount_path}/static-roles/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{aws_mount_path}/sts/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{aws_mount_path}/sts/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{azure_mount_path}/rotate-root"
+    },
+    {
+      "verb": "GET",
+      "path": "/{consul_mount_path}/config/access"
+    },
+    {
+      "verb": "POST",
+      "path": "/{consul_mount_path}/config/access"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{database_mount_path}/config/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{database_mount_path}/config/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{database_mount_path}/config/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{database_mount_path}/reset/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{database_mount_path}/rotate-role/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{database_mount_path}/rotate-root/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{database_mount_path}/static-roles/"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcp_mount_path}/impersonated-account/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{gcp_mount_path}/impersonated-account/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcp_mount_path}/impersonated-account/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/impersonated-account/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcp_mount_path}/impersonated-account/{name}/token"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcp_mount_path}/roleset/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{gcp_mount_path}/roleset/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcp_mount_path}/roleset/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/roleset/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/roleset/{name}/rotate"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/roleset/{name}/rotate-key"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/roleset/{roleset}/key"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/roleset/{roleset}/token"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcp_mount_path}/static-account/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{gcp_mount_path}/static-account/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcp_mount_path}/static-account/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/static-account/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/static-account/{name}/key"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/static-account/{name}/rotate-key"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcp_mount_path}/static-account/{name}/token"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/decrypt/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/encrypt/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcpkms_mount_path}/keys/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{gcpkms_mount_path}/keys/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcpkms_mount_path}/keys/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/keys/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcpkms_mount_path}/keys/config/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/keys/config/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/keys/deregister/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/keys/register/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/keys/rotate/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/keys/trim/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{gcpkms_mount_path}/pubkey/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/reencrypt/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/sign/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{gcpkms_mount_path}/verify/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{kubernetes_mount_path}/check"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{kv_v1_mount_path}/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{kv_v1_mount_path}/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{kv_v1_mount_path}/{path}/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{kv_v2_mount_path}/data/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{kv_v2_mount_path}/data/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{kv_v2_mount_path}/data/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{kv_v2_mount_path}/delete/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{kv_v2_mount_path}/destroy/{path}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{kv_v2_mount_path}/metadata/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{kv_v2_mount_path}/metadata/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{kv_v2_mount_path}/metadata/{path}/"
+    },
+    {
+      "verb": "GET",
+      "path": "/{kv_v2_mount_path}/subkeys/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{kv_v2_mount_path}/undelete/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ldap_mount_path}/library/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{ldap_mount_path}/library/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ldap_mount_path}/library/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ldap_mount_path}/library/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ldap_mount_path}/library/{name}/check-in"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ldap_mount_path}/library/{name}/check-out"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ldap_mount_path}/library/{name}/status"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ldap_mount_path}/library/manage/{name}/check-in"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ldap_mount_path}/static-cred/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ldap_mount_path}/static-role/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{ldap_mount_path}/static-role/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ldap_mount_path}/static-role/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ldap_mount_path}/static-role/{name}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{nomad_mount_path}/config/access"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{nomad_mount_path}/config/lease"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/account/{kid}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/authorization/{auth_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/challenge/{auth_id}/{challenge_type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/acme/directory"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/new-account"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/new-eab"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/acme/new-nonce"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/new-order"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/order/{order_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/order/{order_id}/cert"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/order/{order_id}/finalize"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/acme/revoke-cert"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/ca"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/ca_chain"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/ca/pem"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/cert/{serial}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/cert/{serial}/raw"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/cert/{serial}/raw/pem"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/cert/ca_chain"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/cert/crl"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/cert/delta-crl"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/certs/"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/certs/revoked/"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/config/acme"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/acme"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/config/auto-tidy"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/auto-tidy"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/ca"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/config/cluster"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/cluster"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/config/crl"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/crl"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/config/issuers"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/issuers"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/config/keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/keys"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/config/urls"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/config/urls"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/crl"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/crl/delta"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/crl/delta/pem"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/crl/pem"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/crl/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/crl/rotate-delta"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/eab/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{pki_mount_path}/eab/{key_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/intermediate/cross-sign"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/intermediate/generate/{exported}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/intermediate/set-signed"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issue/{role}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/account/{kid}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/authorization/{auth_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/challenge/{auth_id}/{challenge_type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/directory"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/new-account"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/new-eab"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/new-nonce"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/new-order"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/order/{order_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/order/{order_id}/cert"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/order/{order_id}/finalize"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/acme/revoke-cert"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/crl"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/crl/delta"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/crl/delta/der"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/crl/delta/pem"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/crl/der"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/crl/pem"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/der"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/issue/{role}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/json"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/pem"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/resign-crls"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/account/{kid}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/authorization/{auth_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/challenge/{auth_id}/{challenge_type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/directory"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/new-account"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/new-eab"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/new-nonce"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/new-order"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/order/{order_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/order/{order_id}/cert"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/order/{order_id}/finalize"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/roles/{role}/acme/revoke-cert"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/sign-intermediate"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/sign-revocation-list"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/sign-self-issued"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/sign-verbatim"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/sign-verbatim/{role}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuer/{issuer_ref}/sign/{role}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/issuers/"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuers/generate/intermediate/{exported}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuers/generate/root/{exported}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuers/import/bundle"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/issuers/import/cert"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{pki_mount_path}/key/{key_ref}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/key/{key_ref}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/key/{key_ref}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/keys/generate/exported"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/keys/generate/internal"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/keys/generate/kms"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/keys/import"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/ocsp"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/ocsp/{req}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/revoke-with-key"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/account/{kid}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/authorization/{auth_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/challenge/{auth_id}/{challenge_type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/roles/{role}/acme/directory"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/new-account"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/new-eab"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/roles/{role}/acme/new-nonce"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/new-order"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/order/{order_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/order/{order_id}/cert"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/order/{order_id}/finalize"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/roles/{role}/acme/revoke-cert"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{pki_mount_path}/root"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/root/generate/{exported}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/root/replace"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/root/rotate/{exported}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/root/sign-intermediate"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/root/sign-self-issued"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/sign-verbatim"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/sign-verbatim/{role}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/tidy"
+    },
+    {
+      "verb": "POST",
+      "path": "/{pki_mount_path}/tidy-cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/{pki_mount_path}/tidy-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/{rabbitmq_mount_path}/config/connection"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{ssh_mount_path}/config/ca"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ssh_mount_path}/config/ca"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{ssh_mount_path}/config/zeroaddress"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ssh_mount_path}/config/zeroaddress"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ssh_mount_path}/config/zeroaddress"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ssh_mount_path}/lookup"
+    },
+    {
+      "verb": "GET",
+      "path": "/{ssh_mount_path}/public_key"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{ssh_mount_path}/tidy/dynamic-keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/{ssh_mount_path}/verify"
+    },
+    {
+      "verb": "GET",
+      "path": "/{totp_mount_path}/code/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{totp_mount_path}/code/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{transit_mount_path}/backup/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{transit_mount_path}/byok-export/{destination}/{source}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{transit_mount_path}/byok-export/{destination}/{source}/{version}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{transit_mount_path}/cache-config"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/cache-config"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/datakey/{plaintext}/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{transit_mount_path}/export/{type}/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{transit_mount_path}/export/{type}/{name}/{version}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/hash"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/hash/{urlalgorithm}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/hmac/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/hmac/{name}/{urlalgorithm}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/keys/{name}/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/keys/{name}/csr"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/keys/{name}/import"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/keys/{name}/import_version"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/keys/{name}/rotate"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/keys/{name}/set-certificate"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/keys/{name}/trim"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/random"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/random/{source}/{urlbytes}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/random/{urlbytes}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/restore"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/restore/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/rewrap/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/sign/{name}/{urlalgorithm}"
+    },
+    {
+      "verb": "POST",
+      "path": "/{transit_mount_path}/verify/{name}/{urlalgorithm}"
+    },
+    {
+      "verb": "GET",
+      "path": "/{transit_mount_path}/wrapping_key"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{alicloud_mount_path}/login"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{alicloud_mount_path}/role/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{alicloud_mount_path}/role/{role}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{alicloud_mount_path}/role/{role}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{alicloud_mount_path}/role/{role}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/bind-secret-id"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/bind-secret-id"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/bind-secret-id"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/bound-cidr-list"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/bound-cidr-list"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/bound-cidr-list"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/custom-secret-id"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/local-secret-ids"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/period"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/period"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/period"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/policies"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/policies"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/policies"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/role-id"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/role-id"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-accessor/destroy"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-accessor/lookup"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-bound-cidrs"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-bound-cidrs"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-bound-cidrs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-num-uses"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-num-uses"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-num-uses"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-ttl"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-ttl"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id-ttl"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id/"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id/destroy"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/secret-id/lookup"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-bound-cidrs"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-bound-cidrs"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-bound-cidrs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-max-ttl"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-max-ttl"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-max-ttl"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-num-uses"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-num-uses"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-num-uses"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-ttl"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-ttl"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/role/{role_name}/token-ttl"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{approle_mount_path}/tidy/secret-id"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/config/certificate/{cert_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/certificate/{cert_name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/certificate/{cert_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/certificates/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/config/client"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/client"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/client"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/identity"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/identity"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/rotate-root"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/sts/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/config/sts/{account_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/sts/{account_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/sts/{account_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/config/tidy/identity-accesslist"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/tidy/identity-accesslist"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/tidy/identity-accesslist"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/config/tidy/identity-whitelist"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/tidy/identity-whitelist"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/tidy/identity-whitelist"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/config/tidy/roletag-blacklist"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/tidy/roletag-blacklist"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/tidy/roletag-blacklist"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/config/tidy/roletag-denylist"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/config/tidy/roletag-denylist"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/config/tidy/roletag-denylist"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/identity-accesslist/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/identity-accesslist/{instance_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/identity-accesslist/{instance_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/identity-whitelist/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/identity-whitelist/{instance_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/identity-whitelist/{instance_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/role/{role}/tag"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/roletag-blacklist/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/roletag-blacklist/{role_tag}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/roletag-blacklist/{role_tag}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/roletag-blacklist/{role_tag}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/roletag-denylist/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{aws_mount_path}/roletag-denylist/{role_tag}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{aws_mount_path}/roletag-denylist/{role_tag}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/roletag-denylist/{role_tag}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/tidy/identity-accesslist"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/tidy/identity-whitelist"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/tidy/roletag-blacklist"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{aws_mount_path}/tidy/roletag-denylist"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{azure_mount_path}/config"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{azure_mount_path}/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{azure_mount_path}/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{azure_mount_path}/rotate-root"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{cert_mount_path}/certs/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{cert_mount_path}/certs/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{cert_mount_path}/certs/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{cert_mount_path}/certs/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{cert_mount_path}/crls/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{cert_mount_path}/crls/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{cert_mount_path}/crls/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{cert_mount_path}/crls/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{cf_mount_path}/roles/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{cf_mount_path}/roles/{role}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{cf_mount_path}/roles/{role}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{cf_mount_path}/roles/{role}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{gcp_mount_path}/role/{name}/labels"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{gcp_mount_path}/role/{name}/service-accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{github_mount_path}/map/teams/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{github_mount_path}/map/teams/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{github_mount_path}/map/teams/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{github_mount_path}/map/teams/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{github_mount_path}/map/users/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{github_mount_path}/map/users/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{github_mount_path}/map/users/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{github_mount_path}/map/users/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{jwt_mount_path}/oidc/auth_url"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{jwt_mount_path}/oidc/callback"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{jwt_mount_path}/oidc/callback"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{kerberos_mount_path}/config/ldap"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{kerberos_mount_path}/config/ldap"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{kerberos_mount_path}/groups/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{kerberos_mount_path}/groups/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{kerberos_mount_path}/groups/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{kerberos_mount_path}/groups/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{ldap_mount_path}/login/{username}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{ldap_mount_path}/users/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/{ldap_mount_path}/users/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{ldap_mount_path}/users/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{ldap_mount_path}/users/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/{okta_mount_path}/verify/{nonce}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{userpass_mount_path}/users/{username}/password"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/{userpass_mount_path}/users/{username}/policies"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/token/accessors/"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/create-orphan"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/create/{role_name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/lookup"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/lookup-accessor"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/token/lookup-self"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/renew"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/renew-accessor"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/renew-self"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/revoke-accessor"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/revoke-orphan"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/revoke-self"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/token/roles/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth/token/roles/{role_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/token/roles/{role_name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/roles/{role_name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/token/tidy"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/cubbyhole/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/cubbyhole/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/cubbyhole/{path}/"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/alias"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/alias/id/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/alias/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/alias/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/alias/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/entity"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/entity-alias"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/entity-alias/id/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/entity-alias/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/entity-alias/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/entity-alias/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/entity/batch-delete"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/entity/id/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/entity/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/entity/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/entity/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/entity/merge"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/entity/name/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/entity/name/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/entity/name/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/entity/name/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/group"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/group-alias"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/group-alias/id/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/group-alias/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/group-alias/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/group-alias/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/group/id/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/group/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/group/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/group/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/group/name/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/group/name/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/group/name/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/group/name/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/lookup/entity"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/lookup/group"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/login-enforcement/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/mfa/login-enforcement/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/login-enforcement/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/login-enforcement/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/duo"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/duo/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/mfa/method/duo/{method_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/duo/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/duo/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/okta"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/okta/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/mfa/method/okta/{method_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/okta/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/okta/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/pingid"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/pingid/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/mfa/method/pingid/{method_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/pingid/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/pingid/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/totp"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/totp/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/mfa/method/totp/{method_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/mfa/method/totp/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/totp/{method_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/totp/admin-destroy"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/totp/admin-generate"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/mfa/method/totp/generate"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/.well-known/keys"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/.well-known/openid-configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/assignment/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/oidc/assignment/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/assignment/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/assignment/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/client/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/oidc/client/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/client/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/client/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/introspect"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/key/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/oidc/key/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/key/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/key/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/key/{name}/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/provider/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/oidc/provider/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/provider/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/provider/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/provider/{name}/.well-known/keys"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/provider/{name}/.well-known/openid-configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/provider/{name}/authorize"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/provider/{name}/authorize"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/provider/{name}/token"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/provider/{name}/userinfo"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/role/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/oidc/role/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/role/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/role/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/scope/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/oidc/scope/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/scope/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/oidc/scope/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/oidc/token/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/persona"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/persona/id/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/identity/persona/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/identity/persona/id/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/persona/id/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/audit"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/audit-hash/{path}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/audit/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/audit/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/auth"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/auth/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/auth/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/auth/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/auth/{path}/tune"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/auth/{path}/tune"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/capabilities"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/capabilities-accessor"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/capabilities-self"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/config/auditing/request-headers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/config/auditing/request-headers/{header}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/config/auditing/request-headers/{header}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/config/auditing/request-headers/{header}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/config/cors"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/config/cors"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/config/cors"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/config/reload/{subsystem}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/config/state/sanitized"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/config/ui/headers/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/config/ui/headers/{header}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/config/ui/headers/{header}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/config/ui/headers/{header}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/decode-token"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/experiments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/generate-root/attempt"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/generate-root/attempt"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/generate-root/attempt"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/generate-root/update"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/ha-status"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/health"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/host-info"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/in-flight-req"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/init"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/init"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/counters/activity"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/counters/activity/export"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/counters/activity/monthly"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/counters/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/internal/counters/config"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/counters/entities"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/counters/requests"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/counters/tokens"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/inspect/router/{tag}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/specs/openapi"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/internal/specs/openapi"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/ui/feature-flags"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/ui/mounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/ui/mounts/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/ui/namespaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/internal/ui/resultant-acl"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/key-status"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/leader"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/leases"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/leases/count"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/lookup"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/leases/lookup/{prefix}/"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/renew"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/renew/{url_lease_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/revoke-force/{prefix}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/revoke-prefix/{prefix}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/revoke/{url_lease_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/leases/tidy"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/locked-users"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/locked-users/{mount_accessor}/unlock/{alias_identifier}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/loggers"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/loggers"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/loggers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/loggers/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/loggers/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/loggers/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/metrics"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/mfa/validate"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/monitor"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/mounts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/mounts/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/mounts/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/mounts/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/mounts/{path}/tune"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/mounts/{path}/tune"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/plugins/catalog"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/plugins/catalog/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/plugins/catalog/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/plugins/catalog/{type}/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/plugins/catalog/{type}/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/plugins/catalog/{type}/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/plugins/catalog/{type}/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/plugins/reload/backend"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/plugins/runtimes/catalog/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/plugins/runtimes/catalog/{type}/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/plugins/runtimes/catalog/{type}/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/plugins/runtimes/catalog/{type}/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/policies/acl/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/policies/acl/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/policies/acl/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/policies/acl/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/policies/password/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/policies/password/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/policies/password/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/policies/password/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/policies/password/{name}/generate"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/allocs"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/block"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/cmdline"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/goroutine"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/heap"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/mutex"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/profile"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/symbol"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/threadcreate"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/pprof/trace"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/quotas/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/quotas/config"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/quotas/rate-limit/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/quotas/rate-limit/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/quotas/rate-limit/{name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/quotas/rate-limit/{name}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/raw/{path}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/raw/{path}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/raw/{path}/"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/rekey/backup"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/rekey/backup"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/rekey/init"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/rekey/init"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/rekey/init"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/rekey/recovery-key-backup"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/rekey/recovery-key-backup"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/rekey/update"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sys/rekey/verify"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/rekey/verify"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/rekey/verify"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/remount"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/remount/status/{migration_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/replication/status"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/rotate/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/rotate/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/seal"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/seal-status"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/step-down"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/tools/hash"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/tools/hash/{urlalgorithm}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/tools/random"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/tools/random/{source}/{urlbytes}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/tools/random/{urlbytes}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/unseal"
+    },
+    {
+      "verb": "GET",
+      "path": "/sys/version-history/"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/wrapping/lookup"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/wrapping/rewrap"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/wrapping/unwrap"
+    },
+    {
+      "verb": "POST",
+      "path": "/sys/wrapping/wrap"
+    }
+  ]
+}

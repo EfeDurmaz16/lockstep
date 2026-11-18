@@ -1,0 +1,419 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/well-known/huggingface-js",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand read of huggingface/huggingface.js at f5bfb6b3cb443540be907c33a4818ec43c177dd8 (codeload tarball) against the truth named in sdk.truth; draw and rulings by stage c0-labels-handwritten-a (design-pr4.md 9.2 PA-14, 9.4)",
+  "provenance": "observed-live",
+  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5): every case read by hand in the SDK source at the pinned sha; no reader or lockstep run was used; skeptic pass pending (group 3)",
+  "labeledAt": "2026-11-18",
+  "note": "Operation keys are the spec's paths as written. Routes the SDK only reaches through a URL the server hands back (Link headers, OpenID discovery) are ruled not sent: no code names them. Almost every operation starts with /api, so the stratum 'api' holds 370 of 383 operations. expect.line is the line that writes this route's path (the string literal or template, or the call that joins its segments). When the call that sends it is on another line, the case note names that line. Files are relative to the repository root at the pinned sha. A case with sends false carries the ruling: no method sends it, or the SDK sends a different path, named.",
+  "sdk": {
+    "id": "huggingface-js",
+    "org": "huggingface",
+    "repo": "huggingface/huggingface.js",
+    "sha": "f5bfb6b3cb443540be907c33a4818ec43c177dd8",
+    "language": "ts",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://huggingface.co/.well-known/openapi.json",
+      "sha256": "9ed3d66c32e7d8f35215dd8bd22e3a9b6cd983e0ca8ab70f6c9d98c3c0cc102f",
+      "fetchedAt": "2026-11-18",
+      "operations": 383
+    },
+    "scope": "packages/*/src (every published package; scripts, tests and e2e excluded). The Hub client is packages/hub."
+  },
+  "seed": "20261117:huggingface-js",
+  "draw": {
+    "method": "Draw: stratifiedSample(operations, stratum = first static path segment, {seed, total: 40}) from src/stats (the kernel, built copy dist/src/stats), over every operation of the truth source; with fewer than 40 operations every operation is a case.",
+    "population": 383,
+    "strata": [
+      {
+        "key": "api",
+        "population": 370,
+        "drawn": 32
+      },
+      {
+        "key": "ask-access",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "buckets",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "containers",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "datasets",
+        "population": 3,
+        "drawn": 1
+      },
+      {
+        "key": "oauth",
+        "population": 4,
+        "drawn": 1
+      },
+      {
+        "key": "resolve",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "spaces",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "user-access-report",
+        "population": 1,
+        "drawn": 1
+      }
+    ]
+  },
+  "counts": {
+    "cases": 40,
+    "sendsTrue": 7,
+    "sendsFalse": 33
+  },
+  "cases": [
+    {
+      "id": "huggingface-js/01",
+      "operationKey": "GET /api/organizations/{name}/scim-provisioning/v2/Groups",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no SCIM route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/02",
+      "operationKey": "POST /api/models/{namespace}/{repo}/lfs-files/duplicate",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no lfs-files route in any package source (copyFiles copies through commit operations)."
+      }
+    },
+    {
+      "id": "huggingface-js/03",
+      "operationKey": "POST /api/spaces/{namespace}/{repo}/super-squash/{rev}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no super-squash route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/04",
+      "operationKey": "POST /api/papers/{paperId}/comment/{commentId}/edit",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no paper comment routes in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/05",
+      "operationKey": "POST /api/models/{namespace}/{repo}/user-access-request/cancel",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no user-access-request route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/06",
+      "operationKey": "GET /api/organizations/{name}/billing/usage-v2",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no billing route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/07",
+      "operationKey": "GET /api/settings/billing/usage-v2",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no billing route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/08",
+      "operationKey": "GET /api/containers/{namespace}/{repo}/tree/{path}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only tree listing outside hub is usd-web-viewer's prefetch (packages/usd-web-viewer/src/hub-prefetch.ts:50), whose prefix is models/, datasets/, spaces/ or kernels/ (regex at line 7); hub's RepoType has no container type (packages/hub/src/types/public.ts:3)."
+      }
+    },
+    {
+      "id": "huggingface-js/09",
+      "operationKey": "POST /api/datasets/{namespace}/{repo}/user-access-request/batch",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no user-access-request route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/10",
+      "operationKey": "GET /api/datasets/{namespace}/{repo}/resource-group",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no resource-group route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/11",
+      "operationKey": "GET /api/spaces/{namespace}/{repo}/commits/{rev}",
+      "expect": {
+        "sends": true,
+        "file": "packages/hub/src/lib/list-commits.ts",
+        "line": 41
+      },
+      "note": "listCommits: url `${hubUrl}/api/${repoId.type}s/${repoId.name}/commits/${revision}` (starts at line 40); fetched with GET at line 46. countCommits builds the same route at packages/hub/src/lib/count-commits.ts:24. The spaces route is the type 'space' case."
+    },
+    {
+      "id": "huggingface-js/12",
+      "operationKey": "GET /api/buckets/{namespace}/{repo}/xet-read-token",
+      "expect": {
+        "sends": false,
+        "ruling": "No code names this route. A xet download takes the token refresh URL from the resolve response's Link header (rel xet-auth, packages/hub/src/lib/file-download-info.ts:101) and XetBlob fetches whatever URL the server gave (packages/hub/src/utils/XetBlob.ts:461)."
+      }
+    },
+    {
+      "id": "huggingface-js/13",
+      "operationKey": "GET /api/organizations/{name}/scim/v2/Users",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no SCIM route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/14",
+      "operationKey": "GET /api/datasets/{namespace}/{repo}/scan",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no scan route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/15",
+      "operationKey": "GET /api/datasets/{namespace}/{repo}/refs",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no refs route in any package source (the 'refs' strings in hub are local cache folders)."
+      }
+    },
+    {
+      "id": "huggingface-js/16",
+      "operationKey": "GET /api/organizations/{name}/settings/tokens",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no organization settings route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/17",
+      "operationKey": "GET /api/models/{namespace}/{repo}/xet-write-token/{rev}",
+      "expect": {
+        "sends": false,
+        "ruling": "The SDK sends a different path: GET /api/{type}s/{name}/xet-write-token with no revision segment (packages/hub/src/lib/commit.ts:859, fetched at packages/hub/src/utils/xetWriteToken.ts:51)."
+      }
+    },
+    {
+      "id": "huggingface-js/18",
+      "operationKey": "PATCH /api/organizations/{name}/settings/network-security",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no organization settings route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/19",
+      "operationKey": "GET /api/settings/webhooks/{webhookId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no webhooks route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/20",
+      "operationKey": "POST /api/settings/webhooks",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no webhooks route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/21",
+      "operationKey": "GET /api/{repoType}/{namespace}/{repo}/settings/trusted-publishers",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no trusted-publishers route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/22",
+      "operationKey": "GET /api/models/{namespace}/{repo}/lfs-files",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no lfs-files route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/23",
+      "operationKey": "GET /api/containers/{namespace}/{repo}/xet-read-token",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: hub has no container repo type (packages/hub/src/types/public.ts:3) and no xet-read-token route is written in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/24",
+      "operationKey": "GET /api/users/{username}/overview",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no users overview route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/25",
+      "operationKey": "PATCH /api/settings/watch",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no settings/watch route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/26",
+      "operationKey": "POST /api/blog/{namespace}/{slug}/comment/{commentId}/edit",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no blog routes in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/27",
+      "operationKey": "GET /api/collections",
+      "expect": {
+        "sends": true,
+        "file": "packages/hub/src/lib/list-collections.ts",
+        "line": 73
+      },
+      "note": "listCollections: url `${hubUrl}/api/collections?${searchParams}`; fetched with GET at line 76."
+    },
+    {
+      "id": "huggingface-js/28",
+      "operationKey": "POST /api/settings/webhooks/{webhookId}/{action}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no webhooks route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/29",
+      "operationKey": "GET /api/spaces/{namespace}/{repo}/resource-group",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no resource-group route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/30",
+      "operationKey": "POST /api/organizations/{name}/service-accounts/{serviceAccountId}/tokens",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no service-accounts route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/31",
+      "operationKey": "GET /api/agent-harnesses",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: packages/tasks/src/agent-harnesses.ts is a static data table; no package fetches /api/agent-harnesses."
+      }
+    },
+    {
+      "id": "huggingface-js/32",
+      "operationKey": "GET /api/models/{namespace}/{repo}/safetensors-metadata/{path}",
+      "expect": {
+        "sends": true,
+        "file": "packages/hub/src/lib/parse-safetensors-metadata.ts",
+        "line": 664
+      },
+      "note": "fetch at line 663 (GET, no method option) to `${hubUrl}/api/models/${repoId.name}/safetensors-metadata/${path}`."
+    },
+    {
+      "id": "huggingface-js/33",
+      "operationKey": "POST /{namespace}/{repo}/ask-access",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no ask-access route in any package source."
+      }
+    },
+    {
+      "id": "huggingface-js/34",
+      "operationKey": "GET /buckets/{namespace}/{repo}/resolve/{path}",
+      "expect": {
+        "sends": true,
+        "file": "packages/hub/src/lib/file-download-info.ts",
+        "line": 56
+      },
+      "note": "The URL template spans lines 56-58 (line 56 holds the host and repo segments, line 57 the 'resolve' segment). fileDownloadInfo: `${hubUrl}/${type}s/${name}/resolve${revision}/${path}`; for type 'bucket' the revision is undefined (line 54), so the path is /buckets/{name}/resolve/{path}. Sent with GET at line 61 (method at line 62). Reached from downloadFile."
+    },
+    {
+      "id": "huggingface-js/35",
+      "operationKey": "GET /containers/{namespace}/{repo}/resolve/{path}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: hub has no container repo type (packages/hub/src/types/public.ts:3)."
+      }
+    },
+    {
+      "id": "huggingface-js/36",
+      "operationKey": "GET /datasets/{namespace}/{repo}/resolve/{rev}/{path}",
+      "expect": {
+        "sends": true,
+        "file": "packages/hub/src/lib/file-download-info.ts",
+        "line": 56
+      },
+      "note": "The URL template spans lines 56-58 (line 56 holds the host and repo segments, line 57 the 'resolve' segment). fileDownloadInfo with type 'dataset' (prefix datasets/); revision defaults to main (line 54). Sent with GET at line 61. packages/lerobot/src/paths.ts:48 builds the same route for LeRobot datasets."
+    },
+    {
+      "id": "huggingface-js/37",
+      "operationKey": "POST /oauth/userinfo",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends POST /oauth/userinfo. oauthHandleRedirect reads userinfo_endpoint from the OpenID configuration and fetches it with GET (packages/hub/src/lib/oauth-handle-redirect.ts:260); the route is never written."
+      }
+    },
+    {
+      "id": "huggingface-js/38",
+      "operationKey": "GET /{namespace}/{repo}/resolve/{rev}/{path}",
+      "expect": {
+        "sends": true,
+        "file": "packages/hub/src/lib/file-download-info.ts",
+        "line": 56
+      },
+      "note": "The URL template spans lines 56-58 (line 56 holds the host and repo segments, line 57 the 'resolve' segment). fileDownloadInfo with type 'model' (no prefix); sent with GET at line 61."
+    },
+    {
+      "id": "huggingface-js/39",
+      "operationKey": "GET /spaces/{namespace}/{repo}/resolve/{rev}/{path}",
+      "expect": {
+        "sends": true,
+        "file": "packages/hub/src/lib/file-download-info.ts",
+        "line": 56
+      },
+      "note": "The URL template spans lines 56-58 (line 56 holds the host and repo segments, line 57 the 'resolve' segment). fileDownloadInfo with type 'space' (prefix spaces/); sent with GET at line 61."
+    },
+    {
+      "id": "huggingface-js/40",
+      "operationKey": "GET /{namespace}/{repo}/user-access-report",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no user-access-report route in any package source."
+      }
+    }
+  ]
+}

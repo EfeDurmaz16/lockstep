@@ -1,0 +1,914 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/lithic-com__lithic-node",
+  "level": "wire",
+  "tool": "read",
+  "source": "lithic-com/lithic-node@f2762ac9ae872b55bb6be91ded7f610e8c5496fb api.md: route titles of the generated method reference, configured_endpoints 225; 226 rows, 225 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "lithic-com__lithic-node",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/v1/account_activity"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/account_activity/{transaction_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/account_holders"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/account_holders"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/account_holders/{account_holder_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/account_holders/{account_holder_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/account_holders/{account_holder_token}/documents"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/account_holders/{account_holder_token}/documents"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/account_holders/{account_holder_token}/documents/{document_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/account_holders/{account_holder_token}/entities"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/account_holders/{account_holder_token}/entities/{entity_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/accounts/{account_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/accounts/{account_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/accounts/{account_token}/signals"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/accounts/{account_token}/spend_limits"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/auth_stream/secret"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/auth_stream/secret/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/balances"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/blockchain_recipients"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/blockchain_recipients/{blockchain_recipient_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/book_transfers"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/book_transfers"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/book_transfers/{book_transfer_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/book_transfers/{book_transfer_token}/retry"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/book_transfers/{book_transfer_token}/reverse"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/card_authorizations/{event_token}/challenge_response"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/card_bulk_orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/card_bulk_orders"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/card_bulk_orders/{bulk_order_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/card_bulk_orders/{bulk_order_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/card_programs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/card_programs/{card_program_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/cards/{card_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/cards/{card_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/cards/{card_token}/balances"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards/{card_token}/convert_physical"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/cards/{card_token}/financial_transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/cards/{card_token}/financial_transactions/{financial_transaction_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards/{card_token}/provision"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards/{card_token}/reassign_account"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards/{card_token}/reissue"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards/{card_token}/renew"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/cards/{card_token}/signals"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/cards/{card_token}/spend_limits"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards/{card_token}/web_provision"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/cards/search_by_pan"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/credit_products/{credit_product_token}/extended_credit"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/credit_products/{credit_product_token}/prime_rates"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/credit_products/{credit_product_token}/prime_rates"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/digital_card_art"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/digital_card_art/{digital_card_art_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/disputes"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/disputes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/disputes/{dispute_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/disputes/{dispute_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/disputes/{dispute_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/disputes/{dispute_token}/evidences"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/disputes/{dispute_token}/evidences"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/disputes/{dispute_token}/evidences/{evidence_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/disputes/{dispute_token}/evidences/{evidence_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/embed/card"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/event_subscriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/event_subscriptions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/event_subscriptions/{event_subscription_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/event_subscriptions/{event_subscription_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/event_subscriptions/{event_subscription_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/event_subscriptions/{event_subscription_token}/attempts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/event_subscriptions/{event_subscription_token}/recover"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/event_subscriptions/{event_subscription_token}/replay_missing"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/event_subscriptions/{event_subscription_token}/secret"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/event_subscriptions/{event_subscription_token}/secret/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/events/{event_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/events/{event_token}/attempts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/events/{event_token}/event_subscriptions/{event_subscription_token}/resend"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/external_bank_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_bank_accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}/micro_deposits"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}/pause"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}/retry_micro_deposits"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}/retry_prenote"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}/set_verification_method"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_bank_accounts/{external_bank_account_token}/unpause"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/external_payments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_payments"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/external_payments/{external_payment_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_payments/{external_payment_token}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_payments/{external_payment_token}/release"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_payments/{external_payment_token}/reverse"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/external_payments/{external_payment_token}/settle"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/financial_accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/financial_accounts/{financial_account_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/balances"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/credit_configuration"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/financial_accounts/{financial_account_token}/credit_configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/financial_transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/financial_transactions/{financial_transaction_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/holds"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/financial_accounts/{financial_account_token}/holds"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/installment_plans"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/installment_plans/{installment_plan_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/installment_plans/{installment_plan_token}/statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/installment_plans/{installment_plan_token}/statements/{statement_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/interest_tier_schedule"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/financial_accounts/{financial_account_token}/interest_tier_schedule"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/financial_accounts/{financial_account_token}/interest_tier_schedule/{effective_date}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/interest_tier_schedule/{effective_date}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v1/financial_accounts/{financial_account_token}/interest_tier_schedule/{effective_date}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/loan_tape_configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/loan_tapes"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/loan_tapes/{loan_tape_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/open_to_buy"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/financial_accounts/{financial_account_token}/register_account_number"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/statements/{statement_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/financial_accounts/{financial_account_token}/statements/{statement_token}/line_items"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/financial_accounts/{financial_account_token}/update_status"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fraud/transactions/{transaction_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/fraud/transactions/{transaction_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/funding_events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/funding_events/{funding_event_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/funding_events/{funding_event_token}/details"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/holds/{hold_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/holds/{hold_token}/void"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/ip_ranges"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/management_operations"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/management_operations"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/management_operations/{management_operation_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/management_operations/{management_operation_token}/reverse"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/network_programs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/network_programs/{network_program_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/payments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/payments"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/payments/{payment_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/payments/{payment_token}/retry"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/payments/{payment_token}/return"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/payments/stablecoin"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/reports/settlement/details/{report_date}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/reports/settlement/network_totals"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/reports/settlement/network_totals/{token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/reports/settlement/summary/{report_date}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/responder_endpoints"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/responder_endpoints"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/responder_endpoints"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/account_holders/enrollment_document_review"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/account_holders/enrollment_review"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/authorization_advice"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/authorize"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/clearing"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/credit_authorization_advice"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/event_subscriptions/{event_subscription_token}/send_example"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/payments/{payment_token}/action"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/payments/receipt"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/payments/release"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/payments/return"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/return"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/return_reversal"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/tokenizations"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/simulate/void"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/status"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/three_ds_authentication/{three_ds_authentication_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/three_ds_authentication/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/three_ds_decisioning/challenge_response"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/three_ds_decisioning/secret"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/three_ds_decisioning/secret/rotate"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/three_ds_decisioning/simulate/enter_otp"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/tokenization_decisioning/secret"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenization_decisioning/secret/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/tokenizations"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/tokenizations/{tokenization_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenizations/{tokenization_token}/activate"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenizations/{tokenization_token}/deactivate"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenizations/{tokenization_token}/pause"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenizations/{tokenization_token}/resend_activation_code"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenizations/{tokenization_token}/unpause"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenizations/{tokenization_token}/update_digital_card_art"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/cases"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/cases/{case_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/transaction_monitoring/cases/{case_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/activity"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/comments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/comments/{comment_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/comments/{comment_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/files"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/files"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/files/{file_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/files/{file_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/cases/{case_token}/transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/queues"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/transaction_monitoring/queues"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/transaction_monitoring/queues/{queue_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transaction_monitoring/queues/{queue_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/transaction_monitoring/queues/{queue_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transactions/{transaction_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transactions/{transaction_token}/enhanced_commercial_data"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/transactions/{transaction_token}/expire_authorization"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/transactions/{transaction_token}/route"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transactions/events/{event_token}/enhanced_commercial_data"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/transfer"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/transfer_limits"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/auth_rules"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/auth_rules"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/auth_rules/{auth_rule_token}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/auth_rules/{auth_rule_token}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/auth_rules/{auth_rule_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/auth_rules/{auth_rule_token}/backtests"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/auth_rules/{auth_rule_token}/backtests/{auth_rule_backtest_token}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/auth_rules/{auth_rule_token}/draft"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/auth_rules/{auth_rule_token}/entities"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/auth_rules/{auth_rule_token}/features"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/auth_rules/{auth_rule_token}/promote"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/auth_rules/{auth_rule_token}/report"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/auth_rules/{auth_rule_token}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/auth_rules/results"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/disputes"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/disputes/{dispute_token}"
+    }
+  ],
+  "endpointCount": 225
+}

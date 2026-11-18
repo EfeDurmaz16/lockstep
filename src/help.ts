@@ -37,6 +37,7 @@ No spec yet
 
 Integrator
   trust [spec] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
+  read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec f] [--claims]  the requests a source sends
 
 Also
   analyze [spec] [--out ir.json]
@@ -340,8 +341,30 @@ versions into the git-ignored .lockstep/sdks/ without remapping (run it in CI
 before audit). --sandbox dir installs there; a folder lockstep did not write is
 refused, never wiped. --ctor Class picks the client class.
 --exports keeps the v1 name matcher for a package with no readable source.
-Exit 0 when every SDK was mapped, 1 when one failed or could not be read well
-enough to call anything missing, 2 when none could be mapped. See docs/adapt.md.
+An operation is missing only when the reader proves the absence; the rest are
+not confirmed absent. Exit 0 when every SDK was mapped and judged, 1 when one
+failed to install, 2 when none could be mapped or the reader did not judge an
+SDK (not judged: the reason is printed). See docs/adapt.md.
+`,
+  read: `lockstep read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec file]... | [--docs url|dir] [--claims] [--lang id]... [--kind sdk|cli|mcp] [--deadline seconds] [--json] [--out file]
+
+Read the requests one SDK, CLI or MCP source sends: verb, path template, the
+method that sends it, and how each field was read (literal, local, constant,
+helper summary, generator pack, the generator's own manifest). A verb or path
+guessed from a name is kept, marked, and never matched. Sites that look like
+requests and could not be read are listed, never guessed. The source is judged
+when at least 0.8 of its request sites were read, or when the answer key it
+ships (an embedded spec, an endpoint table) is read at 0.9 or more; otherwise
+it is not judged and the reason is named (GraphQL, a generic client, dynamic
+dispatch, compiled only, an unread call style, a timeout). Each source is read
+in a worker with a deadline and a memory cap; nothing is installed or run.
+--claims compares it with --spec or --docs: each operation is sent, differs
+(verb, path, parameter names), is undocumented, is absent with a proof (the
+region is fully read and no string in the source names the route), or is not
+confirmed absent, which is never reported as drift.
+Exit 0 read (and with --claims no high or medium finding), 1 a high or medium
+finding, 2 not judged or the source cannot be resolved (cannot judge).
+See docs/cli.md.
 `,
   routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
 
@@ -362,6 +385,10 @@ label=source. Writes fleet.json, fleet.md and fleet.html (one self-contained
 file) to --out, default lockstep-fleet: the operation by surface matrix,
 package version, release date and release lag per SDK from the public
 registries (read only), and ranked drift findings with file:line evidence.
+A source the reader does not judge stays a column, marked "not judged: <reason>",
+and gives no drift. An SDK lacks an operation only when the absence is proven;
+the rest are counted as not confirmed absent. With docs too thin to cover what
+the SDKs send, no route is called undocumented.
 No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
 See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,

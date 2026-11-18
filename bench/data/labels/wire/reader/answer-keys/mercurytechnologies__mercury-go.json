@@ -1,0 +1,426 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/mercurytechnologies__mercury-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "MercuryTechnologies/mercury-go@5cfe79b07b76a49607bfa3d911cfd4245a8e8c62 api.md: route titles of the generated method reference, configured_endpoints 103; 103 rows, 103 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "mercurytechnologies__mercury-go",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/account/{accountId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/account/{accountId}/cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/account/{accountId}/request-send-money"
+    },
+    {
+      "verb": "GET",
+      "path": "/account/{accountId}/statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/account/{accountId}/transaction/{transactionId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/account/{accountId}/transactions"
+    },
+    {
+      "verb": "POST",
+      "path": "/account/{accountId}/transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/attachments/{attachmentId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/customers"
+    },
+    {
+      "verb": "POST",
+      "path": "/ar/customers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ar/customers/{customerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/customers/{customerId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ar/customers/{customerId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/invoices"
+    },
+    {
+      "verb": "POST",
+      "path": "/ar/invoices"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/invoices/{invoiceId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/ar/invoices/{invoiceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/invoices/{invoiceId}/attachments"
+    },
+    {
+      "verb": "POST",
+      "path": "/ar/invoices/{invoiceId}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/invoices/{invoiceId}/payments"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/invoices/{invoiceId}/pdf"
+    },
+    {
+      "verb": "GET",
+      "path": "/ar/products"
+    },
+    {
+      "verb": "POST",
+      "path": "/ar/products"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ar/products/{productId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/auto-transfer-rules"
+    },
+    {
+      "verb": "GET",
+      "path": "/cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards"
+    },
+    {
+      "verb": "GET",
+      "path": "/cards/{cardId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards/{cardId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards/{cardId}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards/{cardId}/freeze"
+    },
+    {
+      "verb": "GET",
+      "path": "/cards/{cardId}/reveal"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards/{cardId}/unfreeze"
+    },
+    {
+      "verb": "GET",
+      "path": "/categories"
+    },
+    {
+      "verb": "POST",
+      "path": "/categories"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/categories/{expenseCategoryId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/categories/{expenseCategoryId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/credit"
+    },
+    {
+      "verb": "GET",
+      "path": "/credit/{accountId}/statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/events/{eventId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/invest"
+    },
+    {
+      "verb": "GET",
+      "path": "/invest/{investId}/activity"
+    },
+    {
+      "verb": "GET",
+      "path": "/merchants"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/recipient/{recipientId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/recipient/{recipientId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/recipient/{recipientId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/recipient/{recipientId}/attachments"
+    },
+    {
+      "verb": "GET",
+      "path": "/recipients"
+    },
+    {
+      "verb": "POST",
+      "path": "/recipients"
+    },
+    {
+      "verb": "GET",
+      "path": "/recipients/attachments"
+    },
+    {
+      "verb": "GET",
+      "path": "/recipients/invites"
+    },
+    {
+      "verb": "POST",
+      "path": "/recipients/invites"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/recipients/invites/{inviteId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/recipients/invites/{inviteId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/request-send-money"
+    },
+    {
+      "verb": "GET",
+      "path": "/request-send-money/{requestId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/request-transfer"
+    },
+    {
+      "verb": "POST",
+      "path": "/request-transfer"
+    },
+    {
+      "verb": "GET",
+      "path": "/request-transfer/{requestId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/safes"
+    },
+    {
+      "verb": "GET",
+      "path": "/safes/{safeRequestId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/safes/{safeRequestId}/document"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/budgets"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/budgets"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/budgets/{budgetId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/budgets/{budgetId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/budgets/{budgetId}/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/budgets/{budgetId}/assign-transaction"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/budgets/{budgetId}/expenditures"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/budgets/{budgetId}/members"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/receipts"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/receipts"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/receipts/{receiptId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/receipts/{receiptId}/match"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/reimbursements"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/reimbursements"
+    },
+    {
+      "verb": "GET",
+      "path": "/spend/reimbursements/{reimbursementId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/spend/reimbursements/{reimbursementId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/reimbursements/{reimbursementId}/approve"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/reimbursements/{reimbursementId}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/reimbursements/{reimbursementId}/deny"
+    },
+    {
+      "verb": "POST",
+      "path": "/spend/reimbursements/{reimbursementId}/mark-paid"
+    },
+    {
+      "verb": "GET",
+      "path": "/statements/{statementId}/pdf"
+    },
+    {
+      "verb": "POST",
+      "path": "/submit-onboarding-data"
+    },
+    {
+      "verb": "GET",
+      "path": "/transaction/{transactionId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/transaction/{transactionId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/transaction/{transactionId}/attachments"
+    },
+    {
+      "verb": "GET",
+      "path": "/transactions"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer"
+    },
+    {
+      "verb": "GET",
+      "path": "/treasury"
+    },
+    {
+      "verb": "GET",
+      "path": "/treasury/{treasuryId}/statements"
+    },
+    {
+      "verb": "GET",
+      "path": "/treasury/{treasuryId}/transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{userId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/webhooks/{webhookEndpointId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks/{webhookEndpointId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks/{webhookEndpointId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks/{webhookEndpointId}/verify"
+    }
+  ],
+  "endpointCount": 103
+}

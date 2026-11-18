@@ -138,13 +138,16 @@ describe("an SDK the reader cannot see into is never reported as missing", () =>
     expect(readFileSync(join(project, "adapters", "jikanpy_py.py"), "utf8")).toMatch(/def getAnime\(self, p_id[^\n]*\n[^\n]*\n\s+return self\._call\("anime", id=p_id\)/);
   });
 
-  it("says it could not read the SDK and exits 1 instead of listing operations as missing", async () => {
+  // Behavior changed on purpose (PR 4 S1, founder default D6): an SDK the reader does not judge is
+  // "cannot judge", exit 2, where it was exit 1. The verdict is the reader's judgment of the package.
+  it("says it could not read the SDK and exits 2 instead of listing operations as missing", async () => {
     const result = await runAdapt({ ir, positionals: ["jikanpy"], fromDir: join(FIX, "jikanpy", "jikanpy"), projectRoot: tempDir("lockstep-adapt-jikan-") });
     expect(result.runs[0]!.coverage.readable).toMatchObject({ routed: 0, verdict: "unreadable" });
+    expect(result.runs[0]!.coverage.missing).toEqual([]);
     expect(result.stdout).not.toMatch(/missing from the SDK/);
     expect(result.stdout).toMatch(/0 of 1 operations mapped by route/);
-    expect(result.stderr).toMatch(/could not read this SDK/);
-    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/could not read this SDK, not judged: .*\(call-style-unread\)/);
+    expect(result.exitCode).toBe(2);
   });
 });
 
@@ -295,6 +298,11 @@ describe("reviewed mappings reach audit and trust", () => {
 // Generator-built SDKs, the style most target customers ship. v2 found zero client methods on
 // openai (Stainless) and @whop/sdk (Fern), npm and PyPI, and exited 2. The fixtures reproduce
 // the shapes that broke it; the PR body has the same check on the published packages.
+// Behavior changed on purpose (PR 4 S1, D6): adapt exits 2 when the reader does not judge the
+// package. The S1 reader counts the Stainless transport's own this.request calls and Fern's
+// core.fetcher calls as unread sites (3 of 5 and 3 of 6 sites read), so those two fixtures are not
+// judged yet and exit 2 with nothing called missing, where they exited 0; the mappings are unchanged.
+// A dialect pack (S2) or the TypeScript evaluator (S4a) reads those sites and brings them back to 0.
 describe("generator-built SDKs", () => {
   const rowsOf = async (dir: string, spec: string) => {
     const result = await runAdapt({ ir: loadOpenApi(join(FIX, spec)), positionals: [], fromDir: join(FIX, dir), projectRoot: tempDir("lockstep-adapt-gen-") });
@@ -305,7 +313,8 @@ describe("generator-built SDKs", () => {
 
   it("reads a Stainless TypeScript client: namespace-built fields, two classes named Completions, path`` tags", async () => {
     const { result, run, row } = await rowsOf("stainless-js", "stainless.yaml");
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode).toBe(2);
+    expect(run.coverage).toMatchObject({ missing: [], judgment: { judged: false, code: "call-style-unread" } });
     expect(run.surface.entry).toEqual({ kind: "class", exportName: "Acme", args: [{ kind: "options", keys: { token: "apiKey", baseUrl: "baseURL" } }] });
     expect(row("createCompletion")).toMatchObject({ target: "completions.create", confidence: "high" });
     expect(row("createChatCompletion")).toMatchObject({ target: "chat.completions.create", confidence: "high" });
@@ -316,7 +325,8 @@ describe("generator-built SDKs", () => {
 
   it("reads a Fern client: lazy getters, private __methods in __awaiter, and same-named classes kept apart", async () => {
     const { result, run, row } = await rowsOf("fern-js", "fern.yaml");
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode).toBe(2);
+    expect(run.coverage).toMatchObject({ missing: [], judgment: { judged: false, code: "call-style-unread" } });
     expect(run.surface.entry).toMatchObject({ kind: "class", exportName: "AcmeClient", args: [{ kind: "options", keys: { token: "token", baseUrl: "baseUrl" } }] });
     expect(row("listFees")).toMatchObject({ target: "fees.list", confidence: "high" });
     expect(row("listUserFees")).toMatchObject({ target: "users.fees.list", confidence: "high" });
@@ -338,7 +348,38 @@ describe("generator-built SDKs", () => {
     const { result, run, row } = await rowsOf("decl-only", "fern.yaml");
     expect(row("getUser")).toMatchObject({ target: "users.retrieve", evidence: "name", confidence: "low" });
     expect(run.surface.notes.join(" ")).toMatch(/matched by name only/);
-    expect(result.exitCode).toBe(1);
+    // D6: not judged is cannot judge, exit 2 (it was 1).
+    expect(result.exitCode).toBe(2);
+  });
+});
+
+// stripe on PyPI: adapt roots its surface at the client class it picks, and every method of that
+// sub-graph read, so the old ratio said "read" and 538 operations were called missing. The reader
+// weighs the whole package; the rest of it sends requests nobody read, so nothing is called missing.
+describe("a surface rooted at a sub-client is judged by the package it sits in", () => {
+  const ir = loadOpenApi(join(FIX, "notes.yaml"));
+  const fromDir = resolve("test/fixtures/read/claims/sub-client-py/notes_sub");
+
+  it("is not judged, exits 2 and calls 0 operations missing", async () => {
+    const result = await runAdapt({ ir, positionals: ["notes-sub"], fromDir, language: "py", projectRoot: tempDir("lockstep-adapt-sub-") });
+    const run = result.runs[0]!;
+    expect(run.mappings.filter((mapping) => mapping.evidence === "route").map((mapping) => `${mapping.method} ${mapping.path} ${mapping.target}`)).toEqual(["GET /notes notes.list", "GET /notes/{id} notes.get"]);
+    expect(run.coverage.judgment).toEqual({ judged: false, basis: "2 of 7 sites read, under the 0.8 bar; most unread calls go through _session.request (5)", code: "call-style-unread" });
+    expect(run.coverage.missing).toEqual([]);
+    expect(run.coverage.unproven.map((row) => row.operationId).sort()).toEqual(["createNote", "deleteNote", "login", "updateNote", "uploadAttachment"]);
+    expect(result.stdout).not.toMatch(/missing from the SDK:/);
+    expect(result.exitCode).toBe(2);
+  });
+
+  it("calls an operation missing only with a proof when the package is judged", async () => {
+    const result = await runAdapt({ ir, positionals: [], fromDir: join(FIX, "notes-js"), projectRoot: tempDir("lockstep-adapt-notes-") });
+    const coverage = result.runs[0]!.coverage;
+    expect(coverage.judgment.judged).toBe(true);
+    expect(coverage.missing.map((row) => row.operationId)).toEqual(["login", "uploadAttachment"]);
+    // notes-js sends PUT /notes/{id} where the spec says PATCH: its path literal names the route, so that
+    // is a verb disagreement to look at, never an absence.
+    expect(coverage.unproven.map((row) => row.operationId)).toEqual(["updateNote"]);
+    expect(result.exitCode).toBe(0);
   });
 });
 

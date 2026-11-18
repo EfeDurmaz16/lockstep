@@ -1,0 +1,3768 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/cli-mcp",
+  "level": "wire",
+  "tool": "read",
+  "source": "codeload tarballs of each CLI and MCP repository at its fleets.lock.json sha (stripe-cli: HEAD of 2026-11-18) and of each sibling SDK at the sha named in sibling, read as text; per source the method field says how; table rows and SDK methods were listed with small scripts over the files (stage scratch, not committed) and every mapping rule was checked by reading the code; no Lockstep reader was run",
+  "provenance": "hand-checked",
+  "labeledBy": "c0-labels-fleet labeling agent; no independent skeptic pass yet (the optional skeptic field is unset on every command)",
+  "labeledAt": "2026-11-18",
+  "keyRule": "operationKey is METHOD plus the path from the host root (base path included: /api/v1 for Mercury, /openai/v1 for Groq, /developer/v1 for Ramp, /api.xro/2.0 for Xero). Holes keep the name the code or spec uses; Stainless SDK paths built with fmt.Sprintf carry anonymous holes ({}). Compare through routeShape. null: the command or tool sends no API request (local work, static data, a docs file, or a generic request whose URL the user passes). also lists other operations the same command sends; a mapping to operationKey or to any entry of also is right.",
+  "rule": "file and line point at the code that fixes the operation: the table row, the spec entry, or the call site in the CLI or MCP repository (for delegation, the note names the sibling SDK method and its file and line). population says what the commands were drawn from; seed is set when more than 40 were present and 40 were drawn with src/stats seededShuffle(names, seed).slice(0, 40), names sorted.",
+  "counts": {
+    "sources": 17,
+    "cli": 10,
+    "mcp": 7,
+    "commands": 476,
+    "withOperation": 456,
+    "noOperation": 20,
+    "delegating": 6,
+    "sampledSources": 9,
+    "heldOut": 0,
+    "notLabeled": 28,
+    "plan": "about 30 CLI and MCP sources"
+  },
+  "sources": [
+    {
+      "org": "groq",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "groq/groq-mcp-server",
+      "sha": "34da4ef1f97c362eff5f02d297cee3aece112fb0",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "read by hand: every @mcp.tool in server.py followed into its src/ module",
+      "population": "all 17 tools (server.py @mcp.tool)",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "seed": null,
+      "commands": [
+        {
+          "name": "text_to_speech",
+          "operationKey": "POST /openai/v1/audio/speech",
+          "file": "src/groq_tts.py",
+          "line": 80
+        },
+        {
+          "name": "list_voices",
+          "operationKey": null,
+          "file": "src/groq_tts.py",
+          "line": 105,
+          "note": "static voice list, no request"
+        },
+        {
+          "name": "transcribe_audio",
+          "operationKey": "POST /openai/v1/audio/transcriptions",
+          "file": "src/groq_stt.py",
+          "line": 92
+        },
+        {
+          "name": "translate_audio",
+          "operationKey": "POST /openai/v1/audio/translations",
+          "file": "src/groq_stt.py",
+          "line": 173
+        },
+        {
+          "name": "list_stt_models",
+          "operationKey": null,
+          "file": "src/groq_stt.py",
+          "line": 214,
+          "note": "static model table"
+        },
+        {
+          "name": "analyze_image",
+          "operationKey": "POST /openai/v1/chat/completions",
+          "file": "src/groq_vision.py",
+          "line": 181
+        },
+        {
+          "name": "analyze_image_json",
+          "operationKey": "POST /openai/v1/chat/completions",
+          "file": "src/groq_vision.py",
+          "line": 282
+        },
+        {
+          "name": "chat_completion",
+          "operationKey": "POST /openai/v1/chat/completions",
+          "file": "src/groq_ttt.py",
+          "line": 124
+        },
+        {
+          "name": "list_chat_models",
+          "operationKey": null,
+          "file": "src/groq_ttt.py",
+          "line": 173,
+          "note": "static model table"
+        },
+        {
+          "name": "play_audio",
+          "operationKey": null,
+          "file": "server.py",
+          "line": 417,
+          "note": "local playback"
+        },
+        {
+          "name": "get_groq_documentation_full",
+          "operationKey": null,
+          "file": "src/groq_docs.py",
+          "line": 21,
+          "note": "fetches console.groq.com/llms-full.txt, a docs file, not an API operation"
+        },
+        {
+          "name": "get_groq_documentation_summary",
+          "operationKey": null,
+          "file": "src/groq_docs.py",
+          "line": 21,
+          "note": "fetches console.groq.com/llms.txt, a docs file"
+        },
+        {
+          "name": "batch_process",
+          "operationKey": "POST /openai/v1/batches",
+          "file": "src/groq_batch.py",
+          "line": 87,
+          "note": "also POST /openai/v1/files first (src/groq_batch.py:57)"
+        },
+        {
+          "name": "batch_status",
+          "operationKey": "GET /openai/v1/batches/{batch_id}",
+          "file": "src/groq_batch.py",
+          "line": 103
+        },
+        {
+          "name": "batch_results",
+          "operationKey": "GET /openai/v1/files/{file_id}/content",
+          "file": "src/groq_batch.py",
+          "line": 123
+        },
+        {
+          "name": "list_batches",
+          "operationKey": "GET /openai/v1/batches",
+          "file": "src/groq_batch.py",
+          "line": 189
+        },
+        {
+          "name": "compound_tool",
+          "operationKey": "POST /openai/v1/chat/completions",
+          "file": "src/groq_compound.py",
+          "line": 141,
+          "note": "streaming branch; the non-stream branch posts the same route at :211"
+        }
+      ]
+    },
+    {
+      "org": "ramp-public",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "ramp-public/ramp_mcp",
+      "sha": "b31c0b409cf167c2012e0b12f166397a3f302d2d",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "read by hand: server.add_tool calls in src/ramp_mcp/__init__.py, each tool in src/ramp_mcp/tools.py; list endpoints go through RampAsyncClient.paginate_list_endpoint (GET, src/ramp_mcp/client.py:83)",
+      "population": "all 19 tools",
+      "baseUrl": "https://api.ramp.com/developer/v1",
+      "seed": null,
+      "commands": [
+        {
+          "name": "load_transactions",
+          "operationKey": "GET /developer/v1/transactions",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 152
+        },
+        {
+          "name": "load_spend_export",
+          "operationKey": "GET /developer/v1/spend-export",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 176
+        },
+        {
+          "name": "load_receipts",
+          "operationKey": "GET /developer/v1/receipts",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 206
+        },
+        {
+          "name": "load_reimbursements",
+          "operationKey": "GET /developer/v1/reimbursements",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 235
+        },
+        {
+          "name": "load_bills",
+          "operationKey": "GET /developer/v1/bills",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 264
+        },
+        {
+          "name": "load_locations",
+          "operationKey": "GET /developer/v1/locations",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 281
+        },
+        {
+          "name": "load_departments",
+          "operationKey": "GET /developer/v1/departments",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 292
+        },
+        {
+          "name": "load_bank_accounts",
+          "operationKey": "GET /developer/v1/bank_accounts",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 309
+        },
+        {
+          "name": "load_vendors",
+          "operationKey": "GET /developer/v1/vendors",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 340
+        },
+        {
+          "name": "load_vendor_bank_accounts",
+          "operationKey": "GET /developer/v1/vendors/{vendor_id}/accounts",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 355
+        },
+        {
+          "name": "load_entities",
+          "operationKey": "GET /developer/v1/entities",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 372
+        },
+        {
+          "name": "load_spend_limits",
+          "operationKey": "GET /developer/v1/limits",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 389
+        },
+        {
+          "name": "load_spend_programs",
+          "operationKey": "GET /developer/v1/spend-programs",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 400
+        },
+        {
+          "name": "load_users",
+          "operationKey": "GET /developer/v1/users",
+          "file": "src/ramp_mcp/tools.py",
+          "line": 420
+        },
+        {
+          "name": "get_ramp_categories",
+          "operationKey": null,
+          "file": "src/ramp_mcp/tools.py",
+          "line": 103,
+          "note": "static category table"
+        },
+        {
+          "name": "get_currencies",
+          "operationKey": null,
+          "file": "src/ramp_mcp/tools.py",
+          "line": 111,
+          "note": "static currency enum"
+        },
+        {
+          "name": "clear_table",
+          "operationKey": null,
+          "file": "src/ramp_mcp/tools.py",
+          "line": 66,
+          "note": "local SQLite"
+        },
+        {
+          "name": "process_data",
+          "operationKey": null,
+          "file": "src/ramp_mcp/tools.py",
+          "line": 75,
+          "note": "local SQLite"
+        },
+        {
+          "name": "execute_query",
+          "operationKey": null,
+          "file": "src/ramp_mcp/tools.py",
+          "line": 88,
+          "note": "local SQLite"
+        }
+      ]
+    },
+    {
+      "org": "netlify",
+      "label": "nf-mcp",
+      "kind": "mcp",
+      "repo": "netlify/netlify-mcp",
+      "sha": "8b733c65566af1ccb2a92987211802c98388f926",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "read by hand: each DomainTool's operation and the getAPIJSONResult or authenticatedFetch call in its cb (src/utils/api-networking.ts sends to api.netlify.com)",
+      "population": "the 14 domain tools with one API request; multi-request tools (manage-project-env-vars, manage-form-submissions, import-claude-design, deploy-watch), extension tools (they call extension hosts) and observability tools are not labeled",
+      "baseUrl": "https://api.netlify.com",
+      "seed": null,
+      "commands": [
+        {
+          "name": "get-user",
+          "operationKey": "GET /api/v1/user",
+          "file": "src/tools/user-tools/get-user.ts",
+          "line": 19
+        },
+        {
+          "name": "get-teams",
+          "operationKey": "GET /api/v1/accounts",
+          "file": "src/tools/team-tools/get-teams.ts",
+          "line": 20
+        },
+        {
+          "name": "get-team",
+          "operationKey": "GET /api/v1/accounts/{teamId}",
+          "file": "src/tools/team-tools/get-team.ts",
+          "line": 22
+        },
+        {
+          "name": "get-team-env-vars",
+          "operationKey": "GET /api/v1/accounts/{teamId}/env",
+          "file": "src/tools/team-tools/get-team-env-vars.ts",
+          "line": 21
+        },
+        {
+          "name": "get-deploy",
+          "operationKey": "GET /api/v1/deploys/{deployId}",
+          "file": "src/tools/deploy-tools/get-deploy.ts",
+          "line": 21
+        },
+        {
+          "name": "get-deploy-for-site",
+          "operationKey": "GET /api/v1/sites/{siteId}/deploys/{deployId}",
+          "file": "src/tools/deploy-tools/get-deploy-for-site.ts",
+          "line": 23
+        },
+        {
+          "name": "deploy-site",
+          "operationKey": null,
+          "file": "src/tools/deploy-tools/deploy-site.ts",
+          "line": 45,
+          "note": "sends nothing itself: it mints a proxy token that allows POST /api/v1/sites/{siteId}/builds and returns a command for the agent to run"
+        },
+        {
+          "name": "get-project",
+          "operationKey": "GET /api/v1/sites/{siteId}",
+          "file": "src/tools/project-tools/get-project.ts",
+          "line": 22
+        },
+        {
+          "name": "get-projects",
+          "operationKey": "GET /api/v1/sites",
+          "file": "src/tools/project-tools/get-projects.ts",
+          "line": 30,
+          "note": "with a team slug it sends GET /api/v1/{teamSlug}/sites (:28)"
+        },
+        {
+          "name": "get-forms-for-project",
+          "operationKey": "GET /api/v1/sites/{siteId}/forms",
+          "file": "src/tools/project-tools/get-forms-for-project.ts",
+          "line": 22
+        },
+        {
+          "name": "create-new-project",
+          "operationKey": "POST /api/v1/sites",
+          "file": "src/tools/project-tools/create-new-project.ts",
+          "line": 46
+        },
+        {
+          "name": "update-project-name",
+          "operationKey": "PUT /api/v1/sites/{siteId}",
+          "file": "src/tools/project-tools/update-project-name.ts",
+          "line": 30
+        },
+        {
+          "name": "update-visitor-access-controls",
+          "operationKey": "PUT /api/v1/sites/{siteId}",
+          "file": "src/tools/project-tools/update-visitor-access-controls.ts",
+          "line": 61
+        },
+        {
+          "name": "update-forms",
+          "operationKey": "PUT /api/v1/sites/{siteId}",
+          "file": "src/tools/project-tools/update-project-forms.ts",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "org": "postmark",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "ActiveCampaign/postmark-cli",
+      "sha": "41f256e4027bd06773f208434398cb20497767d0",
+      "stratum": "buyer",
+      "heldOut": false,
+      "sibling": {
+        "repo": "ActiveCampaign/postmark.js",
+        "sha": "dc6e49a48eea1a1b3445258befa09e0365e60160",
+        "package": "npm:postmark (the CLI asks for ^4; the pinned source is 5.1.1, the routes of these methods are the same)"
+      },
+      "method": "read by hand: each yargs command module in src/commands/** and the postmark.js client method it calls, followed into the sibling's src/client/ServerClient.ts and AccountClient.ts",
+      "population": "all 7 commands",
+      "baseUrl": "https://api.postmarkapp.com",
+      "seed": null,
+      "commands": [
+        {
+          "name": "email raw",
+          "operationKey": "POST /email",
+          "file": "src/commands/email/raw.ts",
+          "line": 91,
+          "note": "client.sendEmail; postmark.js src/client/ServerClient.ts:112"
+        },
+        {
+          "name": "email template",
+          "operationKey": "POST /email/withTemplate",
+          "file": "src/commands/email/template.ts",
+          "line": 93,
+          "note": "client.sendEmailWithTemplate; ServerClient.ts:134"
+        },
+        {
+          "name": "servers list",
+          "operationKey": "GET /servers",
+          "file": "src/commands/servers/list.ts",
+          "line": 97,
+          "note": "AccountClient.getServers"
+        },
+        {
+          "name": "templates pull",
+          "operationKey": "GET /templates",
+          "file": "src/commands/templates/pull.ts",
+          "line": 109,
+          "also": [
+            "GET /templates/{idOrAlias}"
+          ],
+          "note": "then GET /templates/{idOrAlias} per template (:160)"
+        },
+        {
+          "name": "templates push",
+          "operationKey": "PUT /templates/{idOrAlias}",
+          "file": "src/commands/templates/push.ts",
+          "line": 412,
+          "also": [
+            "POST /templates",
+            "GET /templates",
+            "GET /templates/{idOrAlias}"
+          ],
+          "note": "creates with POST /templates (:410) when the template is new; reads GET /templates first (:122)"
+        },
+        {
+          "name": "templates preview",
+          "operationKey": "POST /templates/validate",
+          "file": "src/commands/templates/preview.ts",
+          "line": 192,
+          "note": "local preview server that validates through the API"
+        },
+        {
+          "name": "cheats",
+          "operationKey": null,
+          "file": "src/commands/cheats.ts",
+          "line": 1,
+          "note": "prints a cheat sheet"
+        }
+      ]
+    },
+    {
+      "org": "salesforcecli",
+      "label": "plugin-api",
+      "kind": "cli",
+      "repo": "salesforcecli/plugin-api",
+      "sha": "74f34f1e2058e464d854b43227ba39f56bfdf715",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "read by hand: the two oclif commands",
+      "population": "both commands",
+      "baseUrl": "the org's instance URL",
+      "seed": null,
+      "commands": [
+        {
+          "name": "api request rest",
+          "operationKey": null,
+          "file": "src/commands/api/request/rest.ts",
+          "line": 116,
+          "note": "generic: the user passes the URL and the verb (--method); no operation is fixed by the code"
+        },
+        {
+          "name": "api request graphql",
+          "operationKey": "POST /services/data/v{apiVersion}/graphql",
+          "file": "src/commands/api/request/graphql.ts",
+          "line": 54,
+          "note": "one GraphQL endpoint"
+        }
+      ]
+    },
+    {
+      "org": "pagerduty",
+      "label": "python-pagerduty",
+      "kind": "cli",
+      "repo": "PagerDuty/python-pagerduty",
+      "sha": "2791763da87327e2b5c5d00bca3229ad153ec4c1",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "read by hand: the argparse actions of pagerduty/cli.py and EventsApiV2Client in the same repository",
+      "population": "the 3 actions of the Events API v2 CLI (pagerduty/cli.py)",
+      "baseUrl": "https://events.pagerduty.com",
+      "seed": null,
+      "commands": [
+        {
+          "name": "trigger",
+          "operationKey": "POST /v2/enqueue",
+          "file": "pagerduty/cli.py",
+          "line": 56,
+          "note": "client.trigger -> send_event, pagerduty/events_api_v2_client.py:168"
+        },
+        {
+          "name": "acknowledge",
+          "operationKey": "POST /v2/enqueue",
+          "file": "pagerduty/cli.py",
+          "line": 65,
+          "note": "client.acknowledge -> send_event"
+        },
+        {
+          "name": "resolve",
+          "operationKey": "POST /v2/enqueue",
+          "file": "pagerduty/cli.py",
+          "line": 74,
+          "note": "client.resolve -> send_event"
+        }
+      ]
+    },
+    {
+      "org": "github",
+      "label": "gh-mcp-server",
+      "kind": "mcp",
+      "repo": "github/github-mcp-server",
+      "sha": "4e6e6c053e48aac182f7768162fef2ad42fe7d5f",
+      "stratum": "well-known",
+      "heldOut": false,
+      "sibling": {
+        "repo": "google/go-github",
+        "sha": "5149b4d74590b63154fcc43c4dac05e881f9aea3",
+        "package": "github.com/google/go-github/v92 v92.0.0 (go.mod; tag resolved once through the unauthenticated GitHub API)"
+      },
+      "method": "the first go-github call in each tool function, mapped to the sibling's //meta:operation annotation; then read by hand to pick the call that does the tool's work (scripts in the stage scratch, no Lockstep reader)",
+      "population": "the 63 tools whose function calls a go-github method (118 tools in all; the 29 GraphQL-only tools and the 26 that dispatch through helpers are outside the population)",
+      "baseUrl": "https://api.github.com",
+      "seed": "cli-mcp-2026-11-18:github/github-mcp-server",
+      "commands": [
+        {
+          "name": "add_issue_comment_reaction",
+          "operationKey": "POST /repos/{owner}/{repo}/issues/comments/{comment_id}/reactions",
+          "file": "pkg/github/issues_granular.go",
+          "line": 1270
+        },
+        {
+          "name": "add_issue_reaction",
+          "operationKey": "POST /repos/{owner}/{repo}/issues/{issue_number}/reactions",
+          "file": "pkg/github/issues_granular.go",
+          "line": 1143
+        },
+        {
+          "name": "add_pull_request_review_comment_reaction",
+          "operationKey": "POST /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions",
+          "file": "pkg/github/pullrequests_granular.go",
+          "line": 730
+        },
+        {
+          "name": "add_reply_to_pull_request_comment",
+          "operationKey": "POST /repos/{owner}/{repo}/pulls/{pull_number}/comments",
+          "file": "pkg/github/pullrequests.go",
+          "line": 1359,
+          "also": [
+            "POST /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions"
+          ],
+          "note": "PullRequests.CreateCommentInReplyTo (go-github meta:operation)"
+        },
+        {
+          "name": "create_branch",
+          "operationKey": "POST /repos/{owner}/{repo}/git/refs",
+          "file": "pkg/github/repositories.go",
+          "line": 1618,
+          "also": [
+            "GET /repos/{owner}/{repo}",
+            "GET /repos/{owner}/{repo}/git/ref/{ref}"
+          ]
+        },
+        {
+          "name": "create_gist",
+          "operationKey": "POST /gists",
+          "file": "pkg/github/gists.go",
+          "line": 248
+        },
+        {
+          "name": "create_issue",
+          "operationKey": "POST /repos/{owner}/{repo}/issues",
+          "file": "pkg/github/issues_granular.go",
+          "line": 177
+        },
+        {
+          "name": "create_pull_request",
+          "operationKey": "POST /repos/{owner}/{repo}/pulls",
+          "file": "pkg/github/pullrequests.go",
+          "line": 856,
+          "also": [
+            "POST /repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers"
+          ]
+        },
+        {
+          "name": "create_repository",
+          "operationKey": "POST /user/repos",
+          "file": "pkg/github/repositories.go",
+          "line": 738,
+          "also": [
+            "POST /orgs/{org}/repos"
+          ],
+          "note": "POST /orgs/{org}/repos when an organization is given"
+        },
+        {
+          "name": "create_repository_ruleset",
+          "operationKey": "POST /repos/{owner}/{repo}/rulesets",
+          "file": "pkg/github/rulesets.go",
+          "line": 707,
+          "also": [
+            "POST /orgs/{org}/rulesets",
+            "POST /enterprises/{enterprise}/rulesets"
+          ],
+          "note": "organization and enterprise rulesets at :720 and :733"
+        },
+        {
+          "name": "delete_file",
+          "operationKey": "POST /repos/{owner}/{repo}/git/commits",
+          "file": "pkg/github/repositories.go",
+          "line": 1465,
+          "also": [
+            "GET /repos/{owner}/{repo}/git/ref/{ref}",
+            "GET /repos/{owner}/{repo}/git/commits/{commit_sha}",
+            "POST /repos/{owner}/{repo}/git/trees",
+            "PATCH /repos/{owner}/{repo}/git/refs/{ref}"
+          ],
+          "note": "a new commit without the file, then the ref moves"
+        },
+        {
+          "name": "fork_repository",
+          "operationKey": "POST /repos/{owner}/{repo}/forks",
+          "file": "pkg/github/repositories.go",
+          "line": 1288
+        },
+        {
+          "name": "get_code_scanning_alert",
+          "operationKey": "GET /repos/{owner}/{repo}/code-scanning/alerts/{alert_number}",
+          "file": "pkg/github/code_scanning.go",
+          "line": 66
+        },
+        {
+          "name": "get_commit",
+          "operationKey": "GET /repos/{owner}/{repo}/commits/{ref}",
+          "file": "pkg/github/repositories.go",
+          "line": 107
+        },
+        {
+          "name": "get_global_security_advisory",
+          "operationKey": "GET /advisories/{ghsa_id}",
+          "file": "pkg/github/security_advisories.go",
+          "line": 298
+        },
+        {
+          "name": "get_latest_release",
+          "operationKey": "GET /repos/{owner}/{repo}/releases/latest",
+          "file": "pkg/github/repositories.go",
+          "line": 2244
+        },
+        {
+          "name": "get_release_by_tag",
+          "operationKey": "GET /repos/{owner}/{repo}/releases/tags/{tag}",
+          "file": "pkg/github/repositories.go",
+          "line": 2329
+        },
+        {
+          "name": "get_repository_tree",
+          "operationKey": "GET /repos/{owner}/{repo}/git/trees/{tree_sha}",
+          "file": "pkg/github/git.go",
+          "line": 124,
+          "also": [
+            "GET /repos/{owner}/{repo}"
+          ]
+        },
+        {
+          "name": "list_code_scanning_alerts",
+          "operationKey": "GET /repos/{owner}/{repo}/code-scanning/alerts",
+          "file": "pkg/github/code_scanning.go",
+          "line": 164
+        },
+        {
+          "name": "list_commits",
+          "operationKey": "GET /repos/{owner}/{repo}/commits",
+          "file": "pkg/github/repositories.go",
+          "line": 294
+        },
+        {
+          "name": "list_dependabot_alerts",
+          "operationKey": "GET /repos/{owner}/{repo}/dependabot/alerts",
+          "file": "pkg/github/dependabot.go",
+          "line": 158
+        },
+        {
+          "name": "list_global_security_advisories",
+          "operationKey": "GET /advisories",
+          "file": "pkg/github/security_advisories.go",
+          "line": 137
+        },
+        {
+          "name": "list_issue_types",
+          "operationKey": "GET /orgs/{org}/issue-types",
+          "file": "pkg/github/issues.go",
+          "line": 1369
+        },
+        {
+          "name": "list_org_repository_security_advisories",
+          "operationKey": "GET /orgs/{org}/security-advisories",
+          "file": "pkg/github/security_advisories.go",
+          "line": 384
+        },
+        {
+          "name": "list_repository_collaborators",
+          "operationKey": "GET /repos/{owner}/{repo}/collaborators",
+          "file": "pkg/github/repositories.go",
+          "line": 3117
+        },
+        {
+          "name": "list_starred_repositories",
+          "operationKey": "GET /user/starred",
+          "file": "pkg/github/repositories.go",
+          "line": 2441,
+          "also": [
+            "GET /users/{username}/starred"
+          ],
+          "note": "GET /users/{username}/starred when a username is given (:2438)"
+        },
+        {
+          "name": "manage_notification_subscription",
+          "operationKey": "PUT /notifications/threads/{thread_id}/subscription",
+          "file": "pkg/github/notifications.go",
+          "line": 492,
+          "also": [
+            "DELETE /notifications/threads/{thread_id}/subscription"
+          ],
+          "note": "DELETE on the same route for the delete action (:497)"
+        },
+        {
+          "name": "manage_repository_notification_subscription",
+          "operationKey": "PUT /repos/{owner}/{repo}/subscription",
+          "file": "pkg/github/notifications.go",
+          "line": 603,
+          "also": [
+            "DELETE /repos/{owner}/{repo}/subscription"
+          ],
+          "note": "DELETE on the same route for the delete action (:608)"
+        },
+        {
+          "name": "mark_all_notifications_read",
+          "operationKey": "PUT /notifications",
+          "file": "pkg/github/notifications.go",
+          "line": 329,
+          "also": [
+            "PUT /repos/{owner}/{repo}/notifications"
+          ],
+          "note": "PUT /repos/{owner}/{repo}/notifications when a repository is given (:327)"
+        },
+        {
+          "name": "merge_pull_request",
+          "operationKey": "PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge",
+          "file": "pkg/github/pullrequests.go",
+          "line": 1767
+        },
+        {
+          "name": "push_files",
+          "operationKey": "POST /repos/{owner}/{repo}/git/commits",
+          "file": "pkg/github/repositories.go",
+          "line": 1827,
+          "also": [
+            "GET /repos/{owner}/{repo}/git/ref/{ref}",
+            "GET /repos/{owner}/{repo}/git/commits/{commit_sha}",
+            "POST /repos/{owner}/{repo}/git/trees",
+            "PATCH /repos/{owner}/{repo}/git/refs/{ref}"
+          ]
+        },
+        {
+          "name": "remove_issue_comment_reaction",
+          "operationKey": "DELETE /repos/{owner}/{repo}/issues/comments/{comment_id}/reactions/{reaction_id}",
+          "file": "pkg/github/issues_granular.go",
+          "line": 1334
+        },
+        {
+          "name": "request_copilot_review",
+          "operationKey": "POST /repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers",
+          "file": "pkg/github/copilot.go",
+          "line": 971
+        },
+        {
+          "name": "search_code",
+          "operationKey": "GET /search/code",
+          "file": "pkg/github/search.go",
+          "line": 325
+        },
+        {
+          "name": "search_repositories",
+          "operationKey": "GET /search/repositories",
+          "file": "pkg/github/search.go",
+          "line": 83
+        },
+        {
+          "name": "star_repository",
+          "operationKey": "PUT /user/starred/{owner}/{repo}",
+          "file": "pkg/github/repositories.go",
+          "line": 2554
+        },
+        {
+          "name": "unstar_repository",
+          "operationKey": "DELETE /user/starred/{owner}/{repo}",
+          "file": "pkg/github/repositories.go",
+          "line": 2620
+        },
+        {
+          "name": "update_gist",
+          "operationKey": "PATCH /gists/{gist_id}",
+          "file": "pkg/github/gists.go",
+          "line": 359
+        },
+        {
+          "name": "update_issue_state",
+          "operationKey": "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
+          "file": "pkg/github/issues_granular.go",
+          "line": 731,
+          "also": [
+            "GET /repos/{owner}/{repo}/issues/{issue_number}"
+          ],
+          "note": "raw client.NewRequest(ctx, \"PATCH\", apiURL, body); a duplicate_of check reads GET /repos/{owner}/{repo}/issues/{issue_number} first (:713)"
+        },
+        {
+          "name": "update_pull_request",
+          "operationKey": "PATCH /repos/{owner}/{repo}/pulls/{pull_number}",
+          "file": "pkg/github/pullrequests.go",
+          "line": 1091,
+          "also": [
+            "POST /repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers",
+            "GET /repos/{owner}/{repo}/pulls/{pull_number}"
+          ]
+        }
+      ]
+    },
+    {
+      "org": "launchdarkly",
+      "label": "ldcli",
+      "kind": "cli",
+      "repo": "launchdarkly/ldcli",
+      "sha": "9b9f5c5bb60344b3c5dd7bae0909773a89519586",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "route table: OperationData{HTTPMethod, Path} rows of NewOperationCmd in cmd/resources/resource_cmds.go (generated), command name = resource name plus Use; read with a regex over the file",
+      "population": "the 399 generated resource commands; hand-written commands (login, config, setup, dev-server, members, sourcemaps, ...) are not in the population",
+      "baseUrl": "https://app.launchdarkly.com",
+      "seed": "cli-mcp-2026-11-18:launchdarkly/ldcli",
+      "commands": [
+        {
+          "name": "account-usage-beta get-sdk-versions-details",
+          "operationKey": "GET /api/v2/usage/sdk-versions/details",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 1791
+        },
+        {
+          "name": "account-usage-beta get-stream-usage-by-sdk-version",
+          "operationKey": "GET /api/v2/usage/streams/{source}/bysdkversion",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 1965
+        },
+        {
+          "name": "agent-control create-prompt-snippet",
+          "operationKey": "POST /api/v2/projects/{projectKey}/ai-configs/prompt-snippets",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 4185
+        },
+        {
+          "name": "agent-control delete-ai-config-variation",
+          "operationKey": "DELETE /api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 2391
+        },
+        {
+          "name": "agent-control list-agent-optimizations",
+          "operationKey": "GET /api/v2/projects/{projectKey}/agent-optimizations",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 3361
+        },
+        {
+          "name": "agent-control list-ai-configs",
+          "operationKey": "GET /api/v2/projects/{projectKey}/ai-configs",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 2877
+        },
+        {
+          "name": "agent-control update-ai-config",
+          "operationKey": "PATCH /api/v2/projects/{projectKey}/ai-configs/{configKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 3735
+        },
+        {
+          "name": "agent-control update-ai-config-variation",
+          "operationKey": "PATCH /api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 3793
+        },
+        {
+          "name": "announcements create-public",
+          "operationKey": "POST /api/v2/announcements",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 4218
+        },
+        {
+          "name": "announcements update-public",
+          "operationKey": "PATCH /api/v2/announcements/{announcementId}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 4290
+        },
+        {
+          "name": "applications-beta delete",
+          "operationKey": "DELETE /api/v2/applications/{applicationKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 4310
+        },
+        {
+          "name": "code-refs delete-repository",
+          "operationKey": "DELETE /api/v2/code-refs/repositories/{repo}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 5225
+        },
+        {
+          "name": "code-refs list-branches",
+          "operationKey": "GET /api/v2/code-refs/repositories/{repo}/branches",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 5283
+        },
+        {
+          "name": "contexts list",
+          "operationKey": "GET /api/v2/projects/{projectKey}/environments/{environmentKey}/contexts/{kind}/{key}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 5779
+        },
+        {
+          "name": "contexts list-attribute-names",
+          "operationKey": "GET /api/v2/projects/{projectKey}/environments/{environmentKey}/context-attributes",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 5647
+        },
+        {
+          "name": "custom-roles list",
+          "operationKey": "GET /api/v2/roles",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 5921
+        },
+        {
+          "name": "data-export-destinations get",
+          "operationKey": "GET /api/v2/destinations/{projectKey}/{environmentKey}/{id}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 6018
+        },
+        {
+          "name": "environment-release-plans-beta create",
+          "operationKey": "POST /api/v2/projects/{projectKey}/environments/{environmentKey}/release-plans",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 6440
+        },
+        {
+          "name": "experiments create-iteration",
+          "operationKey": "POST /api/v2/projects/{projectKey}/environments/{environmentKey}/experiments/{experimentKey}/iterations",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 6962
+        },
+        {
+          "name": "flag-import-configurations-beta delete",
+          "operationKey": "DELETE /api/v2/integration-capabilities/flag-import/{projectKey}/{integrationKey}/{integrationId}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 7236
+        },
+        {
+          "name": "flag-import-configurations-beta trigger-flag-import-job",
+          "operationKey": "POST /api/v2/integration-capabilities/flag-import/{projectKey}/{integrationKey}/{integrationId}/trigger",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 7345
+        },
+        {
+          "name": "flags-beta list-dependent",
+          "operationKey": "GET /api/v2/flags/{projectKey}/{featureFlagKey}/dependent-flags",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 8297
+        },
+        {
+          "name": "holdouts list",
+          "operationKey": "GET /api/v2/projects/{projectKey}/environments/{environmentKey}/holdouts",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 8501
+        },
+        {
+          "name": "insights-deployments-beta create-deployment-event",
+          "operationKey": "POST /api/v2/engineering-insights/deployment-events",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 8946
+        },
+        {
+          "name": "integration-delivery-configurations-beta delete",
+          "operationKey": "DELETE /api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}/{integrationKey}/{id}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 9534
+        },
+        {
+          "name": "integration-delivery-configurations-beta validate",
+          "operationKey": "POST /api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}/{integrationKey}/{id}/validate",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 9687
+        },
+        {
+          "name": "layers list",
+          "operationKey": "GET /api/v2/projects/{projectKey}/layers",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 10055
+        },
+        {
+          "name": "metric-groups-beta list",
+          "operationKey": "GET /api/v2/projects/{projectKey}/metric-groups",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 10365
+        },
+        {
+          "name": "metrics get",
+          "operationKey": "GET /api/v2/metrics/{projectKey}/{metricKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 10455
+        },
+        {
+          "name": "relay-proxy-configs get",
+          "operationKey": "GET /api/v2/account/relay-auto-configs/{id}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 10933
+        },
+        {
+          "name": "release-pipelines-deprecated create-release-pipeline",
+          "operationKey": "POST /api/v2/projects/{projectKey}/release-pipelines",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 11263
+        },
+        {
+          "name": "release-pipelines-deprecated list-release-pipelines",
+          "operationKey": "GET /api/v2/projects/{projectKey}/release-pipelines",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 11121
+        },
+        {
+          "name": "release-pipelines-deprecated update-phase-status",
+          "operationKey": "PUT /api/v2/projects/{projectKey}/flags/{flagKey}/release/phases/{phaseId}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 11321
+        },
+        {
+          "name": "sdk-keys-beta replace-views",
+          "operationKey": "PUT /api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys/{sdkKeyKey}/views",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 11819
+        },
+        {
+          "name": "sdk-keys-beta update",
+          "operationKey": "PATCH /api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys/{sdkKeyKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 11743
+        },
+        {
+          "name": "segments get",
+          "operationKey": "GET /api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 12151
+        },
+        {
+          "name": "teams list-maintainers",
+          "operationKey": "GET /api/v2/teams/{teamKey}/maintainers",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 12737
+        },
+        {
+          "name": "views delete",
+          "operationKey": "DELETE /api/v2/projects/{projectKey}/views/{viewKey}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 12938
+        },
+        {
+          "name": "webhooks list",
+          "operationKey": "GET /api/v2/webhooks",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 13285
+        },
+        {
+          "name": "workflows delete",
+          "operationKey": "DELETE /api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/workflows/{workflowId}",
+          "file": "cmd/resources/resource_cmds.go",
+          "line": 13435
+        }
+      ]
+    },
+    {
+      "org": "stripe",
+      "label": "stripe-cli",
+      "kind": "cli",
+      "repo": "stripe/stripe-cli",
+      "sha": "6d8e5429f603467f504f34b5411a53c237139f4f",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "route table: resource.OperationSpec{Name, Path, Method} in pkg/cmd/resources/specs_gen.go, wired by resource.NewOperationCmd in resources_gen.go (generated); command name = namespace and resource path plus Name",
+      "population": "the 851 generated resource commands; hand-written commands (listen, trigger, logs tail, login, fixtures, ...) are not in the population",
+      "baseUrl": "https://api.stripe.com",
+      "seed": "cli-mcp-2026-11-18:stripe/stripe-cli",
+      "commands": [
+        {
+          "name": "accounts create",
+          "operationKey": "POST /v1/accounts",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 399
+        },
+        {
+          "name": "application_fees retrieve",
+          "operationKey": "GET /v1/application_fees/{id}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 2930
+        },
+        {
+          "name": "charges retrieve",
+          "operationKey": "GET /v1/charges/{charge}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 4725
+        },
+        {
+          "name": "coupons delete",
+          "operationKey": "DELETE /v1/coupons/{coupon}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 7267
+        },
+        {
+          "name": "credit_notes void_credit_note",
+          "operationKey": "POST /v1/credit_notes/{id}/void",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 7578
+        },
+        {
+          "name": "identity verification_sessions update",
+          "operationKey": "POST /v1/identity/verification_sessions/{session}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 9726
+        },
+        {
+          "name": "invoices add_lines",
+          "operationKey": "POST /v1/invoices/{invoice}/add_lines",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 10255
+        },
+        {
+          "name": "invoices update",
+          "operationKey": "POST /v1/invoices/{invoice}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 11225
+        },
+        {
+          "name": "issuing authorizations test_helpers respond",
+          "operationKey": "POST /v1/test_helpers/issuing/authorizations/{authorization}/fraud_challenges/respond",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 12662
+        },
+        {
+          "name": "issuing cardholders retrieve",
+          "operationKey": "GET /v1/issuing/cardholders/{cardholder}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 12889
+        },
+        {
+          "name": "issuing physical_bundles list",
+          "operationKey": "GET /v1/issuing/physical_bundles",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 14083
+        },
+        {
+          "name": "issuing transactions test_helpers create_unlinked_refund",
+          "operationKey": "POST /v1/test_helpers/issuing/transactions/create_unlinked_refund",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 14721
+        },
+        {
+          "name": "payment_intents update",
+          "operationKey": "POST /v1/payment_intents/{intent}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 19600
+        },
+        {
+          "name": "payment_method_configurations update",
+          "operationKey": "POST /v1/payment_method_configurations/{configuration}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 22837
+        },
+        {
+          "name": "payment_records report_payment_attempt_guaranteed",
+          "operationKey": "POST /v1/payment_records/{id}/report_payment_attempt_guaranteed",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 24532
+        },
+        {
+          "name": "payment_sources retrieve",
+          "operationKey": "GET /v1/customers/{customer}/sources/{id}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 24714
+        },
+        {
+          "name": "payouts cancel",
+          "operationKey": "POST /v1/payouts/{payout}/cancel",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 24720
+        },
+        {
+          "name": "preview v2 data schemas list",
+          "operationKey": "GET /v2/data/schemas",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 54231
+        },
+        {
+          "name": "preview v2 money_management adjustments list",
+          "operationKey": "GET /v2/money_management/adjustments",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 54369
+        },
+        {
+          "name": "radar early_fraud_warnings retrieve",
+          "operationKey": "GET /v1/radar/early_fraud_warnings/{early_fraud_warning}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 26949
+        },
+        {
+          "name": "subscription_schedules retrieve",
+          "operationKey": "GET /v1/subscription_schedules/{schedule}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 32231
+        },
+        {
+          "name": "tax locations retrieve",
+          "operationKey": "GET /v1/tax/locations/{location}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 34001
+        },
+        {
+          "name": "tax_codes list",
+          "operationKey": "GET /v1/tax_codes",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 33710
+        },
+        {
+          "name": "tax_ids retrieve",
+          "operationKey": "GET /v1/customers/{customer}/tax_ids/{id}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 33919
+        },
+        {
+          "name": "test_helpers issuing cards deliver_card",
+          "operationKey": "POST /v1/test_helpers/issuing/cards/{card}/shipping/deliver",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 38781
+        },
+        {
+          "name": "test_helpers treasury outbound_transfers update",
+          "operationKey": "POST /v1/test_helpers/treasury/outbound_transfers/{outbound_transfer}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 40113
+        },
+        {
+          "name": "three_d_secure authentications submit",
+          "operationKey": "POST /v1/three_d_secure/authentications/{authentication}/submit",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 40664
+        },
+        {
+          "name": "treasury inbound_transfers cancel",
+          "operationKey": "POST /v1/treasury/inbound_transfers/{inbound_transfer}/cancel",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 42276
+        },
+        {
+          "name": "treasury inbound_transfers test_helpers return_inbound_transfer",
+          "operationKey": "POST /v1/test_helpers/treasury/inbound_transfers/{id}/return",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 42393
+        },
+        {
+          "name": "v2 billing meter_events create",
+          "operationKey": "POST /v2/billing/meter_events",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 43412
+        },
+        {
+          "name": "v2 core account_person_tokens retrieve",
+          "operationKey": "GET /v2/core/accounts/{account_id}/person_tokens/{id}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 43856
+        },
+        {
+          "name": "v2 core accounts list",
+          "operationKey": "GET /v2/core/accounts",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 46140
+        },
+        {
+          "name": "v2 core event_destinations enable",
+          "operationKey": "POST /v2/core/event_destinations/{id}/enable",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 47421
+        },
+        {
+          "name": "v2 core vaults us_bank_accounts update",
+          "operationKey": "POST /v2/core/vault/us_bank_accounts/{id}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 47690
+        },
+        {
+          "name": "v2 money_management financial_accounts list",
+          "operationKey": "GET /v2/money_management/financial_accounts",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 47732
+        },
+        {
+          "name": "v2 money_management outbound_setup_intents create",
+          "operationKey": "POST /v2/money_management/outbound_setup_intents",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 48060
+        },
+        {
+          "name": "v2 money_management outbound_setup_intents list",
+          "operationKey": "GET /v2/money_management/outbound_setup_intents",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 48122
+        },
+        {
+          "name": "v2 money_management payout_intents retrieve",
+          "operationKey": "GET /v2/money_management/payout_intents/{id}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 48325
+        },
+        {
+          "name": "v2 money_management recipient_verifications create",
+          "operationKey": "POST /v2/money_management/recipient_verifications",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 48464
+        },
+        {
+          "name": "v2 money_management transaction_entrys retrieve",
+          "operationKey": "GET /v2/money_management/transaction_entries/{id}",
+          "file": "pkg/cmd/resources/specs_gen.go",
+          "line": 48535
+        }
+      ],
+      "pinnedBy": "HEAD resolved once through the unauthenticated GitHub API on 2026-11-18; not in fleets.lock.json"
+    },
+    {
+      "org": "amplitude",
+      "label": "developer-cli",
+      "kind": "cli",
+      "repo": "amplitude/developer-cli",
+      "sha": "3f9e3df4ab208532264e463d9ae58ff3204a3f89",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "route table: CLI_OPERATIONS {command, method, path} in src/generated/cli-manifest.ts (generated from the bundled spec)",
+      "population": "the 76 generated operations; the hand-coded auth and skills commands are not in the population",
+      "baseUrl": "https://amplitude.com (Developer API)",
+      "seed": "cli-mcp-2026-11-18:amplitude/developer-cli",
+      "commands": [
+        {
+          "name": "agent-analytics datasets add-sessions",
+          "operationKey": "POST /v1/projects/{project_id}/agent-analytics/datasets/{dataset_id}/sessions",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 304
+        },
+        {
+          "name": "agent-analytics datasets create",
+          "operationKey": "POST /v1/projects/{project_id}/agent-analytics/datasets",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 130
+        },
+        {
+          "name": "agent-analytics eval-runs list",
+          "operationKey": "GET /v1/projects/{project_id}/agent-analytics/eval-runs",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 535
+        },
+        {
+          "name": "agent-analytics eval-runs trigger",
+          "operationKey": "POST /v1/projects/{project_id}/agent-analytics/eval-runs",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 583
+        },
+        {
+          "name": "agent-analytics evaluators update",
+          "operationKey": "PATCH /v1/projects/{project_id}/agent-analytics/evaluators/{evaluator_stable_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 447
+        },
+        {
+          "name": "agent-analytics insights get",
+          "operationKey": "GET /v1/projects/{project_id}/agent-analytics/insights/{insight_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 98
+        },
+        {
+          "name": "agent-analytics insights list",
+          "operationKey": "GET /v1/projects/{project_id}/agent-analytics/insights",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 48
+        },
+        {
+          "name": "charts get",
+          "operationKey": "GET /v1/projects/{project_id}/charts/{chart_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 2374
+        },
+        {
+          "name": "destinations create",
+          "operationKey": "POST /v1/projects/{project_id}/destinations",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 8323
+        },
+        {
+          "name": "destinations generate-snowflake-rsa-key",
+          "operationKey": "POST /v1/projects/{project_id}/snowflake-keys",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 8603
+        },
+        {
+          "name": "destinations test-destination",
+          "operationKey": "POST /v1/projects/{project_id}/destinations/{id}/test",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 8564
+        },
+        {
+          "name": "event-properties delete",
+          "operationKey": "DELETE /v1/projects/{project_id}/events/{event_id}/event-properties/{event_property_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1538
+        },
+        {
+          "name": "event-properties get",
+          "operationKey": "GET /v1/projects/{project_id}/events/{event_id}/event-properties/{event_property_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1594
+        },
+        {
+          "name": "event-properties update",
+          "operationKey": "PATCH /v1/projects/{project_id}/events/{event_id}/event-properties/{event_property_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1633
+        },
+        {
+          "name": "events check-ingestion",
+          "operationKey": "POST /v1/projects/{project_id}/events/check-recent-ingestion",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1193
+        },
+        {
+          "name": "events delete",
+          "operationKey": "DELETE /v1/projects/{project_id}/events/{event_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1243
+        },
+        {
+          "name": "events list",
+          "operationKey": "GET /v1/projects/{project_id}/events",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1102
+        },
+        {
+          "name": "events scheduled-actions delete",
+          "operationKey": "DELETE /v1/projects/{project_id}/scheduled-event-actions",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1742
+        },
+        {
+          "name": "events scheduled-actions get",
+          "operationKey": "GET /v1/projects/{project_id}/scheduled-event-actions/{scheduled_event_action_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1978
+        },
+        {
+          "name": "events update",
+          "operationKey": "PATCH /v1/projects/{project_id}/events/{event_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 1320
+        },
+        {
+          "name": "flags get",
+          "operationKey": "GET /v1/projects/{project_id}/flags/{flag_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 3170
+        },
+        {
+          "name": "flags list",
+          "operationKey": "GET /v1/projects/{project_id}/flags",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 2845
+        },
+        {
+          "name": "guides archive",
+          "operationKey": "DELETE /v1/projects/{project_id}/guides/{guide_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 4196
+        },
+        {
+          "name": "guides create",
+          "operationKey": "POST /v1/projects/{project_id}/guides",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 3371
+        },
+        {
+          "name": "guides get",
+          "operationKey": "GET /v1/projects/{project_id}/guides/{guide_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 4244
+        },
+        {
+          "name": "heatmaps click-map",
+          "operationKey": "POST /v1/projects/{project_id}/heatmaps/click-map",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 2586
+        },
+        {
+          "name": "mcp-analytics taxonomy get",
+          "operationKey": "GET /v1/projects/{project_id}/mcp-analytics/servers/{server_id}/taxonomy",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 712
+        },
+        {
+          "name": "mcp-analytics topics get",
+          "operationKey": "GET /v1/projects/{project_id}/mcp-analytics/servers/{server_id}/topics/{topic_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 752
+        },
+        {
+          "name": "metrics get",
+          "operationKey": "GET /v1/projects/{project_id}/metrics/{metric_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 2555
+        },
+        {
+          "name": "metrics list",
+          "operationKey": "GET /v1/projects/{project_id}/metrics",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 2490
+        },
+        {
+          "name": "surveys archive",
+          "operationKey": "DELETE /v1/projects/{project_id}/surveys/{survey_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 6565
+        },
+        {
+          "name": "surveys create",
+          "operationKey": "POST /v1/projects/{project_id}/surveys",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 5740
+        },
+        {
+          "name": "surveys get",
+          "operationKey": "GET /v1/projects/{project_id}/surveys/{survey_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 6613
+        },
+        {
+          "name": "surveys list",
+          "operationKey": "GET /v1/projects/{project_id}/surveys",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 5664
+        },
+        {
+          "name": "themes create",
+          "operationKey": "POST /v1/projects/{project_id}/themes",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 8087
+        },
+        {
+          "name": "themes get",
+          "operationKey": "GET /v1/projects/{project_id}/themes/{theme_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 8146
+        },
+        {
+          "name": "themes list",
+          "operationKey": "GET /v1/projects/{project_id}/themes",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 8033
+        },
+        {
+          "name": "themes update",
+          "operationKey": "PATCH /v1/projects/{project_id}/themes/{theme_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 8186
+        },
+        {
+          "name": "user-properties get",
+          "operationKey": "GET /v1/projects/{project_id}/user-properties/{user_property_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 2205
+        },
+        {
+          "name": "user-properties update",
+          "operationKey": "PATCH /v1/projects/{project_id}/user-properties/{user_property_id}",
+          "file": "src/generated/cli-manifest.ts",
+          "line": 2235
+        }
+      ]
+    },
+    {
+      "org": "makenotion",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "makenotion/notion-mcp-server",
+      "sha": "cf16e5c20bfbfb98ecec1227f210ef0ae3abebe5",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "route table: the server reads scripts/notion-openapi.json at start (src/init-server.ts:37) and makes one tool per operation, named API-<operationId> (src/openapi-mcp-server/mcp/proxy.ts:170); each operation read from the spec file",
+      "population": "all 24 operations of the bundled spec",
+      "baseUrl": "https://api.notion.com",
+      "seed": null,
+      "commands": [
+        {
+          "name": "API-get-user",
+          "operationKey": "GET /v1/users/{user_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 305
+        },
+        {
+          "name": "API-get-users",
+          "operationKey": "GET /v1/users",
+          "file": "scripts/notion-openapi.json",
+          "line": 353
+        },
+        {
+          "name": "API-get-self",
+          "operationKey": "GET /v1/users/me",
+          "file": "scripts/notion-openapi.json",
+          "line": 411
+        },
+        {
+          "name": "API-post-search",
+          "operationKey": "POST /v1/search",
+          "file": "scripts/notion-openapi.json",
+          "line": 553
+        },
+        {
+          "name": "API-get-block-children",
+          "operationKey": "GET /v1/blocks/{block_id}/children",
+          "file": "scripts/notion-openapi.json",
+          "line": 662
+        },
+        {
+          "name": "API-patch-block-children",
+          "operationKey": "PATCH /v1/blocks/{block_id}/children",
+          "file": "scripts/notion-openapi.json",
+          "line": 739
+        },
+        {
+          "name": "API-retrieve-a-block",
+          "operationKey": "GET /v1/blocks/{block_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 825
+        },
+        {
+          "name": "API-update-a-block",
+          "operationKey": "PATCH /v1/blocks/{block_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 884
+        },
+        {
+          "name": "API-delete-a-block",
+          "operationKey": "DELETE /v1/blocks/{block_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 964
+        },
+        {
+          "name": "API-retrieve-a-page",
+          "operationKey": "GET /v1/pages/{page_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 1025
+        },
+        {
+          "name": "API-patch-page",
+          "operationKey": "PATCH /v1/pages/{page_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 1092
+        },
+        {
+          "name": "API-post-page",
+          "operationKey": "POST /v1/pages",
+          "file": "scripts/notion-openapi.json",
+          "line": 1218
+        },
+        {
+          "name": "API-retrieve-a-page-property",
+          "operationKey": "GET /v1/pages/{page_id}/properties/{property_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 1310
+        },
+        {
+          "name": "API-retrieve-a-comment",
+          "operationKey": "GET /v1/comments",
+          "file": "scripts/notion-openapi.json",
+          "line": 1395
+        },
+        {
+          "name": "API-create-a-comment",
+          "operationKey": "POST /v1/comments",
+          "file": "scripts/notion-openapi.json",
+          "line": 1515
+        },
+        {
+          "name": "API-query-data-source",
+          "operationKey": "POST /v1/data_sources/{data_source_id}/query",
+          "file": "scripts/notion-openapi.json",
+          "line": 1648
+        },
+        {
+          "name": "API-retrieve-a-data-source",
+          "operationKey": "GET /v1/data_sources/{data_source_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 1757
+        },
+        {
+          "name": "API-update-a-data-source",
+          "operationKey": "PATCH /v1/data_sources/{data_source_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 1819
+        },
+        {
+          "name": "API-create-a-data-source",
+          "operationKey": "POST /v1/data_sources",
+          "file": "scripts/notion-openapi.json",
+          "line": 1911
+        },
+        {
+          "name": "API-list-data-source-templates",
+          "operationKey": "GET /v1/data_sources/{data_source_id}/templates",
+          "file": "scripts/notion-openapi.json",
+          "line": 1995
+        },
+        {
+          "name": "API-retrieve-a-database",
+          "operationKey": "GET /v1/databases/{database_id}",
+          "file": "scripts/notion-openapi.json",
+          "line": 2074
+        },
+        {
+          "name": "API-move-page",
+          "operationKey": "POST /v1/pages/{page_id}/move",
+          "file": "scripts/notion-openapi.json",
+          "line": 2138
+        },
+        {
+          "name": "API-retrieve-page-markdown",
+          "operationKey": "GET /v1/pages/{page_id}/markdown",
+          "file": "scripts/notion-openapi.json",
+          "line": 2220
+        },
+        {
+          "name": "API-update-page-markdown",
+          "operationKey": "PATCH /v1/pages/{page_id}/markdown",
+          "file": "scripts/notion-openapi.json",
+          "line": 2405
+        }
+      ]
+    },
+    {
+      "org": "xeroapi",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "XeroAPI/xero-mcp-server",
+      "sha": "fb4a4bb88e7095e99830314a517adae6bc58ffc2",
+      "stratum": "well-known",
+      "heldOut": false,
+      "sibling": {
+        "repo": "XeroAPI/xero-node",
+        "sha": "3cfcc6cf2a3bea8dd26d4f6007356c8709910f14",
+        "package": "npm:xero-node ^20.0.0 (package.json); the pinned source is 20.3.0"
+      },
+      "method": "each CreateXeroTool name in src/tools/*/*.tool.ts, its handler in src/handlers/, and the xero-node method it calls, read in the sibling's generated src/gen/api/*Api.ts (localVarPath and method); scripts in the stage scratch",
+      "population": "all 50 tools",
+      "baseUrl": "https://api.xero.com",
+      "seed": "cli-mcp-2026-11-18:XeroAPI/xero-mcp-server",
+      "commands": [
+        {
+          "name": "add-timesheet-line",
+          "operationKey": "POST /payroll.xro/2.0/Timesheets/{TimesheetID}/Lines",
+          "file": "src/handlers/update-xero-payroll-timesheet-add-line.handler.ts",
+          "line": 13,
+          "note": "payrollNZApi.createTimesheetLine; xero-node src/gen/api/payrollNZApi.ts:1725"
+        },
+        {
+          "name": "approve-timesheet",
+          "operationKey": "POST /payroll.xro/2.0/Timesheets/{TimesheetID}/Approve",
+          "file": "src/handlers/approve-xero-payroll-timesheet.handler.ts",
+          "line": 11,
+          "note": "payrollNZApi.approveTimesheet; xero-node src/gen/api/payrollNZApi.ts:153"
+        },
+        {
+          "name": "create-bank-transaction",
+          "operationKey": "PUT /api.xro/2.0/BankTransactions",
+          "file": "src/handlers/create-xero-bank-transaction.handler.ts",
+          "line": 41,
+          "note": "accountingApi.createBankTransactions; xero-node src/gen/api/accountingApi.ts:521"
+        },
+        {
+          "name": "create-contact",
+          "operationKey": "PUT /api.xro/2.0/Contacts",
+          "file": "src/handlers/create-xero-contact.handler.ts",
+          "line": 27,
+          "note": "accountingApi.createContacts; xero-node src/gen/api/accountingApi.ts:1463"
+        },
+        {
+          "name": "create-credit-note",
+          "operationKey": "PUT /api.xro/2.0/CreditNotes",
+          "file": "src/handlers/create-xero-credit-note.handler.ts",
+          "line": 33,
+          "note": "accountingApi.createCreditNotes; xero-node src/gen/api/accountingApi.ts:1828"
+        },
+        {
+          "name": "create-invoice",
+          "operationKey": "PUT /api.xro/2.0/Invoices",
+          "file": "src/handlers/create-xero-invoice.handler.ts",
+          "line": 42,
+          "note": "accountingApi.createInvoices; xero-node src/gen/api/accountingApi.ts:2343"
+        },
+        {
+          "name": "create-item",
+          "operationKey": "PUT /api.xro/2.0/Items",
+          "file": "src/handlers/create-xero-item.handler.ts",
+          "line": 60,
+          "note": "accountingApi.createItems; xero-node src/gen/api/accountingApi.ts:2514"
+        },
+        {
+          "name": "create-manual-journal",
+          "operationKey": "PUT /api.xro/2.0/ManualJournals",
+          "file": "src/handlers/create-xero-manual-journal.handler.ts",
+          "line": 43,
+          "note": "accountingApi.createManualJournals; xero-node src/gen/api/accountingApi.ts:2865"
+        },
+        {
+          "name": "create-payment",
+          "operationKey": "POST /api.xro/2.0/Payments",
+          "file": "src/handlers/create-xero-payment.handler.ts",
+          "line": 36,
+          "note": "accountingApi.createPayment; xero-node src/gen/api/accountingApi.ts:3113"
+        },
+        {
+          "name": "create-quote",
+          "operationKey": "PUT /api.xro/2.0/Quotes",
+          "file": "src/handlers/create-xero-quote.handler.ts",
+          "line": 43,
+          "note": "accountingApi.createQuotes; xero-node src/gen/api/accountingApi.ts:4059"
+        },
+        {
+          "name": "create-tracking-category",
+          "operationKey": "PUT /api.xro/2.0/TrackingCategories",
+          "file": "src/handlers/create-xero-tracking-category.handler.ts",
+          "line": 16,
+          "note": "accountingApi.createTrackingCategory; xero-node src/gen/api/accountingApi.ts:4757"
+        },
+        {
+          "name": "create-tracking-options",
+          "operationKey": "PUT /api.xro/2.0/TrackingCategories/{TrackingCategoryID}/Options",
+          "file": "src/handlers/create-xero-tracking-option.handler.ts",
+          "line": 13,
+          "note": "accountingApi.createTrackingOptions; xero-node src/gen/api/accountingApi.ts:4833"
+        },
+        {
+          "name": "get-timesheet",
+          "operationKey": "GET /payroll.xro/2.0/Timesheets/{TimesheetID}",
+          "file": "src/handlers/get-xero-payroll-timesheet.handler.ts",
+          "line": 11,
+          "note": "payrollNZApi.getTimesheet; xero-node src/gen/api/payrollNZApi.ts:4753"
+        },
+        {
+          "name": "list-accounts",
+          "operationKey": "GET /api.xro/2.0/Accounts",
+          "file": "src/handlers/list-xero-accounts.handler.ts",
+          "line": 10,
+          "note": "accountingApi.getAccounts; xero-node src/gen/api/accountingApi.ts:6496"
+        },
+        {
+          "name": "list-bank-transactions",
+          "operationKey": "GET /api.xro/2.0/BankTransactions",
+          "file": "src/handlers/list-xero-bank-transactions.handler.ts",
+          "line": 13,
+          "note": "accountingApi.getBankTransactions; xero-node src/gen/api/accountingApi.ts:6908"
+        },
+        {
+          "name": "list-credit-notes",
+          "operationKey": "GET /api.xro/2.0/CreditNotes",
+          "file": "src/handlers/list-xero-credit-notes.handler.ts",
+          "line": 13,
+          "note": "accountingApi.getCreditNotes; xero-node src/gen/api/accountingApi.ts:9453"
+        },
+        {
+          "name": "list-invoices",
+          "operationKey": "GET /api.xro/2.0/Invoices",
+          "file": "src/handlers/list-xero-invoices.handler.ts",
+          "line": 14,
+          "note": "accountingApi.getInvoices; xero-node src/gen/api/accountingApi.ts:10403"
+        },
+        {
+          "name": "list-items",
+          "operationKey": "GET /api.xro/2.0/Items",
+          "file": "src/handlers/list-xero-items.handler.ts",
+          "line": 12,
+          "note": "accountingApi.getItems; xero-node src/gen/api/accountingApi.ts:10680"
+        },
+        {
+          "name": "list-manual-journals",
+          "operationKey": "GET /api.xro/2.0/ManualJournals",
+          "file": "src/handlers/list-xero-manual-journals.handler.ts",
+          "line": 24,
+          "also": [
+            "GET /api.xro/2.0/ManualJournals/{ManualJournalID}"
+          ],
+          "note": "accountingApi.getManualJournals; xero-node src/gen/api/accountingApi.ts:11487"
+        },
+        {
+          "name": "list-organisation-details",
+          "operationKey": "GET /api.xro/2.0/Organisation",
+          "file": "src/handlers/list-xero-organisation-details.handler.ts",
+          "line": 10,
+          "note": "accountingApi.getOrganisations; xero-node src/gen/api/accountingApi.ts:11860"
+        },
+        {
+          "name": "list-payments",
+          "operationKey": "GET /api.xro/2.0/Payments",
+          "file": "src/handlers/list-xero-payments.handler.ts",
+          "line": 43,
+          "note": "accountingApi.getPayments; xero-node src/gen/api/accountingApi.ts:12394"
+        },
+        {
+          "name": "list-payroll-employee-leave-balances",
+          "operationKey": "GET /payroll.xro/2.0/Employees/{EmployeeID}/LeaveBalances",
+          "file": "src/handlers/list-xero-payroll-employee-leave-balances.handler.ts",
+          "line": 17,
+          "note": "payrollNZApi.getEmployeeLeaveBalances; xero-node src/gen/api/payrollNZApi.ts:2650"
+        },
+        {
+          "name": "list-payroll-employee-leave-types",
+          "operationKey": "GET /payroll.xro/2.0/Employees/{EmployeeID}/LeaveTypes",
+          "file": "src/handlers/list-xero-payroll-employee-leave-types.handler.ts",
+          "line": 17,
+          "note": "payrollNZApi.getEmployeeLeaveTypes; xero-node src/gen/api/payrollNZApi.ts:2808"
+        },
+        {
+          "name": "list-payroll-employees",
+          "operationKey": "GET /payroll.xro/2.0/Employees",
+          "file": "src/handlers/list-xero-payroll-employees.handler.ts",
+          "line": 11,
+          "note": "payrollNZApi.getEmployees; xero-node src/gen/api/payrollNZApi.ts:3568"
+        },
+        {
+          "name": "list-payroll-leave-periods",
+          "operationKey": "GET /payroll.xro/2.0/Employees/{EmployeeID}/LeavePeriods",
+          "file": "src/handlers/list-xero-payroll-leave-periods.handler.ts",
+          "line": 26,
+          "note": "payrollNZApi.getEmployeeLeavePeriods; xero-node src/gen/api/payrollNZApi.ts:2726"
+        },
+        {
+          "name": "list-payroll-leave-types",
+          "operationKey": "GET /payroll.xro/2.0/LeaveTypes",
+          "file": "src/handlers/list-xero-payroll-leave-types.handler.ts",
+          "line": 13,
+          "note": "payrollNZApi.getLeaveTypes; xero-node src/gen/api/payrollNZApi.ts:3719"
+        },
+        {
+          "name": "list-profit-and-loss",
+          "operationKey": "GET /api.xro/2.0/Reports/ProfitAndLoss",
+          "file": "src/handlers/list-xero-profit-and-loss.handler.ts",
+          "line": 23,
+          "note": "accountingApi.getReportProfitAndLoss; xero-node src/gen/api/accountingApi.ts:15524"
+        },
+        {
+          "name": "list-quotes",
+          "operationKey": "GET /api.xro/2.0/Quotes",
+          "file": "src/handlers/list-xero-quotes.handler.ts",
+          "line": 14,
+          "note": "accountingApi.getQuotes; xero-node src/gen/api/accountingApi.ts:13857"
+        },
+        {
+          "name": "list-report-balance-sheet",
+          "operationKey": "GET /api.xro/2.0/Reports/BalanceSheet",
+          "file": "src/handlers/list-xero-report-balance-sheet.handler.ts",
+          "line": 23,
+          "note": "accountingApi.getReportBalanceSheet; xero-node src/gen/api/accountingApi.ts:15114"
+        },
+        {
+          "name": "list-tax-rates",
+          "operationKey": "GET /api.xro/2.0/TaxRates",
+          "file": "src/handlers/list-xero-tax-rates.handler.ts",
+          "line": 10,
+          "note": "accountingApi.getTaxRates; xero-node src/gen/api/accountingApi.ts:15923"
+        },
+        {
+          "name": "list-timesheets",
+          "operationKey": "GET /payroll.xro/2.0/Timesheets",
+          "file": "src/handlers/list-xero-timesheets.handler.ts",
+          "line": 11,
+          "note": "payrollNZApi.getTimesheets; xero-node src/gen/api/payrollNZApi.ts:4832"
+        },
+        {
+          "name": "list-tracking-categories",
+          "operationKey": "GET /api.xro/2.0/TrackingCategories",
+          "file": "src/handlers/list-xero-tracking-categories.handler.ts",
+          "line": 12,
+          "note": "accountingApi.getTrackingCategories; xero-node src/gen/api/accountingApi.ts:16001"
+        },
+        {
+          "name": "list-trial-balance",
+          "operationKey": "GET /api.xro/2.0/Reports/TrialBalance",
+          "file": "src/handlers/list-xero-trial-balance.handler.ts",
+          "line": 16,
+          "note": "accountingApi.getReportTrialBalance; xero-node src/gen/api/accountingApi.ts:15705"
+        },
+        {
+          "name": "update-contact",
+          "operationKey": "POST /api.xro/2.0/Contacts/{ContactID}",
+          "file": "src/handlers/update-xero-contact.handler.ts",
+          "line": 50,
+          "note": "accountingApi.updateContact; xero-node src/gen/api/accountingApi.ts:16883"
+        },
+        {
+          "name": "update-invoice",
+          "operationKey": "POST /api.xro/2.0/Invoices/{InvoiceID}",
+          "file": "src/handlers/update-xero-invoice.handler.ts",
+          "line": 47,
+          "also": [
+            "GET /api.xro/2.0/Invoices/{InvoiceID}"
+          ],
+          "note": "accountingApi.updateInvoice; xero-node src/gen/api/accountingApi.ts:17437"
+        },
+        {
+          "name": "update-item",
+          "operationKey": "POST /api.xro/2.0/Items/{ItemID}",
+          "file": "src/handlers/update-xero-item.handler.ts",
+          "line": 47,
+          "note": "accountingApi.updateItem; xero-node src/gen/api/accountingApi.ts:17638"
+        },
+        {
+          "name": "update-quote",
+          "operationKey": "POST /api.xro/2.0/Quotes/{QuoteID}",
+          "file": "src/handlers/update-xero-quote.handler.ts",
+          "line": 66,
+          "also": [
+            "GET /api.xro/2.0/Quotes/{QuoteID}"
+          ],
+          "note": "accountingApi.updateQuote; xero-node src/gen/api/accountingApi.ts:18935"
+        },
+        {
+          "name": "update-timesheet-line",
+          "operationKey": "PUT /payroll.xro/2.0/Timesheets/{TimesheetID}/Lines/{TimesheetLineID}",
+          "file": "src/handlers/update-xero-payroll-timesheet-update-line.handler.ts",
+          "line": 17,
+          "note": "payrollNZApi.updateTimesheetLine; xero-node src/gen/api/payrollNZApi.ts:5583"
+        },
+        {
+          "name": "update-tracking-category",
+          "operationKey": "POST /api.xro/2.0/TrackingCategories/{TrackingCategoryID}",
+          "file": "src/handlers/update-xero-tracking-category.handler.ts",
+          "line": 33,
+          "also": [
+            "GET /api.xro/2.0/TrackingCategories/{TrackingCategoryID}"
+          ],
+          "note": "accountingApi.updateTrackingCategory; xero-node src/gen/api/accountingApi.ts:19591"
+        },
+        {
+          "name": "update-tracking-options",
+          "operationKey": "POST /api.xro/2.0/TrackingCategories/{TrackingCategoryID}/Options/{TrackingOptionID}",
+          "file": "src/handlers/update-xero-tracking-options.handler.ts",
+          "line": 40,
+          "also": [
+            "GET /api.xro/2.0/TrackingCategories/{TrackingCategoryID}"
+          ],
+          "note": "accountingApi.updateTrackingOptions; xero-node src/gen/api/accountingApi.ts:19674"
+        }
+      ]
+    },
+    {
+      "org": "xeroapi",
+      "label": "node",
+      "kind": "cli",
+      "repo": "XeroAPI/xero-command-line",
+      "sha": "ae346db7406b41c455d786c5f1a2b1ca6e62bd6c",
+      "stratum": "well-known",
+      "heldOut": false,
+      "sibling": {
+        "repo": "XeroAPI/xero-node",
+        "sha": "3cfcc6cf2a3bea8dd26d4f6007356c8709910f14",
+        "package": "npm:xero-node ^13 (package.json); the pinned source is 20.3.0, the routes of the methods used are the same"
+      },
+      "method": "each oclif command file in src/commands/** and the xero-node method it calls (attachments through the method tables of src/lib/attachments.ts), read in the sibling's generated src/gen/api/*Api.ts",
+      "population": "all 69 commands",
+      "baseUrl": "https://api.xero.com",
+      "seed": "cli-mcp-2026-11-18:XeroAPI/xero-command-line",
+      "commands": [
+        {
+          "name": "accounts attachments download",
+          "operationKey": "GET /api.xro/2.0/Accounts/{AccountID}/Attachments/{AttachmentID}",
+          "file": "src/lib/attachments.ts",
+          "line": 131,
+          "note": "accountingApi.getAccountAttachmentById; xero-node src/gen/api/accountingApi.ts:6334"
+        },
+        {
+          "name": "accounts attachments upload",
+          "operationKey": "PUT /api.xro/2.0/Accounts/{AccountID}/Attachments/{FileName}",
+          "file": "src/lib/attachments.ts",
+          "line": 96,
+          "note": "accountingApi.createAccountAttachmentByFileName; xero-node src/gen/api/accountingApi.ts:219"
+        },
+        {
+          "name": "accounts list",
+          "operationKey": "GET /api.xro/2.0/Accounts",
+          "file": "src/commands/accounts/list.ts",
+          "line": 20,
+          "note": "accountingApi.getAccounts; xero-node src/gen/api/accountingApi.ts:6496"
+        },
+        {
+          "name": "accounts update",
+          "operationKey": "POST /api.xro/2.0/Accounts/{AccountID}",
+          "file": "src/commands/accounts/update.ts",
+          "line": 81,
+          "note": "accountingApi.updateAccount; xero-node src/gen/api/accountingApi.ts:16385"
+        },
+        {
+          "name": "bank-transactions attachments list",
+          "operationKey": "GET /api.xro/2.0/BankTransactions/{BankTransactionID}/Attachments",
+          "file": "src/lib/attachments.ts",
+          "line": 111,
+          "note": "accountingApi.getBankTransactionAttachments; xero-node src/gen/api/accountingApi.ts:6828"
+        },
+        {
+          "name": "bank-transactions attachments upload",
+          "operationKey": "PUT /api.xro/2.0/BankTransactions/{BankTransactionID}/Attachments/{FileName}",
+          "file": "src/lib/attachments.ts",
+          "line": 96,
+          "note": "accountingApi.createBankTransactionAttachmentByFileName; xero-node src/gen/api/accountingApi.ts:329"
+        },
+        {
+          "name": "bank-transactions create",
+          "operationKey": "PUT /api.xro/2.0/BankTransactions",
+          "file": "src/commands/bank-transactions/create.ts",
+          "line": 97,
+          "note": "accountingApi.createBankTransactions; xero-node src/gen/api/accountingApi.ts:521"
+        },
+        {
+          "name": "bank-transactions update",
+          "operationKey": "POST /api.xro/2.0/BankTransactions/{BankTransactionID}",
+          "file": "src/commands/bank-transactions/update.ts",
+          "line": 80,
+          "note": "accountingApi.updateBankTransaction; xero-node src/gen/api/accountingApi.ts:16578"
+        },
+        {
+          "name": "contacts attachments list",
+          "operationKey": "GET /api.xro/2.0/Contacts/{ContactID}/Attachments",
+          "file": "src/lib/attachments.ts",
+          "line": 111,
+          "note": "accountingApi.getContactAttachments; xero-node src/gen/api/accountingApi.ts:8415"
+        },
+        {
+          "name": "contacts attachments upload",
+          "operationKey": "PUT /api.xro/2.0/Contacts/{ContactID}/Attachments/{FileName}",
+          "file": "src/lib/attachments.ts",
+          "line": 96,
+          "note": "accountingApi.createContactAttachmentByFileName; xero-node src/gen/api/accountingApi.ts:1115"
+        },
+        {
+          "name": "contacts create",
+          "operationKey": "PUT /api.xro/2.0/Contacts",
+          "file": "src/commands/contacts/create.ts",
+          "line": 66,
+          "note": "accountingApi.createContacts; xero-node src/gen/api/accountingApi.ts:1463"
+        },
+        {
+          "name": "credit-notes attachments list",
+          "operationKey": "GET /api.xro/2.0/CreditNotes/{CreditNoteID}/Attachments",
+          "file": "src/lib/attachments.ts",
+          "line": 111,
+          "note": "accountingApi.getCreditNoteAttachments; xero-node src/gen/api/accountingApi.ts:9300"
+        },
+        {
+          "name": "credit-notes create",
+          "operationKey": "PUT /api.xro/2.0/CreditNotes",
+          "file": "src/commands/credit-notes/create.ts",
+          "line": 89,
+          "note": "accountingApi.createCreditNotes; xero-node src/gen/api/accountingApi.ts:1828"
+        },
+        {
+          "name": "credit-notes list",
+          "operationKey": "GET /api.xro/2.0/CreditNotes",
+          "file": "src/commands/credit-notes/list.ts",
+          "line": 57,
+          "note": "accountingApi.getCreditNotes; xero-node src/gen/api/accountingApi.ts:9453"
+        },
+        {
+          "name": "credit-notes update",
+          "operationKey": "POST /api.xro/2.0/CreditNotes/{CreditNoteID}",
+          "file": "src/commands/credit-notes/update.ts",
+          "line": 76,
+          "note": "accountingApi.updateCreditNote; xero-node src/gen/api/accountingApi.ts:17157"
+        },
+        {
+          "name": "currencies list",
+          "operationKey": "GET /api.xro/2.0/Currencies",
+          "file": "src/commands/currencies/list.ts",
+          "line": 19,
+          "note": "accountingApi.getCurrencies; xero-node src/gen/api/accountingApi.ts:9543"
+        },
+        {
+          "name": "invoices attachments list",
+          "operationKey": "GET /api.xro/2.0/Invoices/{InvoiceID}/Attachments",
+          "file": "src/lib/attachments.ts",
+          "line": 111,
+          "note": "accountingApi.getInvoiceAttachments; xero-node src/gen/api/accountingApi.ts:10175"
+        },
+        {
+          "name": "invoices attachments upload",
+          "operationKey": "PUT /api.xro/2.0/Invoices/{InvoiceID}/Attachments/{FileName}",
+          "file": "src/lib/attachments.ts",
+          "line": 96,
+          "note": "accountingApi.createInvoiceAttachmentByFileName; xero-node src/gen/api/accountingApi.ts:2146"
+        },
+        {
+          "name": "invoices create",
+          "operationKey": "PUT /api.xro/2.0/Invoices",
+          "file": "src/commands/invoices/create.ts",
+          "line": 102,
+          "note": "accountingApi.createInvoices; xero-node src/gen/api/accountingApi.ts:2343"
+        },
+        {
+          "name": "invoices pdf",
+          "operationKey": "GET /api.xro/2.0/Invoices/{InvoiceID}",
+          "file": "src/commands/invoices/pdf.ts",
+          "line": 46,
+          "note": "accountingApi.getInvoiceAsPdf; xero-node src/gen/api/accountingApi.ts:9925"
+        },
+        {
+          "name": "items create",
+          "operationKey": "PUT /api.xro/2.0/Items",
+          "file": "src/commands/items/create.ts",
+          "line": 73,
+          "note": "accountingApi.createItems; xero-node src/gen/api/accountingApi.ts:2514"
+        },
+        {
+          "name": "items update",
+          "operationKey": "POST /api.xro/2.0/Items/{ItemID}",
+          "file": "src/commands/items/update.ts",
+          "line": 76,
+          "note": "accountingApi.updateItem; xero-node src/gen/api/accountingApi.ts:17638"
+        },
+        {
+          "name": "login",
+          "operationKey": null,
+          "file": "src/commands/login.ts",
+          "line": 1,
+          "note": "no API call: local login, logout or profile handling"
+        },
+        {
+          "name": "logout",
+          "operationKey": null,
+          "file": "src/commands/logout.ts",
+          "line": 1,
+          "note": "no API call: local login, logout or profile handling"
+        },
+        {
+          "name": "manual-journals attachments upload",
+          "operationKey": "PUT /api.xro/2.0/ManualJournals/{ManualJournalID}/Attachments/{FileName}",
+          "file": "src/lib/attachments.ts",
+          "line": 96,
+          "note": "accountingApi.createManualJournalAttachmentByFileName; xero-node src/gen/api/accountingApi.ts:2674"
+        },
+        {
+          "name": "manual-journals list",
+          "operationKey": "GET /api.xro/2.0/ManualJournals",
+          "file": "src/commands/manual-journals/list.ts",
+          "line": 30,
+          "also": [
+            "GET /api.xro/2.0/ManualJournals/{ManualJournalID}"
+          ],
+          "note": "accountingApi.getManualJournals; xero-node src/gen/api/accountingApi.ts:11487"
+        },
+        {
+          "name": "manual-journals update",
+          "operationKey": "POST /api.xro/2.0/ManualJournals/{ManualJournalID}",
+          "file": "src/commands/manual-journals/update.ts",
+          "line": 31,
+          "note": "accountingApi.updateManualJournal; xero-node src/gen/api/accountingApi.ts:17806"
+        },
+        {
+          "name": "payments create",
+          "operationKey": "POST /api.xro/2.0/Payments",
+          "file": "src/commands/payments/create.ts",
+          "line": 76,
+          "note": "accountingApi.createPayment; xero-node src/gen/api/accountingApi.ts:3113"
+        },
+        {
+          "name": "profile remove",
+          "operationKey": null,
+          "file": "src/commands/profile/remove.ts",
+          "line": 1,
+          "note": "no API call: local login, logout or profile handling"
+        },
+        {
+          "name": "quotes attachments list",
+          "operationKey": "GET /api.xro/2.0/Quotes/{QuoteID}/Attachments",
+          "file": "src/lib/attachments.ts",
+          "line": 111,
+          "note": "accountingApi.getQuoteAttachments; xero-node src/gen/api/accountingApi.ts:13700"
+        },
+        {
+          "name": "quotes attachments upload",
+          "operationKey": "PUT /api.xro/2.0/Quotes/{QuoteID}/Attachments/{FileName}",
+          "file": "src/lib/attachments.ts",
+          "line": 96,
+          "note": "accountingApi.createQuoteAttachmentByFileName; xero-node src/gen/api/accountingApi.ts:3868"
+        },
+        {
+          "name": "quotes create",
+          "operationKey": "PUT /api.xro/2.0/Quotes",
+          "file": "src/commands/quotes/create.ts",
+          "line": 100,
+          "note": "accountingApi.createQuotes; xero-node src/gen/api/accountingApi.ts:4059"
+        },
+        {
+          "name": "quotes update",
+          "operationKey": "POST /api.xro/2.0/Quotes/{QuoteID}",
+          "file": "src/commands/quotes/update.ts",
+          "line": 89,
+          "note": "accountingApi.updateQuote; xero-node src/gen/api/accountingApi.ts:18935"
+        },
+        {
+          "name": "reports aged-payables",
+          "operationKey": "GET /api.xro/2.0/Reports/AgedPayablesByContact",
+          "file": "src/commands/reports/aged-payables.ts",
+          "line": 25,
+          "note": "accountingApi.getReportAgedPayablesByContact; xero-node src/gen/api/accountingApi.ts:14927"
+        },
+        {
+          "name": "reports profit-and-loss",
+          "operationKey": "GET /api.xro/2.0/Reports/ProfitAndLoss",
+          "file": "src/commands/reports/profit-and-loss.ts",
+          "line": 28,
+          "note": "accountingApi.getReportProfitAndLoss; xero-node src/gen/api/accountingApi.ts:15524"
+        },
+        {
+          "name": "reports trial-balance",
+          "operationKey": "GET /api.xro/2.0/Reports/TrialBalance",
+          "file": "src/commands/reports/trial-balance.ts",
+          "line": 24,
+          "note": "accountingApi.getReportTrialBalance; xero-node src/gen/api/accountingApi.ts:15705"
+        },
+        {
+          "name": "tax-rates list",
+          "operationKey": "GET /api.xro/2.0/TaxRates",
+          "file": "src/commands/tax-rates/list.ts",
+          "line": 20,
+          "note": "accountingApi.getTaxRates; xero-node src/gen/api/accountingApi.ts:15923"
+        },
+        {
+          "name": "tracking categories create",
+          "operationKey": "PUT /api.xro/2.0/TrackingCategories",
+          "file": "src/commands/tracking/categories/create.ts",
+          "line": 28,
+          "note": "accountingApi.createTrackingCategory; xero-node src/gen/api/accountingApi.ts:4757"
+        },
+        {
+          "name": "tracking categories update",
+          "operationKey": "POST /api.xro/2.0/TrackingCategories/{TrackingCategoryID}",
+          "file": "src/commands/tracking/categories/update.ts",
+          "line": 38,
+          "note": "accountingApi.updateTrackingCategory; xero-node src/gen/api/accountingApi.ts:19591"
+        },
+        {
+          "name": "tracking options create",
+          "operationKey": "PUT /api.xro/2.0/TrackingCategories/{TrackingCategoryID}/Options",
+          "file": "src/commands/tracking/options/create.ts",
+          "line": 36,
+          "note": "accountingApi.createTrackingOptions; xero-node src/gen/api/accountingApi.ts:4833"
+        }
+      ]
+    },
+    {
+      "org": "launchdarkly",
+      "label": "mcp-server",
+      "kind": "mcp",
+      "repo": "launchdarkly/mcp-server",
+      "sha": "a169b3623f9ba76fb36a289a54cad8bba1aa33b4",
+      "stratum": "well-known",
+      "heldOut": false,
+      "method": "Speakeasy MCP: each tool in src/mcp-server/tools/*.ts calls one function in src/funcs/*.ts holding pathToFunc(\"<path>\") and method: \"<VERB>\"",
+      "population": "all 30 tools",
+      "baseUrl": "https://app.launchdarkly.com",
+      "seed": null,
+      "commands": [
+        {
+          "name": "create-ai-config",
+          "operationKey": "POST /api/v2/projects/{projectKey}/ai-configs",
+          "file": "src/funcs/aiConfigsCreate.ts",
+          "line": 99,
+          "note": "tool src/mcp-server/tools/aiConfigsCreate.ts"
+        },
+        {
+          "name": "create-ai-config-variation",
+          "operationKey": "POST /api/v2/projects/{projectKey}/ai-configs/{configKey}/variations",
+          "file": "src/funcs/aiConfigsCreateVariation.ts",
+          "line": 117,
+          "note": "tool src/mcp-server/tools/aiConfigsCreateVariation.ts"
+        },
+        {
+          "name": "delete-ai-config",
+          "operationKey": "DELETE /api/v2/projects/{projectKey}/ai-configs/{configKey}",
+          "file": "src/funcs/aiConfigsDelete.ts",
+          "line": 103,
+          "note": "tool src/mcp-server/tools/aiConfigsDelete.ts"
+        },
+        {
+          "name": "delete-ai-config-variation",
+          "operationKey": "DELETE /api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}",
+          "file": "src/funcs/aiConfigsDeleteVariation.ts",
+          "line": 108,
+          "note": "tool src/mcp-server/tools/aiConfigsDeleteVariation.ts"
+        },
+        {
+          "name": "get-ai-config",
+          "operationKey": "GET /api/v2/projects/{projectKey}/ai-configs/{configKey}",
+          "file": "src/funcs/aiConfigsGet.ts",
+          "line": 103,
+          "note": "tool src/mcp-server/tools/aiConfigsGet.ts"
+        },
+        {
+          "name": "get-ai-config-targeting",
+          "operationKey": "GET /api/v2/projects/{projectKey}/ai-configs/{configKey}/targeting",
+          "file": "src/funcs/aiConfigsGetTargeting.ts",
+          "line": 104,
+          "note": "tool src/mcp-server/tools/aiConfigsGetTargeting.ts"
+        },
+        {
+          "name": "get-ai-config-variation",
+          "operationKey": "GET /api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}",
+          "file": "src/funcs/aiConfigsGetVariation.ts",
+          "line": 108,
+          "note": "tool src/mcp-server/tools/aiConfigsGetVariation.ts"
+        },
+        {
+          "name": "list-ai-configs",
+          "operationKey": "GET /api/v2/projects/{projectKey}/ai-configs",
+          "file": "src/funcs/aiConfigsList.ts",
+          "line": 99,
+          "note": "tool src/mcp-server/tools/aiConfigsList.ts"
+        },
+        {
+          "name": "update-ai-config",
+          "operationKey": "PATCH /api/v2/projects/{projectKey}/ai-configs/{configKey}",
+          "file": "src/funcs/aiConfigsUpdate.ts",
+          "line": 113,
+          "note": "tool src/mcp-server/tools/aiConfigsUpdate.ts"
+        },
+        {
+          "name": "update-ai-config-targeting",
+          "operationKey": "PATCH /api/v2/projects/{projectKey}/ai-configs/{configKey}/targeting",
+          "file": "src/funcs/aiConfigsUpdateTargeting.ts",
+          "line": 663,
+          "note": "tool src/mcp-server/tools/aiConfigsUpdateTargeting.ts"
+        },
+        {
+          "name": "update-ai-config-variation",
+          "operationKey": "PATCH /api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}",
+          "file": "src/funcs/aiConfigsUpdateVariation.ts",
+          "line": 126,
+          "note": "tool src/mcp-server/tools/aiConfigsUpdateVariation.ts"
+        },
+        {
+          "name": "get-audit-log-entries",
+          "operationKey": "GET /api/v2/auditlog",
+          "file": "src/funcs/auditLogListEntries.ts",
+          "line": 100,
+          "note": "tool src/mcp-server/tools/auditLogListEntries.ts"
+        },
+        {
+          "name": "get-code-references",
+          "operationKey": "GET /api/v2/code-refs/repositories",
+          "file": "src/funcs/codeReferencesListRepositories.ts",
+          "line": 96,
+          "note": "tool src/mcp-server/tools/codeReferencesListRepositories.ts"
+        },
+        {
+          "name": "get-environments",
+          "operationKey": "GET /api/v2/projects/{projectKey}/environments",
+          "file": "src/funcs/environmentsListByProject.ts",
+          "line": 133,
+          "note": "tool src/mcp-server/tools/environmentsListByProject.ts"
+        },
+        {
+          "name": "create-experiment",
+          "operationKey": "POST /api/v2/projects/{projectKey}/environments/{environmentKey}/experiments",
+          "file": "src/funcs/experimentsCreate.ts",
+          "line": 129,
+          "note": "tool src/mcp-server/tools/experimentsCreate.ts"
+        },
+        {
+          "name": "create-experiment-iteration",
+          "operationKey": "POST /api/v2/projects/{projectKey}/environments/{environmentKey}/experiments/{experimentKey}/iterations",
+          "file": "src/funcs/experimentsCreateIteration.ts",
+          "line": 123,
+          "note": "tool src/mcp-server/tools/experimentsCreateIteration.ts"
+        },
+        {
+          "name": "get-experiment",
+          "operationKey": "GET /api/v2/projects/{projectKey}/environments/{environmentKey}/experiments/{experimentKey}",
+          "file": "src/funcs/experimentsGet.ts",
+          "line": 131,
+          "note": "tool src/mcp-server/tools/experimentsGet.ts"
+        },
+        {
+          "name": "list-experiments-any-environment",
+          "operationKey": "GET /api/v2/projects/{projectKey}/experiments",
+          "file": "src/funcs/experimentsGetExperimentsAnyEnv.ts",
+          "line": 110,
+          "note": "tool src/mcp-server/tools/experimentsGetExperimentsAnyEnv.ts"
+        },
+        {
+          "name": "list-experiments",
+          "operationKey": "GET /api/v2/projects/{projectKey}/environments/{environmentKey}/experiments",
+          "file": "src/funcs/experimentsList.ts",
+          "line": 137,
+          "note": "tool src/mcp-server/tools/experimentsList.ts"
+        },
+        {
+          "name": "update-experiment",
+          "operationKey": "PATCH /api/v2/projects/{projectKey}/environments/{environmentKey}/experiments/{experimentKey}",
+          "file": "src/funcs/experimentsPatch.ts",
+          "line": 299,
+          "note": "tool src/mcp-server/tools/experimentsPatch.ts"
+        },
+        {
+          "name": "create-feature-flag",
+          "operationKey": "POST /api/v2/flags/{projectKey}",
+          "file": "src/funcs/featureFlagsCreate.ts",
+          "line": 131,
+          "note": "tool src/mcp-server/tools/featureFlagsCreate.ts"
+        },
+        {
+          "name": "delete-feature-flag",
+          "operationKey": "DELETE /api/v2/flags/{projectKey}/{featureFlagKey}",
+          "file": "src/funcs/featureFlagsDelete.ts",
+          "line": 109,
+          "note": "tool src/mcp-server/tools/featureFlagsDelete.ts"
+        },
+        {
+          "name": "get-feature-flag",
+          "operationKey": "GET /api/v2/flags/{projectKey}/{featureFlagKey}",
+          "file": "src/funcs/featureFlagsGet.ts",
+          "line": 122,
+          "note": "tool src/mcp-server/tools/featureFlagsGet.ts"
+        },
+        {
+          "name": "get-flag-status-across-environments",
+          "operationKey": "GET /api/v2/flag-status/{projectKey}/{featureFlagKey}",
+          "file": "src/funcs/featureFlagsGetStatus.ts",
+          "line": 111,
+          "note": "tool src/mcp-server/tools/featureFlagsGetStatus.ts"
+        },
+        {
+          "name": "list-feature-flags",
+          "operationKey": "GET /api/v2/flags/{projectKey}",
+          "file": "src/funcs/featureFlagsList.ts",
+          "line": 170,
+          "note": "tool src/mcp-server/tools/featureFlagsList.ts"
+        },
+        {
+          "name": "update-feature-flag",
+          "operationKey": "PATCH /api/v2/flags/{projectKey}/{featureFlagKey}",
+          "file": "src/funcs/featureFlagsPatch.ts",
+          "line": 1301,
+          "note": "tool src/mcp-server/tools/featureFlagsPatch.ts"
+        },
+        {
+          "name": "create-metric",
+          "operationKey": "POST /api/v2/metrics/{projectKey}",
+          "file": "src/funcs/metricsCreate.ts",
+          "line": 109,
+          "note": "tool src/mcp-server/tools/metricsCreate.ts"
+        },
+        {
+          "name": "get-metric",
+          "operationKey": "GET /api/v2/metrics/{projectKey}/{metricKey}",
+          "file": "src/funcs/metricsGet.ts",
+          "line": 121,
+          "note": "tool src/mcp-server/tools/metricsGet.ts"
+        },
+        {
+          "name": "list-metrics",
+          "operationKey": "GET /api/v2/metrics/{projectKey}",
+          "file": "src/funcs/metricsList.ts",
+          "line": 141,
+          "note": "tool src/mcp-server/tools/metricsList.ts"
+        },
+        {
+          "name": "update-metric",
+          "operationKey": "PATCH /api/v2/metrics/{projectKey}/{metricKey}",
+          "file": "src/funcs/metricsPatch.ts",
+          "line": 111,
+          "note": "tool src/mcp-server/tools/metricsPatch.ts"
+        }
+      ]
+    },
+    {
+      "org": "anthropics",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "anthropics/anthropic-cli",
+      "sha": "89b19c3f6397d9c131928626cc93051480f26556",
+      "stratum": "well-known",
+      "heldOut": false,
+      "sibling": {
+        "repo": "anthropics/anthropic-sdk-go",
+        "sha": "65730ae1423d33f65d1c27ac4e118fa3524ca00f",
+        "package": "github.com/anthropics/anthropic-sdk-go/v2 v2.11.0 (go.mod; tag resolved once through the unauthenticated GitHub API)"
+      },
+      "method": "Stainless CLI: each cli.Command var in pkg/cmd/*.go, its Action handler's client.<Service>.<Method> call, followed into the sibling SDK's method (path := \"...\" and http.Method...); scripts in the stage scratch",
+      "population": "all 376 commands",
+      "baseUrl": "https://api.anthropic.com",
+      "seed": "cli-mcp-2026-11-18:anthropics/anthropic-cli",
+      "commands": [
+        {
+          "name": "beta:deployments create",
+          "operationKey": "POST /v1/deployments",
+          "file": "pkg/cmd/betadeployment.go",
+          "line": 627,
+          "note": "client.Beta.Deployments.New; SDK betadeployment.go:45; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:deployments list",
+          "operationKey": "GET /v1/deployments",
+          "file": "pkg/cmd/betadeployment.go",
+          "line": 776,
+          "note": "client.Beta.Deployments.List; SDK betadeployment.go:126; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:deployments update",
+          "operationKey": "POST /v1/deployments/{}",
+          "file": "pkg/cmd/betadeployment.go",
+          "line": 723,
+          "note": "client.Beta.Deployments.Update; SDK betadeployment.go:98; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:environments:work stats",
+          "operationKey": "GET /v1/environments/{}/work/stats",
+          "file": "pkg/cmd/betaenvironmentwork.go",
+          "line": 628,
+          "note": "client.Beta.Environments.Work.Stats; SDK betaenvironmentwork.go:300; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:files download",
+          "operationKey": "GET /v1/files/{}/content",
+          "file": "pkg/cmd/betafile.go",
+          "line": 308,
+          "note": "client.Beta.Files.Download; SDK betafile.go:146; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:memory-stores list",
+          "operationKey": "GET /v1/memory_stores",
+          "file": "pkg/cmd/betamemorystore.go",
+          "line": 392,
+          "note": "client.Beta.MemoryStores.List; SDK betamemorystore.go:128; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:memory-stores:memories list",
+          "operationKey": "GET /v1/memory_stores/{}/memories",
+          "file": "pkg/cmd/betamemorystorememory.go",
+          "line": 440,
+          "note": "client.Beta.MemoryStores.Memories.List; SDK betamemorystorememory.go:137; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:memory-stores:memories update",
+          "operationKey": "POST /v1/memory_stores/{}/memories/{}",
+          "file": "pkg/cmd/betamemorystorememory.go",
+          "line": 384,
+          "note": "client.Beta.MemoryStores.Memories.Update; SDK betamemorystorememory.go:105; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:messages create",
+          "operationKey": "POST /v1/messages",
+          "file": "pkg/cmd/betamessage.go",
+          "line": 941,
+          "note": "client.Beta.Messages.NewStreaming; SDK betamessage.go:185; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:analytics:user-usage-report list",
+          "operationKey": "GET /v1/organizations/analytics/user_usage_report",
+          "file": "pkg/cmd/betaorganizationanalyticsuserusagereport.go",
+          "line": 159,
+          "note": "client.Beta.Organization.Analytics.UserUsageReport.List; SDK betaorganizationanalyticsuserusagereport.go:54; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:claude-tag:slack-channels delete",
+          "operationKey": "DELETE /v1/organizations/claude_tag/slack_channels/{}",
+          "file": "pkg/cmd/betaorganizationclaudetagslackchannel.go",
+          "line": 464,
+          "note": "client.Beta.Organization.ClaudeTag.SlackChannels.Delete; SDK betaorganizationclaudetagslackchannel.go:256; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:claude-tag:slack-channels retrieve",
+          "operationKey": "GET /v1/organizations/claude_tag/slack_channels/{}",
+          "file": "pkg/cmd/betaorganizationclaudetagslackchannel.go",
+          "line": 305,
+          "note": "client.Beta.Organization.ClaudeTag.SlackChannels.Get; SDK betaorganizationclaudetagslackchannel.go:101; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:federation:rules archive",
+          "operationKey": "POST /v1/organizations/federation_rules/{}/archive",
+          "file": "pkg/cmd/betaorganizationfederationrule.go",
+          "line": 540,
+          "note": "client.Beta.Organization.Federation.Rules.Archive; SDK betaorganizationfederationrule.go:236; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:plugin-marketplaces list",
+          "operationKey": "GET /v1/organizations/plugin_marketplaces",
+          "file": "pkg/cmd/betaorganizationpluginmarketplace.go",
+          "line": 292,
+          "note": "client.Beta.Organization.PluginMarketplaces.List; SDK betaorganizationpluginmarketplace.go:141; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:plugin-marketplaces update",
+          "operationKey": "POST /v1/organizations/plugin_marketplaces/{}",
+          "file": "pkg/cmd/betaorganizationpluginmarketplace.go",
+          "line": 239,
+          "note": "client.Beta.Organization.PluginMarketplaces.Update; SDK betaorganizationpluginmarketplace.go:98; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:plugins list",
+          "operationKey": "GET /v1/organizations/plugins",
+          "file": "pkg/cmd/betaorganizationplugin.go",
+          "line": 363,
+          "note": "client.Beta.Organization.Plugins.List; SDK betaorganizationplugin.go:244; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:rbac-groups retrieve",
+          "operationKey": "GET /v1/organizations/rbac_groups/{}",
+          "file": "pkg/cmd/betaorganizationrbacgroup.go",
+          "line": 177,
+          "note": "client.Beta.Organization.RBACGroups.Get; SDK betaorganizationrbacgroup.go:65; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:rbac-roles retrieve",
+          "operationKey": "GET /v1/organizations/rbac_roles/{}",
+          "file": "pkg/cmd/betaorganizationrbacrole.go",
+          "line": 81,
+          "note": "client.Beta.Organization.RBACRoles.Get; SDK betaorganizationrbacrole.go:54; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:service-accounts create",
+          "operationKey": "POST /v1/organizations/service_accounts",
+          "file": "pkg/cmd/betaorganizationserviceaccount.go",
+          "line": 178,
+          "note": "client.Beta.Organization.ServiceAccounts.New; SDK betaorganizationserviceaccount.go:62; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:telemetry-destinations:workspaces add",
+          "operationKey": "POST /v1/organizations/telemetry_destinations/{}/workspaces/{}",
+          "file": "pkg/cmd/betaorganizationtelemetrydestinationworkspace.go",
+          "line": 203,
+          "note": "client.Beta.Organization.TelemetryDestinations.Workspaces.Add; SDK betaorganizationtelemetrydestinationworkspace.go:110; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:telemetry-destinations:workspaces remove",
+          "operationKey": "DELETE /v1/organizations/telemetry_destinations/{}/workspaces/{}",
+          "file": "pkg/cmd/betaorganizationtelemetrydestinationworkspace.go",
+          "line": 254,
+          "note": "client.Beta.Organization.TelemetryDestinations.Workspaces.Remove; SDK betaorganizationtelemetrydestinationworkspace.go:149; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:webhooks list",
+          "operationKey": "GET /v1/organizations/webhooks",
+          "file": "pkg/cmd/betaorganizationwebhook.go",
+          "line": 377,
+          "note": "client.Beta.Organization.Webhooks.List; SDK betaorganizationwebhook.go:153; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:webhooks update",
+          "operationKey": "POST /v1/organizations/webhooks/{}",
+          "file": "pkg/cmd/betaorganizationwebhook.go",
+          "line": 324,
+          "note": "client.Beta.Organization.Webhooks.Update; SDK betaorganizationwebhook.go:117; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:workspaces update",
+          "operationKey": "POST /v1/organizations/workspaces/{}",
+          "file": "pkg/cmd/betaorganizationworkspace.go",
+          "line": 325,
+          "note": "client.Beta.Organization.Workspaces.Update; SDK betaorganizationworkspace.go:107; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:workspaces:members add",
+          "operationKey": "POST /v1/organizations/workspaces/{}/members",
+          "file": "pkg/cmd/betaorganizationworkspacemember.go",
+          "line": 356,
+          "note": "client.Beta.Organization.Workspaces.Members.Add; SDK betaorganizationworkspacemember.go:118; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:workspaces:members remove",
+          "operationKey": "DELETE /v1/organizations/workspaces/{}/members/{}",
+          "file": "pkg/cmd/betaorganizationworkspacemember.go",
+          "line": 407,
+          "note": "client.Beta.Organization.Workspaces.Members.Remove; SDK betaorganizationworkspacemember.go:137; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:workspaces:members retrieve",
+          "operationKey": "GET /v1/organizations/workspaces/{}/members/{}",
+          "file": "pkg/cmd/betaorganizationworkspacemember.go",
+          "line": 179,
+          "note": "client.Beta.Organization.Workspaces.Members.Get; SDK betaorganizationworkspacemember.go:41; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:organization:workspaces:members update",
+          "operationKey": "POST /v1/organizations/workspaces/{}/members/{}",
+          "file": "pkg/cmd/betaorganizationworkspacemember.go",
+          "line": 233,
+          "note": "client.Beta.Organization.Workspaces.Members.Update; SDK betaorganizationworkspacemember.go:65; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:tunnels:certificates archive",
+          "operationKey": "POST /v1/tunnels/{}/certificates/{}/archive",
+          "file": "pkg/cmd/betatunnelcertificate.go",
+          "line": 358,
+          "note": "client.Beta.Tunnels.Certificates.Archive; SDK betatunnelcertificate.go:177; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "beta:vaults archive",
+          "operationKey": "POST /v1/vaults/{}/archive",
+          "file": "pkg/cmd/betavault.go",
+          "line": 475,
+          "note": "client.Beta.Vaults.Archive; SDK betavault.go:192; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "messages count-tokens",
+          "operationKey": "POST /v1/messages/count_tokens",
+          "file": "pkg/cmd/message.go",
+          "line": 630,
+          "note": "client.Messages.CountTokens; SDK message.go:215; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "messages:batches cancel",
+          "operationKey": "POST /v1/messages/batches/{}/cancel",
+          "file": "pkg/cmd/messagebatch.go",
+          "line": 406,
+          "note": "client.Messages.Batches.Cancel; SDK messagebatch.go:194; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "organization:external-keys list",
+          "operationKey": "GET /v1/organizations/external_keys",
+          "file": "pkg/cmd/organizationexternalkey.go",
+          "line": 391,
+          "note": "client.Organization.ExternalKeys.List; SDK organizationexternalkey.go:99; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "organization:rbac-groups delete",
+          "operationKey": "DELETE /v1/organizations/rbac_groups/{}",
+          "file": "pkg/cmd/organizationrbacgroup.go",
+          "line": 329,
+          "note": "client.Organization.RBACGroups.Delete; SDK organizationrbacgroup.go:138; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "organization:rbac-groups list",
+          "operationKey": "GET /v1/organizations/rbac_groups",
+          "file": "pkg/cmd/organizationrbacgroup.go",
+          "line": 277,
+          "note": "client.Organization.RBACGroups.List; SDK organizationrbacgroup.go:101; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "organization:service-accounts:workspaces remove",
+          "operationKey": "DELETE /v1/organizations/service_accounts/{}/workspaces/{}",
+          "file": "pkg/cmd/organizationserviceaccountworkspace.go",
+          "line": 244,
+          "note": "client.Organization.ServiceAccounts.Workspaces.Remove; SDK organizationserviceaccountworkspace.go:151; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "organization:spend-limits:increase-requests approve",
+          "operationKey": "POST /v1/organizations/spend_limit_increase_requests/{}/approve",
+          "file": "pkg/cmd/organizationspendlimitincreaserequest.go",
+          "line": 248,
+          "note": "client.Organization.SpendLimits.IncreaseRequests.Approve; SDK organizationspendlimitincreaserequest.go:99; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "organization:workspaces update",
+          "operationKey": "POST /v1/organizations/workspaces/{}",
+          "file": "pkg/cmd/organizationworkspace.go",
+          "line": 320,
+          "note": "client.Organization.Workspaces.Update; SDK organizationworkspace.go:94; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "organization:workspaces:rate-limits update",
+          "operationKey": "POST /v1/organizations/workspaces/{}/rate_limits/{}",
+          "file": "pkg/cmd/organizationworkspaceratelimit.go",
+          "line": 126,
+          "note": "client.Organization.Workspaces.RateLimits.Update; SDK organizationworkspaceratelimit.go:56; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "skills:versions retrieve",
+          "operationKey": "GET /v1/skills/{}/versions/{}",
+          "file": "pkg/cmd/skillversion.go",
+          "line": 210,
+          "note": "client.Skills.Versions.Get; SDK skillversion.go:78; holes are positional (fmt.Sprintf)"
+        }
+      ]
+    },
+    {
+      "org": "mercurytechnologies",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "MercuryTechnologies/mercury-cli",
+      "sha": "52f547e9011246d5d8263978eaa2ea2027744020",
+      "stratum": "well-known",
+      "heldOut": false,
+      "sibling": {
+        "repo": "MercuryTechnologies/mercury-go",
+        "sha": "5cfe79b07b76a49607bfa3d911cfd4245a8e8c62",
+        "package": "github.com/MercuryTechnologies/mercury-go v0.16.0 (go.mod; the pinned source is 0.16.0)"
+      },
+      "method": "Stainless CLI: each cli.Command var in pkg/cmd/*.go, its Action handler's client.<Service>.<Method> call, followed into the sibling SDK's method (path := \"...\" and http.Method...); scripts in the stage scratch",
+      "population": "all 107 commands",
+      "baseUrl": "https://api.mercury.com/api/v1",
+      "seed": "cli-mcp-2026-11-18:MercuryTechnologies/mercury-cli",
+      "commands": [
+        {
+          "name": "accounts get",
+          "operationKey": "GET /api/v1/account/{}",
+          "file": "pkg/cmd/account.go",
+          "line": 186,
+          "note": "client.Accounts.Get; SDK account.go:69; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "accounts list",
+          "operationKey": "GET /api/v1/accounts",
+          "file": "pkg/cmd/account.go",
+          "line": 134,
+          "note": "client.Accounts.List; SDK account.go:45; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "auto-transfer-rules retrieve-auto-transfer-rules",
+          "operationKey": "GET /api/v1/auto-transfer-rules",
+          "file": "pkg/cmd/autotransferrule.go",
+          "line": 77,
+          "note": "client.AutoTransferRules.GetAutoTransferRules; SDK autotransferrule.go:45; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "cards create",
+          "operationKey": "POST /api/v1/cards",
+          "file": "pkg/cmd/card.go",
+          "line": 303,
+          "note": "client.Cards.New; SDK card.go:44; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "cards get",
+          "operationKey": "GET /api/v1/cards/{}",
+          "file": "pkg/cmd/card.go",
+          "line": 533,
+          "note": "client.Cards.Get; SDK card.go:111; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "cards reveal",
+          "operationKey": "GET /api/v1/cards/{}/reveal",
+          "file": "pkg/cmd/card.go",
+          "line": 575,
+          "note": "client.Cards.Reveal; SDK card.go:124; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "cards unfreeze",
+          "operationKey": "POST /api/v1/cards/{}/unfreeze",
+          "file": "pkg/cmd/card.go",
+          "line": 617,
+          "note": "client.Cards.Unfreeze; SDK card.go:137; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "categories delete",
+          "operationKey": "DELETE /api/v1/categories/{}",
+          "file": "pkg/cmd/category.go",
+          "line": 306,
+          "note": "client.Categories.Delete; SDK category.go:90; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "customers delete",
+          "operationKey": "GET /api/v1/ar/customers/{}",
+          "file": "pkg/cmd/customer.go",
+          "line": 397,
+          "note": "client.Customers.Get; SDK customer.go:102; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "events get",
+          "operationKey": "GET /api/v1/events/{}",
+          "file": "pkg/cmd/event.go",
+          "line": 157,
+          "note": "client.Events.Get; SDK event.go:67; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "invest retrieve-activity",
+          "operationKey": "GET /api/v1/invest/{}/activity",
+          "file": "pkg/cmd/invest.go",
+          "line": 148,
+          "note": "client.Invest.GetActivity; SDK invest.go:73; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "invoices cancel",
+          "operationKey": "GET /api/v1/ar/invoices/{}",
+          "file": "pkg/cmd/invoice.go",
+          "line": 542,
+          "note": "client.Invoices.Get; SDK invoice.go:121; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "invoices create",
+          "operationKey": "POST /api/v1/ar/invoices",
+          "file": "pkg/cmd/invoice.go",
+          "line": 395,
+          "note": "client.Invoices.New; SDK invoice.go:49; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "invoices get",
+          "operationKey": "GET /api/v1/ar/invoices/{}",
+          "file": "pkg/cmd/invoice.go",
+          "line": 618,
+          "note": "client.Invoices.Get; SDK invoice.go:121; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "invoices list",
+          "operationKey": "GET /api/v1/ar/invoices",
+          "file": "pkg/cmd/invoice.go",
+          "line": 489,
+          "note": "client.Invoices.List; SDK invoice.go:70; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "invoices retrieve-payments",
+          "operationKey": "GET /api/v1/ar/invoices/{}/payments",
+          "file": "pkg/cmd/invoice.go",
+          "line": 660,
+          "note": "client.Invoices.GetPayments; SDK invoice.go:135; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "invoices update",
+          "operationKey": "POST /api/v1/ar/invoices/{}",
+          "file": "pkg/cmd/invoice.go",
+          "line": 439,
+          "note": "client.Invoices.Update; SDK invoice.go:57; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "login",
+          "operationKey": null,
+          "file": "pkg/cmd/auth.go",
+          "line": 21,
+          "note": "no API call (auth, local setup or upgrade)"
+        },
+        {
+          "name": "org get",
+          "operationKey": "GET /api/v1/organization",
+          "file": "pkg/cmd/org.go",
+          "line": 46,
+          "note": "client.Org.Get; SDK org.go:39; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "payments list",
+          "operationKey": "GET /api/v1/request-send-money",
+          "file": "pkg/cmd/payment.go",
+          "line": 398,
+          "note": "client.Payments.List; SDK payment.go:57; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "payments request",
+          "operationKey": "POST /api/v1/account/{}/request-send-money",
+          "file": "pkg/cmd/payment.go",
+          "line": 499,
+          "note": "client.Payments.Request; SDK payment.go:94; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "payments retrieve-transactions",
+          "operationKey": "GET /api/v1/account/{}/transactions",
+          "file": "pkg/cmd/payment.go",
+          "line": 548,
+          "note": "client.Payments.GetTransactions; SDK payment.go:107; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "recipients create",
+          "operationKey": "POST /api/v1/recipients",
+          "file": "pkg/cmd/recipient.go",
+          "line": 378,
+          "note": "client.Recipients.New; SDK recipient.go:51; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "recipients list",
+          "operationKey": "GET /api/v1/recipients",
+          "file": "pkg/cmd/recipient.go",
+          "line": 472,
+          "note": "client.Recipients.List; SDK recipient.go:72; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "recipients update",
+          "operationKey": "POST /api/v1/recipient/{}",
+          "file": "pkg/cmd/recipient.go",
+          "line": 422,
+          "note": "client.Recipients.Update; SDK recipient.go:59; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "recipients:attachments list",
+          "operationKey": "GET /api/v1/recipients/attachments",
+          "file": "pkg/cmd/recipientattachment.go",
+          "line": 102,
+          "note": "client.Recipients.Attachments.List; SDK recipientattachment.go:50; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "recipients:invites get",
+          "operationKey": "GET /api/v1/recipients/invites/{}",
+          "file": "pkg/cmd/recipientinvite.go",
+          "line": 289,
+          "note": "client.Recipients.Invites.Get; SDK recipientinvite.go:92; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "request-transfer request-transfer",
+          "operationKey": "POST /api/v1/request-transfer",
+          "file": "pkg/cmd/requesttransfer.go",
+          "line": 187,
+          "note": "client.RequestTransfer.RequestTransfer; SDK requesttransfer.go:56; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "safes download",
+          "operationKey": "GET /api/v1/safes/{}/document",
+          "file": "pkg/cmd/safe.go",
+          "line": 125,
+          "note": "client.Safes.Download; SDK safe.go:51; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "safes get",
+          "operationKey": "GET /api/v1/safes/{}",
+          "file": "pkg/cmd/safe.go",
+          "line": 160,
+          "note": "client.Safes.Get; SDK safe.go:64; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "spend:budgets update",
+          "operationKey": "POST /api/v1/spend/budgets/{}",
+          "file": "pkg/cmd/spendbudget.go",
+          "line": 373,
+          "note": "client.Spend.Budgets.Update; SDK spendbudget.go:61; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "spend:reimbursements cancel",
+          "operationKey": "POST /api/v1/spend/reimbursements/{}/cancel",
+          "file": "pkg/cmd/spendreimbursement.go",
+          "line": 465,
+          "note": "client.Spend.Reimbursements.Cancel; SDK spendreimbursement.go:135; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "transactions get",
+          "operationKey": "GET /api/v1/transaction/{}",
+          "file": "pkg/cmd/transaction.go",
+          "line": 275,
+          "note": "client.Transactions.Get; SDK transaction.go:88; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "transactions list",
+          "operationKey": "GET /api/v1/transactions",
+          "file": "pkg/cmd/transaction.go",
+          "line": 223,
+          "note": "client.Transactions.List; SDK transaction.go:62; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "treasury list",
+          "operationKey": "GET /api/v1/treasury",
+          "file": "pkg/cmd/treasury.go",
+          "line": 113,
+          "note": "client.Treasury.List; SDK treasury.go:47; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "treasury transactions",
+          "operationKey": "GET /api/v1/treasury/{}/transactions",
+          "file": "pkg/cmd/treasury.go",
+          "line": 167,
+          "note": "client.Treasury.Transactions; SDK treasury.go:72; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "upgrade",
+          "operationKey": null,
+          "file": "pkg/cmd/upgrade.go",
+          "line": 16,
+          "note": "no API call (auth, local setup or upgrade)"
+        },
+        {
+          "name": "users get",
+          "operationKey": "GET /api/v1/users/{}",
+          "file": "pkg/cmd/user.go",
+          "line": 148,
+          "note": "client.Users.Get; SDK user.go:67; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "webhooks delete",
+          "operationKey": "GET /api/v1/webhooks/{}",
+          "file": "pkg/cmd/webhook.go",
+          "line": 343,
+          "note": "client.Webhooks.Get; SDK webhook.go:104; holes are positional (fmt.Sprintf)"
+        },
+        {
+          "name": "webhooks list",
+          "operationKey": "GET /api/v1/webhooks",
+          "file": "pkg/cmd/webhook.go",
+          "line": 290,
+          "note": "client.Webhooks.List; SDK webhook.go:67; holes are positional (fmt.Sprintf)"
+        }
+      ]
+    },
+    {
+      "org": "dwolla",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "Dwolla/dwolla-cli",
+      "sha": "72e8a290fd214524049d71bbc3a5edb38398af18",
+      "stratum": "buyer",
+      "heldOut": false,
+      "method": "each cobra command file in internal/cli/** and its s.<Service>.<Method> call, followed into the CLI's embedded Speakeasy SDK internal/sdk/*.go (GenerateURL path and http.NewRequestWithContext verb); scripts in the stage scratch",
+      "population": "the 82 SDK commands plus whoami, version and configure",
+      "baseUrl": "https://api.dwolla.com",
+      "seed": "cli-mcp-2026-11-18:Dwolla/dwolla-cli",
+      "commands": [
+        {
+          "name": "accounts exchanges create",
+          "operationKey": "POST /exchanges",
+          "file": "internal/cli/accounts/accountsexchanges/create.go",
+          "line": 65,
+          "note": "s.Accounts.Exchanges.Create; internal/sdk/accountsexchanges.go:234"
+        },
+        {
+          "name": "accounts get",
+          "operationKey": "GET /accounts/{id}",
+          "file": "internal/cli/accounts/get.go",
+          "line": 73,
+          "note": "s.Accounts.Get; internal/sdk/accounts.go:43"
+        },
+        {
+          "name": "beneficial-owners documents create",
+          "operationKey": "POST /beneficial-owners/{id}/documents",
+          "file": "internal/cli/beneficialowners/beneficialownersdocuments/create.go",
+          "line": 75,
+          "note": "s.BeneficialOwners.Documents.Create; internal/sdk/beneficialownersdocuments.go:229"
+        },
+        {
+          "name": "beneficial-owners documents list",
+          "operationKey": "GET /beneficial-owners/{id}/documents",
+          "file": "internal/cli/beneficialowners/beneficialownersdocuments/list.go",
+          "line": 73,
+          "note": "s.BeneficialOwners.Documents.List; internal/sdk/beneficialownersdocuments.go:33"
+        },
+        {
+          "name": "beneficial-owners update",
+          "operationKey": "POST /beneficial-owners/{id}",
+          "file": "internal/cli/beneficialowners/update.go",
+          "line": 75,
+          "note": "s.BeneficialOwners.Update; internal/sdk/beneficialowners.go:207"
+        },
+        {
+          "name": "business-classifications get",
+          "operationKey": "GET /business-classifications/{id}",
+          "file": "internal/cli/businessclassifications/get.go",
+          "line": 73,
+          "note": "s.BusinessClassifications.Get; internal/sdk/businessclassifications.go:230"
+        },
+        {
+          "name": "customers beneficial-owners create",
+          "operationKey": "POST /customers/{id}/beneficial-owners",
+          "file": "internal/cli/customers/customersbeneficialowners/create.go",
+          "line": 75,
+          "note": "s.Customers.BeneficialOwners.Create; internal/sdk/customersbeneficialowners.go:204"
+        },
+        {
+          "name": "customers beneficial-ownership certify",
+          "operationKey": "POST /customers/{id}/beneficial-ownership",
+          "file": "internal/cli/customers/beneficialownership/certify.go",
+          "line": 75,
+          "note": "s.Customers.BeneficialOwnership.Certify; internal/sdk/beneficialownership.go:229"
+        },
+        {
+          "name": "customers beneficial-ownership get",
+          "operationKey": "GET /customers/{id}/beneficial-ownership",
+          "file": "internal/cli/customers/beneficialownership/get.go",
+          "line": 73,
+          "note": "s.Customers.BeneficialOwnership.Get; internal/sdk/beneficialownership.go:33"
+        },
+        {
+          "name": "customers exchanges create",
+          "operationKey": "POST /customers/{id}/exchanges",
+          "file": "internal/cli/customers/customersexchanges/create.go",
+          "line": 75,
+          "note": "s.Customers.Exchanges.Create; internal/sdk/customersexchanges.go:204"
+        },
+        {
+          "name": "customers funding-sources list",
+          "operationKey": "GET /customers/{id}/funding-sources",
+          "file": "internal/cli/customers/customersfundingsources/list.go",
+          "line": 74,
+          "note": "s.Customers.FundingSources.List; internal/sdk/customersfundingsources.go:33"
+        },
+        {
+          "name": "customers get",
+          "operationKey": "GET /customers/{id}",
+          "file": "internal/cli/customers/get.go",
+          "line": 73,
+          "note": "s.Customers.Get; internal/sdk/customers.go:442"
+        },
+        {
+          "name": "customers labels list",
+          "operationKey": "GET /customers/{id}/labels",
+          "file": "internal/cli/customers/customerslabels/list.go",
+          "line": 75,
+          "note": "s.Customers.Labels.List; internal/sdk/customerslabels.go:33"
+        },
+        {
+          "name": "customers list",
+          "operationKey": "GET /customers",
+          "file": "internal/cli/customers/list.go",
+          "line": 76,
+          "note": "s.Customers.List; internal/sdk/customers.go:56"
+        },
+        {
+          "name": "customers mass-payments list",
+          "operationKey": "GET /customers/{id}/mass-payments",
+          "file": "internal/cli/customers/customersmasspayments/list.go",
+          "line": 76,
+          "note": "s.Customers.MassPayments.List; internal/sdk/customersmasspayments.go:33"
+        },
+        {
+          "name": "customers transfers list",
+          "operationKey": "GET /customers/{id}/transfers",
+          "file": "internal/cli/customers/customerstransfers/list.go",
+          "line": 82,
+          "note": "s.Customers.Transfers.List; internal/sdk/customerstransfers.go:33"
+        },
+        {
+          "name": "documents get",
+          "operationKey": "GET /documents/{id}",
+          "file": "internal/cli/documents/get.go",
+          "line": 73,
+          "note": "s.Documents.Get; internal/sdk/documents.go:34"
+        },
+        {
+          "name": "exchange-partners get",
+          "operationKey": "GET /exchange-partners/{id}",
+          "file": "internal/cli/exchangepartners/get.go",
+          "line": 73,
+          "note": "s.ExchangePartners.Get; internal/sdk/exchangepartners.go:205"
+        },
+        {
+          "name": "exchanges get",
+          "operationKey": "GET /exchanges/{id}",
+          "file": "internal/cli/exchanges/get.go",
+          "line": 73,
+          "note": "s.Exchanges.Get; internal/sdk/exchanges.go:37"
+        },
+        {
+          "name": "funding-sources balance get",
+          "operationKey": "GET /funding-sources/{id}/balance",
+          "file": "internal/cli/fundingsources/balance/get.go",
+          "line": 73,
+          "note": "s.FundingSources.Balance.Get; internal/sdk/balance.go:33"
+        },
+        {
+          "name": "funding-sources get",
+          "operationKey": "GET /funding-sources/{id}",
+          "file": "internal/cli/fundingsources/get.go",
+          "line": 73,
+          "note": "s.FundingSources.Get; internal/sdk/fundingsources.go:40"
+        },
+        {
+          "name": "funding-sources get-van-routing",
+          "operationKey": "GET /funding-sources/{id}/ach-routing",
+          "file": "internal/cli/fundingsources/getvanrouting.go",
+          "line": 74,
+          "note": "s.FundingSources.GetVanRouting; internal/sdk/fundingsources.go:414"
+        },
+        {
+          "name": "funding-sources update-or-remove",
+          "operationKey": "POST /funding-sources/{id}",
+          "file": "internal/cli/fundingsources/updateorremove.go",
+          "line": 76,
+          "note": "s.FundingSources.UpdateOrRemove; internal/sdk/fundingsources.go:211"
+        },
+        {
+          "name": "kba get-questions",
+          "operationKey": "GET /kba/{id}",
+          "file": "internal/cli/kba/getquestions.go",
+          "line": 74,
+          "note": "s.Kba.GetQuestions; internal/sdk/kba.go:34"
+        },
+        {
+          "name": "labels get",
+          "operationKey": "GET /labels/{id}",
+          "file": "internal/cli/labels/get.go",
+          "line": 73,
+          "note": "s.Labels.Get; internal/sdk/labels.go:39"
+        },
+        {
+          "name": "labels ledger-entries get",
+          "operationKey": "GET /ledger-entries/{ledgerEntryId}",
+          "file": "internal/cli/labels/ledgerentries/get.go",
+          "line": 73,
+          "note": "s.Labels.LedgerEntries.Get; internal/sdk/ledgerentries.go:469"
+        },
+        {
+          "name": "labels ledger-entries list",
+          "operationKey": "GET /labels/{id}/ledger-entries",
+          "file": "internal/cli/labels/ledgerentries/list.go",
+          "line": 75,
+          "note": "s.Labels.LedgerEntries.List; internal/sdk/ledgerentries.go:33"
+        },
+        {
+          "name": "labels reallocations create",
+          "operationKey": "POST /label-reallocations",
+          "file": "internal/cli/labels/reallocations/create.go",
+          "line": 75,
+          "note": "s.Labels.Reallocations.Create; internal/sdk/reallocations.go:34"
+        },
+        {
+          "name": "labels reallocations get",
+          "operationKey": "GET /label-reallocations/{reallocationId}",
+          "file": "internal/cli/labels/reallocations/get.go",
+          "line": 73,
+          "note": "s.Labels.Reallocations.Get; internal/sdk/reallocations.go:245"
+        },
+        {
+          "name": "mass-payments get",
+          "operationKey": "GET /mass-payments/{id}",
+          "file": "internal/cli/masspayments/get.go",
+          "line": 73,
+          "note": "s.MassPayments.Get; internal/sdk/masspayments.go:225"
+        },
+        {
+          "name": "root get",
+          "operationKey": "GET /",
+          "file": "internal/cli/root/get.go",
+          "line": 53,
+          "note": "s.Root.Get; internal/sdk/root.go:35"
+        },
+        {
+          "name": "transfers create",
+          "operationKey": "POST /transfers",
+          "file": "internal/cli/transfers/create.go",
+          "line": 84,
+          "note": "s.Transfers.Create; internal/sdk/transfers.go:40"
+        },
+        {
+          "name": "transfers failure get",
+          "operationKey": "GET /transfers/{id}/failure",
+          "file": "internal/cli/transfers/failure/get.go",
+          "line": 73,
+          "note": "s.Transfers.Failure.Get; internal/sdk/failure.go:33"
+        },
+        {
+          "name": "transfers get",
+          "operationKey": "GET /transfers/{id}",
+          "file": "internal/cli/transfers/get.go",
+          "line": 73,
+          "note": "s.Transfers.Get; internal/sdk/transfers.go:253"
+        },
+        {
+          "name": "version",
+          "operationKey": null,
+          "file": "internal/cli/version.go",
+          "line": 23,
+          "note": "local: prints or edits configuration"
+        },
+        {
+          "name": "webhook-subscriptions delete",
+          "operationKey": "DELETE /webhook-subscriptions/{id}",
+          "file": "internal/cli/webhooksubscriptions/delete.go",
+          "line": 73,
+          "note": "s.WebhookSubscriptions.Delete; internal/sdk/webhooksubscriptions.go:820"
+        },
+        {
+          "name": "webhook-subscriptions get",
+          "operationKey": "GET /webhook-subscriptions/{id}",
+          "file": "internal/cli/webhooksubscriptions/get.go",
+          "line": 73,
+          "note": "s.WebhookSubscriptions.Get; internal/sdk/webhooksubscriptions.go:446"
+        },
+        {
+          "name": "webhook-subscriptions list",
+          "operationKey": "GET /webhook-subscriptions",
+          "file": "internal/cli/webhooksubscriptions/list.go",
+          "line": 53,
+          "note": "s.WebhookSubscriptions.List; internal/sdk/webhooksubscriptions.go:37"
+        },
+        {
+          "name": "webhook-subscriptions update",
+          "operationKey": "POST /webhook-subscriptions/{id}",
+          "file": "internal/cli/webhooksubscriptions/update.go",
+          "line": 75,
+          "note": "s.WebhookSubscriptions.Update; internal/sdk/webhooksubscriptions.go:617"
+        },
+        {
+          "name": "webhook-subscriptions webhooks list",
+          "operationKey": "GET /webhook-subscriptions/{id}/webhooks",
+          "file": "internal/cli/webhooksubscriptions/webhooksubscriptionswebhooks/list.go",
+          "line": 77,
+          "note": "s.WebhookSubscriptions.Webhooks.List; internal/sdk/webhooksubscriptionswebhooks.go:33"
+        }
+      ]
+    }
+  ],
+  "notLabeled": [
+    {
+      "org": "airtable",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "Airtable/airtable-mcp-cli",
+      "sha": "6847f24e318e366a2afac4967f72b1b976ea9654",
+      "heldOut": false,
+      "reason": "dynamic: commands are discovered from the Airtable MCP server at run time (client.listTools, src/mcp.ts:53); no operation is fixed in the code"
+    },
+    {
+      "org": "atlassian",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "atlassian/twg-cli",
+      "sha": "35710745f766fd19953d2a8a86e27cd193996598",
+      "heldOut": true,
+      "reason": "no source in the repository (README, llms.txt, docs only); the twg CLI ships as a binary"
+    },
+    {
+      "org": "atlassian",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "atlassian/atlassian-mcp-server",
+      "sha": "352a02b05189e2a958a973867cc6eca365cb8fc3",
+      "heldOut": true,
+      "reason": "the server is hosted; the repository holds plugin configuration and skill helper scripts with no HTTP call"
+    },
+    {
+      "org": "forcedotcom",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "forcedotcom/mcp-hosted",
+      "sha": "7c962c7c2f5451105157a4b0ab8d070bc6400f3a",
+      "heldOut": true,
+      "reason": "no source in the repository; the MCP servers are hosted"
+    },
+    {
+      "org": "intercom",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "intercom/intercom-mcp-server",
+      "sha": "96140be28cf8eeb2ae4a4c860ca1eddcdfb006d9",
+      "heldOut": false,
+      "reason": "no source in the repository (README and logos); the server is hosted"
+    },
+    {
+      "org": "datadog",
+      "label": "pup",
+      "kind": "cli",
+      "repo": "DataDog/pup",
+      "sha": "5f4e01d201bb129b2cb4d29bd097f89b9ea634a2",
+      "heldOut": false,
+      "reason": "Rust (no frontend in either landing), although its source holds a route table (964 path literals)"
+    },
+    {
+      "org": "getsentry",
+      "label": "sentry-cli",
+      "kind": "cli",
+      "repo": "getsentry/sentry-cli",
+      "sha": "7214fdcad61985fc9082ae8c9417ddf89da56428",
+      "heldOut": false,
+      "reason": "Rust (no frontend in either landing)"
+    },
+    {
+      "org": "salesforcecli",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "salesforcecli/cli",
+      "sha": "8058da4eea98ba0c4f1c1fdb43483451e73de94b",
+      "heldOut": false,
+      "reason": "oclif shell only: the commands live in plugin repositories (one of them, plugin-api, is labeled)"
+    },
+    {
+      "org": "linear",
+      "label": "linear-release",
+      "kind": "cli",
+      "repo": "linear/linear-release",
+      "sha": "b147a06516f23de9a84ae65153a3358c01011578",
+      "heldOut": false,
+      "reason": "GraphQL (Linear API): no REST operation to map"
+    },
+    {
+      "org": "newrelic",
+      "label": "newrelic-cli",
+      "kind": "cli",
+      "repo": "newrelic/newrelic-cli",
+      "sha": "a695901e7876bd3386c3dbaf1e7df9d24aca8ef2",
+      "heldOut": false,
+      "reason": "NerdGraph GraphQL through newrelic-client-go: no REST operation to map"
+    },
+    {
+      "org": "newrelic",
+      "label": "newrelic-lambda-cli",
+      "kind": "cli",
+      "repo": "newrelic/newrelic-lambda-cli",
+      "sha": "0485dd12b4ed7d89fc44d500f515f9cd9416438f",
+      "heldOut": false,
+      "reason": "AWS calls (boto3) plus NerdGraph GraphQL: no New Relic REST operation to map"
+    },
+    {
+      "org": "fly",
+      "label": "fly-flyctl",
+      "kind": "cli",
+      "repo": "superfly/flyctl",
+      "sha": "23da327392fa656fa77433b18fc37bbbd164e88b",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage; it mixes GraphQL (api.fly.io/graphql) and the Machines REST API"
+    },
+    {
+      "org": "gitlab",
+      "label": "gl-glab",
+      "kind": "cli",
+      "repo": "gitlabhq/cli",
+      "sha": "f065c95732695724fe6500c75fe5fca901cb190e",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage; its sibling SDK (gitlab.com/gitlab-org/api/client-go) is not on GitHub and not pinned in fleets.lock"
+    },
+    {
+      "org": "grafana",
+      "label": "gcx",
+      "kind": "cli",
+      "repo": "grafana/gcx",
+      "sha": "e45950664cd3a7ed6954e683bb1693c45459ddbf",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage"
+    },
+    {
+      "org": "vercel",
+      "label": "vc-cli",
+      "kind": "cli",
+      "repo": "vercel/vercel",
+      "sha": "155eacfa16840e68ae54bc50ee72fc8e16733857",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage (89 command folders, 215 client.fetch sites in src/commands and 257 in src/util)",
+      "subdir": "packages/cli"
+    },
+    {
+      "org": "cloudflare",
+      "label": "cf-wrangler",
+      "kind": "cli",
+      "repo": "cloudflare/workers-sdk",
+      "sha": "7b72b22ea3355743ef5df3357e459c514672c13d",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage (fetchResult with account-scoped paths)",
+      "subdir": "packages/wrangler"
+    },
+    {
+      "org": "netlify",
+      "label": "nf-cli",
+      "kind": "cli",
+      "repo": "netlify/cli",
+      "sha": "ddad5fa28a92adce4137ef44d654cec375d8d932",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage; it calls @netlify/api methods named by the operationIds of netlify/open-api"
+    },
+    {
+      "org": "hubspot",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "HubSpot/hubspot-cli",
+      "sha": "e5740a69086c637295e005c5dd4213ca16d5924f",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage; it delegates to @hubspot/local-dev-lib, which is not pinned in fleets.lock"
+    },
+    {
+      "org": "planetscale",
+      "label": "ps-cli",
+      "kind": "cli",
+      "repo": "planetscale/cli",
+      "sha": "48817e75a58151e931cf7dfc792f919c837858b5",
+      "heldOut": false,
+      "reason": "large hand-written CLI: commands reach the API through shared helper modules; a seeded 40 was not traced in this stage"
+    },
+    {
+      "org": "replicate",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "replicate/cli",
+      "sha": "a865c187d03798b5d2cf63837a27e43ec9b301d7",
+      "heldOut": false,
+      "reason": "delegates to replicate-go v0.21.0 (go.mod); the tag could not be resolved through the unauthenticated GitHub API (404), so the sibling is not pinned"
+    },
+    {
+      "org": "ramp-public",
+      "label": "cli",
+      "kind": "cli",
+      "repo": "ramp-public/ramp-cli",
+      "sha": "d1dc30b6073c3cf7291d125e5194ae9970e006c7",
+      "heldOut": false,
+      "reason": "not traced in this stage (python commands with a TypeScript and Rust wrapper)"
+    },
+    {
+      "org": "mixpanel",
+      "label": "mixpanel-headless",
+      "kind": "cli",
+      "repo": "mixpanel/mixpanel-headless",
+      "sha": "83a0cf8298e3c35778ec5151b6e80bcb4f4f7b0e",
+      "heldOut": false,
+      "reason": "not traced in this stage"
+    },
+    {
+      "org": "asana",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "Asana/command-mcp",
+      "sha": "c0d5565730e8ab09f8da89603c96aa4e76ae1b52",
+      "heldOut": false,
+      "reason": "not traced in this stage (tools reach Asana through src/asana_gateway.ts); README marks it deprecated"
+    },
+    {
+      "org": "getsentry",
+      "label": "toolkit",
+      "kind": "mcp",
+      "repo": "getsentry/toolkit",
+      "sha": "4a1802ae069162179e90e6f6b70b7162fcb91ca6",
+      "heldOut": false,
+      "reason": "not traced in this stage (Sentry MCP: tools come from a catalog in packages/mcp-core and call packages/mcp-core/src/api-client/client.ts)"
+    },
+    {
+      "org": "grafana",
+      "label": "mcp-grafana",
+      "kind": "mcp",
+      "repo": "grafana/mcp-grafana",
+      "sha": "337b187158c4d695965cc1ea4d8723cd9d51b339",
+      "heldOut": false,
+      "reason": "not traced in this stage"
+    },
+    {
+      "org": "huggingface",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "huggingface/hf-mcp-server",
+      "sha": "16ebc9579c25266032ac2234414b9dd98fd96cf4",
+      "heldOut": true,
+      "reason": "not traced in this stage (tools spread over packages/mcp/src with shared fetch helpers)"
+    },
+    {
+      "org": "planetscale",
+      "label": "ps-mcp",
+      "kind": "mcp",
+      "repo": "planetscale/mcp-server",
+      "sha": "169a641ecabecdc52e92824a49b334903fa551bb",
+      "heldOut": false,
+      "reason": "not traced in this stage (each tool builds its URL before fetch)"
+    },
+    {
+      "org": "salesforcecli",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "salesforcecli/mcp",
+      "sha": "9bc98ba22f0efe4a901904db7d0c76ebdf09525d",
+      "heldOut": false,
+      "reason": "not traced in this stage"
+    }
+  ]
+}

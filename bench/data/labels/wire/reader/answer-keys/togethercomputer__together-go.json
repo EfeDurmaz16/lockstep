@@ -1,0 +1,594 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/togethercomputer__together-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "togethercomputer/together-go@501ef0bb10afced81289f3107b9c5c0659ab2733 api.md: route titles of the generated method reference, configured_endpoints 145; 145 rows, 145 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "togethercomputer__together-go",
+  "operations": [
+    {
+      "verb": "POST",
+      "path": "/v1/audio/speech"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/audio/transcriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/audio/translations"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/batches"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/batches"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/batches/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/batches/{id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/billing/usage"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/chat/completions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/completions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/compute/clusters"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/compute/clusters"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/compute/clusters/{cluster_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/compute/clusters/{cluster_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v1/compute/clusters/{cluster_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/compute/clusters/{cluster_id}/instances/{instance_id}/remediations"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/compute/clusters/{cluster_id}/instances/{instance_id}/remediations"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/compute/clusters/{cluster_id}/instances/{instance_id}/remediations/{remediation_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/compute/clusters/{cluster_id}/instances/{instance_id}/remediations/{remediation_id}/approve"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/compute/clusters/{cluster_id}/instances/{instance_id}/remediations/{remediation_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/compute/clusters/{cluster_id}/instances/{instance_id}/remediations/{remediation_id}/reject"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/compute/clusters/storage/volumes"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/compute/clusters/storage/volumes"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v1/compute/clusters/storage/volumes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/compute/clusters/storage/volumes/{volume_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/compute/clusters/storage/volumes/{volume_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/compute/regions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/deployments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/deployments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/{id}/logs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/{id}/revisions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/{id}/revisions/{revisionIdentifier}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/{id}/rollback"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/secrets"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/secrets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/deployments/secrets/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/secrets/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/deployments/secrets/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/storage/volumes"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/storage/volumes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/deployments/storage/volumes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/storage/volumes/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/deployments/storage/volumes/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/embeddings"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/evaluation"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/evaluation"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/evaluation/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/evaluation/{id}/status"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/files"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/files/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/files/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/files/{id}/content"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/files/upload"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fine-tunes"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/fine-tunes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/fine-tunes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fine-tunes/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/fine-tunes/{id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fine-tunes/{id}/checkpoints"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fine-tunes/{id}/download-tokenized-dataset"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fine-tunes/{id}/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fine-tunes/{id}/metrics"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/fine-tunes/estimate-price"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/fine-tunes/models/limits"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/fine-tunes/preview"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/finetune/download"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/images/generations"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/queue/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/queue/clear"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/queue/metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/queue/status"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/queue/submit"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/rerank"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/voices"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/organizations/{organizationId}/endpoints"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/organizations/{organizationId}/models"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/organizations/{organizationId}/models/{modelId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/configs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/configs/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/abExperiments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/abExperiments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/abExperiments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/abExperiments/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/abExperiments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{deploymentId}/adapters"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{deploymentId}/adapters"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{deploymentId}/adapters/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{deploymentId}/adapters/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{deploymentId}/adapters/{id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/deployments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/{id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/{id}/pause"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/{id}/promote"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/{id}/resume"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/{id}/start"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/rollouts/preview-defaults"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{experimentId}/targets"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{experimentId}/targets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{experimentId}/targets/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{experimentId}/targets/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{experimentId}/targets/{id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/projects/{projectId}/endpoints/{endpointId}/shadowExperiments/{id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/endpoints/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/projects/{projectId}/endpoints/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{id}/analytics"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/endpoints/{id}/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/models"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/models"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2/projects/{projectId}/models/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/models/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2/projects/{projectId}/models/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/models/{id}/files"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/models/{id}/revisions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/models/uploads"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/projects/{projectId}/models/uploads"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/models/uploads/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/models/uploads/{id}/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/placement-profiles"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/projects/{projectId}/placement-profiles/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/public/inference-instance-types"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/public/inference-instance-types/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/supported-models"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/supported-models/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/videos"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/videos/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v3/whoami"
+    }
+  ],
+  "endpointCount": 145
+}

@@ -1,0 +1,387 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/well-known/salesforce-mobilesdk-android",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand read of forcedotcom/SalesforceMobileSDK-Android at 5f3e61386c2cfbc6a0f880e9670aa1e2853c5fc4 (codeload tarball) against the truth named in sdk.truth; draw and rulings by stage c0-labels-handwritten-a (design-pr4.md 9.2 PA-14, 9.4)",
+  "provenance": "observed-live",
+  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5): every case read by hand in the SDK source at the pinned sha; no reader or lockstep run was used; skeptic pass pending (group 3)",
+  "labeledAt": "2026-11-18",
+  "note": "Truth and key normalization as in salesforcepy.json (Postman collection, 209 keys). RestRequest paths are '/services/data/' + apiVersion ('v62.0') + ..., so they match /services/data/v{version}/... Some RestAction templates end in a slash (METADATA '%s/sobjects/%s/'); a trailing slash is not a different route here. Collection entries for a named sobject count as sent when the SDK has a method whose object name is a caller argument. expect.line is the line that writes this route's path (the string literal or template, or the call that joins its segments). When the call that sends it is on another line, the case note names that line. Files are relative to the repository root at the pinned sha. A case with sends false carries the ruling: no method sends it, or the SDK sends a different path, named.",
+  "sdk": {
+    "id": "salesforce-mobilesdk-android",
+    "org": "forcedotcom",
+    "repo": "forcedotcom/SalesforceMobileSDK-Android",
+    "sha": "5f3e61386c2cfbc6a0f880e9670aa1e2853c5fc4",
+    "language": "java",
+    "truth": {
+      "kind": "docs-model",
+      "file": "github:forcedotcom/postman-salesforce-apis@83bd942db3449f52a71777c2ac09bc0294466cb2 src/collections/salesforce_apis/**/*.json",
+      "operations": 209
+    },
+    "scope": "libs/ (SalesforceSDK, MobileSync, SmartStore, SalesforceHybrid, SalesforceAnalytics; sample apps under native/ and hybrid/, tests excluded). Java and Kotlin; the REST client is Java."
+  },
+  "seed": "20261117:salesforce-mobilesdk-android",
+  "draw": {
+    "method": "Draw: stratifiedSample(operations, stratum = first static path segment, {seed, total: 40}) from src/stats (the kernel, built copy dist/src/stats), over every operation of the truth source; with fewer than 40 operations every operation is a case.",
+    "population": 209,
+    "strata": [
+      {
+        "key": ".well-known",
+        "population": 2,
+        "drawn": 1
+      },
+      {
+        "key": "id",
+        "population": 2,
+        "drawn": 1
+      },
+      {
+        "key": "services",
+        "population": 205,
+        "drawn": 38
+      }
+    ]
+  },
+  "counts": {
+    "cases": 40,
+    "sendsTrue": 7,
+    "sendsFalse": 33
+  },
+  "cases": [
+    {
+      "id": "salesforce-mobilesdk-android/01",
+      "operationKey": "GET /.well-known/auth-configuration",
+      "expect": {
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/util/AuthConfigUtil.java",
+        "line": 58
+      },
+      "note": "MY_DOMAIN_AUTH_CONFIG_ENDPOINT; getMyDomainAuthConfig appends it to the login URL (line 95) and sends GET through OkHttp (lines 96-99)."
+    },
+    {
+      "id": "salesforce-mobilesdk-android/02",
+      "operationKey": "GET /id/keys",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no /id/keys route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/03",
+      "operationKey": "GET /services/data/v{version}/sobjects/{SOBJECT_API_NAME}/listviews/{LIST_VIEW_ID}/results",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no listviews route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/04",
+      "operationKey": "GET /services/data/v{version}/ui-api/actions/record/{RECORD_IDS}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/05",
+      "operationKey": "GET /services/data/v{version}/tooling/sobjects/{RECORD_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Tooling API route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/06",
+      "operationKey": "GET /services/data/v{version}/sobjects/{SOBJECT_API_NAME}/listviews",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no listviews route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/07",
+      "operationKey": "GET /services/data/v{version}/sobjects/OpportunityLineItem/{OPPORTUNITY_LINE_ITEM_ID}/OpportunityLineItemSchedules",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it. The only GET on a sobject record is getRequestForRetrieve, /sobjects/{type}/{id} (RestRequest.java:178); the three-segment template UPSERT (line 179) is POST or PATCH only."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/08",
+      "operationKey": "POST /services/data/v{version}/composite",
+      "expect": {
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
+        "line": 188
+      },
+      "note": "RestAction.COMPOSITE '%s/composite'; CompositeRequest builds the POST at libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/CompositeRequest.java:48; RestClient sends it."
+    },
+    {
+      "id": "salesforce-mobilesdk-android/09",
+      "operationKey": "GET /services/data/v{version}/limits",
+      "expect": {
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
+        "line": 197
+      },
+      "note": "RestAction.LIMITS; getRequestForLimits builds the GET at lines 983-984."
+    },
+    {
+      "id": "salesforce-mobilesdk-android/10",
+      "operationKey": "PUT /services/data/v{version}/ui-api/favorites/batch",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/11",
+      "operationKey": "GET /services/data/v{version}/ui-api/records/{RECORD_ID}/child-relationships/{RELATIONSHIP_NAME}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/12",
+      "operationKey": "GET /services/data/v{version}/ui-api/actions/record/{RECORD_ID}/related-list-record/{RELATED_LIST_RECORD_IDS}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/13",
+      "operationKey": "DELETE /services/data/v{version}/connect/files/{FILE_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method deletes a file. FileRequests.deleteFileShare sends DELETE to the ContentDocumentLink sobject (/sobjects/ContentDocumentLink/{shareId}, libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/files/FileRequests.java:185), a different path."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/14",
+      "operationKey": "GET /services/data/v{version}/search/suggestions",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the search routes are search, search/scopeOrder and search/layout (RestRequest.java:184-186)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/15",
+      "operationKey": "PUT /services/data/v{version}/ui-api/apps/{APP_ID}/user-nav-items",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/16",
+      "operationKey": "PATCH /services/data/v{version}/jobs/ingest/{_jobId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Bulk API route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/17",
+      "operationKey": "GET /services/data/v{version}/ui-api/records/{RECORD_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: records are read through /sobjects/{type}/{id} (RestRequest.java:178), not the UI API."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/18",
+      "operationKey": "POST /services/data/v{version}/async-queries",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no async-queries route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/19",
+      "operationKey": "GET /services/data/v{version}/ui-api/object-info",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/20",
+      "operationKey": "GET /services/data/v{version}/sobjects/{SOBJECT_API_NAME}/describe/describe/compactLayouts",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no compactLayouts route under libs/; describe is GET /sobjects/{type}/describe/ (RestRequest.java:176)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/21",
+      "operationKey": "GET /services/data/v{version}/sobjects/LightningUsageByAppTypeMetrics",
+      "expect": {
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
+        "line": 175
+      },
+      "note": "RestAction.METADATA '%s/sobjects/%s/' (trailing slash) with objectType 'LightningUsageByAppTypeMetrics'; getRequestForMetadata builds the GET at line 440. The object name is a caller argument."
+    },
+    {
+      "id": "salesforce-mobilesdk-android/22",
+      "operationKey": "GET /services/oauth2/userinfo",
+      "expect": {
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
+        "line": 169
+      },
+      "note": "RestAction.USERINFO; getRequestForUserInfo builds the GET on the login endpoint at line 380. fetchIsSalesforceIntegrationUser also GETs it at libs/SalesforceSDK/src/com/salesforce/androidsdk/auth/AuthenticationUtilities.kt:436."
+    },
+    {
+      "id": "salesforce-mobilesdk-android/23",
+      "operationKey": "GET /services/data/v{version}/ui-api/list-records/{SOBJECT_API_NAME}/{LIST_VIEW_API_NAME}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/24",
+      "operationKey": "GET /services/data/v{version}/limits/recordCount",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: getRequestForLimits sends GET limits only; no recordCount route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/25",
+      "operationKey": "GET /services/data/v{version}/tooling/sobjects/SandboxInfo/{SANDBOX_INFO_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Tooling API route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/26",
+      "operationKey": "GET /services/data/v{version}/ui-api/actions/global",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/27",
+      "operationKey": "GET /services/data/v{version}/tooling/executeAnonymous",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Tooling API route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/28",
+      "operationKey": "GET /services/data/v{version}/sobjects/User/{ID}/password",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it. The only GET on a sobject record is /sobjects/{type}/{id} (RestRequest.java:178); the three-segment template UPSERT (line 179) is POST or PATCH only."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/29",
+      "operationKey": "GET /services/data/v{version}/actions/standard",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no invocable actions route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/30",
+      "operationKey": "GET /services/data/v{version}/sobjects/PlatformAction",
+      "expect": {
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
+        "line": 175
+      },
+      "note": "RestAction.METADATA '%s/sobjects/%s/' (trailing slash) with objectType 'PlatformAction'; getRequestForMetadata builds the GET at line 440."
+    },
+    {
+      "id": "salesforce-mobilesdk-android/31",
+      "operationKey": "DELETE /services/data/v{version}/tooling/sobjects/SandboxInfo/{SANDBOX_INFO_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Tooling API route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/32",
+      "operationKey": "POST /services/data/v{version}/composite/batch",
+      "expect": {
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
+        "line": 189
+      },
+      "note": "RestAction.BATCH '%s/composite/batch'; BatchRequest builds the POST at libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/BatchRequest.java:48."
+    },
+    {
+      "id": "salesforce-mobilesdk-android/33",
+      "operationKey": "GET /services/data/v{version}/ui-api/list-records/{LIST_VIEW_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/34",
+      "operationKey": "GET /services/data/v{version}/appMenu",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no appMenu route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/35",
+      "operationKey": "POST /services/data/v{version}/tooling/sobjects/{SOBJECT_API_NAME}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Tooling API route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/36",
+      "operationKey": "POST /services/data/v{version}/chatter/groups/{GROUP_ID}/members/requests",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Chatter route under libs/ (OAuth2.java only reads Chatter URLs from the identity response)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/37",
+      "operationKey": "GET /services/data/v{version}/sobjects/{SOBJECT_API_NAME}/{RECORD_ID}/richTextImageFields/{FIELD_NAME}/{CONTENT_REFERENCE_ID}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no richTextImageFields route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/38",
+      "operationKey": "GET /services/async/{version}/job/{_jobId}/batch/{_batchId}/result",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no Bulk API route under libs/."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/39",
+      "operationKey": "GET /services/data/v{version}/ui-api/actions/record/{RECORD_IDS}/related-list/{RELATED_LIST_IDS}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      }
+    },
+    {
+      "id": "salesforce-mobilesdk-android/40",
+      "operationKey": "GET /services/data/v{version}/support/dataCategoryGroups",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no support/dataCategoryGroups route under libs/."
+      }
+    }
+  ]
+}
