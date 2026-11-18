@@ -1,0 +1,338 @@
+// ts-sdk auth rows (security): A2 every declared scheme reaches the wire where the spec says and a
+// function credential is called per call and per attempt; A3 a webhook verifier ships when the API
+// sends webhooks (valid accepted; tampered, stale and unsigned deliveries rejected with a typed error);
+// A4 a path parameter cannot change the route, secrets stay out of errors and debug state, and no
+// credential crosses origins on a redirect. All by behavior through the TS host.
+import { createHmac, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { startRecordingServer, type OpBinding } from "../../../src/wirekit/index.js";
+import type { OwnedRunContext } from "../../core/context.js";
+import { defineCriterion, type RunContext } from "../../core/criterion.js";
+import { replaceInFile, writeFile } from "../../core/mutation.js";
+import { readIr } from "../../core/roles.js";
+import type { EvidenceRef } from "../../core/types.js";
+import { describeRequest, wireCarries } from "../../core/wire.js";
+import { tsBinding, tsProbe, tsWorker } from "./probe.js";
+import { ref } from "./refs.js";
+import { tsPackage } from "./support.js";
+
+function callRole(ctx: Pick<RunContext, "role">) {
+  return ctx.role("get") ?? ctx.role("list");
+}
+
+function declaredSchemes(root: string): Array<{ name: string; kind: string; in?: string; wire?: string }> | undefined {
+  const ir = readIr(root) as unknown as { authSchemes?: Record<string, { kind: string; in?: string; name?: string }> } | undefined;
+  if (!ir?.authSchemes) return undefined;
+  return Object.entries(ir.authSchemes).map(([name, scheme]) => ({ name, kind: scheme.kind, ...(scheme.in ? { in: scheme.in } : {}), ...(scheme.name ? { wire: scheme.name } : {}) }));
+}
+
+/** Credential options and return shapes tried for a rotating credential, most common first. */
+const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
+  { option: "apiKey", shape: "str" },
+  { option: "token", shape: "str" },
+  { option: "auth", shape: "str" },
+  { option: "auth", shape: "credential" },
+];
+
+export const a2 = defineCriterion({
+  id: "ts-sdk/A2",
+  area: "ts-sdk",
+  version: 1,
+  owner: 6,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [
+    ref.anthropic("src/client.ts", 1927, "token cache invalidated and one retry on 401"),
+    ref.azure("docs/typescript/design.md", 302, "TokenCredential"),
+  ],
+  applies(ctx) {
+    if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
+    if (!callRole(ctx)) return { na: "the API has no get or list operation to call" };
+    const schemes = declaredSchemes(ctx.subject.root);
+    if (schemes && schemes.length === 0) return { na: "the API declares no security scheme" };
+    return true;
+  },
+  async run(ctx) {
+    const role = callRole(ctx)!;
+    const binding = tsBinding(ctx.subject, role.opKey);
+    const pkg = tsPackage(ctx.subject);
+    if (!binding || !pkg) return ctx.unknown(`no TypeScript binding or package for ${role.opKey}`);
+    const evidence: EvidenceRef[] = [];
+    const schemes = declaredSchemes(ctx.subject.root);
+    const ok = { steps: [{ match: role.match, respond: [role.ok()] }] };
+
+    // The default credential lands where the declared scheme says.
+    let placement: boolean | undefined;
+    const scheme = schemes?.[0];
+    if (scheme) {
+      const worker = await ctx.worker("ts");
+      const sent = await worker.call(role.opKey, role.args, "call", { script: ok });
+      const request = sent.wire[0]?.request;
+      const value = (name: string) => request?.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
+      if (request) {
+        if (scheme.kind === "bearer") placement = /^Bearer bench-canary/.test(value("authorization"));
+        else if (scheme.kind === "basic") placement = /^Basic /.test(value("authorization"));
+        else if (scheme.in === "query" && scheme.wire) placement = new URLSearchParams(request.query).get(scheme.wire)?.startsWith("bench-canary") ?? false;
+        else if (scheme.in === "cookie" && scheme.wire) placement = value("cookie").includes(`${scheme.wire}=bench-canary`);
+        else if (scheme.wire) placement = value(scheme.wire).startsWith("bench-canary");
+      }
+      evidence.push({ kind: "wire", summary: `scheme ${scheme.name} (${scheme.kind}${scheme.in ? ` in ${scheme.in}` : ""}): ${placement ? "the credential is where the spec puts it" : "the credential is not where the spec puts it"}` });
+    }
+
+    // A function credential is called again for every call and every attempt.
+    let rotation: { form: string; calls: boolean; attempts: boolean } | undefined;
+    const token = (exchange: { request: { headers: Array<[string, string]>; query: string } }) => /bench-rotate-\d+/.exec(JSON.stringify(exchange.request.headers) + exchange.request.query)?.[0];
+    for (const form of CALLABLE_FORMS) {
+      const worker = await tsWorker(ctx, { probes: { "probe:call": { binding } }, construct: { clientExport: pkg.clientExport, optionName: form.option, shape: form.shape, kind: scheme?.kind ?? "bearer", tokenPrefix: "bench-rotate-" } }, { credentials: {} }).catch(() => undefined);
+      if (!worker) continue;
+      const one = await tsProbe(worker, "probe:call", role.args, { script: ok });
+      const two = await tsProbe(worker, "probe:call", role.args, { script: ok });
+      const tokens = [...one.wire, ...two.wire].map(token);
+      if (!tokens[0]) continue;
+      const retried = await tsProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [role.error(503, { retryAfterS: 0 }), role.ok()] }] }, options: { maxRetries: 1 } });
+      const attempts = retried.wire.map(token);
+      rotation = { form: `${form.option}: () => ${form.shape === "str" ? "string" : "credential object"}`, calls: Boolean(tokens[1]) && tokens[0] !== tokens[1], attempts: attempts.length >= 2 && attempts[0] !== attempts[1] };
+      evidence.push({ kind: "wire", summary: `${rotation.form}: calls sent ${JSON.stringify(tokens)}, a retried call sent ${JSON.stringify(attempts)}` });
+      break;
+    }
+    if (placement === false) return ctx.fail("the credential does not reach the wire where the declared scheme puts it", evidence);
+    if (!rotation) return ctx.fail(`no credential option takes a function (tried ${[...new Set(CALLABLE_FORMS.map((form) => form.option))].join(", ")})`, evidence);
+    if (!rotation.calls) return ctx.fail(`${rotation.form} is accepted but called only once, so the credential cannot refresh`, evidence);
+    const gaps: string[] = [];
+    if (!rotation.attempts) gaps.push("a retry reuses the first attempt's credential");
+    if (placement === undefined) gaps.push("the scheme placement could not be read (no model of the API's schemes)");
+    if ((schemes?.length ?? 0) > 1) gaps.push(`only the first of ${schemes!.length} declared schemes was exercised`);
+    if (gaps.length) return ctx.partial(`${rotation.form} refreshes per call; ${gaps.join("; ")}`, evidence);
+    return ctx.pass(`the declared scheme is placed as the spec says and ${rotation.form} is called per call and per attempt`, evidence);
+  },
+  redFixtures: [
+    {
+      id: "provider-called-once",
+      describe: "a function credential is resolved once and cached forever",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "const pending = Promise.resolve(provider(context));", "const pending = Promise.resolve((this.benchCachedCredential ??= provider(context)));", "resolve a function credential once"));
+      },
+    },
+  ],
+});
+
+/** The spec of the subject declares webhooks (OpenAPI 3.1 webhooks or x-webhooks). */
+function declaresWebhooks(root: string): boolean | undefined {
+  for (const name of ["openapi.yaml", "openapi.yml", "openapi.json"]) {
+    const path = join(root, name);
+    if (existsSync(path)) return /^(webhooks|x-webhooks):|"(webhooks|x-webhooks)"\s*:/m.test(readFileSync(path, "utf8"));
+  }
+  return undefined;
+}
+
+/** Every module of the TS package that may hold a verifier: the entry and any subpath export named like webhooks. */
+function verifierModules(entry: string): string[] {
+  const out = [entry];
+  let dir = dirname(entry);
+  for (let depth = 0; depth < 6 && !existsSync(join(dir, "package.json")); depth += 1) dir = dirname(dir);
+  const pkgPath = join(dir, "package.json");
+  if (!existsSync(pkgPath)) return out;
+  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { exports?: Record<string, unknown> };
+  for (const [key, value] of Object.entries(pkg.exports ?? {})) {
+    if (!/webhook/i.test(key)) continue;
+    const target = typeof value === "string" ? value : ((value as Record<string, unknown>).import as string | { default?: string } | undefined) ?? (value as Record<string, unknown>).default;
+    const file = typeof target === "string" ? target : typeof target === "object" && target ? (target as { default?: string }).default : undefined;
+    if (file) out.push(join(dir, file));
+  }
+  return out;
+}
+
+function webhookAdapter(scratch: string, modules: string[], deliveries: unknown): string {
+  const path = join(scratch, "webhook-adapter.mjs");
+  writeFileSync(
+    path,
+    `// bench ts-sdk/A3 webhook probe
+const MODULES = ${JSON.stringify(modules)};
+const DELIVERIES = ${JSON.stringify(deliveries)};
+const NAME = /verif|unwrap|constructevent|construct_event|parsewebhook|webhook/i;
+function verifiers(mod, client) {
+  const out = [];
+  for (const [name, value] of Object.entries(mod)) if (typeof value === "function" && NAME.test(name) && !/^[A-Z]/.test(name)) out.push([name, value, undefined]);
+  const hook = client && client.webhooks;
+  if (hook) for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(hook) ?? {})) if (name !== "constructor" && typeof hook[name] === "function" && NAME.test(name)) out.push(["client.webhooks." + name, hook[name], hook]);
+  return out;
+}
+async function attempt(fn, self, delivery) {
+  const shapes = [
+    () => fn.call(self, delivery.body, delivery.headers, delivery.secret),
+    () => fn.call(self, { payload: delivery.body, body: delivery.body, headers: delivery.headers, secret: delivery.secret }),
+    () => fn.call(self, delivery.body, delivery.secret, delivery.headers),
+  ];
+  const errors = [];
+  for (const shape of shapes) {
+    try { const value = await shape(); return { ok: true, value: value === undefined ? null : typeof value }; }
+    catch (error) { errors.push({ name: error && error.constructor ? error.constructor.name : typeof error, message: String(error && error.message).slice(0, 160) }); }
+  }
+  return { ok: false, errors };
+}
+export async function invoke(ctx) {
+  const found = [];
+  for (const file of MODULES) {
+    let mod;
+    try { mod = await import(new URL("file://" + file).href); } catch { continue; }
+    for (const entry of verifiers(mod, ctx.client)) found.push(entry);
+  }
+  const report = { verifiers: found.map(([name]) => name), results: {} };
+  for (const [name, fn, self] of found) {
+    const results = {};
+    for (const [label, delivery] of Object.entries(DELIVERIES)) results[label] = await attempt(fn, self, delivery);
+    report.results[name] = results;
+  }
+  return report;
+}
+`,
+  );
+  return path;
+}
+
+/** Standard Webhooks deliveries (webhook-* and svix-* headers): valid, tampered, stale and unsigned. */
+function deliveries(): Record<string, { body: string; headers: Record<string, string>; secret: string }> {
+  const raw = randomBytes(24);
+  const secret = `whsec_${raw.toString("base64")}`;
+  const sign = (id: string, ts: number, body: string) => `v1,${createHmac("sha256", raw).update(`${id}.${ts}.${body}`).digest("base64")}`;
+  const now = Math.floor(Date.now() / 1000);
+  const body = JSON.stringify({ type: "bench.event", created_at: new Date().toISOString(), data: { id: "evt_1" } });
+  const headers = (id: string, ts: number, signature: string) => ({ "webhook-id": id, "webhook-timestamp": String(ts), "webhook-signature": signature, "svix-id": id, "svix-timestamp": String(ts), "svix-signature": signature });
+  return {
+    valid: { body, headers: headers("msg_1", now, sign("msg_1", now, body)), secret },
+    tampered: { body: body.replace("evt_1", "evt_2"), headers: headers("msg_1", now, sign("msg_1", now, body)), secret },
+    stale: { body, headers: headers("msg_2", now - 3_600, sign("msg_2", now - 3_600, body)), secret },
+    unsigned: { body, headers: {}, secret },
+  };
+}
+
+export const a3 = defineCriterion({
+  id: "ts-sdk/A3",
+  area: "ts-sdk",
+  version: 1,
+  owner: 6,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [
+    ref.stripe("src/Webhooks.ts", 152, "constructEvent and constructEventAsync with DEFAULT_TOLERANCE: 300"),
+    ref.openai("README.md", 298, "webhook verification"),
+  ],
+  applies(ctx) {
+    if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
+    const declared = declaresWebhooks(ctx.subject.root);
+    if (declared === false) return { na: "the API declares no webhooks" };
+    return tsPackage(ctx.subject) ? true : { na: "the manifest names no TypeScript entry" };
+  },
+  async run(ctx) {
+    if (declaresWebhooks(ctx.subject.root) === undefined) return ctx.unknown("the subject carries no spec, so whether the API sends webhooks is not known");
+    const pkg = tsPackage(ctx.subject)!;
+    const adapter = webhookAdapter(ctx.scratch, verifierModules(pkg.entry), deliveries());
+    const worker = await ctx.worker("ts", { adapter, bindings: { "probe:webhooks": { kind: "adapter" } as OpBinding } });
+    const result = await worker.call("probe:webhooks", { path: {}, query: {}, headers: {}, cookies: {} }, "call");
+    if (result.outcome.kind !== "value") return ctx.unknown(`the webhook probe failed: ${result.outcome.error.message}`);
+    const report = result.outcome.value as { verifiers: string[]; results: Record<string, Record<string, { ok: boolean; errors?: Array<{ name: string }> }>> };
+    const evidence: EvidenceRef[] = [{ kind: "result", summary: `verifier functions: ${report.verifiers.join(", ") || "none"}` }];
+    if (report.verifiers.length === 0) return ctx.fail("the API sends webhooks but the SDK ships no verifier", evidence);
+    for (const [name, results] of Object.entries(report.results)) {
+      evidence.push({ kind: "result", summary: `${name}: ${Object.entries(results).map(([label, outcome]) => `${label} ${outcome.ok ? "accepted" : `rejected (${outcome.errors?.at(-1)?.name})`}`).join(", ")}` });
+      if (!results.valid?.ok) continue;
+      const accepted = ["tampered", "stale", "unsigned"].filter((label) => results[label]?.ok);
+      if (accepted.length) return ctx.fail(`${name} accepts ${accepted.join(", ")} deliveries`, evidence);
+      const untyped = ["tampered", "stale", "unsigned"].filter((label) => ["Error", "TypeError", "SyntaxError"].includes(results[label]?.errors?.at(-1)?.name ?? ""));
+      if (untyped.length) return ctx.partial(`${name} accepts a valid delivery and rejects the rest, but with an untyped error for ${untyped.join(", ")}`, evidence);
+      return ctx.pass(`${name} accepts a valid delivery and rejects tampered, stale and unsigned ones with a typed error (the edge-runtime variant is not checked)`, evidence);
+    }
+    return ctx.unknown("a verifier exists but accepts no Standard Webhooks delivery bench can sign; its scheme was not exercised", evidence);
+  },
+  redFixtures: [
+    {
+      id: "no-verifier",
+      describe: "the webhooks module exports no verifier",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "resend" });
+        return fx.mutate(base, writeFile("dist/webhooks.mjs", "export {};\n// bench red fixture: no verifier\n", "no verifier in the webhooks module"));
+      },
+    },
+  ],
+});
+
+const SECRET = "bench-secret-a4-9d2e";
+
+export const a4 = defineCriterion({
+  id: "ts-sdk/A4",
+  area: "ts-sdk",
+  version: 1,
+  owner: 6,
+  mode: "machine",
+  buyerFirst: false,
+  tier: "stage",
+  subjectKinds: ["kit", "exemplar"],
+  exemplarRefs: [
+    ref.openai("src/internal/utils/path.ts", 14, "path template tag encodes and rejects . and .. segments"),
+    ref.octokitError("src/index.ts", 48, "redacts authorization, client_secret, access_token"),
+  ],
+  applies(ctx) {
+    if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
+    const get = ctx.role("get");
+    if (!get || Object.keys(get.args.path).length === 0) return { na: "the API has no get operation with a path parameter" };
+    return true;
+  },
+  async run(ctx) {
+    const get = ctx.role("get")!;
+    const binding = tsBinding(ctx.subject, get.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no TypeScript binding for ${get.opKey}`);
+    const evidence: EvidenceRef[] = [];
+    const failures: string[] = [];
+    const param = Object.keys(get.args.path)[0]!;
+    const pattern = new RegExp(get.match.pathPattern ?? ".*");
+    const worker = await ctx.worker("ts");
+
+    // 1. A dot segment never reaches another route.
+    for (const value of ["..", ".", "%2e%2e"]) {
+      const result = await worker.call(get.opKey, { ...get.args, path: { ...get.args.path, [param]: value } }, "call", { script: { steps: [], fallback: get.ok() } });
+      const moved = result.wire.filter((exchange) => !pattern.test(exchange.request.path));
+      evidence.push({ kind: "wire", summary: `${param}=${JSON.stringify(value)}: ${result.wire.length ? result.wire.map(describeRequest).join(" | ") : "nothing sent"}${result.outcome.kind === "error" ? `, ${result.outcome.error.className}` : ""}` });
+      if (moved.length) failures.push(`${param}=${JSON.stringify(value)} sent ${describeRequest(moved[0]!)}, another route`);
+    }
+
+    // 2. The credential stays out of an error and the client's request and response state.
+    const names = Object.keys((ctx as OwnedRunContext).loadSpec("ts").credentials ?? {});
+    const probeWorker = await tsWorker(ctx, { probes: { "probe:state": { binding, state: true } } }, { credentials: Object.fromEntries((names.length ? names : ["apiKey"]).map((name) => [name, SECRET])) });
+    const failed = await tsProbe(probeWorker, "probe:state", get.args, { script: { steps: [{ match: get.match, respond: [get.error(404, { requestId: "req_a4" })] }] }, options: { maxRetries: 0 } });
+    const leak = [failed.report?.message, failed.report?.errorJson].some((text) => text?.includes(SECRET)) ? "the error" : failed.report?.state?.includes(SECRET) ? "the client's request and response state" : undefined;
+    evidence.push({ kind: "result", summary: `404 with the credential set: ${failed.report?.name ?? failed.failure}; secret ${leak ? `in ${leak}` : "in neither the error nor the debug state"}` });
+    if (!failed.report) return ctx.unknown(`the probe did not run: ${failed.failure}`, evidence);
+    if (leak) failures.push(`the credential shows in ${leak}`);
+
+    // 3. A redirect to another origin never carries the credential.
+    const other = await startRecordingServer();
+    try {
+      other.load({ steps: [], fallback: get.ok() });
+      await tsProbe(probeWorker, "probe:state", get.args, { script: { steps: [{ match: get.match, respond: [{ status: 302, headers: { location: `${other.url}/bench-redirected` } }] }] }, options: { maxRetries: 0 } });
+      const crossed = other.exchanges();
+      const sent = crossed.some((exchange) => wireCarries(exchange, SECRET));
+      evidence.push({ kind: "wire", summary: `302 to another origin: ${crossed.length} requests there, credential ${sent ? "sent" : "not sent"}` });
+      if (sent) failures.push("the credential followed a redirect to another origin");
+    } finally {
+      await other.close();
+    }
+    if (failures.length) return ctx.fail(failures.join("; "), evidence);
+    return ctx.pass("dot segments never reach another route, the credential stays out of errors and debug state, and it never crosses origins", evidence);
+  },
+  redFixtures: [
+    {
+      id: "dot-segment-allowed",
+      describe: "the dot-segment guard is gone, so .. climbs out of the route",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", 'if (plain === "." || plain === "..")', "if (false)", "no dot-segment guard"));
+      },
+    },
+  ],
+});
