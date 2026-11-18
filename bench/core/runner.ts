@@ -52,7 +52,7 @@ export interface RunResult {
   commit: string;
   dirty: boolean;
   tier: Tier;
-  plan: { areas?: Area[]; ids?: CriterionId[]; owner?: OwnerPr; facts?: boolean; journeys?: boolean; perf?: boolean };
+  plan: { areas?: Area[]; ids?: CriterionId[]; owner?: OwnerPr; facts?: boolean; journeys?: boolean; perf?: boolean; /** Spec ids that replaced the tier's kit set (bench run --kit). */ subjects?: string[] };
   /** The PR this run judges (perf rule 2's due date); "unknown" fails rule 2 closed. */
   pr?: OwnerPr | "unknown";
   startedAt: string;
@@ -335,7 +335,7 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
     commit: env.commit,
     dirty: env.dirty,
     tier: plan.tier,
-    plan: { ...(plan.areas ? { areas: plan.areas } : {}), ...(plan.ids ? { ids: plan.ids } : {}), ...(plan.owner !== undefined ? { owner: plan.owner } : {}), facts: plan.includeFacts, journeys: plan.includeJourneys, perf: plan.includePerf },
+    plan: { ...(plan.areas ? { areas: plan.areas } : {}), ...(plan.ids ? { ids: plan.ids } : {}), ...(plan.owner !== undefined ? { owner: plan.owner } : {}), ...(plan.subjects ? { subjects: plan.subjects.map((spec) => (spec.kind === "kit" ? spec.specId : spec.kind)) } : {}), facts: plan.includeFacts, journeys: plan.includeJourneys, perf: plan.includePerf },
     startedAt,
     wallMs,
     verdicts: verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion) || a.subject.localeCompare(b.subject)),
