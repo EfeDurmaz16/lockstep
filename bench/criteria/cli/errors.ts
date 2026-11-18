@@ -111,7 +111,9 @@ export const err2 = defineCriterion({
 export const err1 = defineCriterion({
   id: "cli/ERR-1",
   area: "cli",
-  version: 1,
+  // v2 (F1): an API error that exits 0 fails the row whatever else holds. v1 counted it as one wrong
+  // code of five, so a CLI reporting a 500 as success stayed partial.
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -156,7 +158,9 @@ export const err1 = defineCriterion({
     }
     if (!documented) wrong.push("no help exit-codes table");
     const usageWrong = wrong.filter((line) => / not 2$/.test(line)).length;
-    if (usageWrong >= 2 || wrong.length > 4) return ctx.fail(wrong.join("; "), evidence);
+    // A failed API call reported as success is the one wrong code a script cannot survive.
+    const silentFailure = wrong.some((line) => /^(404|500) exits 0,/.test(line));
+    if (silentFailure || usageWrong >= 2 || wrong.length > 4) return ctx.fail(wrong.join("; "), evidence);
     if (wrong.length) return ctx.partial(wrong.join("; "), evidence);
     return ctx.pass("exit codes follow a documented table: 0 success, 1 API failure, 2 usage, 130 on SIGINT, 143 on SIGTERM", evidence);
   },
@@ -167,6 +171,14 @@ export const err1 = defineCriterion({
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(base, replaceInFile("bin/harbor.mjs", "const EXIT = { ok: 0, failure: 1, usage: 2,", "const EXIT = { ok: 0, failure: 1, usage: 1,", "usage exits 1"));
+      },
+    },
+    {
+      id: "api-failure-exits-zero",
+      describe: "a failed API call (404, 500) exits 0, as if it worked",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("bin/harbor.mjs", "const EXIT = { ok: 0, failure: 1,", "const EXIT = { ok: 0, failure: 0,", "API failures exit 0"));
       },
     },
   ],
