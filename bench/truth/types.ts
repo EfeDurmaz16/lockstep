@@ -47,7 +47,7 @@ export interface ExpectedFinding {
 export interface JudgedFinding {
   match: FindingMatch;
   class: LabelClass;
-  /** The judged finding's kind and evidence class, for the precision cells. */
+  /** The judged finding's kind and evidence class when it was labeled (the cells use the shown finding's own). */
   kind: string;
   evidenceClass: EvidenceClass;
   note?: string;

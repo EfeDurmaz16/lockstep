@@ -83,7 +83,8 @@ export function scoreTool(file: LabelFile, outputs: ReadonlyMap<string, TruthOut
       }
       judgedShown += 1;
       counts[label.class] += 1;
-      addToCell(cells, label.kind, label.evidenceClass, label.class);
+      // Cells are keyed by what was shown, so a reader of precision.json finds a finding's cell by its own kind.
+      addToCell(cells, finding.kind, finding.evidenceClass, label.class);
     }
   }
   if (notRun.length) notes.push(`${notRun.length} of ${file.cases.length} cases have no output in ${mode} mode`);
