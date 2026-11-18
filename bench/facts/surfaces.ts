@@ -3,8 +3,9 @@
 //                  mcp module, README and AGENTS.md).
 //   user-agent     every surface that sends a User-Agent names the same package version (behavior:
 //                  the get or list role through each host, the header read off the wire).
-//   operation.set  every surface can call the same number of the API's operations (behavior: each
-//                  host loads every binding of the manifest and reports what it cannot find).
+//   operation.set  every surface can call every operation the spec declares (behavior: each host
+//                  loads every binding of the manifest and reports what it cannot find). The bar is
+//                  bench's own reading of the spec, never the subject's manifest.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { header } from "../../src/wirekit/index.js";
@@ -90,22 +91,37 @@ export const userAgent: Fact = {
   },
 };
 
+/** "11 of 12", plus "+1 not in the spec" when the subject serves operations the spec does not have. */
+function countOf(keys: readonly string[], specKeys: ReadonlySet<string>): { value: string; missing: string[]; extra: string[] } {
+  const base = new Set(keys.map((key) => key.split("#")[0]!));
+  const extra = [...base].filter((key) => !specKeys.has(key));
+  const missing = [...specKeys].filter((key) => !base.has(key));
+  return { value: `${specKeys.size - missing.length} of ${specKeys.size}${extra.length ? ` +${extra.length} not in the spec` : ""}`, missing, extra };
+}
+
 export const operationSet: Fact = {
   id: "operation.set",
-  describe: "every surface can call the same operations: each host loads every binding the manifest lists, and the API's operation count is the bar",
+  describe: "every surface can call every operation the spec declares: the bar is bench's own reading of the spec (HEAD, OPTIONS and TRACE aside), and each host loads every binding the manifest lists",
   async read(ctx) {
     const manifest = ctx.subject.manifest;
     if (!manifest) return [{ source: "ts", unreadable: "the kit has no surface manifest", how: "behavior" }];
-    const total = manifest.operations.length;
+    const model = ctx.spec();
+    // Without a spec bench can read (a GraphQL SDL, an exemplar), the manifest is the only list there is.
+    const specKeys = new Set(model ? model.operations.map((op) => op.key as string) : manifest.operations.map((row) => row.key.split("#")[0]!));
     const owned = ctx as OwnedRunContext;
     const readings: FactReading[] = [];
+    if (model) {
+      readings.push({ source: "spec", value: `${specKeys.size} of ${specKeys.size}`, how: "file", detail: `bench's own reading of the spec${model.uncounted.length ? `; not counted: ${model.uncounted.slice(0, 3).join(", ")}${model.uncounted.length > 3 ? ", ..." : ""}` : ""}` });
+      const listed = countOf(manifest.operations.map((row) => row.key), specKeys);
+      readings.push({ source: "manifest", value: listed.value, how: "file", ...(listed.missing.length || listed.extra.length ? { detail: `missing: ${listed.missing.slice(0, 4).join(", ") || "none"}; not in the spec: ${listed.extra.slice(0, 4).join(", ") || "none"}` } : {}) });
+    }
     for (const { source, target } of SURFACES) {
       if (!ctx.has(target)) {
         readings.push({ source, unreadable: "the kit has no such surface", how: "behavior" });
         continue;
       }
       const spec = owned.loadSpec(target);
-      const bound = Object.keys(spec.bindings).length;
+      const boundKeys = Object.keys(spec.bindings);
       let loaded;
       try {
         const worker = await ctx.worker(target);
@@ -115,15 +131,17 @@ export const operationSet: Fact = {
         readings.push({ source, unreadable: /toolchain-missing/.test(message) ? message : `host did not load: ${message.split("\n")[0]}`, how: "behavior" });
         continue;
       }
-      const callable = bound - loaded.missing.length;
-      if (bound > 0 && callable === 0) {
+      const missing = new Set(loaded.missing);
+      const callable = boundKeys.filter((key) => !missing.has(key));
+      if (boundKeys.length > 0 && callable.length === 0) {
         // Not one binding of this surface resolved: the bindings do not fit this server (an MCP server
         // whose operations sit behind meta tools, for example), which says more about the instrument
         // than about the surface. Not counted as a reading.
-        readings.push({ source, unreadable: `none of ${bound} bindings resolved on this host (first missing: ${loaded.missing.slice(0, 2).join(", ")})`, how: "behavior" });
+        readings.push({ source, unreadable: `none of ${boundKeys.length} bindings resolved on this host (first missing: ${loaded.missing.slice(0, 2).join(", ")})`, how: "behavior" });
         continue;
       }
-      readings.push({ source, value: `${callable} of ${total}`, how: "behavior", detail: loaded.missing.length ? `missing: ${loaded.missing.slice(0, 5).join(", ")}` : `${bound} bindings loaded` });
+      const count = countOf(callable, specKeys);
+      readings.push({ source, value: count.value, how: "behavior", detail: count.missing.length ? `missing: ${count.missing.slice(0, 5).join(", ")}` : `${callable.length} bindings loaded` });
     }
     return readings;
   },

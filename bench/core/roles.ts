@@ -8,6 +8,7 @@ import { parseOperationKey } from "../../src/match/key.js";
 import { templatePattern } from "../../src/match/route.js";
 import type { CallArgs, Respond, Step, StepMatch } from "../../src/wirekit/index.js";
 import { dataPath } from "./paths.js";
+import { readSpecModel, specOperationFor, synthSchema, type SpecModel, type SpecOperation, type SynthSchema } from "./spec.js";
 import type { Subject } from "./types.js";
 
 export type RoleName = "list" | "get" | "create" | "update" | "delete" | "stream" | "binary";
@@ -51,6 +52,11 @@ export interface RoleBinding {
   event?(): unknown;
   /** The streaming operation also answers JSON unless the caller asks for the stream. */
   streamJson?: boolean;
+  /**
+   * What the spec itself says about this operation (bench's own reading of the spec file, not the
+   * subject's model). The run context checks every request a call through this binding sends against it.
+   */
+  spec?: SpecOperation;
 }
 
 // A local mirror of the kit's ir.json shapes (bench reads the file, it does not import src/ir.ts).
@@ -321,10 +327,88 @@ export function readIr(root: string): IrFile | undefined {
   return undefined;
 }
 
+/** The spec model of a kit subject (bench's own reading of the spec file it was generated from). */
+export function specModelOf(subject: Subject): SpecModel | undefined {
+  return subject.specFile ? readSpecModel(subject.specFile) : undefined;
+}
+
+const toIr = (schema: SynthSchema): Schema => schema as Schema;
+
+/** A model operation built from the spec alone, for a role whose operation the subject's model lost. */
+function specIrOperation(model: SpecModel, op: SpecOperation, kind: string): IrOperation {
+  const param = (where: SpecOperation["params"][number]["in"]): IrParam[] =>
+    op.params.filter((entry) => entry.in === where).map((entry) => ({ name: entry.name, schema: toIr(synthSchema(model.root, entry.schema)), required: entry.required }));
+  return {
+    id: op.operationId ?? op.key,
+    kind,
+    method: op.method.toLowerCase(),
+    path: op.path,
+    pathParams: param("path"),
+    queryParams: param("query"),
+    headerParams: param("header"),
+    cookieParams: param("cookie"),
+    ...(op.body?.schema !== undefined ? { body: toIr(synthSchema(model.root, op.body.schema)) } : {}),
+    ...(op.success?.schema !== undefined ? { success: toIr(synthSchema(model.root, op.success.schema)) } : {}),
+    ...(op.success ? { successStatus: op.success.status } : {}),
+  };
+}
+
+const lastIsParam = (path: string): boolean => /\{[^}]+\}$/.test(path);
+const pathParamCount = (path: string): number => (path.match(/\{[^}]+\}/g) ?? []).length;
+
+/** The spec operation for a role, read off the spec's own methods and paths (no model kinds). */
+function specRoleCandidates(model: SpecModel, role: RoleName): SpecOperation[] {
+  const ops = model.operations;
+  const byParams = (list: SpecOperation[]) => [...list].sort((a, b) => pathParamCount(a.path) - pathParamCount(b.path));
+  switch (role) {
+    case "get":
+      return byParams(ops.filter((op) => op.method === "GET" && lastIsParam(op.path) && pathParamCount(op.path) === 1));
+    case "create":
+      return byParams(ops.filter((op) => op.method === "POST" && op.body !== undefined && pathParamCount(op.path) === 0));
+    case "update":
+      return byParams(ops.filter((op) => (op.method === "PATCH" || op.method === "PUT") && lastIsParam(op.path)));
+    case "delete":
+      return byParams(ops.filter((op) => op.method === "DELETE"));
+    default:
+      return [];
+  }
+}
+
+/**
+ * Attach the spec's own reading to each binding, and give a role the spec has but the subject's
+ * model lost (a parser that drops DELETE, or reads PATCH as PUT) a binding built from the spec. Its
+ * opKey is the spec's key, which the subject does not serve, so a criterion that calls it fails
+ * (the run context reports the missing operation) instead of finding no role and saying not-applicable.
+ */
+function withSpecTruth(subject: Subject, roles: Partial<Record<RoleName, RoleBinding>>, irSchemas: Record<string, Schema>): Partial<Record<RoleName, RoleBinding>> {
+  const model = specModelOf(subject);
+  const manifest = subject.manifest;
+  if (!model || !manifest) return roles;
+  const keys = new Set(manifest.operations.map((row) => row.key.split("#")[0]!));
+  for (const binding of Object.values(roles)) {
+    const op = specOperationFor(model, binding.opKey, keys);
+    if (op) binding.spec = op;
+  }
+  for (const role of ["get", "create", "update", "delete"] as const) {
+    if (roles[role]) continue;
+    const lost = specRoleCandidates(model, role).find((op) => !keys.has(op.key));
+    if (!lost) continue;
+    const binding = kitBinding(role, lost.key, specIrOperation(model, lost, role), irSchemas);
+    binding.spec = lost;
+    roles[role] = binding;
+  }
+  return roles;
+}
+
 function kitRoles(subject: Subject): Partial<Record<RoleName, RoleBinding>> {
   const manifest = subject.manifest;
   const ir = readIr(subject.root);
   if (!manifest || !ir) return {};
+  return withSpecTruth(subject, modelRoles(subject, manifest, ir), ir.schemas);
+}
+
+function modelRoles(subject: Subject, manifest: NonNullable<Subject["manifest"]>, ir: IrFile): Partial<Record<RoleName, RoleBinding>> {
+  void subject;
   const ops = ir.resources.flatMap((resource) => resource.operations);
   const opFor = (key: string): IrOperation | undefined => {
     const [base, id] = key.split("#");
@@ -428,7 +512,12 @@ export function idempotentCreate(ctx: { subject: Subject; role(name: RoleName): 
     })
     .filter((entry): entry is { row: (typeof manifest.operations)[number]; op: IrOperation } => Boolean(entry.op && entry.op.method === "post" && entry.op.headerParams.some((param) => /idempotency/i.test(param.name))))
     .sort((a, b) => a.op.pathParams.length - b.op.pathParams.length)[0];
-  return keyed ? kitBinding("create", keyed.row.key, keyed.op, ir.schemas) : create;
+  if (!keyed) return create;
+  const binding = kitBinding("create", keyed.row.key, keyed.op, ir.schemas);
+  const model = specModelOf(subject);
+  const op = model ? specOperationFor(model, binding.opKey, new Set(manifest.operations.map((row) => row.key.split("#")[0]!))) : undefined;
+  if (op) binding.spec = op;
+  return binding;
 }
 
 const roleCache = new Map<string, Partial<Record<RoleName, RoleBinding>>>();

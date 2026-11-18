@@ -155,22 +155,39 @@ export async function runCriterionOn(criterion: Criterion, subject: Subject, opt
   try {
     const applies = criterion.applies(ctx);
     if (applies !== true) return { ...base, status: "not-applicable", note: applies.na, evidence: [], ms: Math.round(performance.now() - started) };
+    ctx.begin();
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(`deadline: still running after ${options.timeoutMs} ms`)), options.timeoutMs);
     });
     try {
       const draft = await Promise.race([criterion.run(ctx), timeout]);
-      return { ...base, status: draft.status, note: draft.note, evidence: draft.evidence, ms: Math.round(performance.now() - started) };
+      return specCapped({ ...base, status: draft.status, note: draft.note, evidence: draft.evidence, ms: Math.round(performance.now() - started) }, ctx.wireProblems());
     } finally {
       clearTimeout(timer);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { ...base, status: "unknown", note: `could not run: ${message.split("\n")[0]}`, evidence: [{ kind: "text", summary: message.slice(0, 400) }], ms: Math.round(performance.now() - started) };
+    return specCapped({ ...base, status: "unknown", note: `could not run: ${message.split("\n")[0]}`, evidence: [{ kind: "text", summary: message.slice(0, 400) }], ms: Math.round(performance.now() - started) }, ctx.wireProblems());
   } finally {
     await ctx.dispose();
   }
+}
+
+/**
+ * A request that is not what the spec describes, or a spec operation the subject does not serve,
+ * fails the criterion whatever it concluded: the property it measured was measured on a call the
+ * real API would answer differently (or could not be made). Not-applicable and fail stand.
+ */
+export function specCapped(verdict: Verdict, problems: readonly string[]): Verdict {
+  if (problems.length === 0 || verdict.status === "fail" || verdict.status === "not-applicable") return verdict;
+  const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : "";
+  return {
+    ...verdict,
+    status: "fail",
+    note: `spec check: ${problems[0]}${more}; the criterion said ${verdict.status}: ${verdict.note}`,
+    evidence: [...verdict.evidence, { kind: "wire", summary: `the requests differ from the spec: ${problems.slice(0, 5).join("; ")}`.slice(0, 600) }],
+  };
 }
 
 function tmpEntries(): Set<string> {

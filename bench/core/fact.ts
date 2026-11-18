@@ -4,6 +4,8 @@
 import type { RunContext } from "./criterion.js";
 
 export type FactSource =
+  | "spec"
+  | "manifest"
   | "ts"
   | "python"
   | "go"

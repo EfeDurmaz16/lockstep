@@ -3,6 +3,7 @@ import type { LoadSpec, RecordingServer, WorkerClient, WorkerTarget } from "../.
 import type { FactResult } from "./fact.js";
 import type { Mutation } from "./mutation.js";
 import type { RoleBinding, RoleName } from "./roles.js";
+import type { SpecModel } from "./spec.js";
 import { findRow } from "./rubric.js";
 import type { ToolRunner } from "./tools.js";
 import { isSurfaceArea, type Area, type CriterionId, type EvidenceRef, type OwnerPr, type Subject, type SubjectKind, type SubjectSpec, type VerdictStatus } from "./types.js";
@@ -25,6 +26,8 @@ export interface ApplyContext {
   /** The surface exists for this subject (its manifest names a package for it). */
   has(target: WorkerTarget): boolean;
   role(name: RoleName): RoleBinding | undefined;
+  /** What the spec says (bench's own reading of the spec file), for kits; undefined for exemplars and fixtures. */
+  spec(): SpecModel | undefined;
 }
 
 export interface RunContext extends ApplyContext {
