@@ -5,6 +5,7 @@
  * Go Code Review Comments: initialisms keep one case (ID, URL, HTTP), exported
  * names are MixedCaps, and a package name is one short lower-case word.
  */
+import { GO_KEYWORDS, GO_PREDECLARED, RESERVED_LOCALS, STDLIB_IMPORTS } from "../client/targets/registry.js";
 
 /** Initialisms Go spells in one case. Matched per word after splitting. */
 const INITIALISMS = new Set([
@@ -13,28 +14,8 @@ const INITIALISMS = new Set([
   "udp", "ui", "uid", "uuid", "uri", "url", "utf8", "vm", "xml", "xmpp", "xsrf", "xss", "sku", "sms",
 ]);
 
-/** Go keywords and predeclared identifiers a package-level name must not shadow. */
-export const GO_KEYWORDS = new Set([
-  "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for",
-  "func", "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select",
-  "struct", "switch", "type", "var",
-]);
-
-const GO_PREDECLARED = new Set([
-  "any", "bool", "byte", "comparable", "complex64", "complex128", "error", "float32", "float64",
-  "int", "int8", "int16", "int32", "int64", "rune", "string", "uint", "uint8", "uint16", "uint32",
-  "uint64", "uintptr", "true", "false", "iota", "nil", "append", "cap", "clear", "close", "complex",
-  "copy", "delete", "imag", "len", "make", "max", "min", "new", "panic", "print", "println", "real",
-  "recover",
-]);
-
-/** Standard library package names the generated files import. A package named one of
- *  these would shadow the import inside its own files. */
-const STDLIB_IMPORTS = new Set([
-  "bufio", "bytes", "context", "errors", "fmt", "http", "io", "iter", "json", "math", "mime",
-  "multipart", "os", "rand", "runtime", "slog", "sort", "strconv", "strings", "sync", "time", "url",
-  "base64", "hex", "textproto", "httptest", "testing", "log",
-]);
+/** Go keywords a package-level name must not shadow: defined in the target registry. */
+export { GO_KEYWORDS };
 
 /** Split any spelling (snake, kebab, camel, dotted, spaced) into lower-case words. */
 export function goWords(raw: string): string[] {
@@ -73,8 +54,6 @@ export function goLocal(raw: string, fallback = "value"): string {
   return name;
 }
 
-/** Locals the generated method bodies declare themselves. */
-const RESERVED_LOCALS = new Set(["ctx", "opts", "params", "body", "out", "err", "r", "s", "q", "h", "res", "req"]);
 
 /**
  * The Go package name. One lower-case word from the API title, never a Go

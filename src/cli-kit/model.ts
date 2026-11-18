@@ -8,6 +8,7 @@
 import type { ApiIR, AuthKind, BodyEncoding, Operation, OperationKind, Param, Schema } from "../ir.js";
 import { IDEMPOTENCY_HEADER } from "../ir.js";
 import { asObject, resolveSchema, scalarKind } from "../schema.js";
+import { CLI_BUILTINS, CLI_GLOBAL_FLAGS } from "../client/targets/registry.js";
 
 /** How a flag value is read from argv. `json` takes one JSON document. */
 export type CliValueType = "string" | "integer" | "number" | "boolean" | "json";
@@ -133,14 +134,8 @@ export interface CliModelInput {
   operations: CliOperationInput[];
 }
 
-/** Built-in command groups. An API resource with one of these names is renamed `<name>-api`. */
-export const CLI_BUILTINS = ["help", "auth", "completion"] as const;
-
-/** Flags every command accepts. A param that would shadow one is renamed with its location. */
-export const CLI_GLOBAL_FLAGS = [
-  "json", "jsonl", "human", "fields", "base-url", "profile", "timeout", "max-retries",
-  "verbose", "debug", "dry-run", "yes", "no-input", "no-color", "help", "version",
-] as const;
+/** Built-in command groups and the flags every command accepts: defined in the target registry. */
+export { CLI_BUILTINS, CLI_GLOBAL_FLAGS };
 
 
 export function kebab(raw: string): string {

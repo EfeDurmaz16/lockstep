@@ -1,0 +1,2597 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Cloudflare API (hint slice)",
+  "version": "4.0.0",
+  "x-lockstep-slice-of": "Cloudflare API"
+ },
+ "servers": [
+  {
+   "description": "Client API",
+   "url": "https://api.cloudflare.com/client/v4"
+  }
+ ],
+ "security": [
+  {
+   "api_email": [],
+   "api_key": []
+  },
+  {
+   "api_token": []
+  },
+  {
+   "user_service_key": []
+  }
+ ],
+ "paths": {
+  "/accounts": {
+   "get": {
+    "operationId": "accounts-list-accounts",
+    "summary": "List Accounts",
+    "description": "List all accounts you have ownership or verified...",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "query",
+      "schema": {
+       "description": "Name of the account.",
+       "type": "string",
+       "readOnly": true
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "description": "Page number of paginated results.",
+       "type": "number",
+       "default": 1,
+       "minimum": 1
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "schema": {
+       "description": "Maximum number of results per page.",
+       "type": "number",
+       "default": 20,
+       "maximum": 50,
+       "minimum": 5
+      }
+     },
+     {
+      "name": "direction",
+      "in": "query",
+      "schema": {
+       "description": "Direction to order results.",
+       "type": "string",
+       "enum": [
+        "asc",
+        "desc"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "List Accounts response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/iam_response_collection_accounts"
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "List Accounts response failure",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/iam_api-response-common-failure"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "api_token": []
+     },
+     {
+      "api_email": [],
+      "api_key": []
+     }
+    ],
+    "tags": [
+     "Accounts"
+    ],
+    "x-cfPlanAvailability": {
+     "business": true,
+     "enterprise": true,
+     "free": true,
+     "pro": true
+    },
+    "x-fern-availability": "generally-available",
+    "x-fern-sdk-group-name": "accounts",
+    "x-fern-sdk-method-name": "list"
+   }
+  },
+  "/accounts/{account_id}/containers/applications": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/cc_AccountId"
+    }
+   ],
+   "get": {
+    "operationId": "listApplications",
+    "summary": "List Applications associated with your account",
+    "description": "Lists all the applications that are associated w...",
+    "parameters": [
+     {
+      "name": "per_page",
+      "in": "query",
+      "description": "Maximum number of applications to return per pag...",
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1
+      }
+     },
+     {
+      "name": "page_token",
+      "in": "query",
+      "description": "Opaque token from a previous response to retriev...",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "description": "Filter applications by name.",
+      "schema": {
+       "$ref": "#/components/schemas/cc_ApplicationName"
+      }
+     },
+     {
+      "name": "image",
+      "in": "query",
+      "description": "Filter applications by image.",
+      "schema": {
+       "$ref": "#/components/schemas/cc_Image"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Get all application associated with your account...",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/cc_V4BaseResponse"
+          },
+          {
+           "properties": {
+            "result": {
+             "$ref": "#/components/schemas/cc_ContainersListApplications"
+            },
+            "result_info": {
+             "$ref": "#/components/schemas/cc_V4PaginatedResultInfo"
+            }
+           },
+           "required": [
+            "result",
+            "result_info"
+           ],
+           "type": "object"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request that contains a specific constant co...",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cc_V4BaseErrorResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cc_V4BaseErrorResponse"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "An internal error has occurred.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cc_V4BaseErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "api_token": []
+     },
+     {
+      "api_email": [],
+      "api_key": []
+     }
+    ],
+    "tags": [
+     "Applications"
+    ],
+    "x-fern-availability": "generally-available",
+    "x-fern-pagination": {
+     "cursor": "$request.page_token",
+     "next_cursor": "$response.result_info.next_page_token",
+     "results": "$response.result"
+    },
+    "x-fern-sdk-group-name": "containers.applications",
+    "x-fern-sdk-method-name": "list"
+   }
+  },
+  "/accounts/{account_id}/containers/applications/{application_id}/instances-v2": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/cc_AccountId"
+    }
+   ],
+   "get": {
+    "operationId": "listContainerInstances_v2",
+    "summary": "List container instances",
+    "description": "Lists container instances belonging to an applic...",
+    "parameters": [
+     {
+      "name": "application_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/cc_ApplicationID"
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "description": "Maximum number of instances to return per page....",
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 1
+      }
+     },
+     {
+      "name": "page_token",
+      "in": "query",
+      "description": "Opaque token from a previous response to retriev...",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "description": "Filters instances by lifecycle state. `active` i...",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "active",
+        "not-active"
+       ]
+      }
+     },
+     {
+      "name": "name_prefix",
+      "in": "query",
+      "description": "Filter instances by a case-sensitive name prefix...",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "List of container instances.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/cc_V4BaseResponse"
+          },
+          {
+           "properties": {
+            "result": {
+             "$ref": "#/components/schemas/cc_ContainersListContainerInstancesV2"
+            },
+            "result_info": {
+             "$ref": "#/components/schemas/cc_V4PaginatedResultInfo"
+            }
+           },
+           "required": [
+            "result",
+            "result_info"
+           ],
+           "type": "object"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Container instance APIs are not enabled for this...",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cc_V4BaseErrorResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cc_V4BaseErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Response body when an Application is not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cc_V4BaseErrorResponse"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "An internal error has occurred.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cc_V4BaseErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "api_token": []
+     },
+     {
+      "api_email": [],
+      "api_key": []
+     }
+    ],
+    "tags": [
+     "Container Instances"
+    ],
+    "x-api-token-group": [
+     "Workers Containers Write",
+     "Workers Containers Read"
+    ],
+    "x-fern-availability": "generally-available",
+    "x-fern-pagination": {
+     "cursor": "$request.page_token",
+     "next_cursor": "$response.result_info.next_page_token",
+     "results": "$response.result"
+    },
+    "x-fern-sdk-group-name": "containers.applications.instances",
+    "x-fern-sdk-method-name": "list"
+   }
+  },
+  "/accounts/{account_id}/access/apps/ca": {
+   "get": {
+    "operationId": "access-short-lived-certificate-c-as-list-short-lived-certificate-c-as",
+    "summary": "List short-lived certificate CAs",
+    "description": "Lists short-lived certificate CAs and their publ...",
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/access_identifier"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/access_page"
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "schema": {
+       "description": "Number of results per page.",
+       "type": "integer",
+       "default": 100,
+       "maximum": 1000
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "List short-lived certificate CAs response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/access_response_collection-5"
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "List short-lived certificate CAs response failur...",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/access_api-response-common-failure"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "api_token": []
+     },
+     {
+      "api_email": [],
+      "api_key": []
+     }
+    ],
+    "tags": [
+     "Access short-lived certificate CAs"
+    ],
+    "x-api-token-group": [
+     "Access: Apps and Policies Write",
+     "Access: Apps and Policies Read"
+    ],
+    "x-fern-availability": "generally-available",
+    "x-fern-sdk-group-name": "zero-trust.access.applications.short-lived-certificates",
+    "x-fern-sdk-method-name": "list"
+   }
+  },
+  "/accounts/{account_id}/access/apps/{app_id}": {
+   "delete": {
+    "operationId": "access-applications-delete-an-access-application",
+    "summary": "Delete an Access application",
+    "description": "Deletes an application from Access.",
+    "parameters": [
+     {
+      "name": "app_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/access_app_id"
+      }
+     },
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/access_identifier"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Delete an Access application response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/access_id_response"
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Delete an Access application response failure",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/access_api-response-common-failure"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "api_token": []
+     },
+     {
+      "api_email": [],
+      "api_key": []
+     }
+    ],
+    "tags": [
+     "Access applications"
+    ],
+    "x-api-token-group": [
+     "Access: Apps and Policies Write"
+    ],
+    "x-fern-availability": "generally-available",
+    "x-fern-sdk-group-name": "zero-trust.access.applications",
+    "x-fern-sdk-method-name": "delete"
+   }
+  },
+  "/accounts/{account_id}/cloudforce-one/events/categories/{category_id}": {
+   "delete": {
+    "operationId": "delete_LegacyCategoryDelete",
+    "summary": "Delete an event category (legacy)",
+    "description": "Legacy. Use `threat-intel events categories dele...",
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "description": "Account ID.",
+      "required": true,
+      "schema": {
+       "description": "Account ID.",
+       "type": "string"
+      }
+     },
+     {
+      "name": "category_id",
+      "in": "path",
+      "description": "Category UUID.",
+      "required": true,
+      "schema": {
+       "description": "Category UUID.",
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Returns the uuid of the deleted category.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "uuid": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "uuid"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "errors": {
+           "type": "array",
+           "items": {
+            "properties": {
+             "message": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "message"
+            ],
+            "type": "object"
+           }
+          },
+          "result": {
+           "type": "object"
+          },
+          "success": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "result",
+          "success",
+          "errors"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "deprecated": true,
+    "security": [
+     {
+      "api_token": []
+     }
+    ],
+    "tags": [
+     "Category"
+    ],
+    "x-api-token-group": [
+     "Cloudforce One Write"
+    ],
+    "x-fern-availability": "deprecated",
+    "x-fern-sdk-group-name": "cloudforce-one.threat-intel.events.categories.legacy",
+    "x-fern-sdk-method-name": "delete",
+    "x-forge-sunset": {
+     "date": "2026-11-28T00:00:00Z"
+    },
+    "x-stainless-deprecation-message": "Use DELETE /events/event-categories/by-id/{category_id} before 2026-11-28."
+   }
+  },
+  "/accounts/{account_id}/dlp/custom_prompt_topics": {
+   "post": {
+    "operationId": "dlp-custom-prompt-topics-create",
+    "summary": "Create custom prompt topic",
+    "description": "Creates a DLP custom prompt topic entry.",
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "description": "A new custom prompt topic to create.",
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/dlp_NewCustomPromptTopic"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Create custom prompt topic response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/dlp_api-response-single"
+          },
+          {
+           "properties": {
+            "result": {
+             "$ref": "#/components/schemas/dlp_CustomPromptTopic"
+            }
+           },
+           "type": "object"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Create custom prompt topic failure response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/dlp_api-response-common-failure"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "api_email": [],
+      "api_key": [],
+      "api_token": []
+     }
+    ],
+    "tags": [
+     "DLP Custom Prompt Topics"
+    ],
+    "x-api-token-group": [
+     "Zero Trust Write"
+    ],
+    "x-fern-availability": "generally-available",
+    "x-fern-sdk-group-name": "zero-trust.dlp.custom-prompt-topics",
+    "x-fern-sdk-method-name": "create",
+    "x-stainless-skip": [
+     "terraform"
+    ]
+   }
+  },
+  "/zones/{zone_id}/settings/nel": {
+   "get": {
+    "operationId": "nel-settings-get",
+    "summary": "Get NEL setting",
+    "description": "Fetches the Network Error Logging (NEL) setting...",
+    "parameters": [
+     {
+      "name": "zone_id",
+      "in": "path",
+      "description": "Identifier of the zone.",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/nel-config_zone_identifier"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "NEL setting response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/nel-config_nel_setting_response"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Authentication required",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/nel-config_api_response_failure"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Insufficient permissions",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/nel-config_api_response_failure"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "Internal server error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/nel-config_api_response_failure"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "api_token": []
+     },
+     {
+      "api_email": [],
+      "api_key": []
+     }
+    ],
+    "tags": [
+     "NEL Settings"
+    ],
+    "x-api-token-group": [
+     "Zone Settings Read"
+    ]
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "api_email": {
+    "in": "header",
+    "name": "X-Auth-Email",
+    "type": "apiKey"
+   },
+   "api_key": {
+    "in": "header",
+    "name": "X-Auth-Key",
+    "type": "apiKey"
+   },
+   "api_token": {
+    "scheme": "bearer",
+    "type": "http"
+   },
+   "user_service_key": {
+    "in": "header",
+    "name": "X-Auth-User-Service-Key",
+    "type": "apiKey"
+   }
+  },
+  "schemas": {
+   "stream_liveInput": {
+    "description": "The live input ID used to upload a video with St...",
+    "type": "string",
+    "maxLength": 32,
+    "x-auditable": true,
+    "x-fern-type-name": "LiveInputId"
+   },
+   "iam_response_collection_accounts": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/iam_api-response-collection"
+     },
+     {
+      "properties": {
+       "result": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/iam_account"
+        }
+       }
+      },
+      "type": "object"
+     }
+    ],
+    "title": "Response with a list of accounts"
+   },
+   "iam_api-response-common-failure": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/iam_messages"
+       }
+      ],
+      "minLength": 1
+     },
+     "messages": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/iam_messages"
+       }
+      ]
+     },
+     "result": {
+      "type": "object",
+      "enum": [
+       null
+      ],
+      "nullable": true
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean",
+      "enum": [
+       false
+      ]
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages",
+     "result"
+    ]
+   },
+   "cc_ApplicationName": {
+    "description": "The application name.",
+    "type": "string",
+    "x-auditable": true
+   },
+   "cc_Image": {
+    "description": "Image url.",
+    "type": "string"
+   },
+   "cc_V4BaseResponse": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "$ref": "#/components/schemas/cc_Messages"
+     },
+     "messages": {
+      "$ref": "#/components/schemas/cc_Messages"
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages"
+    ]
+   },
+   "cc_ContainersListApplications": {
+    "description": "The public Containers API returns a list of appl...",
+    "type": "array",
+    "items": {
+     "$ref": "#/components/schemas/cc_ContainersApplicationResponse"
+    }
+   },
+   "cc_V4PaginatedResultInfo": {
+    "description": "Cursor pagination details for a v4 API list resp...",
+    "type": "object",
+    "properties": {
+     "next_page_token": {
+      "description": "The token to use to retrieve the next page of re...",
+      "type": "string"
+     },
+     "page_token": {
+      "description": "The page token sent in the request.",
+      "type": "string"
+     },
+     "per_page": {
+      "description": "The number of items per page requested.",
+      "type": "integer"
+     }
+    }
+   },
+   "cc_V4BaseErrorResponse": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/cc_Messages"
+       }
+      ],
+      "minLength": 1
+     },
+     "messages": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/cc_Messages"
+       }
+      ]
+     },
+     "result": {
+      "type": "object",
+      "enum": [
+       null
+      ],
+      "nullable": true
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages",
+     "result"
+    ]
+   },
+   "cc_ApplicationID": {
+    "description": "An Application ID represents an identifier of an...",
+    "type": "string",
+    "x-auditable": true
+   },
+   "cc_ContainersListContainerInstancesV2": {
+    "description": "Container instances belonging to an application.",
+    "type": "array",
+    "items": {
+     "$ref": "#/components/schemas/cc_ContainerInstance"
+    }
+   },
+   "access_identifier": {
+    "description": "Identifier.",
+    "type": "string",
+    "maxLength": 32,
+    "x-auditable": true
+   },
+   "access_response_collection-5": {
+    "type": "object",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/access_api-response-collection"
+     },
+     {
+      "properties": {
+       "result": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/access_ca"
+        }
+       }
+      },
+      "type": "object"
+     }
+    ]
+   },
+   "access_api-response-common-failure": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/access_messages"
+       }
+      ],
+      "minLength": 1
+     },
+     "messages": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/access_messages"
+       }
+      ]
+     },
+     "result": {
+      "type": "object",
+      "enum": [
+       null
+      ],
+      "nullable": true
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean",
+      "enum": [
+       false
+      ]
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages",
+     "result"
+    ]
+   },
+   "access_app_id": {
+    "oneOf": [
+     {
+      "$ref": "#/components/schemas/access_identifier"
+     },
+     {
+      "$ref": "#/components/schemas/access_uuid"
+     }
+    ]
+   },
+   "access_id_response": {
+    "type": "object",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/access_api-response-single"
+     },
+     {
+      "properties": {
+       "result": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "$ref": "#/components/schemas/access_uuid"
+         }
+        }
+       }
+      },
+      "type": "object"
+     }
+    ]
+   },
+   "dlp_NewCustomPromptTopic": {
+    "type": "object",
+    "properties": {
+     "description": {
+      "type": "string",
+      "nullable": true
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     },
+     "profile_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "topic": {
+      "type": "string",
+      "maxLength": 50,
+      "minLength": 2
+     }
+    },
+    "required": [
+     "name",
+     "enabled",
+     "topic"
+    ]
+   },
+   "dlp_api-response-single": {
+    "type": "object",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/dlp_api-response-common"
+     }
+    ]
+   },
+   "dlp_CustomPromptTopic": {
+    "type": "object",
+    "properties": {
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "description": {
+      "type": "string",
+      "nullable": true
+     },
+     "enabled": {
+      "type": "boolean",
+      "deprecated": true
+     },
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     },
+     "profile_id": {
+      "type": "string",
+      "format": "uuid",
+      "deprecated": true,
+      "nullable": true
+     },
+     "topic": {
+      "type": "string",
+      "maxLength": 50,
+      "minLength": 2
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "created_at",
+     "updated_at",
+     "enabled",
+     "topic"
+    ]
+   },
+   "dlp_api-response-common-failure": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/dlp_messages"
+       }
+      ],
+      "minLength": 1
+     },
+     "messages": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/dlp_messages"
+       }
+      ]
+     },
+     "result": {
+      "type": "object",
+      "enum": [
+       null
+      ],
+      "nullable": true
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean",
+      "enum": [
+       false
+      ]
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages",
+     "result"
+    ]
+   },
+   "nel-config_zone_identifier": {
+    "description": "Identifier of the zone.",
+    "type": "string",
+    "maxLength": 32,
+    "readOnly": true
+   },
+   "nel-config_nel_setting_response": {
+    "description": "Response envelope for a single NEL setting.",
+    "type": "object",
+    "properties": {
+     "errors": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/nel-config_api_message"
+      }
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/nel-config_api_message"
+      }
+     },
+     "result": {
+      "$ref": "#/components/schemas/nel-config_nel_setting"
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "success",
+     "result",
+     "errors",
+     "messages"
+    ]
+   },
+   "nel-config_api_response_failure": {
+    "description": "API error response envelope.",
+    "type": "object",
+    "properties": {
+     "errors": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/nel-config_api_message"
+      }
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/nel-config_api_message"
+      }
+     },
+     "result": {
+      "description": "Always null for error responses.",
+      "type": "object",
+      "nullable": true
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages"
+    ]
+   },
+   "iam_api-response-collection": {
+    "type": "object",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/iam_api-response-common"
+     },
+     {
+      "properties": {
+       "result_info": {
+        "$ref": "#/components/schemas/iam_result_info"
+       }
+      },
+      "type": "object"
+     }
+    ]
+   },
+   "iam_account": {
+    "type": "object",
+    "properties": {
+     "created_on": {
+      "description": "Timestamp for the creation of the account",
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-auditable": true
+     },
+     "id": {
+      "$ref": "#/components/schemas/iam_common_components-schemas-identifier"
+     },
+     "legacy_flags": {
+      "description": "Legacy account flags.",
+      "type": "object",
+      "properties": {
+       "enterprise_zone_quota": {
+        "description": "Enterprise zone quota for standard and enterpris...",
+        "type": "object",
+        "properties": {
+         "available": {
+          "description": "Number of additional Enterprise zones available....",
+          "type": "integer"
+         },
+         "current": {
+          "description": "Current number of Enterprise zones.",
+          "type": "integer"
+         },
+         "maximum": {
+          "description": "Maximum number of Enterprise zones allowed.",
+          "type": "integer"
+         }
+        }
+       }
+      },
+      "readOnly": true
+     },
+     "managed_by": {
+      "description": "Parent container details",
+      "type": "object",
+      "properties": {
+       "parent_org_id": {
+        "description": "ID of the parent Organization, if one exists",
+        "type": "string",
+        "maxLength": 32,
+        "readOnly": true,
+        "x-auditable": true
+       },
+       "parent_org_name": {
+        "description": "Name of the parent Organization, if one exists",
+        "type": "string",
+        "readOnly": true,
+        "x-auditable": true
+       },
+       "root_org_id": {
+        "description": "ID of the root Organization, if one exists",
+        "type": "string",
+        "maxLength": 32,
+        "readOnly": true,
+        "x-auditable": true
+       },
+       "should_display_parent_orgs": {
+        "description": "Indicates whether the parent Organization hierar...",
+        "type": "boolean",
+        "readOnly": true,
+        "x-auditable": true
+       }
+      }
+     },
+     "name": {
+      "description": "Account name. When creating or updating an accou...",
+      "type": "string",
+      "x-auditable": true
+     },
+     "settings": {
+      "description": "Account settings",
+      "type": "object",
+      "properties": {
+       "abuse_contact_email": {
+        "description": "Sets an abuse contact email to notify for abuse...",
+        "type": "string",
+        "x-auditable": true
+       },
+       "enforce_twofactor": {
+        "description": "Indicates whether membership in this account req...",
+        "type": "boolean",
+        "default": false,
+        "x-auditable": true,
+        "x-stainless-terraform-configurability": "computed_optional"
+       }
+      }
+     },
+     "type": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/iam_account-type"
+       }
+      ],
+      "readOnly": true
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "type"
+    ]
+   },
+   "iam_messages": {
+    "type": "array",
+    "items": {
+     "properties": {
+      "code": {
+       "type": "integer",
+       "minimum": 1000
+      },
+      "documentation_url": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      },
+      "source": {
+       "type": "object",
+       "properties": {
+        "pointer": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": "object",
+     "uniqueItems": true
+    }
+   },
+   "cc_Messages": {
+    "type": "array",
+    "items": {
+     "properties": {
+      "code": {
+       "type": "integer",
+       "minimum": 1000
+      },
+      "documentation_url": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      },
+      "source": {
+       "type": "object",
+       "properties": {
+        "pointer": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": "object",
+     "uniqueItems": true
+    }
+   },
+   "cc_ContainersApplicationResponse": {
+    "description": "The public Containers API returns an application...",
+    "oneOf": [
+     {
+      "$ref": "#/components/schemas/cc_ScheduledApplication"
+     },
+     {
+      "$ref": "#/components/schemas/cc_DurableObjectApplication"
+     }
+    ]
+   },
+   "cc_ContainerInstance": {
+    "description": "A container instance belonging to an application...",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/cc_ContainerInstanceBase"
+     },
+     {
+      "properties": {
+       "application_id": {
+        "$ref": "#/components/schemas/cc_ApplicationID"
+       },
+       "image": {
+        "description": "The image for the current container placement, o...",
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/cc_Image"
+         }
+        ]
+       }
+      },
+      "required": [
+       "application_id",
+       "image"
+      ],
+      "type": "object"
+     }
+    ]
+   },
+   "access_api-response-collection": {
+    "type": "object",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/access_api-response-common"
+     },
+     {
+      "properties": {
+       "result_info": {
+        "type": "object",
+        "properties": {
+         "count": {
+          "description": "Total number of results for the requested servic...",
+          "type": "number"
+         },
+         "page": {
+          "description": "Current page within paginated list of results.",
+          "type": "number"
+         },
+         "per_page": {
+          "description": "Number of results per page of results.",
+          "type": "number"
+         },
+         "total_count": {
+          "description": "Total results available without any search param...",
+          "type": "number"
+         },
+         "total_pages": {
+          "description": "The number of total pages in the entire result s...",
+          "type": "number"
+         }
+        }
+       }
+      },
+      "type": "object"
+     }
+    ]
+   },
+   "access_ca": {
+    "type": "object",
+    "properties": {
+     "aud": {
+      "$ref": "#/components/schemas/access_aud"
+     },
+     "id": {
+      "$ref": "#/components/schemas/access_id-2"
+     },
+     "public_key": {
+      "$ref": "#/components/schemas/access_public_key"
+     }
+    }
+   },
+   "access_messages": {
+    "type": "array",
+    "items": {
+     "properties": {
+      "code": {
+       "type": "integer",
+       "minimum": 1000
+      },
+      "documentation_url": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      },
+      "source": {
+       "type": "object",
+       "properties": {
+        "pointer": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": "object",
+     "uniqueItems": true
+    }
+   },
+   "access_uuid": {
+    "description": "UUID.",
+    "type": "string",
+    "maxLength": 36,
+    "x-auditable": true
+   },
+   "access_api-response-single": {
+    "type": "object",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/access_api-response-common"
+     }
+    ]
+   },
+   "dlp_api-response-common": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "$ref": "#/components/schemas/dlp_messages"
+     },
+     "messages": {
+      "$ref": "#/components/schemas/dlp_messages"
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean",
+      "enum": [
+       true
+      ]
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages"
+    ]
+   },
+   "dlp_messages": {
+    "type": "array",
+    "items": {
+     "properties": {
+      "code": {
+       "type": "integer",
+       "minimum": 1000
+      },
+      "documentation_url": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      },
+      "source": {
+       "type": "object",
+       "properties": {
+        "pointer": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": "object",
+     "uniqueItems": true
+    }
+   },
+   "nel-config_api_message": {
+    "description": "An API response message or error.",
+    "type": "object",
+    "properties": {
+     "code": {
+      "description": "Error or message code.",
+      "type": "integer"
+     },
+     "message": {
+      "description": "Human-readable message.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "message"
+    ]
+   },
+   "nel-config_nel_setting": {
+    "description": "A zone-scoped NEL configuration setting.",
+    "type": "object",
+    "properties": {
+     "editable": {
+      "description": "Whether the setting is editable. This is false w...",
+      "type": "boolean",
+      "readOnly": true
+     },
+     "id": {
+      "description": "Zone setting identifier.",
+      "type": "string",
+      "enum": [
+       "nel"
+      ],
+      "readOnly": true
+     },
+     "modified_on": {
+      "description": "When the setting was last modified. A zero value...",
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true
+     },
+     "value": {
+      "$ref": "#/components/schemas/nel-config_nel_value"
+     }
+    },
+    "required": [
+     "id",
+     "editable",
+     "value",
+     "modified_on"
+    ]
+   },
+   "iam_api-response-common": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "$ref": "#/components/schemas/iam_messages"
+     },
+     "messages": {
+      "$ref": "#/components/schemas/iam_messages"
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean",
+      "enum": [
+       true
+      ]
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages"
+    ]
+   },
+   "iam_result_info": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "description": "Total number of results for the requested servic...",
+      "type": "number"
+     },
+     "page": {
+      "description": "Current page within paginated list of results",
+      "type": "number"
+     },
+     "per_page": {
+      "description": "Number of results per page of results",
+      "type": "number"
+     },
+     "total_count": {
+      "description": "Total results available without any search param...",
+      "type": "number"
+     }
+    }
+   },
+   "iam_common_components-schemas-identifier": {
+    "description": "Identifier",
+    "type": "string",
+    "maxLength": 32,
+    "minLength": 32,
+    "x-auditable": true
+   },
+   "iam_account-type": {
+    "enum": [
+     "standard",
+     "enterprise"
+    ]
+   },
+   "cc_ScheduledApplication": {
+    "description": "The Containers scheduler manages this applicatio...",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/cc_Application"
+     },
+     {
+      "properties": {
+       "scheduling_policy": {
+        "$ref": "#/components/schemas/cc_ScheduledApplicationSchedulingPolicy"
+       }
+      },
+      "required": [
+       "scheduling_policy"
+      ],
+      "type": "object"
+     }
+    ]
+   },
+   "cc_DurableObjectApplication": {
+    "description": "Each Durable Object creates and manages the life...",
+    "type": "object",
+    "properties": {
+     "account_id": {
+      "$ref": "#/components/schemas/cc_AccountID"
+     },
+     "configuration": {
+      "$ref": "#/components/schemas/cc_DurableObjectApplicationConfiguration"
+     },
+     "constraints": {
+      "$ref": "#/components/schemas/cc_DurableObjectApplicationConstraints"
+     },
+     "created_at": {
+      "$ref": "#/components/schemas/cc_ISO8601Timestamp"
+     },
+     "durable_objects": {
+      "$ref": "#/components/schemas/cc_DurableObjectsConfigurationNamespaceId"
+     },
+     "health": {
+      "$ref": "#/components/schemas/cc_DurableObjectApplicationHealth"
+     },
+     "id": {
+      "$ref": "#/components/schemas/cc_ApplicationID"
+     },
+     "name": {
+      "$ref": "#/components/schemas/cc_ApplicationName"
+     },
+     "observability": {
+      "$ref": "#/components/schemas/cc_DurableObjectApplicationObservability"
+     },
+     "scheduling_policy": {
+      "$ref": "#/components/schemas/cc_DurableObjectApplicationSchedulingPolicy"
+     },
+     "updated_at": {
+      "$ref": "#/components/schemas/cc_ISO8601Timestamp"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "updated_at",
+     "account_id",
+     "name",
+     "scheduling_policy",
+     "durable_objects"
+    ]
+   },
+   "cc_ContainerInstanceBase": {
+    "description": "The last-reported state of a logical container i...",
+    "type": "object",
+    "properties": {
+     "application_id": {
+      "$ref": "#/components/schemas/cc_ApplicationID"
+     },
+     "configuration": {
+      "$ref": "#/components/schemas/cc_ContainerInstanceConfiguration"
+     },
+     "id": {
+      "$ref": "#/components/schemas/cc_ContainerInstanceID"
+     },
+     "image": {
+      "description": "The image for the current container placement, w...",
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/cc_Image"
+       }
+      ]
+     },
+     "location": {
+      "$ref": "#/components/schemas/cc_ContainerInstanceLocation"
+     },
+     "name": {
+      "description": "The customer-provided instance name, when availa...",
+      "type": "string"
+     },
+     "started_at": {
+      "description": "The time at which the current container placemen...",
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/cc_ISO8601Timestamp"
+       }
+      ]
+     },
+     "status": {
+      "$ref": "#/components/schemas/cc_ContainerInstanceStatus"
+     }
+    },
+    "required": [
+     "id",
+     "status"
+    ]
+   },
+   "access_api-response-common": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "$ref": "#/components/schemas/access_messages"
+     },
+     "messages": {
+      "$ref": "#/components/schemas/access_messages"
+     },
+     "success": {
+      "description": "Whether the API call was successful.",
+      "type": "boolean",
+      "enum": [
+       true
+      ]
+     }
+    },
+    "required": [
+     "success",
+     "errors",
+     "messages"
+    ]
+   },
+   "access_aud": {
+    "description": "The Application Audience (AUD) tag. Identifies t...",
+    "type": "string",
+    "maxLength": 64,
+    "readOnly": true,
+    "x-auditable": true
+   },
+   "access_id-2": {
+    "description": "The ID of the CA.",
+    "type": "string",
+    "maxLength": 48,
+    "readOnly": true,
+    "x-auditable": true
+   },
+   "access_public_key": {
+    "description": "The public key to add to your SSH server configu...",
+    "type": "string",
+    "readOnly": true
+   },
+   "nel-config_nel_value": {
+    "description": "The NEL configuration value.",
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "description": "Whether Network Error Logging is enabled for the...",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ]
+   },
+   "cc_Application": {
+    "description": "Describes an application and the parameters that...",
+    "type": "object",
+    "properties": {
+     "account_id": {
+      "$ref": "#/components/schemas/cc_AccountID"
+     },
+     "active_rollout_id": {
+      "$ref": "#/components/schemas/cc_RolloutID"
+     },
+     "configuration": {
+      "$ref": "#/components/schemas/cc_UserDeploymentConfiguration"
+     },
+     "constraints": {
+      "$ref": "#/components/schemas/cc_ApplicationConstraints"
+     },
+     "created_at": {
+      "$ref": "#/components/schemas/cc_ISO8601Timestamp"
+     },
+     "durable_objects": {
+      "$ref": "#/components/schemas/cc_ApplicationDurableObjectsConfiguration"
+     },
+     "health": {
+      "$ref": "#/components/schemas/cc_ApplicationHealth"
+     },
+     "id": {
+      "$ref": "#/components/schemas/cc_ApplicationID"
+     },
+     "instances": {
+      "description": "Number of deployments to create.",
+      "type": "integer"
+     },
+     "max_instances": {
+      "description": "Maximum number of instances the application allo...",
+      "type": "integer"
+     },
+     "name": {
+      "$ref": "#/components/schemas/cc_ApplicationName"
+     },
+     "observability": {
+      "description": "Top-level observability settings for the applica...",
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/cc_ApplicationObservability"
+       }
+      ]
+     },
+     "rollout_active_grace_period": {
+      "$ref": "#/components/schemas/cc_ApplicationRolloutActiveGracePeriod"
+     },
+     "scheduling_policy": {
+      "$ref": "#/components/schemas/cc_SchedulingPolicy"
+     },
+     "updated_at": {
+      "$ref": "#/components/schemas/cc_ISO8601Timestamp"
+     },
+     "version": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "updated_at",
+     "account_id",
+     "name",
+     "version",
+     "scheduling_policy",
+     "instances",
+     "configuration"
+    ]
+   },
+   "cc_ScheduledApplicationSchedulingPolicy": {
+    "description": "Selects a scheduler-backed application. Use `def...",
+    "type": "string",
+    "enum": [
+     "default"
+    ]
+   },
+   "cc_AccountID": {
+    "description": "A unique identifier for the user's account.",
+    "type": "string"
+   },
+   "cc_DurableObjectApplicationConfiguration": {
+    "description": "Application-wide settings for a Durable Object-m...",
+    "type": "object",
+    "properties": {
+     "authorized_keys": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/cc_UserSSHPublicKey"
+      }
+     },
+     "wrangler_ssh": {
+      "$ref": "#/components/schemas/cc_WranglerSSHConfig"
+     }
+    },
+    "additionalProperties": false
+   },
+   "cc_DurableObjectApplicationConstraints": {
+    "description": "The jurisdiction of a Durable Object-managed app...",
+    "type": "object",
+    "properties": {
+     "jurisdiction": {
+      "type": "string",
+      "enum": [
+       "eu",
+       "fedramp",
+       "us"
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "jurisdiction"
+    ]
+   },
+   "cc_ISO8601Timestamp": {
+    "description": "UTC timestamp string in ISO 8601 format.",
+    "type": "string"
+   },
+   "cc_DurableObjectsConfigurationNamespaceId": {
+    "description": "Durable object configuration using a namespace I...",
+    "type": "object",
+    "properties": {
+     "namespace_id": {
+      "description": "The namespace ID of the durable object namespace...",
+      "type": "string"
+     }
+    },
+    "required": [
+     "namespace_id"
+    ]
+   },
+   "cc_DurableObjectApplicationHealth": {
+    "description": "Aggregate current activity for the latest observ...",
+    "type": "object",
+    "properties": {
+     "instances": {
+      "description": "Counts of observed non-terminal instances.",
+      "type": "object",
+      "properties": {
+       "active": {
+        "description": "Number of instances whose runtime reports runnin...",
+        "type": "integer",
+        "minimum": 0
+       },
+       "starting": {
+        "description": "Number of instances whose runtime reports starti...",
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "active",
+       "starting"
+      ]
+     },
+     "summary": {
+      "description": "Present as pending until the first activity swee...",
+      "type": "string",
+      "enum": [
+       "pending"
+      ]
+     }
+    },
+    "required": [
+     "instances"
+    ]
+   },
+   "cc_DurableObjectApplicationObservability": {
+    "description": "Application-wide logging settings for a Durable...",
+    "type": "object",
+    "properties": {
+     "logs": {
+      "description": "Application-wide logging settings.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "enabled": {
+        "type": "boolean",
+        "default": false
+       }
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "cc_DurableObjectApplicationSchedulingPolicy": {
+    "description": "Selects a Durable Object-managed application. Ea...",
+    "type": "string",
+    "enum": [
+     "durable_object"
+    ]
+   },
+   "cc_ContainerInstanceConfiguration": {
+    "description": "The resources allocated to the container instanc...",
+    "type": "object",
+    "properties": {
+     "disk": {
+      "description": "Disk allocated to the container instance, in dec...",
+      "type": "integer",
+      "minimum": 1
+     },
+     "memory": {
+      "description": "Memory allocated to the container instance, in M...",
+      "type": "integer",
+      "minimum": 1
+     },
+     "vcpu": {
+      "description": "Number of virtual CPUs allocated to the containe...",
+      "type": "number",
+      "exclusiveMinimum": true,
+      "minimum": 0
+     }
+    },
+    "required": [
+     "vcpu",
+     "memory",
+     "disk"
+    ]
+   },
+   "cc_ContainerInstanceID": {
+    "description": "A container instance ID (64-character hex Durabl...",
+    "type": "string",
+    "maxLength": 64,
+    "minLength": 64,
+    "pattern": "^[a-f0-9]{64}$"
+   },
+   "cc_ContainerInstanceLocation": {
+    "description": "The location of the instance's current container...",
+    "type": "object",
+    "properties": {
+     "name": {
+      "$ref": "#/components/schemas/cc_LocationID"
+     },
+     "region": {
+      "$ref": "#/components/schemas/cc_Region"
+     }
+    },
+    "required": [
+     "name",
+     "region"
+    ]
+   },
+   "cc_ContainerInstanceStatus": {
+    "description": "The latest known status of a container instance.",
+    "type": "object",
+    "properties": {
+     "exit_code": {
+      "description": "The process exit code, when the runtime reports...",
+      "type": "integer"
+     },
+     "state": {
+      "$ref": "#/components/schemas/cc_ContainerInstanceStatusState"
+     },
+     "updated_at": {
+      "$ref": "#/components/schemas/cc_ISO8601Timestamp"
+     }
+    },
+    "required": [
+     "state",
+     "updated_at"
+    ]
+   },
+   "cc_RolloutID": {
+    "description": "An identifier for a specific rollout within an a...",
+    "type": "string",
+    "x-auditable": true
+   },
+   "cc_UserDeploymentConfiguration": {
+    "description": "User-specified container configuration.",
+    "type": "object",
+    "properties": {
+     "authorized_keys": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/cc_UserSSHPublicKey"
+      }
+     },
+     "command": {
+      "$ref": "#/components/schemas/cc_Command"
+     },
+     "entrypoint": {
+      "$ref": "#/components/schemas/cc_Entrypoint"
+     },
+     "environment_variables": {
+      "description": "Container environment variables.",
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/cc_EnvironmentVariable"
+      }
+     },
+     "image": {
+      "$ref": "#/components/schemas/cc_Image"
+     },
+     "instance_type": {
+      "$ref": "#/components/schemas/cc_InstanceType"
+     },
+     "observability": {
+      "$ref": "#/components/schemas/cc_DeploymentObservability"
+     }
+    },
+    "required": [
+     "image"
+    ]
+   },
+   "cc_ApplicationConstraints": {
+    "type": "object",
+    "properties": {
+     "jurisdiction": {
+      "$ref": "#/components/schemas/cc_ApplicationJurisdiction"
+     },
+     "regions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/cc_Region"
+      }
+     }
+    }
+   },
+   "cc_ApplicationDurableObjectsConfiguration": {
+    "description": "Durable object configuration stored on and retur...",
+    "oneOf": [
+     {
+      "$ref": "#/components/schemas/cc_DurableObjectsConfigurationNamespaceId"
+     }
+    ]
+   },
+   "cc_ApplicationHealth": {
+    "type": "object",
+    "properties": {
+     "errors": {
+      "$ref": "#/components/schemas/cc_ApplicationHealthErrors"
+     },
+     "instances": {
+      "$ref": "#/components/schemas/cc_ApplicationHealthInstances"
+     },
+     "summary": {
+      "description": "High-level health assessment. Only populated for...",
+      "type": "string",
+      "enum": [
+       "healthy",
+       "degraded",
+       "unhealthy",
+       "pending"
+      ]
+     }
+    },
+    "required": [
+     "instances",
+     "errors"
+    ]
+   },
+   "cc_ApplicationObservability": {
+    "description": "Settings for application observability such as l...",
+    "type": "object",
+    "properties": {
+     "logs": {
+      "$ref": "#/components/schemas/cc_ObservabilityLogs"
+     }
+    }
+   },
+   "cc_ApplicationRolloutActiveGracePeriod": {
+    "description": "Grace period for active instances to stay alive...",
+    "type": "integer",
+    "default": 0,
+    "maximum": 604800,
+    "minimum": 0
+   },
+   "cc_SchedulingPolicy": {
+    "description": "The scheduling policy to use for an application.",
+    "type": "string",
+    "enum": [
+     "default",
+     "durable_object"
+    ]
+   },
+   "cc_UserSSHPublicKey": {
+    "description": "User-provided SSH public key.",
+    "type": "object",
+    "properties": {
+     "name": {
+      "description": "Optional human readable name for this key.",
+      "type": "string"
+     },
+     "public_key": {
+      "$ref": "#/components/schemas/cc_SSHPublicKey"
+     }
+    },
+    "required": [
+     "public_key"
+    ],
+    "x-auditable": false
+   },
+   "cc_WranglerSSHConfig": {
+    "description": "Configuration properties for connecting with SSH...",
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": true,
+      "x-auditable": true
+     },
+     "port": {
+      "type": "integer",
+      "default": 22,
+      "maximum": 65535,
+      "minimum": 1,
+      "x-auditable": true
+     }
+    }
+   },
+   "cc_LocationID": {
+    "description": "Unique location code used to identify locations...",
+    "type": "string"
+   },
+   "cc_Region": {
+    "description": "Represents a group of datacenters. Choose one of...",
+    "type": "string"
+   },
+   "cc_ContainerInstanceStatusState": {
+    "description": "The current lifecycle state of a container insta...",
+    "type": "string",
+    "enum": [
+     "provisioning",
+     "running",
+     "failed",
+     "stopping",
+     "stopped",
+     "unhealthy",
+     "inactive",
+     "unknown"
+    ]
+   },
+   "cc_Command": {
+    "description": "The command that runs when the container starts,...",
+    "type": "array",
+    "items": {
+     "$ref": "#/components/schemas/cc_ExecFormParam"
+    }
+   },
+   "cc_Entrypoint": {
+    "description": "The entry point for the container, specifying th...",
+    "type": "array",
+    "items": {
+     "$ref": "#/components/schemas/cc_ExecFormParam"
+    }
+   },
+   "cc_EnvironmentVariable": {
+    "description": "An environment variable with a value set.",
+    "type": "object",
+    "properties": {
+     "name": {
+      "$ref": "#/components/schemas/cc_EnvironmentVariableName"
+     },
+     "value": {
+      "$ref": "#/components/schemas/cc_EnvironmentVariableValue"
+     }
+    },
+    "required": [
+     "name",
+     "value"
+    ]
+   },
+   "cc_InstanceType": {
+    "description": "The instance type configures vCPU, memory, and d...",
+    "type": "string",
+    "default": "lite",
+    "anyOf": [
+     {
+      "enum": [
+       "lite",
+       "basic",
+       "standard-1",
+       "standard-2",
+       "standard-3",
+       "standard-4"
+      ],
+      "type": "string"
+     }
+    ]
+   },
+   "cc_DeploymentObservability": {
+    "description": "Settings for deployment observability such as lo...",
+    "type": "object",
+    "properties": {
+     "logs": {
+      "$ref": "#/components/schemas/cc_ObservabilityLogs"
+     }
+    }
+   },
+   "cc_ApplicationJurisdiction": {
+    "description": "Restricts placement to datacenters in the select...",
+    "type": "string"
+   },
+   "cc_ApplicationHealthErrors": {
+    "type": "array",
+    "items": {
+     "$ref": "#/components/schemas/cc_ApplicationHealthError"
+    }
+   },
+   "cc_ApplicationHealthInstances": {
+    "description": "Shows a count of application instance states.",
+    "type": "object",
+    "properties": {
+     "active": {
+      "description": "Number of instances whose runtime reports the co...",
+      "type": "integer"
+     },
+     "assigned": {
+      "description": "Number of instances bound to a Durable Object wi...",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "active",
+     "assigned"
+    ]
+   },
+   "cc_ObservabilityLogs": {
+    "description": "Observability logging settings.",
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": false,
+      "x-auditable": true
+     }
+    }
+   },
+   "cc_SSHPublicKey": {
+    "description": "An SSH public key.",
+    "type": "string"
+   },
+   "cc_ExecFormParam": {
+    "type": "string"
+   },
+   "cc_EnvironmentVariableName": {
+    "description": "An environment variable name.",
+    "type": "string"
+   },
+   "cc_EnvironmentVariableValue": {
+    "description": "An environment variable value.",
+    "type": "string",
+    "x-auditable": false
+   },
+   "cc_ApplicationHealthError": {
+    "type": "object",
+    "properties": {
+     "event": {
+      "$ref": "#/components/schemas/cc_PlacementEvent"
+     },
+     "instance_id": {
+      "$ref": "#/components/schemas/cc_InstanceID"
+     }
+    },
+    "required": [
+     "instance_id",
+     "event"
+    ]
+   },
+   "cc_PlacementEvent": {
+    "description": "An event within a Placement or a Job.",
+    "type": "object",
+    "properties": {
+     "details": {
+      "type": "object",
+      "additionalProperties": true
+     },
+     "id": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "name": {
+      "$ref": "#/components/schemas/cc_EventName"
+     },
+     "statusChange": {
+      "type": "object",
+      "additionalProperties": true
+     },
+     "time": {
+      "$ref": "#/components/schemas/cc_ISO8601Timestamp"
+     },
+     "type": {
+      "$ref": "#/components/schemas/cc_EventType"
+     }
+    },
+    "required": [
+     "id",
+     "time",
+     "type",
+     "name",
+     "message",
+     "details",
+     "statusChange"
+    ]
+   },
+   "cc_InstanceID": {
+    "description": "An instance ID represents an identifier of an in...",
+    "type": "string",
+    "x-auditable": true
+   },
+   "cc_EventName": {
+    "description": "Name of the event that describes the kind event...",
+    "type": "string",
+    "enum": [
+     "SchedulerPlaced",
+     "NetworkingIPAssigned",
+     "VMStarted",
+     "ImagePulled",
+     "ImagePullError",
+     "VMFailedToStart",
+     "NetworkingIPAssignmentFailed",
+     "VMRunning",
+     "VMStopping",
+     "VMStopped",
+     "VMFailed",
+     "RuntimeStartFailed",
+     "SSHStarted",
+     "ServiceHealthUpdates",
+     "CheckUpdate",
+     "DurableObjectConnected",
+     "ContainerStarted"
+    ]
+   },
+   "cc_EventType": {
+    "type": "string",
+    "enum": [
+     "Info",
+     "Error",
+     "Warn",
+     "UserError",
+     "SystemError"
+    ]
+   }
+  },
+  "parameters": {
+   "cc_AccountId": {
+    "description": "Account identifier.",
+    "in": "path",
+    "name": "account_id",
+    "required": true,
+    "schema": {
+     "type": "string"
+    }
+   },
+   "access_page": {
+    "in": "query",
+    "name": "page",
+    "schema": {
+     "description": "Page number of results.",
+     "type": "integer",
+     "default": 1
+    }
+   }
+  }
+ }
+}
