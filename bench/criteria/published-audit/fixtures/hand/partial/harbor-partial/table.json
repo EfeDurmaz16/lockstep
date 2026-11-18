@@ -1,0 +1,1 @@
+{ "lc": ["GET", "/v1/customers"], "cc": ["POST", "/v1/customers"], "gc": ["GET", "/v1/customers/{id}"], "uc": ["PATCH", "/v1/customers/{id}"], "lo": ["GET", "/v1/orders"], "co": ["POST", "/v1/orders"], "go": ["GET", "/v1/orders/{id}"], "cs": ["POST", "/v1/shipments"], "gs": ["GET", "/v1/shipments/{id}"] }

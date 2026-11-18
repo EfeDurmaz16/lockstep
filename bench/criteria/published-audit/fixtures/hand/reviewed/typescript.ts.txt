@@ -1,0 +1,18 @@
+// Reviewed adapter: maps Harbor operationIds onto the hand-written harbor-node SDK.
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { Harbor } = require("__HARBOR_NODE__");
+
+export class HarborNodeAdapter {
+  private readonly c: any;
+  constructor(options: { baseUrl: string; token?: string }) {
+    this.c = new Harbor({ apiKey: options.token ?? "", baseUrl: options.baseUrl });
+  }
+  listCustomers() { return this.c.customers.list(); }
+  createCustomer(body: any) { return this.c.customers.create(body); }
+  getCustomer(id: string) { return this.c.customers.retrieve(id); }
+  updateCustomer(id: string, body: any) { return this.c.customers.update(id, body); }
+  listOrders(query?: any) { return this.c.orders.list(query ?? {}); }
+  createOrder(body: any) { return this.c.orders.create(body); }
+  getOrder(id: string) { return this.c.orders.retrieve(id); }
+}

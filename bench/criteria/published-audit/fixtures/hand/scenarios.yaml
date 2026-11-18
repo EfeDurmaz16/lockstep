@@ -1,0 +1,148 @@
+name: Harbor
+scenarios:
+  - id: health
+    name: health
+    description: Public liveness. No token.
+    auth: false
+    steps:
+      - id: get-health
+        operation: getHealth
+        name: health
+        auth: false
+
+  - id: unauthorized-list
+    name: unauthorized-list
+    description: Missing bearer is 401 on both sides.
+    auth: false
+    steps:
+      - id: list-without-token
+        operation: listCustomers
+        name: list without token
+        auth: false
+
+  - id: create-customer
+    name: create-customer
+    ignore: [id, created_at]
+    steps:
+      - id: create-customer
+        operation: createCustomer
+        name: create customer
+        body:
+          email: grace@example.com
+          name: Grace
+        capture:
+          customer_id: $.id
+
+  - id: get-customer
+    name: get-customer
+    steps:
+      - id: get-seeded-customer
+        operation: getCustomer
+        name: get seeded customer
+        args:
+          id: cus_1
+
+  - id: update-customer-phone
+    name: update-customer-phone
+    steps:
+      - id: set-phone-null
+        operation: updateCustomer
+        name: set phone null
+        args:
+          id: cus_2
+        body:
+          phone: null
+
+  - id: create-order
+    name: create-order
+    ignore: [id, created_at]
+    steps:
+      - id: create-order
+        operation: createOrder
+        name: create order
+        body:
+          customer_id: cus_1
+          status: paid
+        capture:
+          order_id: $.id
+
+  - id: get-order
+    name: get-order
+    steps:
+      - id: get-first-seeded-order
+        operation: getOrder
+        name: get first seeded order
+        args:
+          id: ord_3
+
+  - id: list-orders-page-1
+    name: list-orders-page-1
+    steps:
+      - id: list-page-1
+        operation: listOrders
+        name: list page 1
+        query:
+          limit: 2
+
+  - id: list-orders-page-2
+    name: list-orders-page-2
+    steps:
+      - id: list-first-page-for-cursor
+        operation: listOrders
+        name: list page 1 for cursor
+        query:
+          limit: 2
+        capture:
+          cursor: $.next_cursor
+      - id: list-page-2
+        operation: listOrders
+        name: list page 2
+        query:
+          limit: 2
+          cursor: $cursor
+
+  - id: add-line-item
+    name: add-line-item
+    ignore: [id]
+    steps:
+      - id: add-item
+        operation: addOrderItem
+        name: add item
+        args:
+          id: ord_3
+        body:
+          sku: widget
+          quantity: 2
+
+  - id: create-shipment
+    name: create-shipment
+    ignore: [id, created_at, tracking]
+    steps:
+      - id: create-shipment
+        operation: createShipment
+        name: create shipment
+        body:
+          order_id: ord_4
+          carrier: usps
+
+  - id: filter-paid-orders
+    name: filter-paid-orders
+    steps:
+      - id: filter-paid
+        operation: listOrders
+        name: filter paid
+        query:
+          status: paid
+          limit: 10
+
+  - id: missing-customer
+    name: missing-customer
+    description: Unknown id is 404 on HTTP and published clients.
+    steps:
+      - id: missing-customer
+        operation: getCustomer
+        name: missing customer
+        args:
+          id: cus_missing
+        expect:
+          status: 404
