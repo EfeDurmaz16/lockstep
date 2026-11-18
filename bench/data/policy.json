@@ -1,0 +1,7 @@
+{
+  "schema": "bench.policy/v1",
+  "a": { "minScore": 0.85, "buyerFirstShare": 0.9 },
+  "bands": { "b": 0.65, "c": 0.4, "d": 0.2 },
+  "naWarnShare": 0.2,
+  "frozen": false
+}
