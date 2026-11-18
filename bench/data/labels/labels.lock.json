@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "0e7f4411b4b6120cb73d02d6a3ef6b3e7b2e33797db6878903e883da13efb541",
+  "corpusHash": "6654939ad8fed927aafad23fb8d946dfc6eb11bccc2fed5b2f71f15cc8f7a5bc",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -223,6 +223,7 @@
     "wire/reader/answer-keys/togethercomputer__together-py.json": "bfefb2b9d31e71627497d2ec9d16a81ab8ce7b40b0ccb571610cba3cecbf66e5",
     "wire/reader/answer-keys/togethercomputer__together-typescript.json": "77f8160ab832e3042f360e30b38112f9331be35796b3e3e6a092dbfef2c91f50",
     "wire/reader/answer-keys/vercel__sdk.json": "45c3dea8cd7d92110e4f4c08435e4a17b33d524fef1b82d2985efe47820edf07",
-    "wire/reader/missing.json": "49a4db097ec465a684992fac19a33053ebd9eb7e79e91786d057d015fa9fc4d7"
+    "wire/reader/missing.json": "49a4db097ec465a684992fac19a33053ebd9eb7e79e91786d057d015fa9fc4d7",
+    "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
   }
 }
