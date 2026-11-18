@@ -151,15 +151,15 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   // (liveTiers). The rest are scored from the outputs recorded at 9338690 and say mode "recorded"
   // (constants of the label files, which the ratchet skips).
   const extraStarted = performance.now();
-  if (plan.tier !== "stage") {
+  // Truth, journeys and perf run on full plans only: a --id, --owner, --area or --kit run is about criteria.
+  const full = !result.plan.ids && result.plan.owner === undefined && !result.plan.areas && !result.plan.subjects;
+  if (plan.tier !== "stage" && full) {
     const truth = await runTruth("all", env, "live", plan.tier);
     result.tools = truth.scores.map(toolScoreLike);
     const live = truth.scores.filter((score) => score.mode === "live").length;
     process.stderr.write(`truth: ${truth.scores.length} tool scores on corpus ${truth.corpusHash.slice(0, 12)} (${live} live, ${truth.scores.length - live} from recorded outputs)\n`);
   }
-  // Journeys (design 7.5: J01 and J05 at stage, J01 to J05 at merge) and perf (merge and nightly)
-  // run on full plans only: a --id, --owner or --area run is about criteria.
-  const full = !result.plan.ids && result.plan.owner === undefined && !result.plan.areas;
+  // Journeys (design 7.5: J01 and J05 at stage, J01 to J05 at merge) and perf (merge and nightly).
   const tierConfig = loadTiers(env.repoRoot)[plan.tier];
   if (full && plan.includeJourneys) {
     const journeys = tierConfig.journeys.map((id) => journeyById(id)).filter((journey): journey is NonNullable<typeof journey> => Boolean(journey));
