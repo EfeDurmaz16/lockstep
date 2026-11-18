@@ -10,7 +10,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import { performance } from "node:perf_hooks";
-import type { Exchange, WireResponse } from "./exchange.js";
+import type { Exchange, WireRequest, WireResponse } from "./exchange.js";
 import { validateScript, type BodySpec, type Respond, type Script, type Step } from "./script.js";
 
 export interface RecordingServer {
@@ -108,7 +108,42 @@ function hasHeader(headers: Record<string, string | string[]>, name: string): bo
   return Object.keys(headers).some((key) => key.toLowerCase() === name);
 }
 
-export function startRecordingServer(options: { host?: string; port?: number; maxBodyBytes?: number } = {}): Promise<RecordingServer> {
+/**
+ * Answers a request that no script step matched, before the fallback. A stateful double (a
+ * GitHub REST fake that keeps repos in memory) or a forwarding proxy is written as a responder,
+ * so it runs on this one server and every attempt is recorded the same way. Return undefined to
+ * fall through to the fallback. A responder that throws, or returns an invalid Respond, answers
+ * 500 with header x-wirekit-responder-error and the reason as text.
+ */
+export type Responder = (request: WireRequest) => Respond | undefined | Promise<Respond | undefined>;
+
+export interface RecordingServerOptions {
+  host?: string;
+  port?: number;
+  maxBodyBytes?: number;
+  responder?: Responder;
+}
+
+/** stepIndex of an exchange the responder answered. */
+export const RESPONDER_STEP = -2;
+
+async function respondFrom(responder: Responder, request: WireRequest): Promise<Respond | undefined> {
+  let answer: Respond | undefined;
+  try {
+    answer = await responder(structuredClone(request));
+  } catch (error) {
+    return responderError(`responder threw: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (answer === undefined) return undefined;
+  const checked = validateScript({ steps: [{ match: {}, respond: [answer] }] });
+  return checked.ok ? (checked.script.steps[0]!.respond[0] as Respond) : responderError(`responder returned an invalid Respond: ${checked.errors.join("; ")}`);
+}
+
+function responderError(message: string): Respond {
+  return { status: 500, headers: { "x-wirekit-responder-error": "1" }, body: { text: message } };
+}
+
+export function startRecordingServer(options: RecordingServerOptions = {}): Promise<RecordingServer> {
   const host = options.host ?? "127.0.0.1";
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY;
   const t0 = performance.now();
@@ -304,7 +339,12 @@ export function startRecordingServer(options: { host?: string; port?: number; ma
     let respond: Respond;
     let delay = 0;
     let fault: Step["fault"];
-    if (!picked) {
+    const answered = !picked && options.responder ? await respondFrom(options.responder, exchange.request) : undefined;
+    if (answered) {
+      exchange.stepIndex = RESPONDER_STEP;
+      respond = answered;
+      delay = respond.delayMs ?? 0;
+    } else if (!picked) {
       live.fallback = true;
       respond = script?.fallback ?? DEFAULT_FALLBACK;
       delay = respond.delayMs ?? 0;

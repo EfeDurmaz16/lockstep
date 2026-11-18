@@ -35,7 +35,7 @@ export interface Exchange {
   window?: string;
   /** 0 for the first request this step matched in this window, then 1, 2, ... */
   attempt: number;
-  /** -1 when no step answered: the fallback, or the 413 for a body over the limit. */
+  /** -1 when no step answered: the fallback, or the 413 for a body over the limit. -2 (RESPONDER_STEP) when the server's responder answered. */
   stepIndex: number;
   stepId?: string;
   request: WireRequest;
