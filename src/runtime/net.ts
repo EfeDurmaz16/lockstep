@@ -107,18 +107,50 @@ export interface PolicyFetchDeps {
   classify?: (address: string, host: string) => AddressClass;
 }
 
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+/** Statuses whose Location is followed. Shared with the legacy guard. */
+export const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
-/** Headers removed whenever a redirect changes the origin, whatever their value. */
-const ORIGIN_BOUND_HEADERS = ["authorization", "proxy-authorization", "cookie"];
+/** Headers removed whenever a redirect changes the origin, whatever their value. Shared with the legacy guard. */
+export const ORIGIN_BOUND_HEADERS: readonly string[] = ["authorization", "proxy-authorization", "cookie"];
 
 /** The URL as text without a user name or password, for messages and results. */
-function shownUrl(url: URL): string {
+export function shownUrl(url: URL): string {
   if (!url.username && !url.password) return url.href;
   const copy = new URL(url.href);
   copy.username = "";
   copy.password = "";
   return copy.href;
+}
+
+/** A 303 (except after HEAD), or a 301 or 302 after POST, turns the next hop into a GET with no body. */
+export function redirectBecomesGet(status: number, method: string): boolean {
+  return status === 303 ? method !== "HEAD" : (status === 301 || status === 302) && method === "POST";
+}
+
+/** Which address classes a request may reach: public always, loopback only when the first URL was loopback, private only when allowed. */
+export interface AddressRules {
+  firstIsLoopback: boolean;
+  allowPrivate: boolean;
+}
+
+export function addressAllowed(cls: AddressClass, rules: AddressRules): boolean {
+  return cls === "public" || (cls === "loopback" && rules.firstIsLoopback) || (cls === "private" && rules.allowPrivate);
+}
+
+/** The refusal for an address the rules do not allow. `subject` is "<url> is" for a literal host and "<name> resolves to <address>," for a name. */
+export function addressRefusal(shown: string, subject: string, cls: AddressClass, options: { cause?: unknown } = {}): NetRefused {
+  const detail =
+    cls === "loopback"
+      ? `${subject} ${ADDRESS_CLASS_WORDS[cls]} and the first URL was not loopback`
+      : `${subject} ${ADDRESS_CLASS_WORDS[cls]}, not a public host${cls === "private" ? " (--allow-private-hosts allows it)" : ""}`;
+  return new NetRefused("address", shown, detail, options);
+}
+
+/** The refusal for a literal IP host (node:net never calls lookup for one), or undefined. An IPv6 form of a non-public IPv4 address is always refused. */
+export function literalAddressRefusal(shown: string, address: string, cls: AddressClass, rules: AddressRules): NetRefused | undefined {
+  const embedded = embeddedIPv4(address);
+  if (embedded !== undefined && cls !== "public") return new NetRefused("address", shown, `${shown} is ${ADDRESS_CLASS_WORDS[cls]} (an IPv6 form of ${embedded}), not a public host`);
+  return addressAllowed(cls, rules) ? undefined : addressRefusal(shown, `${shown} is`, cls);
 }
 
 function definedOnly<T extends object>(value: Partial<T> | undefined): Partial<T> {
@@ -165,7 +197,7 @@ export function createPolicyFetch(deps: PolicyFetchDeps): PolicyFetch {
       throw new NetRefused("scheme", rawUrl, `${rawUrl} is not a URL`);
     }
     const firstIsLoopback = isLoopbackHost(url.hostname);
-    const allowClass = (cls: AddressClass): boolean => cls === "public" || (cls === "loopback" && firstIsLoopback) || (cls === "private" && policy.allowPrivate);
+    const rules: AddressRules = { firstIsLoopback, allowPrivate: policy.allowPrivate };
 
     /** Every rule that can be checked before a socket opens. `shown` is the URL as the caller wrote it on hop 0. */
     const checkHop = (target: URL, method: string, shown: string): void => {
@@ -173,16 +205,8 @@ export function createPolicyFetch(deps: PolicyFetchDeps): PolicyFetch {
       if (target.username || target.password) throw new NetRefused("credential", shown, `${shown} carries a user name or password in the URL`);
       const bare = target.hostname.replace(/^\[|\]$/g, "");
       if (isIP(bare)) {
-        const cls = classify(bare, bare);
-        const embedded = embeddedIPv4(bare);
-        if (embedded !== undefined && cls !== "public") {
-          throw new NetRefused("address", shown, `${shown} is ${ADDRESS_CLASS_WORDS[cls]} (an IPv6 form of ${embedded}), not a public host`);
-        }
-        if (!allowClass(cls)) {
-          if (cls === "loopback") throw new NetRefused("address", shown, `${shown} is a loopback address and the first URL was not loopback`);
-          const hint = cls === "private" ? " (--allow-private-hosts allows it)" : "";
-          throw new NetRefused("address", shown, `${shown} is ${ADDRESS_CLASS_WORDS[cls]}, not a public host${hint}`);
-        }
+        const refused = literalAddressRefusal(shown, bare, classify(bare, bare), rules);
+        if (refused) throw refused;
       }
       if (target.protocol === "http:" && policy.httpsOnly && !(firstIsLoopback && isLoopbackHost(target.hostname))) {
         throw new NetRefused("scheme", shown, `${shown} is plain http; only https is fetched, except http to loopback`);
@@ -194,7 +218,7 @@ export function createPolicyFetch(deps: PolicyFetchDeps): PolicyFetch {
       }
     };
 
-    const lookup = guardedLookup((cls) => allowClass(cls), { lookup: deps.lookup, classify });
+    const lookup = guardedLookup((cls) => addressAllowed(cls, rules), { lookup: deps.lookup, classify });
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -240,10 +264,7 @@ export function createPolicyFetch(deps: PolicyFetchDeps): PolicyFetch {
     const mapError = (error: unknown, target: URL): unknown => {
       if (error instanceof NetRefused) return error;
       const shown = shownUrl(target);
-      if (error instanceof AddressRefused) {
-        const why = error.cls === "loopback" ? `${target.hostname} resolves to a loopback address and the first URL was not loopback` : `${target.hostname} resolves to ${error.address}, ${ADDRESS_CLASS_WORDS[error.cls]}, not a public host`;
-        return new NetRefused("address", shown, why, { cause: error });
-      }
+      if (error instanceof AddressRefused) return addressRefusal(shown, `${target.hostname} resolves to ${error.address},`, error.cls, { cause: error });
       if (timedOut) return new NetRefused("timeout", shown, `${shown} did not answer within ${policy.timeoutMs} ms`, { cause: error });
       return error;
     };
@@ -316,7 +337,7 @@ export function createPolicyFetch(deps: PolicyFetchDeps): PolicyFetch {
             for (const name of [...ORIGIN_BOUND_HEADERS, credentialHeader]) withoutHeader(headers, name);
             for (const [name, value] of Object.entries(headers)) if (deps.credentials.isSecretHeader(name, value)) delete headers[name];
           }
-          if (status === 303 ? method !== "HEAD" : (status === 301 || status === 302) && method === "POST") {
+          if (redirectBecomesGet(status, method)) {
             method = "GET";
             body = undefined;
             withoutHeader(headers, "content-type");
