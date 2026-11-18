@@ -1,6 +1,340 @@
 {
   "schema": "lockstep.precision/v1",
-  "corpusHash": "",
-  "date": "",
-  "cells": []
+  "corpusHash": "5217b26e988ba472de8ec3db691b28f6c55147c247e0cb26c5e1b5aace538cb3",
+  "date": "2026-11-17",
+  "cells": [
+    {
+      "kind": "adapt-missing",
+      "evidenceClass": "absence-proof",
+      "n": 75,
+      "defect": 4,
+      "trueNotDefect": 55,
+      "false": 16,
+      "lowerBound": 0.0209
+    },
+    {
+      "kind": "added-operation",
+      "evidenceClass": "declared",
+      "n": 1,
+      "defect": 0,
+      "trueNotDefect": 1,
+      "false": 0,
+      "lowerBound": 0
+    },
+    {
+      "kind": "body-field",
+      "evidenceClass": "executed-wire",
+      "n": 10,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 9,
+      "lowerBound": 0.0179
+    },
+    {
+      "kind": "deprecated",
+      "evidenceClass": "declared",
+      "n": 1,
+      "defect": 0,
+      "trueNotDefect": 1,
+      "false": 0,
+      "lowerBound": 0
+    },
+    {
+      "kind": "enum-added",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 0,
+      "trueNotDefect": 2,
+      "false": 0,
+      "lowerBound": 0
+    },
+    {
+      "kind": "enum-removed",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0.0945
+    },
+    {
+      "kind": "error-status-removed",
+      "evidenceClass": "declared",
+      "n": 1,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0
+    },
+    {
+      "kind": "field-added",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 1,
+      "trueNotDefect": 1,
+      "false": 0,
+      "lowerBound": 0.0945
+    },
+    {
+      "kind": "field-removed",
+      "evidenceClass": "declared",
+      "n": 4,
+      "defect": 3,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0.3006
+    },
+    {
+      "kind": "harness",
+      "evidenceClass": "executed-wire",
+      "n": 7,
+      "defect": 7,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.6457
+    },
+    {
+      "kind": "missing-in-sdk",
+      "evidenceClass": "static-lexical",
+      "n": 26,
+      "defect": 8,
+      "trueNotDefect": 4,
+      "false": 14,
+      "lowerBound": 0.165
+    },
+    {
+      "kind": "not-published",
+      "evidenceClass": "registry-fact",
+      "n": 1,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0
+    },
+    {
+      "kind": "nullable",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0.0945
+    },
+    {
+      "kind": "outcome.client-failed",
+      "evidenceClass": "executed-wire",
+      "n": 2,
+      "defect": 2,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.3424
+    },
+    {
+      "kind": "pagination",
+      "evidenceClass": "executed-wire",
+      "n": 21,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 21,
+      "lowerBound": 0
+    },
+    {
+      "kind": "param-drift",
+      "evidenceClass": "static-lexical",
+      "n": 4,
+      "defect": 3,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0.3006
+    },
+    {
+      "kind": "path-change",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 2,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.3424
+    },
+    {
+      "kind": "prefix-drift",
+      "evidenceClass": "static-lexical",
+      "n": 2,
+      "defect": 0,
+      "trueNotDefect": 2,
+      "false": 0,
+      "lowerBound": 0
+    },
+    {
+      "kind": "removed-operation",
+      "evidenceClass": "declared",
+      "n": 1,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.2065
+    },
+    {
+      "kind": "request.body",
+      "evidenceClass": "executed-wire",
+      "n": 4,
+      "defect": 1,
+      "trueNotDefect": 2,
+      "false": 1,
+      "lowerBound": 0.0456
+    },
+    {
+      "kind": "request.header",
+      "evidenceClass": "executed-wire",
+      "n": 49,
+      "defect": 0,
+      "trueNotDefect": 48,
+      "false": 1,
+      "lowerBound": 0
+    },
+    {
+      "kind": "request.method",
+      "evidenceClass": "executed-wire",
+      "n": 1,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.2065
+    },
+    {
+      "kind": "request.path",
+      "evidenceClass": "executed-wire",
+      "n": 5,
+      "defect": 5,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.5655
+    },
+    {
+      "kind": "request.path-encoding",
+      "evidenceClass": "executed-wire",
+      "n": 2,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 2,
+      "lowerBound": 0
+    },
+    {
+      "kind": "request.query",
+      "evidenceClass": "executed-wire",
+      "n": 3,
+      "defect": 3,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.4385
+    },
+    {
+      "kind": "required-added",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0.0945
+    },
+    {
+      "kind": "required-removed",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 1,
+      "lowerBound": 0.0945
+    },
+    {
+      "kind": "sdk-only",
+      "evidenceClass": "static-lexical",
+      "n": 3,
+      "defect": 3,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.4385
+    },
+    {
+      "kind": "stale-release",
+      "evidenceClass": "registry-fact",
+      "n": 15,
+      "defect": 13,
+      "trueNotDefect": 2,
+      "false": 0,
+      "lowerBound": 0.6212
+    },
+    {
+      "kind": "status-change",
+      "evidenceClass": "declared",
+      "n": 1,
+      "defect": 0,
+      "trueNotDefect": 1,
+      "false": 0,
+      "lowerBound": 0
+    },
+    {
+      "kind": "type-change",
+      "evidenceClass": "declared",
+      "n": 2,
+      "defect": 2,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.3424
+    },
+    {
+      "kind": "undocumented",
+      "evidenceClass": "static-lexical",
+      "n": 16,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 16,
+      "lowerBound": 0
+    },
+    {
+      "kind": "unreleased-changes",
+      "evidenceClass": "registry-fact",
+      "n": 11,
+      "defect": 4,
+      "trueNotDefect": 7,
+      "false": 0,
+      "lowerBound": 0.1517
+    },
+    {
+      "kind": "value.extra",
+      "evidenceClass": "executed-wire",
+      "n": 20,
+      "defect": 0,
+      "trueNotDefect": 20,
+      "false": 0,
+      "lowerBound": 0
+    },
+    {
+      "kind": "value.missing",
+      "evidenceClass": "executed-wire",
+      "n": 3,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 3,
+      "lowerBound": 0
+    },
+    {
+      "kind": "value.renamed",
+      "evidenceClass": "executed-wire",
+      "n": 1,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.2065
+    },
+    {
+      "kind": "verb-drift",
+      "evidenceClass": "static-lexical",
+      "n": 2,
+      "defect": 2,
+      "trueNotDefect": 0,
+      "false": 0,
+      "lowerBound": 0.3424
+    }
+  ]
 }
