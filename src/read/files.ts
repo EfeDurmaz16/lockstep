@@ -405,3 +405,21 @@ export function dependenciesOf(root: string): string[] {
   }
   return [...names].sort();
 }
+
+const GLOBS = new Map<string, RegExp>();
+
+/** One regular expression for "src/**\/*.ts" style patterns relative to a source root: "**" crosses folders (and may be empty), "*" stays inside one. */
+export function globRegex(patterns: readonly string[]): RegExp {
+  const key = patterns.join("\n");
+  let re = GLOBS.get(key);
+  if (!re) {
+    const one = (pattern: string): string =>
+      pattern
+        .split(/(\*\*\/|\*\*|\*)/)
+        .map((part) => (part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")))
+        .join("");
+    re = new RegExp(`^(?:${patterns.map(one).join("|")})$`);
+    GLOBS.set(key, re);
+  }
+  return re;
+}

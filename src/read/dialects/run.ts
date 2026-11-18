@@ -8,7 +8,7 @@ import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
-import type { SourceFile } from "../files.js";
+import { globRegex, type SourceFile } from "../files.js";
 import { holeNameOf } from "../lex.js";
 import { requestId, segmentsOf, type RequestFact, type SourceRef, type UnreadSite } from "../model.js";
 import { BlockStream, splitBlocks, type Block } from "./blocks.js";
@@ -34,22 +34,6 @@ function regex(source: string, flags: string): RegExp {
     REGEX_CACHE.set(key, re);
   }
   re.lastIndex = 0;
-  return re;
-}
-
-/** "src/**\/*.ts" style patterns: "**" crosses folders (and may be empty), "*" stays inside one. */
-function globRegex(patterns: readonly string[]): RegExp {
-  const key = `glob/${patterns.join("\n")}`;
-  let re = REGEX_CACHE.get(key);
-  if (!re) {
-    const one = (pattern: string): string =>
-      pattern
-        .split(/(\*\*\/|\*\*|\*)/)
-        .map((part) => (part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")))
-        .join("");
-    re = new RegExp(`^(?:${patterns.map(one).join("|")})$`);
-    REGEX_CACHE.set(key, re);
-  }
   return re;
 }
 

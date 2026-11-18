@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import type { LanguageId } from "../lang.js";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../match/route.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
-import type { SourceFile } from "./files.js";
+import { globRegex, type SourceFile } from "./files.js";
 import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
 import { requestId, segmentsOf, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 
@@ -378,16 +378,7 @@ interface CompiledRule {
   path?: RegExp;
   name?: RegExp;
   require?: RegExp;
-  files?: RegExp[];
-}
-
-function globRegex(pattern: string): RegExp {
-  const source = pattern
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*\*\/?/g, "\u0000")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\u0000/g, ".*");
-  return new RegExp(`^${source}$`);
+  files?: RegExp;
 }
 
 function compile(rule: TableRule): CompiledRule {
@@ -397,7 +388,7 @@ function compile(rule: TableRule): CompiledRule {
     ...(rule.pathKey ? { path: new RegExp(rule.pathKey) } : {}),
     ...(rule.nameKey ? { name: new RegExp(rule.nameKey) } : {}),
     ...(rule.requireKey ? { require: new RegExp(rule.requireKey) } : {}),
-    ...(rule.files ? { files: rule.files.map(globRegex) } : {}),
+    ...(rule.files ? { files: globRegex(rule.files) } : {}),
   };
 }
 
@@ -576,7 +567,7 @@ function factOrUnread(row: Row, file: SourceFile): { fact?: RequestFact; unread?
 
 /** The rows of one file, rule by rule, before the minRows count. */
 function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): Row[] {
-  const applicable = rules.filter((compiled) => compiled.rule.languages.includes(file.language) && (!compiled.files || compiled.files.some((pattern) => pattern.test(file.rel))));
+  const applicable = rules.filter((compiled) => compiled.rule.languages.includes(file.language) && (!compiled.files || compiled.files.test(file.rel)));
   if (!applicable.length) return [];
   let text: string;
   try {
