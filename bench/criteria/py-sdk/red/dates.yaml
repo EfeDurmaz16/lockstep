@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Datebook API
+  version: "1.0.0"
+  description: A red fixture for py-sdk/T5. One resource whose fields carry date-time and date formats.
+servers:
+  - url: https://api.datebook.test
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Event:
+      type: object
+      required: [id, starts_at, day]
+      properties:
+        id: { type: string }
+        starts_at: { type: string, format: date-time, description: When the event starts. }
+        day: { type: string, format: date, description: The calendar day. }
+        title: { type: string }
+    EventPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Event" }
+        next_cursor: { type: string, nullable: true }
+security:
+  - bearer: []
+paths:
+  /v1/events:
+    get:
+      operationId: listEvents
+      tags: [events]
+      summary: List events
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventPage" }
+  /v1/events/{id}:
+    get:
+      operationId: getEvent
+      tags: [events]
+      summary: Fetch an event
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
