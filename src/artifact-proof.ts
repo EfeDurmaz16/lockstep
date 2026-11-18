@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

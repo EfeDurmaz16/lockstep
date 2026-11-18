@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { builtinModules } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import ts from "typescript";
 import type { AuditConfig, AuditResult } from "./audit.js";
 import { packageRoot } from "./project.js";

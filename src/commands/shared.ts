@@ -5,7 +5,7 @@
 // command, so module state is the run's state.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "../source/yaml.js";
 import { generateSurfaces, type McpMode } from "../generate.js";
 import { isGraphqlSource, parseGraphql } from "../graphql.js";
 import type { ApiIR, WebhookSignature } from "../ir.js";

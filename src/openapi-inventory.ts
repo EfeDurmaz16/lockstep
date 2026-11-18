@@ -1,4 +1,4 @@
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { HTTP_METHODS } from "./ir.js";
 
 export const OPENAPI_INVENTORY_VERSION = 1;

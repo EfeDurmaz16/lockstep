@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { homedir } from "node:os";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { sniffSpecFormat, type SpecFormatId, type SpecSniff } from "./spec-format.js";
 import { specTextIsStub } from "./stub.js";
 

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { customerTemplateDir } from "./project.js";
 import { discoverSpec, isEmptySpec, relativeSpecPath, SPEC_DIRS, type SpecCandidate, type SpecDiscovery } from "./spec-discovery.js";
 import { unsupportedFormatMessage } from "./spec-format.js";

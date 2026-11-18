@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { webhookSignatureFrom, type WebhookSignature } from "./ir.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import type { NamingOverlay } from "./client/names/overlay.js";

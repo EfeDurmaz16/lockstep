@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { rewriteRef } from "./overlay.js";
 
 /**

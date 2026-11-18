@@ -15,7 +15,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { CannotJudgeError } from "./exit-policy.js";
 
 export const STUB_MARKER = "x-lockstep-stub";

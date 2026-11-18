@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { parseDocument } from "yaml";
+import { parseDocument } from "../source/yaml.js";
 import { loadScenarios } from "../audit.js";
 import { diffIr, observeDiff, type ImpactReport } from "../impact.js";
 import type { ApiIR } from "../ir.js";

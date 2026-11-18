@@ -5,7 +5,7 @@
  * Every value found here is a hint: example-synth.ts uses it only after it
  * validates against the field's schema.
  */
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { HTTP_METHODS } from "./ir.js";
 import type { ExampleHints, PropertyHint } from "./example-synth.js";
 import { specConstraintsFromDoc } from "./spec-constraints.js";

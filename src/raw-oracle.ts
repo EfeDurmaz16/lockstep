@@ -19,7 +19,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
 import { bundleExternalRefs } from "./parse.js";
 

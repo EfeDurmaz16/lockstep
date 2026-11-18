@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, normalize, relative, resolve, sep } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { rewriteRef } from "./overlay.js";
 
 /**

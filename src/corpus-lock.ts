@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import { readRegularFileWithin } from "./safe-write.js";
 import {
   sha256Bytes,

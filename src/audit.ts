@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import ts from "typescript";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { parseYaml, stringifyYaml } from "./source/yaml.js";
 import type { ApiIR } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { parseOpenApi } from "./parse.js";
