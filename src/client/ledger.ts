@@ -17,6 +17,7 @@
  * Pure: no file read, no environment, no module state.
  */
 import type { ApiGraph, AuthSchemeDecl, MediaKind, OperationNode, ParamDecl, ParamLocation, TypeDecl, Use } from "../graph/types.js";
+import { sentMedia } from "../graph/resolve.js";
 import { isTypeRef } from "../graph/types.js";
 import type { JsonPointer } from "../source/pointers.js";
 import type { OperationContract } from "./model.js";
@@ -87,7 +88,7 @@ function isBinary(use: Use): boolean {
 }
 
 function hasBinaryPart(graph: ApiGraph, node: OperationNode): boolean {
-  const media = node.body?.chosen !== undefined ? node.body.media[node.body.chosen] : undefined;
+  const media = sentMedia(node.body);
   const use = media?.type;
   if (!use) return false;
   if (!isTypeRef(use)) return isBinary(use);

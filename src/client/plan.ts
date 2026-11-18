@@ -17,11 +17,11 @@
  * gets a bearer fallback unless the config says `none` (decision 3).
  */
 import { IDEMPOTENCY_HEADER, type BodyEncoding } from "../ir.js";
-import type { JsonPointer } from "../source/pointers.js";
 import type { McpMode } from "../kit/options.js";
 import type { OperationKey } from "../match/key.js";
 import type { ProjectConfig } from "../project.js";
 import { declEdges, indexGraph } from "../graph/index.js";
+import { arrayOf, bodyTypeOf, objectOf, sentMedia, successBodyOf, unknownUse } from "../graph/resolve.js";
 import { deepFreeze } from "../graph/schema.js";
 import { graphDigest } from "../graph/hash.js";
 import {
@@ -127,7 +127,7 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
  * Reading the graph.
  * --------------------------------------------------------------------- */
 
-/** The success body the clients read: the declared exact media type, else the first JSON one, else the first. */
+/** The success media a client answers with (its kind decides the response shape): the picked media type, else the first JSON one, else the first typed one. */
 function answerMedia(node: OperationNode, index: GraphIndex): MediaBody | undefined {
   if (!node.success || node.success.empty) return undefined;
   const content = index.response(node.success.response).content;
@@ -136,44 +136,12 @@ function answerMedia(node: OperationNode, index: GraphIndex): MediaBody | undefi
     ?? content.find((media) => media.type !== undefined);
 }
 
-function chosenBody(node: OperationNode): MediaBody | undefined {
-  return node.body?.chosen !== undefined ? node.body.media[node.body.chosen] : undefined;
-}
-
-/** An object the use reaches: the decl itself, or the first object among a union's variants. */
-function reachedFields(use: Use, index: GraphIndex, depth = 0): readonly { wire: string; type: Use; required: boolean }[] | undefined {
-  if (depth > 8) return undefined;
-  const decl = index.resolve(use).decl;
-  if (!decl) return undefined;
-  if (decl.shape.kind === "object") return decl.shape.fields;
-  if (decl.shape.kind === "union") {
-    for (const variant of decl.shape.variants) {
-      const found = reachedFields(variant, index, depth + 1);
-      if (found) return found;
-    }
-  }
-  return undefined;
-}
-
-function arrayOf(use: Use, index: GraphIndex): Use | undefined {
-  const decl = index.resolve(use).decl;
-  if (!decl) return undefined;
-  if (decl.shape.kind === "array") return decl.shape.items;
-  if (decl.shape.kind === "union") {
-    for (const variant of decl.shape.variants) {
-      const inner = index.resolve(variant).decl;
-      if (inner?.shape.kind === "array") return inner.shape.items;
-    }
-  }
-  return undefined;
-}
-
 /** The rows of a list answer at `itemsPath` (listResponseField): the body when it is an array, else the field the path names. */
 function listField(success: Use, itemsPath: ValuePath, index: GraphIndex): Use | undefined {
   if (arrayOf(success, index)) return success;
   let current = success;
   for (const segment of itemsPath) {
-    const field = reachedFields(current, index)?.find((candidate) => candidate.wire === String(segment));
+    const field = objectOf(current, index)?.fields.find((candidate) => candidate.wire === String(segment));
     if (!field) return undefined;
     current = field.type;
   }
@@ -193,7 +161,7 @@ function pageableOf(node: OperationNode, pagination: PaginationFact | undefined,
     if (node.body?.encoding !== undefined && node.body.encoding !== "json") return false;
   } else if (node.body) return false;
   // v1 types an undeclared success body as `any`, and pages it when the items path is the body itself.
-  const success = answerMedia(node, index)?.type ?? untypedUse(node.pointer);
+  const success = successBodyOf(node, index) ?? unknownUse(node.pointer);
   return listField(success, pagination.itemsPath, index) !== undefined;
 }
 
@@ -202,7 +170,7 @@ function nonJsonSuccess(node: OperationNode): boolean {
 }
 
 function spellRowOf(node: OperationNode, input: NameInput, pageable: boolean, index: GraphIndex): SpellRow {
-  const success = answerMedia(node, index)?.type;
+  const success = successBodyOf(node, index);
   const answersArray = success !== undefined && index.resolve(success).decl?.shape.kind === "array";
   const jsonValue = !node.stream && !nonJsonSuccess(node);
   return {
@@ -255,11 +223,6 @@ function pathOrder(node: OperationNode): ParamDecl[] {
 
 type Field = Omit<WireField, "symbols">;
 
-/** A value the spec types no further. */
-function untypedUse(origin: JsonPointer): Use {
-  return { scalar: { kind: "unknown" }, nullable: false, origin };
-}
-
 function isBodyEncoding(kind: string): kind is BodyEncoding {
   return kind === "json" || kind === "form" || kind === "multipart";
 }
@@ -302,7 +265,7 @@ function fieldsOf(node: OperationNode, index: GraphIndex, page: PaginationFact |
   for (const location of ["query", "header", "cookie"] as const) {
     for (const param of node.params) if (param.in === location) fields.push(paramField(param, node, page));
   }
-  const body = chosenBody(node);
+  const body = sentMedia(node.body);
   if (!body) return { fields };
   // pythonSemanticInputs, for every target: a body that resolves to an object with fields is passed field by field.
   const decl = body.type ? index.resolve(body.type).decl : undefined;
@@ -324,7 +287,7 @@ function fieldsOf(node: OperationNode, index: GraphIndex, page: PaginationFact |
     }
     return { fields, mode: "fields", body };
   }
-  fields.push({ id: "body", in: "body", wire: "body", type: body.type ?? untypedUse(body.pointer), required: node.body?.required ?? false });
+  fields.push({ id: "body", in: "body", wire: "body", type: body.type ?? unknownUse(body.pointer), required: node.body?.required ?? false });
   return { fields, mode: "value", body };
 }
 
@@ -601,9 +564,9 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
     });
     const pageFact = entry.pageable ? entry.page : undefined;
     const item = pageFact ? (() => {
-      const success = answerMedia(node, index)?.type;
+      const success = successBodyOf(node, index);
       const rowsUse = success ? listField(success, pageFact.fact.itemsPath, index) : undefined;
-      return rowsUse ? arrayOf(rowsUse, index) : undefined;
+      return rowsUse ? arrayOf(rowsUse, index)?.items : undefined;
     })() : undefined;
     const cliSymbol = symbols.cli;
     const doc = node.doc;
@@ -620,7 +583,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
       fields,
       ...(node.dispatch ? { dispatch: node.dispatch } : {}),
       ...(entry.body && entry.mode && bodyEncoding
-        ? { body: { encoding: bodyEncoding, required: node.body?.required ?? false, type: entry.body.type ?? untypedUse(entry.body.pointer), mode: entry.mode } }
+        ? { body: { encoding: bodyEncoding, required: node.body?.required ?? false, type: entry.body.type ?? unknownUse(entry.body.pointer), mode: entry.mode } }
         : {}),
       response: responseOf(node, index, entry.fields),
       ...(node.success ? { successStatus: node.success.status } : {}),
@@ -632,7 +595,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
       idempotency,
       safety,
       errors: node.errors.map((error) => {
-        const type = index.response(error.response).content.find((media) => media.kind === "json")?.type ?? index.response(error.response).content[0]?.type;
+        const type = bodyTypeOf(index.response(error.response).content);
         return { status: error.status, ...(error.errorType ? { errorType: error.errorType } : {}), ...(type ? { type } : {}) };
       }),
       ...(node.deprecated ? { deprecation: node.deprecated.message !== undefined ? { message: node.deprecated.message } : {} } : {}),

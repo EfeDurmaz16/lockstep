@@ -12,7 +12,7 @@ import { surfaceOperationKeys } from "../surface/manifest.js";
 import type { Diagnostic, DiagnosticSeverity } from "./diagnostics.js";
 import { readOperationHints, type HintReading } from "./hints.js";
 import { indexGraph } from "./index.js";
-import { resolveUse } from "./resolve.js";
+import { graphReader, resolveUse, sentMedia, unknownUse } from "./resolve.js";
 import { lowerComponentResponses, lowerMedia, lowerResponses, mediaChoices, successMedia, type ResponseContext } from "./responses.js";
 import { breadcrumbName, createTypeTable, DiagnosticSink, type LoweringTypeTable } from "./schema.js";
 import { lowerAuth, operationAuth, operationsDeclareSecurity } from "./semantics/auth.js";
@@ -705,7 +705,7 @@ function lowerParamNode(lowering: Lowering, raw: JsonObject, at: JsonPointer, ow
       : { scalar: { kind: raw.schema === undefined ? "string" : "unknown" }, nullable: false, origin: at } as Use;
   } else if (raw.schema !== undefined) {
     const schema = cursor.child("schema", "schema");
-    type = schema ? table.use(schema, site) : { scalar: { kind: "unknown" }, nullable: false, origin: pointerChild(at, "schema") };
+    type = schema ? table.use(schema, site) : unknownUse(pointerChild(at, "schema"));
   } else if (!swagger && isRecord(raw.content)) {
     // content stays untaken, so the registry names it; its first schema still types the parameter.
     const first = Object.keys(raw.content)[0];
@@ -810,7 +810,7 @@ function constantParamsOf(table: LoweringTypeTable, params: readonly ParamDecl[]
 }
 
 function bodyConstantsOf(table: LoweringTypeTable, body: OperationNode["body"]): Record<string, string> {
-  const sent = body && body.chosen !== undefined ? body.media[body.chosen]?.type : undefined;
+  const sent = sentMedia(body)?.type;
   const decl = sent ? objectDecl(table, sent) : undefined;
   if (!decl || decl.shape.kind !== "object") return {};
   const out: Record<string, string> = {};
@@ -945,14 +945,7 @@ function finishOperations(lowering: Lowering): Map<OperationKey, OperationNode> 
   for (const index of kept) if (!Object.keys(pending[index]!.literalQuery).length) baseByRoute.set(`${pending[index]!.method} ${pending[index]!.wirePath}`, index);
 
   const responseTable = lowering.context.registry.byId;
-  const pages: PaginationIndex = {
-    resolve: (use) => resolveUse(lookupOf(table), use),
-    response: (id) => {
-      const decl = responseTable.get(id);
-      if (!decl) throw new Error(`lowerApi: response ${id} is not in the response table`);
-      return decl;
-    },
-  };
+  const pages: PaginationIndex = graphReader(lookupOf(table), responseTable, "lowerApi");
   const operations = new Map<OperationKey, OperationNode>();
   const owners = new Map<string, OperationKey>();
   for (const index of kept) {

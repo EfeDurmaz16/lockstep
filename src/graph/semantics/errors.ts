@@ -1,12 +1,11 @@
 import { CanonicalHasher } from "../hash.js";
-import { resolveUse } from "../resolve.js";
+import { bodyTypeOf, resolveUse } from "../resolve.js";
 import {
   isTypeRef,
   type ErrorTypeDecl,
   type ErrorTypeId,
   type Fact,
   type Field,
-  type MediaBody,
   type OperationNode,
   type ResponseId,
   type ResponseTable,
@@ -51,7 +50,7 @@ export function errorTypesOf(
       if (seenResponses.has(errorCase.response)) continue;
       seenResponses.add(errorCase.response);
       const response = responses.byId.get(errorCase.response);
-      const body = response ? errorBody(response.content) : undefined;
+      const body = response ? bodyTypeOf(response.content) : undefined;
       if (!body) continue;
       const resolved = resolveUse(declOf, body);
       const digest = resolved.decl?.structural ?? new CanonicalHasher().update({ scalar: resolved.scalar ?? { kind: "unknown" } }).digest();
@@ -78,10 +77,6 @@ export function errorTypesOf(
   return { errorTypes, byResponse };
 }
 
-/** The JSON body of an error response: the first JSON media with a type, else the first media with a type. */
-function errorBody(content: readonly MediaBody[]): Use | undefined {
-  return (content.find((media) => media.kind === "json" && media.type) ?? content.find((media) => media.type))?.type;
-}
 
 function objectShape(use: Use, lookup: (id: TypeId) => TypeDecl | undefined): Extract<Shape, { kind: "object" }> | undefined {
   const shape = resolveUse(lookup, use).decl?.shape;

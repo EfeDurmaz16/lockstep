@@ -1,9 +1,9 @@
 import type { JsonPointer } from "../../source/pointers.js";
 import type { PaginationHint } from "../hints.js";
+import { arrayOf, objectOf, sentMedia, successBodyOf, type GraphReader } from "../resolve.js";
 import type {
   Fact,
   Field,
-  GraphIndex,
   OperationNode,
   PaginationFact,
   PaginationScheme,
@@ -116,43 +116,14 @@ export function isAfterParam(name: string | undefined): boolean {
 }
 
 /** What `paginationFor` reads: alias-following types and the response table. */
-export type PaginationIndex = Pick<GraphIndex, "resolve" | "response">;
+export type PaginationIndex = GraphReader;
 type Node = Omit<OperationNode, "pagination">;
 type ObjectShape = Extract<Shape, { kind: "object" }>;
-
-const MAX_DEPTH = 100;
-
-/** The object a use reaches, aliases followed; for a union, the first variant that is an object (v1 `asObject` with no value). */
-export function objectOf(use: Use | undefined, index: PaginationIndex, depth = 0): ObjectShape | undefined {
-  if (!use || depth > MAX_DEPTH) return undefined;
-  const shape = index.resolve(use).decl?.shape;
-  if (!shape) return undefined;
-  if (shape.kind === "object") return shape;
-  if (shape.kind === "union") {
-    for (const variant of shape.variants) {
-      const object = objectOf(variant, index, depth + 1);
-      if (object) return object;
-    }
-  }
-  return undefined;
-}
 
 /** An array or a tuple (v1 read prefixItems as an array). */
 function isRowList(use: Use, index: PaginationIndex): boolean {
   const kind = index.resolve(use).decl?.shape.kind;
   return kind === "array" || kind === "tuple";
-}
-
-/** The array a field names, looking through a union: AWS models list fields as `[T[], null]`. */
-function unionArray(use: Use, index: PaginationIndex): Extract<Shape, { kind: "array" }> | undefined {
-  const shape = index.resolve(use).decl?.shape;
-  if (shape?.kind === "array") return shape;
-  if (shape?.kind !== "union") return undefined;
-  for (const variant of shape.variants) {
-    const inner = index.resolve(variant).decl?.shape;
-    if (inner?.kind === "array") return inner;
-  }
-  return undefined;
 }
 
 const field = (object: ObjectShape | undefined, wire: string): Field | undefined => object?.fields.find((candidate) => candidate.wire === wire);
@@ -176,7 +147,7 @@ function rowsField(object: ObjectShape, index: PaginationIndex): string | undefi
   // Arrays wrapped in unions. When several compete, rows of objects beat rows of scalars.
   const wrapped = object.fields
     .filter((candidate) => !ENVELOPE_SKIP.has(candidate.wire))
-    .map((candidate) => [candidate.wire, unionArray(candidate.type, index)] as const)
+    .map((candidate) => [candidate.wire, arrayOf(candidate.type, index)] as const)
     .filter((entry): entry is readonly [string, Extract<Shape, { kind: "array" }>] => entry[1] !== undefined);
   const objectRows = wrapped.find(([, array]) => objectOf(array.items, index));
   return (objectRows ?? wrapped[0])?.[0];
@@ -257,16 +228,6 @@ const isUri = (index: PaginationIndex) => (use: Use): boolean => {
   return scalar?.kind === "string" && /^(uri|url|uri-reference)$/.test(scalar.format ?? "");
 };
 
-/** The JSON body of the success response, or nothing for an empty success. */
-function successBody(node: Node, index: PaginationIndex): Use | undefined {
-  if (!node.success || node.success.empty) return undefined;
-  const content = index.response(node.success.response).content;
-  const wanted = node.success.mediaType;
-  return (wanted ? content.find((media) => media.mediaType === wanted && media.type) : undefined)?.type
-    ?? content.find((media) => media.kind === "json" && media.type)?.type
-    ?? content.find((media) => media.type)?.type;
-}
-
 /** One candidate input: its slot and, for a declared parameter, the declaration. */
 interface Input { slot: ParamSlot; param?: ParamDecl; field?: Field }
 
@@ -291,7 +252,7 @@ export function continuationInputs(node: Node, index: PaginationIndex): {
   if (!query.some((input) => isContinuationName(input.slot.name))) {
     location = "body";
     // A GET body is never sent (fetch refuses one), so it holds no input.
-    const chosen = node.body?.chosen === undefined ? undefined : node.body.media[node.body.chosen];
+    const chosen = sentMedia(node.body);
     const sendable = node.route.method !== "get" && (node.body?.encoding === undefined || node.body.encoding === "json");
     const json = sendable ? chosen?.type : undefined;
     source = (objectOf(json, index)?.fields ?? []).map((candidate) => ({ slot: { in: "body", name: candidate.wire }, field: candidate }));
@@ -357,7 +318,7 @@ const slotPointer = (node: Node, input: Input): JsonPointer => input.param?.poin
  * - offset: an offset input; `totalPath` when a total or count integer exists (medium).
  */
 export function paginationFor(node: Node, index: PaginationIndex, hint?: Fact<PaginationHint>): Fact<PaginationFact> | undefined {
-  const success = successBody(node, index);
+  const success = successBodyOf(node, index);
   if (hint) return completeHint(node, index, hint, success);
   if (node.kind.value !== "list") return undefined;
   const itemsPath = pageItemsPath(success, index);

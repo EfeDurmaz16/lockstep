@@ -16,6 +16,7 @@
  */
 import type { GraphIndex, OperationNode, ParamDecl, Scalar, Shape, TypeDecl, TypeId, Use } from "../graph/types.js";
 import { isTypeRef } from "../graph/types.js";
+import { sentMedia } from "../graph/resolve.js";
 import { deepFreeze } from "../graph/schema.js";
 import { fromPattern } from "../graph/values.js";
 import { EXAMPLE_DATE, EXAMPLE_TIMESTAMP, EXAMPLE_UUID } from "../example-synth.js";
@@ -211,7 +212,7 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
     }
   }
   let body: JsonValue | undefined;
-  const chosen = node.body?.chosen !== undefined ? node.body.media[node.body.chosen] : undefined;
+  const chosen = sentMedia(node.body);
   if (chosen) {
     if (chosen.examples?.length) body = chosen.examples[0]!;
     else body = synth.value(chosen.type, "body", 0, new Set(), true);

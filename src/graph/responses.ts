@@ -3,6 +3,7 @@ import { cursorAt } from "../source/cursor.js";
 import type { Dialect, SourceDocument } from "../source/document.js";
 import { isRecord, type JsonObject, type JsonValue } from "../source/json.js";
 import { pointerChild, pointerGet, type JsonPointer } from "../source/pointers.js";
+import { unknownUse } from "./resolve.js";
 import { breadcrumbName, type LoweringTypeTable } from "./schema.js";
 import type {
   ErrorCase,
@@ -322,10 +323,6 @@ function lowerHeader(doc: SourceDocument, table: LoweringTypeTable, pointer: Jso
   }
   table.sink.rest(cursor);
   return { wire, type, required, pointer: at };
-}
-
-function unknownUse(origin: JsonPointer): Use {
-  return { scalar: { kind: "unknown" }, nullable: false, origin };
 }
 
 /**

@@ -2,6 +2,7 @@ import { createHash, type Hash } from "node:crypto";
 import type { OperationKey } from "../match/key.js";
 import type { Digest } from "../source/document.js";
 import { componentOf, operationResponses, operationUses, type TypeComponent } from "./index.js";
+import { sentMedia } from "./resolve.js";
 import {
   GRAPH_FORMAT,
   isTypeRef,
@@ -176,7 +177,7 @@ function canonicalNode(node: TypeDecl | OperationNode | ResponseDecl | ErrorType
   if ("shape" in node) return { ...node, shape: orderedShape(node.shape), structural: undefined, sameAs: undefined };
   if ("route" in node) {
     const body = node.body;
-    const chosen = body?.chosen !== undefined ? body.media[body.chosen]?.mediaType : undefined;
+    const chosen = sentMedia(body)?.mediaType;
     return {
       ...node,
       responses: byText(node.responses, (use) => String(use.status)),

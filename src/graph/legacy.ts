@@ -19,11 +19,11 @@ import type { SourceDocument } from "../source/document.js";
 import { isRecord, type JsonObject } from "../source/json.js";
 import { pointerParent, pointerTokens, type JsonPointer } from "../source/pointers.js";
 import { isScalarValue, singularOf, successUse } from "./lower.js";
-import { resolveUse } from "./resolve.js";
+import { graphReader, objectOf, sentMedia } from "./resolve.js";
 import { errorMedia, mediaChoices } from "./responses.js";
 import { deepFreeze, UNRESOLVED_REF } from "./schema.js";
 import { INFERRED_HEADER_SCHEME } from "./semantics/auth.js";
-import { continuationInputs, objectOf, pageCursorPath, pageItemsPath, pageTerminalPaths, type PaginationIndex } from "./semantics/pagination.js";
+import { continuationInputs, pageCursorPath, pageItemsPath, pageTerminalPaths, type PaginationIndex } from "./semantics/pagination.js";
 import { followLocalRef } from "./semantics/refs.js";
 import type { Diagnostic } from "./diagnostics.js";
 import type { ApiGraph, OperationNode, PaginationFact, ParamDecl, Scalar, ScalarUse, SchemeId, TypeDecl, TypeId, Use, ValuePath } from "./types.js";
@@ -102,14 +102,7 @@ function legacySchemeName(id: SchemeId): string {
 export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR {
   const mode = options.mode ?? "resolved";
   const nodes = new LegacyNodes(graph, mode === "by-reference");
-  const pages: PaginationIndex = {
-    resolve: (use) => resolveUse((id) => graph.types.get(id), use),
-    response: (id) => {
-      const decl = graph.responses.byId.get(id);
-      if (!decl) throw new Error(`toLegacyIr: response ${id} is not in the response table`);
-      return decl;
-    },
-  };
+  const pages: PaginationIndex = graphReader((id) => graph.types.get(id), graph.responses.byId, "toLegacyIr");
   const schemas: Record<string, Schema> = {};
   for (const decl of graph.types.values()) {
     if (decl.origin === "component" && decl.hint.authored !== undefined) schemas[decl.hint.authored] = nodes.node(decl.id);
@@ -236,7 +229,7 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
     .filter((param) => location !== "query" || !(param.wire in dispatchQuery))
     .filter((param) => location !== "header" || (!(param.wire in dispatchHeaders) && !credentialHeaders.has(param.wire.toLowerCase())))
     .map((param) => legacyParam(graph, nodes, param));
-  const chosen = node.body && node.body.chosen !== undefined ? node.body.media[node.body.chosen] : undefined;
+  const chosen = sentMedia(node.body);
   const success = legacySuccess(graph, nodes, node);
   const errorBodies: Record<string, Schema> = {};
   for (const error of node.errors) {
@@ -630,7 +623,7 @@ function renderedUnions(graph: ApiGraph): TypeDecl[] {
   };
   for (const decl of graph.types.values()) if (decl.origin === "component") push({ id: decl.id, nullable: false, origin: decl.pointer });
   for (const node of graph.operations.values()) {
-    if (node.body && node.body.chosen !== undefined) push(node.body.media[node.body.chosen]?.type);
+    push(sentMedia(node.body)?.type);
     push(successUse(graph.responses.byId, graph.source.dialect, node.success));
   }
   while (stack.length) {
