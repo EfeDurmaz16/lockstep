@@ -1,0 +1,9 @@
+// stripe-node takes the key as its first argument and the host as host, port and protocol, not a
+// baseUrl option, so the host constructs it here. Criteria that bring their own probe adapter replace
+// this one and then construct with { baseUrl }, which Stripe ignores; NO_EGRESS keeps those calls local.
+export function construct({ module, baseUrl, credentials, options }) {
+  const Stripe = module.default ?? module.Stripe ?? module;
+  const url = new URL(baseUrl);
+  const key = credentials.apiKey ?? credentials.key ?? "bench-canary-0";
+  return new Stripe(key, { host: url.hostname, port: Number(url.port), protocol: url.protocol.replace(":", ""), maxNetworkRetries: 2, ...(options ?? {}) });
+}

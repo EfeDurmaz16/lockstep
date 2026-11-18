@@ -1,0 +1,9 @@
+{
+  "schema": "bench.exemplar-host/v1",
+  "target": "ts",
+  "credentials": {
+    "apiKey": "bench-canary-0"
+  },
+  "adapter": "adapter.mjs.txt",
+  "note": "Constructed by adapter.mjs (key first, host and port as options). A criterion that replaces the adapter with its own probe constructs with { baseUrl }, which stripe-node ignores: those requests go to api.stripe.com and are stopped locally by NO_EGRESS, so such rows read as unknown or fail for an instrument reason (see settlements)."
+}

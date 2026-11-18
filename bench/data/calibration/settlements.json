@@ -1119,6 +1119,209 @@
       "status": "fail",
       "ruling": "instrument-gap",
       "why": "go-github's client package lives in the module's github/ subdirectory; the Go criteria scan and build the module root only, and its dependency go-querystring v1.2.0 is not in the offline module cache"
+    },
+    {
+      "row": "ts-sdk/A1",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/A2",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/A3",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/A4",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/Ag1",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/C1",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/C2",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/C3",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/D1",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/D2",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/D3",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/E1",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/E2",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/O1",
+      "exemplar": "stripe-node",
+      "status": "partial",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/O5",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/P2",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/P3",
+      "exemplar": "stripe-node",
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "stripe-node walks every page but has no guard against a repeated cursor (50 fetches); the rule asks the walk to stop"
+    },
+    {
+      "row": "ts-sdk/P4",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/R1",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/R2",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/R4",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/T1",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/T2",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/T4",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/T6",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/Te1",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/Te2",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/V1",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/V2",
+      "exemplar": "stripe-node",
+      "status": "fail",
+      "ruling": "instrument-gap",
+      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
     }
   ]
 }
