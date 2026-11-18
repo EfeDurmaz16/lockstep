@@ -81,10 +81,8 @@ const DATE_FORMAT = /^[%yYmMdDhHsSIpbBaAjZz]{1,4}(?:[/:-][%yYmMdDhHsSIpbBaAjZz]{
 
 function shapeOf(text: string): LiteralShape {
   let path = holesOf(text);
-  let url = false;
   const urlMatch = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)(.*)$/i.exec(path);
   if (urlMatch) {
-    url = true;
     const host = urlMatch[1] ?? "";
     path = urlMatch[2] ?? "";
     // A URL to the API's own host is path-like; a docs page, a CDN or another service is not.
@@ -94,7 +92,7 @@ function shapeOf(text: string): LiteralShape {
   }
   const bare = path.split(/[?#]/, 1)[0] ?? "";
   const statics = bare ? staticSegments(unifyHoles(bare)) : [];
-  if (url || !bare || bare.startsWith(".") || bare.startsWith("~") || !/^[A-Za-z0-9_{}:.$%/-]+$/.test(bare)) return { statics, pathLike: false };
+  if (!bare || bare.startsWith(".") || bare.startsWith("~") || !/^[A-Za-z0-9_{}:.$%/-]+$/.test(bare)) return { statics, pathLike: false };
   const parts = bare.split("/").filter((part, index, all) => part !== "" || (index > 0 && index < all.length - 1));
   if (parts.some((part) => part === "")) return { statics, pathLike: false };
   if (statics.length === 0 || !statics.some((segment) => /[a-z]/.test(segment)) || isBasePath(statics)) return { statics, pathLike: false };
@@ -264,7 +262,7 @@ function scanFile(text: string, language: LanguageId): Scan {
       }
     }
     // Strings.
-    if (family === "python") {
+    if (family === "python" && (char === '"' || char === "'" || "rRbBuUfF".includes(char))) {
       const prefix = /^([rRbBuUfF]{0,2})(['"])/.exec(text.slice(index, index + 4));
       if (prefix) {
         const quote = prefix[2]!;
