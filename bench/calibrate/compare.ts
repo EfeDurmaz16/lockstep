@@ -116,8 +116,14 @@ const agrees = (regrade: RegradeStatus, bench: VerdictStatus): boolean => (regra
  * (settle.ts). A verifier's own call on a row ("My call") replaces the report's worst-of value for
  * that row, because the verification pass corrected it.
  */
+/** How the runner opens the note of a verdict on a kit whose generate failed (bench/core/runner.ts). */
+export const FAILED_KIT_NOTE = "the build shipped no kit for this spec";
+
 export function compareRun(run: Pick<RunResult, "verdicts" | "subjects">, areas: readonly Area[], settled: (d: Disagreement) => string | undefined = () => undefined, root?: string): CalibrationResult[] {
-  const kitOf = new Map(run.subjects.filter((subject) => subject.kind === "kit" && subject.specId).map((subject) => [subject.id, subject.specId!]));
+  // A kit whose generate failed was not judged as a kit (every criterion failed on it unrun), while
+  // the regrade judged a kit an older build did produce: comparing the two says nothing about a criterion.
+  const failedKits = new Set(run.subjects.filter((subject) => run.verdicts.some((verdict) => verdict.subject === subject.id) && run.verdicts.filter((verdict) => verdict.subject === subject.id).every((verdict) => verdict.note.startsWith(FAILED_KIT_NOTE))).map((subject) => subject.id));
+  const kitOf = new Map(run.subjects.filter((subject) => subject.kind === "kit" && subject.specId && !failedKits.has(subject.id)).map((subject) => [subject.id, subject.specId!]));
   const results: CalibrationResult[] = [];
   for (const area of areas) {
     const file = loadCalibration(area, undefined, root);
