@@ -266,7 +266,10 @@ const SURFACE_TARGET = 8;
 export const n5 = defineCriterion({
   id: "py-sdk/N5",
   area: "py-sdk",
-  version: 1,
+  // v2: a resource namespace of the SDK (an attribute whose class is defined in the SDK's resources
+  // subpackage and has public methods) is a resource whether or not a bound operation reaches it; v1
+  // counted the unbound namespaces of a partly bound exemplar (openai-python) as extra members.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -283,9 +286,18 @@ export const n5 = defineCriterion({
     const worker = await pyWorker(ctx, { probes: { "probe:members": { kind: "members", module: pkg.module } } }, { env: NO_EGRESS, manifestBindings: false });
     const { report, failure } = await runProbe(worker, "probe:members", NO_ARGS);
     if (!report?.ok) return ctx.unknown(`the client could not be introspected: ${failure ?? report?.str}`);
-    const client = report.client as Array<{ name: string; kind: string }>;
-    const extra = client.filter((entry) => !roots.has(entry.name)).map((entry) => entry.name);
-    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${roots.size} resource namespaces; ${extra.length} other public members: ${extra.join(", ")}` }];
+    const client = report.client as Array<{ name: string; kind: string; module?: string }>;
+    const methods = (report.resources ?? {}) as Record<string, string[]>;
+    const top = pkg.module.split(".")[0]!;
+    // A namespace's class lives in the SDK's resources subpackage (openai.resources.chat, harbor.resources.orders);
+    // a helper object such as a raw-response wrapper or the HTTP config does not.
+    const namespace = (entry: { name: string; kind: string; module?: string }): boolean => {
+      const parts = (entry.module ?? "").split(".");
+      return entry.kind === "attribute" && (methods[entry.name]?.length ?? 0) > 0 && parts[0] === top && parts.includes("resources");
+    };
+    const resources = client.filter((entry) => roots.has(entry.name) || namespace(entry)).map((entry) => entry.name);
+    const extra = client.filter((entry) => !resources.includes(entry.name)).map((entry) => entry.name);
+    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${resources.length} resource namespaces (${roots.size} bound); ${extra.length} other public members: ${extra.join(", ")}` }];
     if (extra.length > SURFACE_TARGET * 2) return ctx.fail(`${extra.length} public members beside the resources (target ${SURFACE_TARGET} or fewer): ${extra.slice(0, 6).join(", ")}, ...`, evidence);
     if (extra.length > SURFACE_TARGET) return ctx.partial(`${extra.length} public members beside the resources, target ${SURFACE_TARGET} or fewer: ${extra.join(", ")}`, evidence);
     return ctx.pass(`${extra.length} public members beside the resources: ${extra.join(", ")}`, evidence);
