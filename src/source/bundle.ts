@@ -138,7 +138,8 @@ export function applyOverlayOperationIds(doc: Json, overlay: SpecOverlay): Json 
 
 /* ------------------------------------------------------------ remote refs */
 
-function withoutFragment(url: URL): string {
+/** The URL as a document key: no fragment. */
+export function withoutFragment(url: URL): string {
   const copy = new URL(url.href);
   copy.hash = "";
   return copy.href;
