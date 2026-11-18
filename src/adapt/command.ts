@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { installPublished, installedPackageVersion, refuseRemotePackage } from "../adapt.js";
-import { declarationPathsForPackage } from "../adapt-declarations.js";
+import { declarationPathsForPackage } from "../read/graph/entry.js";
 import type { ApiIR } from "../ir.js";
 import { mapSurface } from "./map.js";
 import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkInstallDir, upsertClientEntry, writeAdapter, writeRegistryEntry, writeReport } from "./project.js";

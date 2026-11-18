@@ -37,7 +37,7 @@ import {
   declarationPathsFromPackage,
   declarationPathsFromText,
   fileNamespace,
-} from "../src/adapt-declarations.js";
+} from "../src/read/graph/entry.js";
 
 const JIKAN_SPEC = readFileSync(resolve("examples/jikan/openapi.yaml"), "utf8");
 const TOY_SPEC = readFileSync(resolve("test/fixtures/adapt/toy.yaml"), "utf8");

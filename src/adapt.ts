@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { declarationPathsForPackage, hasDeclarations } from "./adapt-declarations.js";
+import { declarationPathsForPackage, hasDeclarations } from "./read/graph/entry.js";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";

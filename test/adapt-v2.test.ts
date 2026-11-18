@@ -11,7 +11,7 @@ import { mapSurface } from "../src/adapt/map.js";
 import { readJsSurface } from "../src/adapt/read-js.js";
 import { readPySurface } from "../src/adapt/read-py.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
-import { declarationPathsForPackage } from "../src/adapt-declarations.js";
+import { declarationPathsForPackage } from "../src/read/graph/entry.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 

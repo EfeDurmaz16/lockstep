@@ -4,10 +4,9 @@
 // entryOf() then picks the client among the lowered program facts, preferring what the declarations
 // say and falling back to the facts alone (a repository checkout ships no .d.ts).
 //
-// This file ports declarationPathsForPackage, packageTypesEntry and hasDeclarations (and the helpers
-// test/adapt.test.ts imports) from src/adapt-declarations.ts, which stays until stage s4-integrate
-// re-points src/adapt.ts and src/adapt/command.ts here and deletes it. The walks are iterative and
-// keep the old order, so the paths come out the same.
+// This file holds declarationPathsForPackage, packageTypesEntry and hasDeclarations (and the helpers
+// test/adapt.test.ts imports), ported from the deleted src/adapt-declarations.ts; src/adapt.ts and
+// src/adapt/command.ts read them here. The walks are iterative and keep the old order.
 //
 // Other languages plug in through DECLARED_READERS, keyed by LanguageId (Python: __init__ exports and
 // the client class signature, design 2.12; built by the Python stage).
