@@ -239,3 +239,14 @@ export function requestId(fact: Pick<RequestFact, "site" | "verb" | "shape" | "i
   const digest = createHash("sha256").update(JSON.stringify([fact.site.file, fact.site.line, fact.verb, fact.shape, fact.impl])).digest("hex");
   return `rq_${digest.slice(0, 12)}`;
 }
+
+/** "/v1/customers/{id}" as literal and hole segments. */
+export function segmentsOf(template: string): Segment[] {
+  return template
+    .split("/")
+    .filter(Boolean)
+    .map((part): Segment => {
+      const hole = /^\{([^}]*)\}$/.exec(part);
+      return hole ? { hole: hole[1] ?? "" } : { lit: part };
+    });
+}

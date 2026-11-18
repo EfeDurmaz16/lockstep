@@ -9,8 +9,7 @@ import { StringDecoder } from "node:string_decoder";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
 import type { SourceFile } from "../files.js";
-import { segmentsOf } from "../legacy/from-extraction.js";
-import { requestId, type RequestFact, type SourceRef, type UnreadSite } from "../model.js";
+import { requestId, segmentsOf, type RequestFact, type SourceRef, type UnreadSite } from "../model.js";
 import { BlockStream, splitBlocks, type Block } from "./blocks.js";
 import type { Capture, DialectPack, DialectRule } from "./types.js";
 

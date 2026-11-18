@@ -11,8 +11,7 @@ import type { LanguageId } from "../lang.js";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../match/route.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
 import type { SourceFile } from "./files.js";
-import { segmentsOf } from "./legacy/from-extraction.js";
-import { requestId, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
+import { requestId, segmentsOf, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 
 export interface TableRule {
   /** "route-string", "record-method-path", "go-swagger-operation", "mcp-tool-table". */

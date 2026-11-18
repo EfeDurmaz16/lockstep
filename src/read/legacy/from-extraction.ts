@@ -8,7 +8,7 @@ import type { CallSite, ParamEvidence, RouteExtraction, UnparsedSite } from "../
 import { regionOf } from "../assemble.js";
 import type { ProducerOutput } from "../assemble.js";
 import { prefixOfSnippet } from "../claims/witness.js";
-import { requestId, type Provenance, type RequestFact, type Segment, type UnreadSite } from "../model.js";
+import { requestId, segmentsOf, type Provenance, type RequestFact, type UnreadSite } from "../model.js";
 
 /** The ViaStep rule of a legacy fact: the extractor and the site confidence finalize.ts gave it. */
 export const LEGACY_RULE = "legacy-extractor";
@@ -19,17 +19,6 @@ const PARAMS_PROVENANCE: Record<Exclude<ParamEvidence, "none">, Provenance> = { 
 export function paramsEvidenceOf(provenance: Provenance | undefined): ParamEvidence {
   for (const [evidence, value] of Object.entries(PARAMS_PROVENANCE)) if (value === provenance) return evidence as ParamEvidence;
   return "none";
-}
-
-/** "/v1/customers/{id}" as literal and hole segments. */
-export function segmentsOf(template: string): Segment[] {
-  return template
-    .split("/")
-    .filter(Boolean)
-    .map((part): Segment => {
-      const hole = /^\{([^}]*)\}$/.exec(part);
-      return hole ? { hole: hole[1] ?? "" } : { lit: part };
-    });
 }
 
 function factOf(site: CallSite): RequestFact {
