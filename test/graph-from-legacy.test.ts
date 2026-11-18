@@ -252,3 +252,24 @@ describe("graphFromLegacyIr keeps what the legacy IR says", () => {
     expectFaithful(api, graph);
   });
 });
+
+describe("graphFromLegacyIr on mutually recursive cuts", () => {
+  it("ends when a ref substitution hands the comparison between two table entries forever (Cloudflare's clause unions)", () => {
+    // A and B each hold the other's expansion cut back at themselves. A named copy whose
+    // field is a ref to A, compared with the table field that holds A's expansion,
+    // substitutes A, then B, then A again on the same expansion node with no descent.
+    const text = "openapi: 3.0.3\ninfo: { title: Loop, version: '1' }\npaths:\n  /holders:\n    get:\n      operationId: getHolder\n      responses:\n        '200':\n          description: ok\n          content:\n            application/json:\n              schema: { $ref: '#/components/schemas/Holder' }\ncomponents:\n  schemas:\n    Holder: { type: object, properties: { v: { type: string } } }\n";
+    const ir = parseV1("loop.yaml", text);
+    const str: Schema = { kind: "string", nullable: false };
+    const aExpansion: Schema = { kind: "union", nullable: false, variants: [str, { kind: "array", nullable: false, items: { kind: "ref", name: "B" } }] };
+    const bExpansion: Schema = { kind: "union", nullable: false, variants: [str, { kind: "array", nullable: false, items: { kind: "ref", name: "A" } }] };
+    ir.schemas.A = { kind: "union", nullable: false, variants: [str, { kind: "array", nullable: false, items: bExpansion }] };
+    ir.schemas.B = { kind: "union", nullable: false, variants: [str, { kind: "array", nullable: false, items: aExpansion }] };
+    ir.schemas.Holder = { kind: "object", name: "Holder", properties: { v: aExpansion }, required: [], additional: false, nullable: false };
+    const op = operationsOf(ir).find((entry) => entry.id === "getHolder")!;
+    op.success = { kind: "object", name: "Holder", properties: { v: { kind: "ref", name: "A" } }, required: [], additional: false, nullable: false };
+    const graph = graphFromLegacyIr(ir, metaOf("loop.yaml", text));
+    const success = graph.operations.get("GET /holders")!.success!;
+    expect(graph.responses.byId.get(success.response)!.content[0]!.type).toMatchObject({ id: "c:Holder" });
+  });
+});

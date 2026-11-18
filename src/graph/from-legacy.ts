@@ -161,6 +161,10 @@ class Converter {
   readonly types = new Map<TypeId, TypeDecl>();
   readonly diagnostics: Diagnostic[] = [];
   private readonly sameMemo = new WeakMap<object, boolean>();
+  /** Node against component pairs being compared by ref substitution, for the coinductive step in sameSchema. */
+  private readonly substituting = new Map<Schema, Set<string>>();
+  /** How many times a pair in progress was assumed equal; a true result that leaned on one is not memoized inside another comparison. */
+  private assumed = 0;
   private readonly lost = new Set<string>();
 
   constructor(private readonly schemas: Record<string, Schema>) {}
@@ -176,8 +180,9 @@ class Converter {
     const cached = this.sameMemo.get(node);
     if (cached !== undefined) return cached;
     const entry = node.name !== undefined && Object.hasOwn(this.schemas, node.name) ? this.schemas[node.name] : undefined;
+    const assumedBefore = this.assumed;
     const result = entry?.kind === "object" && this.sameObjectBody(node, entry);
-    this.sameMemo.set(node, result);
+    if (!result || this.assumed === assumedBefore || this.substituting.size === 0) this.sameMemo.set(node, result);
     return result;
   }
 
@@ -215,7 +220,10 @@ class Converter {
    * the other holds the expansion: a ref equals a named copy of its component,
    * and equals an unnamed expansion that says what the component's table entry
    * says. `hops` counts ref substitutions with no descent, so an alias loop in
-   * the table ends.
+   * the table ends. A ref substitution can also hand the comparison from one
+   * table entry to another with no end (Cloudflare's recursive clause unions),
+   * so a node meeting a component it is already being compared with is assumed
+   * equal to it: the coinductive rule for recursive types.
    */
   private sameSchema(a: Schema, b: Schema, hops = 0): boolean {
     const named = this.componentName(a);
@@ -228,7 +236,19 @@ class Converter {
       const [ref, node] = a.kind === "ref" ? [a, b] : [b, a as Schema];
       if (ref.kind !== "ref" || hops > 8 || !Object.hasOwn(this.schemas, ref.name)) return false;
       if (!this.sameNullable(ref, node)) return false;
-      return this.sameShape(node, this.schemas[ref.name]!, false, hops + 1);
+      const pending = this.substituting.get(node) ?? new Set<string>();
+      if (pending.has(ref.name)) {
+        this.assumed += 1;
+        return true;
+      }
+      pending.add(ref.name);
+      this.substituting.set(node, pending);
+      try {
+        return this.sameShape(node, this.schemas[ref.name]!, false, hops + 1);
+      } finally {
+        pending.delete(ref.name);
+        if (!pending.size) this.substituting.delete(node);
+      }
     }
     if (named !== undefined || other !== undefined) return false;
     return this.sameShape(a, b, true, 0);
