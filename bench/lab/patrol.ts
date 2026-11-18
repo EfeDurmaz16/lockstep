@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { polarToken } from "../../src/env.js";
+import { polarToken } from "./polar-token.js";
 import { packageRoot } from "../../src/project.js";
 import { redactValue, secretsFrom } from "../../src/redact.js";
 
