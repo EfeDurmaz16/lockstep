@@ -1,9 +1,6 @@
 import type { Omission } from "./ir.js";
 import { isRecord } from "./source/json.js";
 
-/** Moved to src/source/bundle.ts with the rest of what the loader does to a document. Re-exported until raw-oracle.ts imports it from there. */
-export { applyOverlay, applyOverlayOperationIds, rewriteRef } from "./source/bundle.js";
-
 export interface OverlayAuth {
   kind: "none" | "bearer" | "basic" | "apiKey";
   in?: "header" | "query" | "cookie";
