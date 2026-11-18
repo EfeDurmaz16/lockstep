@@ -1,0 +1,97 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Stripe API",
+    "version": "2025-11-17",
+    "baseUrl": "https://api.stripe.com"
+  },
+  "env": {},
+  "packages": {
+    "go": {
+      "module": "github.com/stripe/stripe-go/v87",
+      "dir": "github.com/stripe/stripe-go/v87@v87.1.0",
+      "pkg": "stripe",
+      "constructor": "NewClient"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/customers",
+      "operationId": "GetCustomers",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "go": {
+        "kind": "go",
+        "service": "V1Customers",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "CustomerListParams"
+        }
+      }
+    },
+    {
+      "key": "GET /v1/customers/{customer}",
+      "operationId": "GetCustomersCustomer",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "go": {
+        "kind": "go",
+        "service": "V1Customers",
+        "method": "Retrieve",
+        "pathArgs": [
+          {
+            "wire": "customer",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "CustomerRetrieveParams"
+        }
+      }
+    },
+    {
+      "key": "POST /v1/customers",
+      "operationId": "PostCustomers",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "go": {
+        "kind": "go",
+        "service": "V1Customers",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "CustomerCreateParams"
+        }
+      }
+    },
+    {
+      "key": "DELETE /v1/customers/{customer}",
+      "operationId": "DeleteCustomersCustomer",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "go": {
+        "kind": "go",
+        "service": "V1Customers",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "customer",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "CustomerDeleteParams"
+        }
+      }
+    }
+  ]
+}

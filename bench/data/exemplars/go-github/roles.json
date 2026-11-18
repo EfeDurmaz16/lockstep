@@ -1,0 +1,170 @@
+{
+  "schema": "bench.roles/v1",
+  "note": "go-github v89: GitHub REST operations in GitHub's own shapes. Lists page by page number and the Link header, which bench page scripts do not emit, so the list role carries no pagination.",
+  "roles": {
+    "list": {
+      "opKey": "GET /orgs/{org}/repos",
+      "args": {
+        "path": {
+          "org": "octo-org"
+        },
+        "query": {}
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": [
+            {
+              "id": 1296269,
+              "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+              "name": "Hello-World",
+              "full_name": "octocat/Hello-World",
+              "private": false,
+              "owner": {
+                "login": "octocat",
+                "id": 1,
+                "type": "User"
+              },
+              "description": "This your first repo!",
+              "fork": false,
+              "url": "https://api.github.com/repos/octocat/Hello-World",
+              "created_at": "2011-01-26T19:01:12Z",
+              "updated_at": "2011-01-26T19:14:43Z",
+              "pushed_at": "2011-01-26T19:06:43Z",
+              "default_branch": "main",
+              "visibility": "public"
+            }
+          ]
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^(?:/api/v3)?/orgs/[^/]+/repos$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    },
+    "get": {
+      "opKey": "GET /repos/{owner}/{repo}",
+      "args": {
+        "path": {
+          "owner": "octocat",
+          "repo": "Hello-World"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": 1296269,
+            "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+            "name": "Hello-World",
+            "full_name": "octocat/Hello-World",
+            "private": false,
+            "owner": {
+              "login": "octocat",
+              "id": 1,
+              "type": "User"
+            },
+            "description": "This your first repo!",
+            "fork": false,
+            "url": "https://api.github.com/repos/octocat/Hello-World",
+            "created_at": "2011-01-26T19:01:12Z",
+            "updated_at": "2011-01-26T19:14:43Z",
+            "pushed_at": "2011-01-26T19:06:43Z",
+            "default_branch": "main",
+            "visibility": "public"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^(?:/api/v3)?/repos/[^/]+/[^/]+$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    },
+    "create": {
+      "opKey": "POST /orgs/{org}/repos",
+      "args": {
+        "path": {
+          "org": "octo-org"
+        },
+        "body": {
+          "name": "Hello-World"
+        }
+      },
+      "ok": {
+        "status": 201,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": 1296269,
+            "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+            "name": "Hello-World",
+            "full_name": "octocat/Hello-World",
+            "private": false,
+            "owner": {
+              "login": "octocat",
+              "id": 1,
+              "type": "User"
+            },
+            "description": "This your first repo!",
+            "fork": false,
+            "url": "https://api.github.com/repos/octocat/Hello-World",
+            "created_at": "2011-01-26T19:01:12Z",
+            "updated_at": "2011-01-26T19:14:43Z",
+            "pushed_at": "2011-01-26T19:06:43Z",
+            "default_branch": "main",
+            "visibility": "public"
+          }
+        }
+      },
+      "match": {
+        "method": "POST",
+        "pathPattern": "^(?:/api/v3)?/orgs/[^/]+/repos$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    },
+    "delete": {
+      "opKey": "DELETE /repos/{owner}/{repo}",
+      "args": {
+        "path": {
+          "owner": "octocat",
+          "repo": "Hello-World"
+        }
+      },
+      "ok": {
+        "status": 204,
+        "headers": {}
+      },
+      "match": {
+        "method": "DELETE",
+        "pathPattern": "^(?:/api/v3)?/repos/[^/]+/[^/]+$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    }
+  }
+}

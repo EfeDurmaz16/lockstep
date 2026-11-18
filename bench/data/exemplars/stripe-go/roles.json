@@ -1,0 +1,175 @@
+{
+  "schema": "bench.roles/v1",
+  "note": "stripe-go v87: Stripe API operations in Stripe's own shapes. Lists are last-id cursors (starting_after, has_more). Request bodies are form-encoded on the wire.",
+  "roles": {
+    "list": {
+      "opKey": "GET /v1/customers",
+      "args": {
+        "query": {}
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "object": "list",
+            "url": "/v1/customers",
+            "has_more": false,
+            "data": [
+              {
+                "id": "cus_NffrFeUfNV2Hib",
+                "object": "customer",
+                "created": 1680893993,
+                "email": "jennyrosen@example.com",
+                "livemode": false,
+                "metadata": {},
+                "name": "Jenny Rosen"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/v1/customers$"
+      },
+      "pagination": {
+        "style": "cursor",
+        "param": "starting_after",
+        "location": "query",
+        "limitParam": "limit",
+        "itemsPath": "$.data"
+      },
+      "envelope": {
+        "object": "list",
+        "url": "/v1/customers",
+        "has_more": false,
+        "data": []
+      },
+      "item": {
+        "id": "cus_NffrFeUfNV2Hib",
+        "object": "customer",
+        "created": 1680893993,
+        "email": "jennyrosen@example.com",
+        "livemode": false,
+        "metadata": {},
+        "name": "Jenny Rosen"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "code": "resource_missing"
+        }
+      }
+    },
+    "get": {
+      "opKey": "GET /v1/customers/{customer}",
+      "args": {
+        "path": {
+          "customer": "cus_NffrFeUfNV2Hib"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "cus_NffrFeUfNV2Hib",
+            "object": "customer",
+            "created": 1680893993,
+            "email": "jennyrosen@example.com",
+            "livemode": false,
+            "metadata": {},
+            "name": "Jenny Rosen"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/v1/customers/[^/]+$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "code": "resource_missing"
+        }
+      }
+    },
+    "create": {
+      "opKey": "POST /v1/customers",
+      "args": {
+        "body": {
+          "email": "jennyrosen@example.com",
+          "name": "Jenny Rosen"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "cus_NffrFeUfNV2Hib",
+            "object": "customer",
+            "created": 1680893993,
+            "email": "jennyrosen@example.com",
+            "livemode": false,
+            "metadata": {},
+            "name": "Jenny Rosen"
+          }
+        }
+      },
+      "match": {
+        "method": "POST",
+        "pathPattern": "^/v1/customers$"
+      },
+      "idempotencyHeader": "Idempotency-Key",
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "code": "resource_missing"
+        }
+      }
+    },
+    "delete": {
+      "opKey": "DELETE /v1/customers/{customer}",
+      "args": {
+        "path": {
+          "customer": "cus_NffrFeUfNV2Hib"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "cus_NffrFeUfNV2Hib",
+            "object": "customer",
+            "deleted": true
+          }
+        }
+      },
+      "match": {
+        "method": "DELETE",
+        "pathPattern": "^/v1/customers/[^/]+$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "code": "resource_missing"
+        }
+      }
+    }
+  }
+}

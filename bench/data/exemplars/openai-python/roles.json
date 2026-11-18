@@ -1,0 +1,242 @@
+{
+  "schema": "bench.roles/v1",
+  "note": "openai-python 3.54.0: the same OpenAI API operations and shapes as openai-node (paths relative to the base URL the host passes).",
+  "roles": {
+    "list": {
+      "opKey": "GET /files",
+      "args": {
+        "query": {}
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "object": "list",
+            "data": [
+              {
+                "id": "file-abc123",
+                "object": "file",
+                "bytes": 120000,
+                "created_at": 1677610602,
+                "filename": "salesOverview.pdf",
+                "purpose": "assistants",
+                "status": "processed"
+              }
+            ],
+            "has_more": false,
+            "first_id": "file-abc123",
+            "last_id": "file-abc123"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/files$"
+      },
+      "pagination": {
+        "style": "cursor",
+        "param": "after",
+        "location": "query",
+        "limitParam": "limit",
+        "itemsPath": "$.data"
+      },
+      "envelope": {
+        "object": "list",
+        "data": [],
+        "has_more": false
+      },
+      "item": {
+        "id": "file-abc123",
+        "object": "file",
+        "bytes": 120000,
+        "created_at": 1677610602,
+        "filename": "salesOverview.pdf",
+        "purpose": "assistants",
+        "status": "processed"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": null
+        }
+      }
+    },
+    "get": {
+      "opKey": "GET /files/{file_id}",
+      "args": {
+        "path": {
+          "file_id": "file-abc123"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "file-abc123",
+            "object": "file",
+            "bytes": 120000,
+            "created_at": 1677610602,
+            "filename": "salesOverview.pdf",
+            "purpose": "assistants",
+            "status": "processed"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/files/[^/]+$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": null
+        }
+      }
+    },
+    "create": {
+      "opKey": "POST /vector_stores",
+      "args": {
+        "body": {
+          "name": "bench"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "vs_abc123",
+            "object": "vector_store",
+            "created_at": 1699061776,
+            "name": "bench",
+            "usage_bytes": 0,
+            "file_counts": {
+              "in_progress": 0,
+              "completed": 0,
+              "failed": 0,
+              "cancelled": 0,
+              "total": 0
+            },
+            "status": "completed",
+            "last_active_at": 1699061776,
+            "metadata": {}
+          }
+        }
+      },
+      "match": {
+        "method": "POST",
+        "pathPattern": "^/vector_stores$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": null
+        }
+      }
+    },
+    "delete": {
+      "opKey": "DELETE /files/{file_id}",
+      "args": {
+        "path": {
+          "file_id": "file-abc123"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "file-abc123",
+            "object": "file",
+            "deleted": true
+          }
+        }
+      },
+      "match": {
+        "method": "DELETE",
+        "pathPattern": "^/files/[^/]+$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": null
+        }
+      }
+    },
+    "stream": {
+      "opKey": "POST /chat/completions",
+      "args": {
+        "body": {
+          "model": "gpt-4o-mini",
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ],
+          "stream": true
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "chatcmpl-123",
+            "object": "chat.completion",
+            "created": 1677652288,
+            "model": "gpt-4o-mini",
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "Hello."
+                },
+                "finish_reason": "stop",
+                "logprobs": null
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 9,
+              "completion_tokens": 2,
+              "total_tokens": 11
+            }
+          }
+        }
+      },
+      "match": {
+        "method": "POST",
+        "pathPattern": "^/chat/completions$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": null
+        }
+      }
+    }
+  }
+}

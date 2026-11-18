@@ -1,0 +1,126 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "OpenAI",
+    "version": "2.3.0",
+    "baseUrl": "https://api.openai.com/v1"
+  },
+  "env": {
+    "ts": {
+      "credential": "OPENAI_API_KEY",
+      "baseUrl": "OPENAI_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "openai",
+      "entry": "package/index.mjs",
+      "clientExport": "OpenAI"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /files",
+      "operationId": "listFiles",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "files",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /files/{file_id}",
+      "operationId": "retrieveFile",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "files",
+          "retrieve"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "file_id"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /vector_stores",
+      "operationId": "createVectorStore",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "vectorStores",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      }
+    },
+    {
+      "key": "DELETE /files/{file_id}",
+      "operationId": "deleteFile",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "files",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "file_id"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /chat/completions",
+      "operationId": "createChatCompletion",
+      "kind": "create",
+      "pageable": false,
+      "streaming": true,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "chat",
+          "completions",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "bench.exemplar-host/v1",
+  "target": "go",
+  "client": {
+    "export": "NewClient"
+  },
+  "credentials": {
+    "apiKey": "bench-canary-0"
+  },
+  "hostGap": "The wirekit Go host builds its program around a Lockstep client: NewClient(opts ...sdk.Option) with WithBaseURL and WithAPIKey. go-github is NewClient(*http.Client) with WithAuthToken and a BaseURL field, so behavior rows cannot drive it until the Go host takes an adapter (a K1 change, reported). Static rows (go/ast scan, docs, versioning) run on the unpacked module."
+}

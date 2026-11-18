@@ -1,0 +1,233 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "OpenAI",
+    "version": "2.3.0",
+    "baseUrl": "https://api.openai.com/v1"
+  },
+  "env": {
+    "python": {
+      "credential": "OPENAI_API_KEY",
+      "baseUrl": "OPENAI_BASE_URL"
+    }
+  },
+  "packages": {
+    "python": {
+      "name": "openai",
+      "importRoot": ".",
+      "module": "openai",
+      "clientClass": "OpenAI",
+      "asyncClientClass": "AsyncOpenAI"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /files",
+      "operationId": "listFiles",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "python": {
+        "kind": "python",
+        "path": [
+          "files",
+          "list"
+        ],
+        "asyncPath": [
+          "files",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "after",
+              "name": "after"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "order",
+              "name": "order"
+            },
+            {
+              "wire": "purpose",
+              "name": "purpose"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      }
+    },
+    {
+      "key": "GET /files/{file_id}",
+      "operationId": "retrieveFile",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "python": {
+        "kind": "python",
+        "path": [
+          "files",
+          "retrieve"
+        ],
+        "asyncPath": [
+          "files",
+          "retrieve"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "file_id",
+              "name": "file_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      }
+    },
+    {
+      "key": "POST /vector_stores",
+      "operationId": "createVectorStore",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "python": {
+        "kind": "python",
+        "path": [
+          "vector_stores",
+          "create"
+        ],
+        "asyncPath": [
+          "vector_stores",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              },
+              {
+                "wire": "metadata",
+                "name": "metadata"
+              },
+              {
+                "wire": "file_ids",
+                "name": "file_ids"
+              },
+              {
+                "wire": "expires_after",
+                "name": "expires_after"
+              },
+              {
+                "wire": "chunking_strategy",
+                "name": "chunking_strategy"
+              },
+              {
+                "wire": "description",
+                "name": "description"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "key": "DELETE /files/{file_id}",
+      "operationId": "deleteFile",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "python": {
+        "kind": "python",
+        "path": [
+          "files",
+          "delete"
+        ],
+        "asyncPath": [
+          "files",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "file_id",
+              "name": "file_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      }
+    },
+    {
+      "key": "POST /chat/completions",
+      "operationId": "createChatCompletion",
+      "kind": "create",
+      "pageable": false,
+      "streaming": true,
+      "safe": false,
+      "python": {
+        "kind": "python",
+        "path": [
+          "chat",
+          "completions",
+          "create"
+        ],
+        "asyncPath": [
+          "chat",
+          "completions",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "model",
+                "name": "model"
+              },
+              {
+                "wire": "messages",
+                "name": "messages"
+              },
+              {
+                "wire": "stream",
+                "name": "stream"
+              },
+              {
+                "wire": "max_tokens",
+                "name": "max_tokens"
+              },
+              {
+                "wire": "temperature",
+                "name": "temperature"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

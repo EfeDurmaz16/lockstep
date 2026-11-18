@@ -10,6 +10,7 @@ import { PYTHON_HOST_SOURCE, type ClientSpec, type WorkerTarget } from "../../sr
 import { tierRank, type Criterion, type Tier } from "../core/criterion.js";
 import { exemplarEntry, exemplarLock } from "../core/exemplars.js";
 import { dataPath } from "../core/paths.js";
+import { runProcess } from "../core/proc.js";
 import { loadPolicy } from "../core/policy.js";
 import { allCriteria } from "../core/registry.js";
 import { loadRubric } from "../core/rubric.js";
@@ -26,9 +27,20 @@ export interface ExemplarHostFile {
   credentials?: Record<string, string>;
   /** Python exemplars: the interpreter and the requirements the wheel declares (uv resolves them once into its cache). */
   python?: { version: string; with: string[] };
+  /** The env name the SDK reads its base URL from, when its constructor option is not `baseUrl`. */
+  baseUrlEnv?: string;
+  /** A TypeScript adapter (bench.exemplars/<id>/<file>, stored as .txt) whose construct builds the client. */
+  adapter?: string;
   /** Why a surface of this exemplar cannot be driven yet (the rows that need the host are then unknown). */
   hostGap?: string;
 }
+
+/**
+ * Exemplar hosts run with every non-local HTTP(S) request sent to a dead proxy, so an SDK that ignores
+ * the base URL it was given fails locally instead of calling the real API with a canary key. Node
+ * honors these with NODE_USE_ENV_PROXY=1; httpx and Go's net/http honor them by default.
+ */
+export const NO_EGRESS = ["HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9", "ALL_PROXY=http://127.0.0.1:9", "NO_PROXY=127.0.0.1,localhost,::1", "NODE_USE_ENV_PROXY=1"];
 
 export interface ExemplarRun {
   exemplar: string;
@@ -45,21 +57,42 @@ function hostFile(id: string, root: string): ExemplarHostFile | undefined {
   return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as ExemplarHostFile) : undefined;
 }
 
-/** Apply host.json to a loaded exemplar subject: client export, credentials, the Python launcher. */
-export function applyHostFile(subject: Subject, host: ExemplarHostFile | undefined): Subject {
+/** Apply host.json to a loaded exemplar subject: client export, credentials, base URL env, the launcher behind NO_EGRESS. */
+export function applyHostFile(subject: Subject, host: ExemplarHostFile | undefined, root: string, id: string): Subject {
   if (!host) return subject;
   const hints: HostHints = { ...(subject.hosts?.[host.target] ?? {}) };
   if (host.client) hints.client = host.client;
   if (host.credentials) hints.credentials = host.credentials;
+  if (host.baseUrlEnv) hints.baseUrlEnv = host.baseUrlEnv;
+  if (host.adapter) {
+    const file = join(subject.root, `.bench-adapter-${host.adapter.replace(/\.txt$/, "")}`);
+    writeFileSync(file, readFileSync(dataPath(`exemplars/${id}/${host.adapter}`, root), "utf8"));
+    hints.adapter = file;
+  }
   if (host.python) {
     const file = join(subject.root, ".bench-python-host.py");
     if (!existsSync(file)) writeFileSync(file, PYTHON_HOST_SOURCE);
-    hints.hostCommand = { command: "uv", args: ["run", "--no-project", "--python", host.python.version, ...host.python.with.flatMap((requirement) => ["--with", requirement]), "python", file] };
+    // --offline: the requirements were resolved by prepareExemplar() before the host starts behind NO_EGRESS.
+    hints.hostCommand = { command: "/usr/bin/env", args: [...NO_EGRESS, "uv", "run", "--offline", "--no-project", "--python", host.python.version, ...pythonWith(host.python), "python", file] };
+  } else if (host.target === "ts" || host.target === "cli" || host.target === "mcp") {
+    hints.hostCommand = { command: "/usr/bin/env", args: [...NO_EGRESS, process.execPath, join(root, "dist", "src", "wirekit", "hosts", `${host.target}.js`), "--scratch", "."] };
   }
   const hosts = { ...(subject.hosts ?? {}), [host.target]: hints };
   // python-async reaches the same process as python.
   if (host.target === "python") hosts["python-async"] = hints;
   return { ...subject, hosts };
+}
+
+const pythonWith = (python: NonNullable<ExemplarHostFile["python"]>): string[] => python.with.flatMap((requirement) => ["--with", requirement]);
+
+/**
+ * Resolve what a host needs from the network once, before it runs behind NO_EGRESS: for a Python
+ * exemplar, `uv run --with <requirements>` fills uv's cache so the host can start with --offline.
+ */
+export async function prepareExemplar(host: ExemplarHostFile | undefined): Promise<string | undefined> {
+  if (!host?.python) return undefined;
+  const run = await runProcess("uv", ["run", "--no-project", "--python", host.python.version, ...pythonWith(host.python), "python", "-c", "import sys; print(sys.version)"], { timeoutMs: 600_000 });
+  return run.exit === 0 ? undefined : `uv could not resolve ${host.python.with.join(" ")} for Python ${host.python.version}: ${run.stderr.trim().split("\n").slice(-2).join(" ").slice(0, 200)}`;
 }
 
 export interface ExemplarOptions {
@@ -85,7 +118,10 @@ export async function runExemplars(env: BenchEnv, options: ExemplarOptions = {})
     const area = entry.area;
     let subject: Subject;
     try {
-      subject = applyHostFile(await resolveSubject({ kind: "exemplar", exemplar: id }, env), hostFile(id, env.repoRoot));
+      const host = hostFile(id, env.repoRoot);
+      const prepared = await prepareExemplar(host);
+      if (prepared) throw new Error(prepared);
+      subject = applyHostFile(await resolveSubject({ kind: "exemplar", exemplar: id }, env), host, env.repoRoot, id);
     } catch (error) {
       runs.push({ exemplar: id, area, loaded: false, note: `could not load: ${error instanceof Error ? error.message : String(error)}`, verdicts: [], ms: Math.round(performance.now() - started) });
       log(`exemplar ${id}: could not load`);

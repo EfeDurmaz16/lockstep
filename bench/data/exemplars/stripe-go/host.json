@@ -1,0 +1,11 @@
+{
+  "schema": "bench.exemplar-host/v1",
+  "target": "go",
+  "client": {
+    "export": "NewClient"
+  },
+  "credentials": {
+    "apiKey": "bench-canary-0"
+  },
+  "hostGap": "The wirekit Go host builds around a Lockstep client: NewClient(opts ...sdk.Option) with WithBaseURL and WithAPIKey. stripe-go is NewClient(key string, opts ...ClientOption) with its base URL set through backends (stripe.WithBackends), so behavior rows cannot drive it until the Go host takes an adapter (a K1 change, reported). Static rows (go/ast scan, docs, module and versioning, vet, build) run on the unpacked module, whose one dependency (shopspring/decimal v1.4.0) must be in the Go module cache because bench builds offline."
+}
