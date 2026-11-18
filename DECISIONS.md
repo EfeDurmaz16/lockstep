@@ -1240,3 +1240,23 @@ for byte. Paging flags (`--limit`, `--all`) are the one place the CLI owns the J
 What would flip it: a buyer whose existing hand-written CLI already ships different env names
 can override them once an overlay field exists; the derivation stays the default.
 
+
+## Lockstep runs with an allowlisted environment and a guarded network (2026-11-18)
+
+The regrade found Lockstep's own run was the leak: `.env` was read on every command, a bare `sk_` line became `LOCKSTEP_TOKEN`, `POLAR_ACCESS_TOKEN` was copied into it, every child inherited the whole shell (`NODE_OPTIONS` and `PYTHONPATH` ran a marker in 32 children of one `check`), a token went to another origin on a redirect, and `[::ffff:169.254.169.254]` passed for a public address. One runtime (`src/runtime`) now owns the environment, the network, child processes and the disk for untrusted content, and the CLI entry builds it once.
+
+First, `.env` is read only with `--env-file <path>`. Bare-line promotion and Polar aliasing are gone. A name that can make a child load code (`NODE_OPTIONS`, `PYTHONPATH` and the rest of `ENV_NEVER` in `src/runtime/env.ts`) is refused even from that file. What would flip it: a measured support cost from users who relied on `.env`, larger than the cost of one more leaked token. Even then the injection-class names stay refused.
+
+Second, Lockstep cuts its own environment down to an allowlist at start, and every child inherits only that. `--pass-env <NAME>` lets one more name through and `--explain-env` lists what was dropped. A deny list would miss the next `NODE_OPTIONS`. What would flip it: a toolchain that needs a variable we cannot name in advance on every run; the answer then is a row in `ENV_ALLOW` with a reason, not a deny list.
+
+Third, `--token <value>` on the command line is refused; `--token-env <NAME>` and `--token-stdin` replace it, and commands that read `--token` still get the value in memory only. A token written into `lockstep.yaml`, the `--config` file or a scenario file is refused with its file and line, and a token over plain http to a host that is not loopback is refused before any request. This breaks anyone who scripted `--token`. What would flip it: none expected; the argv value is visible to every process on the machine.
+
+Fourth, a URL on a private address needs `--allow-private-hosts`; link-local, metadata, unspecified, multicast and reserved addresses, and IPv6 forms of a non-public IPv4 address, are never fetched. Loopback keeps working with no flag when the first URL is loopback (`localhost`, `127.0.0.0/8`, `[::1]`), and a public URL that redirects to loopback is refused. What would flip it: local staging users on private ranges who find the flag too costly; the flag stays, a project-file setting could be added.
+
+Eleventh in the PR 2 design's list, the cache: fetched sources live outside the project, under `$XDG_CACHE_HOME/lockstep` or `~/.cache/lockstep` (`--cache-dir` overrides), with a 2 GiB quota per run and caps per download, unpacked archive and clone, so a second run reuses a clone by its commit. What would flip it: a user who cannot write to the home folder; `--cache-dir` already covers that.
+
+Thirteenth, the legacy bridge. About 45 files written before the runtime still read `process.env`, call the global `fetch` or start children on their own, and most belong to other PRs. Two process-wide guards, installed at the CLI entry, cover them: `process.env` is cut down to the allowlisted view, and the global `fetch` follows the runtime's address and redirect rules, writing one line per refusal. `src/runtime/ambient-allowlist.json` names each file, its count per kind and the owner PR; the lint test fails on a new site and on a count that went down without its row, so the list only shrinks. The guard checks a name before the request and the request resolves it again, so DNS rebinding is closed only in `src/runtime/net.ts`. What would flip it: nothing; it is a bridge and ends when the list is empty at campaign close.
+
+Fourteenth, the kernel additions: `Tool` gains `"org"`, and `CommandContext` gains `runtime`; `dispatch(argv, { runtime })` builds one from the process when it is not handed one, so library callers and old tests keep working. What would flip it: a second runtime per process, which nothing needs.
+
+Not done here: legacy children get the scrubbed environment but no timeout or output cap; `adapt` installs still run through `spawnSync` with five names (moving them to the async spawner reaches `src/adapt/command.ts` and `restore.ts`, which other PRs own); `src/env.ts` stays only because `bench/cli.ts` imports `loadEnv`.

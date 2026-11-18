@@ -4,6 +4,18 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 
 ## [Unreleased]
 
+### Environment, tokens and network (breaking)
+
+- `.env` and `.env.local` are no longer read. `--env-file <path>` reads one file; a line without `=` is an error, so a bare token line is never promoted. `LOCKSTEP_DISABLE_ENV_FILE` has no effect and is gone from the docs.
+- `--token <value>` exits 2. Use `--token-env <NAME>` or `--token-stdin`.
+- A token written into `lockstep.yaml`, the `--config` file, or a scenario file exits 2 with the file and line. Before, `audit` took `token:` from the config and from a scenario file.
+- Lockstep and every process it starts see only allowlisted environment variables. `--pass-env <NAME>` adds one; `--explain-env` prints the allowed and the dropped names, never a value. `NODE_OPTIONS`, `PYTHONPATH` and the other names that make a child load code are never passed, from the shell or from a file.
+- A URL on a private address needs `--allow-private-hosts`. Link-local and metadata addresses, `0.0.0.0`, and IPv6 forms of a non-public IPv4 address (`[::ffff:127.0.0.1]`, `[::ffff:169.254.169.254]`) are always refused, on the first URL and on every redirect. Loopback keeps working when the URL you gave is loopback. Each refusal prints `lockstep: refused <url>: <reason>`.
+- `POLAR_ACCESS_TOKEN` is no longer copied into `LOCKSTEP_TOKEN`.
+- A token over plain http to a host that is not loopback exits 2 before any request. A redirect to another origin drops every header that holds a registered token, not only `Authorization`.
+- `routes` and `fleet` keep `npm:`, `pypi:` and `github:` sources in a cache (`--cache-dir`, default `~/.cache/lockstep`) with a 2 GiB quota per run and caps per download, unpacked archive and clone. Archives are unpacked by Lockstep with the caps checked while it writes; `git` runs with no user config, hooks or LFS. The `tar` and `unzip` children are gone.
+- `--fetch-refs` judges addresses with the same classifier: `https://[::ffff:169.254.169.254]/` is now a metadata address, not a public one.
+
 ### Start in one line
 
 - The start works now from a tarball: `npx --yes --package ./lockstep-0.2.0.tgz lockstep init`, then `generate` and `check`, with nothing installed first. README and `docs/install.md` lead with that line, and `docs/install.md` lists every prerequisite in one table.
