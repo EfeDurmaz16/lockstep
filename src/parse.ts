@@ -21,11 +21,11 @@ import type {
 } from "./ir.js";
 import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
-import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
+import type { SpecOverlay } from "./overlay.js";
+import { applyOverlay, applyOverlayOperationIds, bundleExternalRefs } from "./source/bundle.js";
 import { arrayFormatOf, isConstraintOnlySchema, omission, scanUnmodeled, sortOmissions, TRANSPORT_HEADER_NAMES } from "./omissions.js";
 import { asString, isRecord } from "./source/json.js";
 import { pointerGet, pointerOf } from "./source/pointers.js";
-import { bundleExternalRefs } from "./bundle.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
 const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
@@ -57,7 +57,7 @@ function parseDoc(text: string): unknown {
   return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
 }
 
-export { bundleExternalRefs } from "./bundle.js";
+export { bundleExternalRefs } from "./source/bundle.js";
 
 export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string>()): Schema {
   if (!isRecord(raw)) return { kind: "any" };

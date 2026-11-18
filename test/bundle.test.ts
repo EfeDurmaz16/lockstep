@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { bundleExternalRefs } from "../src/bundle.js";
+import { bundleExternalRefs } from "../src/source/bundle.js";
 import { parseOpenApi } from "../src/parse.js";
 
 /** A spec folder on disk: `entry.yaml` plus the given files. */

@@ -1,10 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, normalize, relative, resolve, sep } from "node:path";
-import { parseYaml } from "./source/yaml.js";
-import { rewriteRef } from "./overlay.js";
+import { HTTP_METHODS } from "../ir.js";
+import type { OverlayAuth, SpecOverlay } from "../overlay.js";
+import { digestOf, parseSpecText, type Digest } from "./document.js";
+import { isRecord, type JsonObject } from "./json.js";
+import { decodePointerPart, escapePointerPart, pointerGet, pointerOf } from "./pointers.js";
 
 /**
- * Bundles a multi-file or remote-ref spec into one document the parser can
+ * Everything the loader does to a parsed document before anything reads it:
+ * the project overlay (`applyOverlay`, `applyOverlayOperationIds`), the
+ * remote-ref walk `fetchRemoteRefs` uses to know what to fetch
+ * (`remoteTargets`), and bundling (`bundleExternalRefs`).
+ *
+ * Bundling turns a multi-file or remote-ref spec into one document the parser can
  * read with local `#/` pointers only.
  *
  * The hard part is sharing. A schema file whose entries reference each other
@@ -26,40 +34,143 @@ import { rewriteRef } from "./overlay.js";
  * folder, to a missing file or pointer, to a URL nobody fetched, or past the
  * node budget stays a `$ref` in file or URL form, and the omission scan names
  * it (`ref.file`, `ref.remote`).
+ *
+ * The bundler also records what it read (`BundleTrace.files`) and where each
+ * hoisted or inlined subtree came from (`BundleTrace.origins`), so a pointer in
+ * the bundled document can be traced back to its file.
  */
 
-type Json = Record<string, unknown>;
+type Json = JsonObject;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+/* ---------------------------------------------------------------- overlay */
+
+export function rewriteRef(ref: string, refs: Record<string, string>): string {
+  const prefixes = Object.keys(refs).sort((a, b) => b.length - a.length);
+  for (const prefix of prefixes) {
+    if (!ref.startsWith(prefix)) continue;
+    const rest = ref.slice(prefix.length).replace(/^\/+/, "");
+    const base = refs[prefix] ?? "";
+    return `${base.replace(/\/+$/, "")}/${rest}`;
+  }
+  return ref;
 }
+
+function rewriteRefs(node: unknown, refs: Record<string, string>): unknown {
+  if (Array.isArray(node)) return node.map((item) => rewriteRefs(item, refs));
+  if (!isRecord(node)) return node;
+  const out: Json = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "$ref" && typeof value === "string") {
+      out[key] = rewriteRef(value, refs);
+    } else {
+      out[key] = rewriteRefs(value, refs);
+    }
+  }
+  return out;
+}
+
+function applyServers(doc: Json, servers: string[]): void {
+  doc.servers = servers.map((url) => ({ url }));
+  if (servers[0]) {
+    try {
+      const parsed = new URL(servers[0]);
+      doc.host = parsed.host;
+      doc.schemes = [parsed.protocol.replace(":", "")];
+      doc.basePath = parsed.pathname === "/" ? "" : parsed.pathname;
+    } catch {
+      /* keep relative server URLs as OpenAPI 3 servers only */
+    }
+  }
+}
+
+function applyAuth(doc: Json, auth: OverlayAuth): void {
+  if (auth.kind === "none") {
+    doc.security = [];
+    if (isRecord(doc.components)) delete doc.components.securitySchemes;
+    delete doc.securityDefinitions;
+    return;
+  }
+  const schemes: Json = {};
+  if (auth.kind === "bearer") {
+    schemes.OverlayAuth = { type: "http", scheme: auth.scheme ?? "bearer" };
+  } else if (auth.kind === "basic") {
+    schemes.OverlayAuth = { type: "http", scheme: "basic" };
+  } else {
+    schemes.OverlayAuth = {
+      type: "apiKey",
+      in: auth.in ?? "header",
+      name: auth.name ?? "X-API-Key",
+    };
+  }
+  const components = isRecord(doc.components) ? doc.components : {};
+  components.securitySchemes = schemes;
+  doc.components = components;
+  doc.security = [{ OverlayAuth: [] }];
+  doc.securityDefinitions = schemes;
+}
+
+function applyOperationIds(doc: Json, ids: Record<string, string>): void {
+  const paths = isRecord(doc.paths) ? doc.paths : {};
+  for (const [path, raw] of Object.entries(paths)) {
+    if (!isRecord(raw)) continue;
+    for (const method of HTTP_METHODS) {
+      const op = raw[method];
+      if (!isRecord(op)) continue;
+      const key = `${method.toUpperCase()} ${path}`;
+      if (ids[key]) op.operationId = ids[key];
+    }
+  }
+}
+
+export function applyOverlay(doc: Json, overlay: SpecOverlay): Json {
+  let next = overlay.refs && Object.keys(overlay.refs).length ? (rewriteRefs(doc, overlay.refs) as Json) : { ...doc };
+  if (!isRecord(next)) next = { ...doc };
+  if (overlay.servers?.length) applyServers(next, overlay.servers);
+  if (overlay.auth) applyAuth(next, overlay.auth);
+  if (overlay.operationIds) applyOperationIds(next, overlay.operationIds);
+  return next;
+}
+
+export function applyOverlayOperationIds(doc: Json, overlay: SpecOverlay): Json {
+  if (overlay.operationIds) applyOperationIds(doc, overlay.operationIds);
+  return doc;
+}
+
+/* ------------------------------------------------------------ remote refs */
+
+function withoutFragment(url: URL): string {
+  const copy = new URL(url.href);
+  copy.hash = "";
+  return copy.href;
+}
+
+/** Every `$ref` in `node` that resolves to an http(s) URL, given the URL of the document it sits in. */
+export function remoteTargets(node: unknown, baseUrl: string | undefined, refs: Record<string, string> | undefined, out: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const item of node) remoteTargets(item, baseUrl, refs, out);
+    return;
+  }
+  if (!isRecord(node)) return;
+  if (typeof node.$ref === "string" && !node.$ref.startsWith("#")) {
+    const ref = node.$ref;
+    const mapped = refs && Object.keys(refs).length ? rewriteRef(ref, refs) : ref;
+    // A prefix the overlay maps to a local folder is the customer saying "do not fetch this".
+    if (mapped === ref) {
+      try {
+        const url = /^https?:\/\//i.test(ref) ? new URL(ref) : baseUrl ? new URL(ref, baseUrl) : undefined;
+        if (url) out.add(withoutFragment(url));
+      } catch {
+        // Not a URL: parse names it as an unresolved file ref.
+      }
+    }
+  }
+  for (const value of Object.values(node)) remoteTargets(value, baseUrl, refs, out);
+}
+
+/* --------------------------------------------------------------- bundling */
 
 function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value);
-}
-
-function decodePointer(part: string): string {
-  return part.replace(/~1/g, "/").replace(/~0/g, "~");
-}
-
-function escapePointer(part: string): string {
-  return part.replace(/~/g, "~0").replace(/\//g, "~1");
-}
-
-function pointerGet(doc: unknown, pointer: string): unknown {
-  const path = pointer.replace(/^#\/?/, "");
-  if (!path) return doc;
-  let cur = doc;
-  for (const part of path.split("/").map(decodePointer)) {
-    if (Array.isArray(cur)) cur = cur[Number(part)];
-    else if (isRecord(cur) && part in cur) cur = cur[part];
-    else return undefined;
-  }
-  return cur;
-}
-
-function parseDoc(text: string): unknown {
-  return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
 }
 
 function withinRoot(rootDir: string, file: string): boolean {
@@ -85,6 +196,35 @@ export interface BundleOptions {
   remoteRedirects?: Record<string, string>;
   /** Override of `BUNDLE_NODE_BUDGET`, for tests. */
   nodeBudget?: number;
+}
+
+/** A file or remote document the bundler read, besides the entry. */
+export interface BundledFile {
+  /** Absolute file path, or absolute URL without fragment. */
+  abs: string;
+  remote: boolean;
+  /** File bytes; a remote document (handed over parsed) counts its JSON text. */
+  bytes: number;
+  digest: Digest;
+}
+
+/** Where a subtree of the bundled document was read from. */
+export interface BundleOrigin {
+  abs: string;
+  remote: boolean;
+  /** `#/a/b`, or `""` for the whole document. */
+  pointer: string;
+}
+
+export interface BundleTrace {
+  document: Json;
+  /** Absolute path of the entry and its folder, as the bundler resolved them. */
+  entryAbs: string;
+  rootDir: string;
+  /** Every other document read, in the order it was first read. */
+  files: BundledFile[];
+  /** Pointer in `document` -> the file and pointer that subtree came from. Only hoisted and inlined subtrees are listed; the rest is the entry's own. */
+  origins: Map<string, BundleOrigin>;
 }
 
 /** Where a ref points, once the file part is resolved against the document it sits in. */
@@ -143,15 +283,36 @@ function childSlot(slot: Slot, key: string): Slot {
   }
 }
 
+/** A position in the bundled document, as a parent chain: built per node, turned into a pointer only when recorded. */
+type At = { readonly up: At; readonly key: string } | undefined;
+
+function keysOf(at: At): string[] {
+  const keys: string[] = [];
+  for (let cur = at; cur; cur = cur.up) keys.push(cur.key);
+  return keys.reverse();
+}
+
 /** Inline relative `$ref` files next to the entry spec, and remote ones the caller fetched. `#/` refs of the entry stay for later deref. */
 export function bundleExternalRefs(doc: Json, entryFile: string, options: BundleOptions = {}): Json {
+  return bundleWithTrace(doc, entryFile, options).document;
+}
+
+/** `bundleExternalRefs`, plus the files it read and where each copied subtree came from. */
+export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOptions = {}): BundleTrace {
   const { refs, remoteDocs, remoteRedirects } = options;
   let budget = options.nodeBudget ?? BUNDLE_NODE_BUDGET;
   const entryAbs = resolve(entryFile);
   const rootDir = dirname(entryAbs);
   const files = new Map<string, unknown>([[entryAbs, doc]]);
+  const read: BundledFile[] = [];
+  const remoteRead = new Set<string>();
+  /** Every origin recorded, in order: `keys` is the position in the output. */
+  const log: Array<{ keys: string[]; origin: BundleOrigin }> = [];
+  /** `abs + pointer` of an inlined target -> its own origin records, relative to where it was placed. */
+  const inlineLogs = new Map<string, Array<{ rel: string[]; origin: BundleOrigin }>>();
   const swagger2 = typeof doc.swagger === "string";
   const containerPointer = swagger2 ? "#/definitions" : "#/components/schemas";
+  const containerKeys = swagger2 ? ["definitions"] : ["components", "schemas"];
   const existing = swagger2
     ? (isRecord(doc.definitions) ? doc.definitions : {})
     : isRecord(doc.components) && isRecord(doc.components.schemas)
@@ -168,11 +329,28 @@ export function bundleExternalRefs(doc: Json, entryFile: string, options: Bundle
   const inlined = new Map<string, unknown>();
 
   function load(abs: string, remote: boolean): unknown {
-    if (remote) return remoteDocs?.[abs];
+    if (remote) {
+      const found = remoteDocs?.[abs];
+      if (found !== undefined && !remoteRead.has(abs)) {
+        remoteRead.add(abs);
+        const json = JSON.stringify(found) ?? "";
+        read.push({ abs, remote: true, bytes: Buffer.byteLength(json), digest: digestOf(json) });
+      }
+      return found;
+    }
     if (files.has(abs)) return files.get(abs);
-    const parsed = existsSync(abs) ? parseDoc(readFileSync(abs, "utf8")) : undefined;
+    let parsed: unknown;
+    if (existsSync(abs)) {
+      const bytes = readFileSync(abs);
+      parsed = parseSpecText(bytes.toString("utf8"));
+      read.push({ abs, remote: false, bytes: bytes.length, digest: digestOf(bytes) });
+    }
     files.set(abs, parsed);
     return parsed;
+  }
+
+  function originOf(target: Target): BundleOrigin {
+    return { abs: target.abs, remote: target.remote, pointer: target.pointer };
   }
 
   function locate(ref: string, fromFile: string): Target | undefined {
@@ -205,7 +383,7 @@ export function bundleExternalRefs(doc: Json, entryFile: string, options: Bundle
   }
 
   function nameFor(target: Target): string {
-    const tail = target.pointer.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodePointer).at(-1);
+    const tail = target.pointer.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodePointerPart).at(-1);
     const file = target.remote ? new URL(target.abs).pathname.split("/").filter(Boolean).at(-1) ?? "remote" : basename(target.abs);
     const stem = (file.slice(0, file.length - extname(file).length) || file).replace(/[^A-Za-z0-9._-]+/g, "_") || "Schema";
     const clean = tail ? tail.replace(/[^A-Za-z0-9._-]+/g, "_") : "";
@@ -220,65 +398,77 @@ export function bundleExternalRefs(doc: Json, entryFile: string, options: Bundle
     }
   }
 
+  /** The value a target names: the whole document for `""`, else the pointer inside it. */
+  function targetValue(target: Target): unknown {
+    const loaded = load(target.abs, target.remote);
+    if (loaded === undefined) return undefined;
+    // `#/` and `""` are the whole document here, as the bundler always read them.
+    return target.pointer === "" || target.pointer === "#/" ? loaded : pointerGet(loaded, target.pointer);
+  }
+
   /** The local ref for a schema target, hoisting it on first use. `undefined` when the target does not exist or the budget is spent. */
   function hoist(target: Target, name?: string): string | undefined {
     const key = `${target.abs}${target.pointer}`;
     const known = hoisted.get(key);
     if (known) return known;
     if (budget <= 0) return undefined;
-    const loaded = load(target.abs, target.remote);
-    if (loaded === undefined) return undefined;
-    const value = pointerGet(loaded, target.pointer);
+    const value = targetValue(target);
     if (value === undefined) return undefined;
     const chosen = name ?? nameFor(target);
     taken.add(chosen.toLowerCase());
-    const local = `${containerPointer}/${escapePointer(chosen)}`;
+    const local = `${containerPointer}/${escapePointerPart(chosen)}`;
     hoisted.set(key, local);
     jobs.push({ name: chosen, target, value });
     return local;
   }
 
-  function inline(target: Target, slot: Slot, stack: Set<string>): unknown {
+  function inline(target: Target, slot: Slot, stack: Set<string>, at: At): unknown {
     const key = `${target.abs}${target.pointer}`;
-    if (inlined.has(key)) return structuredClone(inlined.get(key));
+    if (inlined.has(key)) {
+      const base = keysOf(at);
+      for (const entry of inlineLogs.get(key) ?? []) log.push({ keys: [...base, ...entry.rel], origin: entry.origin });
+      return structuredClone(inlined.get(key));
+    }
     if (stack.has(key) || budget <= 0) return undefined;
-    const loaded = load(target.abs, target.remote);
-    if (loaded === undefined) return undefined;
-    const value = pointerGet(loaded, target.pointer);
+    const value = targetValue(target);
     if (value === undefined) return undefined;
+    const base = keysOf(at);
+    const mark = log.length;
+    log.push({ keys: base, origin: originOf(target) });
     stack.add(key);
-    const walked = walk(value, target.abs, stack, slot);
+    const walked = walk(value, target.abs, stack, slot, at);
     stack.delete(key);
     inlined.set(key, walked);
+    inlineLogs.set(key, log.slice(mark).map((entry) => ({ rel: entry.keys.slice(base.length), origin: entry.origin })));
     return structuredClone(walked);
   }
 
-  function walkEntries(node: Json, fromFile: string, stack: Set<string>, slot: Slot, skip?: string): Json {
+  function walkEntries(node: Json, fromFile: string, stack: Set<string>, slot: Slot, at: At, skip?: string): Json {
     const out: Json = {};
     for (const [key, value] of Object.entries(node)) {
       if (key === skip) continue;
-      out[key] = walk(value, fromFile, stack, childSlot(slot, key));
+      out[key] = walk(value, fromFile, stack, childSlot(slot, key), { up: at, key });
     }
     return out;
   }
 
-  function walk(node: unknown, fromFile: string, stack: Set<string>, slot: Slot): unknown {
+  function walk(node: unknown, fromFile: string, stack: Set<string>, slot: Slot, at: At): unknown {
     if (fromFile !== entryAbs) budget--;
     if (Array.isArray(node)) {
       const itemSlot: Slot = slot === "schemaList" ? "schema" : "other";
-      return node.map((item) => walk(item, fromFile, stack, itemSlot));
+      return node.map((item, index) => walk(item, fromFile, stack, itemSlot, { up: at, key: String(index) }));
     }
     if (!isRecord(node)) return node;
-    if (typeof node.$ref !== "string") return walkEntries(node, fromFile, stack, slot);
+    if (typeof node.$ref !== "string") return walkEntries(node, fromFile, stack, slot, at);
     const ref = node.$ref;
     // A `#/...` ref in the entry document is the parser's to follow.
     if (ref.startsWith("#") && fromFile === entryAbs && !(refs && rewriteRef(ref, refs) !== ref)) {
-      return walkEntries(node, fromFile, stack, slot);
+      return walkEntries(node, fromFile, stack, slot, at);
     }
     const target = locate(ref, fromFile);
     // Outside the spec folder, or not a URL: left as written, and named by the scan.
-    if (!target) return walkEntries(node, fromFile, stack, slot);
-    const extras = walkEntries(node, fromFile, stack, slot, "$ref");
+    if (!target) return walkEntries(node, fromFile, stack, slot, at);
+    const extras = walkEntries(node, fromFile, stack, slot, at, "$ref");
     // Back into the entry document (`./openapi.yaml#/components/schemas/X`, or `#/X` inside a file the entry inlined from itself).
     if (!target.remote && target.abs === entryAbs) return { ...extras, $ref: target.pointer || "#" };
     if (slot === "schema") {
@@ -286,7 +476,7 @@ export function bundleExternalRefs(doc: Json, entryFile: string, options: Bundle
       // Siblings stay beside the local ref, where the parser reads them for any `$ref`.
       return { ...extras, $ref: local ?? externalForm(target) };
     }
-    const resolved = inline(target, slot, stack);
+    const resolved = inline(target, slot, stack, at);
     if (resolved === undefined) return { ...extras, $ref: externalForm(target) };
     return isRecord(resolved) && Object.keys(extras).length ? { ...resolved, ...extras } : resolved;
   }
@@ -300,12 +490,17 @@ export function bundleExternalRefs(doc: Json, entryFile: string, options: Bundle
     if (target && !(target.abs === entryAbs && !target.remote)) hoist(target, name);
   }
 
-  const out = walk(doc, entryAbs, new Set(), "root") as Json;
+  const out = walk(doc, entryAbs, new Set(), "root", undefined) as Json;
   while (jobs.length) {
     const job = jobs.shift()!;
-    homes.set(job.name, walk(job.value, job.target.abs, new Set(), "schema"));
+    const at: At = [...containerKeys, job.name].reduce<At>((up, key) => ({ up, key }), undefined);
+    log.push({ keys: keysOf(at), origin: originOf(job.target) });
+    homes.set(job.name, walk(job.value, job.target.abs, new Set(), "schema", at));
   }
-  if (!homes.size) return out;
+  const origins = new Map<string, BundleOrigin>();
+  for (const entry of log) origins.set(pointerOf(...entry.keys), entry.origin);
+  const trace = { entryAbs, rootDir, files: read, origins };
+  if (!homes.size) return { document: out, ...trace };
   if (swagger2) {
     out.definitions = { ...(isRecord(out.definitions) ? out.definitions : {}), ...Object.fromEntries(homes) };
   } else {
@@ -313,5 +508,5 @@ export function bundleExternalRefs(doc: Json, entryFile: string, options: Bundle
     components.schemas = { ...(isRecord(components.schemas) ? components.schemas : {}), ...Object.fromEntries(homes) };
     out.components = components;
   }
-  return out;
+  return { document: out, ...trace };
 }
