@@ -1,7 +1,9 @@
 // Truth: the matcher, the scorer's arithmetic, the label lock, and the shipped precision table.
-// The exported cell checked by hand: `undocumented` at static-lexical is the 14 Brevo findings
-// F02 to F15 and the 2 Jotform findings F18 and F19, all false in the regrade's hand check
-// (regrade/fleet-report.md 4a and 4c), so n 16, false 16, lower bound 0.
+// The exported cell checked by hand: `body-field` at executed-wire is the oracle's "required field
+// missing from the request body" on the local check runs (regrade/check-engine.md section 4): 9 on
+// bodies check built itself (Clerk POST /saml_connections, Whop POST /payouts, 7 on Intercom), all
+// false, and 1 true (Intercom POST /data_attributes, the model lost the fields). So n 10, defect 1,
+// false 9, and the lower bound is the Wilson lower bound of 1 in 10.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -121,8 +123,9 @@ describe("the committed truth", () => {
     expect(score("wire/check-engine/mutants", "check").found).toBe(12);
     // regrade/published-sdk-audit.md: 3 real npm findings, 3 real PyPI findings, 2 on the reviewed inputs.
     expect(score("wire/published-audit/findings", "audit").defect).toBe(8);
-    // regrade/fleet-report.md 4h with the verification's correction: 17 T and 11 T-weak among the drift findings checked.
-    expect(score("wire/fleet/findings", "fleet").judgedShown).toBe(80);
+    // Every labeled fleet finding is found in its recorded run: 80 from the regrade fleets, 120 from the corpus hand checks.
+    const fleet = score("wire/fleet/findings", "fleet");
+    expect([fleet.judgedShown, fleet.defect + fleet.trueNotDefect + fleet.false]).toEqual([200, 200]);
   });
 
   it("src/data/precision.json is the export of the committed labels, byte for byte, and a cell checked by hand holds", async () => {
@@ -132,8 +135,7 @@ describe("the committed truth", () => {
     expect(table.date).toBe("2026-11-17");
     const loaded = loadPrecision(repoRoot());
     expect(loaded.corpusHash).toBe(run.corpusHash);
-    expect(precisionFor(loaded, "undocumented", "static-lexical")).toEqual({ kind: "undocumented", evidenceClass: "static-lexical", n: 16, defect: 0, trueNotDefect: 0, false: 16, lowerBound: 0 });
-    expect(precisionFor(loaded, "body-field", "executed-wire")).toMatchObject({ n: 10, defect: 1, false: 9 });
+    expect(precisionFor(loaded, "body-field", "executed-wire")).toEqual({ kind: "body-field", evidenceClass: "executed-wire", n: 10, defect: 1, trueNotDefect: 0, false: 9, lowerBound: Math.round(wilsonLower(1, 10) * 10_000) / 10_000 });
     expect(loaded.cells.some((cell) => cell.kind === "adapt-mapping")).toBe(false);
   });
 });
