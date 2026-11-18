@@ -359,7 +359,7 @@ export async function runLab(argv: readonly string[]): Promise<void> {
     process.stdout.write(formatLabHelp(name));
     return;
   }
-  rejectUnknownFlags(name, args);
+  rejectUnknownFlags(name, args, `pnpm bench lab help ${name}`);
   await prefetchSpecs(name, args);
   if (args.includes("--fetch-refs")) await fetchRemoteDocsFor(args);
   await command.run(args);

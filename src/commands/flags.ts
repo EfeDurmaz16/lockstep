@@ -135,7 +135,8 @@ export const BOOLEAN_FLAGS = new Set([
   ...GITHUB_BOOLEAN_FLAGS,
 ]);
 
-export function rejectUnknownFlags(command: string, argv: string[]): void {
+/** helpHint is where the caller's help lives: `lockstep help <cmd>` by default, `pnpm bench lab help <cmd>` for lab commands. */
+export function rejectUnknownFlags(command: string, argv: string[], helpHint = `lockstep help ${command}`): void {
   for (let i = 0; i < argv.length; i += 1) {
     const value = argv[i];
     if (!value) continue;
@@ -145,7 +146,7 @@ export function rejectUnknownFlags(command: string, argv: string[]): void {
     }
     if (value === "-h" || BOOLEAN_FLAGS.has(value)) continue;
     if (value.startsWith("--")) {
-      process.stderr.write(`unknown flag ${value} for ${command}. Run lockstep help ${command}.\n`);
+      process.stderr.write(`unknown flag ${value} for ${command}. Run ${helpHint}.\n`);
       process.exit(2);
     }
   }

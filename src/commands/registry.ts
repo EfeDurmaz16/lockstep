@@ -56,6 +56,17 @@ export function lockstepVersion(): string {
   return pkg.version ?? "0.0.0";
 }
 
+/**
+ * The help a command gets when help.ts has no page for it: its usage line from the table row, so a
+ * command that exists is never reported as unknown (publish, artifact-proof, stats, ingest and the
+ * corpus-* commands had no page and printed "unknown command").
+ */
+export function commandUsage(entry: Command): string {
+  const flags = Array.isArray(entry.flags) ? entry.flags.map((flag) => `  ${flag.name}${flag.kind === "value" ? " <value>" : ""}${flag.summary ? `  ${flag.summary}` : ""}`) : [];
+  const aliases = entry.aliases?.length ? ` (also ${entry.aliases.join(", ")})` : "";
+  return [`lockstep ${entry.name}${aliases}`, `  ${entry.summary}`, ...(flags.length ? ["", "Flags:", ...flags] : []), "", "Run lockstep help --all for every command.", ""].join("\n");
+}
+
 function context(command: string, argv: string[]): CommandContext {
   return { command, argv, stdout: process.stdout, stderr: process.stderr };
 }
@@ -84,16 +95,18 @@ export async function dispatch(argv: readonly string[]): Promise<number> {
   const allHelp = args.includes("--all") || command === "--all";
   if (command === "help" || command === "--help" || command === "-h") {
     const topic = args.find((value) => value !== "--all" && value !== "--help" && value !== "-h");
-    process.stdout.write(formatHelp(topic, allHelp));
+    const row = topic && !hasHelpTopic(topic) ? findCommand(topic) : undefined;
+    process.stdout.write(row ? commandUsage(row) : formatHelp(topic, allHelp));
     return 0;
   }
   if (wantsHelp(args)) {
     // `lockstep <unknown> --help` is still an unknown command: name it on stderr and exit 2.
-    if (!hasHelpTopic(command) && !findCommand(command)) {
+    const row = findCommand(command);
+    if (!hasHelpTopic(command) && !row) {
       process.stderr.write(formatHelp(command));
       return 2;
     }
-    process.stdout.write(formatHelp(command));
+    process.stdout.write(hasHelpTopic(command) ? formatHelp(command) : commandUsage(row!));
     return 0;
   }
   const { rejectFlagsOutside, rejectUnknownFlags, usage } = await import("./flags.js");

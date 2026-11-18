@@ -120,6 +120,20 @@ describe("dispatch through the built CLI", () => {
     expect(result.stdout).toContain("four sampled checks");
   });
 
+  // F1 kernel review: publish, artifact-proof, stats, ingest and the corpus-* commands had no help
+  // page, so `<cmd> --help` and `help <cmd>` printed "unknown command" for a command that exists.
+  it("every command in the table answers --help and help <cmd> with its own help, exit 0", () => {
+    for (const command of COMMANDS) {
+      if (command.flags === "own") continue;
+      for (const args of [[command.name, "--help"], ["help", command.name]]) {
+        const result = lockstep(args);
+        expect(result.status, args.join(" ")).toBe(0);
+        expect(result.stdout, args.join(" ")).not.toMatch(/^unknown command/);
+        expect(result.stdout.length, args.join(" ")).toBeGreaterThan(0);
+      }
+    }
+  }, 120_000);
+
   it("the spec shortcut runs `run` on a file argument", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-shortcut-"));
     try {
