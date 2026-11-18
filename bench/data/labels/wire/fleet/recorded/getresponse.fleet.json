@@ -1,0 +1,186 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": false,
+      "source": "github:GetResponse/getresponse-api-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "0.0.2",
+        "releasedAt": "2015-11-25T12:38:33.000Z"
+      }
+    },
+    {
+      "id": "sdk:sdk-php",
+      "label": "sdk-php",
+      "judged": false,
+      "source": "github:GetResponse/sdk-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "3.0.0",
+        "releasedAt": "2023-08-22T11:22:52.000Z"
+      }
+    },
+    {
+      "id": "sdk:sdk-php-client",
+      "label": "sdk-php-client",
+      "judged": false,
+      "source": "github:GetResponse/sdk-php-client",
+      "release": {
+        "status": "ok",
+        "latestVersion": "2.0.1",
+        "releasedAt": "2023-08-22T11:21:15.000Z"
+      }
+    },
+    {
+      "id": "sdk:api-sdk-php",
+      "label": "api-sdk-php",
+      "judged": false,
+      "source": "github:GetResponse/api-sdk-php"
+    },
+    {
+      "id": "sdk:android",
+      "label": "android",
+      "judged": false,
+      "source": "github:GetResponse/Android-Developer-Kit"
+    },
+    {
+      "id": "sdk:ios",
+      "label": "ios",
+      "judged": false,
+      "source": "github:GetResponse/iOS-Developer-Kit"
+    },
+    {
+      "id": "docs",
+      "label": "docs",
+      "judged": false,
+      "source": "https://apireference.getresponse.com/"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "php: source is 1290 days ahead of the last release",
+      "detail": "The last commit is dated 2019-06-07 but packagist still serves 0.0.2, released 2015-11-25. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "https://repo.packagist.org/p2/getresponse/getresponse.json",
+          "line": 0,
+          "where": "0.0.2 released 2015-11-25"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "stale-release",
+      "severity": "medium",
+      "title": "php: last release is 2827 days behind sdk-php",
+      "detail": "packagist latest is 0.0.2, released 2015-11-25. The newest release in this fleet is dated 2023-08-22.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "https://repo.packagist.org/p2/getresponse/getresponse.json",
+          "line": 0,
+          "where": "0.0.2 released 2015-11-25"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "android: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from android, so its gaps are not reported as drift. Run lockstep routes github:GetResponse/Android-Developer-Kit to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:android"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F04",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "api-sdk-php: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from api-sdk-php, so its gaps are not reported as drift. Run lockstep routes github:GetResponse/api-sdk-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:api-sdk-php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F05",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "docs: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from docs, so its gaps are not reported as drift. Run lockstep routes https://apireference.getresponse.com/ to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "docs"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F06",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ios: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from ios, so its gaps are not reported as drift. Run lockstep routes github:GetResponse/iOS-Developer-Kit to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ios"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F07",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "php: not compared, extraction confidence is low: 14 of 25 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from php, so its gaps are not reported as drift. Run lockstep routes github:GetResponse/getresponse-api-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F08",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "sdk-php-client: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from sdk-php-client, so its gaps are not reported as drift. Run lockstep routes github:GetResponse/sdk-php-client to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:sdk-php-client"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F09",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "sdk-php: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from sdk-php, so its gaps are not reported as drift. Run lockstep routes github:GetResponse/sdk-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:sdk-php"
+      ],
+      "evidence": []
+    }
+  ]
+}

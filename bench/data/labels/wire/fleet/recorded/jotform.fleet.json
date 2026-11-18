@@ -1,0 +1,1707 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": true,
+      "source": "github:jotform/jotform-api-nodejs",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.0.1",
+        "releasedAt": "2023-12-27T14:06:49.320Z"
+      }
+    },
+    {
+      "id": "sdk:python",
+      "label": "python",
+      "judged": true,
+      "source": "github:jotform/jotform-api-python",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.2",
+        "releasedAt": "2022-08-05T12:55:32.704Z"
+      }
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": true,
+      "source": "github:jotform/jotform-api-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "dev-master",
+        "releasedAt": "2022-02-16T08:47:58+00:00"
+      }
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": true,
+      "source": "github:jotform/jotform-api-go",
+      "release": {
+        "status": "ok",
+        "latestVersion": "v2.0.0-20220216084719-035fd932c865",
+        "releasedAt": "2022-02-16T08:47:19.000Z"
+      }
+    },
+    {
+      "id": "sdk:java",
+      "label": "java",
+      "judged": true,
+      "source": "github:jotform/jotform-api-java"
+    },
+    {
+      "id": "sdk:android",
+      "label": "android",
+      "judged": false,
+      "source": "github:jotform/jotform-api-android"
+    },
+    {
+      "id": "sdk:ruby",
+      "label": "ruby",
+      "judged": true,
+      "source": "github:jotform/jotform-api-ruby"
+    },
+    {
+      "id": "sdk:csharp",
+      "label": "csharp",
+      "judged": false,
+      "source": "github:jotform/jotform-api-csharp"
+    },
+    {
+      "id": "sdk:scala",
+      "label": "scala",
+      "judged": false,
+      "source": "github:jotform/jotform-api-scala"
+    },
+    {
+      "id": "sdk:ios",
+      "label": "ios",
+      "judged": false,
+      "source": "github:jotform/jotform-api-ios"
+    },
+    {
+      "id": "docs",
+      "label": "docs",
+      "judged": true,
+      "source": "https://api.jotform.com/docs/"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/form/{formId}/properties/{key}: node, python, php, java, ruby and docs send GET, go sends POST",
+      "detail": "Surfaces disagree on the HTTP verb for /form/{}/properties/{}. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /form/{}/properties/{}",
+        "POST /form/{}/properties/{}"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 215,
+          "where": "Form.getPropertyByKey"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 497,
+          "where": "JotformAPIClient.get_form_property"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 490,
+          "where": "JotForm.getFormProperty"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 571,
+          "where": "JotForm.getFormProperty"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "JotForm.rb",
+          "line": 98,
+          "where": "JotForm.getFormProperty"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X GET \"https://api.jotform.com/form/{formID}/properties/{propertyKey}?apiKey=REDACTED\"",
+          "anchor": "#form-id-properties-key-curl"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 435,
+          "where": "jotformAPIClient.GetFormProperty"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/user/history: python, php, go, java, ruby and docs send GET, node sends POST",
+      "detail": "Surfaces disagree on the HTTP verb for /user/history. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /user/history",
+        "POST /user/history"
+      ],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 231,
+          "where": "JotformAPIClient.get_history"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 284,
+          "where": "JotForm.getHistory"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 275,
+          "where": "jotformAPIClient.GetHistory"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 384,
+          "where": "JotForm.getHistory"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "JotForm.rb",
+          "line": 78,
+          "where": "JotForm.getHistory"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X GET \"https://api.jotform.com/user/history?apiKey=REDACTED\"",
+          "anchor": "#user-history-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 137,
+          "where": "User.getHistory"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "prefix-drift",
+      "severity": "high",
+      "title": "node and docs use GET /v1/user/logout; python, php, go and java use /user/logout",
+      "detail": "The same operation is written with and without the /v1 prefix. node carries it on 1 route(s) and docs carries it on 2 route(s), so one of the two URLs is likely wrong for the configured base URL.",
+      "operations": [
+        "GET /v1/user/logout",
+        "GET /user/logout"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "docs"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 102,
+          "where": "User.logout"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X GET \"https://api.jotform.com/v1/user/logout\"",
+          "anchor": "#user-logout-curl"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 740,
+          "where": "JotformAPIClient.logout_user"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 685,
+          "where": "JotForm.logoutUser"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 610,
+          "where": "jotformAPIClient.LogoutUser"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 797,
+          "where": "JotForm.logoutUser"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/label: 7 operations in the docs, missing in every SDK",
+      "detail": "The docs document these operations and no SDK can call them. Users of every SDK have to write raw HTTP.",
+      "operations": [
+        "POST /label",
+        "DELETE /label/{}",
+        "GET /label/{}",
+        "PUT /label/{}",
+        "PUT /label/{}/add-resources",
+        "PUT /label/{}/remove-resources",
+        "GET /label/{}/resources"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:php",
+        "sdk:go",
+        "sdk:java",
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl --location --request POST 'https://api.jotform.com/label' \\ -d 'name=IT Operations' -d 'color=#FFDC7B' -d 'parent=01970c85084778e996bab3d509a148f0eda5' \\",
+          "anchor": "#post-label-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 31,
+          "where": "curl --location --request DELETE 'https://api.jotform.com/label/01970ca8dac37a72aeb31b17d489ed9e8247'",
+          "anchor": "#delete-label-id-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl --location 'https://api.jotform.com/label/0196f1f4cd4d79b28676d71465ad1da806a8'",
+          "anchor": "#get-label-id-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 25,
+          "where": "curl --location --request PUT 'https://api.jotform.com/label/0196f1f4cd5071db8ae8af4edfb17a214983' \\ --header 'Content-Type: application/json' \\ --data '{\"name\": \"Workplace Operations\", \"color\": \"#23F",
+          "anchor": "#put-label-id-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 27,
+          "where": "curl --location --request PUT 'https://api.jotform.com/label/0196f1f4cd5071db8ae8af4edfb17a214983/add-resources' \\ --header 'Content-Type: application/json' \\ --data '{\"resources\":[{\"id\":\"251464995493",
+          "anchor": "#put-label-id-add-resources-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 29,
+          "where": "curl --location --request PUT 'https://api.jotform.com/label/0196f1f4cd5071db8ae8af4edfb17a214983/remove-resources' \\ --header 'Content-Type: application/json' \\ --data '{\"resources\":[{\"id\":\"251464995",
+          "anchor": "#put-label-id-remove-resources-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl --location 'https://api.jotform.com/label/01970c85084778e996bab3d509a148f0eda5/resources?offset=0&limit=30&orderby=created_at&status=active'",
+          "anchor": "#get-label-id-resources-curl"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "/user: 3 operations in the docs, missing in every SDK",
+      "detail": "The docs document these operations and no SDK can call them. Users of every SDK have to write raw HTTP.",
+      "operations": [
+        "GET /user/invoices",
+        "GET /user/labels",
+        "GET /user/settings/{}"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:php",
+        "sdk:go",
+        "sdk:java",
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -H \"APIKEY: {apiKey}\" \"https://api.jotform.com/user/invoices\"",
+          "anchor": "#user-invoices-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl --location 'https://api.jotform.com/user/labels'",
+          "anchor": "#get-user-labels-curl"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X GET \"https://api.jotform.com/user/settings/{settingsKey}?apiKey=REDACTED\"",
+          "anchor": "#user-settings-key-curl"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/form: 11 operations in the docs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which the docs declare.",
+      "operations": [
+        "DELETE /form/{}",
+        "POST /form/{}/clone",
+        "PUT /form/{}/properties",
+        "DELETE /form/{}/question/{}",
+        "POST /form/{}/question/{}",
+        "POST /form/{}/questions",
+        "PUT /form/{}/questions",
+        "GET /form/{}/reports",
+        "POST /form/{}/reports",
+        "PUT /form/{}/submissions",
+        "DELETE /form/{}/webhooks/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 88,
+          "where": "Form.delete"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 707,
+          "where": "JotformAPIClient.delete_form"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 659,
+          "where": "JotForm.deleteForm"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 587,
+          "where": "jotformAPIClient.DeleteForm"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 771,
+          "where": "JotForm.deleteForm"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X DELETE \"https://api.jotform.com/form/{formID}?apiKey=REDACTED\"",
+          "anchor": "#delete-form-id-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 96,
+          "where": "Form.clone"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 567,
+          "where": "JotformAPIClient.clone_form"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 547,
+          "where": "JotForm.cloneForm"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 470,
+          "where": "jotformAPIClient.CloneForm"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 630,
+          "where": "JotForm.cloneForm"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST \"https://api.jotform.com/form/{formID}/clone?apiKey=REDACTED\"",
+          "anchor": "#post-form-id-clone-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 204,
+          "where": "Form.updatePropertiesJSON"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 658,
+          "where": "JotformAPIClient.set_multiple_form_properties"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 620,
+          "where": "JotForm.setMultipleFormProperties"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 542,
+          "where": "jotformAPIClient.SetMultipleFormProperties"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 715,
+          "where": "JotForm.setMultipleFormProperties"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X PUT -d '{\"properties\":{\"activeRedirect\":\"default\",\"formWidth\":\"650\",\"labelWidth\":\"150\"}}' \"https://api.jotform.com/form/{formID}/properties?apiKey=REDACTED\"",
+          "anchor": "#put-form-id-properties-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 174,
+          "where": "Form.deleteQuestion"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 580,
+          "where": "JotformAPIClient.delete_form_question"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 557,
+          "where": "JotForm.deleteFormQuestion"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 478,
+          "where": "jotformAPIClient.DeleteFormQuestion"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 640,
+          "where": "JotForm.deleteFormQuestion"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X DELETE \"https://api.jotform.com/form/{formID}/question/{questionID}?apiKey=REDACTED\"",
+          "anchor": "#delete-form-id-question-id-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 162,
+          "where": "Form.updateQuestionProperties"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 628,
+          "where": "JotformAPIClient.edit_form_question"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 596,
+          "where": "JotForm.editFormQuestion"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 518,
+          "where": "jotformAPIClient.EditFormQuestion"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 687,
+          "where": "JotForm.editFormQuestion"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"question[text]=New Text\" -d \"question[order]=3\" -d \"question[name]=New Name of Question\" \"https://api.jotform.com/form/{formID}/question/{questionID}?apiKey=REDACTED\"",
+          "anchor": "#post-form-id-question-id-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 113,
+          "where": "Form.addQuestion"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 597,
+          "where": "JotformAPIClient.create_form_question"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 571,
+          "where": "JotForm.createFormQuestion"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 493,
+          "where": "jotformAPIClient.CreateFormQuestion"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 658,
+          "where": "JotForm.createFormQuestion"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"question[type]=control_head\" -d \"question[text]=Header\" -d \"question[order]=1\" -d \"question[name]=clickTo\" \"https://api.jotform.com/form/{formID}/questions?apiKey=REDACTED\"",
+          "anchor": "#post-form-id-questions-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 140,
+          "where": "Form.addQuestions"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 610,
+          "where": "JotformAPIClient.create_form_questions"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 581,
+          "where": "JotForm.createFormQuestions"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 502,
+          "where": "jotformAPIClient.CreateFormQuestions"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/form: 2 operations in the docs, missing in python, php, go, java and ruby",
+      "detail": "python, php, go, java and ruby have no call site for these operations, which the docs declare.",
+      "operations": [
+        "POST /form",
+        "PUT /form"
+      ],
+      "surfaces": [
+        "sdk:python",
+        "sdk:php",
+        "sdk:go",
+        "sdk:java",
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 43,
+          "where": "Form.createForm"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"questions[0][type]=control_head\" -d \"questions[0][text]=Form Title\" -d \"questions[0][order]=1\" -d \"questions[0][name]=Header\" -d \"questions[1][type]=control_textbox\" -d \"questions[1][",
+          "anchor": "#post-forms-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 72,
+          "where": "Form.createFormJSON"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X PUT -d '{\"questions\":[{\"type\":\"control_head\",\"text\":\"Form Title\",\"order\":\"1\",\"name\":\"Header\"},{\"type\":\"control_textbox\",\"text\":\"Text Box Title\",\"order\":\"2\",\"name\":\"TextBox\",\"validation\":\"None\"",
+          "anchor": "#put-forms-curl"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/user: 5 operations in the docs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which the docs declare.",
+      "operations": [
+        "POST /user/forms",
+        "PUT /user/forms",
+        "POST /user/login",
+        "POST /user/register",
+        "POST /user/settings"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 155,
+          "where": "User.createForm"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 683,
+          "where": "JotformAPIClient.create_form"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 641,
+          "where": "JotForm.createForm"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 572,
+          "where": "jotformAPIClient.CreateForm"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 753,
+          "where": "JotForm.createForm"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"questions[0][type]=control_head\" -d \"questions[0][text]=Form Title\" -d \"questions[0][order]=1\" -d \"questions[0][name]=Header\" -d \"questions[1][type]=control_textbox\" -d \"questions[1][",
+          "anchor": "#post-user-forms-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 164,
+          "where": "User.createFormJSON"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 695,
+          "where": "JotformAPIClient.create_forms"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 650,
+          "where": "JotForm.createForms"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 580,
+          "where": "jotformAPIClient.CreateForms"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 762,
+          "where": "JotForm.createForms"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X PUT -d '{\"questions\":[{\"type\":\"control_head\",\"text\":\"Form Title\",\"order\":\"1\",\"name\":\"Header\"},{\"type\":\"control_textbox\",\"text\":\"Text Box Title\",\"order\":\"2\",\"name\":\"TextBox\",\"validation\":\"None\"",
+          "anchor": "#put-user-forms-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 89,
+          "where": "User.login"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 731,
+          "where": "JotformAPIClient.login_user"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 677,
+          "where": "JotForm.loginUser"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 603,
+          "where": "jotformAPIClient.LoginUser"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 789,
+          "where": "JotForm.loginUser"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"username=Username\" -d \"password=Password\" -d \"appName=Application Name\" -d \"access=Access Type\" \"https://api.jotform.com/user/login\"",
+          "anchor": "#user-login-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 75,
+          "where": "User.register"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 719,
+          "where": "JotformAPIClient.register_user"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 668,
+          "where": "JotForm.registerUser"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 595,
+          "where": "jotformAPIClient.RegisterUser"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 780,
+          "where": "JotForm.registerUser"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"username=Username\" -d \"password=Password\" -d \"email=Email\" \"https://api.jotform.com/user/register\"",
+          "anchor": "#user-register-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 128,
+          "where": "User.updateSettings"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 213,
+          "where": "JotformAPIClient.update_settings"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 270,
+          "where": "JotForm.updateSettings"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 261,
+          "where": "jotformAPIClient.UpdateSettings"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 376,
+          "where": "JotForm.updateSettings"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"email=new@email.com\" -d \"website=www.newwebsite.com\" \"https://api.jotform.com/user/settings?apiKey=REDACTED\"",
+          "anchor": "#post-user-settings-curl"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/folder: 2 operations in the docs, missing in go, java and ruby",
+      "detail": "go, java and ruby have no call site for these operations, which the docs declare.",
+      "operations": [
+        "POST /folder",
+        "PUT /folder/{}"
+      ],
+      "surfaces": [
+        "sdk:go",
+        "sdk:java",
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/folder.ts",
+          "line": 26,
+          "where": "Folder.create"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 419,
+          "where": "JotformAPIClient.create_folder"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 430,
+          "where": "JotForm.createFolder"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"name={folderName}\" -d \"color={hexColorCode}\" -d \"parent={parentFolderID}\" \"https://api.jotform.com/folder?apiKey=REDACTED\"",
+          "anchor": "#post-folder-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/folder.ts",
+          "line": 45,
+          "where": "Folder.update"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 444,
+          "where": "JotformAPIClient.update_folder"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 449,
+          "where": "JotForm.updateFolder"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X PUT -d '{\"name\": \"someFolderName\", \"color\": \"#FFFFFF\", \"forms\": [\"someFormID\", \"anotherFormID\"]}' \"https://api.jotform.com/folder/{folderID}?apiKey=REDACTED\"",
+          "anchor": "#put-folder-id-curl"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/submission: 2 operations in the docs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which the docs declare.",
+      "operations": [
+        "DELETE /submission/{}",
+        "POST /submission/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/submission.ts",
+          "line": 37,
+          "where": "Submission.delete"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 533,
+          "where": "JotformAPIClient.delete_submission"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 518,
+          "where": "JotForm.deleteSubmission"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 443,
+          "where": "jotformAPIClient.DeleteSubmission"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 599,
+          "where": "JotForm.deleteSubmission"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X DELETE \"https://api.jotform.com/submission/{submissionID}?apiKey=REDACTED\"",
+          "anchor": "#delete-submission-id-curl"
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/submission.ts",
+          "line": 27,
+          "where": "Submission.edit"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 554,
+          "where": "JotformAPIClient.edit_submission"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 538,
+          "where": "JotForm.editSubmission"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 462,
+          "where": "jotformAPIClient.EditSubmission"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 621,
+          "where": "JotForm.editSubmission"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X POST -d \"submission[1_first]=Johny\" -d \"submission[new]=1\" -d \"submission[flag]=0\" \"https://api.jotform.com/submission/{submissionID}?apiKey=REDACTED\"",
+          "anchor": "#post-submission-id-curl"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "DELETE /report/{reportId} in the docs, missing in ruby",
+      "detail": "ruby has no call site for this operation, which the docs declare.",
+      "operations": [
+        "DELETE /report/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/report.ts",
+          "line": 34,
+          "where": "Report.delete"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 764,
+          "where": "JotformAPIClient.delete_report"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 703,
+          "where": "JotForm.deleteReport"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 625,
+          "where": "jotformAPIClient.DeleteReport"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 815,
+          "where": "JotForm.deleteReport"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X DELETE \"https://api.jotform.com/report/{reportID}?apiKey=REDACTED\"",
+          "anchor": "#delete-report-id-curl"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /report/{reportId} in the docs, missing in go",
+      "detail": "go has no call site for this operation, which the docs declare.",
+      "operations": [
+        "GET /report/{}"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/report.ts",
+          "line": 26,
+          "where": "Report.get"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 395,
+          "where": "JotformAPIClient.get_report"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 412,
+          "where": "JotForm.getReport"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 543,
+          "where": "JotForm.getReport"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "JotForm.rb",
+          "line": 119,
+          "where": "JotForm.getReport"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X GET \"https://api.jotform.com/report/{reportID}?apiKey=REDACTED\"",
+          "anchor": "#report-id-curl"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /submission/{submissionId} in the docs, missing in go",
+      "detail": "go has no call site for this operation, which the docs declare.",
+      "operations": [
+        "GET /submission/{}"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/submission.ts",
+          "line": 18,
+          "where": "Submission.get"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 383,
+          "where": "JotformAPIClient.get_submission"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 403,
+          "where": "JotForm.getSubmission"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 534,
+          "where": "JotForm.getSubmission"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "JotForm.rb",
+          "line": 115,
+          "where": "JotForm.getSubmission"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X GET \"https://api.jotform.com/submission/{submissionID}?apiKey=REDACTED\"",
+          "anchor": "#submission-id-curl"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /system/plan/{plan} in the docs, missing in ruby",
+      "detail": "ruby has no call site for this operation, which the docs declare.",
+      "operations": [
+        "GET /system/plan/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/system.ts",
+          "line": 14,
+          "where": "System.getPlan"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 752,
+          "where": "JotformAPIClient.get_plan"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 694,
+          "where": "JotForm.getPlan"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 618,
+          "where": "jotformAPIClient.GetPlan"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 806,
+          "where": "JotForm.getPlan"
+        },
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 24,
+          "where": "curl -X GET \"https://api.jotform.com/system/plan/FREE\"",
+          "anchor": "#system-plan-planName-curl"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "GET /form/{formId}/submissions: parameter names differ between node and python",
+      "detail": "Parameters sent by some SDKs and not others: direction (not in python).",
+      "operations": [
+        "GET /form/{}/submissions"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 305,
+          "where": "Form.getSubmissions"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 285,
+          "where": "JotformAPIClient.get_form_submissions"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "GET /user/forms: parameter names differ between node and python",
+      "detail": "Parameters sent by some SDKs and not others: direction (not in python).",
+      "operations": [
+        "GET /user/forms"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 144,
+          "where": "User.getForms"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 148,
+          "where": "JotformAPIClient.get_forms"
+        }
+      ]
+    },
+    {
+      "id": "F17",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "GET /user/submissions: parameter names differ between node and python",
+      "detail": "Parameters sent by some SDKs and not others: direction (not in python).",
+      "operations": [
+        "GET /user/submissions"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/user.ts",
+          "line": 39,
+          "where": "User.getSubmissions"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 165,
+          "where": "JotformAPIClient.get_submissions"
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "POST /form/{formId}/properties called by node, python, php, go and java, not in the docs",
+      "detail": "Either the docs are missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /form/{}/properties"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:php",
+        "sdk:go",
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 192,
+          "where": "Form.updateProperties"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 645,
+          "where": "JotformAPIClient.set_form_properties"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 610,
+          "where": "JotForm.setFormProperties"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 533,
+          "where": "jotformAPIClient.SetFormProperties"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 705,
+          "where": "JotForm.setFormProperties"
+        }
+      ]
+    },
+    {
+      "id": "F19",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "DELETE /folder/{folderId} called by node, python and php, not in the docs",
+      "detail": "Either the docs are missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "DELETE /folder/{}"
+      ],
+      "surfaces": [
+        "sdk:node",
+        "sdk:python",
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "lib/folder.ts",
+          "line": 36,
+          "where": "Folder.delete"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 431,
+          "where": "JotformAPIClient.delete_folder"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 439,
+          "where": "JotForm.deleteFolder"
+        }
+      ]
+    },
+    {
+      "id": "F20",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "node: source is 719 days ahead of the last release",
+      "detail": "The last commit is dated 2025-12-15 but npm still serves 1.0.1, released 2023-12-27. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:node",
+          "file": "https://registry.npmjs.org/jotform",
+          "line": 0,
+          "where": "1.0.1 released 2023-12-27"
+        }
+      ]
+    },
+    {
+      "id": "F21",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "python: source is 543 days ahead of the last release",
+      "detail": "The last commit is dated 2024-01-30 but pypi still serves 1.2, released 2022-08-05. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "https://pypi.org/pypi/jotform/json",
+          "line": 0,
+          "where": "1.2 released 2022-08-05"
+        }
+      ]
+    },
+    {
+      "id": "F22",
+      "kind": "prefix-drift",
+      "severity": "low",
+      "title": "docs uses POST /v1/form/{myFormID}/webhooks; node, python, php, go, java and ruby use /form/{formId}/webhooks",
+      "detail": "The same operation is written with and without the /v1 prefix. docs carries it on 2 route(s), so one of the two URLs is likely wrong for the configured base URL.",
+      "operations": [
+        "POST /v1/form/{}/webhooks",
+        "POST /form/{}/webhooks"
+      ],
+      "surfaces": [
+        "docs"
+      ],
+      "evidence": [
+        {
+          "surface": "docs",
+          "file": "https://api.jotform.com/docs/",
+          "line": 4734,
+          "where": "curl -X POST -d \"webhookURL=http://my.webhook.url/connect-to-DB.ext\" -d \"apiKey={myApiKey}\" \"https://api.jotform.com/v1/form/{myFormID}/webhooks\"",
+          "anchor": "\"1. Authenticate with Query Parameters\""
+        },
+        {
+          "surface": "sdk:node",
+          "file": "lib/form.ts",
+          "line": 280,
+          "where": "Form.createWebhook"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "jotform.py",
+          "line": 358,
+          "where": "JotformAPIClient.create_form_webhook"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "JotForm.php",
+          "line": 384,
+          "where": "JotForm.createFormWebhook"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 369,
+          "where": "jotformAPIClient.CreateFormWebhook"
+        },
+        {
+          "surface": "sdk:java",
+          "file": "src/com/jotform/api/JotForm.java",
+          "line": 515,
+          "where": "JotForm.createFormWebhook"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "JotForm.rb",
+          "line": 127,
+          "where": "JotForm.createFormWebhook"
+        }
+      ]
+    },
+    {
+      "id": "F23",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "go: last release is 679 days behind node",
+      "detail": "go latest is v2.0.0-20220216084719-035fd932c865, released 2022-02-16. The newest release in this fleet is dated 2023-12-27.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:go",
+          "file": "https://proxy.golang.org/github.com/jotform/jotform-api-go/v2/@latest",
+          "line": 0,
+          "where": "v2.0.0-20220216084719-035fd932c865 released 2022-02-16"
+        }
+      ]
+    },
+    {
+      "id": "F24",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "php: last release is 679 days behind node",
+      "detail": "packagist latest is dev-master, released 2022-02-16. The newest release in this fleet is dated 2023-12-27.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "https://repo.packagist.org/p2/jotform/jotform-api-php~dev.json",
+          "line": 0,
+          "where": "dev-master released 2022-02-16"
+        }
+      ]
+    },
+    {
+      "id": "F25",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "python: last release is 509 days behind node",
+      "detail": "pypi latest is 1.2, released 2022-08-05. The newest release in this fleet is dated 2023-12-27.",
+      "operations": [],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "https://pypi.org/pypi/jotform/json",
+          "line": 0,
+          "where": "1.2 released 2022-08-05"
+        }
+      ]
+    },
+    {
+      "id": "F26",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "/user: 2 operations only in go",
+      "detail": "No other surface has these routes. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /user/report/{}",
+        "GET /user/submission/{}"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 394,
+          "where": "jotformAPIClient.GetReport"
+        },
+        {
+          "surface": "sdk:go",
+          "file": "v2/JotForm.go",
+          "line": 386,
+          "where": "jotformAPIClient.GetSubmission"
+        }
+      ]
+    },
+    {
+      "id": "F27",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "GET /generatePDF only in go",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /generatePDF"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:go",
+          "file": "v2/download.go",
+          "line": 62,
+          "where": "jotformAPIClient.DownloadSimplePDFSubmission"
+        }
+      ]
+    },
+    {
+      "id": "F28",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "GET /pdf-converter/{formID}/fill-pdf only in go",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /pdf-converter/{}/fill-pdf"
+      ],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:go",
+          "file": "v2/download.go",
+          "line": 16,
+          "where": "jotformAPIClient.DownloadRichPDFSubmission"
+        }
+      ]
+    },
+    {
+      "id": "F29",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "android: not compared, extraction confidence is low: 1 of 4 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from android, so its gaps are not reported as drift. Run lockstep routes github:jotform/jotform-api-android to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:android"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F30",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "csharp: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from csharp, so its gaps are not reported as drift. Run lockstep routes github:jotform/jotform-api-csharp to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:csharp"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F31",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ios: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from ios, so its gaps are not reported as drift. Run lockstep routes github:jotform/jotform-api-ios to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ios"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F32",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "scala: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from scala, so its gaps are not reported as drift. Run lockstep routes github:jotform/jotform-api-scala to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:scala"
+      ],
+      "evidence": []
+    }
+  ]
+}

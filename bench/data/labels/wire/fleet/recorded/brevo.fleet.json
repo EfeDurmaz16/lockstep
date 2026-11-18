@@ -1,0 +1,2637 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": false,
+      "source": "github:getbrevo/brevo-node",
+      "release": {
+        "status": "ok",
+        "latestVersion": "6.2.0",
+        "releasedAt": "2026-10-16T08:33:07.482Z"
+      }
+    },
+    {
+      "id": "sdk:python",
+      "label": "python",
+      "judged": true,
+      "source": "github:getbrevo/brevo-python",
+      "release": {
+        "status": "ok",
+        "latestVersion": "5.1.0",
+        "releasedAt": "2026-10-13T16:51:56.087Z"
+      }
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": false,
+      "source": "github:getbrevo/brevo-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "6.0.0",
+        "releasedAt": "2026-10-13T16:47:42.000Z"
+      }
+    },
+    {
+      "id": "sdk:ruby",
+      "label": "ruby",
+      "judged": false,
+      "source": "github:getbrevo/brevo-ruby",
+      "release": {
+        "status": "ok",
+        "latestVersion": "4.0.0",
+        "releasedAt": "2025-06-25T16:40:59.316Z"
+      }
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": false,
+      "source": "github:getbrevo/brevo-go",
+      "release": {
+        "status": "ok",
+        "latestVersion": "v1.1.3",
+        "releasedAt": "2025-02-07T11:05:02.000Z"
+      }
+    },
+    {
+      "id": "sdk:java",
+      "label": "java",
+      "judged": false,
+      "source": "github:getbrevo/brevo-java",
+      "release": {
+        "status": "not-found"
+      }
+    },
+    {
+      "id": "sdk:csharp",
+      "label": "csharp",
+      "judged": false,
+      "source": "github:getbrevo/brevo-csharp"
+    },
+    {
+      "id": "docs",
+      "label": "docs",
+      "judged": true,
+      "source": "https://developers.brevo.com/reference"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "GET /v3 in the docs, missing in python",
+      "detail": "python has no call site for this operation, which the docs declare.",
+      "operations": [
+        "GET /v3"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "docs",
+          "file": "https://developers.brevo.com/reference",
+          "line": 236,
+          "where": "GET /v3",
+          "anchor": "#tools-and-resources"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/loyalty: 50 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /loyalty/balance/programs/{}/active-balance",
+        "GET /loyalty/balance/programs/{}/balance-definitions",
+        "POST /loyalty/balance/programs/{}/balance-definitions",
+        "DELETE /loyalty/balance/programs/{}/balance-definitions/{}",
+        "GET /loyalty/balance/programs/{}/balance-definitions/{}",
+        "PUT /loyalty/balance/programs/{}/balance-definitions/{}",
+        "POST /loyalty/balance/programs/{}/balance-definitions/{}/limits",
+        "DELETE /loyalty/balance/programs/{}/balance-definitions/{}/limits/{}",
+        "GET /loyalty/balance/programs/{}/balance-definitions/{}/limits/{}",
+        "PUT /loyalty/balance/programs/{}/balance-definitions/{}/limits/{}",
+        "GET /loyalty/balance/programs/{}/contact-balances",
+        "POST /loyalty/balance/programs/{}/create-order",
+        "GET /loyalty/balance/programs/{}/subscriptions/{}/balances",
+        "POST /loyalty/balance/programs/{}/subscriptions/{}/balances",
+        "GET /loyalty/balance/programs/{}/transaction-history",
+        "POST /loyalty/balance/programs/{}/transactions",
+        "POST /loyalty/balance/programs/{}/transactions/{}/cancel",
+        "POST /loyalty/balance/programs/{}/transactions/{}/complete",
+        "GET /loyalty/config/programs",
+        "POST /loyalty/config/programs",
+        "DELETE /loyalty/config/programs/{}",
+        "GET /loyalty/config/programs/{}",
+        "PATCH /loyalty/config/programs/{}",
+        "PUT /loyalty/config/programs/{}",
+        "GET /loyalty/config/programs/{}/account-info",
+        "DELETE /loyalty/config/programs/{}/contact/{}",
+        "POST /loyalty/config/programs/{}/publish",
+        "DELETE /loyalty/config/programs/{}/subscription-members",
+        "POST /loyalty/config/programs/{}/subscription-members",
+        "POST /loyalty/config/programs/{}/subscriptions",
+        "GET /loyalty/offer/programs/{}/code-pools/{}/codes-count",
+        "GET /loyalty/offer/programs/{}/offers",
+        "POST /loyalty/offer/programs/{}/offers",
+        "GET /loyalty/offer/programs/{}/rewards/{}",
+        "POST /loyalty/offer/programs/{}/rewards/attribute",
+        "POST /loyalty/offer/programs/{}/rewards/redeem",
+        "POST /loyalty/offer/programs/{}/rewards/redeem/{}/complete",
+        "DELETE /loyalty/offer/programs/{}/rewards/revoke",
+        "POST /loyalty/offer/programs/{}/rewards/validate",
+        "GET /loyalty/offer/programs/{}/vouchers",
+        "POST /loyalty/tier/programs/{}/contacts/{}/tiers/{}",
+        "GET /loyalty/tier/programs/{}/tier-groups",
+        "POST /loyalty/tier/programs/{}/tier-groups",
+        "DELETE /loyalty/tier/programs/{}/tier-groups/{}",
+        "GET /loyalty/tier/programs/{}/tier-groups/{}",
+        "PUT /loyalty/tier/programs/{}/tier-groups/{}",
+        "POST /loyalty/tier/programs/{}/tier-groups/{}/tiers",
+        "GET /loyalty/tier/programs/{}/tiers",
+        "DELETE /loyalty/tier/programs/{}/tiers/{}",
+        "PUT /loyalty/tier/programs/{}/tiers/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 163,
+          "where": "RawBalanceClient.get_active_balances_api"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 293,
+          "where": "RawBalanceClient.get_balance_definition_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 466,
+          "where": "RawBalanceClient.create_balance_definition"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 916,
+          "where": "RawBalanceClient.delete_balance_definition"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 601,
+          "where": "RawBalanceClient.get_balance_definition"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 781,
+          "where": "RawBalanceClient.update_balance_definition"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1038,
+          "where": "RawBalanceClient.create_balance_limit"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1414,
+          "where": "RawBalanceClient.delete_balance_limit"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1163,
+          "where": "RawBalanceClient.get_balance_limit"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1299,
+          "where": "RawBalanceClient.update_balance_limit"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1532,
+          "where": "RawBalanceClient.get_contact_balances"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1669,
+          "where": "RawBalanceClient.create_balance_order"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1780,
+          "where": "RawBalanceClient.get_subscription_balances"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 1887,
+          "where": "RawBalanceClient.create_subscription_balances"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 2031,
+          "where": "RawBalanceClient.get_transaction_history_api"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 2183,
+          "where": "RawBalanceClient.begin_transaction"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 2300,
+          "where": "RawBalanceClient.cancel_transaction"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/balance/raw_client.py",
+          "line": 2401,
+          "where": "RawBalanceClient.complete_transaction"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 73,
+          "where": "RawProgramClient.get_lp_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 203,
+          "where": "RawProgramClient.create_new_lp"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 541,
+          "where": "RawProgramClient.delete_loyalty_program"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 311,
+          "where": "RawProgramClient.get_loyalty_program_info"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 647,
+          "where": "RawProgramClient.partially_update_loyalty_program"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 424,
+          "where": "RawProgramClient.update_loyalty_program"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 784,
+          "where": "RawProgramClient.get_parameter_subscription_info"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 890,
+          "where": "RawProgramClient.delete_contact_subscription"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 991,
+          "where": "RawProgramClient.publish_loyalty_program"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 1217,
+          "where": "RawProgramClient.delete_contact_members"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 1097,
+          "where": "RawProgramClient.subscribe_member_to_a_subscription"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/program/raw_client.py",
+          "line": 1341,
+          "where": "RawProgramClient.subscribe_to_loyalty_program"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 73,
+          "where": "RawRewardClient.get_code_count"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 190,
+          "where": "RawRewardClient.get_reward_page_api"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 324,
+          "where": "RawRewardClient.create_reward"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 1126,
+          "where": "RawRewardClient.get_reward_information"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 456,
+          "where": "RawRewardClient.create_voucher"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 618,
+          "where": "RawRewardClient.redeem_voucher"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 769,
+          "where": "RawRewardClient.complete_redeem_transaction"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 906,
+          "where": "RawRewardClient.revoke_vouchers"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 994,
+          "where": "RawRewardClient.validate_reward"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/reward/raw_client.py",
+          "line": 1269,
+          "where": "RawRewardClient.get_voucher_for_a_contact"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/contacts: 35 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /contacts",
+        "POST /contacts",
+        "DELETE /contacts/{}",
+        "GET /contacts/{}",
+        "PUT /contacts/{}",
+        "GET /contacts/{}/campaignStats",
+        "GET /contacts/attributes",
+        "DELETE /contacts/attributes/{}/{}",
+        "POST /contacts/attributes/{}/{}",
+        "PUT /contacts/attributes/{}/{}",
+        "DELETE /contacts/attributes/multiple-choice/{}/{}",
+        "POST /contacts/batch",
+        "GET /contacts/consent-groups",
+        "POST /contacts/consent-groups",
+        "DELETE /contacts/consent-groups/{}",
+        "GET /contacts/consent-groups/{}",
+        "PUT /contacts/consent-groups/{}",
+        "POST /contacts/doubleOptinConfirmation",
+        "POST /contacts/export",
+        "GET /contacts/folders",
+        "POST /contacts/folders",
+        "DELETE /contacts/folders/{}",
+        "GET /contacts/folders/{}",
+        "PUT /contacts/folders/{}",
+        "GET /contacts/folders/{}/lists",
+        "POST /contacts/import",
+        "GET /contacts/lists",
+        "POST /contacts/lists",
+        "DELETE /contacts/lists/{}",
+        "GET /contacts/lists/{}",
+        "PUT /contacts/lists/{}",
+        "GET /contacts/lists/{}/contacts",
+        "POST /contacts/lists/{}/contacts/add",
+        "POST /contacts/lists/{}/contacts/remove",
+        "GET /contacts/segments"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 129,
+          "where": "RawContactsClient.get_contacts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 246,
+          "where": "RawContactsClient.create_contact"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 2386,
+          "where": "RawContactsClient.delete_contact"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 2180,
+          "where": "RawContactsClient.get_contact_info"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 2290,
+          "where": "RawContactsClient.update_contact"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 2469,
+          "where": "RawContactsClient.get_contact_stats"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 330,
+          "where": "RawContactsClient.get_attributes"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 567,
+          "where": "RawContactsClient.delete_attribute"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 410,
+          "where": "RawContactsClient.create_attribute"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 490,
+          "where": "RawContactsClient.update_attribute"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 631,
+          "where": "RawContactsClient.delete_multi_attribute_options"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 691,
+          "where": "RawContactsClient.update_batch_contacts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/consent_groups/raw_client.py",
+          "line": 74,
+          "where": "RawConsentGroupsClient.get_consent_groups"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/consent_groups/raw_client.py",
+          "line": 174,
+          "where": "RawConsentGroupsClient.create_consent_group"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/consent_groups/raw_client.py",
+          "line": 452,
+          "where": "RawConsentGroupsClient.delete_consent_group"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/consent_groups/raw_client.py",
+          "line": 262,
+          "where": "RawConsentGroupsClient.get_consent_group"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/consent_groups/raw_client.py",
+          "line": 355,
+          "where": "RawConsentGroupsClient.update_consent_group"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 775,
+          "where": "RawContactsClient.create_doi_contact"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 870,
+          "where": "RawContactsClient.request_contact_export"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 968,
+          "where": "RawContactsClient.get_folders"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1027,
+          "where": "RawContactsClient.create_folder"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1222,
+          "where": "RawContactsClient.delete_folder"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1087,
+          "where": "RawContactsClient.get_folder"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1158,
+          "where": "RawContactsClient.update_folder"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1297,
+          "where": "RawContactsClient.get_folder_lists"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1414,
+          "where": "RawContactsClient.import_contacts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1503,
+          "where": "RawContactsClient.get_lists"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1565,
+          "where": "RawContactsClient.create_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1782,
+          "where": "RawContactsClient.delete_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1638,
+          "where": "RawContactsClient.get_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1717,
+          "where": "RawContactsClient.update_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1859,
+          "where": "RawContactsClient.get_contacts_from_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 1945,
+          "where": "RawContactsClient.add_contact_to_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 2021,
+          "where": "RawContactsClient.remove_contact_from_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/contacts/raw_client.py",
+          "line": 2104,
+          "where": "RawContactsClient.get_segments"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/crm: 31 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /crm/attributes",
+        "DELETE /crm/attributes/{}",
+        "PATCH /crm/attributes/{}",
+        "GET /crm/attributes/companies",
+        "GET /crm/attributes/deals",
+        "GET /crm/deals",
+        "POST /crm/deals",
+        "DELETE /crm/deals/{}",
+        "GET /crm/deals/{}",
+        "PATCH /crm/deals/{}",
+        "POST /crm/deals/import",
+        "PATCH /crm/deals/link-unlink/{}",
+        "GET /crm/files",
+        "POST /crm/files",
+        "DELETE /crm/files/{}",
+        "GET /crm/files/{}",
+        "GET /crm/files/{}/data",
+        "GET /crm/notes",
+        "POST /crm/notes",
+        "DELETE /crm/notes/{}",
+        "GET /crm/notes/{}",
+        "PATCH /crm/notes/{}",
+        "GET /crm/pipeline/details",
+        "GET /crm/pipeline/details/{}",
+        "GET /crm/pipeline/details/all",
+        "GET /crm/tasks",
+        "POST /crm/tasks",
+        "DELETE /crm/tasks/{}",
+        "GET /crm/tasks/{}",
+        "PATCH /crm/tasks/{}",
+        "GET /crm/tasktypes"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 629,
+          "where": "RawCompaniesClient.create_a_company_deal_attribute"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 693,
+          "where": "RawCompaniesClient.delete_an_attribute"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 765,
+          "where": "RawCompaniesClient.update_an_attribute"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 833,
+          "where": "RawCompaniesClient.get_company_attributes"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 51,
+          "where": "RawDealsClient.get_deal_attributes"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 152,
+          "where": "RawDealsClient.get_all_deals"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 235,
+          "where": "RawDealsClient.create_a_deal"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 505,
+          "where": "RawDealsClient.delete_a_deal"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 444,
+          "where": "RawDealsClient.get_a_deal"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 580,
+          "where": "RawDealsClient.update_a_deal"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 311,
+          "where": "RawDealsClient.import_deals_creation_and_updation"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 390,
+          "where": "RawDealsClient.link_and_unlink_a_deal_with_contacts_and_companies"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/files/raw_client.py",
+          "line": 76,
+          "where": "RawFilesClient.get_all_files"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/files/raw_client.py",
+          "line": 151,
+          "where": "RawFilesClient.upload_a_file"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/files/raw_client.py",
+          "line": 277,
+          "where": "RawFilesClient.delete_a_file"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/files/raw_client.py",
+          "line": 215,
+          "where": "RawFilesClient.download_a_file"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/files/raw_client.py",
+          "line": 335,
+          "where": "RawFilesClient.get_file_details"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/notes/raw_client.py",
+          "line": 77,
+          "where": "RawNotesClient.get_all_notes"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/notes/raw_client.py",
+          "line": 155,
+          "where": "RawNotesClient.create_a_note"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/notes/raw_client.py",
+          "line": 287,
+          "where": "RawNotesClient.delete_a_note"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/notes/raw_client.py",
+          "line": 225,
+          "where": "RawNotesClient.get_a_note"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/notes/raw_client.py",
+          "line": 363,
+          "where": "RawNotesClient.update_a_note"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 643,
+          "where": "RawDealsClient.get_pipeline_stages"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 745,
+          "where": "RawDealsClient.get_a_pipeline"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/deals/raw_client.py",
+          "line": 692,
+          "where": "RawDealsClient.get_all_pipelines"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/tasks/raw_client.py",
+          "line": 105,
+          "where": "RawTasksClient.get_all_tasks"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/tasks/raw_client.py",
+          "line": 216,
+          "where": "RawTasksClient.create_a_task"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/tasks/raw_client.py",
+          "line": 347,
+          "where": "RawTasksClient.delete_a_task"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/tasks/raw_client.py",
+          "line": 286,
+          "where": "RawTasksClient.get_a_task"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/tasks/raw_client.py",
+          "line": 449,
+          "where": "RawTasksClient.update_a_task"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/tasks/raw_client.py",
+          "line": 523,
+          "where": "RawTasksClient.get_all_task_types"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/corporate: 26 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /corporate/group",
+        "DELETE /corporate/group/{}",
+        "GET /corporate/group/{}",
+        "PUT /corporate/group/{}",
+        "PUT /corporate/group/unlink/{}/subAccounts",
+        "GET /corporate/groups",
+        "GET /corporate/invited/users",
+        "GET /corporate/ip",
+        "GET /corporate/masterAccount",
+        "POST /corporate/ssoToken",
+        "GET /corporate/subAccount",
+        "POST /corporate/subAccount",
+        "DELETE /corporate/subAccount/{}",
+        "GET /corporate/subAccount/{}",
+        "PUT /corporate/subAccount/{}/applications/toggle",
+        "PUT /corporate/subAccount/{}/plan",
+        "POST /corporate/subAccount/ip/associate",
+        "PUT /corporate/subAccount/ip/dissociate",
+        "POST /corporate/subAccount/key",
+        "POST /corporate/subAccount/ssoToken",
+        "PUT /corporate/subAccounts/plan",
+        "GET /corporate/user/{}/permissions",
+        "PUT /corporate/user/{}/permissions",
+        "PUT /corporate/user/invitation/{}/{}",
+        "POST /corporate/user/invitation/send",
+        "DELETE /corporate/user/revoke/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 80,
+          "where": "RawMasterAccountClient.create_a_new_group_of_sub_accounts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 322,
+          "where": "RawMasterAccountClient.delete_a_group"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 203,
+          "where": "RawMasterAccountClient.get_a_group_details"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 267,
+          "where": "RawMasterAccountClient.update_a_group_of_sub_accounts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 148,
+          "where": "RawMasterAccountClient.delete_sub_account_from_group"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 366,
+          "where": "RawMasterAccountClient.get_sub_account_groups"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 436,
+          "where": "RawMasterAccountClient.get_corporate_invited_users_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 493,
+          "where": "RawMasterAccountClient.list_of_all_i_ps"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 544,
+          "where": "RawMasterAccountClient.get_the_details_of_requested_master_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 601,
+          "where": "RawMasterAccountClient.generate_sso_token_to_access_admin_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 677,
+          "where": "RawMasterAccountClient.get_the_list_of_all_the_sub_accounts_of_the_master_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 754,
+          "where": "RawMasterAccountClient.create_a_new_sub_account_under_a_master_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1163,
+          "where": "RawMasterAccountClient.delete_a_sub_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1110,
+          "where": "RawMasterAccountClient.get_sub_account_details"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1292,
+          "where": "RawMasterAccountClient.enable_disable_sub_account_application_s"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1383,
+          "where": "RawMasterAccountClient.update_sub_account_plan"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 823,
+          "where": "RawMasterAccountClient.associate_an_ip_to_sub_accounts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 888,
+          "where": "RawMasterAccountClient.dissociate_an_ip_to_sub_accounts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 946,
+          "where": "RawMasterAccountClient.create_an_api_key_for_a_sub_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1035,
+          "where": "RawMasterAccountClient.generate_sso_token_to_access_sub_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1466,
+          "where": "RawMasterAccountClient.update_sub_accounts_plan"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1754,
+          "where": "RawMasterAccountClient.get_corporate_user_permission"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1818,
+          "where": "RawMasterAccountClient.change_admin_user_permissions"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1653,
+          "where": "RawMasterAccountClient.resend_cancel_admin_user_invitation"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1576,
+          "where": "RawMasterAccountClient.invite_admin_user"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/master_account/raw_client.py",
+          "line": 1707,
+          "where": "RawMasterAccountClient.revoke_an_admin_user"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/smtp: 22 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /smtp/blockedContacts",
+        "DELETE /smtp/blockedContacts/{}",
+        "GET /smtp/blockedDomains",
+        "POST /smtp/blockedDomains",
+        "DELETE /smtp/blockedDomains/{}",
+        "POST /smtp/deleteHardbounces",
+        "POST /smtp/email",
+        "DELETE /smtp/email/{}",
+        "GET /smtp/emails",
+        "GET /smtp/emails/{}",
+        "GET /smtp/emailStatus/{}",
+        "DELETE /smtp/log/{}",
+        "GET /smtp/statistics/aggregatedReport",
+        "GET /smtp/statistics/events",
+        "GET /smtp/statistics/reports",
+        "POST /smtp/template/preview",
+        "GET /smtp/templates",
+        "POST /smtp/templates",
+        "DELETE /smtp/templates/{}",
+        "GET /smtp/templates/{}",
+        "PUT /smtp/templates/{}",
+        "POST /smtp/templates/{}/sendTest"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 102,
+          "where": "RawTransactionalEmailsClient.get_transac_blocked_contacts"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 163,
+          "where": "RawTransactionalEmailsClient.unblock_or_resubscribe_a_transactional_contact"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 218,
+          "where": "RawTransactionalEmailsClient.get_blocked_domains"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 271,
+          "where": "RawTransactionalEmailsClient.block_new_domain"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 324,
+          "where": "RawTransactionalEmailsClient.delete_blocked_domain"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 392,
+          "where": "RawTransactionalEmailsClient.delete_hardbounces"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 511,
+          "where": "RawTransactionalEmailsClient.send_transac_email"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 604,
+          "where": "RawTransactionalEmailsClient.delete_scheduled_email_by_id"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 793,
+          "where": "RawTransactionalEmailsClient.get_transac_emails_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 859,
+          "where": "RawTransactionalEmailsClient.get_transac_email_content"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 689,
+          "where": "RawTransactionalEmailsClient.get_scheduled_email_by_id"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 934,
+          "where": "RawTransactionalEmailsClient.delete_an_smtp_transactional_log"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1011,
+          "where": "RawTransactionalEmailsClient.get_aggregated_smtp_report"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1114,
+          "where": "RawTransactionalEmailsClient.get_email_event_report"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1208,
+          "where": "RawTransactionalEmailsClient.get_smtp_report"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1270,
+          "where": "RawTransactionalEmailsClient.post_preview_smtp_email_templates"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1347,
+          "where": "RawTransactionalEmailsClient.get_smtp_templates"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1447,
+          "where": "RawTransactionalEmailsClient.create_smtp_template"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1701,
+          "where": "RawTransactionalEmailsClient.delete_smtp_template"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1519,
+          "where": "RawTransactionalEmailsClient.get_smtp_template"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1626,
+          "where": "RawTransactionalEmailsClient.update_smtp_template"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_emails/raw_client.py",
+          "line": 1765,
+          "where": "RawTransactionalEmailsClient.send_test_template"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/emailCampaigns: 13 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /emailCampaigns",
+        "POST /emailCampaigns",
+        "DELETE /emailCampaigns/{}",
+        "GET /emailCampaigns/{}",
+        "PUT /emailCampaigns/{}",
+        "GET /emailCampaigns/{}/abTestCampaignResult",
+        "POST /emailCampaigns/{}/exportRecipients",
+        "POST /emailCampaigns/{}/sendNow",
+        "POST /emailCampaigns/{}/sendReport",
+        "POST /emailCampaigns/{}/sendTest",
+        "GET /emailCampaigns/{}/sharedUrl",
+        "PUT /emailCampaigns/{}/status",
+        "POST /emailCampaigns/images"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 113,
+          "where": "RawEmailCampaignsClient.get_email_campaigns"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 326,
+          "where": "RawEmailCampaignsClient.create_email_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 860,
+          "where": "RawEmailCampaignsClient.delete_email_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 522,
+          "where": "RawEmailCampaignsClient.get_email_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 741,
+          "where": "RawEmailCampaignsClient.update_email_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 929,
+          "where": "RawEmailCampaignsClient.get_ab_test_campaign_result"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 1005,
+          "where": "RawEmailCampaignsClient.email_export_recipients"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 1077,
+          "where": "RawEmailCampaignsClient.send_email_campaign_now"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 1156,
+          "where": "RawEmailCampaignsClient.send_report"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 1230,
+          "where": "RawEmailCampaignsClient.send_test_email"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 1295,
+          "where": "RawEmailCampaignsClient.get_shared_template_url"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 1377,
+          "where": "RawEmailCampaignsClient.update_campaign_status"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/email_campaigns/raw_client.py",
+          "line": 449,
+          "where": "RawEmailCampaignsClient.upload_image_to_gallery"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/senders: 12 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /senders",
+        "POST /senders",
+        "DELETE /senders/{}",
+        "PUT /senders/{}",
+        "GET /senders/{}/ips",
+        "PUT /senders/{}/validate",
+        "GET /senders/domains",
+        "POST /senders/domains",
+        "DELETE /senders/domains/{}",
+        "GET /senders/domains/{}",
+        "PUT /senders/domains/{}/authenticate",
+        "GET /senders/ips"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/senders/raw_client.py",
+          "line": 78,
+          "where": "RawSendersClient.get_senders"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/senders/raw_client.py",
+          "line": 167,
+          "where": "RawSendersClient.create_sender"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/senders/raw_client.py",
+          "line": 395,
+          "where": "RawSendersClient.delete_sender"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/senders/raw_client.py",
+          "line": 319,
+          "where": "RawSendersClient.update_sender"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/senders/raw_client.py",
+          "line": 464,
+          "where": "RawSendersClient.get_ips_from_sender"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/senders/raw_client.py",
+          "line": 541,
+          "where": "RawSendersClient.validate_sender_by_otp"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/domains/raw_client.py",
+          "line": 59,
+          "where": "RawDomainsClient.get_domains"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/domains/raw_client.py",
+          "line": 125,
+          "where": "RawDomainsClient.create_domain"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/domains/raw_client.py",
+          "line": 269,
+          "where": "RawDomainsClient.delete_domain"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/domains/raw_client.py",
+          "line": 197,
+          "where": "RawDomainsClient.get_domain_configuration"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/domains/raw_client.py",
+          "line": 337,
+          "where": "RawDomainsClient.authenticate_domain"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/senders/raw_client.py",
+          "line": 240,
+          "where": "RawSendersClient.get_ips"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/conversations: 10 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /conversations/agentOnlinePing",
+        "POST /conversations/messages",
+        "DELETE /conversations/messages/{}",
+        "GET /conversations/messages/{}",
+        "PUT /conversations/messages/{}",
+        "POST /conversations/pushedMessages",
+        "DELETE /conversations/pushedMessages/{}",
+        "GET /conversations/pushedMessages/{}",
+        "PUT /conversations/pushedMessages/{}",
+        "PUT /conversations/visitorGroup"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 60,
+          "where": "RawConversationsClient.sets_agents_status_to_online_for23minutes"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 140,
+          "where": "RawConversationsClient.send_a_message_as_an_agent"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 345,
+          "where": "RawConversationsClient.delete_a_message_sent_by_an_agent"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 206,
+          "where": "RawConversationsClient.get_a_message"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 274,
+          "where": "RawConversationsClient.update_a_message_sent_by_an_agent"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 418,
+          "where": "RawConversationsClient.send_an_automated_message_to_a_visitor"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 621,
+          "where": "RawConversationsClient.delete_an_automated_message"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 482,
+          "where": "RawConversationsClient.get_an_automated_message"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 550,
+          "where": "RawConversationsClient.update_an_automated_message"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/conversations/raw_client.py",
+          "line": 678,
+          "where": "RawConversationsClient.set_visitor_group_assignment"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/smsCampaigns: 10 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /smsCampaigns",
+        "POST /smsCampaigns",
+        "DELETE /smsCampaigns/{}",
+        "GET /smsCampaigns/{}",
+        "PUT /smsCampaigns/{}",
+        "POST /smsCampaigns/{}/exportRecipients",
+        "POST /smsCampaigns/{}/sendNow",
+        "POST /smsCampaigns/{}/sendReport",
+        "POST /smsCampaigns/{}/sendTest",
+        "PUT /smsCampaigns/{}/status"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 82,
+          "where": "RawSmsCampaignsClient.get_sms_campaigns"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 174,
+          "where": "RawSmsCampaignsClient.create_sms_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 415,
+          "where": "RawSmsCampaignsClient.delete_sms_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 244,
+          "where": "RawSmsCampaignsClient.get_sms_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 342,
+          "where": "RawSmsCampaignsClient.update_sms_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 484,
+          "where": "RawSmsCampaignsClient.request_sms_recipient_export"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 556,
+          "where": "RawSmsCampaignsClient.send_sms_campaign_now"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 635,
+          "where": "RawSmsCampaignsClient.send_sms_report"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 709,
+          "where": "RawSmsCampaignsClient.send_test_sms"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_campaigns/raw_client.py",
+          "line": 780,
+          "where": "RawSmsCampaignsClient.update_sms_campaign_status"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/whatsappCampaigns: 9 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /whatsappCampaigns",
+        "POST /whatsappCampaigns",
+        "DELETE /whatsappCampaigns/{}",
+        "GET /whatsappCampaigns/{}",
+        "PUT /whatsappCampaigns/{}",
+        "GET /whatsappCampaigns/config",
+        "POST /whatsappCampaigns/template",
+        "GET /whatsappCampaigns/template-list",
+        "POST /whatsappCampaigns/template/approval/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 78,
+          "where": "RawWhatsAppCampaignsClient.get_whats_app_campaigns"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 158,
+          "where": "RawWhatsAppCampaignsClient.create_whats_app_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 653,
+          "where": "RawWhatsAppCampaignsClient.delete_whats_app_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 508,
+          "where": "RawWhatsAppCampaignsClient.get_whats_app_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 595,
+          "where": "RawWhatsAppCampaignsClient.update_whats_app_campaign"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 222,
+          "where": "RawWhatsAppCampaignsClient.get_whats_app_config"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 305,
+          "where": "RawWhatsAppCampaignsClient.create_whats_app_template"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 395,
+          "where": "RawWhatsAppCampaignsClient.get_whats_app_templates"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/whats_app_campaigns/raw_client.py",
+          "line": 457,
+          "where": "RawWhatsAppCampaignsClient.send_whats_app_template_approval"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/companies: 7 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /companies",
+        "POST /companies",
+        "DELETE /companies/{}",
+        "GET /companies/{}",
+        "PATCH /companies/{}",
+        "POST /companies/import",
+        "PATCH /companies/link-unlink/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 93,
+          "where": "RawCompaniesClient.get_all_companies"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 177,
+          "where": "RawCompaniesClient.create_a_company"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 454,
+          "where": "RawCompaniesClient.delete_a_company"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 390,
+          "where": "RawCompaniesClient.get_a_company"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 534,
+          "where": "RawCompaniesClient.update_a_company"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 254,
+          "where": "RawCompaniesClient.import_companies_creation_and_updation"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/companies/raw_client.py",
+          "line": 333,
+          "where": "RawCompaniesClient.link_and_unlink_company_with_contact_and_deal"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/organization: 7 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /organization/activities",
+        "GET /organization/invited/users",
+        "GET /organization/user/{}/permissions",
+        "PUT /organization/user/invitation/{}/{}",
+        "PUT /organization/user/invitation/revoke/{}",
+        "POST /organization/user/invitation/send",
+        "POST /organization/user/update/permissions"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/account/raw_client.py",
+          "line": 155,
+          "where": "RawAccountClient.get_account_activity"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/user/raw_client.py",
+          "line": 50,
+          "where": "RawUserClient.get_invited_users_list"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/user/raw_client.py",
+          "line": 496,
+          "where": "RawUserClient.get_user_permission"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/user/raw_client.py",
+          "line": 304,
+          "where": "RawUserClient.putresendcancelinvitation"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/user/raw_client.py",
+          "line": 104,
+          "where": "RawUserClient.put_revoke_user_permission"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/user/raw_client.py",
+          "line": 235,
+          "where": "RawUserClient.inviteuser"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/user/raw_client.py",
+          "line": 434,
+          "where": "RawUserClient.edit_user_permission"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/ecommerce: 6 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /ecommerce/activate",
+        "GET /ecommerce/attribution/metrics",
+        "GET /ecommerce/attribution/metrics/{}/{}",
+        "GET /ecommerce/attribution/products/{}/{}",
+        "GET /ecommerce/config/displayCurrency",
+        "POST /ecommerce/config/displayCurrency"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 408,
+          "where": "RawEcommerceClient.activate_the_e_commerce_app"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 489,
+          "where": "RawEcommerceClient.get_attribution_metrics_for_one_or_more_brevo_campaigns_or_workflows"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 558,
+          "where": "RawEcommerceClient.get_detailed_attribution_metrics_for_a_single_brevo_campaign_or_workflow"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 619,
+          "where": "RawEcommerceClient.get_attributed_product_sales_for_a_single_brevo_campaign_or_workflow"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 670,
+          "where": "RawEcommerceClient.get_the_iso4217compliant_display_currency_code_for_your_brevo_account"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 746,
+          "where": "RawEcommerceClient.set_config_display_currency"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/transactionalSMS: 6 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /transactionalSMS/send",
+        "POST /transactionalSMS/sms",
+        "GET /transactionalSMS/statistics/aggregatedReport",
+        "GET /transactionalSMS/statistics/events",
+        "GET /transactionalSMS/statistics/reports",
+        "GET /transactionalSMS/templates"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_sms/raw_client.py",
+          "line": 97,
+          "where": "RawTransactionalSmsClient.send_async_transactional_sms"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_sms/raw_client.py",
+          "line": 205,
+          "where": "RawTransactionalSmsClient.send_transac_sms"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_sms/raw_client.py",
+          "line": 311,
+          "where": "RawTransactionalSmsClient.get_transac_aggregated_sms_report"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_sms/raw_client.py",
+          "line": 406,
+          "where": "RawTransactionalSmsClient.get_sms_events"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_sms/raw_client.py",
+          "line": 490,
+          "where": "RawTransactionalSmsClient.get_transac_sms_report"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/sms_templates/raw_client.py",
+          "line": 50,
+          "where": "RawSmsTemplatesClient.get_sms_templates"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/webhooks: 6 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /webhooks",
+        "POST /webhooks",
+        "DELETE /webhooks/{}",
+        "GET /webhooks/{}",
+        "PUT /webhooks/{}",
+        "POST /webhooks/export"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/webhooks/raw_client.py",
+          "line": 82,
+          "where": "RawWebhooksClient.get_webhooks"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/webhooks/raw_client.py",
+          "line": 196,
+          "where": "RawWebhooksClient.create_webhook"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/webhooks/raw_client.py",
+          "line": 601,
+          "where": "RawWebhooksClient.delete_webhook"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/webhooks/raw_client.py",
+          "line": 405,
+          "where": "RawWebhooksClient.get_webhook"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/webhooks/raw_client.py",
+          "line": 518,
+          "where": "RawWebhooksClient.update_webhook"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/webhooks/raw_client.py",
+          "line": 321,
+          "where": "RawWebhooksClient.export_webhooks_history"
+        }
+      ]
+    },
+    {
+      "id": "F17",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/feeds: 5 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /feeds",
+        "POST /feeds",
+        "DELETE /feeds/{}",
+        "GET /feeds/{}",
+        "PUT /feeds/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/external_feeds/raw_client.py",
+          "line": 111,
+          "where": "RawExternalFeedsClient.get_all_external_feeds"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/external_feeds/raw_client.py",
+          "line": 240,
+          "where": "RawExternalFeedsClient.create_external_feed"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/external_feeds/raw_client.py",
+          "line": 542,
+          "where": "RawExternalFeedsClient.delete_external_feed"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/external_feeds/raw_client.py",
+          "line": 332,
+          "where": "RawExternalFeedsClient.get_external_feed_by_uuid"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/external_feeds/raw_client.py",
+          "line": 452,
+          "where": "RawExternalFeedsClient.update_external_feed"
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/products: 5 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /products",
+        "POST /products",
+        "GET /products/{}",
+        "POST /products/{}/alerts/back_in_stock",
+        "POST /products/batch"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 1199,
+          "where": "RawEcommerceClient.get_products"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 1341,
+          "where": "RawEcommerceClient.create_update_product"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 1496,
+          "where": "RawEcommerceClient.get_product_info"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 1566,
+          "where": "RawEcommerceClient.create_product_alert"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 1430,
+          "where": "RawEcommerceClient.create_update_batch_products"
+        }
+      ]
+    },
+    {
+      "id": "F19",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/categories: 4 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /categories",
+        "POST /categories",
+        "GET /categories/{}",
+        "POST /categories/batch"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 119,
+          "where": "RawEcommerceClient.get_categories"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 206,
+          "where": "RawEcommerceClient.create_update_category"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 347,
+          "where": "RawEcommerceClient.get_category_info"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 281,
+          "where": "RawEcommerceClient.create_update_batch_category"
+        }
+      ]
+    },
+    {
+      "id": "F20",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/couponCollections: 4 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /couponCollections",
+        "POST /couponCollections",
+        "GET /couponCollections/{}",
+        "PATCH /couponCollections/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/coupons/raw_client.py",
+          "line": 66,
+          "where": "RawCouponsClient.get_coupon_collections"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/coupons/raw_client.py",
+          "line": 156,
+          "where": "RawCouponsClient.create_coupon_collection"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/coupons/raw_client.py",
+          "line": 232,
+          "where": "RawCouponsClient.get_coupon_collection"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/coupons/raw_client.py",
+          "line": 327,
+          "where": "RawCouponsClient.update_coupon_collection"
+        }
+      ]
+    },
+    {
+      "id": "F21",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/objects: 4 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /objects/{}/associated-records",
+        "POST /objects/{}/batch/delete",
+        "POST /objects/{}/batch/upsert",
+        "GET /objects/{}/records"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/custom_objects/raw_client.py",
+          "line": 461,
+          "where": "RawCustomObjectsClient.get_associated_records"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/custom_objects/raw_client.py",
+          "line": 328,
+          "where": "RawCustomObjectsClient.batch_delete_object_records"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/custom_objects/raw_client.py",
+          "line": 109,
+          "where": "RawCustomObjectsClient.upsertrecords"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/custom_objects/raw_client.py",
+          "line": 226,
+          "where": "RawCustomObjectsClient.getrecords"
+        }
+      ]
+    },
+    {
+      "id": "F22",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/events: 3 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /events",
+        "POST /events",
+        "POST /events/batch"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/event/raw_client.py",
+          "line": 84,
+          "where": "RawEventClient.get_events"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/event/raw_client.py",
+          "line": 191,
+          "where": "RawEventClient.create_event"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/event/raw_client.py",
+          "line": 275,
+          "where": "RawEventClient.create_batch_events"
+        }
+      ]
+    },
+    {
+      "id": "F23",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/inbound: 3 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /inbound/attachments/{}",
+        "GET /inbound/events",
+        "GET /inbound/events/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/inbound_parsing/raw_client.py",
+          "line": 196,
+          "where": "RawInboundParsingClient.get_inbound_email_attachment"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/inbound_parsing/raw_client.py",
+          "line": 68,
+          "where": "RawInboundParsingClient.get_inbound_email_events"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/inbound_parsing/raw_client.py",
+          "line": 130,
+          "where": "RawInboundParsingClient.get_inbound_email_events_by_uuid"
+        }
+      ]
+    },
+    {
+      "id": "F24",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/orders: 3 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /orders",
+        "POST /orders/status",
+        "POST /orders/status/batch"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 859,
+          "where": "RawEcommerceClient.get_orders"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 963,
+          "where": "RawEcommerceClient.create_order"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/ecommerce/raw_client.py",
+          "line": 1043,
+          "where": "RawEcommerceClient.create_batch_order"
+        }
+      ]
+    },
+    {
+      "id": "F25",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/payments: 3 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /payments/requests",
+        "DELETE /payments/requests/{}",
+        "GET /payments/requests/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/payments/raw_client.py",
+          "line": 72,
+          "where": "RawPaymentsClient.create_payment_request"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/payments/raw_client.py",
+          "line": 250,
+          "where": "RawPaymentsClient.delete_payment_request"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/payments/raw_client.py",
+          "line": 164,
+          "where": "RawPaymentsClient.get_payment_request"
+        }
+      ]
+    },
+    {
+      "id": "F26",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/processes: 2 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /processes",
+        "GET /processes/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/process/raw_client.py",
+          "line": 78,
+          "where": "RawProcessClient.get_processes"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/process/raw_client.py",
+          "line": 155,
+          "where": "RawProcessClient.get_process"
+        }
+      ]
+    },
+    {
+      "id": "F27",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "/whatsapp: 2 operations called by python, not in the docs",
+      "detail": "Either the docs are missing operations the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /whatsapp/sendMessage",
+        "GET /whatsapp/statistics/events"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_whats_app/raw_client.py",
+          "line": 49,
+          "where": "RawTransactionalWhatsAppClient.send_whatsapp_message"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/transactional_whats_app/raw_client.py",
+          "line": 138,
+          "where": "RawTransactionalWhatsAppClient.get_whatsapp_event_report"
+        }
+      ]
+    },
+    {
+      "id": "F28",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "GET /account called by python, not in the docs",
+      "detail": "Either the docs are missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /account"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/account/raw_client.py",
+          "line": 61,
+          "where": "RawAccountClient.get_account"
+        }
+      ]
+    },
+    {
+      "id": "F29",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "GET /wallet/passes/{passId}/installUrl/{contactId} called by python, not in the docs",
+      "detail": "Either the docs are missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /wallet/passes/{}/installUrl/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/wallet/raw_client.py",
+          "line": 50,
+          "where": "RawWalletClient.get_wallet_pass_install_url"
+        }
+      ]
+    },
+    {
+      "id": "F30",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "POST /../realms/partner/oauth/token called by python, not in the docs",
+      "detail": "Either the docs are missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /../realms/partner/oauth/token"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/o_auth/raw_client.py",
+          "line": 51,
+          "where": "RawOAuthClient.get_o_auth_m2m_token"
+        }
+      ]
+    },
+    {
+      "id": "F31",
+      "kind": "undocumented",
+      "severity": "low",
+      "title": "POST /coupons called by python, not in the docs",
+      "detail": "Either the docs are missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "POST /coupons"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "src/brevo/coupons/raw_client.py",
+          "line": 407,
+          "where": "RawCouponsClient.create_coupons"
+        }
+      ]
+    },
+    {
+      "id": "F32",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "go: last release is 616 days behind node",
+      "detail": "go latest is v1.1.3, released 2025-02-07. The newest release in this fleet is dated 2026-10-16.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:go",
+          "file": "https://proxy.golang.org/github.com/getbrevo/brevo-go/@latest",
+          "line": 0,
+          "where": "v1.1.3 released 2025-02-07"
+        }
+      ]
+    },
+    {
+      "id": "F33",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "ruby: last release is 478 days behind node",
+      "detail": "rubygems latest is 4.0.0, released 2025-06-25. The newest release in this fleet is dated 2026-10-16.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "https://rubygems.org/api/v1/gems/brevo.json",
+          "line": 0,
+          "where": "4.0.0 released 2025-06-25"
+        }
+      ]
+    },
+    {
+      "id": "F34",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "csharp: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from csharp, so its gaps are not reported as drift. Run lockstep routes github:getbrevo/brevo-csharp to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:csharp"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F35",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "go: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from go, so its gaps are not reported as drift. Run lockstep routes github:getbrevo/brevo-go to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F36",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "java: not compared, extraction confidence is low: 436 of 552 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from java, so its gaps are not reported as drift. Run lockstep routes github:getbrevo/brevo-java to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F37",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "node: not compared, extraction confidence is low: 285 of 577 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from node, so its gaps are not reported as drift. Run lockstep routes github:getbrevo/brevo-node to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F38",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "php: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from php, so its gaps are not reported as drift. Run lockstep routes github:getbrevo/brevo-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F39",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ruby: not compared, extraction confidence is low: 47 of 162 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from ruby, so its gaps are not reported as drift. Run lockstep routes github:getbrevo/brevo-ruby to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F40",
+      "kind": "not-published",
+      "severity": "info",
+      "title": "java: com.brevo:brevo is not on maven",
+      "detail": "The manifest names com.brevo:brevo, but the registry has no such package (the registry answered but lists no version). Users can only install this SDK from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.brevo+AND+a:brevo&rows=1&wt=json",
+          "line": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1347 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": false,
+      "source": "github:ActiveCampaign/postmark.js",
+      "release": {
+        "status": "ok",
+        "latestVersion": "5.1.1",
+        "releasedAt": "2026-11-10T21:09:31.833Z"
+      }
+    },
+    {
+      "id": "sdk:python",
+      "label": "python",
+      "judged": true,
+      "source": "github:ActiveCampaign/postmark-python",
+      "release": {
+        "status": "ok",
+        "latestVersion": "0.5.0",
+        "releasedAt": "2026-10-29T22:41:24.895Z"
+      }
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": true,
+      "source": "github:ActiveCampaign/postmark-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "v7.0.0",
+        "releasedAt": "2025-07-11T11:40:30.000Z"
+      }
+    },
+    {
+      "id": "sdk:ruby",
+      "label": "ruby",
+      "judged": true,
+      "source": "github:ActiveCampaign/postmark-gem",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.25.1",
+        "releasedAt": "2024-06-20T05:03:05.563Z"
+      }
+    },
+    {
+      "id": "sdk:java",
+      "label": "java",
+      "judged": false,
+      "source": "github:ActiveCampaign/postmark-java",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.11.1",
+        "releasedAt": "2023-12-19T11:11:17.000Z"
+      }
+    },
+    {
+      "id": "sdk:dotnet",
+      "label": "dotnet",
+      "judged": false,
+      "source": "github:ActiveCampaign/postmark-dotnet"
+    },
+    {
+      "id": "sdk:cli",
+      "label": "cli",
+      "judged": false,
+      "source": "github:ActiveCampaign/postmark-cli",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.6.19",
+        "releasedAt": "2024-02-02T00:55:00.116Z"
+      }
+    },
+    {
+      "id": "docs",
+      "label": "docs",
+      "judged": false,
+      "source": "https://postmarkapp.com/developer/api/overview"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/messages: 11 operations in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /messages/inbound",
+        "PUT /messages/inbound/{}/bypass",
+        "GET /messages/inbound/{}/details",
+        "PUT /messages/inbound/{}/retry",
+        "GET /messages/outbound",
+        "GET /messages/outbound/{}/details",
+        "GET /messages/outbound/{}/dump",
+        "GET /messages/outbound/clicks",
+        "GET /messages/outbound/clicks/{}",
+        "GET /messages/outbound/opens",
+        "GET /messages/outbound/opens/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/inbound/manager.py",
+          "line": 52,
+          "where": "InboundManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 570,
+          "where": "PostmarkClient.getInboundMessages"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/inbound/manager.py",
+          "line": 70,
+          "where": "InboundManager.bypass"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 595,
+          "where": "PostmarkClient.bypassInboundMessageRules"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/inbound/manager.py",
+          "line": 63,
+          "where": "InboundManager.get"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 582,
+          "where": "PostmarkClient.getInboundMessageDetails"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/inbound/manager.py",
+          "line": 77,
+          "where": "InboundManager.retry"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 607,
+          "where": "PostmarkClient.retryInboundMessageHook"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 309,
+          "where": "OutboundManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 500,
+          "where": "PostmarkClient.getOutboundMessages"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 351,
+          "where": "OutboundManager.get"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 512,
+          "where": "PostmarkClient.getOutboundMessageDetails"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 356,
+          "where": "OutboundManager.get_dump"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 525,
+          "where": "PostmarkClient.getOutboundMessageDump"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 519,
+          "where": "OutboundManager.list_clicks"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 723,
+          "where": "PostmarkClient.getClickStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 536,
+          "where": "OutboundManager.list_message_clicks"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 764,
+          "where": "PostmarkClient.getClickStatisticsForMessage"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 426,
+          "where": "OutboundManager.list_opens"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 665,
+          "where": "PostmarkClient.getOpenStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 443,
+          "where": "OutboundManager.list_message_opens"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 742,
+          "where": "PostmarkClient.getOpenStatisticsForMessage"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/stats: 11 operations in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /stats/outbound/bounces",
+        "GET /stats/outbound/clicks",
+        "GET /stats/outbound/clicks/browserfamilies",
+        "GET /stats/outbound/clicks/location",
+        "GET /stats/outbound/clicks/platforms",
+        "GET /stats/outbound/opens",
+        "GET /stats/outbound/opens/emailclients",
+        "GET /stats/outbound/opens/platforms",
+        "GET /stats/outbound/sends",
+        "GET /stats/outbound/spam",
+        "GET /stats/outbound/tracked"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 80,
+          "where": "StatsManager.bounce_counts"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 845,
+          "where": "PostmarkClient.getOutboundBounceStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 164,
+          "where": "StatsManager.click_counts"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1028,
+          "where": "PostmarkClient.getOutboundClickStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 178,
+          "where": "StatsManager.browser_usage"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1055,
+          "where": "PostmarkClient.getOutboundClickBrowserFamilyStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 206,
+          "where": "StatsManager.click_location"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1111,
+          "where": "PostmarkClient.getOutboundClickLocationStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 192,
+          "where": "StatsManager.browser_platform_usage"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1083,
+          "where": "PostmarkClient.getOutboundClickBrowserPlatformStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 122,
+          "where": "StatsManager.open_counts"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 926,
+          "where": "PostmarkClient.getOutboundOpenStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 150,
+          "where": "StatsManager.email_client_usage"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 980,
+          "where": "PostmarkClient.getOutboundEmailClientStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 136,
+          "where": "StatsManager.platform_usage"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 953,
+          "where": "PostmarkClient.getOutboundPlatformStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 66,
+          "where": "StatsManager.sent_counts"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 818,
+          "where": "PostmarkClient.getOutboundSendStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 94,
+          "where": "StatsManager.spam_counts"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 872,
+          "where": "PostmarkClient.getOutboundSpamComplaintStatistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 108,
+          "where": "StatsManager.tracked_counts"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 899,
+          "where": "PostmarkClient.getOutboundTrackedStatistics"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/domains: 3 operations in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /domains",
+        "PUT /domains/{}/verifyDkim",
+        "PUT /domains/{}/verifyReturnPath"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/domains/manager.py",
+          "line": 29,
+          "where": "DomainManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkAdminClient.php",
+          "line": 317,
+          "where": "PostmarkAdminClient.listDomains"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/domains/manager.py",
+          "line": 89,
+          "where": "DomainManager.verify_dkim"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkAdminClient.php",
+          "line": 403,
+          "where": "PostmarkAdminClient.verifyDKIM"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/domains/manager.py",
+          "line": 94,
+          "where": "DomainManager.verify_return_path"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkAdminClient.php",
+          "line": 416,
+          "where": "PostmarkAdminClient.verifyReturnPath"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/triggers: 3 operations in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /triggers/inboundrules",
+        "POST /triggers/inboundrules",
+        "DELETE /triggers/inboundrules/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/inbound_rules/manager.py",
+          "line": 13,
+          "where": "InboundRuleManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1144,
+          "where": "PostmarkClient.listInboundRuleTriggers"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/inbound_rules/manager.py",
+          "line": 27,
+          "where": "InboundRuleManager.create"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1126,
+          "where": "PostmarkClient.createInboundRuleTrigger"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/inbound_rules/manager.py",
+          "line": 32,
+          "where": "InboundRuleManager.delete"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1156,
+          "where": "PostmarkClient.deleteInboundRuleTrigger"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/message-streams: 2 operations in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /message-streams",
+        "GET /message-streams/{}/suppressions/dump"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/streams/manager.py",
+          "line": 32,
+          "where": "StreamManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1560,
+          "where": "PostmarkClient.listMessageStreams"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/suppressions/manager.py",
+          "line": 45,
+          "where": "SuppressionManager.dump"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1491,
+          "where": "PostmarkClient.getSuppressions"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/senders: 2 operations in other SDKs, missing in php",
+      "detail": "php has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /senders/{}/requestnewdkim",
+        "POST /senders/{}/verifyspf"
+      ],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/signatures/manager.py",
+          "line": 132,
+          "where": "SenderSignatureManager.request_new_dkim"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/account_api_client.rb",
+          "line": 56,
+          "where": "AccountApiClient.request_new_sender_dkim"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/signatures/manager.py",
+          "line": 122,
+          "where": "SenderSignatureManager.verify_spf"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/account_api_client.rb",
+          "line": 51,
+          "where": "AccountApiClient.verified_sender_spf?"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /bounces in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /bounces"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/bounces/manager.py",
+          "line": 85,
+          "where": "BounceManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 340,
+          "where": "PostmarkClient.getBounces"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /senders in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /senders"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/signatures/manager.py",
+          "line": 30,
+          "where": "SenderSignatureManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkAdminClient.php",
+          "line": 218,
+          "where": "PostmarkAdminClient.listSenderSignatures"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /servers in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /servers"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/servers/account_manager.py",
+          "line": 200,
+          "where": "AccountServerManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkAdminClient.php",
+          "line": 64,
+          "where": "PostmarkAdminClient.listServers"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /templates in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /templates"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/templates/manager.py",
+          "line": 96,
+          "where": "TemplateManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1285,
+          "where": "PostmarkClient.listTemplates"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /webhooks in other SDKs, missing in ruby",
+      "detail": "ruby has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /webhooks"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/webhooks/manager.py",
+          "line": 24,
+          "where": "WebhookManager.list"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1347,
+          "where": "PostmarkClient.getWebhookConfigurations"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /domains/{domain_id}/verifyspf in other SDKs, missing in php",
+      "detail": "php has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /domains/{}/verifyspf"
+      ],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/domains/manager.py",
+          "line": 104,
+          "where": "DomainManager.verify_spf"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/account_api_client.rb",
+          "line": 102,
+          "where": "AccountApiClient.verified_domain_spf?"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "PUT /templates/push in other SDKs, missing in php",
+      "detail": "php has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "PUT /templates/push"
+      ],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/templates/account_manager.py",
+          "line": 23,
+          "where": "AccountTemplateManager.push"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/account_api_client.rb",
+          "line": 145,
+          "where": "AccountApiClient.push_templates"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "PUT /webhooks/{id} in other SDKs, missing in python",
+      "detail": "python has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "PUT /webhooks/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1415,
+          "where": "PostmarkClient.editWebhookConfiguration"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 325,
+          "where": "ApiClient.update_webhook"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "PATCH /message-streams/{stream_id}: parameter names differ between php and ruby",
+      "detail": "Parameters sent by some SDKs and not others: Name (not in ruby); Description (not in ruby); deep (not in php).",
+      "operations": [
+        "PATCH /message-streams/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby",
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1531,
+          "where": "PostmarkClient.editMessageStream"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 352,
+          "where": "ApiClient.update_message_stream"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "POST /message-streams: parameter names differ between php and ruby",
+      "detail": "Parameters sent by some SDKs and not others: ID (not in ruby); MessageStreamType (not in ruby); Name (not in ruby); Description (not in ruby); deep (not in php).",
+      "operations": [
+        "POST /message-streams"
+      ],
+      "surfaces": [
+        "sdk:ruby",
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1513,
+          "where": "PostmarkClient.createMessageStream"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 347,
+          "where": "ApiClient.create_message_stream"
+        }
+      ]
+    },
+    {
+      "id": "F17",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "POST /message-streams/{stream_id}/suppressions: parameter names differ between python, php and ruby",
+      "detail": "Parameters sent by some SDKs and not others: email_address (not in python and php).",
+      "operations": [
+        "POST /message-streams/{}/suppressions"
+      ],
+      "surfaces": [
+        "sdk:python",
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/suppressions/manager.py",
+          "line": 63,
+          "where": "SuppressionManager.create"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1436,
+          "where": "PostmarkClient.createSuppressions"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 370,
+          "where": "ApiClient.create_suppressions"
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "POST /message-streams/{stream_id}/suppressions/delete: parameter names differ between python, php and ruby",
+      "detail": "Parameters sent by some SDKs and not others: email_address (not in python and php).",
+      "operations": [
+        "POST /message-streams/{}/suppressions/delete"
+      ],
+      "surfaces": [
+        "sdk:python",
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/suppressions/manager.py",
+          "line": 83,
+          "where": "SuppressionManager.delete"
+        },
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1457,
+          "where": "PostmarkClient.deleteSuppressions"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 375,
+          "where": "ApiClient.delete_suppressions"
+        }
+      ]
+    },
+    {
+      "id": "F19",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "cli: source is 1013 days ahead of the last release",
+      "detail": "The last commit is dated 2026-11-10 but npm still serves 1.6.19, released 2024-02-02. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:cli",
+          "file": "https://registry.npmjs.org/postmark-cli",
+          "line": 0,
+          "where": "1.6.19 released 2024-02-02"
+        }
+      ]
+    },
+    {
+      "id": "F20",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "java: source is 742 days ahead of the last release",
+      "detail": "The last commit is dated 2025-12-30 but maven still serves 1.11.1, released 2023-12-19. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.postmarkapp+AND+a:postmark&rows=1&wt=json",
+          "line": 0,
+          "where": "1.11.1 released 2023-12-19"
+        }
+      ]
+    },
+    {
+      "id": "F21",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "php: source is 487 days ahead of the last release",
+      "detail": "The last commit is dated 2026-11-10 but packagist still serves v7.0.0, released 2025-07-11. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "https://repo.packagist.org/p2/wildbit/postmark-php.json",
+          "line": 0,
+          "where": "v7.0.0 released 2025-07-11"
+        }
+      ]
+    },
+    {
+      "id": "F22",
+      "kind": "stale-release",
+      "severity": "medium",
+      "title": "cli: last release is 1013 days behind node",
+      "detail": "npm latest is 1.6.19, released 2024-02-02. The newest release in this fleet is dated 2026-11-10.",
+      "operations": [],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:cli",
+          "file": "https://registry.npmjs.org/postmark-cli",
+          "line": 0,
+          "where": "1.6.19 released 2024-02-02"
+        }
+      ]
+    },
+    {
+      "id": "F23",
+      "kind": "stale-release",
+      "severity": "medium",
+      "title": "java: last release is 1057 days behind node",
+      "detail": "maven latest is 1.11.1, released 2023-12-19. The newest release in this fleet is dated 2026-11-10.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:java",
+          "file": "https://search.maven.org/solrsearch/select?q=g:com.postmarkapp+AND+a:postmark&rows=1&wt=json",
+          "line": 0,
+          "where": "1.11.1 released 2023-12-19"
+        }
+      ]
+    },
+    {
+      "id": "F24",
+      "kind": "stale-release",
+      "severity": "medium",
+      "title": "ruby: last release is 874 days behind node",
+      "detail": "rubygems latest is 1.25.1, released 2024-06-20. The newest release in this fleet is dated 2026-11-10.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "https://rubygems.org/api/v1/gems/postmark.json",
+          "line": 0,
+          "where": "1.25.1 released 2024-06-20"
+        }
+      ]
+    },
+    {
+      "id": "F25",
+      "kind": "stale-release",
+      "severity": "low",
+      "title": "php: last release is 487 days behind node",
+      "detail": "packagist latest is v7.0.0, released 2025-07-11. The newest release in this fleet is dated 2026-11-10.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "https://repo.packagist.org/p2/wildbit/postmark-php.json",
+          "line": 0,
+          "where": "v7.0.0 released 2025-07-11"
+        }
+      ]
+    },
+    {
+      "id": "F26",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "/email: 3 operations only in python",
+      "detail": "No other surface has these routes. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /email/bulk",
+        "POST /email/bulk",
+        "GET /email/bulk/{}"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 192,
+          "where": "OutboundManager.list_bulk_requests"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 158,
+          "where": "OutboundManager.send_bulk"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/outbound/manager.py",
+          "line": 168,
+          "where": "OutboundManager.get_bulk_status"
+        }
+      ]
+    },
+    {
+      "id": "F27",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "/triggers: 3 operations only in ruby",
+      "detail": "No other surface has these routes. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "POST /triggers/{}",
+        "DELETE /triggers/{}/{}",
+        "GET /triggers/{}/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 194,
+          "where": "ApiClient.create_trigger"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 203,
+          "where": "ApiClient.delete_trigger"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 198,
+          "where": "ApiClient.get_trigger"
+        }
+      ]
+    },
+    {
+      "id": "F28",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "/webhooks: 3 operations only in python",
+      "detail": "No other surface has these routes. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "PUT /webhooks/{}{}",
+        "GET /webhooks/{}/statistics",
+        "POST /webhooks/{}/verify"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/webhooks/manager.py",
+          "line": 129,
+          "where": "WebhookManager.edit"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/webhooks/manager.py",
+          "line": 140,
+          "where": "WebhookManager.get_statistics"
+        },
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/webhooks/manager.py",
+          "line": 157,
+          "where": "WebhookManager.verify"
+        }
+      ]
+    },
+    {
+      "id": "F29",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "/domains: 2 operations only in ruby",
+      "detail": "No other surface has these routes. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "PUT /domains/{}/verifydkim",
+        "PUT /domains/{}/verifyreturnpath"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/account_api_client.rb",
+          "line": 94,
+          "where": "AccountApiClient.verify_domain_dkim"
+        },
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/account_api_client.rb",
+          "line": 98,
+          "where": "AccountApiClient.verify_domain_return_path"
+        }
+      ]
+    },
+    {
+      "id": "F30",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "GET /stats/outbound/{stat} only in ruby",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /stats/outbound/{}"
+      ],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "lib/postmark/api_client.rb",
+          "line": 301,
+          "where": "ApiClient.get_stats_counts"
+        }
+      ]
+    },
+    {
+      "id": "F31",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "GET /stats/outbound/opens/readtimes only in php",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /stats/outbound/opens/readtimes"
+      ],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkClient.php",
+          "line": 1001,
+          "where": "PostmarkClient.getOutboundReadTimeStatistics"
+        }
+      ]
+    },
+    {
+      "id": "F32",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "GET /stats/outbound/opens/readTimes only in python",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "GET /stats/outbound/opens/readTimes"
+      ],
+      "surfaces": [
+        "sdk:python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:python",
+          "file": "postmark/models/stats/manager.py",
+          "line": 220,
+          "where": "StatsManager.read_times"
+        }
+      ]
+    },
+    {
+      "id": "F33",
+      "kind": "sdk-only",
+      "severity": "low",
+      "title": "PUT /domains/{id}/verifyCustomTracking only in php",
+      "detail": "No other surface has this route. It is either newer than the rest of the fleet or left over from an older API.",
+      "operations": [
+        "PUT /domains/{}/verifyCustomTracking"
+      ],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "src/Postmark/PostmarkAdminClient.php",
+          "line": 378,
+          "where": "PostmarkAdminClient.verifyCustomTracking"
+        }
+      ]
+    },
+    {
+      "id": "F34",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "cli: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from cli, so its gaps are not reported as drift. Run lockstep routes github:ActiveCampaign/postmark-cli to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F35",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "docs: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from docs, so its gaps are not reported as drift. Run lockstep routes https://postmarkapp.com/developer/api/overview to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "docs"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F36",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "dotnet: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from dotnet, so its gaps are not reported as drift. Run lockstep routes github:ActiveCampaign/postmark-dotnet to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:dotnet"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F37",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "java: not compared, extraction confidence is low: 136 of 178 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from java, so its gaps are not reported as drift. Run lockstep routes github:ActiveCampaign/postmark-java to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:java"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F38",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "node: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from node, so its gaps are not reported as drift. Run lockstep routes github:ActiveCampaign/postmark.js to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F39",
+      "kind": "low-confidence",
+      "severity": "info",
+      "title": "ruby: 6 call site(s) could not be read",
+      "detail": "Extraction confidence is medium (43%). Routes reported as missing in this SDK may be among the unread call sites; run lockstep routes on it to see them.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": []
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:js",
+      "label": "js",
+      "judged": false,
+      "source": "github:Airtable/airtable.js",
+      "release": {
+        "status": "ok",
+        "latestVersion": "0.12.2",
+        "releasedAt": "2023-08-16T15:54:16.863Z"
+      }
+    },
+    {
+      "id": "sdk:ruby",
+      "label": "ruby",
+      "judged": false,
+      "source": "github:Airtable/airtable-ruby",
+      "release": {
+        "status": "ok",
+        "latestVersion": "0.0.9",
+        "releasedAt": "2016-10-18T17:39:41.610Z"
+      }
+    },
+    {
+      "id": "sdk:cli",
+      "label": "cli",
+      "judged": false,
+      "source": "github:Airtable/airtable-mcp-cli",
+      "release": {
+        "status": "ok",
+        "latestVersion": "0.2.9",
+        "releasedAt": "2026-08-07T17:12:56.511Z"
+      }
+    },
+    {
+      "id": "docs",
+      "label": "docs",
+      "judged": false,
+      "source": "https://airtable.com/developers/web/api/introduction"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "js: source is 660 days ahead of the last release",
+      "detail": "The last commit is dated 2025-06-06 but npm still serves 0.12.2, released 2023-08-16. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:js"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:js",
+          "file": "https://registry.npmjs.org/airtable",
+          "line": 0,
+          "where": "0.12.2 released 2023-08-16"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "ruby: source is 603 days ahead of the last release",
+      "detail": "The last commit is dated 2018-06-13 but rubygems still serves 0.0.9, released 2016-10-18. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "https://rubygems.org/api/v1/gems/airtable.json",
+          "line": 0,
+          "where": "0.0.9 released 2016-10-18"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "stale-release",
+      "severity": "medium",
+      "title": "js: last release is 1087 days behind cli",
+      "detail": "npm latest is 0.12.2, released 2023-08-16. The newest release in this fleet is dated 2026-08-07.",
+      "operations": [],
+      "surfaces": [
+        "sdk:js"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:js",
+          "file": "https://registry.npmjs.org/airtable",
+          "line": 0,
+          "where": "0.12.2 released 2023-08-16"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "stale-release",
+      "severity": "medium",
+      "title": "ruby: last release is 3580 days behind cli",
+      "detail": "rubygems latest is 0.0.9, released 2016-10-18. The newest release in this fleet is dated 2026-08-07.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:ruby",
+          "file": "https://rubygems.org/api/v1/gems/airtable.json",
+          "line": 0,
+          "where": "0.0.9 released 2016-10-18"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "cli: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from cli, so its gaps are not reported as drift. Run lockstep routes github:Airtable/airtable-mcp-cli to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:cli"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F06",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "docs: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from docs, so its gaps are not reported as drift. Run lockstep routes https://airtable.com/developers/web/api/introduction to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "docs"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F07",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "js: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from js, so its gaps are not reported as drift. Run lockstep routes github:Airtable/airtable.js to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:js"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F08",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ruby: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from ruby, so its gaps are not reported as drift. Run lockstep routes github:Airtable/airtable-ruby to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ruby"
+      ],
+      "evidence": []
+    }
+  ]
+}

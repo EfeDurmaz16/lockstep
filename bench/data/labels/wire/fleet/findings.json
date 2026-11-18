@@ -1,0 +1,1294 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/findings",
+  "level": "wire",
+  "tool": "fleet",
+  "source": "regrade-evidence/fleet-report/<org>/fleet/fleet.json at 9338690, verdicts in regrade/fleet-report.md section 4 (T to defect, T-weak to true-not-defect, Partial and F to false) and its verification (Postmark F01 Partial); imported by bench/truth/import/fleet.mjs",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
+  "counts": {
+    "judged": 80,
+    "byClass": {
+      "defect": 33,
+      "true-not-defect": 15,
+      "false": 32
+    },
+    "notJudgedStatements": 24
+  },
+  "orgs": [
+    {
+      "org": "jotform",
+      "stratum": "buyer",
+      "heldOut": false,
+      "recorded": "recorded/jotform.fleet.json",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "verb-drift:GET /form/{}/properties/{},POST /form/{}/properties/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_9bf3373bb60c7d4a",
+          "evidenceClass": "static-lexical",
+          "title": "/form/{formId}/properties/{key}: node, python, php, java, ruby and docs send GET, go sends POST"
+        },
+        {
+          "id": "F02",
+          "key": "verb-drift:GET /user/history,POST /user/history",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_027e1031e65a8396",
+          "evidenceClass": "static-lexical",
+          "title": "/user/history: python, php, go, java, ruby and docs send GET, node sends POST"
+        },
+        {
+          "id": "F03",
+          "key": "prefix-drift:GET /user/logout,GET /v1/user/logout",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "prefix-drift",
+          "surfaces": [
+            "sdk:node",
+            "docs"
+          ],
+          "fingerprint": "lsf_719a8a55c39447e7",
+          "evidenceClass": "static-lexical",
+          "title": "node and docs use GET /v1/user/logout; python, php, go and java use /user/logout"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:DELETE /label/{},GET /label/{},GET /label/{}/resources,POST /label,PUT /label/{},PUT /label/{}/add-resources,PUT /label/{}/remove-resources",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node",
+            "sdk:python",
+            "sdk:php",
+            "sdk:go",
+            "sdk:java",
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_73ba3910a3a5c21f",
+          "evidenceClass": "static-lexical",
+          "title": "/label: 7 operations in the docs, missing in every SDK"
+        },
+        {
+          "id": "F05",
+          "key": "missing-in-sdk:GET /user/invoices,GET /user/labels,GET /user/settings/{}",
+          "class": "false",
+          "verdict": "Partial",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node",
+            "sdk:python",
+            "sdk:php",
+            "sdk:go",
+            "sdk:java",
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_3789b7449f32640d",
+          "evidenceClass": "static-lexical",
+          "title": "/user: 3 operations in the docs, missing in every SDK"
+        },
+        {
+          "id": "F06",
+          "key": "missing-in-sdk:DELETE /form/{},DELETE /form/{}/question/{},DELETE /form/{}/webhooks/{},GET /form/{}/reports,POST /form/{}/clone,POST /form/{}/question/{},POST /form/{}/questions,POST /form/{}/reports,PUT /form/{}/properties,PUT /form/{}/questions,PUT /form/{}/submissions",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_ae4fc26898405c8a",
+          "evidenceClass": "static-lexical",
+          "title": "/form: 11 operations in the docs, missing in ruby"
+        },
+        {
+          "id": "F07",
+          "key": "missing-in-sdk:POST /form,PUT /form",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python",
+            "sdk:php",
+            "sdk:go",
+            "sdk:java",
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_e95febfa84dbdc7e",
+          "evidenceClass": "static-lexical",
+          "title": "/form: 2 operations in the docs, missing in python, php, go, java and ruby"
+        },
+        {
+          "id": "F08",
+          "key": "missing-in-sdk:POST /user/forms,POST /user/login,POST /user/register,POST /user/settings,PUT /user/forms",
+          "class": "false",
+          "verdict": "Partial",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_ac23d449e3cca165",
+          "evidenceClass": "static-lexical",
+          "title": "/user: 5 operations in the docs, missing in ruby"
+        },
+        {
+          "id": "F09",
+          "key": "missing-in-sdk:POST /folder,PUT /folder/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go",
+            "sdk:java",
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_fd62ee2f6e75370a",
+          "evidenceClass": "static-lexical",
+          "title": "/folder: 2 operations in the docs, missing in go, java and ruby"
+        },
+        {
+          "id": "F10",
+          "key": "missing-in-sdk:DELETE /submission/{},POST /submission/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_48b4b39c26a6dc73",
+          "evidenceClass": "static-lexical",
+          "title": "/submission: 2 operations in the docs, missing in ruby"
+        },
+        {
+          "id": "F11",
+          "key": "missing-in-sdk:DELETE /report/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_6b0e5438af66b3c7",
+          "evidenceClass": "static-lexical",
+          "title": "DELETE /report/{reportId} in the docs, missing in ruby"
+        },
+        {
+          "id": "F12",
+          "key": "missing-in-sdk:GET /report/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_1dd5885a2fd5e906",
+          "evidenceClass": "static-lexical",
+          "title": "GET /report/{reportId} in the docs, missing in go"
+        },
+        {
+          "id": "F13",
+          "key": "missing-in-sdk:GET /submission/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_12c04f87f879c134",
+          "evidenceClass": "static-lexical",
+          "title": "GET /submission/{submissionId} in the docs, missing in go"
+        },
+        {
+          "id": "F14",
+          "key": "missing-in-sdk:GET /system/plan/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_782f3db49dd1d34a",
+          "evidenceClass": "static-lexical",
+          "title": "GET /system/plan/{plan} in the docs, missing in ruby"
+        },
+        {
+          "id": "F15",
+          "key": "param-drift:GET /form/{}/submissions",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "param-drift",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_88a8c15487e5fa24",
+          "evidenceClass": "static-lexical",
+          "title": "GET /form/{formId}/submissions: parameter names differ between node and python"
+        },
+        {
+          "id": "F16",
+          "key": "param-drift:GET /user/forms",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "param-drift",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_388d116bf5ee6f85",
+          "evidenceClass": "static-lexical",
+          "title": "GET /user/forms: parameter names differ between node and python"
+        },
+        {
+          "id": "F17",
+          "key": "param-drift:GET /user/submissions",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "param-drift",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_830ab5d021a64156",
+          "evidenceClass": "static-lexical",
+          "title": "GET /user/submissions: parameter names differ between node and python"
+        },
+        {
+          "id": "F18",
+          "key": "undocumented:POST /form/{}/properties",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node",
+            "sdk:python",
+            "sdk:php",
+            "sdk:go",
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_033544c3ce7d7f9d",
+          "evidenceClass": "static-lexical",
+          "title": "POST /form/{formId}/properties called by node, python, php, go and java, not in the docs"
+        },
+        {
+          "id": "F19",
+          "key": "undocumented:DELETE /folder/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node",
+            "sdk:python",
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_0b0423d5150d3aa2",
+          "evidenceClass": "static-lexical",
+          "title": "DELETE /folder/{folderId} called by node, python and php, not in the docs"
+        },
+        {
+          "id": "F20",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_cf8d209526fc4b1f",
+          "evidenceClass": "registry-fact",
+          "title": "node: source is 719 days ahead of the last release"
+        },
+        {
+          "id": "F21",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_8a4cf732d6978f5e",
+          "evidenceClass": "registry-fact",
+          "title": "python: source is 543 days ahead of the last release"
+        },
+        {
+          "id": "F22",
+          "key": "prefix-drift:POST /form/{}/webhooks,POST /v1/form/{}/webhooks",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "prefix-drift",
+          "surfaces": [
+            "docs"
+          ],
+          "fingerprint": "lsf_d8e7625aac890ca4",
+          "evidenceClass": "static-lexical",
+          "title": "docs uses POST /v1/form/{myFormID}/webhooks; node, python, php, go, java and ruby use /form/{formId}/webhooks"
+        },
+        {
+          "id": "F23",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_205c84956fdb4946",
+          "evidenceClass": "registry-fact",
+          "title": "go: last release is 679 days behind node"
+        },
+        {
+          "id": "F24",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_20187916e798a184",
+          "evidenceClass": "registry-fact",
+          "title": "php: last release is 679 days behind node"
+        },
+        {
+          "id": "F25",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_d12f7729341f41b9",
+          "evidenceClass": "registry-fact",
+          "title": "python: last release is 509 days behind node"
+        },
+        {
+          "id": "F26",
+          "key": "sdk-only:GET /user/report/{},GET /user/submission/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "sdk-only",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_f46b1e9d2d98e962",
+          "evidenceClass": "static-lexical",
+          "title": "/user: 2 operations only in go"
+        },
+        {
+          "id": "F27",
+          "key": "sdk-only:GET /generatePDF",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "sdk-only",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_cb0713640391caa5",
+          "evidenceClass": "static-lexical",
+          "title": "GET /generatePDF only in go"
+        },
+        {
+          "id": "F28",
+          "key": "sdk-only:GET /pdf-converter/{}/fill-pdf",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "sdk-only",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_0cc90312f1e1f7bc",
+          "evidenceClass": "static-lexical",
+          "title": "GET /pdf-converter/{formID}/fill-pdf only in go"
+        }
+      ]
+    },
+    {
+      "org": "dwolla",
+      "stratum": "buyer",
+      "heldOut": false,
+      "recorded": "recorded/dwolla.fleet.json",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_5652303dbd288441",
+          "evidenceClass": "registry-fact",
+          "title": "ruby: source is 1023 days ahead of the last release"
+        },
+        {
+          "id": "F02",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:swagger-php"
+          ],
+          "fingerprint": "lsf_8b70dc92abe711c3",
+          "evidenceClass": "registry-fact",
+          "title": "swagger-php: source is 296 days ahead of the last release"
+        },
+        {
+          "id": "F03",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_298f3b834fa97fad",
+          "evidenceClass": "registry-fact",
+          "title": "ruby: last release is 1093 days behind typescript"
+        },
+        {
+          "id": "F04",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_d12f7729341f41b9",
+          "evidenceClass": "registry-fact",
+          "title": "python: last release is 380 days behind typescript"
+        },
+        {
+          "id": "F05",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:swagger-php"
+          ],
+          "fingerprint": "lsf_121bec4e974224ed",
+          "evidenceClass": "registry-fact",
+          "title": "swagger-php: last release is 548 days behind typescript"
+        }
+      ],
+      "notJudged": [
+        {
+          "id": "F06",
+          "source": "cli",
+          "true": true,
+          "title": "cli: not compared, extraction confidence is low: 8 of 17 HTTP-looking calls could not be read."
+        },
+        {
+          "id": "F07",
+          "source": "csharp",
+          "true": true,
+          "title": "csharp: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F08",
+          "source": "docs",
+          "true": true,
+          "title": "docs: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F09",
+          "source": "kotlin",
+          "true": true,
+          "title": "kotlin: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F10",
+          "source": "node",
+          "true": true,
+          "title": "node: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F11",
+          "source": "php",
+          "true": true,
+          "title": "php: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F12",
+          "source": "python",
+          "true": true,
+          "title": "python: not compared, extraction confidence is low: 6 of 29 HTTP-looking calls could not be read."
+        },
+        {
+          "id": "F13",
+          "source": "ruby",
+          "true": true,
+          "title": "ruby: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F14",
+          "source": "swagger-php",
+          "true": true,
+          "title": "swagger-php: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F15",
+          "source": "typescript",
+          "true": true,
+          "title": "typescript: not compared, no routes could be read from it"
+        }
+      ]
+    },
+    {
+      "org": "brevo",
+      "stratum": "buyer",
+      "heldOut": false,
+      "recorded": "recorded/brevo.fleet.json",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:GET /v3",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_966552742b90f944",
+          "evidenceClass": "static-lexical",
+          "title": "GET /v3 in the docs, missing in python"
+        },
+        {
+          "id": "F02",
+          "key": "undocumented:DELETE /loyalty/balance/programs/{}/balance-definitions/{},DELETE /loyalty/balance/programs/{}/balance-definitions/{}/limits/{},DELETE /loyalty/config/programs/{},DELETE /loyalty/config/programs/{}/contact/{},DELETE /loyalty/config/programs/{}/subscription-members,DELETE /loyalty/offer/programs/{}/rewards/revoke,DELETE /loyalty/tier/programs/{}/tier-groups/{},DELETE /loyalty/tier/programs/{}/tiers/{},GET /loyalty/balance/programs/{}/active-balance,GET /loyalty/balance/programs/{}/balance-definitions,GET /loyalty/balance/programs/{}/balance-definitions/{},GET /loyalty/balance/programs/{}/balance-definitions/{}/limits/{},GET /loyalty/balance/programs/{}/contact-balances,GET /loyalty/balance/programs/{}/subscriptions/{}/balances,GET /loyalty/balance/programs/{}/transaction-history,GET /loyalty/config/programs,GET /loyalty/config/programs/{},GET /loyalty/config/programs/{}/account-info,GET /loyalty/offer/programs/{}/code-pools/{}/codes-count,GET /loyalty/offer/programs/{}/offers,GET /loyalty/offer/programs/{}/rewards/{},GET /loyalty/offer/programs/{}/vouchers,GET /loyalty/tier/programs/{}/tier-groups,GET /loyalty/tier/programs/{}/tier-groups/{},GET /loyalty/tier/programs/{}/tiers,PATCH /loyalty/config/programs/{},POST /loyalty/balance/programs/{}/balance-definitions,POST /loyalty/balance/programs/{}/balance-definitions/{}/limits,POST /loyalty/balance/programs/{}/create-order,POST /loyalty/balance/programs/{}/subscriptions/{}/balances,POST /loyalty/balance/programs/{}/transactions,POST /loyalty/balance/programs/{}/transactions/{}/cancel,POST /loyalty/balance/programs/{}/transactions/{}/complete,POST /loyalty/config/programs,POST /loyalty/config/programs/{}/publish,POST /loyalty/config/programs/{}/subscription-members,POST /loyalty/config/programs/{}/subscriptions,POST /loyalty/offer/programs/{}/offers,POST /loyalty/offer/programs/{}/rewards/attribute,POST /loyalty/offer/programs/{}/rewards/redeem,POST /loyalty/offer/programs/{}/rewards/redeem/{}/complete,POST /loyalty/offer/programs/{}/rewards/validate,POST /loyalty/tier/programs/{}/contacts/{}/tiers/{},POST /loyalty/tier/programs/{}/tier-groups,POST /loyalty/tier/programs/{}/tier-groups/{}/tiers,PUT /loyalty/balance/programs/{}/balance-definitions/{},PUT /loyalty/balance/programs/{}/balance-definitions/{}/limits/{},PUT /loyalty/config/programs/{},PUT /loyalty/tier/programs/{}/tier-groups/{},PUT /loyalty/tier/programs/{}/tiers/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_24bf34854ba29b34",
+          "evidenceClass": "static-lexical",
+          "title": "/loyalty: 50 operations called by python, not in the docs"
+        },
+        {
+          "id": "F03",
+          "key": "undocumented:DELETE /contacts/attributes/multiple-choice/{}/{},DELETE /contacts/attributes/{}/{},DELETE /contacts/consent-groups/{},DELETE /contacts/folders/{},DELETE /contacts/lists/{},DELETE /contacts/{},GET /contacts,GET /contacts/attributes,GET /contacts/consent-groups,GET /contacts/consent-groups/{},GET /contacts/folders,GET /contacts/folders/{},GET /contacts/folders/{}/lists,GET /contacts/lists,GET /contacts/lists/{},GET /contacts/lists/{}/contacts,GET /contacts/segments,GET /contacts/{},GET /contacts/{}/campaignStats,POST /contacts,POST /contacts/attributes/{}/{},POST /contacts/batch,POST /contacts/consent-groups,POST /contacts/doubleOptinConfirmation,POST /contacts/export,POST /contacts/folders,POST /contacts/import,POST /contacts/lists,POST /contacts/lists/{}/contacts/add,POST /contacts/lists/{}/contacts/remove,PUT /contacts/attributes/{}/{},PUT /contacts/consent-groups/{},PUT /contacts/folders/{},PUT /contacts/lists/{},PUT /contacts/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_93a4bfc7a305c65a",
+          "evidenceClass": "static-lexical",
+          "title": "/contacts: 35 operations called by python, not in the docs"
+        },
+        {
+          "id": "F04",
+          "key": "undocumented:DELETE /crm/attributes/{},DELETE /crm/deals/{},DELETE /crm/files/{},DELETE /crm/notes/{},DELETE /crm/tasks/{},GET /crm/attributes/companies,GET /crm/attributes/deals,GET /crm/deals,GET /crm/deals/{},GET /crm/files,GET /crm/files/{},GET /crm/files/{}/data,GET /crm/notes,GET /crm/notes/{},GET /crm/pipeline/details,GET /crm/pipeline/details/all,GET /crm/pipeline/details/{},GET /crm/tasks,GET /crm/tasks/{},GET /crm/tasktypes,PATCH /crm/attributes/{},PATCH /crm/deals/link-unlink/{},PATCH /crm/deals/{},PATCH /crm/notes/{},PATCH /crm/tasks/{},POST /crm/attributes,POST /crm/deals,POST /crm/deals/import,POST /crm/files,POST /crm/notes,POST /crm/tasks",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_9133170bae359f3b",
+          "evidenceClass": "static-lexical",
+          "title": "/crm: 31 operations called by python, not in the docs"
+        },
+        {
+          "id": "F05",
+          "key": "undocumented:DELETE /corporate/group/{},DELETE /corporate/subAccount/{},DELETE /corporate/user/revoke/{},GET /corporate/group/{},GET /corporate/groups,GET /corporate/invited/users,GET /corporate/ip,GET /corporate/masterAccount,GET /corporate/subAccount,GET /corporate/subAccount/{},GET /corporate/user/{}/permissions,POST /corporate/group,POST /corporate/ssoToken,POST /corporate/subAccount,POST /corporate/subAccount/ip/associate,POST /corporate/subAccount/key,POST /corporate/subAccount/ssoToken,POST /corporate/user/invitation/send,PUT /corporate/group/unlink/{}/subAccounts,PUT /corporate/group/{},PUT /corporate/subAccount/ip/dissociate,PUT /corporate/subAccount/{}/applications/toggle,PUT /corporate/subAccount/{}/plan,PUT /corporate/subAccounts/plan,PUT /corporate/user/invitation/{}/{},PUT /corporate/user/{}/permissions",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_661c7a17b2c7cb2a",
+          "evidenceClass": "static-lexical",
+          "title": "/corporate: 26 operations called by python, not in the docs"
+        },
+        {
+          "id": "F06",
+          "key": "undocumented:DELETE /smtp/blockedContacts/{},DELETE /smtp/blockedDomains/{},DELETE /smtp/email/{},DELETE /smtp/log/{},DELETE /smtp/templates/{},GET /smtp/blockedContacts,GET /smtp/blockedDomains,GET /smtp/emailStatus/{},GET /smtp/emails,GET /smtp/emails/{},GET /smtp/statistics/aggregatedReport,GET /smtp/statistics/events,GET /smtp/statistics/reports,GET /smtp/templates,GET /smtp/templates/{},POST /smtp/blockedDomains,POST /smtp/deleteHardbounces,POST /smtp/email,POST /smtp/template/preview,POST /smtp/templates,POST /smtp/templates/{}/sendTest,PUT /smtp/templates/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_4c277a72d853b166",
+          "evidenceClass": "static-lexical",
+          "title": "/smtp: 22 operations called by python, not in the docs"
+        },
+        {
+          "id": "F07",
+          "key": "undocumented:DELETE /emailCampaigns/{},GET /emailCampaigns,GET /emailCampaigns/{},GET /emailCampaigns/{}/abTestCampaignResult,GET /emailCampaigns/{}/sharedUrl,POST /emailCampaigns,POST /emailCampaigns/images,POST /emailCampaigns/{}/exportRecipients,POST /emailCampaigns/{}/sendNow,POST /emailCampaigns/{}/sendReport,POST /emailCampaigns/{}/sendTest,PUT /emailCampaigns/{},PUT /emailCampaigns/{}/status",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_721734d0281305dc",
+          "evidenceClass": "static-lexical",
+          "title": "/emailCampaigns: 13 operations called by python, not in the docs"
+        },
+        {
+          "id": "F08",
+          "key": "undocumented:DELETE /senders/domains/{},DELETE /senders/{},GET /senders,GET /senders/domains,GET /senders/domains/{},GET /senders/ips,GET /senders/{}/ips,POST /senders,POST /senders/domains,PUT /senders/domains/{}/authenticate,PUT /senders/{},PUT /senders/{}/validate",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_c12564442d119df1",
+          "evidenceClass": "static-lexical",
+          "title": "/senders: 12 operations called by python, not in the docs"
+        },
+        {
+          "id": "F09",
+          "key": "undocumented:DELETE /conversations/messages/{},DELETE /conversations/pushedMessages/{},GET /conversations/messages/{},GET /conversations/pushedMessages/{},POST /conversations/agentOnlinePing,POST /conversations/messages,POST /conversations/pushedMessages,PUT /conversations/messages/{},PUT /conversations/pushedMessages/{},PUT /conversations/visitorGroup",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_2c3b399b492755ee",
+          "evidenceClass": "static-lexical",
+          "title": "/conversations: 10 operations called by python, not in the docs"
+        },
+        {
+          "id": "F10",
+          "key": "undocumented:DELETE /smsCampaigns/{},GET /smsCampaigns,GET /smsCampaigns/{},POST /smsCampaigns,POST /smsCampaigns/{}/exportRecipients,POST /smsCampaigns/{}/sendNow,POST /smsCampaigns/{}/sendReport,POST /smsCampaigns/{}/sendTest,PUT /smsCampaigns/{},PUT /smsCampaigns/{}/status",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_5aca46b53467be49",
+          "evidenceClass": "static-lexical",
+          "title": "/smsCampaigns: 10 operations called by python, not in the docs"
+        },
+        {
+          "id": "F11",
+          "key": "undocumented:DELETE /whatsappCampaigns/{},GET /whatsappCampaigns,GET /whatsappCampaigns/config,GET /whatsappCampaigns/template-list,GET /whatsappCampaigns/{},POST /whatsappCampaigns,POST /whatsappCampaigns/template,POST /whatsappCampaigns/template/approval/{},PUT /whatsappCampaigns/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_31a1d977da28ab92",
+          "evidenceClass": "static-lexical",
+          "title": "/whatsappCampaigns: 9 operations called by python, not in the docs"
+        },
+        {
+          "id": "F12",
+          "key": "undocumented:DELETE /companies/{},GET /companies,GET /companies/{},PATCH /companies/link-unlink/{},PATCH /companies/{},POST /companies,POST /companies/import",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_a8e94a5b3a261017",
+          "evidenceClass": "static-lexical",
+          "title": "/companies: 7 operations called by python, not in the docs"
+        },
+        {
+          "id": "F13",
+          "key": "undocumented:GET /organization/activities,GET /organization/invited/users,GET /organization/user/{}/permissions,POST /organization/user/invitation/send,POST /organization/user/update/permissions,PUT /organization/user/invitation/revoke/{},PUT /organization/user/invitation/{}/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_30dba131f71cb91e",
+          "evidenceClass": "static-lexical",
+          "title": "/organization: 7 operations called by python, not in the docs"
+        },
+        {
+          "id": "F14",
+          "key": "undocumented:GET /ecommerce/attribution/metrics,GET /ecommerce/attribution/metrics/{}/{},GET /ecommerce/attribution/products/{}/{},GET /ecommerce/config/displayCurrency,POST /ecommerce/activate,POST /ecommerce/config/displayCurrency",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_cfd5b590481c1132",
+          "evidenceClass": "static-lexical",
+          "title": "/ecommerce: 6 operations called by python, not in the docs"
+        },
+        {
+          "id": "F15",
+          "key": "undocumented:GET /transactionalSMS/statistics/aggregatedReport,GET /transactionalSMS/statistics/events,GET /transactionalSMS/statistics/reports,GET /transactionalSMS/templates,POST /transactionalSMS/send,POST /transactionalSMS/sms",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_70b150853b78178c",
+          "evidenceClass": "static-lexical",
+          "title": "/transactionalSMS: 6 operations called by python, not in the docs"
+        },
+        {
+          "id": "F32",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_205c84956fdb4946",
+          "evidenceClass": "registry-fact",
+          "title": "go: last release is 616 days behind node"
+        },
+        {
+          "id": "F33",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_298f3b834fa97fad",
+          "evidenceClass": "registry-fact",
+          "title": "ruby: last release is 478 days behind node"
+        },
+        {
+          "id": "F40",
+          "key": "not-published:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "not-published",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_891d99001815ffca",
+          "evidenceClass": "registry-fact",
+          "title": "java: com.brevo:brevo is not on maven"
+        }
+      ]
+    },
+    {
+      "org": "activecampaign",
+      "stratum": "buyer",
+      "heldOut": false,
+      "recorded": "recorded/activecampaign.fleet.json",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_080b719b89370012",
+          "evidenceClass": "registry-fact",
+          "title": "php: source is 226 days ahead of the last release"
+        }
+      ],
+      "notJudged": [
+        {
+          "id": "F02",
+          "source": "docs",
+          "true": true,
+          "title": "docs: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F03",
+          "source": "node",
+          "true": true,
+          "title": "node: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F04",
+          "source": "php",
+          "true": true,
+          "title": "php: not compared, extraction confidence is low: 10 of 136 public methods reach a call site this reader could see; the rest use a call style it does not read."
+        }
+      ]
+    },
+    {
+      "org": "postmark",
+      "stratum": "buyer",
+      "heldOut": false,
+      "recorded": "recorded/postmark.fleet.json",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:GET /messages/inbound,GET /messages/inbound/{}/details,GET /messages/outbound,GET /messages/outbound/clicks,GET /messages/outbound/clicks/{},GET /messages/outbound/opens,GET /messages/outbound/opens/{},GET /messages/outbound/{}/details,GET /messages/outbound/{}/dump,PUT /messages/inbound/{}/bypass,PUT /messages/inbound/{}/retry",
+          "class": "false",
+          "verdict": "Partial",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_f775eacdeffe7786",
+          "evidenceClass": "static-lexical",
+          "title": "/messages: 11 operations in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F02",
+          "key": "missing-in-sdk:GET /stats/outbound/bounces,GET /stats/outbound/clicks,GET /stats/outbound/clicks/browserfamilies,GET /stats/outbound/clicks/location,GET /stats/outbound/clicks/platforms,GET /stats/outbound/opens,GET /stats/outbound/opens/emailclients,GET /stats/outbound/opens/platforms,GET /stats/outbound/sends,GET /stats/outbound/spam,GET /stats/outbound/tracked",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_fd79cb8d8b4527f1",
+          "evidenceClass": "static-lexical",
+          "title": "/stats: 11 operations in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F03",
+          "key": "missing-in-sdk:GET /domains,PUT /domains/{}/verifyDkim,PUT /domains/{}/verifyReturnPath",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_ad32ea9360c1dd7d",
+          "evidenceClass": "static-lexical",
+          "title": "/domains: 3 operations in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:DELETE /triggers/inboundrules/{},GET /triggers/inboundrules,POST /triggers/inboundrules",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_ad9fb2eda81ad9d2",
+          "evidenceClass": "static-lexical",
+          "title": "/triggers: 3 operations in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F05",
+          "key": "missing-in-sdk:GET /message-streams,GET /message-streams/{}/suppressions/dump",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_b3a56c034c17331d",
+          "evidenceClass": "static-lexical",
+          "title": "/message-streams: 2 operations in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F06",
+          "key": "missing-in-sdk:POST /senders/{}/requestnewdkim,POST /senders/{}/verifyspf",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_03a46796eaa60100",
+          "evidenceClass": "static-lexical",
+          "title": "/senders: 2 operations in other SDKs, missing in php"
+        },
+        {
+          "id": "F07",
+          "key": "missing-in-sdk:GET /bounces",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_e503454f5bbdc756",
+          "evidenceClass": "static-lexical",
+          "title": "GET /bounces in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F08",
+          "key": "missing-in-sdk:GET /senders",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_6d996214a9e0787a",
+          "evidenceClass": "static-lexical",
+          "title": "GET /senders in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F09",
+          "key": "missing-in-sdk:GET /servers",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_4c96803575c2d743",
+          "evidenceClass": "static-lexical",
+          "title": "GET /servers in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F10",
+          "key": "missing-in-sdk:GET /templates",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_b00b47cfe3f0458b",
+          "evidenceClass": "static-lexical",
+          "title": "GET /templates in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F11",
+          "key": "missing-in-sdk:GET /webhooks",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_1148aaa827e6754a",
+          "evidenceClass": "static-lexical",
+          "title": "GET /webhooks in other SDKs, missing in ruby"
+        },
+        {
+          "id": "F12",
+          "key": "missing-in-sdk:POST /domains/{}/verifyspf",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_60d7bf30bba783a6",
+          "evidenceClass": "static-lexical",
+          "title": "POST /domains/{domain_id}/verifyspf in other SDKs, missing in php"
+        },
+        {
+          "id": "F13",
+          "key": "missing-in-sdk:PUT /templates/push",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_2fb2a798549d4aab",
+          "evidenceClass": "static-lexical",
+          "title": "PUT /templates/push in other SDKs, missing in php"
+        },
+        {
+          "id": "F14",
+          "key": "missing-in-sdk:PUT /webhooks/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_82db8d29e27b066f",
+          "evidenceClass": "static-lexical",
+          "title": "PUT /webhooks/{id} in other SDKs, missing in python"
+        },
+        {
+          "id": "F15",
+          "key": "param-drift:PATCH /message-streams/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "param-drift",
+          "surfaces": [
+            "sdk:ruby",
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_bddf12023d7c3dd6",
+          "evidenceClass": "static-lexical",
+          "title": "PATCH /message-streams/{stream_id}: parameter names differ between php and ruby"
+        },
+        {
+          "id": "F19",
+          "key": "unreleased-changes:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:cli"
+          ],
+          "fingerprint": "lsf_7892ae5bd7588dbc",
+          "evidenceClass": "registry-fact",
+          "title": "cli: source is 1013 days ahead of the last release"
+        },
+        {
+          "id": "F20",
+          "key": "unreleased-changes:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_2515d0ad27ef8037",
+          "evidenceClass": "registry-fact",
+          "title": "java: source is 742 days ahead of the last release"
+        },
+        {
+          "id": "F21",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_080b719b89370012",
+          "evidenceClass": "registry-fact",
+          "title": "php: source is 487 days ahead of the last release"
+        },
+        {
+          "id": "F22",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:cli"
+          ],
+          "fingerprint": "lsf_c76d32348e311bd6",
+          "evidenceClass": "registry-fact",
+          "title": "cli: last release is 1013 days behind node"
+        },
+        {
+          "id": "F23",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_9c3bc54ed544f463",
+          "evidenceClass": "registry-fact",
+          "title": "java: last release is 1057 days behind node"
+        },
+        {
+          "id": "F24",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_298f3b834fa97fad",
+          "evidenceClass": "registry-fact",
+          "title": "ruby: last release is 874 days behind node"
+        },
+        {
+          "id": "F25",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_20187916e798a184",
+          "evidenceClass": "registry-fact",
+          "title": "php: last release is 487 days behind node"
+        }
+      ]
+    },
+    {
+      "org": "getresponse",
+      "stratum": "buyer",
+      "heldOut": false,
+      "recorded": "recorded/getresponse.fleet.json",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_080b719b89370012",
+          "evidenceClass": "registry-fact",
+          "title": "php: source is 1290 days ahead of the last release"
+        },
+        {
+          "id": "F02",
+          "key": "stale-release:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:php"
+          ],
+          "fingerprint": "lsf_20187916e798a184",
+          "evidenceClass": "registry-fact",
+          "title": "php: last release is 2827 days behind sdk-php"
+        }
+      ],
+      "notJudged": [
+        {
+          "id": "F03",
+          "source": "android",
+          "true": true,
+          "title": "android: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F04",
+          "source": "api-sdk-php",
+          "true": true,
+          "title": "api-sdk-php: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F05",
+          "source": "docs",
+          "true": true,
+          "title": "docs: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F06",
+          "source": "ios",
+          "true": true,
+          "title": "ios: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F07",
+          "source": "php",
+          "true": true,
+          "title": "php: not compared, extraction confidence is low: 14 of 25 HTTP-looking calls could not be read."
+        },
+        {
+          "id": "F08",
+          "source": "sdk-php-client",
+          "true": true,
+          "title": "sdk-php-client: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F09",
+          "source": "sdk-php",
+          "true": true,
+          "title": "sdk-php: not compared, no routes could be read from it"
+        }
+      ]
+    },
+    {
+      "org": "airtable",
+      "stratum": "buyer",
+      "heldOut": false,
+      "recorded": "recorded/airtable.fleet.json",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:js"
+          ],
+          "fingerprint": "lsf_8b8b6d09ef9ba057",
+          "evidenceClass": "registry-fact",
+          "title": "js: source is 660 days ahead of the last release"
+        },
+        {
+          "id": "F02",
+          "key": "unreleased-changes:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_5652303dbd288441",
+          "evidenceClass": "registry-fact",
+          "title": "ruby: source is 603 days ahead of the last release"
+        },
+        {
+          "id": "F03",
+          "key": "stale-release:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:js"
+          ],
+          "fingerprint": "lsf_8f3f3b2d009e9214",
+          "evidenceClass": "registry-fact",
+          "title": "js: last release is 1087 days behind cli"
+        },
+        {
+          "id": "F04",
+          "key": "stale-release:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:ruby"
+          ],
+          "fingerprint": "lsf_298f3b834fa97fad",
+          "evidenceClass": "registry-fact",
+          "title": "ruby: last release is 3580 days behind cli"
+        }
+      ],
+      "notJudged": [
+        {
+          "id": "F05",
+          "source": "cli",
+          "true": true,
+          "title": "cli: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F06",
+          "source": "docs",
+          "true": true,
+          "title": "docs: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F07",
+          "source": "js",
+          "true": true,
+          "title": "js: not compared, no routes could be read from it"
+        },
+        {
+          "id": "F08",
+          "source": "ruby",
+          "true": true,
+          "title": "ruby: not compared, no routes could be read from it"
+        }
+      ]
+    }
+  ]
+}

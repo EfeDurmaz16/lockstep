@@ -1,0 +1,90 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:node",
+      "label": "node",
+      "judged": false,
+      "source": "github:ActiveCampaign/activecampaign-api-nodejs",
+      "release": {
+        "status": "ok",
+        "latestVersion": "1.2.5",
+        "releasedAt": "2018-03-13T15:34:41.753Z"
+      }
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": false,
+      "source": "github:ActiveCampaign/activecampaign-api-php",
+      "release": {
+        "status": "ok",
+        "latestVersion": "v2.0.3",
+        "releasedAt": "2017-04-26T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "docs",
+      "label": "docs",
+      "judged": false,
+      "source": "https://developers.activecampaign.com/reference"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "php: source is 226 days ahead of the last release",
+      "detail": "The last commit is dated 2017-12-07 but packagist still serves v2.0.3, released 2017-04-26. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:php",
+          "file": "https://repo.packagist.org/p2/activecampaign/api-php.json",
+          "line": 0,
+          "where": "v2.0.3 released 2017-04-26"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "docs: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from docs, so its gaps are not reported as drift. Run lockstep routes https://developers.activecampaign.com/reference to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "docs"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F03",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "node: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from node, so its gaps are not reported as drift. Run lockstep routes github:ActiveCampaign/activecampaign-api-nodejs to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:node"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F04",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "php: not compared, extraction confidence is low: 10 of 136 public methods reach a call site this reader could see; the rest use a call style it does not read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from php, so its gaps are not reported as drift. Run lockstep routes github:ActiveCampaign/activecampaign-api-php to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": []
+    }
+  ]
+}

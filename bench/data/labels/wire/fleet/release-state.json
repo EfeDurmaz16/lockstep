@@ -1,0 +1,115 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/release-state",
+  "level": "wire",
+  "tool": "fleet",
+  "source": "regrade-evidence/fleet-report/commits/*.json (commits since each release), regrade/fleet-report.md 4h; imported by bench/truth/import/fleet.mjs",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "states": {
+    "released-no-code-since": "only README or docs commits since the release: not an unreleased change",
+    "unreleased-code-changes": "code or dependency commits since the release",
+    "not-published": "no package manifest or registry entry"
+  },
+  "sdks": [
+    {
+      "org": "jotform",
+      "label": "node",
+      "state": "released-no-code-since",
+      "commits": "docs: readme, logo path update"
+    },
+    {
+      "org": "jotform",
+      "label": "python",
+      "state": "released-no-code-since",
+      "commits": "readme fixes only"
+    },
+    {
+      "org": "dwolla",
+      "label": "ruby",
+      "state": "released-no-code-since",
+      "commits": "Update README.md (#74)"
+    },
+    {
+      "org": "dwolla",
+      "label": "swagger-php",
+      "state": "released-no-code-since",
+      "commits": "a README note pointing to the new PHP SDK"
+    },
+    {
+      "org": "postmark",
+      "label": "php",
+      "state": "released-no-code-since",
+      "commits": "README and link fixes"
+    },
+    {
+      "org": "getresponse",
+      "label": "php",
+      "state": "released-no-code-since",
+      "commits": "README: abandoned, points to the new SDK"
+    },
+    {
+      "org": "airtable",
+      "label": "js",
+      "state": "released-no-code-since",
+      "commits": "Update README.md (#416)"
+    },
+    {
+      "org": "activecampaign",
+      "label": "php",
+      "state": "unreleased-code-changes",
+      "commits": "12 commits including Fix requiring curl"
+    },
+    {
+      "org": "airtable",
+      "label": "ruby",
+      "state": "unreleased-code-changes",
+      "commits": "9 commits, some code"
+    },
+    {
+      "org": "postmark",
+      "label": "cli",
+      "state": "unreleased-code-changes",
+      "commits": "dependency bumps (braces, express, follow-redirects)"
+    },
+    {
+      "org": "postmark",
+      "label": "java",
+      "state": "unreleased-code-changes",
+      "commits": "a defect fix and a dependency bump"
+    }
+  ],
+  "notPublished": [
+    {
+      "org": "jotform",
+      "label": "java",
+      "state": "not-published"
+    },
+    {
+      "org": "jotform",
+      "label": "android",
+      "state": "not-published"
+    },
+    {
+      "org": "jotform",
+      "label": "ruby",
+      "state": "not-published"
+    },
+    {
+      "org": "jotform",
+      "label": "csharp",
+      "state": "not-published"
+    },
+    {
+      "org": "jotform",
+      "label": "scala",
+      "state": "not-published"
+    },
+    {
+      "org": "jotform",
+      "label": "ios",
+      "state": "not-published"
+    }
+  ]
+}
