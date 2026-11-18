@@ -1,0 +1,663 @@
+// The declared entry of a package: what a consumer imports and how it builds the client. For
+// TypeScript and JavaScript it is read from the package's shipped .d.ts files (package.json types,
+// typings and exports map) with the TypeScript checker; nothing is imported and no constructor runs.
+// entryOf() then picks the client among the lowered program facts, preferring what the declarations
+// say and falling back to the facts alone (a repository checkout ships no .d.ts).
+//
+// This file ports declarationPathsForPackage, packageTypesEntry and hasDeclarations (and the helpers
+// test/adapt.test.ts imports) from src/adapt-declarations.ts, which stays until stage s4-integrate
+// re-points src/adapt.ts and src/adapt/command.ts here and deletes it. The walks are iterative and
+// keep the old order, so the paths come out the same.
+//
+// Other languages plug in through DECLARED_READERS, keyed by LanguageId (Python: __init__ exports and
+// the client class signature, design 2.12; built by the Python stage).
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import ts from "typescript";
+import type { LanguageId } from "../../lang.js";
+import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
+import type { EntryPlan } from "../model.js";
+
+type CtorArg = NonNullable<EntryPlan["ctor"]>[number];
+type Keywords = NonNullable<EntryPlan["keywords"]>;
+
+export interface DeclaredSurface {
+  exports: string[];
+  callPaths: string[];
+  ctor?: EntryPlan["ctor"];
+  keywords?: EntryPlan["keywords"];
+  /** The export the call paths and the constructor were read from (addition to design 2.12). */
+  root?: string;
+}
+
+export interface DeclaredOptions {
+  /** An install folder whose node_modules holds the packages the declarations import (adapt's sandbox). */
+  sandbox?: string;
+}
+
+// ---- the port of adapt-declarations.ts -------------------------------------------------------
+
+const SKIP_DIRS = new Set(["node_modules", "net", "crypto", "platform", "internal", "test", "tests", "fixtures", "response", "__tests__", ".git"]);
+
+const SKIP_METHODS = new Set([
+  "constructor", "toString", "valueOf", "inspect", "then", "catch", "finally", "on", "off", "once", "emit", "addListener",
+  "removeListener", "setMaxListeners", "listeners", "rawListeners", "prependListener", "listenerCount", "eventNames",
+  "request", "rawRequest", "paginate", "defaults", "endpoint",
+]);
+
+// Plumbing the root client exposes next to its resources. Only skipped at the root: `get` on a
+// sub-resource is a real operation, `client.get(path)` is not.
+const ROOT_PLUMBING = new Set([
+  "get", "post", "put", "patch", "delete", "head", "options", "trace", "fetch", "buildurl", "buildrequest", "withoptions",
+  "withrawresponse", "getapilist", "requestapilist", "passthrough", "credentials", "logger", "log",
+]);
+
+const FILE_PREFIX_SKIP = new Set(["esm", "cjs", "dist", "dist-types", "lib", "src", "types", "resources", "generated", "rest", "request", "index"]);
+
+/** A path walk past this many call paths stops; the bound is on output, not on depth. */
+const MAX_PATHS = 4000;
+
+function pascalToCamel(raw: string): string {
+  if (!raw) return raw;
+  return raw[0]!.toLowerCase() + raw.slice(1);
+}
+
+function isIdent(name: ts.PropertyName | ts.DeclarationName | undefined): name is ts.Identifier {
+  return Boolean(name && ts.isIdentifier(name));
+}
+
+function typeRefName(node: ts.TypeNode | undefined): string {
+  if (!node) return "";
+  if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) return node.typeName.text;
+  if (ts.isTypeReferenceNode(node) && ts.isQualifiedName(node.typeName)) return node.typeName.right.text;
+  return "";
+}
+
+function hasCallSignature(node: ts.TypeNode | undefined): boolean {
+  let current = node;
+  while (current && ts.isParenthesizedTypeNode(current)) current = current.type;
+  if (!current) return false;
+  if (ts.isFunctionTypeNode(current) || ts.isConstructorTypeNode(current)) return true;
+  if (ts.isTypeLiteralNode(current)) return current.members.some((member) => ts.isCallSignatureDeclaration(member));
+  if (ts.isUnionTypeNode(current) || ts.isIntersectionTypeNode(current)) return current.types.some((item) => hasCallSignature(item));
+  return /Method|Callback|Handler|Endpoint/i.test(typeRefName(current));
+}
+
+function typeLiteral(node: ts.TypeNode | undefined): ts.TypeLiteralNode | undefined {
+  let current = node;
+  while (current && ts.isParenthesizedTypeNode(current)) current = current.type;
+  return current && ts.isTypeLiteralNode(current) ? current : undefined;
+}
+
+export function fileNamespace(rel: string): string {
+  const parts = rel
+    .replace(/\\/g, "/")
+    .replace(/\.d\.ts$/i, "")
+    .split("/")
+    .filter((part) => part && !FILE_PREFIX_SKIP.has(part.toLowerCase()) && !/^v\d/i.test(part) && part !== "index");
+  const camel: string[] = [];
+  for (const part of parts) {
+    const next = pascalToCamel(part);
+    if (camel.at(-1)?.toLowerCase() === next.toLowerCase()) continue;
+    camel.push(next);
+  }
+  return camel.join(".");
+}
+
+function classNamespace(name: string): string {
+  if (/^(Methods|RestEndpointMethods)$/i.test(name)) return "";
+  return pascalToCamel(name.replace(/(Resource|ListInstance|Context|Instance|Client)$/g, "") || name);
+}
+
+function pushPath(out: string[], prefix: string, leaf: string): void {
+  if (!leaf || leaf.startsWith("_") || SKIP_METHODS.has(leaf)) return;
+  out.push(prefix ? `${prefix}.${leaf}` : leaf);
+}
+
+/** Call paths of nested type members, in member order. Iterative (frames keep the old order). */
+function walkTypeMembers(members: readonly ts.TypeElement[], prefix: string, out: string[]): void {
+  const frames: Array<{ members: readonly ts.TypeElement[]; prefix: string; index: number }> = [{ members, prefix, index: 0 }];
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1]!;
+    if (frame.index >= frame.members.length) {
+      frames.pop();
+      continue;
+    }
+    const member = frame.members[frame.index]!;
+    frame.index += 1;
+    if (ts.isMethodSignature(member) && isIdent(member.name)) {
+      pushPath(out, frame.prefix, member.name.text);
+      continue;
+    }
+    if (!ts.isPropertySignature(member) || !isIdent(member.name)) continue;
+    const name = member.name.text;
+    if (hasCallSignature(member.type)) {
+      pushPath(out, frame.prefix, name);
+      continue;
+    }
+    const literal = typeLiteral(member.type);
+    if (literal) frames.push({ members: literal.members, prefix: frame.prefix ? `${frame.prefix}.${name}` : name, index: 0 });
+  }
+}
+
+export function declarationPathsFromText(text: string, fileName = "types.d.ts"): string[] {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const fileNs = fileNamespace(fileName);
+  const useFileNs = !/methods\.d\.ts$|method-types\.d\.ts$/i.test(fileName.replace(/\\/g, "/"));
+  const out: string[] = [];
+  // Pre-order over the tree, children in source order: the stack takes them reversed.
+  const stack: ts.Node[] = [source];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (ts.isClassDeclaration(node) && node.name) {
+      const classNs = useFileNs && fileNs ? fileNs : classNamespace(node.name.text);
+      for (const member of node.members) {
+        if (ts.isMethodDeclaration(member) && isIdent(member.name)) {
+          pushPath(out, classNs, member.name.text);
+        } else if (ts.isPropertyDeclaration(member) && isIdent(member.name)) {
+          const literal = typeLiteral(member.type);
+          if (hasCallSignature(member.type)) pushPath(out, classNs, member.name.text);
+          else if (literal) walkTypeMembers(literal.members, `${classNs}.${member.name.text}`, out);
+        }
+      }
+    } else if (ts.isInterfaceDeclaration(node) || (ts.isTypeAliasDeclaration(node) && ts.isTypeLiteralNode(node.type))) {
+      const members = ts.isInterfaceDeclaration(node) ? node.members : (node.type as ts.TypeLiteralNode).members;
+      const skipFile = /Methods|RestEndpoint/i.test(node.name.text) || !useFileNs;
+      walkTypeMembers(members, skipFile ? "" : fileNs, out);
+    }
+    const children: ts.Node[] = [];
+    ts.forEachChild(node, (child) => {
+      children.push(child);
+    });
+    for (let index = children.length - 1; index >= 0; index -= 1) stack.push(children[index]!);
+  }
+  const aliases = out.filter((path) => path.startsWith("methods.")).map((path) => path.slice("methods.".length));
+  return [...new Set([...out, ...aliases])];
+}
+
+/** Every .d.ts under root, depth-first in directory order, at most 8 levels and about 800 files. */
+function collectDts(root: string, hasEsm: boolean): string[] {
+  const out: string[] = [];
+  const listing = (dir: string): string[] => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  const open = (dir: string, esm: boolean, depth: number): { dir: string; entries: string[]; index: number; esm: boolean; depth: number } | undefined => {
+    if (depth > 8 || out.length > 800) return undefined;
+    const entries = listing(dir);
+    return { dir, entries, index: 0, esm: esm || entries.includes("esm"), depth };
+  };
+  const first = open(root, hasEsm, 0);
+  const frames = first ? [first] : [];
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1]!;
+    if (frame.index >= frame.entries.length) {
+      frames.pop();
+      continue;
+    }
+    const name = frame.entries[frame.index]!;
+    frame.index += 1;
+    if (SKIP_DIRS.has(name) || (name === "cjs" && frame.esm)) continue;
+    const path = join(frame.dir, name);
+    let stat;
+    try {
+      stat = statSync(path);
+    } catch {
+      continue;
+    }
+    if (stat.isDirectory()) {
+      const next = open(path, frame.esm, frame.depth + 1);
+      if (next) frames.push(next);
+    } else if (name.endsWith(".d.ts") && !name.endsWith(".d.ts.map")) {
+      out.push(path);
+    }
+  }
+  return out;
+}
+
+function importedPackages(pkgDir: string): string[] {
+  const names = new Set<string>();
+  const dts = collectDts(pkgDir, existsSync(join(pkgDir, "esm"))).slice(0, 20);
+  for (const file of dts) {
+    const text = readFileSync(file, "utf8").slice(0, 20_000);
+    for (const match of text.matchAll(/from\s+["'](@?[^"']+)["']/g)) {
+      const spec = match[1] ?? "";
+      if (spec.startsWith(".") || spec.startsWith("node:")) continue;
+      names.add(spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/"));
+    }
+  }
+  return [...names];
+}
+
+export function declarationPathsFromPackage(pkgDir: string, extraRoots: string[] = []): string[] {
+  const roots = [pkgDir, ...extraRoots].filter((dir) => existsSync(dir));
+  const paths: string[] = [];
+  for (const root of roots) {
+    for (const file of collectDts(root, existsSync(join(root, "esm")))) {
+      if (file.includes(`${root}/node_modules/`)) continue;
+      const rel = relative(root, file);
+      if (/\/response\//i.test(rel) || /error/i.test(rel.split("/").pop() ?? "")) continue;
+      try {
+        for (const path of declarationPathsFromText(readFileSync(file, "utf8"), rel)) paths.push(path);
+      } catch {
+        continue;
+      }
+    }
+  }
+  return [...new Set(paths)];
+}
+
+function manifestTypeCandidates(value: unknown, out: string[]): void {
+  const stack: unknown[] = [value];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (typeof current === "string") {
+      if (current.endsWith(".d.ts") || current.endsWith(".d.mts") || current.endsWith(".d.cts")) out.push(current);
+      continue;
+    }
+    if (typeof current !== "object" || current === null || Array.isArray(current)) continue;
+    const record = current as Record<string, unknown>;
+    const keys = ["types", "typings", "require", "import", "node", "default"].filter((key) => key in record);
+    for (let index = keys.length - 1; index >= 0; index -= 1) stack.push(record[keys[index]!]);
+  }
+}
+
+/** The declaration file a consumer's compiler would load for `import pkg from "pkg"`. */
+export function packageTypesEntry(pkgDir: string): string | undefined {
+  const candidates: string[] = [];
+  try {
+    const manifest = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as Record<string, unknown>;
+    const exportsField = manifest.exports;
+    if (exportsField && typeof exportsField === "object" && !Array.isArray(exportsField)) {
+      const root = (exportsField as Record<string, unknown>)["."] ?? exportsField;
+      manifestTypeCandidates(root, candidates);
+    }
+    manifestTypeCandidates(manifest.types, candidates);
+    manifestTypeCandidates(manifest.typings, candidates);
+  } catch {
+    /* no manifest: fall through to the conventional entries */
+  }
+  candidates.push("index.d.ts", "dist/index.d.ts", "dist/cjs/index.d.ts", "dist/esm/index.d.ts");
+  for (const candidate of candidates) {
+    const path = resolve(pkgDir, candidate);
+    if (existsSync(path)) return path;
+  }
+  return undefined;
+}
+
+const ENTRY_COMPILER_OPTIONS: ts.CompilerOptions = {
+  noEmit: true,
+  skipLibCheck: true,
+  skipDefaultLibCheck: true,
+  target: ts.ScriptTarget.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  module: ts.ModuleKind.ESNext,
+  types: [],
+};
+
+interface RootSurface {
+  name: string;
+  aliased: boolean;
+  paths: string[];
+  symbol: ts.Symbol;
+}
+
+interface EntryRead {
+  exports: string[];
+  roots: RootSurface[];
+  checker: ts.TypeChecker;
+}
+
+/** Every export of the entry that constructs something, with its call paths, best first. */
+function readEntry(entry: string): EntryRead | undefined {
+  const program = ts.createProgram([entry], ENTRY_COMPILER_OPTIONS);
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(entry);
+  const moduleSymbol = source ? checker.getSymbolAtLocation(source) : undefined;
+  if (!moduleSymbol) return undefined;
+
+  const shipped = (symbol: ts.Symbol): boolean => (symbol.declarations ?? []).some((decl) => !program.isSourceFileDefaultLibrary(decl.getSourceFile()));
+  const instanceTypeOf = (symbol: ts.Symbol): ts.Type | undefined => {
+    if (symbol.flags & ts.SymbolFlags.Class) return checker.getDeclaredTypeOfSymbol(symbol);
+    // `export = StripeConstructor` and other `new (): Client` factory shapes.
+    const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
+    if (!decl) return undefined;
+    const ctors = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), ts.SignatureKind.Construct);
+    return ctors[0]?.getReturnType();
+  };
+
+  const exported = checker.getExportsOfModule(moduleSymbol);
+  const roots = new Map<ts.Symbol, RootSurface>();
+  for (const item of exported) {
+    const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
+    if (roots.has(symbol) || !shipped(symbol)) continue;
+    const instance = instanceTypeOf(symbol);
+    if (!instance) continue;
+    const exportName = item.getName();
+    roots.set(symbol, { name: exportName, aliased: exportName === "default" || exportName === "export=", paths: walkInstance(program, checker, instance, shipped), symbol });
+  }
+  const ranked = [...roots.values()].sort((a, b) => b.paths.length - a.paths.length || Number(b.aliased) - Number(a.aliased) || a.name.localeCompare(b.name));
+  return { exports: exported.map((item) => item.getName()), roots: ranked, checker };
+}
+
+/**
+ * The call paths of an instance type. No depth cap: the path stack breaks cycles, so the walk always
+ * ends, and a silent depth limit is exactly the quiet truncation that drops real operations. The path
+ * budget bounds output, not depth. Iterative; frames keep the order the recursive walk had.
+ */
+function walkInstance(program: ts.Program, checker: ts.TypeChecker, instance: ts.Type, shipped: (symbol: ts.Symbol) => boolean): string[] {
+  const paths: string[] = [];
+  const onPath = new Set<ts.Symbol>();
+  const frames: Array<{ props: ts.Symbol[]; index: number; prefix: string; depth: number; symbol?: ts.Symbol }> = [{ props: checker.getPropertiesOfType(instance), index: 0, prefix: "", depth: 0 }];
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1]!;
+    if (frame.index >= frame.props.length) {
+      frames.pop();
+      if (frame.symbol) onPath.delete(frame.symbol);
+      continue;
+    }
+    const prop = frame.props[frame.index]!;
+    frame.index += 1;
+    const name = prop.getName();
+    if (name.startsWith("_") || SKIP_METHODS.has(name)) continue;
+    if (frame.depth === 0 && ROOT_PLUMBING.has(name.toLowerCase())) continue;
+    const decl = prop.valueDeclaration ?? prop.declarations?.[0];
+    if (!decl) continue;
+    if (ts.getCombinedModifierFlags(decl) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
+    if (program.isSourceFileDefaultLibrary(decl.getSourceFile())) continue;
+    const propType = checker.getTypeOfSymbolAtLocation(prop, decl);
+    const next = frame.prefix ? `${frame.prefix}.${name}` : name;
+    if (checker.getSignaturesOfType(propType, ts.SignatureKind.Call).length > 0) {
+      paths.push(next);
+      continue;
+    }
+    // Descend only into types the package itself declares: a `number` or a `Headers` resolves into
+    // the default library, and walking one invents methods the API never had. The descent path, not
+    // a global set: a shared sub-client type under two properties is walked under both.
+    const propSymbol = propType.getSymbol();
+    if (!propSymbol || onPath.has(propSymbol) || !shipped(propSymbol)) continue;
+    if (paths.length > MAX_PATHS) continue;
+    onPath.add(propSymbol);
+    frames.push({ props: checker.getPropertiesOfType(propType), index: 0, prefix: next, depth: frame.depth + 1, symbol: propSymbol });
+  }
+  return paths;
+}
+
+/**
+ * Reads the client surface out of a package's shipped declarations. Nothing is imported and no
+ * constructor runs: prototype getters that lazily build a sub-client are just typed members here,
+ * which an instantiated object hides.
+ */
+export function declarationPathsFromEntry(entry: string): string[] {
+  return readEntry(entry)?.roots[0]?.paths ?? [];
+}
+
+export function declarationPathsForPackage(pkgDir: string, sandbox?: string): string[] {
+  const entry = packageTypesEntry(pkgDir);
+  if (entry) {
+    const fromEntry = declarationPathsFromEntry(entry);
+    if (fromEntry.length > 0) return fromEntry;
+  }
+  const extras: string[] = [];
+  if (sandbox) for (const name of importedPackages(pkgDir)) extras.push(join(sandbox, "node_modules", ...name.split("/")));
+  return declarationPathsFromPackage(pkgDir, extras);
+}
+
+/** True when the package ships any .d.ts, so a failure is a read problem and not an absence. */
+export function hasDeclarations(pkgDir: string): boolean {
+  if (packageTypesEntry(pkgDir)) return true;
+  return collectDts(pkgDir, existsSync(join(pkgDir, "esm"))).length > 0;
+}
+
+// ---- constructor plan ------------------------------------------------------------------------
+
+const BASE_URL_KEY = /^(baseUrl|baseURL|base_url|apiUrl|apiURL|host|endpoint|serverUrl|url)$/;
+const TOKEN_KEY = /^(apiKey|api_key|token|accessToken|bearerToken|key|auth|secret|authToken)$/;
+const HEADERS_KEY = /^(headers|defaultHeaders)$/;
+const OPTIONS_NAME = /^(options|opts|config|clientOptions|init|settings)$/i;
+
+/**
+ * One constructor argument from its parameter name and the keys an options object would carry: the
+ * rules adapt's reader has always applied to a constructor, shared by the declaration and fact paths.
+ * `packageKeys` are option keys the package reads elsewhere, used only for a bare options parameter.
+ */
+export function ctorArgOf(name: string, keys: ReadonlySet<string>, packageKeys: ReadonlySet<string> = new Set()): CtorArg {
+  const pick = (pattern: RegExp, from: ReadonlySet<string>): string | undefined => [...from].find((key) => pattern.test(key));
+  const baseUrl = pick(BASE_URL_KEY, keys);
+  const token = pick(TOKEN_KEY, keys);
+  const headers = pick(HEADERS_KEY, keys);
+  if (baseUrl || (token && keys.size > 0 && !/key|token/i.test(name))) {
+    return { kind: "options", keys: { ...(token ? { token } : {}), ...(baseUrl ? { baseUrl } : {}), ...(headers ? { headers } : {}) } };
+  }
+  if (/^(base_?url|baseURL|host|endpoint|url|server)$/i.test(name)) return { kind: "baseUrl" };
+  if (/key|token|secret|auth|credential/i.test(name)) return { kind: "token" };
+  if (keys.size > 0) return { kind: "options", keys: { ...(token ? { token } : {}), ...(headers ? { headers } : {}) } };
+  // constructor(options = {}) { this._options = normalize(options) }: the keys live elsewhere in the package.
+  if (OPTIONS_NAME.test(name)) {
+    const fromPackage = {
+      baseUrl: pick(/^(baseUrl|baseURL|base_url|apiUrl|serverUrl|endpoint)$/, packageKeys),
+      token: pick(/^(apiKey|token|accessToken|bearerToken|authToken)$/, packageKeys),
+      headers: pick(HEADERS_KEY, packageKeys),
+    };
+    if (fromPackage.baseUrl || fromPackage.token) {
+      return { kind: "options", keys: { ...(fromPackage.token ? { token: fromPackage.token } : {}), ...(fromPackage.baseUrl ? { baseUrl: fromPackage.baseUrl } : {}), ...(fromPackage.headers ? { headers: fromPackage.headers } : {}) } };
+    }
+  }
+  return { kind: "none" };
+}
+
+/** The names under which the options object carries the token and the base URL. */
+function keywordsOf(ctor: readonly CtorArg[]): Keywords | undefined {
+  const options = ctor.find((arg): arg is Extract<CtorArg, { kind: "options" }> => arg.kind === "options");
+  if (!options || (options.keys.token === undefined && options.keys.baseUrl === undefined)) return undefined;
+  return { ...(options.keys.token !== undefined ? { token: options.keys.token } : {}), ...(options.keys.baseUrl !== undefined ? { baseUrl: options.keys.baseUrl } : {}) };
+}
+
+/** Property names of a parameter type; a union contributes the keys of each object member. */
+function optionKeys(checker: ts.TypeChecker, type: ts.Type): Set<string> {
+  const keys = new Set<string>();
+  const members = type.isUnion() ? type.types : [type];
+  for (const member of members) {
+    if (member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike)) continue;
+    for (const prop of checker.getPropertiesOfType(member).slice(0, 200)) keys.add(prop.getName());
+  }
+  return keys;
+}
+
+/** The constructor of the root export read from its declaration: the signature with the most parameters. */
+function declaredCtor(checker: ts.TypeChecker, symbol: ts.Symbol): CtorArg[] | undefined {
+  const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
+  if (!decl) return undefined;
+  const signatures = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), ts.SignatureKind.Construct);
+  if (signatures.length === 0) return undefined;
+  const widest = signatures.reduce((best, signature) => (signature.parameters.length > best.parameters.length ? signature : best));
+  return widest.parameters.map((parameter) => {
+    const at = parameter.valueDeclaration ?? decl;
+    return ctorArgOf(parameter.getName(), optionKeys(checker, checker.getTypeOfSymbolAtLocation(parameter, at)));
+  });
+}
+
+function typescriptDeclared(root: string, options: DeclaredOptions): DeclaredSurface | undefined {
+  const entry = packageTypesEntry(root);
+  const read = entry ? readEntry(entry) : undefined;
+  const best = read?.roots[0];
+  if (read && best && best.paths.length > 0) {
+    const ctor = declaredCtor(read.checker, best.symbol);
+    const keywords = ctor ? keywordsOf(ctor) : undefined;
+    return { exports: read.exports, callPaths: best.paths, root: best.name, ...(ctor ? { ctor } : {}), ...(keywords ? { keywords } : {}) };
+  }
+  if (!hasDeclarations(root)) return undefined;
+  const extras: string[] = [];
+  if (options.sandbox) for (const name of importedPackages(root)) extras.push(join(options.sandbox, "node_modules", ...name.split("/")));
+  const callPaths = declarationPathsFromPackage(root, extras);
+  const ctor = read && best ? declaredCtor(read.checker, best.symbol) : undefined;
+  const keywords = ctor ? keywordsOf(ctor) : undefined;
+  return { exports: read?.exports ?? [], callPaths, ...(best ? { root: best.name } : {}), ...(ctor ? { ctor } : {}), ...(keywords ? { keywords } : {}) };
+}
+
+/** Declared-surface readers by language. Python is added by its stage (design 5.5); others have none. */
+const DECLARED_READERS: Partial<Record<LanguageId, (root: string, options: DeclaredOptions) => DeclaredSurface | undefined>> = {
+  ts: typescriptDeclared,
+  js: typescriptDeclared,
+};
+
+/** TypeScript and JavaScript: from the package's .d.ts entry. Undefined when nothing is declared or no reader exists for the language. */
+export function declaredSurface(root: string, language: LanguageId, options: DeclaredOptions = {}): DeclaredSurface | undefined {
+  const reader = DECLARED_READERS[language];
+  if (!reader) return undefined;
+  try {
+    return statSync(root).isDirectory() ? reader(root, options) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// ---- entryOf: the client among the program facts ---------------------------------------------
+
+/** Every Expr reachable from the roots, iteratively. */
+function* exprsOf(roots: readonly Expr[]): Generator<Expr> {
+  const stack = [...roots];
+  while (stack.length > 0) {
+    const expr = stack.pop()!;
+    yield expr;
+    switch (expr.k) {
+      case "concat":
+        stack.push(...expr.parts);
+        break;
+      case "fmt":
+        stack.push(expr.template, ...expr.args.map((arg) => arg.value));
+        break;
+      case "field":
+        stack.push(expr.obj);
+        break;
+      case "call":
+        stack.push(expr.callee, ...expr.args.map((arg) => arg.value));
+        break;
+      case "new":
+        stack.push(...expr.args.map((arg) => arg.value));
+        break;
+      case "cond":
+        stack.push(...expr.branches);
+        break;
+      case "obj":
+        stack.push(...expr.entries.map((entry) => entry.value), ...expr.spreads);
+        break;
+      case "arr":
+        stack.push(...expr.items);
+        break;
+      case "loopJoin":
+        stack.push(expr.seed, expr.each, expr.over);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+function fnExprs(fn: FnIR): Expr[] {
+  return [...fn.assigns.map((assign) => assign.value), ...fn.calls.map((call) => call.expr), ...fn.returns];
+}
+
+/** The base expression of a field chain is the given parameter, or a local assigned from it. */
+function readsParam(expr: Expr, index: number, aliases: ReadonlySet<string>): boolean {
+  return (expr.k === "param" && expr.index === index) || (expr.k === "var" && aliases.has(expr.name));
+}
+
+/** Keys the constructor reads off its options parameter: options.baseUrl, const { apiKey } = options. */
+function factKeys(ctor: FnIR, index: number, name: string): Set<string> {
+  const keys = new Set<string>();
+  const aliases = new Set<string>([name]);
+  for (const assign of ctor.assigns) if (assign.value.k === "param" && assign.value.index === index) aliases.add(assign.target);
+  for (const expr of exprsOf(fnExprs(ctor))) if (expr.k === "field" && readsParam(expr.obj, index, aliases)) keys.add(expr.name);
+  return keys;
+}
+
+/** Option keys read anywhere in the package off an options-like object (this._options.baseUrl, opts.apiKey). */
+function packageOptionKeys(facts: ProgramFacts): Set<string> {
+  const keys = new Set<string>();
+  const optionsLike = (expr: Expr): boolean =>
+    (expr.k === "var" && /^_?(options|opts|clientOptions|config)$/.test(expr.name)) ||
+    (expr.k === "field" && /^_?(options|opts|clientOptions|config)$/.test(expr.name) && expr.obj.k === "var" && expr.obj.name === "this");
+  for (const fn of facts.fns) for (const expr of exprsOf(fnExprs(fn))) if (expr.k === "field" && optionsLike(expr.obj)) keys.add(expr.name);
+  return keys;
+}
+
+function factCtor(facts: ProgramFacts, cls: ClassIR): CtorArg[] | undefined {
+  const fns = new Map(facts.fns.map((fn) => [fn.id, fn]));
+  const byName = new Map(facts.classes.map((item) => [item.name, item]));
+  let current: ClassIR | undefined = cls;
+  const seen = new Set<string>();
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    const ctor = current.methods.map((id) => fns.get(id)).find((fn) => fn?.name === "constructor" || (fn?.name === current!.name && fn.owner === undefined));
+    if (ctor && ctor.params.length > 0) {
+      const packageKeys = packageOptionKeys(facts);
+      return ctor.params.map((param) => ctorArgOf(param.name.startsWith("$") ? "options" : param.name, factKeys(ctor, param.index, param.name), packageKeys));
+    }
+    const base: string | undefined = current.bases[0];
+    current = base ? byName.get(base.split(".").pop()!) : undefined;
+  }
+  return undefined;
+}
+
+/** Classes another class constructs in a field or a getter are resources, not the client. */
+function constructedClasses(facts: ProgramFacts): Set<string> {
+  const out = new Set<string>();
+  for (const cls of facts.classes) {
+    const roots = [...cls.fields.flatMap((field) => (field.value ? [field.value] : [])), ...cls.getters.flatMap((getter) => getter.returns)];
+    for (const expr of exprsOf(roots)) if (expr.k === "new") out.add(expr.type.split(".").pop()!);
+  }
+  return out;
+}
+
+function classPlan(facts: ProgramFacts, cls: ClassIR, exportName: string, declared: DeclaredSurface | undefined): EntryPlan {
+  const fromDeclared = declared?.ctor && (declared.root === exportName || declared.root === cls.name || (declared.root === "default" && exportName === "default"));
+  const ctor = fromDeclared ? declared!.ctor! : factCtor(facts, cls);
+  const keywords = fromDeclared ? declared!.keywords : ctor ? keywordsOf(ctor) : undefined;
+  return { kind: "class", exportName, ...(ctor ? { ctor } : {}), ...(keywords ? { keywords } : {}) };
+}
+
+/**
+ * The client a consumer constructs, or the module or functions it calls. Order: the hint, then the
+ * declared root, then the exported class that is not constructed by another class and reaches the
+ * most (fields, getters, methods). With no class: "functions" when the entry exports functions,
+ * "module" when it exports objects.
+ */
+export function entryOf(facts: ProgramFacts, declared: DeclaredSurface | undefined, hint: { exportName?: string } = {}): EntryPlan | undefined {
+  const classById = new Map(facts.classes.map((cls) => [cls.id, cls]));
+  const fnById = new Map(facts.fns.map((fn) => [fn.id, fn]));
+  const exportOf = (cls: ClassIR): string => Object.entries(facts.entry.names).find(([name, id]) => id === cls.id && name !== "default")?.[0] ?? cls.name;
+  const named = (name: string): ClassIR | undefined => {
+    const id = facts.entry.names[name];
+    return (id ? classById.get(id) : undefined) ?? facts.classes.find((cls) => cls.name === name);
+  };
+  const wanted = hint.exportName ?? declared?.root;
+  if (wanted !== undefined) {
+    const cls = named(wanted);
+    if (cls) return classPlan(facts, cls, wanted === "default" || wanted === "export=" ? exportOf(cls) : wanted, declared);
+    if (hint.exportName === undefined && declared?.ctor) return { kind: "class", exportName: wanted, ctor: declared.ctor, ...(declared.keywords ? { keywords: declared.keywords } : {}) };
+  }
+  const exportedIds = new Set(Object.values(facts.entry.names));
+  const constructed = constructedClasses(facts);
+  const fromEntry = facts.classes.filter((cls) => exportedIds.has(cls.id));
+  const pool = (fromEntry.length > 0 ? fromEntry : facts.classes.filter((cls) => cls.exported)).filter((cls) => !constructed.has(cls.name));
+  const reach = (cls: ClassIR): number => cls.fields.filter((field) => field.value?.k === "new").length + cls.getters.length;
+  const ranked = [...pool].sort(
+    (a, b) =>
+      reach(b) - reach(a) ||
+      Number(/client|api|sdk/i.test(b.name)) - Number(/client|api|sdk/i.test(a.name)) ||
+      b.methods.length - a.methods.length ||
+      a.file.length - b.file.length ||
+      a.name.localeCompare(b.name),
+  );
+  const best = ranked[0];
+  if (best && (reach(best) > 0 || best.methods.length > 1)) return classPlan(facts, best, exportOf(best), declared);
+  const exportedFns = [...exportedIds].filter((id) => fnById.get(id)?.visibility === "public");
+  if (exportedFns.length > 0) return { kind: "functions" };
+  if ([...exportedIds].some((id) => id in facts.constants)) return { kind: "module" };
+  if (best) return classPlan(facts, best, exportOf(best), declared);
+  return facts.fns.some((fn) => fn.visibility === "public" && fn.owner === undefined) ? { kind: "functions" } : undefined;
+}
