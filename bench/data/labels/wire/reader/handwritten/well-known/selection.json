@@ -1,0 +1,497 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/well-known/selection",
+  "level": "wire",
+  "tool": "read",
+  "source": "bench/data/corpus/fleets.lock.json (the 10 held-out well-known orgs, 36 sources at their pinned shas), each read from its codeload tarball; generator markers per design-pr2.md 4.5; stage c0-labels-handwritten-a",
+  "provenance": "observed-live",
+  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5); no reader or lockstep run was used",
+  "labeledAt": "2026-11-18",
+  "note": "Fewer than 10 sources qualify. Of 36 sources, 10 hold hand-written REST client code (4 Braintree, SalesforcePy, the Salesforce Android SDK, huggingface_hub, huggingface.js, and the hand-written Authentication API clients inside two Fern repositories of auth0); the seeded draw over those 10 therefore picks all 10. 6 are labeled (222 cases). The 4 Braintree SDKs are picked but not labeled: no truth source readable without credentials names their HTTP routes. Their remedy is a one-time recorder run inside bench on localhost, as sdk-truth.lock.json plans for Postmark; this stage may not run one. Language aim (3 TS or JS, 3 Python, 2 Go) is not met: TS 1, Python 3, Go 1, Java 1. These files are held out: builders never read them.",
+  "rule": "Kept: hand-written REST client code with no generator marker (design-pr2.md 4.5: .fernignore or .fern/, .speakeasy/, .stats.yml, .stainless/, .openapi-generator/, openapitools.json, kiota-lock.json, .codegen.json, 'Code generated' or 'DO NOT EDIT' headers in source files). Dropped: generated SDKs, editor extensions, apps, MCP servers and config repositories, pure realtime clients, repositories with no source. A source is labeled only when a truth source readable without credentials names its HTTP routes.",
+  "seed": "handwritten-well-known-2026-11-18",
+  "draw": {
+    "method": "stratifiedSample(pool, stratum = language, {seed, total: 10}) from src/stats (the kernel, built copy dist/src/stats)",
+    "pool": [
+      {
+        "repo": "braintree/braintree_node",
+        "language": "js"
+      },
+      {
+        "repo": "braintree/braintree_php",
+        "language": "php"
+      },
+      {
+        "repo": "braintree/braintree_python",
+        "language": "python"
+      },
+      {
+        "repo": "braintree/braintree_ruby",
+        "language": "ruby"
+      },
+      {
+        "repo": "forcedotcom/SalesforcePy",
+        "language": "python"
+      },
+      {
+        "repo": "forcedotcom/SalesforceMobileSDK-Android",
+        "language": "java"
+      },
+      {
+        "repo": "huggingface/huggingface_hub",
+        "language": "python"
+      },
+      {
+        "repo": "huggingface/huggingface.js",
+        "language": "ts"
+      },
+      {
+        "repo": "auth0/auth0-python",
+        "language": "python"
+      },
+      {
+        "repo": "auth0/go-auth0",
+        "language": "go"
+      }
+    ],
+    "strata": [
+      {
+        "key": "go",
+        "population": 1,
+        "sample": [
+          "auth0/go-auth0"
+        ]
+      },
+      {
+        "key": "java",
+        "population": 1,
+        "sample": [
+          "forcedotcom/SalesforceMobileSDK-Android"
+        ]
+      },
+      {
+        "key": "js",
+        "population": 1,
+        "sample": [
+          "braintree/braintree_node"
+        ]
+      },
+      {
+        "key": "php",
+        "population": 1,
+        "sample": [
+          "braintree/braintree_php"
+        ]
+      },
+      {
+        "key": "python",
+        "population": 4,
+        "sample": [
+          "auth0/auth0-python",
+          "huggingface/huggingface_hub",
+          "braintree/braintree_python",
+          "forcedotcom/SalesforcePy"
+        ]
+      },
+      {
+        "key": "ruby",
+        "population": 1,
+        "sample": [
+          "braintree/braintree_ruby"
+        ]
+      },
+      {
+        "key": "ts",
+        "population": 1,
+        "sample": [
+          "huggingface/huggingface.js"
+        ]
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "org": "atlassian",
+      "label": "node",
+      "repo": "atlassian/atlascode",
+      "sha": "5a491be4ce44f0a0c02a1e3ef83221e5e61f7f50",
+      "decision": "dropped",
+      "why": "editor extension: a VS Code extension (package.json engines.vscode ^1.77.0, displayName 'Atlassian: Jira, Rovo Dev, Bitbucket')"
+    },
+    {
+      "org": "atlassian",
+      "label": "mcp",
+      "repo": "atlassian/atlassian-mcp-server",
+      "sha": "352a02b05189e2a958a973867cc6eca365cb8fc3",
+      "decision": "dropped",
+      "why": "not an SDK: plugin manifests, skills and MCP config (server.json, mcp.json) for a hosted MCP server; no client code. MCP sources belong to the CLI and MCP lane (FR-18)"
+    },
+    {
+      "org": "atlassian",
+      "label": "cli",
+      "repo": "atlassian/twg-cli",
+      "sha": "35710745f766fd19953d2a8a86e27cd193996598",
+      "decision": "dropped",
+      "why": "no SDK source: docs, plugins and skills only (0 source files)"
+    },
+    {
+      "org": "auth0",
+      "label": "python",
+      "repo": "auth0/auth0-python",
+      "sha": "fb85e792d3c55964f2441a241174b9a2c9c2a6a4",
+      "decision": "kept-by-exception",
+      "why": "mixed repository: .fernignore and .fern/ (the Management API is Fern-generated), but .fernignore keeps src/auth0/authentication out of Fern ('Authentication API (copied from auth0-python, not Fern-generated)'). Labeled on that hand-written Authentication API client only (sdk.scope); a deviation from the .fernignore drop rule, kept so that landing A has a Go source and a third Python source",
+      "labelFile": "auth0-python.json"
+    },
+    {
+      "org": "auth0",
+      "label": "go",
+      "repo": "auth0/go-auth0",
+      "sha": "6b55416bdd2c5168e96450481752d57035d1c18a",
+      "decision": "kept-by-exception",
+      "why": "mixed repository: .fernignore and .fern/ (management/ is Fern-generated), but .fernignore lists authentication/, a hand-written Authentication API client. Labeled on authentication/ only (sdk.scope); the only Go candidate with hand-written REST code; a deviation from the .fernignore drop rule",
+      "labelFile": "go-auth0.json"
+    },
+    {
+      "org": "auth0",
+      "label": "node",
+      "repo": "auth0/node-auth0",
+      "sha": "a4eb7afb69a627f0aab8fc1b3124168d4dcf7e25",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern). .fernignore lists src/auth, but no such directory exists at this sha: the Authentication API client comes from the auth0-legacy npm dependency (package.json 'auth0-legacy': 'npm:auth0@^4.37.1'). The only hand-written sender in the repo is src/management/wrapper/token-provider.ts (POST /oauth/token)"
+    },
+    {
+      "org": "braintree",
+      "label": "node",
+      "repo": "braintree/braintree_node",
+      "sha": "5d24276b0a8345735c657c45af13b93af40e945d",
+      "decision": "picked-not-labeled",
+      "why": "hand-written, no generator marker. Not labeled: no truth source readable without credentials names the gateway's HTTP routes. The public XML API reference has two pages (overview, transactions/sale) and says the XML API is only for select partners; the reference/request pages document SDK methods, not routes; the repository has no recorded HTTP fixtures"
+    },
+    {
+      "org": "braintree",
+      "label": "php",
+      "repo": "braintree/braintree_php",
+      "sha": "b116668cb1c66b10aceb71e7753a49fbf4e44fd6",
+      "decision": "picked-not-labeled",
+      "why": "hand-written, no generator marker. Not labeled: no credential-free truth source names the gateway routes (as braintree_node)"
+    },
+    {
+      "org": "braintree",
+      "label": "python",
+      "repo": "braintree/braintree_python",
+      "sha": "68527e6365c4a0917bf0ba5e402bf14bcf17ddf7",
+      "decision": "picked-not-labeled",
+      "why": "hand-written, no generator marker. Not labeled: no credential-free truth source names the gateway routes (as braintree_node)"
+    },
+    {
+      "org": "braintree",
+      "label": "ruby",
+      "repo": "braintree/braintree_ruby",
+      "sha": "647f4bb8a45a869cb4d664077d28287881d299b1",
+      "decision": "picked-not-labeled",
+      "why": "hand-written, no generator marker. Not labeled: no credential-free truth source names the gateway routes (as braintree_node)"
+    },
+    {
+      "org": "cohere-ai",
+      "label": "go",
+      "repo": "cohere-ai/cohere-go",
+      "sha": "63f3b3809b9772ad1421b0fc445a01016af3b879",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "cohere-ai",
+      "label": "java",
+      "repo": "cohere-ai/cohere-java",
+      "sha": "96ac59fd20a42aa8f4f6334aed88666f16cbf1ff",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "cohere-ai",
+      "label": "python",
+      "repo": "cohere-ai/cohere-python",
+      "sha": "a37a6cffd014c3d3835f9a9f4bc963dc83cd9569",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "cohere-ai",
+      "label": "node",
+      "repo": "cohere-ai/cohere-typescript",
+      "sha": "d19894ec9097d58b7dbb5a4210c413f473d265a9",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "elevenlabs",
+      "label": "go",
+      "repo": "elevenlabs/elevenlabs-go",
+      "sha": "0d59646f47b7c55c3c76e1a05c79815309e2903c",
+      "decision": "dropped",
+      "why": "no SDK source: README.md and LICENSE only at this sha"
+    },
+    {
+      "org": "elevenlabs",
+      "label": "node",
+      "repo": "elevenlabs/elevenlabs-js",
+      "sha": "29ed48ee55fd5b8d7f4ed3979bd2ea2b4b637fcf",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "elevenlabs",
+      "label": "python",
+      "repo": "elevenlabs/elevenlabs-python",
+      "sha": "bc814005e4319298b3c9ae5c301c7d326f630dbd",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "elevenlabs",
+      "label": "ruby",
+      "repo": "elevenlabs/elevenlabs-ruby",
+      "sha": "418cae086f29c6623e50b688820d438ae0e95e97",
+      "decision": "dropped",
+      "why": "generated: .fernignore at the repository root (Fern)"
+    },
+    {
+      "org": "forcedotcom",
+      "label": "mcp",
+      "repo": "forcedotcom/mcp-hosted",
+      "sha": "7c962c7c2f5451105157a4b0ab8d070bc6400f3a",
+      "decision": "dropped",
+      "why": "no SDK source: documentation only (0 source files); MCP sources belong to the CLI and MCP lane"
+    },
+    {
+      "org": "forcedotcom",
+      "label": "salesforcemobilesdk-android",
+      "repo": "forcedotcom/SalesforceMobileSDK-Android",
+      "sha": "5f3e61386c2cfbc6a0f880e9670aa1e2853c5fc4",
+      "decision": "labeled",
+      "why": "hand-written, no generator marker: a mobile SDK library (not an app) whose REST client is libs/SalesforceSDK/.../rest/RestRequest.java. Truth: the vendor's public Postman collection",
+      "labelFile": "salesforce-mobilesdk-android.json"
+    },
+    {
+      "org": "forcedotcom",
+      "label": "salesforcepy",
+      "repo": "forcedotcom/SalesforcePy",
+      "sha": "49425ec64d4d816c936bd32f5f7d3291b186085e",
+      "decision": "labeled",
+      "why": "hand-written, no generator marker. Truth: the vendor's public Postman collection",
+      "labelFile": "salesforcepy.json"
+    },
+    {
+      "org": "huggingface",
+      "label": "mcp",
+      "repo": "huggingface/hf-mcp-server",
+      "sha": "16ebc9579c25266032ac2234414b9dd98fd96cf4",
+      "decision": "dropped",
+      "why": "not an SDK: an MCP server application; MCP sources belong to the CLI and MCP lane (FR-18)"
+    },
+    {
+      "org": "huggingface",
+      "label": "python",
+      "repo": "huggingface/huggingface_hub",
+      "sha": "e0362b934eb8b73149db5cdaf528093c3eac4de4",
+      "decision": "labeled",
+      "why": "hand-written, no repository-level generator marker (the 'generated' headers are the inference task types under src/huggingface_hub/inference/_generated/types; the Hub client hf_api.py is hand-written). Truth: the Hub's public OpenAPI document",
+      "labelFile": "huggingface-hub-python.json"
+    },
+    {
+      "org": "huggingface",
+      "label": "node",
+      "repo": "huggingface/huggingface.js",
+      "sha": "f5bfb6b3cb443540be907c33a4818ec43c177dd8",
+      "decision": "labeled",
+      "why": "hand-written, no repository-level generator marker (generated files are task specs under packages/tasks and tasks-gen scripts; packages/hub is hand-written). Truth: the Hub's public OpenAPI document",
+      "labelFile": "huggingface-js.json"
+    },
+    {
+      "org": "messagebird",
+      "label": "go",
+      "repo": "messagebird/bird-sdk-go",
+      "sha": "90205dbfe08a5db8d51f6e33ff7dcdfc0c524fda",
+      "decision": "dropped",
+      "why": "generated: oapi-codegen.yaml ('Code generated from oapi-codegen.yaml.tmpl by surface-gen; DO NOT EDIT') and *.gen.go files headed 'Code generated by surface-gen; DO NOT EDIT.'"
+    },
+    {
+      "org": "messagebird",
+      "label": "php",
+      "repo": "messagebird/bird-sdk-php",
+      "sha": "732637a9a4758b0428051136721167057076bb68",
+      "decision": "dropped",
+      "why": "generated: .jane-openapi (Jane PHP generator) and files headed 'Code generated by surface-gen; DO NOT EDIT.'"
+    },
+    {
+      "org": "messagebird",
+      "label": "python",
+      "repo": "messagebird/bird-sdk-python",
+      "sha": "0e937d75b93792d9209d51ceef5a449c7b1818ea",
+      "decision": "dropped",
+      "why": "generated: src/bird/_generated.py headed 'Code generated by beak (tools/beak/gens/sdkpython.go) from the Bird OpenAPI bundle. DO NOT EDIT.'"
+    },
+    {
+      "org": "messagebird",
+      "label": "node",
+      "repo": "messagebird/bird-sdk-typescript",
+      "sha": "f9c7ca181c6d8324bf1497dfc3cc1a2e907176dd",
+      "decision": "dropped",
+      "why": "generated: 248 files headed 'Code generated by surface-gen; DO NOT EDIT.'"
+    },
+    {
+      "org": "plaid",
+      "label": "go",
+      "repo": "plaid/plaid-go",
+      "sha": "bbde826c4d98d33fea1ed44c2c3a4a3f60eb8318",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "plaid",
+      "label": "node",
+      "repo": "plaid/plaid-node",
+      "sha": "7f2b2f80772ff4f227f1cbf9562ba0c6faf9a190",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "plaid",
+      "label": "python",
+      "repo": "plaid/plaid-python",
+      "sha": "a7deb7b5298a4154c17cef39769450a68eb14351",
+      "decision": "dropped",
+      "why": "generated: .openapi-generator/ at the repository root (OpenAPI Generator)"
+    },
+    {
+      "org": "plaid",
+      "label": "ruby",
+      "repo": "plaid/plaid-ruby",
+      "sha": "e7fd63864d3af328883ae4489776ecc190e2ef74",
+      "decision": "dropped",
+      "why": "generated: .openapi-generator/ at the repository root (OpenAPI Generator)"
+    },
+    {
+      "org": "square",
+      "label": "go",
+      "repo": "square/square-go-sdk",
+      "sha": "58b2314139df17cdeed0196c5702005b422ac601",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "square",
+      "label": "node",
+      "repo": "square/square-nodejs-sdk",
+      "sha": "5e484507548ce8ffdc55752395a290ecc2d26771",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "square",
+      "label": "python",
+      "repo": "square/square-python-sdk",
+      "sha": "42a14b077c208817cc8bec118e38066ac01a4d07",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    },
+    {
+      "org": "square",
+      "label": "ruby",
+      "repo": "square/square-ruby-sdk",
+      "sha": "45dea256470b24b9c6789673cfcca2a41a78d0b6",
+      "decision": "dropped",
+      "why": "generated: .fernignore and .fern/ at the repository root (Fern)"
+    }
+  ],
+  "picks": [
+    {
+      "repo": "auth0/go-auth0",
+      "language": "go",
+      "labeled": true,
+      "labelFile": "go-auth0.json",
+      "cases": 31,
+      "sendsTrue": 12,
+      "sendsFalse": 19
+    },
+    {
+      "repo": "forcedotcom/SalesforceMobileSDK-Android",
+      "language": "java",
+      "labeled": true,
+      "labelFile": "salesforce-mobilesdk-android.json",
+      "cases": 40,
+      "sendsTrue": 7,
+      "sendsFalse": 33
+    },
+    {
+      "repo": "braintree/braintree_node",
+      "language": "js",
+      "labeled": false,
+      "reason": "no credential-free truth source names its HTTP routes"
+    },
+    {
+      "repo": "braintree/braintree_php",
+      "language": "php",
+      "labeled": false,
+      "reason": "no credential-free truth source names its HTTP routes"
+    },
+    {
+      "repo": "auth0/auth0-python",
+      "language": "python",
+      "labeled": true,
+      "labelFile": "auth0-python.json",
+      "cases": 31,
+      "sendsTrue": 12,
+      "sendsFalse": 19
+    },
+    {
+      "repo": "huggingface/huggingface_hub",
+      "language": "python",
+      "labeled": true,
+      "labelFile": "huggingface-hub-python.json",
+      "cases": 40,
+      "sendsTrue": 20,
+      "sendsFalse": 20
+    },
+    {
+      "repo": "braintree/braintree_python",
+      "language": "python",
+      "labeled": false,
+      "reason": "no credential-free truth source names its HTTP routes"
+    },
+    {
+      "repo": "forcedotcom/SalesforcePy",
+      "language": "python",
+      "labeled": true,
+      "labelFile": "salesforcepy.json",
+      "cases": 40,
+      "sendsTrue": 8,
+      "sendsFalse": 32
+    },
+    {
+      "repo": "braintree/braintree_ruby",
+      "language": "ruby",
+      "labeled": false,
+      "reason": "no credential-free truth source names its HTTP routes"
+    },
+    {
+      "repo": "huggingface/huggingface.js",
+      "language": "ts",
+      "labeled": true,
+      "labelFile": "huggingface-js.json",
+      "cases": 40,
+      "sendsTrue": 7,
+      "sendsFalse": 33
+    }
+  ],
+  "totals": {
+    "candidates": 36,
+    "handWritten": 10,
+    "picked": 10,
+    "labeled": 6,
+    "cases": 222,
+    "sendsTrue": 66,
+    "sendsFalse": 156
+  }
+}

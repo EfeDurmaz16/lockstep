@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "6c3d70e56ca9719316eae9fea40479201b7953af1be2f9eb77e60420e50e012d",
+  "corpusHash": "b1944ca253de7bd04a0a73ae5f180bade62083290bb4a2f143d63edef39b523c",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -225,6 +225,11 @@
     "wire/reader/answer-keys/togethercomputer__together-typescript.json": "77f8160ab832e3042f360e30b38112f9331be35796b3e3e6a092dbfef2c91f50",
     "wire/reader/answer-keys/vercel__sdk.json": "45c3dea8cd7d92110e4f4c08435e4a17b33d524fef1b82d2985efe47820edf07",
     "wire/reader/cli-mcp.json": "8007cca2c88f9acd17dd41a1665f3673eef7b5e0880ed2a8dfaf6bb468bbdfb0",
+    "wire/reader/handwritten/well-known/huggingface-hub-python.json": "c5fc0d2a236a9d052fae558eb2aa1fd7bc2c81a4ecd01b22055a164fa8d61212",
+    "wire/reader/handwritten/well-known/huggingface-js.json": "280b4d0295b00f45ec0273d56861ced4a74f33f63af897fa9da81d0e7c79843b",
+    "wire/reader/handwritten/well-known/salesforce-mobilesdk-android.json": "09693df6f19766cb7456f289b4df8a0f8c12067dd5f7be00f7d2ac526dc56678",
+    "wire/reader/handwritten/well-known/salesforcepy.json": "66f7326ce23cece4d1f7ca0326958bb8163578ff6170e111760b2552d430bde7",
+    "wire/reader/handwritten/well-known/selection.json": "fdb3c8c8b73584bda478885829f2728c2c206544bb860a11b08db51200ee0b62",
     "wire/reader/missing.json": "49a4db097ec465a684992fac19a33053ebd9eb7e79e91786d057d015fa9fc4d7",
     "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
   }
