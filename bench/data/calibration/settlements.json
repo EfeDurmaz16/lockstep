@@ -1322,6 +1322,41 @@
       "status": "fail",
       "ruling": "instrument-gap",
       "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+    },
+    {
+      "row": "ts-sdk/W1",
+      "exemplar": "openai-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "W1 compares each request with the spec the SDK serves; an exemplar subject is the registry package with bindings and roles, and bench pins no spec for it (exemplars.lock.json pins the package only), so ctx.spec() is undefined and W1 is unknown. Pin the API spec per exemplar to run it."
+    },
+    {
+      "row": "ts-sdk/W1",
+      "exemplar": "stripe-node",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "W1 compares each request with the spec the SDK serves; an exemplar subject is the registry package with bindings and roles, and bench pins no spec for it (exemplars.lock.json pins the package only), so ctx.spec() is undefined and W1 is unknown. Pin the API spec per exemplar to run it."
+    },
+    {
+      "row": "py-sdk/W1",
+      "exemplar": "openai-python",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "W1 compares each request with the spec the SDK serves; an exemplar subject is the registry package with bindings and roles, and bench pins no spec for it (exemplars.lock.json pins the package only), so ctx.spec() is undefined and W1 is unknown. Pin the API spec per exemplar to run it."
+    },
+    {
+      "row": "go-sdk/W1",
+      "exemplar": "stripe-go",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "W1 compares each request with the spec the SDK serves; an exemplar subject is the registry package with bindings and roles, and bench pins no spec for it (exemplars.lock.json pins the package only), so ctx.spec() is undefined and W1 is unknown. Pin the API spec per exemplar to run it."
+    },
+    {
+      "row": "go-sdk/W1",
+      "exemplar": "go-github",
+      "status": "unknown",
+      "ruling": "instrument-gap",
+      "why": "W1 compares each request with the spec the SDK serves; an exemplar subject is the registry package with bindings and roles, and bench pins no spec for it (exemplars.lock.json pins the package only), so ctx.spec() is undefined and W1 is unknown. Pin the API spec per exemplar to run it."
     }
   ]
 }
