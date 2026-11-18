@@ -11,8 +11,6 @@ import {
 } from "./normalize.js";
 import type { Candidate, CallSite, Confidence, HttpVerb, RouteOperation, UnparsedSite } from "./types.js";
 
-export { confidenceOf } from "./coverage.js";
-
 export interface Finalized {
   callSites: CallSite[];
   unparsed: UnparsedSite[];
@@ -21,6 +19,12 @@ export interface Finalized {
   transportMethods: Set<string>;
   /** Last names of the functions the call sites call: get, executeGetRequest, fetch_url. */
   transportNames: Set<string>;
+  /**
+   * Every pass-through wrapper (a method that forwards its own path parameter to a call with a verb),
+   * whether or not calls to it produced routes, with the forwarding call. The reader's generic-client
+   * evidence: a public one is a method that takes a URL from its caller.
+   */
+  passThrough: Array<{ file: string; line: number; method: string }>;
 }
 
 const WRITE_VERBS = new Set<HttpVerb>(["POST", "PUT", "PATCH"]);
@@ -59,6 +63,7 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
   const callSites: CallSite[] = [];
   const pending: { candidate: Candidate; verb?: HttpVerb; evident?: boolean }[] = [];
   const wrappers = new Set<string>();
+  const passThrough = new Map<string, { file: string; line: number; method: string }>();
   const transports = new Set<string>();
   // Transports that reached a path with a leading slash or with two or more segments. Only these
   // vouch for a bare verb on a one-segment relative path, because `request.get("api_key")` and
@@ -69,12 +74,16 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
   const readOrder = new Map<CallSite, number>();
 
   const requestObjects: Candidate[] = [];
+  const wrapperVerbs = wrapperVerbsOf(candidates);
   for (const [index, candidate] of expandBranches(candidates).entries()) {
     // A lowercase verb string ("post") only counts next to a transport-named callee or receiver.
     const trustedLiteral = !candidate.verbLoose || isTransportName(candidate.callee) || isTransportReceiver(candidate.receiver);
     const literal = trustedLiteral ? asVerb(candidate.verbLiteral) : undefined;
     const named = verbFromName(candidate.callee);
-    const verb = literal ?? named;
+    // executeGetRequest("/user") where executeGetRequest(path) is this package's own pass-through to
+    // executeHttpRequest(path, "GET"): the verb is the wrapper's literal, read one level down, not the name.
+    const forwarded = literal === undefined && named !== undefined && !isBareVerb(candidate.callee) && isOwnReceiver(candidate.receiver) ? wrapperVerbs.get(candidate.callee) : undefined;
+    const verb = literal ?? forwarded ?? named;
     const cleaned = candidate.rawPath !== undefined ? cleanPath(candidate.rawPath) : undefined;
     // app.get("/health", handler) and Rails `post "/x", to: "c#a"` register server routes.
     if (isServerReceiver(candidate.receiver) || (candidate.handlerArg && !isTransportReceiver(candidate.receiver))) continue;
@@ -95,6 +104,8 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     }
     if (candidate.pathFromParam) {
       wrappers.add(candidate.method);
+      const key = `${candidate.file}#${candidate.method}`;
+      if (!passThrough.has(key)) passThrough.set(key, { file: candidate.file, line: candidate.line, method: candidate.method });
       continue;
     }
     if (!cleaned) {
@@ -136,8 +147,9 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     const hasNames = query.length + body.length > 0;
     const site: CallSite = {
       verb,
-      // A callee that is nothing but a verb names the request it sends; any other name-derived verb is a guess.
-      verbFrom: literal !== undefined || bare ? "literal" : "name",
+      // A callee that is nothing but a verb (or an Http<Verb> request class) names the request it sends;
+      // a verb from the wrapper's own body is read one level down; any other name-derived verb is a guess.
+      verbFrom: literal !== undefined || bare || verbClass(candidate.callee) !== undefined ? "literal" : forwarded !== undefined ? "wrapper" : "name",
       path: cleaned.path,
       shape: routeShape(verb, cleaned.path),
       pathParams: pathParams(cleaned.path),
@@ -226,7 +238,7 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
   // A pass-through only counts as a transport wrapper when calls to it produced routes.
   const confirmed = [...wrappers].filter((name) => acceptedCallees.has(name.split(".").pop()!)).sort();
   const transportMethods = new Set([...wrappers, ...candidates.map((candidate) => candidate.method).filter(isPlumbing)]);
-  return { callSites, unparsed, wrappers: confirmed, transportMethods, transportNames: acceptedCallees };
+  return { callSites, unparsed, wrappers: confirmed, transportMethods, transportNames: acceptedCallees, passThrough: [...passThrough.values()] };
 }
 
 /**
@@ -251,6 +263,40 @@ function plumbingOf(candidates: Candidate[], acceptedCallees: Set<string>, wrapp
     const name = last(method);
     return reached.has(name) && !isBareVerb(name) && (isTransportName(name) || isRequestAction(name));
   };
+}
+
+/** The verb of a request class named Http<Verb> (HttpGet, HttpPost, HTTPDelete), else undefined. */
+function verbClass(callee: string): HttpVerb | undefined {
+  const match = /^(?:Http|HTTP)(Get|Post|Put|Patch|Delete|Head)$/.exec(callee);
+  return match ? asVerb(match[1]) : undefined;
+}
+
+/** A receiver that is the SDK itself or its transport: none, this, self, $this, client, http, api. */
+function isOwnReceiver(receiver: string | undefined): boolean {
+  return receiver === undefined || /^(this|self|\$this|static|cls)$/.test(receiver) || isTransportReceiver(receiver);
+}
+
+/**
+ * The verb each pass-through wrapper sends, by its name: a wrapper is a method that hands its own path
+ * parameter to a call whose verb is written in capitals ("GET", http.MethodGet) or is the whole callee
+ * name (this.inner.post(url)). A lowercase option ({ method: 'get', ...opts }) is left out: the caller's
+ * options may replace it. A name two wrappers disagree on has no verb.
+ */
+function wrapperVerbsOf(candidates: readonly Candidate[]): Map<string, HttpVerb> {
+  const seen = new Map<string, Set<HttpVerb>>();
+  for (const candidate of expandBranches([...candidates])) {
+    if (!candidate.pathFromParam) continue;
+    const literal = candidate.verbLoose ? undefined : asVerb(candidate.verbLiteral);
+    const verb = literal ?? (isBareVerb(candidate.callee) && candidate.verbLiteral === undefined ? verbFromName(candidate.callee) : undefined);
+    if (!verb) continue;
+    const name = candidate.method.split(".").pop() ?? candidate.method;
+    const set = seen.get(name) ?? new Set<HttpVerb>();
+    set.add(verb);
+    seen.set(name, set);
+  }
+  const out = new Map<string, HttpVerb>();
+  for (const [name, verbs] of seen) if (verbs.size === 1) out.set(name, [...verbs][0]!);
+  return out;
 }
 
 /** A candidate whose path is a conditional becomes one candidate per branch. */
