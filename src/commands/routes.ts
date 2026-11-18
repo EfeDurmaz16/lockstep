@@ -18,6 +18,8 @@ export async function run({ command, argv }: CommandContext): Promise<void> {
           title: arg("--title", argv),
           staleDays: arg("--stale-days", argv),
           registry: !argv.includes("--no-registry"),
+          // The CLI judges each source by the reader and reports an absence only with a proof.
+          reader: true,
         });
   process.stderr.write(result.stderr);
   process.stdout.write(result.stdout);

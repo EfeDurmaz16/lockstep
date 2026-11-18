@@ -4,12 +4,20 @@ import type { LanguageId } from "../lang.js";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { join } from "node:path";
-import { loadSpecView } from "../read/spec-view.js";
+import { asVerb } from "../match/route.js";
+import { proveAbsence } from "../read/claims/absence.js";
+import { REFERENCE_COVERAGE_MIN, referenceCovers } from "../read/claims/claim.js";
+import { readSdkIsolated, type ReadResult } from "../read/index.js";
+import { answerKeysOf, generatorOf, type AnswerKey } from "../read/inputs.js";
+import { toRouteExtraction } from "../read/legacy/routes-view.js";
+import type { SdkModel } from "../read/model.js";
+import { referenceBasePaths, referenceFromDocs, referenceFromSpec, referenceOperations, type ReferenceModel } from "../read/reference.js";
+import { loadSpecView, type SpecView } from "../read/spec-view.js";
 import { extractDocs } from "./docs.js";
-import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
+import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReaderHooks, type FleetReport, type SurfaceInput } from "./fleet.js";
 import { fetchRelease, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
-import { extractRoutes } from "./extract.js";
+import { lastCommitDate } from "./extract.js";
 import type { FetchLike } from "./registry.js";
 import { resolveSource, SourceError } from "./source.js";
 import type { RouteExtraction } from "./types.js";
@@ -39,27 +47,65 @@ export function parseLanguages(flag: string | undefined): LanguageId[] | undefin
   return [...new Set(out)];
 }
 
-/** Resolve one source, scan it, and clean up anything that was fetched. */
-export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike } = {}): Promise<RouteExtraction> {
+export interface ReadSourceOptions {
+  languages?: LanguageId[];
+  label?: string;
+  fetch?: FetchLike;
+  kind?: SdkModel["kind"];
+  deadlineMs?: number;
+  /** Counts witnessed-but-unread sites against these operations (design 4.1); reading never depends on it otherwise. */
+  reference?: ReferenceModel;
+}
+
+/** One source read once: the model, the routes view of it, and the rows of the answer key it ships (if any). */
+export interface SourceRead {
+  read: ReadResult;
+  extraction: RouteExtraction;
+  answerKeys: AnswerKey[];
+}
+
+/**
+ * Resolve one source, read it once in a worker, and clean up anything that was fetched. `inspect` runs while
+ * the files still exist (for evidence excerpts); its result is returned as `inspected`.
+ */
+export async function readSource<T = undefined>(source: string, options: ReadSourceOptions = {}, inspect?: (root: string, result: SourceRead) => T | Promise<T>): Promise<SourceRead & { inspected?: T }> {
   const resolved = await resolveSource(source, options.fetch ? { fetch: options.fetch } : {});
   try {
-    const extraction = await extractRoutes(resolved.root, {
-      source,
-      ...(options.languages ? { languages: options.languages } : {}),
+    const read = await readSdkIsolated(resolved.root, {
       ...(options.label ? { label: options.label } : {}),
+      ...(options.languages ? { languages: options.languages } : {}),
+      ...(options.kind ? { kind: options.kind } : {}),
+      ...(options.deadlineMs !== undefined ? { deadlineMs: options.deadlineMs } : {}),
+      ...(options.reference ? { reference: options.reference } : {}),
     });
+    const model = read.model;
+    model.source = source;
+    const extraction = toRouteExtraction(model);
+    extraction.source = source;
+    // git runs here, in the caller, never inside the reader.
+    const commit = lastCommitDate(resolve(resolved.root));
+    if (commit) extraction.lastCommit = commit;
     // A source that names its package (npm:x, pypi:x) is more reliable than a manifest inside it.
     if (resolved.package) {
-      extraction.package = resolved.package;
-      if (!options.label) extraction.label = resolved.package.name;
+      extraction.package = model.package = resolved.package;
+      if (!options.label) extraction.label = model.label = resolved.package.name;
     } else if (resolved.kind === "github" && !extraction.package && !options.label) {
       // A fetched repo with no manifest is named after the repo, not the temp folder it was cloned into.
-      extraction.label = /^github:[^/]+\/([^#]+)/.exec(source)?.[1] ?? extraction.label;
+      extraction.label = model.label = /^github:[^/]+\/([^#]+)/.exec(source)?.[1] ?? extraction.label;
     }
-    return extraction;
+    // The model keeps an answer key's counts; an absence proof needs its rows.
+    const answerKeys = model.answerKey ? await answerKeysOf(resolved.root, await generatorOf(resolved.root)) : [];
+    const result: SourceRead = { read, extraction, answerKeys };
+    if (!inspect) return result;
+    return { ...result, inspected: await inspect(resolved.root, result) };
   } finally {
     resolved.cleanup();
   }
+}
+
+/** Resolve one source, scan it, and clean up anything that was fetched. */
+export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike } = {}): Promise<RouteExtraction> {
+  return (await readSource(source, options)).extraction;
 }
 
 function pad(text: string, width: number): string {
@@ -156,6 +202,12 @@ export interface FleetArgs {
   registry: boolean;
   fetch?: FetchLike;
   now?: Date;
+  /**
+   * Judge each source by the reader's own judgment, report an absence only with a proof, and drop
+   * undocumented findings when the reference is too thin (design section 6). The CLI sets it; without it
+   * buildFleet keeps its older rules (confidence level and the fleet median).
+   */
+  reader?: boolean;
 }
 
 function splitLabel(source: string): { label?: string; source: string } {
@@ -164,10 +216,13 @@ function splitLabel(source: string): { label?: string; source: string } {
   return match ? { label: match[1]!.trim(), source: match[2]! } : { source };
 }
 
-function specSurface(specPath: string): SurfaceInput {
+function specViewOf(specPath: string): SpecView {
   const file = resolve(specPath);
   if (!existsSync(file)) throw new SourceError(`--spec ${specPath} does not exist`);
-  const view = loadSpecView([file]);
+  return loadSpecView([file]);
+}
+
+function specSurface(specPath: string, view: SpecView = specViewOf(specPath)): SurfaceInput {
   return {
     id: "spec",
     kind: "spec",
@@ -178,30 +233,63 @@ function specSurface(specPath: string): SurfaceInput {
   };
 }
 
+/**
+ * The three hooks of design section 6, built from the models: judged is the reader's judgment, absent is
+ * the four-part proof of section 4.3 on the fleet's shape, referenceCovers is the coverage rule of 4.4.
+ */
+export function readerHooks(reads: ReadonlyMap<string, SourceRead>, reference: ReferenceModel | undefined): FleetReaderHooks {
+  const basePaths = reference ? referenceBasePaths(reference) : [];
+  const others = reference ? referenceOperations(reference) : undefined;
+  const judgedModels = [...reads.values()].map((entry) => entry.read.model);
+  const covers = reference ? referenceCovers(reference, judgedModels) : true;
+  return {
+    judged(surfaceId) {
+      const abstain = reads.get(surfaceId)?.read.model.abstain;
+      return abstain ? { judged: false, reason: `${abstain.detail} (${abstain.code})` } : { judged: true };
+    },
+    absent(surfaceId, shape) {
+      const entry = reads.get(surfaceId);
+      const [verb, path] = shape.split(" ");
+      const method = asVerb(verb);
+      if (!entry || !method || !path) return "unproven";
+      const proof = proveAbsence(entry.read, { method, path }, { basePaths, ...(others ? { others } : {}), answerKeys: entry.answerKeys });
+      return proof.proven ? "proven" : "unproven";
+    },
+    referenceCovers: () => covers,
+  };
+}
+
 export async function fleetReport(args: FleetArgs): Promise<{ report: FleetReport; extractions: RouteExtraction[] }> {
   const notes: string[] = [];
   const inputs: SurfaceInput[] = [];
   const extractions: RouteExtraction[] = [];
   const seenIds = new Set<string>();
+  // With the reader, the reference is known before reading: it counts the sites a literal names and no fact reads.
+  const view = args.reader && args.spec ? specViewOf(args.spec) : undefined;
+  const docs = args.reader && args.docs ? await extractDocs(args.docs, args.fetch) : undefined;
+  const reference = view ? referenceFromSpec(view) : docs ? referenceFromDocs(docs) : undefined;
   const scanned = await Promise.all(
     args.sources.map(async (raw) => {
       const { label, source } = splitLabel(raw);
-      const extraction = await routesFromSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}) });
+      const read = await readSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(reference ? { reference } : {}) });
+      const extraction = read.extraction;
       let release: ReleaseInfo | undefined;
       if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch);
-      return { extraction, release };
+      return { extraction, release, read };
     }),
   );
+  const reads = new Map<string, SourceRead>();
   // Two SDKs with the same package name (jotform on npm and on PyPI) need distinct labels: every
   // colliding label gets its language, and the source when the language does not tell them apart.
   for (const label of distinctLabels(scanned.map((entry) => entry.extraction))) {
     const entry = scanned[label.index]!;
     entry.extraction.label = label.label;
   }
-  for (const { extraction, release } of scanned) {
+  for (const { extraction, release, read } of scanned) {
     let id = `sdk:${extraction.label}`;
     for (let suffix = 2; seenIds.has(id); suffix += 1) id = `sdk:${extraction.label}#${suffix}`;
     seenIds.add(id);
+    reads.set(id, read);
     extractions.push(extraction);
     inputs.push(surfaceFromExtraction(id, extraction, release));
     for (const note of extraction.notes) if (!notes.includes(note)) notes.push(note);
@@ -209,17 +297,21 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
     if (!extraction.package) notes.push(`${extraction.label}: no package manifest was found, so there is no registry version or release date for it.`);
   }
   if (args.docs) {
-    const docs = await extractDocs(args.docs, args.fetch);
-    inputs.push(surfaceFromDocs(docs));
-    notes.push(...docs.notes);
-    if (docs.endpoints.length === 0) notes.push(`No endpoints could be read from ${args.docs}. Docs are read from "VERB /path" text and curl samples only.`);
+    const extracted = docs ?? (await extractDocs(args.docs, args.fetch));
+    inputs.push(surfaceFromDocs(extracted));
+    notes.push(...extracted.notes);
+    if (extracted.endpoints.length === 0) notes.push(`No endpoints could be read from ${args.docs}. Docs are read from "VERB /path" text and curl samples only.`);
   }
-  if (args.spec) inputs.push(specSurface(args.spec));
+  if (args.spec) inputs.push(specSurface(args.spec, view));
+  const reader = args.reader ? readerHooks(reads, reference) : undefined;
+  if (reader && reference && !reader.referenceCovers()) {
+    notes.push(`The docs list ${referenceOperations(reference).length} operation(s), under ${Math.round(REFERENCE_COVERAGE_MIN * 100)}% of the distinct requests the judged SDKs send, so no route is called undocumented or SDK-only.`);
+  }
   if (!args.registry) notes.push("Registry lookups were skipped (--no-registry), so release dates and release lag are not reported.");
   notes.push("Which side of a disagreement is right is not decided here: that takes one live request per finding. The report shows where the surfaces differ and where to look.");
   const staleDays = args.staleDays !== undefined ? Number(args.staleDays) : undefined;
   if (staleDays !== undefined && (!Number.isFinite(staleDays) || staleDays <= 0)) throw new SourceError("--stale-days must be a positive number");
-  const report = buildFleet(inputs, { ...(args.title ? { title: args.title } : {}), ...(args.now ? { now: args.now } : {}), ...(staleDays ? { staleDays } : {}), notes });
+  const report = buildFleet(inputs, { ...(args.title ? { title: args.title } : {}), ...(args.now ? { now: args.now } : {}), ...(staleDays ? { staleDays } : {}), notes, ...(reader ? { reader } : {}) });
   return { report, extractions };
 }
 
