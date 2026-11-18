@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { generateSurfaces } from "../src/generate.js";
 import { formatLockfile, operationSourceHash, operationUnitKey, parseLockfile } from "../src/lockfile.js";
 import { applyUpgrade } from "../src/upgrade.js";
-import { parseNamesConfig } from "../src/naming/config.js";
-import { planNames, type NamesConfig } from "../src/naming/engine.js";
-import { buildNamesReport, formatNamesReport } from "../src/naming/report.js";
+import { parseNamesConfig } from "../src/client/names/config.js";
+import { planNames, type NamesConfig } from "../src/client/names/solve.js";
+import { buildNamesReport, formatNamesReport } from "../src/client/names/report.js";
 import { parseOpenApi } from "../src/parse.js";
 
 type Route = { id?: string; summary?: string; name?: string };

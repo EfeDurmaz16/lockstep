@@ -5,7 +5,7 @@ import { generateSurfaces } from "../src/generate.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 import { parseOpenApi } from "../src/parse.js";
 import { classify } from "../src/semantic-classify.js";
-import { nameOperation, scoreNamedPairs } from "../src/semantic-name.js";
+import { nameOperation, scoreNamedPairs } from "../src/client/names/overlay.js";
 import { kindFromPath, pathResourceName, shapeSegments } from "../src/shape.js";
 import type { SemanticPair } from "../src/semantic.js";
 

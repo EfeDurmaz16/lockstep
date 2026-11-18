@@ -5,7 +5,7 @@ import { exampleBody } from "../serve.js";
 import { packageNames } from "../package-artifacts.js";
 import { emitCli } from "../cli-kit/emit.js";
 import type { CliOperationInput } from "../cli-kit/model.js";
-import type { NamingOverlay } from "../semantic-name.js";
+import type { NamingOverlay } from "../client/names/overlay.js";
 import { schemaContainsBinary, uniqueIdent, seedArg } from "./shared.js";
 import { nsPagerName, clientClassName, methodIds, methodId, resourceAliasMaps, surfaceNs, groupSurfaceEntries, aliasName, isPageable, kitSourceName, kitVersion } from "./plan.js";
 

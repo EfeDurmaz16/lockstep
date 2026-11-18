@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCKFILE_NAME, parseLockfile } from "../lockfile.js";
-import { buildNamesReport, formatNamesReport } from "../naming/report.js";
+import { buildNamesReport, formatNamesReport } from "../client/names/report.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { loadProjectApi, projectOf, userOut } from "./shared.js";

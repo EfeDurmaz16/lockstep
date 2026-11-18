@@ -10,7 +10,7 @@ import {
   type Lockfile,
 } from "./lockfile.js";
 import { generateSurfaces } from "./generate.js";
-import type { NamingOverlay } from "./semantic-name.js";
+import type { NamingOverlay } from "./client/names/overlay.js";
 
 export const POLISH_VERSION = "1";
 export const POLISH_MODEL_ID = "lockstep-operator";

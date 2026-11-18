@@ -5,7 +5,7 @@ import {
   type Lockfile,
   type LockUnit,
 } from "./lockfile.js";
-import type { NamingOverlay } from "./semantic-name.js";
+import type { NamingOverlay } from "./client/names/overlay.js";
 
 export interface UpgradeChange {
   key: string;

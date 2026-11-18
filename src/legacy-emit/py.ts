@@ -8,7 +8,7 @@ import { pythonBrand } from "../py-sdk/brand.js";
 import { linkPythonSdk, relativeFrom, type PyBlock } from "../py-sdk/linker.js";
 import { pyModuleName } from "../py-sdk/names.js";
 import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "../py-sdk/runtime.js";
-import type { NamingOverlay } from "../semantic-name.js";
+import type { NamingOverlay } from "../client/names/overlay.js";
 import type { Lockfile } from "../lockfile.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, schemaContainsBinary, uniqueIdent, lockDocsFor, pyWireArgs, pathSegments, hasStreamOps, seedArg, pyLiteral } from "./shared.js";

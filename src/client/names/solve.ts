@@ -19,8 +19,8 @@
  * Nothing here reads the clock, the network, or a model. The same IR and the
  * same options give the same plan, byte for byte.
  */
-import type { ApiIR, Operation, OperationKind } from "../ir.js";
-import { classify, isRpcPath } from "../semantic-classify.js";
+import type { ApiIR, Operation, OperationKind } from "../../ir.js";
+import { classify, isRpcPath } from "../../semantic-classify.js";
 import {
   isContainerSegment,
   isNoiseSegment,
@@ -30,7 +30,7 @@ import {
   roleFromVerbLeaf,
   skipContainers,
   staticPathSegments,
-} from "../shape.js";
+} from "../../shape.js";
 import {
   camel,
   capitalize,

@@ -1,8 +1,8 @@
-import type { Operation } from "./ir.js";
-import { authoredMethodField, authoredResourceField } from "./shape.js";
-import { classify, staticPathSegments, type ClosedRole } from "./semantic-classify.js";
-import { namesAgree, type SemanticPair } from "./semantic.js";
-import { operationKey, type NamePlan, type NamesConfig } from "./naming/engine.js";
+import type { Operation } from "../../ir.js";
+import { authoredMethodField, authoredResourceField } from "../../shape.js";
+import { classify, staticPathSegments, type ClosedRole } from "../../semantic-classify.js";
+import { namesAgree, type SemanticPair } from "../../semantic.js";
+import { operationKey, type NamePlan, type NamesConfig } from "./solve.js";
 
 export interface NamingOverlay {
   resources?: Record<string, string>;

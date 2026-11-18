@@ -1,6 +1,6 @@
 import { type ApiIR, type AuthScheme, type Operation, type Param, type Resource, type Schema, operationsOf } from "../ir.js";
 import { asObject } from "../schema.js";
-import type { NamingOverlay } from "../semantic-name.js";
+import type { NamingOverlay } from "../client/names/overlay.js";
 import { namingFromLock } from "../lockfile.js";
 import { MCP_CLASSIC_MAX } from "../kit/options.js";
 import { schemaContainsBinary, uniqueIdent } from "./shared.js";

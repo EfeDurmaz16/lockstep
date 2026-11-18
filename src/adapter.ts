@@ -1,6 +1,6 @@
 import type { ApiIR, Omission, Operation, Resource } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
-import { nameSurfaceOperation } from "./semantic-name.js";
+import { nameSurfaceOperation } from "./client/names/overlay.js";
 import { formatDegraded } from "./omissions.js";
 
 export type CallStyle = "lockstep" | "kwargs";

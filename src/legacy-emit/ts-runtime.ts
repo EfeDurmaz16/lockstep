@@ -4,7 +4,7 @@ import { FORM_MARSHAL_TS } from "../formbody.js";
 import { jsIdent } from "../ident.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "../schema.js";
 import type { ExampleHints } from "../example-synth.js";
-import type { NamingOverlay } from "../semantic-name.js";
+import type { NamingOverlay } from "../client/names/overlay.js";
 import type { Lockfile } from "../lockfile.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { TS_UNSAFE_EXPR, IDEMPOTENCY_HEADER_JSON, logicalErrorDiscriminator, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, uniqueIdent, lockDocsFor, tsWireArgs, hasStreamOps } from "./shared.js";

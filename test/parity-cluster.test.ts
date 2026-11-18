@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
-import { nameOperation, scoreNamedPairs } from "../src/semantic-name.js";
+import { nameOperation, scoreNamedPairs } from "../src/client/names/overlay.js";
 import type { SemanticPair } from "../src/semantic.js";
 
 const TOY = `

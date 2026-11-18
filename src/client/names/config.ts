@@ -1,4 +1,4 @@
-import type { NameOverride, NamesConfig } from "./engine.js";
+import type { NameOverride, NamesConfig } from "./solve.js";
 import { tsMemberIdent } from "./words.js";
 
 const CRUD_ROLES = ["list", "get", "create", "update", "delete"] as const;

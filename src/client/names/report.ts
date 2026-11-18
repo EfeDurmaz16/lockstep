@@ -4,11 +4,11 @@
  * columns are read back from the same surface plan the emitters use, so the
  * report cannot say a name the kit does not ship.
  */
-import type { ApiIR, Operation } from "../ir.js";
-import { buildSurfacePlan, goMethodNames, setLockForAliases, type SurfaceNamespacePlan, type SurfacePlan } from "../generate.js";
-import { namingFromLock, type Lockfile } from "../lockfile.js";
-import type { NamingOverlay } from "../semantic-name.js";
-import { operationKey, type NameAlternative, type NamePlan, type NameRule } from "./engine.js";
+import type { ApiIR, Operation } from "../../ir.js";
+import { buildSurfacePlan, goMethodNames, setLockForAliases, type SurfaceNamespacePlan, type SurfacePlan } from "../../generate.js";
+import { namingFromLock, type Lockfile } from "../../lockfile.js";
+import type { NamingOverlay } from "./overlay.js";
+import { operationKey, type NameAlternative, type NamePlan, type NameRule } from "./solve.js";
 
 export interface NamesReportRow {
   operationId: string;

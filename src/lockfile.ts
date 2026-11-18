@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ApiIR, Operation, Resource } from "./ir.js";
-import { nameSurfaceOperation, type NamingOverlay } from "./semantic-name.js";
-import { operationKey, planNames, type FrozenName } from "./naming/engine.js";
+import { nameSurfaceOperation, type NamingOverlay } from "./client/names/overlay.js";
+import { operationKey, planNames, type FrozenName } from "./client/names/solve.js";
 
 export const LOCKFILE_NAME = "lockstep.lock";
 export const LOCKFILE_FORMAT = 1 as const;

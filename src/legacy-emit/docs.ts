@@ -11,7 +11,7 @@ import { buildDocCall } from "../doc-calls.js";
 import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
 import { diffIr } from "../impact.js";
 import type { PublishConfig } from "../project.js";
-import type { NamingOverlay } from "../semantic-name.js";
+import type { NamingOverlay } from "../client/names/overlay.js";
 import { MCP_CLASSIC_MAX, type McpMode } from "../kit/options.js";
 import { seedArg, pyLiteral } from "./shared.js";
 import { PAGER_PRIMARY, nsPagerName, PAGER_DEPRECATED, authOf, type GenerateOptions, asyncClientClassName, clientClassName, methodIds, type SurfacePlan, buildSurfacePlan, resourceAliasMaps, groupSurfaceEntries, aliasName, isPageable, classicToolName, declaredRegistries, kitVersion } from "./plan.js";

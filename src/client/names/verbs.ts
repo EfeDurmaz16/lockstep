@@ -1,4 +1,4 @@
-import type { OperationKind } from "../ir.js";
+import type { OperationKind } from "../../ir.js";
 
 /** Read verbs that say nothing about cardinality. On a collection route the surface says `list`. */
 export const GENERIC_READ_VERBS: ReadonlySet<string> = new Set(["get", "fetch", "retrieve", "read", "show", "find"]);
