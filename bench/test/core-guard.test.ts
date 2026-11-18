@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { guardDiff } from "../core/guard.js";
+import { criterionBlocks, frozenLosses, guardDiff, isStick } from "../core/guard.js";
 import { genesisLine, parseLedger } from "../core/ledger.js";
 import { sha256 } from "../core/paths.js";
 
@@ -27,7 +27,8 @@ const commit = (message: string): string => {
 };
 const rubric = (owner = 6, rule = "do the thing") =>
   `${JSON.stringify({ schema: "bench.rubric/v1", area: "ts-sdk", rows: [{ id: "ts-sdk/A1", title: "a", rule, section: "s", buyerFirst: true, owner, mode: "machine", tags: [], requiredBy: 1, source: "t" }, { id: "ts-sdk/Z9", title: "z", rule: "z", section: "s", buyerFirst: false, owner: 5, mode: "machine", tags: [], requiredBy: "owner", source: "t" }] }, null, 2)}\n`;
-const criterion = (version: number, id = "ts-sdk/A1") => `export const c = defineCriterion({ id: "${id}", version: ${version}, run() {} });\n`;
+const block = (version: number, id: string, body = "run() {}") => `export const c${id.replace(/\W/g, "")} = defineCriterion({\n  id: "${id}",\n  version: ${version},\n  ${body},\n});\n`;
+const criterion = (version: number, id = "ts-sdk/A1") => block(version, id);
 const appendEntry = (entry: Record<string, unknown>): void => {
   const text = read("bench/ledger/ledger.jsonl");
   const entries = parseLedger(text);
@@ -88,7 +89,7 @@ describe("bench guard", () => {
 
   it("G3: rejects a changed criterion whose version did not go up, or with no criterion-change entry", () => {
     const base = setup();
-    write("bench/criteria/ts-sdk/a1.ts", criterion(1).replace("run() {}", "run() { return 1; }"));
+    write("bench/criteria/ts-sdk/a1.ts", block(1, "ts-sdk/A1", "run() { return 1; }"));
     commit("edit in place");
     expect(guard(base).reasons.some((reason) => reason.startsWith("G3:") && reason.includes("did not go up"))).toBe(true);
     write("bench/criteria/ts-sdk/a1.ts", criterion(2));
@@ -164,5 +165,130 @@ describe("bench guard", () => {
     write("src/routes/fleet.ts", "export const moved = 1;\n");
     commit("pay the debt but keep the entry");
     expect(guard(base).reasons.some((reason) => reason.startsWith("G8:") && reason.includes("stale"))).toBe(true);
+  });
+});
+
+// The holes the F1 instrument review found (its guardtest.sh scenarios s1 to s6) and the rules that close them.
+describe("bench guard after the F1 review", () => {
+  const stickChange = (paths: string[], base: string): void => {
+    appendEntry({ kind: "stick-change", at: "x", commit: "c", files: paths.map((path) => ({ path, before: sha256(git("show", `${base}:${path}`) + "\n"), after: sha256(read(path)) })), why: "w", by: "founder" });
+  };
+
+  it("s1: the runner, roles and facts are stick, so changing them with the product is G1", () => {
+    const base = setup();
+    write("bench/core/runner.ts", "export const verdict = 'fail';\n");
+    commit("runner");
+    const runnerBase = git("rev-parse", "HEAD");
+    write("bench/core/runner.ts", "export const verdict = 'pass';\n");
+    write("src/thing.ts", "export const thing = 9;\n");
+    commit("product and runner");
+    expect(guard(runnerBase).reasons.some((reason) => reason.startsWith("G1:") && reason.includes("bench/core/runner.ts"))).toBe(true);
+    expect(isStick("bench/core/roles.ts") && isStick("bench/facts/surfaces.ts") && isStick("bench/data/judged/x/Y.json")).toBe(true);
+    expect(isStick("bench/lab/commands.ts") || isStick("bench/test/core-guard.test.ts") || isStick("bench/AUTHORING.md")).toBe(false);
+    void base;
+  });
+
+  it("s2: G6 freezes every array of a wire label file, whatever its key; G9 needs an entry for tiers.json", () => {
+    const base = setup();
+    write("bench/data/labels/wire/fleet.json", `${JSON.stringify({ orgs: [{ org: "a", findings: [{ key: "k1", class: "false" }, { key: "k2", class: "defect" }] }], mutants: [{ id: "m1" }, { id: "m2" }] })}\n`);
+    write("bench/data/tiers.json", '{ "kits": ["resend", "harbor"] }\n');
+    const withLabels = commit("labels");
+    write("bench/data/labels/wire/fleet.json", `${JSON.stringify({ orgs: [{ org: "a", findings: [{ key: "k1", class: "defect" }, { key: "k2", class: "defect" }] }], mutants: [{ id: "m1" }] })}\n`);
+    write("bench/data/tiers.json", '{ "kits": ["harbor"] }\n');
+    commit("flip a class, cut the mutants, drop a kit");
+    const reasons = guard(withLabels).reasons;
+    expect(reasons.some((reason) => reason.startsWith("G6:") && reason.includes("orgs[0]"))).toBe(true);
+    expect(reasons.some((reason) => reason.startsWith("G6:") && reason.includes("mutants[1] (m2)"))).toBe(true);
+    expect(reasons.some((reason) => reason.startsWith("G9:") && reason.includes("bench/data/tiers.json"))).toBe(true);
+    // Adding an item to a frozen array is allowed.
+    expect(frozenLosses({ orgs: [{ org: "a" }] }, { orgs: [{ org: "a" }, { org: "b" }] })).toEqual([]);
+    void base;
+  });
+
+  it("s3: an honest bump of a later criterion in a multi-criterion file passes", () => {
+    setup();
+    write("bench/criteria/ts-sdk/retries.ts", `const helper = 1;\n${block(1, "ts-sdk/R1")}${block(1, "ts-sdk/R2")}${block(1, "ts-sdk/R4")}`);
+    const base = commit("three criteria");
+    write("bench/criteria/ts-sdk/retries.ts", `const helper = 1;\n${block(1, "ts-sdk/R1")}${block(1, "ts-sdk/R2")}${block(2, "ts-sdk/R4", "run() { return 2; }")}`);
+    appendEntry({ kind: "criterion-change", at: "x", commit: "c", row: "ts-sdk/R4", fromVersion: 1, toVersion: 2, why: "w", by: "founder" });
+    commit("bump R4 only");
+    expect(guard(base)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it("s4: bumping the first criterion of a file does not let the others be gutted", () => {
+    setup();
+    write("bench/criteria/ts-sdk/retries.ts", `${block(1, "ts-sdk/R1")}${block(1, "ts-sdk/R2", "run() { return 'fail'; }")}`);
+    const base = commit("two criteria");
+    write("bench/criteria/ts-sdk/retries.ts", `${block(2, "ts-sdk/R1")}${block(1, "ts-sdk/R2", "run() { return 'pass'; }")}`);
+    appendEntry({ kind: "criterion-change", at: "x", commit: "c", row: "ts-sdk/R1", fromVersion: 1, toVersion: 2, why: "w", by: "founder" });
+    commit("bump R1, gut R2");
+    const reasons = guard(base).reasons;
+    expect(reasons.some((reason) => reason.startsWith("G3:") && reason.includes("ts-sdk/R2") && reason.includes("did not go up"))).toBe(true);
+    expect(reasons.some((reason) => reason.includes("ts-sdk/R1"))).toBe(false);
+  });
+
+  it("s5: a helper file change needs a stick-change entry, and passes with one", () => {
+    setup();
+    write("bench/criteria/ts-sdk/support.ts", "export const tolerance = 1;\n");
+    const base = commit("helper");
+    write("bench/criteria/ts-sdk/support.ts", "// a comment\nexport const tolerance = 1;\n");
+    commit("comment only");
+    expect(guard(base).reasons.some((reason) => reason.startsWith("G9:") && reason.includes("support.ts") && reason.includes("helper code"))).toBe(true);
+    stickChange(["bench/criteria/ts-sdk/support.ts"], base);
+    commit("entry");
+    expect(guard(base)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it("s6: deleting a criterion file needs a row-drop entry", () => {
+    setup();
+    write("bench/criteria/ts-sdk/retries.ts", block(1, "ts-sdk/R1"));
+    const base = commit("criterion");
+    rmSync(join(repo, "bench/criteria/ts-sdk/retries.ts"));
+    commit("delete it");
+    expect(guard(base).reasons.some((reason) => reason.startsWith("G3:") && reason.includes("ts-sdk/R1 was removed"))).toBe(true);
+    appendEntry({ kind: "row-drop", at: "x", commit: "c", row: "ts-sdk/R1", why: "w", by: "founder" });
+    commit("row-drop");
+    expect(guard(base).reasons.filter((reason) => reason.startsWith("G3:"))).toEqual([]);
+  });
+
+  it("an index.ts that only registers a new criterion is free; one that loses a line is not", () => {
+    setup();
+    write("bench/criteria/ts-sdk/index.ts", 'import { a } from "./a1.js";\nexport const criteria = [a];\n');
+    const base = commit("index");
+    write("bench/criteria/ts-sdk/index.ts", 'import { a } from "./a1.js";\nimport { b } from "./b.js";\nexport const criteria = [a];\nexport const more = [b];\n');
+    commit("register");
+    expect(guard(base)).toEqual({ ok: true, reasons: [] });
+    write("bench/criteria/ts-sdk/index.ts", "export const criteria = [];\n");
+    commit("unregister");
+    expect(guard(base).reasons.some((reason) => reason.startsWith("G9:") && reason.includes("index.ts"))).toBe(true);
+  });
+
+  it("G5: mode, tags and requiredBy are frozen too", () => {
+    const base = setup();
+    const rows = JSON.parse(rubric()) as { rows: Array<Record<string, unknown>> };
+    rows.rows[0]!.mode = "judged";
+    write("bench/data/rubrics/ts-sdk.json", `${JSON.stringify(rows, null, 2)}\n`);
+    commit("make A1 judged");
+    expect(guard(base).reasons.some((reason) => reason.startsWith("G5:") && reason.includes("mode"))).toBe(true);
+  });
+
+  it("G10: a frozen policy changes alone and with a new policy-freeze entry", () => {
+    setup();
+    write("bench/data/policy.json", '{ "frozen": true, "bands": { "b": 0.75 } }\n');
+    const base = commit("freeze");
+    write("bench/data/policy.json", '{ "frozen": true, "bands": { "b": 0.45 } }\n');
+    write("bench/data/tiers.json", "{}\n");
+    commit("loosen B with another file");
+    const reasons = guard(base).reasons;
+    expect(reasons.some((reason) => reason.startsWith("G10:") && reason.includes("changes alone"))).toBe(true);
+    expect(reasons.some((reason) => reason.startsWith("G10:") && reason.includes("no policy-freeze"))).toBe(true);
+  });
+
+  it("criterionBlocks splits a file into criterion calls and helper text", () => {
+    const text = `const x = 1;\n${block(3, "ts-sdk/R1")}function helper() {}\n${block(1, "ts-sdk/R2")}`;
+    const parsed = criterionBlocks(text);
+    expect(parsed.blocks.map((entry) => [entry.id, entry.version])).toEqual([["ts-sdk/R1", 3], ["ts-sdk/R2", 1]]);
+    expect(parsed.rest).toContain("function helper() {}");
+    expect(parsed.rest).not.toContain("defineCriterion");
   });
 });
