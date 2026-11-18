@@ -509,8 +509,8 @@
       "row": "py-sdk/N5",
       "exemplar": "openai-python",
       "status": "fail",
-      "ruling": "open",
-      "why": "the criterion counts every client attribute that is not one of the bound operations' resources as a non-resource member; with 5 bound operations it counts admin, audio and the other resources. A criterion limit for partial bindings (owner PR 6)"
+      "ruling": "exemplar-fails",
+      "why": "v2 (F2) counts every namespace in openai.resources as a resource (admin and audio no longer count); what remains are 30 real client members (admin_api_key, api_key, auth_headers, base_url, close, copy, default_headers, ...), so the rule's target of 8 public members beside the resources is above what the gold SDK does"
     },
     {
       "row": "py-sdk/P2",
@@ -1188,15 +1188,15 @@
       "row": "ts-sdk/A1",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "stripe-node reads no credential env var (the key is passed to the constructor), so the rule's env fallback is absent in the gold SDK (F2, after the package-root fix: no credential env name anywhere in the kit or its manifest)"
     },
     {
       "row": "ts-sdk/A2",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "stripe-node takes the key as a string only; no credential option accepts a function (F2, after the package-root fix: no credential option takes a function (tried apiKey, token, auth))"
     },
     {
       "row": "ts-sdk/A3",
@@ -1216,8 +1216,8 @@
       "row": "ts-sdk/Ag1",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "the published package ships no AGENTS.md (F2, after the package-root fix: no AGENTS.md for coding agents)"
     },
     {
       "row": "ts-sdk/C1",
@@ -1231,21 +1231,21 @@
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "stripe-node has rawRequest() for undeclared paths; the criterion looks for a method by its own names and did not find it (F2, after the package-root fix: no public method sends a request to a path the spec does not declare)"
     },
     {
       "row": "ts-sdk/C3",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "open",
+      "why": "after the package-root fix (F2) the row runs and fails: package.json has no \"exports\" map with \"types\" first for every condition; not checked by hand against stripe-node yet (owner PR 6)"
     },
     {
       "row": "ts-sdk/D1",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "open",
+      "why": "after the package-root fix (F2) the row runs and fails: the README misses 4 of 13 user topics: auth, request ids, logging, raw responses; not checked by hand against stripe-node yet (owner PR 6)"
     },
     {
       "row": "ts-sdk/D2",
@@ -1258,15 +1258,15 @@
       "row": "ts-sdk/D3",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "the published package ships no reference file that lists the client's methods (no api.md); the reference lives on stripe.com (F2, after the package-root fix: no reference lists the client's methods)"
     },
     {
       "row": "ts-sdk/E1",
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "every scripted status surfaced as StripeAuthenticationError: the probe adapter constructs the client with bench's canary key and its own options, which stripe-node does not route to the recording server the way host.json does (F2, after the package-root fix: status classes: 400: only the base StripeAuthenticationError; 401: only the base StripeAuthenticationError; 403: only the base StripeAuthent)"
     },
     {
       "row": "ts-sdk/E2",
@@ -1280,7 +1280,7 @@
       "exemplar": "stripe-node",
       "status": "partial",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "the criterion reads the user agent only; stripe-node sends its platform details in X-Stripe-Client-User-Agent, which the criterion does not read (F2, after the package-root fix: the user agent names stripe 23.1.0; no platform headers (language, OS, arch, runtime))"
     },
     {
       "row": "ts-sdk/O5",
@@ -1350,7 +1350,7 @@
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "the strict consumer harness imports the client as a value under verbatimModuleSyntax (TS1484); the harness, not the declarations, fails (F2, after the package-root fix: 1 errors in the shipped declarations under the strictest settings: consumer.mts TS1484: 'Stripe' is a type and must be imported using a type)"
     },
     {
       "row": "ts-sdk/T6",
@@ -1364,28 +1364,28 @@
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "bench counts only test cases shipped in the package and does not run an SDK's own repo suite; the npm tarball ships none (F2, after the package-root fix: 0 test cases ship with the SDK for 4 operations)"
     },
     {
       "row": "ts-sdk/Te2",
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "bench counts only mechanics tests shipped in the package; the npm tarball ships none (F2, after the package-root fix: no mechanics tests (retries, timeouts, pagination, streams, errors) and no ecosystem fixtures ship with the SDK)"
     },
     {
       "row": "ts-sdk/V1",
       "exemplar": "stripe-node",
-      "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "the README states no supported TypeScript range (openai-node does), so the policy is only partly written (F2, after the package-root fix: no supported TypeScript range)"
     },
     {
       "row": "ts-sdk/V2",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "open",
+      "why": "after the package-root fix (F2) the row runs and fails: the package exports VERSION null, not 23.1.0; not checked by hand against stripe-node yet (owner PR 6)"
     },
     {
       "row": "ts-sdk/W1",
