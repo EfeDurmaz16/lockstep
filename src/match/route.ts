@@ -231,10 +231,15 @@ function matchSegments(segments: readonly Segment[], parts: readonly string[]): 
       if (part === "") return undefined;
       params[segment.hole] = decode(part);
     } else {
-      const found = segment.mixed.exec(part);
+      // A client may percent-encode the literal text of a mixed segment (`1%3Aactivate` for
+      // `{id}:activate`): try the segment as sent, then decoded.
+      const raw = segment.mixed.exec(part);
+      const decoded = raw ? undefined : segment.mixed.exec(decode(part));
+      const found = raw ?? decoded;
       if (!found) return undefined;
       segment.names.forEach((name, index) => {
-        params[name] = decode(found[index + 1] ?? "");
+        const value = found[index + 1] ?? "";
+        params[name] = raw ? decode(value) : value;
       });
     }
   }

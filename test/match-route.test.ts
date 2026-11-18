@@ -117,6 +117,13 @@ describe("matchRoute", () => {
     expect(matchRoute(table, "GET", "/files/report.xml")).toEqual({ kind: "none" });
   });
 
+  it("matches a mixed segment whose literal text the client percent-encoded", () => {
+    const actions = compileRoutes([{ method: "POST", path: "/users/{id}:activate", value: "activate" }]);
+    expect(matchRoute(actions, "POST", "/users/1%3Aactivate")).toMatchObject({ kind: "match", params: { id: "1" } });
+    expect(matchRoute(actions, "POST", "/users/a%20b:activate")).toMatchObject({ kind: "match", params: { id: "a b" } });
+    expect(matchRoute(actions, "POST", "/users/1%3Adeactivate")).toEqual({ kind: "none" });
+  });
+
   it("strips a server base path the request carries", () => {
     const based = compileRoutes(table.rows, { basePaths: ["/api/v2", "/api"] });
     expect(matchRoute(based, "GET", "/api/v2/orders/o_9")).toMatchObject({ kind: "match", value: "get", params: { id: "o_9" } });
