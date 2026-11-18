@@ -1,12 +1,11 @@
 // The command registry: one table row per command (src/commands/index.ts), each loading its
 // module only when it runs. dispatch() keeps the order and behavior of the old if-chain in cli.ts.
+// Only --version runs on the static imports below; help, flags, the project file and the spec
+// shortcut load when a path needs them (architecture/AR-06 counts the modules --version loads).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { formatHelp, wantsHelp } from "../help.js";
-import { findProject, packageRoot } from "../project.js";
-import { rejectFlagsOutside, rejectUnknownFlags, usage } from "./flags.js";
+import { packageRoot } from "../package-root.js";
 import { COMMANDS } from "./index.js";
-import { fetchRemoteDocsFor, looksLikeSpec, prefetchSpecs, printProjectHint, runSpec } from "./shared.js";
 
 export type CommandGroup = "provider" | "no-spec" | "integrator" | "also" | "infra" | "demo";
 
@@ -70,7 +69,13 @@ function exitOf(returned: number | void): number {
 /** Returns the exit code. Never calls process.exit itself except through a command that already did. */
 export async function dispatch(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
+  if (command === "--version" || command === "-V") {
+    process.stdout.write(`lockstep ${lockstepVersion()}\n`);
+    return 0;
+  }
+  const { formatHelp, hasHelpTopic, wantsHelp } = await import("../help.js");
   if (!command) {
+    const [{ findProject }, { printProjectHint }] = await Promise.all([import("../project.js"), import("./shared.js")]);
     process.stdout.write(formatHelp());
     printProjectHint(findProject(process.cwd()));
     return 0;
@@ -82,14 +87,16 @@ export async function dispatch(argv: readonly string[]): Promise<number> {
     process.stdout.write(formatHelp(topic, allHelp));
     return 0;
   }
-  if (command === "--version" || command === "-V") {
-    process.stdout.write(`lockstep ${lockstepVersion()}\n`);
-    return 0;
-  }
   if (wantsHelp(args)) {
+    // `lockstep <unknown> --help` is still an unknown command: name it on stderr and exit 2.
+    if (!hasHelpTopic(command) && !findCommand(command)) {
+      process.stderr.write(formatHelp(command));
+      return 2;
+    }
     process.stdout.write(formatHelp(command));
     return 0;
   }
+  const { rejectFlagsOutside, rejectUnknownFlags, usage } = await import("./flags.js");
   const entry = findCommand(command);
   if (entry?.flags === "own") return exitOf(await (await entry.load()).run(context(command, args)));
   if (entry?.rawAfterDoubleDash) {
@@ -100,6 +107,7 @@ export async function dispatch(argv: readonly string[]): Promise<number> {
   }
   if (entry && Array.isArray(entry.flags)) rejectFlagsOutside(command, args, entry.flags);
   else rejectUnknownFlags(command, args);
+  const { fetchRemoteDocsFor, looksLikeSpec, prefetchSpecs, runSpec } = await import("./shared.js");
   await prefetchSpecs(command, args);
   if (args.includes("--fetch-refs")) await fetchRemoteDocsFor(args);
   if (entry) return exitOf(await (await entry.load()).run(context(command, args)));
@@ -108,5 +116,5 @@ export async function dispatch(argv: readonly string[]): Promise<number> {
     return exitOf(undefined);
   }
   process.stderr.write(`unknown command ${command}\n\n`);
-  usage();
+  return usage();
 }

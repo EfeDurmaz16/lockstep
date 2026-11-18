@@ -1,7 +1,7 @@
 // The command table: every row loads, help names every command, and the built CLI keeps the
 // dispatch rules (version, unknown command, spec shortcut, flag checks) as real child processes.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -59,6 +59,35 @@ describe("dispatch through the built CLI", () => {
     expect(result.stderr).toContain("unknown command nope");
     expect(result.stderr).toContain("lockstep <command>");
     expect(result.stdout).toBe("");
+  });
+
+  it("an unknown command with --help still exits 2 and names it on stderr", () => {
+    const result = lockstep(["nope", "--help"]);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("unknown command nope");
+    expect(result.stdout).toBe("");
+  });
+
+  it("--version loads only the entry, the registry, the table and the package root", () => {
+    const hook = join(mkdtempSync(join(tmpdir(), "lockstep-version-")), "count.mjs");
+    writeFileSync(
+      hook,
+      [
+        'import { registerHooks } from "node:module";',
+        "const seen = new Set();",
+        'registerHooks({ load(url, ctx, next) { if (url.includes("/dist/src/")) seen.add(url); return next(url, ctx); } });',
+        'process.on("exit", () => process.stderr.write(`modules ${seen.size}\\n`));',
+      ].join("\n"),
+    );
+    try {
+      const result = spawnSync(process.execPath, ["--import", hook, CLI, "--version"], { encoding: "utf8" });
+      expect(result.status).toBe(0);
+      const count = Number(/modules (\d+)/.exec(result.stderr)?.[1]);
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThanOrEqual(12);
+    } finally {
+      rmSync(join(hook, ".."), { recursive: true, force: true });
+    }
   });
 
   it("a moved lab command is an unknown command", () => {

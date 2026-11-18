@@ -467,6 +467,11 @@ export function wantsHelp(argv: readonly string[]): boolean {
   return own.includes("--help") || own.includes("-h");
 }
 
+/** True when `lockstep help <topic>` has a page for this name. */
+export function hasHelpTopic(topic: string): boolean {
+  return Object.hasOwn(COMMANDS, topic);
+}
+
 export function formatHelp(topic?: string, all = false): string {
   if (topic && topic !== "--all") {
     return COMMANDS[topic] ?? `unknown command ${topic}\n\n${PRODUCT}`;
