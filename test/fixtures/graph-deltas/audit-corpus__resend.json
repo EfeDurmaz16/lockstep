@@ -1,6 +1,8 @@
 {
   "spec": "test/fixtures/audit-corpus/resend.yaml",
-  "counts": {},
+  "counts": {
+    "diagnostic-now-carried": 2
+  },
   "normalized": {
     "inlinedV1": 0,
     "inlinedGraph": 0,

@@ -1,14 +1,15 @@
 // The differential harness of design-pr3 4.9: the frozen v1 parser against the graph's legacy view,
-// both in ref-normal form, diffed field by field. Fields the graph does not fill yet (auth, pagination,
-// retry, streams, webhooks, the omission scan) are masked; every other difference must be an intended
-// delta in test/support/parse-v1/deltas.ts.
+// both in ref-normal form, diffed field by field: schemas, params, bodies, responses, auth, pagination,
+// retry, streams, webhooks and the omitted rows. The degraded rows are compared apart, row by row,
+// keyed by construct and pointer (degradedDiff). Every difference must be an intended delta in
+// test/support/parse-v1/deltas.ts.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import type { ApiIR, Operation, Param, Schema } from "../../src/ir.js";
+import type { ApiIR, Omission, Operation, Schema } from "../../src/ir.js";
 import type { ApiGraph } from "../../src/graph/types.js";
 import { lowerApi } from "../../src/graph/lower.js";
-import { legacyOperationKey, resolveForCompare, toLegacyIr } from "../../src/graph/legacy.js";
+import { resolveForCompare, toLegacyIr } from "../../src/graph/legacy.js";
 import { loadApi } from "../../src/source/load.js";
 import type { SourceDocument } from "../../src/source/document.js";
 import { parseV1 } from "./parse-v1/index.js";
@@ -103,13 +104,6 @@ export function comparable(api: ApiIR): Comparable {
   };
 }
 
-/** API fields the graph leaves to the semantics stage: auth, webhooks, and the omission scan's degraded rows. */
-const MASKED_API = new Set(["auth", "authScheme", "authSchemes", "authRequirements", "webhooks"]);
-/** Operation fields the graph leaves to the semantics stage. */
-const MASKED_OPERATION = new Set(["pagination", "idempotent", "destructive", "stream", "streamEvent", "streamJson", "authRequirements", "authDegraded"]);
-
-export type MaskReason = "auth" | "pagination" | "retry" | "stream" | "webhooks";
-
 export interface CompareContext {
   readonly spec: string;
   readonly doc: SourceDocument;
@@ -124,28 +118,66 @@ export interface CompareContext {
   /** Raw v1 and legacy operations by comparison id. */
   readonly v1Ops: Map<string, Operation>;
   readonly legacyOps: Map<string, Operation>;
+  /** The degraded-row entries of this comparison (also in SpecComparison.entries). */
+  readonly degraded: readonly DiffEntry[];
 }
 
-/** Why an entry is not compared yet, or undefined when it is. */
-export function maskOf(entry: DiffEntry, context: CompareContext): MaskReason | undefined {
-  const [area, key, field] = entry.path;
-  if (area === "api" && typeof key === "string" && MASKED_API.has(key)) return key === "webhooks" ? "webhooks" : "auth";
-  if (area !== "operations" || typeof key !== "string") return undefined;
-  if (typeof field === "string" && MASKED_OPERATION.has(field)) {
-    return field === "pagination" ? "pagination" : field === "idempotent" || field === "destructive" ? "retry" : field.startsWith("stream") ? "stream" : "auth";
+/** One degraded row as compared: what inspect and the README print of it. */
+export interface DegradedRow {
+  readonly construct: string;
+  readonly severity: string;
+  readonly reason: string;
+  readonly path: string;
+  readonly method?: string;
+  readonly count?: number;
+  readonly pointer: string;
+}
+
+function degradedRow(row: Omission): DegradedRow {
+  return {
+    construct: row.construct ?? "",
+    severity: row.severity ?? "",
+    reason: row.reason,
+    path: row.path,
+    ...(row.method ? { method: row.method } : {}),
+    ...(row.count !== undefined ? { count: row.count } : {}),
+    pointer: row.pointer ?? "",
+  };
+}
+
+/**
+ * The degraded rows of both sides, row by row. A row is keyed by construct and pointer (a second row
+ * with the same key gets "#2"); an entry is ["degraded", construct, key] with each side's row, or
+ * undefined on the side that has none. Equal rows make no entry.
+ */
+export function degradedDiff(v1: ApiIR, legacy: ApiIR): DiffEntry[] {
+  const keyed = (rows: readonly Omission[] | undefined): Map<string, DegradedRow> => {
+    const out = new Map<string, DegradedRow>();
+    for (const row of rows ?? []) {
+      const value = degradedRow(row);
+      const base = `${value.construct} ${value.pointer}`;
+      let key = base;
+      for (let n = 2; out.has(key); n += 1) key = `${base}#${n}`;
+      out.set(key, value);
+    }
+    return out;
+  };
+  const a = keyed(v1.degraded);
+  const b = keyed(legacy.degraded);
+  const out: DiffEntry[] = [];
+  for (const key of new Set([...a.keys(), ...b.keys()])) {
+    const left = a.get(key);
+    const right = b.get(key);
+    if (left && right && JSON.stringify(left) === JSON.stringify(right)) continue;
+    out.push({ path: ["degraded", (left ?? right)!.construct, key], a: left, b: right });
   }
-  // v1 keeps a list-shaped GET a list when it pages; the graph has no pagination until the semantics stage.
-  if ((field === "kind" || field === "name") && context.v1Ops.get(key)?.pagination) return "pagination";
-  return undefined;
+  return out;
 }
 
 export interface SpecComparison {
   readonly context: CompareContext;
-  /** Entries that are neither masked nor intended: each one fails the test. */
+  /** Every difference; the caller classifies each into an intended delta or a failure. */
   readonly entries: DiffEntry[];
-  readonly masked: Partial<Record<MaskReason, number>>;
-  /** Credential header parameters v1 left out and the graph keeps until auth is wired. */
-  readonly credentialHeaders: number;
   readonly operations: { v1: number; graph: number };
   readonly timing: { v1Ms: number; lowerMs: number };
 }
@@ -160,57 +192,19 @@ export function compareSpec(file: string): SpecComparison {
   const doc = loadApi(file, { text });
   const graph = lowerApi(doc);
   const lowerMs = performance.now() - start;
-  const legacy = stripCredentialHeaders(v1, toLegacyIr(graph));
+  const legacy = toLegacyIr(graph);
   const { inlined: inlinedA, collapsed: collapsedA, ...a } = comparable(v1);
-  const { inlined: inlinedB, collapsed: collapsedB, ...b } = comparable(legacy.api);
+  const { inlined: inlinedB, collapsed: collapsedB, ...b } = comparable(legacy);
   const v1Ops = new Map(v1.resources.flatMap((resource) => resource.operations.map((op) => [operationId(op), op] as const)));
-  const legacyOps = new Map(legacy.api.resources.flatMap((resource) => resource.operations.map((op) => [operationId(op), op] as const)));
-  const context: CompareContext = { spec: file, doc, graph, v1, legacy: legacy.api, sides: { a, b }, inlined: { a: inlinedA, b: inlinedB }, collapsed: { a: collapsedA, b: collapsedB }, v1Ops, legacyOps };
-  const masked: Partial<Record<MaskReason, number>> = {};
-  const entries: DiffEntry[] = [];
-  for (const entry of deepDiff(a, b)) {
-    const reason = maskOf(entry, context);
-    if (reason) masked[reason] = (masked[reason] ?? 0) + 1;
-    else entries.push(entry);
-  }
+  const legacyOps = new Map(legacy.resources.flatMap((resource) => resource.operations.map((op) => [operationId(op), op] as const)));
+  const degraded = degradedDiff(v1, legacy);
+  const context: CompareContext = { spec: file, doc, graph, v1, legacy, sides: { a, b }, inlined: { a: inlinedA, b: inlinedB }, collapsed: { a: collapsedA, b: collapsedB }, v1Ops, legacyOps, degraded };
   return {
     context,
-    entries,
-    masked,
-    credentialHeaders: legacy.count,
+    entries: [...deepDiff(a, b), ...degraded],
     operations: { v1: v1Ops.size, graph: legacyOps.size },
     timing: { v1Ms, lowerMs },
   };
-}
-
-/**
- * v1 leaves a header parameter out of the inputs when it is the operation's API-key credential; the
- * graph keeps it until auth is wired (the legacy view then drops it the same way). Removes those
- * parameters from the legacy side, on a copy, and counts them.
- */
-function stripCredentialHeaders(v1: ApiIR, legacyApi: ApiIR): { api: ApiIR; count: number } {
-  const schemes = v1.authSchemes ?? {};
-  const v1ById = new Map(v1.resources.flatMap((resource) => resource.operations.map((op) => [operationId(op), op] as const)));
-  let count = 0;
-  const resources = legacyApi.resources.map((resource) => ({
-    ...resource,
-    operations: resource.operations.map((op) => {
-      const twin = v1ById.get(operationId(op));
-      const names = new Set((twin?.authRequirements ?? v1.authRequirements ?? []).flatMap((requirement) => requirement.schemes.flatMap((scheme) => {
-        const declared = schemes[scheme.name];
-        return declared?.kind === "apiKey" && declared.in === "header" && declared.name ? [declared.name.toLowerCase()] : [];
-      })));
-      if (!names.size) return op;
-      const kept = op.headerParams.filter((param: Param) => !names.has(param.name.toLowerCase()) || twin?.headerParams.some((own) => own.name === param.name));
-      count += op.headerParams.length - kept.length;
-      if (kept.length === op.headerParams.length) return op;
-      const copy = { ...op, headerParams: kept };
-      const key = legacyOperationKey(op);
-      if (key) Object.defineProperty(copy, Symbol.for("lockstep.legacy.operation"), { value: key, enumerable: false });
-      return copy;
-    }),
-  }));
-  return { api: { ...legacyApi, resources }, count };
 }
 
 /** A diff path as text: "/operations/GET~1a x/success". */

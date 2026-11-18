@@ -1,6 +1,7 @@
 {
   "spec": "test/fixtures/docs-review/openai-pagers.json",
   "counts": {
+    "diagnostic-now-carried": 2,
     "response-ref-now-typed": 1
   },
   "normalized": {

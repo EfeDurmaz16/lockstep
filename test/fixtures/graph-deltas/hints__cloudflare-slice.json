@@ -1,6 +1,12 @@
 {
   "spec": "test/fixtures/hints/cloudflare-slice.json",
-  "counts": {},
+  "counts": {
+    "diagnostic-added": 5,
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 1,
+    "diagnostic-reworded": 1,
+    "pagination-from-owner-hint": 2
+  },
   "normalized": {
     "inlinedV1": 74,
     "inlinedGraph": 0,

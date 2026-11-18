@@ -1,6 +1,8 @@
 {
   "spec": "test/fixtures/hints/openai-slice.json",
   "counts": {
+    "diagnostic-now-carried": 4,
+    "diagnostic-reworded": 2,
     "response-ref-now-typed": 2
   },
   "normalized": {

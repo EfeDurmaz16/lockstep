@@ -4,6 +4,7 @@
 // in test/fixtures/graph-deltas/<spec>.json. A count that moves fails the test until that file
 // changes in the same commit, with the reason.
 import type { Schema } from "../../../src/ir.js";
+import type { OperationNode } from "../../../src/graph/types.js";
 import { legacyOperationKey } from "../../../src/graph/legacy.js";
 import { isRecord } from "../../../src/source/json.js";
 import { pointerChild } from "../../../src/source/pointers.js";
@@ -22,7 +23,17 @@ export type DeltaCode =
   | "object-discriminator-dropped"
   | "required-without-field"
   | "number-format-dropped"
-  | "deep-ref-renamed";
+  | "deep-ref-renamed"
+  | "stream-event-from-item-schema"
+  | "pagination-from-owner-hint"
+  | "pagination-link-header-dropped-in-v1-shape"
+  | "diagnostic-now-carried"
+  | "diagnostic-added"
+  | "diagnostic-moved"
+  | "diagnostic-recoded"
+  | "diagnostic-unused-component"
+  | "diagnostic-refused-operation"
+  | "diagnostic-reworded";
 
 export interface IntendedDelta {
   readonly code: DeltaCode;
@@ -69,6 +80,14 @@ function memberKeys(schema: unknown, context: CompareContext, side: Side, depth 
   return undefined;
 }
 
+/** The graph operation a diff path is under, through the legacy view's key. */
+function graphOperation(entry: DiffEntry, context: CompareContext): OperationNode | undefined {
+  if (entry.path[0] !== "operations" || typeof entry.path[1] !== "string") return undefined;
+  const op = context.legacyOps.get(entry.path[1]);
+  const key = op ? legacyOperationKey(op) : undefined;
+  return key ? context.graph.operations.get(key) : undefined;
+}
+
 /** The operation a diff path is under, on the graph side: its source node, through the legacy view's key. */
 function sourceOperation(entry: DiffEntry, context: CompareContext): Record<string, unknown> | undefined {
   if (entry.path[0] !== "operations" || typeof entry.path[1] !== "string") return undefined;
@@ -83,7 +102,8 @@ function isRefResponse(value: unknown): boolean {
   return isRecord(value) && typeof value.$ref === "string";
 }
 
-const SUCCESS_FIELDS = new Set(["success", "successEmpty", "successDescription", "successMediaType", "successStatus", "kind", "name"]);
+/** Operation fields read from the success response: a ref'd response changes them (pagination paths are read in the success body). */
+const SUCCESS_FIELDS = new Set(["success", "successEmpty", "successDescription", "successMediaType", "successStatus", "kind", "name", "pagination"]);
 
 /** The raw component schema `name` (Swagger 2: a definition). */
 function rawComponent(context: CompareContext, name: string): Record<string, unknown> | undefined {
@@ -179,6 +199,140 @@ function explainedBy(a: unknown, b: unknown, at: DiffEntry["path"], context: Com
   if (depth > 3) return false;
   const inner = deepDiff(a, b, at);
   return inner.every((entry) => classifyAt(entry, context, depth + 1) !== undefined);
+}
+
+/* ------------------------------------------------------------------------
+ * Degraded rows
+ * --------------------------------------------------------------------- */
+
+/**
+ * Constructs v1 wrote a degraded row for that the graph now holds as a fact, so lowering writes no row.
+ * The legacy emitters still do not carry most of them: the capability ledger (planClient) is where a
+ * target says it drops one. Each names the graph field that holds the construct.
+ */
+export const CARRIED_BY_GRAPH: Readonly<Record<string, string>> = {
+  "schema.prefixItems": "Shape tuple",
+  "schema.integerFormat": "Scalar integer format",
+  "schema.readWriteOnly": "Field.access",
+  "schema.constValue": "Scalar literal and enum values",
+  "schema.numericEnum": "Shape enum with an integer or number base",
+  "schema.additionalPropertiesType": "Shape object extra values",
+  "schema.constraintUnion": "Shape object requiredOneOf",
+  "schema.constraints": "StringConstraints, NumberConstraints and ArrayConstraints on the scalar or array",
+  "schema.patternProperties": "Shape map keys.pattern",
+  "parameter.arrayFormat": "ParamDecl.style",
+  "parameter.style": "ParamDecl.style",
+  "servers.alternates": "api.servers",
+  "servers.variables": "ServerDecl.variables",
+  "requestBody.alternateContent": "body.media (every declared media type)",
+  "response.alternateSuccess": "OperationNode.responses (every declared response)",
+  "response.headers": "ResponseDecl.headers",
+  "media.itemSchema": "MediaBody.type read from itemSchema",
+  "response.streamSchema": "StreamSpec.event",
+  "response.file": "the binary scalar",
+  "response.unreadableContent": "MediaBody.kind of every produced media type",
+  "requestBody.unsendableContent": "MediaBody.kind of every consumed media type",
+};
+
+/** Rows the graph writes that v1 did not, each with why. */
+export const ADDED_BY_GRAPH: Readonly<Record<string, string>> = {
+  "lockstep.keywordNotConsumed": "the registry says the graph carries the keyword and the lowerer left it; the g2 report lists every hit",
+  "schema.allOfConflict": "the graph merges allOf members into one object and names a property declared twice; v1 read such an allOf as a union",
+  "schema.unionSiblings": "the graph reads every schema node, so properties beside oneOf/anyOf are named where they are written, not only on the component roots v1 scanned",
+  "schema.conditional": "if, then and else are each a keyword of the registry and each gets its row",
+  "keyword.unknown": "the registry also reads info and other document parts v1's scan skipped",
+  "media.encoding": "the graph keeps every media type of a GET body it does not send, so their encoding is read too",
+  "schema.refSiblings": "Swagger 2 item schemas are read through the registry like any schema",
+  "schema.integerFormat": "an integer format the graph cannot type (unixtime and the like) keeps its row",
+  "schema.readWriteOnly": "readOnly or writeOnly where the graph has no field to hold it (a component root, an array item) keeps its row",
+  "schema.constraints": "a constraint the graph does not hold (maxProperties and the like) is named where it is written",
+  "parameter.unnamed": "an unnamed parameter is named at each operation that uses it",
+  "schema.dynamicRef": "the graph names the keyword at its own pointer",
+};
+
+/**
+ * The code of each degraded entry of one comparison, decided together because rows are paired: per
+ * construct, a row only v1 writes and a row only the graph writes are one moved row (a different
+ * pointer for the same thing: a component parameter or the operation that uses it, the first occurrence
+ * of an aggregated row). What is left over is carried (v1 only) or added (graph only), by the tables
+ * above. A row both write with other text, path, method or count is reworded; one whose severity moved
+ * is not explained.
+ */
+const DEGRADED_CODES = new WeakMap<CompareContext, Map<DiffEntry, DeltaCode | undefined>>();
+
+function degradedCodes(context: CompareContext): Map<DiffEntry, DeltaCode | undefined> {
+  const known = DEGRADED_CODES.get(context);
+  if (known) return known;
+  const out = new Map<DiffEntry, DeltaCode | undefined>();
+  const byConstruct = new Map<string, { v1: DiffEntry[]; graph: DiffEntry[] }>();
+  // One row each side at one pointer under two constructs: the graph names the same keyword by its registry code.
+  const onePointer = new Map<string, { v1?: DiffEntry; graph?: DiffEntry }>();
+  for (const entry of context.degraded) {
+    const row = (entry.a ?? entry.b) as DegradedRowLike;
+    const slot = onePointer.get(row.pointer) ?? {};
+    if (entry.a && !entry.b) slot.v1 = slot.v1 ? undefined : entry;
+    if (entry.b && !entry.a) slot.graph = slot.graph ? undefined : entry;
+    onePointer.set(row.pointer, slot);
+  }
+  const recoded = new Set<DiffEntry>();
+  for (const { v1, graph } of onePointer.values()) {
+    if (v1 && graph && String(v1.path[1]) !== String(graph.path[1])) {
+      recoded.add(v1);
+      recoded.add(graph);
+    }
+  }
+  const usedParams = graphParamPointers(context);
+  const refused = context.graph.diagnostics.filter((row) => row.severity === "operation").map((row) => row.pointer as string);
+  for (const entry of context.degraded) {
+    const a = entry.a as DegradedRowLike | undefined;
+    const b = entry.b as DegradedRowLike | undefined;
+    if (a && b) {
+      out.set(entry, a.severity === b.severity ? "diagnostic-reworded" : undefined);
+      continue;
+    }
+    if (recoded.has(entry)) {
+      out.set(entry, "diagnostic-recoded");
+      continue;
+    }
+    if (a && unusedComponentParam(a.pointer, usedParams)) {
+      out.set(entry, "diagnostic-unused-component");
+      continue;
+    }
+    if (a && refused.some((at) => a.pointer.startsWith(`${at}/`))) {
+      out.set(entry, "diagnostic-refused-operation");
+      continue;
+    }
+    const construct = String(entry.path[1]);
+    const lists = byConstruct.get(construct) ?? { v1: [], graph: [] };
+    (a ? lists.v1 : lists.graph).push(entry);
+    byConstruct.set(construct, lists);
+  }
+  for (const [construct, { v1, graph }] of byConstruct) {
+    const pairs = Math.min(v1.length, graph.length);
+    v1.forEach((entry, index) => out.set(entry, index < pairs ? "diagnostic-moved" : construct in CARRIED_BY_GRAPH ? "diagnostic-now-carried" : undefined));
+    graph.forEach((entry, index) => out.set(entry, index < pairs ? "diagnostic-moved" : construct in ADDED_BY_GRAPH ? "diagnostic-added" : undefined));
+  }
+  DEGRADED_CODES.set(context, out);
+  return out;
+}
+
+interface DegradedRowLike { readonly severity: string; readonly pointer: string }
+
+/** "#/components/parameters/X" for every component parameter some kept operation lowered. */
+function graphParamPointers(context: CompareContext): Set<string> {
+  const out = new Set<string>();
+  for (const node of context.graph.operations.values()) for (const param of node.params) out.add(param.pointer);
+  return out;
+}
+
+/** A row about a component parameter (or a keyword under one) that no kept operation uses: v1 scanned every component parameter. */
+function unusedComponentParam(pointer: string, used: Set<string>): boolean {
+  const match = /^(#\/components\/parameters\/[^/]+|#\/parameters\/[^/]+)/.exec(pointer);
+  return Boolean(match && !used.has(match[1]!));
+}
+
+function degradedCode(code: DeltaCode): (entry: DiffEntry, context: CompareContext) => boolean {
+  return (entry, context) => entry.path[0] === "degraded" && degradedCodes(context).get(entry) === code;
 }
 
 /* ------------------------------------------------------------------------
@@ -360,6 +514,70 @@ export const INTENDED_DELTAS: readonly IntendedDelta[] = [
     why: "an error response the graph lowers once and shares between statuses, where v1 read each status separately and differently",
     matches: (entry, context) => entry.path[2] === "errorBodies" && typeof entry.path[3] === "string"
       && Object.values((nodeAt(context.sides.b, entry.path.slice(0, 3)) ?? {}) as Record<string, unknown>).filter((value) => JSON.stringify(value) === JSON.stringify(entry.b)).length > 1,
+  },
+  {
+    code: "stream-event-from-item-schema",
+    why: "v1 read an event stream's event type from `schema` only; the graph reads OpenAPI 3.2 `itemSchema` first, so a stream typed only by itemSchema now has an event type",
+    matches: (entry, context) => {
+      if (entry.path[0] !== "operations" || entry.path[2] !== "streamEvent" || entry.path.length !== 3 || entry.a !== undefined || entry.b === undefined) return false;
+      const op = sourceOperation(entry, context);
+      const responses = isRecord(op?.responses) ? Object.values(op.responses) : [];
+      return responses.some((response) => {
+        const resolved = isRecord(response) && typeof response.$ref === "string" ? context.doc.get(response.$ref) : response;
+        const content = isRecord(resolved) && isRecord(resolved.content) ? resolved.content : undefined;
+        const sse = content?.["text/event-stream"];
+        return isRecord(sse) && sse.itemSchema !== undefined && sse.schema === undefined;
+      });
+    },
+  },
+  {
+    code: "pagination-from-owner-hint",
+    why: "the owner declared the page strategy for another SDK generator (x-fern-pagination, x-speakeasy-pagination) and v1's shape can say it; the legacy view pages the operation as declared (the input, the items path, the cursor path, both page terminal paths) where v1 read the input from its name lists",
+    matches: (entry, context) => entry.path[2] === "pagination" && graphOperation(entry, context)?.pagination?.source === "owner-hint",
+  },
+  {
+    code: "pagination-link-header-dropped-in-v1-shape",
+    why: "the graph pages the operation by a scheme v1's shape cannot say (a Link header, a next URL) and the operation declares no input v1 would read, so the legacy view has no pagination where v1 had one; the graph keeps the scheme",
+    matches: (entry, context) => {
+      if (entry.path[2] !== "pagination" || entry.path.length !== 3 || entry.a === undefined || entry.b !== undefined) return false;
+      const kind = graphOperation(entry, context)?.pagination?.value.scheme.kind;
+      return kind === "linkHeader" || kind === "nextUrl";
+    },
+  },
+  {
+    code: "diagnostic-now-carried",
+    why: "v1 wrote a degraded row for a construct the graph now holds as a fact (CARRIED_BY_GRAPH names the field); lowering writes no row, and what a target still drops is the capability ledger's to say",
+    matches: degradedCode("diagnostic-now-carried"),
+  },
+  {
+    code: "diagnostic-added",
+    why: "a degraded row the graph writes and v1 did not (ADDED_BY_GRAPH says why per construct)",
+    matches: degradedCode("diagnostic-added"),
+  },
+  {
+    code: "diagnostic-moved",
+    why: "the same construct reported at another pointer: a component parameter or the operation that uses it, the first occurrence of an aggregated row",
+    matches: degradedCode("diagnostic-moved"),
+  },
+  {
+    code: "diagnostic-recoded",
+    why: "one row each side at the same pointer under two constructs: the graph names the keyword by the registry's code (a Swagger 2 discriminator name on an object is lockstep.keywordNotConsumed, not schema.discriminatorName)",
+    matches: degradedCode("diagnostic-recoded"),
+  },
+  {
+    code: "diagnostic-unused-component",
+    why: "v1's scan read every component parameter; the graph reads a component parameter where an operation uses it, so one no kept operation uses has no row",
+    matches: degradedCode("diagnostic-unused-component"),
+  },
+  {
+    code: "diagnostic-refused-operation",
+    why: "v1's scan read the keywords of an operation it then refused; the graph stops reading an operation when it refuses it, so the omitted row is the only row about it",
+    matches: degradedCode("diagnostic-refused-operation"),
+  },
+  {
+    code: "diagnostic-reworded",
+    why: "the same construct at the same pointer and severity, with other wording: the registry names the keyword in parentheses where v1 named the parameters or nothing, a row's path is its pointer where v1 printed the route, a schema row carries no method, and aggregated counts follow the graph's one row per pointer",
+    matches: degradedCode("diagnostic-reworded"),
   },
   {
     code: "operation-recovered",

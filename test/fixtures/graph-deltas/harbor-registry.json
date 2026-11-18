@@ -1,6 +1,10 @@
 {
   "spec": "harbor-registry",
   "counts": {
+    "diagnostic-added": 1,
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 16,
+    "diagnostic-reworded": 3,
     "number-format-dropped": 1,
     "response-ref-now-typed": 312
   },

@@ -1,6 +1,9 @@
 {
   "spec": "test/fixtures/docs-review/elevenlabs-constraints.json",
-  "counts": {},
+  "counts": {
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 1
+  },
   "normalized": {
     "inlinedV1": 34,
     "inlinedGraph": 0,

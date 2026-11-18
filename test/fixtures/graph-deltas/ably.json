@@ -1,6 +1,8 @@
 {
   "spec": "ably",
   "counts": {
+    "diagnostic-now-carried": 4,
+    "diagnostic-refused-operation": 1,
     "response-ref-now-typed": 2
   },
   "normalized": {

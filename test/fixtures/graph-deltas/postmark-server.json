@@ -1,6 +1,8 @@
 {
   "spec": "postmark-server",
   "counts": {
+    "diagnostic-added": 3,
+    "diagnostic-now-carried": 2,
     "number-format-dropped": 3,
     "required-without-field": 1,
     "response-ref-now-typed": 43

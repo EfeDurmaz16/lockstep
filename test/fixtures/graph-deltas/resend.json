@@ -1,6 +1,8 @@
 {
   "spec": "resend",
-  "counts": {},
+  "counts": {
+    "diagnostic-now-carried": 22
+  },
   "normalized": {
     "inlinedV1": 0,
     "inlinedGraph": 0,

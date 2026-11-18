@@ -1,0 +1,16 @@
+{
+  "spec": "test/fixtures/hetzner-actions.json",
+  "counts": {
+    "diagnostic-now-carried": 4
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 12,
+    "graph": 12
+  }
+}

@@ -1,6 +1,8 @@
 {
   "spec": "sendgrid-mail",
   "counts": {
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 2,
     "response-ref-now-typed": 9
   },
   "normalized": {
