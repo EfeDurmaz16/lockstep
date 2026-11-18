@@ -7,7 +7,7 @@ import type { GeneratorFingerprint, GeneratorId } from "../read/dialects/fingerp
 import { nameTokens, orgLanguageOf, scoreListing } from "./discover.js";
 import { manifestsIn, type ManifestHit } from "./packages.js";
 import type { RegistryFact } from "./registry.js";
-import { FileTooLarge, type RepoView } from "./repo-view.js";
+import { FileTooLarge, readCapped, type RepoView } from "./repo-view.js";
 import { parentDir, type ClassEvidence, type PackageRef, type PackageSystem, type Provenance, type RepoKind, type RepoListing, type SurfaceKind, type TreeEntry } from "./types.js";
 
 export interface Classification {
@@ -57,13 +57,8 @@ function regexEscape(text: string): string {
 }
 
 async function readHead(view: RepoView, path: string, lines: number): Promise<string[]> {
-  try {
-    const text = await view.read(path, { maxBytes: 512 * 1024 });
-    return text === undefined ? [] : text.split(/\r?\n/).slice(0, lines);
-  } catch (error) {
-    if (error instanceof FileTooLarge) return [];
-    throw error;
-  }
+  const text = await readCapped(view, path, 512 * 1024);
+  return text === undefined ? [] : text.split(/\r?\n/).slice(0, lines);
 }
 
 function isMcpDependency(name: string): boolean {

@@ -43,6 +43,24 @@ export class FileTooLarge extends Error {
   }
 }
 
+/** Text of a file, or undefined when it is missing or over the cap. Other errors (network, budget) are thrown. */
+export async function readCapped(view: RepoView, path: string, maxBytes: number): Promise<string | undefined> {
+  try {
+    return await view.read(path, { maxBytes });
+  } catch (error) {
+    if (error instanceof FileTooLarge) return undefined;
+    throw error;
+  }
+}
+
+/** Directories whose files describe something else: a vendored copy, an example, a test fixture. */
+const FOREIGN_DIRS: ReadonlySet<string> = new Set(["node_modules", "vendor", "third_party", "examples", "example", "samples", "sample", "test", "tests", "fixtures", "e2e", "testdata", "__tests__"]);
+
+/** True when a directory on the path is an example, test, fixture or vendored folder. */
+export function inForeignDir(path: string): boolean {
+  return path.split("/").slice(0, -1).some((segment) => FOREIGN_DIRS.has(segment.toLowerCase()));
+}
+
 /** Stored value of a file key: the text, or a note that the path is not a file at that sha. */
 type StoredFile = { text: string } | { missing: true } | { tooLarge: number };
 
