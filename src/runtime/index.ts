@@ -33,3 +33,4 @@ export {
 } from "./workspace.js";
 export { bootstrapRuntime, defaultRuntime, extractRuntimeFlags, RuntimeFlagError, type Bootstrap, type RuntimeFlags } from "./bootstrap.js";
 export { inlineTokenMessage, scanProject, scanProjectForInlineTokens, type InlineToken, type ProjectScan, type ProjectScanOptions } from "./config-scan.js";
+export { createGuardedFetch, installLegacyGuards, type LegacyGuardOptions } from "./legacy.js";
