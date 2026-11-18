@@ -13,6 +13,11 @@ export type Expr =
   | { k: "null" }
   | { k: "concat"; parts: Expr[] }
   | { k: "fmt"; style: "printf" | "brace" | "percent" | "template"; template: Expr; args: Arg[] }
+  /**
+   * A local or the instance. `this`, `self`, `$this` and `super` are var nodes. The tree-sitter walker writes a
+   * Python self or cls and a Go receiver as var "self" and leaves it out of `params`; the TypeScript frontend
+   * writes a parameter the function reassigns as var, never as param.
+   */
   | { k: "var"; name: string; at: SourceRef }
   | { k: "param"; index: number; name: string }
   /** this.x, self.x, a.b, Enum.MEMBER */
@@ -35,6 +40,7 @@ export interface Arg {
   spread?: boolean;
 }
 
+/** A destructured parameter is named "$<index>"; its bindings are assigns that read fields of it. */
 export interface ParamIR {
   name: string;
   index: number;
@@ -105,11 +111,16 @@ export interface EnumIR {
 export interface ImportIR {
   file: string;
   local: string;
+  /**
+   * The package file the import resolves to, as a rel path, when the frontend resolved it (the TypeScript
+   * frontend); otherwise the specifier as written ("./x.js", ".core", "stripe._v1_services", a Go import path).
+   * The evaluator's program index reads both.
+   */
   from: string;
   imported: string;
 }
 
-/** export name to class or function id */
+/** Export name to a class, function or enum id, a constant key "<rel file>#NAME", or "<rel file>#*" for `export * as ns`. */
 export interface EntryExports {
   names: Record<string, string>;
   reexports: string[];
