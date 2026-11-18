@@ -4,7 +4,7 @@
 // settlement entry). bench/data/exemplars/<id>/ holds bindings.json (a lockstep.surface/v2 manifest
 // for the operations the roles use), roles.json (bench.roles/v1) and host.json (how the host loads
 // this SDK: client export, credentials, a Python interpreter and its requirements).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PYTHON_HOST_SOURCE, type ClientSpec, type WorkerTarget } from "../../src/wirekit/index.js";
 import { tierRank, type Criterion, type Tier } from "../core/criterion.js";
@@ -143,6 +143,7 @@ export async function runExemplars(env: BenchEnv, options: ExemplarOptions = {})
       log(`exemplar ${id} ${verdict.status.padEnd(14)} ${criterion.id} (${verdict.ms} ms): ${verdict.note}`);
     });
     verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion));
+    rmSync(scratchRoot, { recursive: true, force: true });
     const withCriterion = new Set(every.map((criterion) => criterion.id));
     const score = scoreArea(loadRubric(area, env.repoRoot), verdicts, [subject], policy, { withCriterion, ran: new Set(criteria.map((criterion) => criterion.id)) });
     runs.push({ exemplar: id, area, loaded: true, note: `${criteria.length} criteria of ${area} run`, verdicts, score, ms: Math.round(performance.now() - started) });
