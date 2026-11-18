@@ -22,6 +22,11 @@ export interface StrVal {
 
 export const MAX_ALTS = 16;
 export const MAX_DEPTH = 12;
+/**
+ * Nodes one object or list value may hold. A struct that keeps itself in its own fields (Go
+ * `c.Emails = &EmailsSvc{client: c}`, 25 times in resend-go) would otherwise double with every assignment.
+ */
+export const MAX_VALUE_NODES = 256;
 
 export type Value =
   | { t: "str"; v: StrVal }
@@ -323,6 +328,28 @@ export function substitute(value: Value, bind: (ref: ParamRef) => Value | undefi
     default:
       return value;
   }
+}
+
+/**
+ * A value bounded to MAX_VALUE_NODES nodes. A larger object becomes the instance of its package class when
+ * its `$type` names one (the evaluator binds calls on it by type, never by its field values), else unknown.
+ */
+export function capValue(value: Value, facts: ProgramFacts, fromFile: string): Value {
+  if (value.t !== "obj" && value.t !== "arr") return value;
+  let nodes = 0;
+  const stack: Value[] = [value];
+  while (stack.length > 0) {
+    const at = stack.pop()!;
+    nodes += 1;
+    if (nodes > MAX_VALUE_NODES) break;
+    if (at.t === "obj") for (const key of Object.keys(at.entries)) stack.push(at.entries[key]!);
+    else if (at.t === "arr") for (const item of at.items) stack.push(item);
+  }
+  if (nodes <= MAX_VALUE_NODES) return value;
+  const typed = value.t === "obj" ? own(value.entries, "$type") : undefined;
+  const type = typed ? singleLiteral(typed) : undefined;
+  const cls = type === undefined ? undefined : programIndex(facts).classByName(type, fromFile);
+  return cls ? { t: "instance", cls: cls.id } : unknown(`budget: a value of more than ${MAX_VALUE_NODES} nodes`);
 }
 
 /** A stable text of a value without its chains, for memo keys and fixpoint comparison. */
@@ -1003,7 +1030,7 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
     if (expr.args.some((arg) => arg.name !== undefined && !arg.spread)) {
       const fields = record<Value>();
       fields.$type = strValue(litStr(expr.type));
-      for (const arg of expr.args) if (arg.name !== undefined && !arg.spread) fields[arg.name] = evaluate(arg.value, env);
+      for (const arg of expr.args) if (arg.name !== undefined && !arg.spread) fields[arg.name] = capValue(evaluate(arg.value, env), env.facts, env.fn.file);
       return { t: "obj", entries: fields, open: true };
     }
     const cls = programIndex(env.facts).classByName(expr.type, env.fn.file);

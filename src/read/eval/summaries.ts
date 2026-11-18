@@ -16,6 +16,7 @@ import { callResolver, looksLikeTransport, type CallBinding, type CallGraph, typ
 import { exprText, programIndex, type ProgramIndex } from "./program.js";
 import {
   BUDGET,
+  capValue,
   MAX_ALTS,
   MAX_DEPTH,
   absent,
@@ -506,7 +507,7 @@ class Engine {
         const member = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(target);
         if (member && !["this", "self", "$this"].includes(member[1]!)) {
           // options.method = "POST": the local object gains the entry.
-          const value = weaken(evaluate(assign.value, env()), "local", { at: assign.at, symbol: target, rule: "local" });
+          const value = capValue(weaken(evaluate(assign.value, env()), "local", { at: assign.at, symbol: target, rule: "local" }), this.facts, fn.file);
           const holder = state.get(member[1]!);
           const entries = record<Value>();
           if (holder?.t === "obj") Object.assign(entries, holder.entries);
