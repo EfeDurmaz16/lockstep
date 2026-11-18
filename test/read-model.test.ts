@@ -1,9 +1,13 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { matchTemplate } from "../src/match/template.js";
+import { answerKeyRecall } from "../src/read/answer-key.js";
 import { assemble, regionOf, resourceOf, type ProducerOutput } from "../src/read/assemble.js";
 import { buildWitness } from "../src/read/claims/witness.js";
 import { readSdk } from "../src/read/index.js";
 import { toRouteExtraction } from "../src/read/legacy/routes-view.js";
+import { referenceBasePaths, referenceFromConsensus, referenceFromDocs, referenceFromSpec, referenceOperations, referenceTable } from "../src/read/reference.js";
+import { loadSpecView } from "../src/read/spec-view.js";
 import { isJudged, judgedRequests, PROVENANCE_ORDER, requestId, weakestProvenance, type RequestFact, type UnreadSite } from "../src/read/model.js";
 
 const DIR = resolve("test/fixtures/read/core/model");
@@ -105,5 +109,45 @@ describe("assemble", () => {
     const legacy: ProducerOutput = { producer: "legacy-extractor", requests: [fact({}), fact({ shape: "GET /v1/orders", pathTemplate: "/v1/orders", impl: "Orders.list", site: { file: "lib/orders.js", line: 2 } })], unread: [] };
     const model = assemble(identity, [legacy], { ...context, skipped: [{ file: "src/huge.js", bytes: 99, reason: "too-large" }] });
     expect(model.regions.map((region) => `${region.region} ${region.closed}`)).toEqual(["file:src/huge.js false", "orders true", "users false"]);
+  });
+});
+
+describe("answer keys and references", () => {
+  const fact = (verb: "GET" | "POST", path: string, provenance: RequestFact["provenance"] = { verb: "literal", path: "literal" }): RequestFact => ({
+    id: "rq_1", verb, pathTemplate: path, shape: `${verb} ${path}`, segments: [], prefixUnknown: false, query: [], body: [], paramsOpen: false,
+    impl: "X.y", site: { file: "x.ts", line: 1 }, via: [{ at: { file: "x.ts", line: 1 }, rule: "t" }], provenance, alternatives: 1, language: "ts", region: "x",
+  });
+
+  it("measures how much of an answer key the read requests cover, a hole standing for a literal row", () => {
+    const key = { kind: "endpoint-table" as const, source: "README.md", operations: [
+      { verb: "GET" as const, path: "/v1/stats/outbound/opens" },
+      { verb: "GET" as const, path: "/v1/stats/outbound/bounces" },
+      { verb: "POST" as const, path: "/v1/emails" },
+      { verb: "GET" as const, path: "/v1/emails/{id}" },
+    ] };
+    const requests = [fact("GET", "/stats/outbound/{type}"), fact("POST", "/emails"), fact("GET", "/v1/domains"), fact("GET", "/v1/emails/{id}", { verb: "name-guess", path: "literal" })];
+    expect(answerKeyRecall(requests, key, ["/v1"])).toEqual({ kind: "endpoint-table", source: "README.md", operations: 4, matched: 3, extra: 1, recall: 0.75 });
+    expect(answerKeyRecall([], { ...key, operations: [] })).toMatchObject({ operations: 0, recall: 0 });
+  });
+
+  it("builds a docs reference with one row per verb and shape, and a table over it", () => {
+    const reference = referenceFromDocs({ source: "https://docs.ledger.test", filesRead: 3, hosts: [], notes: [], endpoints: [
+      { verb: "GET", path: "/user/{id}", shape: "GET /user/{}", query: ["fields"], body: [], file: "https://docs.ledger.test/users", line: 4, snippet: "GET /user/{id}", notation: "verb-path", context: "code" },
+      { verb: "GET", path: "/user/{userId}", shape: "GET /user/{}", query: [], body: [], file: "users.md", line: 9, snippet: "GET /user/{userId}", notation: "verb-path", context: "code" },
+      { verb: "POST", path: "/user", shape: "POST /user", query: [], body: ["name"], file: "users.md", line: 12, snippet: "POST /user", notation: "curl", context: "code" },
+    ] });
+    expect(reference).toMatchObject({ kind: "docs-derived", docs: { operations: 2, pagesRead: 3, source: "https://docs.ledger.test" } });
+    expect(referenceBasePaths(reference)).toEqual([]);
+    const match = matchTemplate(referenceTable(reference), "GET", "/user/{x}")[0];
+    expect(match?.kind === "exact" ? match.value : undefined).toMatchObject({ key: "GET /user/{id}", queryParams: ["fields"], source: { url: "https://docs.ledger.test/users" } });
+    expect(() => referenceFromConsensus([])).toThrow(/stage s3-tables/);
+  });
+
+  it("references a spec through its view, x-path and base paths included", () => {
+    const view = loadSpecView([resolve("test/fixtures/read/core/spec/accounting.yaml")]);
+    const reference = referenceFromSpec(view);
+    expect(referenceBasePaths(reference)).toEqual(["/api.xro/2.0"]);
+    expect(referenceOperations(reference).find((operation) => operation.operationId === "getInvoiceAsPdf")).toMatchObject({ key: "GET /Invoices/{InvoiceID}/pdf", path: "/Invoices/{InvoiceID}" });
+    expect(referenceTable(reference)).toBe(referenceTable(reference));
   });
 });
