@@ -125,6 +125,34 @@ core holds and a named part does not. `fail` when the core does not hold, or the
 absent (a command or flag that does not exist: exit 2 with unknown command). Say in the note which
 part failed.
 
+## Patterns the first criteria settled on
+
+- Fake build. For a system row whose red case is "the tool does X wrong", write a small Node script
+  that plays the one broken command and return `fx.base({ kind: "tool", lockstepCli: "<fixture>/cli.js",
+  repoRoot: "<fixture>" })` (see `bench/criteria/security/support.ts` `fakeBuild`). For a kit row that
+  runs the subject's generator (`docs/V2`, `mcp/V3` style), copy the kit and return
+  `{ ...copy, lockstepCli: "<stand-in script>" }`: `ctx.tool` and `regenerate()` then run the stand-in.
+- Canned output. `fx.canned(dir)` replays `<dir>/tool/<name>.json` (`{ exit, stdout, stderr }`); give exit
+  134 for a crash, not null. One answer per command name.
+- Data files. Specs, project files and fixture trees under `bench/criteria/<area>/data|red|fixtures` are
+  not compiled. Read them through `repoRoot()` or `benchPath()`, which resolve to the source tree from
+  both `src` and `dist/bench`. A file TypeScript would compile (a `.ts` adapter, a `.d.ts`) is stored as
+  `.txt` and renamed when copied.
+- Idempotency rows use `idempotentCreate(ctx)` from `bench/core/roles.ts`, not `role("create")`: it is the
+  POST that declares an idempotency header when the API has one (Resend: `POST /emails`), else the create role.
+- Judged rows use `judgedCriterion` from `bench/core/judged.ts`. The result is
+  `bench/data/judged/<area>/<ROW>.json` (`schema: "bench.judged/v1"`, at most 90 days old); without it the
+  row is unknown and the note prints the procedure.
+- Wire timing. Node's fetch sends a request on an idle keep-alive socket late (measured on Node 26.7.0:
+  lag = server keepAliveTimeout minus idle time minus 2 s, so 2 s after 1 s idle with the default 5 s).
+  A row that reads gaps between attempts answers with `connection: close`, or reads the SDK's own timers
+  (`ts-sdk/probe.ts`), and keeps wire gaps as evidence only.
+- Compiled hosts of a red-fixture copy cache inside that selftest or run dir and go away with it; only
+  stable cache kits share `<cache>/hosts`.
+- A rubric row with no criterion is listed in `bench/criteria/pending-rows.json` with its owner and a
+  reason; `bench/test/criteria-coverage.test.ts` fails when the list and the registry disagree, and when a
+  row PR 1 requires has no criterion. Writing a criterion means removing its row from that file.
+
 ## Running
 
 ```sh
