@@ -196,6 +196,25 @@ function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionR
 export function callResolver(facts: ProgramFacts, sinks: readonly SinkRow[]): CallResolver {
   const index = programIndex(facts);
   const rows = sinkRowsFor(facts.language, sinks);
+  const resolve = resolverOf(facts, rows, index);
+  // A binding depends only on the function and the call, never on argument values, and the summaries ask
+  // again for every instantiation of a body: memoized per call expression and function.
+  const memo = new WeakMap<CallExpr, Map<string, CallBinding | null>>();
+  return (fn, call) => {
+    let byFn = memo.get(call);
+    if (!byFn) {
+      byFn = new Map();
+      memo.set(call, byFn);
+    }
+    const known = byFn.get(fn.id);
+    if (known !== undefined) return known ?? undefined;
+    const binding = resolve(fn, call);
+    byFn.set(fn.id, binding ?? null);
+    return binding;
+  };
+}
+
+function resolverOf(facts: ProgramFacts, rows: readonly SinkRow[], index: ProgramIndex): CallResolver {
   return (fn, call) => {
     const row = matchSink(fn, call, rows, index);
     if (row) return { target: { sink: row.id }, rule: "sink-row" };
