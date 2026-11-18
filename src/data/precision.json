@@ -1,6 +1,6 @@
 {
   "schema": "lockstep.precision/v1",
-  "corpusHash": "5217b26e988ba472de8ec3db691b28f6c55147c247e0cb26c5e1b5aace538cb3",
+  "corpusHash": "103736ffa67c415e4c0ceea36d99055b2ae37526853a96c7123f9e1e74a7dc36",
   "date": "2026-11-17",
   "cells": [
     {
@@ -96,11 +96,11 @@
     {
       "kind": "missing-in-sdk",
       "evidenceClass": "static-lexical",
-      "n": 26,
-      "defect": 8,
-      "trueNotDefect": 4,
-      "false": 14,
-      "lowerBound": 0.165
+      "n": 109,
+      "defect": 19,
+      "trueNotDefect": 20,
+      "false": 70,
+      "lowerBound": 0.1145
     },
     {
       "kind": "not-published",
@@ -141,11 +141,11 @@
     {
       "kind": "param-drift",
       "evidenceClass": "static-lexical",
-      "n": 4,
+      "n": 5,
       "defect": 3,
       "trueNotDefect": 0,
-      "false": 1,
-      "lowerBound": 0.3006
+      "false": 2,
+      "lowerBound": 0.2307
     },
     {
       "kind": "path-change",
@@ -159,10 +159,10 @@
     {
       "kind": "prefix-drift",
       "evidenceClass": "static-lexical",
-      "n": 2,
+      "n": 3,
       "defect": 0,
       "trueNotDefect": 2,
-      "false": 0,
+      "false": 1,
       "lowerBound": 0
     },
     {
@@ -249,20 +249,20 @@
     {
       "kind": "sdk-only",
       "evidenceClass": "static-lexical",
-      "n": 3,
-      "defect": 3,
+      "n": 4,
+      "defect": 4,
       "trueNotDefect": 0,
       "false": 0,
-      "lowerBound": 0.4385
+      "lowerBound": 0.5101
     },
     {
       "kind": "stale-release",
       "evidenceClass": "registry-fact",
-      "n": 15,
+      "n": 20,
       "defect": 13,
       "trueNotDefect": 2,
-      "false": 0,
-      "lowerBound": 0.6212
+      "false": 5,
+      "lowerBound": 0.4329
     },
     {
       "kind": "status-change",
@@ -285,20 +285,20 @@
     {
       "kind": "undocumented",
       "evidenceClass": "static-lexical",
-      "n": 16,
+      "n": 31,
       "defect": 0,
-      "trueNotDefect": 0,
-      "false": 16,
+      "trueNotDefect": 2,
+      "false": 29,
       "lowerBound": 0
     },
     {
       "kind": "unreleased-changes",
       "evidenceClass": "registry-fact",
-      "n": 11,
-      "defect": 4,
-      "trueNotDefect": 7,
-      "false": 0,
-      "lowerBound": 0.1517
+      "n": 18,
+      "defect": 5,
+      "trueNotDefect": 8,
+      "false": 5,
+      "lowerBound": 0.125
     },
     {
       "kind": "value.extra",
@@ -330,11 +330,11 @@
     {
       "kind": "verb-drift",
       "evidenceClass": "static-lexical",
-      "n": 2,
-      "defect": 2,
+      "n": 9,
+      "defect": 4,
       "trueNotDefect": 0,
-      "false": 0,
-      "lowerBound": 0.3424
+      "false": 5,
+      "lowerBound": 0.1888
     }
   ]
 }
