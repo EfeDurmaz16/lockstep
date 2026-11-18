@@ -80,8 +80,9 @@ export function formatRoutesText(extraction: RouteExtraction): string {
     lines.push(`${coverage.silentFiles.length} file(s) declare public methods but hold no call site: ${shown}${coverage.silentFiles.length > 8 ? `, and ${coverage.silentFiles.length - 8} more` : ""}.`);
   }
   if (extraction.callSites.length) {
-    const pathWidth = Math.min(48, Math.max(...extraction.callSites.map((site) => site.path.length)));
-    const methodWidth = Math.min(40, Math.max(...extraction.callSites.map((site) => site.method.length)));
+    // A reduce, not Math.max(...list): an SDK may have more call sites than a call can take arguments.
+    const pathWidth = Math.min(48, extraction.callSites.reduce((width, site) => Math.max(width, site.path.length), 0));
+    const methodWidth = Math.min(40, extraction.callSites.reduce((width, site) => Math.max(width, site.method.length), 0));
     lines.push("");
     lines.push(`${pad("VERB", 7)}${pad("PATH", pathWidth + 2)}${pad("SDK METHOD", methodWidth + 2)}WHERE`);
     for (const site of extraction.callSites) {
