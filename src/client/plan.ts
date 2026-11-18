@@ -434,20 +434,6 @@ function typeUsage(graph: ApiGraph): Map<TypeId, Set<Usage>> {
 }
 
 /* ------------------------------------------------------------------------
- * Freezing.
- * --------------------------------------------------------------------- */
-
-/** Freezes the model: the shared deepFreeze walks objects and arrays, so the two maps' values are frozen one by one. */
-function freezeModel(model: ClientModel): ClientModel {
-  for (const contract of model.operations.values()) deepFreeze(contract);
-  for (const symbol of model.types.values()) deepFreeze(symbol);
-  deepFreeze(model);
-  Object.freeze(model.operations);
-  Object.freeze(model.types);
-  return model;
-}
-
-/* ------------------------------------------------------------------------
  * planClient.
  * --------------------------------------------------------------------- */
 
@@ -681,7 +667,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
     });
   }
 
-  return freezeModel({
+  return deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,
     graph: graphDigest(graph),
     identity,

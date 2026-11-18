@@ -1168,10 +1168,23 @@ function structuralShape(shape: Shape): unknown {
   }
 }
 
-/** Freezes a value and everything under it (decls and legacy nodes are shared, so nothing may mutate them). */
+/**
+ * Freezes a value and everything under it (decls, legacy nodes and the client
+ * model are shared, so nothing may mutate them). A Map's keys and values and a
+ * Set's members are frozen too; the Map or Set itself is frozen as an object,
+ * which keeps its own properties fixed but cannot stop set() or add().
+ */
 export function deepFreeze<T>(value: T): T {
   if (value === null || typeof value !== "object" || Object.isFrozen(value)) return value;
   Object.freeze(value);
+  if (value instanceof Map) {
+    for (const [key, entry] of value) {
+      deepFreeze(key);
+      deepFreeze(entry);
+    }
+  } else if (value instanceof Set) {
+    for (const member of value) deepFreeze(member);
+  }
   for (const key of Object.keys(value)) deepFreeze((value as Record<string, unknown>)[key]);
   return value;
 }
