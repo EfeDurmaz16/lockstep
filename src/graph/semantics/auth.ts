@@ -270,15 +270,16 @@ function rowAt(pointer: JsonPointer): { path: string; method?: string } {
  * (the spec said it authenticates, and the default is the closest credential
  * the client holds) and says so in `degraded`.
  *
- * `at` names the operation on the diagnostic rows; without it the path and
- * method are read back from the cursor's pointer.
+ * `at` names the operation on the diagnostic rows (the lowerer passes the
+ * path and method before keys are final, and sets the key later); without it
+ * the path and method are read back from the cursor's pointer.
  */
 export function operationAuth(
   model: AuthModel,
   cursor: NodeCursor,
   anyOperationDeclaresSecurity: boolean,
   diagnostics: Diagnostic[],
-  at?: { key: OperationKey; path: string; method: string },
+  at?: { key?: OperationKey; path: string; method: string },
 ): OperationAuth {
   const own = readSecurity(cursor.take("security"), model.schemes);
   const rootDeclared = model.defaultSource === "declared";
@@ -286,7 +287,7 @@ export function operationAuth(
   const requirements = own.requirements ?? (publicByOmission ? [] : model.default);
   const inherited = own.requirements === undefined && !publicByOmission;
   const pointer = pointerChild(cursor.pointer, "security");
-  const where = at ? { path: at.path, method: at.method, operation: at.key } : rowAt(cursor.pointer);
+  const where = at ? { path: at.path, method: at.method, ...(at.key ? { operation: at.key } : {}) } : rowAt(cursor.pointer);
   const fallbackSource = rootDeclared ? "the API default" : "the first declared scheme";
   for (const problem of own.unusable) {
     diagnostics.push(degradedRow(

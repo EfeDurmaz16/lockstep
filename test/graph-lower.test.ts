@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { toLegacyIr } from "../src/graph/legacy.js";
 import { lowerApi, successUse } from "../src/graph/lower.js";
 import { resolveUse } from "../src/graph/resolve.js";
-import type { ApiGraph, Field, OperationNode, Shape, TypeDecl, TypeId, Use } from "../src/graph/types.js";
+import type { ApiGraph, ErrorTypeId, Field, OperationNode, Shape, TypeDecl, TypeId, Use } from "../src/graph/types.js";
 import { loadApi } from "../src/source/load.js";
 import { parseYaml, stringifyYaml } from "../src/source/yaml.js";
 
@@ -52,8 +52,10 @@ describe("lowerApi on the mini specs", () => {
     const node = op(graph, "getWidget");
     expect(node.success).toMatchObject({ status: 200, response: "c:WidgetResponse", media: "json", empty: false });
     expect(successUse(graph.responses.byId, graph.source.dialect, node.success)).toMatchObject({ id: "c:Widget" });
-    expect(node.errors).toEqual([{ status: 404, response: "c:NotFound" }]);
+    expect(node.errors).toEqual([{ status: 404, response: "c:NotFound", errorType: "err:c:Error" }]);
     expect(graph.responses.byId.get(node.errors[0]!.response)?.content[0]?.type).toMatchObject({ id: "c:Error" });
+    // The error body is one error type, with its message field found.
+    expect(graph.errorTypes.get("err:c:Error" as ErrorTypeId)).toMatchObject({ body: { id: "c:Error" }, message: { value: ["message"] } });
     // The legacy view types both: v1 read a ref'd response as body-less.
     const legacy = toLegacyIr(graph);
     const legacyOp = legacy.resources.flatMap((resource) => resource.operations).find((entry) => entry.id === "getWidget")!;

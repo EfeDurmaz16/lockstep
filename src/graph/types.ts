@@ -157,7 +157,9 @@ export interface ErrorCase { readonly status: StatusKey; readonly response: Resp
 
 export interface ParamSlot { readonly in: "query" | "body" | "header" | "graphqlVariable"; readonly name: string }
 export type PaginationScheme =
-  | { kind: "cursor"; in: ParamSlot; nextPath: ValuePath; donePath?: ValuePath }       // done when nextPath is null or empty, or donePath says so
+  /** Done when nextPath is null or empty, or donePath says so. `nextPath: []` means the response names no
+   *  cursor field: the runtime looks the next cursor up by key (v1 paged these; confidence is low). */
+  | { kind: "cursor"; in: ParamSlot; nextPath: ValuePath; donePath?: ValuePath }
   | { kind: "afterId"; in: ParamSlot; idPath: ValuePath; hasMorePath: ValuePath }      // Stripe starting_after + has_more
   | { kind: "page"; in: ParamSlot; start: 0 | 1;
       terminal: { currentPath: ValuePath; totalPagesPath: ValuePath } | { totalPagesPath: ValuePath } | "emptyPage" }
@@ -191,12 +193,24 @@ export interface OperationAuth { readonly requirements: readonly AuthRequirement
   readonly degraded?: string }
 
 export interface StreamSpec { readonly framing: "sse" | "jsonl"; readonly event?: Use; readonly alsoJson: boolean; readonly terminator?: string }
+/** A status class written as a range. */
+export type StatusRange = Exclude<Extract<StatusKey, string>, "default">;
+/** The retry statuses an owner declared for one operation (`x-speakeasy-retries`). */
+export interface RetryHint {
+  /** Exact status codes. */
+  readonly statuses: number[];
+  /** Status classes written as ranges (`5XX`). */
+  readonly ranges: StatusRange[];
+  readonly connectionErrors?: boolean;
+}
 export interface RetryFacts {
   readonly safe: boolean;                              // GET, HEAD, QUERY
   readonly idempotent: boolean;                        // safe, PUT, DELETE
   /** A header parameter the spec declares for idempotency, with where it was declared. */
   readonly idempotencyHeader?: Fact<string>;
   readonly retryAfter?: Fact<"header">;                // a declared Retry-After response header
+  /** The retries the owner declared for another SDK generator. Input to the retry policy, not a policy. */
+  readonly ownerHint?: Fact<RetryHint>;
 }
 export type OperationKind = import("../ir.js").OperationKind;
 

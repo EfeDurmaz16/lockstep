@@ -8,10 +8,13 @@ import type {
   OperationHints,
   PaginationScheme,
   ParamSlot,
-  StatusKey,
+  RetryHint,
+  StatusRange,
   TypeHints,
   ValuePath,
 } from "./types.js";
+
+export type { RetryHint, StatusRange } from "./types.js";
 
 /**
  * Owner hints: what the API owner wrote for another SDK generator in their own
@@ -68,17 +71,6 @@ export interface PaginationHint {
   readonly scheme: PaginationScheme;
   readonly itemsPath?: ValuePath;
   readonly limit?: ParamSlot;
-}
-
-/** A status class written as a range. */
-export type StatusRange = Exclude<Extract<StatusKey, string>, "default">;
-
-export interface RetryHint {
-  /** Exact status codes. */
-  readonly statuses: number[];
-  /** Status classes written as ranges (`5XX`). */
-  readonly ranges: StatusRange[];
-  readonly connectionErrors?: boolean;
 }
 
 export interface HintReading {

@@ -123,7 +123,7 @@ type ObjectShape = Extract<Shape, { kind: "object" }>;
 const MAX_DEPTH = 100;
 
 /** The object a use reaches, aliases followed; for a union, the first variant that is an object (v1 `asObject` with no value). */
-function objectOf(use: Use | undefined, index: PaginationIndex, depth = 0): ObjectShape | undefined {
+export function objectOf(use: Use | undefined, index: PaginationIndex, depth = 0): ObjectShape | undefined {
   if (!use || depth > MAX_DEPTH) return undefined;
   const shape = index.resolve(use).decl?.shape;
   if (!shape) return undefined;

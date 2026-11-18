@@ -8,6 +8,7 @@ import { keywordRule, type KeywordContext } from "../source/keywords.js";
 import { pointerChild, pointerGet, type JsonPointer } from "../source/pointers.js";
 import { aggregateOccurrences, DIAGNOSTIC_CODES, sortDiagnostics, type Diagnostic, type DiagnosticOccurrence, type DiagnosticSeverity } from "./diagnostics.js";
 import { CanonicalHasher } from "./hash.js";
+import { readTypeHints } from "./hints.js";
 import { resolveUse } from "./resolve.js";
 import type {
   ArrayConstraints,
@@ -21,6 +22,7 @@ import type {
   Shape,
   StringConstraints,
   TypeDecl,
+  TypeHints,
   TypeId,
   TypeRef,
   TypeSite,
@@ -200,8 +202,14 @@ export interface LoweringTypeTable extends TypeTable {
   discardOwner(owner: string): void;
 }
 
-export function createTypeTable(doc: SourceDocument, options: LowerDiagnosticOptions & { sink?: DiagnosticSink } = {}): LoweringTypeTable {
-  return new Table(doc, options.sink ?? new DiagnosticSink(doc.dialect, options));
+export interface TypeTableOptions extends LowerDiagnosticOptions {
+  readonly sink?: DiagnosticSink;
+  /** Default true. False leaves owner type names (x-fern-type-name, x-speakeasy-name-override) unread. */
+  readonly readOwnerHints?: boolean;
+}
+
+export function createTypeTable(doc: SourceDocument, options: TypeTableOptions = {}): LoweringTypeTable {
+  return new Table(doc, options.sink ?? new DiagnosticSink(doc.dialect, options), options.readOwnerHints !== false);
 }
 
 const SCALAR_UNKNOWN: Scalar = { kind: "unknown" };
@@ -252,7 +260,7 @@ class Table implements LoweringTypeTable {
   private declared = false;
   private finished: ReadonlyMap<TypeId, TypeDecl> | undefined;
 
-  constructor(readonly doc: SourceDocument, readonly sink: DiagnosticSink) {}
+  constructor(readonly doc: SourceDocument, readonly sink: DiagnosticSink, private readonly ownerHints = true) {}
 
   declareComponents(): void {
     if (this.declared) return;
@@ -321,7 +329,9 @@ class Table implements LoweringTypeTable {
   use(cursor: NodeCursor, site: TypeSite): Use {
     this.declareComponents();
     const lowered = this.lowerAt(cursor, site);
-    return this.useOf(lowered, cursor.pointer, site);
+    // An inline shape can carry an owner type name too (Fern documents x-fern-type-name on any schema).
+    const hints = this.ownerHints && lowered.shape && !lowered.ref && !lowered.scalar ? readTypeHints(cursor) : undefined;
+    return this.useOf(lowered, cursor.pointer, site, hints);
   }
 
   finish(): ReadonlyMap<TypeId, TypeDecl> {
@@ -360,6 +370,7 @@ class Table implements LoweringTypeTable {
     const cursor = cursorAt(this.doc, component.pointer, "schema");
     const site: TypeSite = { owner: componentOwner(component.name), steps: [], role: "component", words: [component.name] };
     const lowered = this.lowerAt(cursor, site);
+    const hints = this.ownerHints ? readTypeHints(cursor) : undefined;
     let shape: Shape;
     let nullable = lowered.nullable;
     if (lowered.ref) {
@@ -380,6 +391,7 @@ class Table implements LoweringTypeTable {
       ...(lowered.examples ? { examples: lowered.examples } : {}),
       ...(lowered.default !== undefined ? { default: lowered.default } : {}),
       ...(lowered.deprecated ? { deprecated: lowered.deprecated } : {}),
+      ...(hints ? { hints } : {}),
       pointer: component.pointer,
       structural: "sha256:" as TypeDecl["structural"],
     });
@@ -387,7 +399,7 @@ class Table implements LoweringTypeTable {
     this.lowered.add(id);
   }
 
-  private useOf(lowered: Lowered, origin: JsonPointer, site: TypeSite): Use {
+  private useOf(lowered: Lowered, origin: JsonPointer, site: TypeSite, hints?: TypeHints): Use {
     if (lowered.ref) return { ...lowered.ref, nullable: lowered.ref.nullable || lowered.nullable };
     if (lowered.scalar) {
       return {
@@ -411,6 +423,7 @@ class Table implements LoweringTypeTable {
       ...(lowered.examples ? { examples: lowered.examples } : {}),
       ...(lowered.default !== undefined ? { default: lowered.default } : {}),
       ...(lowered.deprecated ? { deprecated: lowered.deprecated } : {}),
+      ...(hints ? { hints } : {}),
       pointer: origin,
       structural: "sha256:" as TypeDecl["structural"],
     });

@@ -5,28 +5,35 @@ import { groupingTags, groupResources, kindFromPath, pathForNaming } from "../sh
 import type { NodeCursor } from "../source/cursor.js";
 import { cursorAt } from "../source/cursor.js";
 import type { Dialect, SourceDocument } from "../source/document.js";
+import { loadApi, type LoadOptions } from "../source/load.js";
 import { asString, isRecord, type JsonObject, type JsonValue } from "../source/json.js";
 import { pointerChild, pointerGet, pointerOf, type JsonPointer } from "../source/pointers.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
-import type { DiagnosticSeverity } from "./diagnostics.js";
+import type { Diagnostic, DiagnosticSeverity } from "./diagnostics.js";
+import { readOperationHints, type HintReading } from "./hints.js";
+import { indexGraph } from "./index.js";
 import { resolveUse } from "./resolve.js";
 import { lowerComponentResponses, lowerMedia, lowerResponses, mediaChoices, successMedia, type ResponseContext } from "./responses.js";
 import { breadcrumbName, createTypeTable, DiagnosticSink, type LoweringTypeTable } from "./schema.js";
+import { lowerAuth, operationAuth, operationsDeclareSecurity } from "./semantics/auth.js";
+import { errorTypesOf } from "./semantics/errors.js";
+import { lowerEvents } from "./semantics/events.js";
+import { paginationFor, type PaginationIndex } from "./semantics/pagination.js";
+import { retryFacts } from "./semantics/retry.js";
+import { streamFor } from "./semantics/streams.js";
 import {
   GRAPH_FORMAT,
   type ApiGraph,
   type AuthModel,
+  type GraphIndex,
   type Doc,
-  type EventCatalog,
   type ErrorTypeDecl,
   type ErrorTypeId,
   type Fact,
   type Field,
   type MediaBody,
   type OperationAuth,
-  type OperationHints,
   type OperationNode,
-  type PaginationFact,
   type ParamDecl,
   type ParamLocation,
   type ParamStyle,
@@ -88,7 +95,11 @@ interface Pending {
   readonly responses: ReturnType<typeof lowerResponses>;
   readonly doc?: Doc;
   readonly deprecated?: { pointer: JsonPointer };
-  readonly semantics: OperationSemantics;
+  readonly auth: OperationAuth;
+  readonly retry: RetryFacts;
+  readonly hints: HintReading;
+  /** auth.unusable and auth.scopes rows; written with the operation key once keys are final. */
+  readonly authRows: readonly Diagnostic[];
 }
 
 /** The lowering of one document. */
@@ -99,11 +110,28 @@ class Lowering {
   readonly componentParams = new Map<string, LoweredParam | undefined>();
   readonly pending: Pending[] = [];
   declaredOperations = 0;
+  /** The declared schemes and the API default, read once before any operation. */
+  readonly auth: AuthModel;
+  /** Whether any operation writes its own `security`: an operation that writes none is then public. */
+  readonly declaresSecurity: boolean;
 
   constructor(readonly doc: SourceDocument, readonly options: LowerOptions) {
     this.sink = new DiagnosticSink(doc.dialect, { strictKeywords: options.strictKeywords });
-    this.table = createTypeTable(doc, { sink: this.sink });
+    this.table = createTypeTable(doc, { sink: this.sink, readOwnerHints: options.readOwnerHints });
     this.context = { table: this.table, registry: { byId: new Map() } };
+    const authRows: Diagnostic[] = [];
+    this.auth = lowerAuth(doc, authRows);
+    for (const row of authRows) this.row(row);
+    this.declaresSecurity = operationsDeclareSecurity(doc);
+  }
+
+  /** A row a semantics reader built in full (auth, owner hints). */
+  row(row: Diagnostic, operation?: OperationKey): void {
+    this.sink.note(row.code, row.severity, row.message, row.pointer, {
+      ...(operation ?? row.operation ? { operation: operation ?? row.operation } : {}),
+      ...(row.path ? { path: row.path } : {}),
+      ...(row.method ? { method: row.method } : {}),
+    });
   }
 
   /** v1's `drop`: an operation-severity row. */
@@ -115,6 +143,16 @@ class Lowering {
   warn(code: string, message: string, path: string, method?: string, pointer?: JsonPointer, severity: DiagnosticSeverity = "degraded"): void {
     this.sink.note(code, severity, message, pointer ?? (method ? pointerOf("paths", path, method) : pointerOf("paths", path)), { path, ...(method ? { method } : {}) });
   }
+}
+
+/**
+ * loadApi, lowerApi and indexGraph: the call every command makes (design-pr3 3.3).
+ * OpenAPI and Swagger 2 only; GraphQL enters the graph through graphFromLegacyIr.
+ */
+export function openApi(input: string, options: LoadOptions & LowerOptions = {}): { doc: SourceDocument; graph: ApiGraph; index: GraphIndex } {
+  const doc = loadApi(input, options);
+  const graph = lowerApi(doc, options);
+  return { doc, graph, index: indexGraph(graph) };
 }
 
 export function lowerApi(doc: SourceDocument, options: LowerOptions = {}): ApiGraph {
@@ -138,16 +176,21 @@ export function lowerApi(doc: SourceDocument, options: LowerOptions = {}): ApiGr
     for (const key of ["schemas", "responses", "parameters", "requestBodies", "headers", "examples", "pathItems", "mediaTypes"]) components.take(key);
   }
   lowerComponentResponses(doc, lowering.context);
-  const graphSemantics = placeholderSemantics({ scope: "graph", root, components, signature: options.webhookSignature });
+  // Read by the auth model (built with the lowering) and the event catalog (below).
+  for (const key of ["security", "securityDefinitions", "webhooks"]) root.take(key);
+  components?.take("securitySchemes");
+  components?.take("callbacks");
   if (components) sink.rest(components);
 
   const paths = isRecord(rootRaw.paths) ? rootRaw.paths : {};
   root.take("paths");
   for (const [path, rawItem] of Object.entries(paths)) lowerPathItem(lowering, path, rawItem);
+  const events = lowerEvents(doc, table, options.webhookSignature);
   sink.rest(root);
 
-  const operations = finishOperations(lowering);
+  const lowered = finishOperations(lowering);
   const types = table.finish();
+  const { operations, errorTypes } = withErrorTypes(lowered, lowering.context.registry.byId, types);
   return {
     format: GRAPH_FORMAT,
     api: {
@@ -169,9 +212,9 @@ export function lowerApi(doc: SourceDocument, options: LowerOptions = {}): ApiGr
     types,
     operations,
     responses: { byId: lowering.context.registry.byId },
-    errorTypes: graphSemantics.errorTypes,
-    auth: graphSemantics.auth,
-    events: graphSemantics.events,
+    errorTypes,
+    auth: lowering.auth,
+    events,
     diagnostics: table.diagnostics,
   };
 }
@@ -381,8 +424,16 @@ function lowerOperation(lowering: Lowering, path: string, wirePath: string, meth
   }
   const owner = `${method.toUpperCase()} ${path}`;
   const cursor = cursorAt(doc, opAt, "operation");
-  const semantics = placeholderSemantics({ scope: "operation", cursor, method });
   const swagger = doc.dialect === "swagger2";
+  const authRows: Diagnostic[] = [];
+  const auth = operationAuth(lowering.auth, cursor, lowering.declaresSecurity, authRows, { path, method });
+  // The owner token stands in for the key on hint rows until keys are final (finishOperations sets the key).
+  const hints = readOperationHints(cursor, owner as OperationKey, { vendorHints: lowering.options.readOwnerHints !== false });
+  if (!swagger) {
+    // Callbacks are read into the event catalog (lowerEvents); no generated surface receives them, as v1 said.
+    const callbacks = cursor.take<unknown>("callbacks");
+    if (isRecord(callbacks) && Object.keys(callbacks).length) lowering.sink.add({ code: "operation.callbacks", pointer: pointerChild(rowPointer, "callbacks"), path, method });
+  }
 
   const params: ParamDecl[] = [];
   let swaggerBody: { type: Use; required: boolean; pointer: JsonPointer } | undefined;
@@ -504,6 +555,9 @@ function lowerOperation(lowering: Lowering, path: string, wirePath: string, meth
   cursor.take("produces");
   lowering.sink.rest(cursor, { path, method });
 
+  const declaredRetry = retryFacts({ method, path: wirePath }, params, responses.declared);
+  // x-speakeasy-retries rides on the facts as input to the model's retry policy; it decides nothing here.
+  const retry: RetryFacts = hints.retries ? { ...declaredRetry, ownerHint: hints.retries } : declaredRetry;
   lowering.pending.push({
     path,
     wirePath,
@@ -519,7 +573,10 @@ function lowerOperation(lowering: Lowering, path: string, wirePath: string, meth
     responses,
     ...(Object.keys(docPart).length ? { doc: docPart } : {}),
     ...(deprecated ? { deprecated } : {}),
-    semantics,
+    auth,
+    retry,
+    hints,
+    authRows,
   });
 }
 
@@ -887,26 +944,35 @@ function finishOperations(lowering: Lowering): Map<OperationKey, OperationNode> 
   const baseByRoute = new Map<string, number>();
   for (const index of kept) if (!Object.keys(pending[index]!.literalQuery).length) baseByRoute.set(`${pending[index]!.method} ${pending[index]!.wirePath}`, index);
 
+  const responseTable = lowering.context.registry.byId;
+  const pages: PaginationIndex = {
+    resolve: (use) => resolveUse(lookupOf(table), use),
+    response: (id) => {
+      const decl = responseTable.get(id);
+      if (!decl) throw new Error(`lowerApi: response ${id} is not in the response table`);
+      return decl;
+    },
+  };
   const operations = new Map<OperationKey, OperationNode>();
   const owners = new Map<string, OperationKey>();
   for (const index of kept) {
     const item = pending[index]!;
     const key = keyOf.get(index)!;
     owners.set(item.owner, key);
+    for (const row of item.authRows) lowering.row(row, key);
+    for (const row of item.hints.diagnostics) lowering.row(row, key);
     const success = item.responses.success;
-    let kind: Fact<OperationKind> = { value: item.kindFromPath, source: "inferred", confidence: "medium", pointer: item.pointer, why: "path" };
-    if (item.method === "get" && item.kindFromPath === "list" && !item.semantics.pagination && singletonGet(table, item.wirePath, successUse(lowering.context.registry.byId, lowering.doc.dialect, success))) {
-      kind = { value: "get", source: "inferred", confidence: "medium", pointer: item.pointer, why: "singleton" };
-    }
     const literal = item.literalQuery;
     const baseIndex = Object.keys(literal).length ? baseByRoute.get(`${item.method} ${item.wirePath}`) : undefined;
     const variant = baseIndex !== undefined ? { of: keyOf.get(baseIndex)!, name: variantNameOf(literal) } : undefined;
     const dispatchOf = dispatch[index]!;
-    const node: OperationNode = {
+    const hints = item.hints.operation;
+    const stream = success ? streamFor(responseTable.get(success.response)?.content ?? []) : undefined;
+    const node: Omit<OperationNode, "pagination"> = {
       key,
       operationId: { value: ids[index]!, authored: Boolean(asString(item.op.operationId)) },
       route: { method: item.method, path: item.wirePath },
-      kind,
+      kind: { value: item.kindFromPath, source: "inferred", confidence: "medium", pointer: item.pointer, why: "path" },
       params: item.params,
       ...(Object.keys(dispatchOf.query).length || Object.keys(dispatchOf.headers).length
         ? { dispatch: { ...(Object.keys(dispatchOf.query).length ? { query: dispatchOf.query } : {}), ...(Object.keys(dispatchOf.headers).length ? { headers: dispatchOf.headers } : {}) } }
@@ -915,20 +981,48 @@ function finishOperations(lowering: Lowering): Map<OperationKey, OperationNode> 
       responses: item.responses.uses,
       ...(success ? { success } : {}),
       errors: item.responses.errors,
-      ...(item.semantics.pagination ? { pagination: item.semantics.pagination } : {}),
-      auth: item.semantics.auth,
-      retry: item.semantics.retry,
-      grouping: { tags: groupingTags(item.op.tags), ...(item.semantics.hints ? { hints: item.semantics.hints } : {}) },
+      ...(stream ? { stream } : {}),
+      auth: item.auth,
+      retry: item.retry,
+      grouping: { tags: groupingTags(item.op.tags), ...(Object.keys(hints).length ? { hints } : {}) },
       ...(variant ? { variant } : {}),
       ...(item.doc ? { doc: item.doc } : {}),
-      ...(success && lowering.context.registry.byId.get(success.response)?.description ? { successDescription: lowering.context.registry.byId.get(success.response)!.description } : {}),
+      ...(success && responseTable.get(success.response)?.description ? { successDescription: responseTable.get(success.response)!.description } : {}),
       ...(item.deprecated ? { deprecated: item.deprecated } : {}),
       pointer: item.pointer,
     };
-    operations.set(key, node);
+    // Pagination reads the path's verdict; a list-shaped GET that pages nothing and answers one object is then a read (v1's refineSingletonGets).
+    const pagination = paginationFor(node, pages, item.hints.pagination);
+    let kind: Fact<OperationKind> = node.kind;
+    if (item.method === "get" && item.kindFromPath === "list" && !pagination && singletonGet(table, item.wirePath, successUse(responseTable, lowering.doc.dialect, success))) {
+      kind = { value: "get", source: "inferred", confidence: "medium", pointer: item.pointer, why: "singleton" };
+    }
+    operations.set(key, { ...node, kind, ...(pagination ? { pagination } : {}) });
   }
   table.setOwnerKeys(owners);
   return operations;
+}
+
+/** Error bodies decided once (semantics/errors.ts), and each error case pointed at its error type. Runs on the finished type table. */
+function withErrorTypes(
+  lowered: ReadonlyMap<OperationKey, OperationNode>,
+  responses: ReadonlyMap<ResponseId, ResponseDecl>,
+  types: ReadonlyMap<TypeId, TypeDecl>,
+): { operations: Map<OperationKey, OperationNode>; errorTypes: Map<ErrorTypeId, ErrorTypeDecl> } {
+  const { errorTypes, byResponse } = errorTypesOf(lowered.values(), { byId: responses }, types);
+  const operations = new Map<OperationKey, OperationNode>();
+  for (const [key, node] of lowered) {
+    if (!node.errors.some((error) => byResponse.has(error.response))) {
+      operations.set(key, node);
+      continue;
+    }
+    const errors = node.errors.map((error) => {
+      const errorType = byResponse.get(error.response);
+      return errorType ? { ...error, errorType } : error;
+    });
+    operations.set(key, { ...node, errors });
+  }
+  return { operations, errorTypes };
 }
 
 /** A path PR 1's operationKey accepts: whitespace is percent-encoded (a key is a name, never a request). */
@@ -944,61 +1038,4 @@ function disambiguate(keys: string[]): string[] {
     seen.set(key, count);
     return count === 1 ? key : `${key}~${count}`;
   });
-}
-
-/* ------------------------------------------------------------------------
- * PLACEHOLDER (stage g2-lower). Delete in the wiring stage.
- *
- * Auth, retry, pagination, owner hints, events and error types are built by
- * the semantics stage in src/graph/semantics/* and src/graph/hints.ts. Until
- * the wiring stage calls those, this one function fills every such field and
- * nothing else in this file does: auth requirements are empty and inherited,
- * retry is read from the method alone, pagination is absent, the only hint is
- * x-lockstep-name (v1 read it into Operation.nameOverride), the event catalog
- * holds only the configured signature, and there are no error types. It takes
- * the keywords those stages will read, so they are not reported here.
- * --------------------------------------------------------------------- */
-
-interface OperationSemantics {
-  auth: OperationAuth;
-  retry: RetryFacts;
-  pagination?: Fact<PaginationFact>;
-  hints?: OperationHints;
-}
-
-interface GraphSemantics {
-  auth: AuthModel;
-  events: EventCatalog;
-  errorTypes: ReadonlyMap<ErrorTypeId, ErrorTypeDecl>;
-}
-
-type PlaceholderScope =
-  | { scope: "operation"; cursor: NodeCursor; method: HttpMethod }
-  | { scope: "graph"; root: NodeCursor; components?: NodeCursor; signature?: WebhookSignature };
-
-function placeholderSemantics<S extends PlaceholderScope>(scope: S): S extends { scope: "graph" } ? GraphSemantics : OperationSemantics {
-  type Out = S extends { scope: "graph" } ? GraphSemantics : OperationSemantics;
-  const input: PlaceholderScope = scope;
-  if (input.scope === "graph") {
-    for (const key of ["security", "securityDefinitions", "webhooks"]) input.root.take(key);
-    input.components?.take("securitySchemes");
-    input.components?.take("callbacks");
-    const graph: GraphSemantics = {
-      auth: { schemes: new Map(), default: [], defaultSource: "declared" },
-      events: { deliveries: [], ...(input.signature ? { signature: input.signature } : {}) },
-      errorTypes: new Map(),
-    };
-    return graph as Out;
-  }
-  const { cursor, method } = input;
-  cursor.take("security");
-  cursor.take("callbacks");
-  const name = asString(cursor.take("x-lockstep-name")).trim();
-  const safe = method === "get" || method === "query";
-  const operation: OperationSemantics = {
-    auth: { requirements: [], inherited: true },
-    retry: { safe, idempotent: safe || method === "put" || method === "delete" },
-    ...(name ? { hints: { lockstepName: { value: name, source: "owner-hint", confidence: "high", pointer: pointerChild(cursor.pointer, "x-lockstep-name") } } } : {}),
-  };
-  return operation as Out;
 }
