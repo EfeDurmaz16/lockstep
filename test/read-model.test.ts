@@ -1,0 +1,109 @@
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { assemble, regionOf, resourceOf, type ProducerOutput } from "../src/read/assemble.js";
+import { buildWitness } from "../src/read/claims/witness.js";
+import { readSdk } from "../src/read/index.js";
+import { toRouteExtraction } from "../src/read/legacy/routes-view.js";
+import { isJudged, judgedRequests, PROVENANCE_ORDER, requestId, weakestProvenance, type RequestFact, type UnreadSite } from "../src/read/model.js";
+
+const DIR = resolve("test/fixtures/read/core/model");
+
+describe("model helpers", () => {
+  it("orders provenance strongest first and takes the weakest of a fact's fields", () => {
+    expect(PROVENANCE_ORDER).toEqual(["observed", "manifest", "literal", "constant", "local", "summary", "dialect", "name-guess"]);
+    expect(weakestProvenance(["literal", "local"])).toBe("local");
+    expect(weakestProvenance(["manifest", "name-guess", "observed"])).toBe("name-guess");
+    expect(weakestProvenance(["observed"])).toBe("observed");
+    expect(weakestProvenance([])).toBe("name-guess");
+  });
+
+  it("ids a request by its site, verb, shape and impl", () => {
+    const id = requestId({ site: { file: "a.js", line: 3 }, verb: "GET", shape: "GET /v1/users", impl: "Users.list" });
+    expect(id).toMatch(/^rq_[0-9a-f]{12}$/);
+    expect(requestId({ site: { file: "a.js", line: 3 }, verb: "GET", shape: "GET /v1/users", impl: "Users.list" })).toBe(id);
+    expect(requestId({ site: { file: "a.js", line: 4 }, verb: "GET", shape: "GET /v1/users", impl: "Users.list" })).not.toBe(id);
+  });
+
+  it("finds the resource of a path after a base path and a version segment", () => {
+    expect(resourceOf("/v1/customers/{id}")).toBe("customers");
+    expect(resourceOf("/api/v2/forms/{id}", ["/api"])).toBe("forms");
+    expect(resourceOf("/2023-10-16/charges")).toBe("charges");
+    expect(resourceOf("/{workspace}/items")).toBe("");
+    expect(regionOf("/{workspace}/items", { file: "src/items.ts", line: 4 })).toBe("file:src/items.ts");
+  });
+});
+
+describe("readSdk", () => {
+  it("keeps a name-guessed request in the model, marked, and counts it as unread", async () => {
+    const { model } = await readSdk(DIR);
+    expect(model.schema).toBe("lockstep.sdk-model/v1");
+    expect(model).toMatchObject({ label: "ledger-model", kind: "sdk", languages: ["js"], producers: ["legacy-extractor"], package: { registry: "npm", name: "ledger-model" } });
+    expect(model.requests.map((fact) => `${fact.shape} ${fact.impl} ${fact.provenance.verb}/${fact.provenance.path}`)).toEqual([
+      "GET /v1/orders Orders.list literal/literal",
+      "POST /v1/orders Orders.create literal/literal",
+      "GET /v1/users Users.list literal/literal",
+      "GET /v1/users/history Users.history name-guess/literal",
+    ]);
+    expect(judgedRequests(model).map((fact) => fact.shape)).toEqual(["GET /v1/orders", "POST /v1/orders", "GET /v1/users"]);
+    expect(model.unread.map((site) => `${site.site.file}:${site.site.line} ${site.reason} ${site.region} ${site.pathPrefix ?? "-"}`)).toEqual([
+      "src/users.js:4 name-guess-only users /v1/users/history",
+      "src/users.js:5 dynamic-path file:src/users.js -",
+    ]);
+    expect(model.regions).toEqual([
+      { region: "file:src/users.js", facts: 0, unread: 1, unknownPathUnread: 1, closed: false },
+      { region: "orders", facts: 2, unread: 0, unknownPathUnread: 0, closed: true },
+      { region: "users", facts: 1, unread: 1, unknownPathUnread: 0, closed: false },
+    ]);
+    expect(model.sites).toEqual({ graph: 3, package: 5, witnessedUnread: 0 });
+    expect(model.graphShare).toBe(0.6);
+    expect(isJudged(model)).toBe(false);
+    expect(model.abstain?.code).toBe("call-style-unread");
+    expect(model.requests[0]!.via).toEqual([{ at: { file: "src/orders.js", line: 3 }, symbol: "client.get", rule: "legacy-extractor:high" }]);
+  });
+
+  it("shows only judged requests as call sites in the routes view, and a guess as an unread site", async () => {
+    const view = toRouteExtraction((await readSdk(DIR)).model);
+    expect(view.callSites.map((site) => `${site.shape} ${site.method}`)).toEqual(["GET /v1/orders Orders.list", "POST /v1/orders Orders.create", "GET /v1/users Users.list"]);
+    expect(view.unparsed.map((site) => `${site.method} ${site.reason}`)).toEqual(["Users.history verb-unknown", "Users.raw dynamic-path"]);
+    expect(view.confidence).toMatchObject({ level: "low", extracted: 3, unparsed: 2, ratio: 0.6 });
+    expect(view.confidence.methodRatio).toBeUndefined();
+    expect(view.confidence.basis).toMatch(/^Not judged \(call-style-unread\): 3 of 5 sites read/);
+  });
+});
+
+describe("assemble", () => {
+  const fact = (over: Partial<RequestFact>): RequestFact => ({
+    id: "rq_1", verb: "GET", pathTemplate: "/v1/users", shape: "GET /v1/users", segments: [], prefixUnknown: false, query: [], body: [], paramsOpen: false,
+    impl: "Users.list", site: { file: "src/users.js", line: 3 }, via: [{ at: { file: "src/users.js", line: 3 }, rule: "a" }],
+    provenance: { verb: "literal", path: "literal" }, alternatives: 1, language: "js", region: "", ...over,
+  });
+  const unread = (over: Partial<UnreadSite>): UnreadSite => ({ site: { file: "src/users.js", line: 9 }, callee: "c", impl: "Users.raw", reason: "dynamic-path", snippet: "", language: "js", region: "", ...over });
+  const context = { files: [], skipped: [], witness: buildWitness([]), answerKeys: [], otherLanguages: {}, ms: 0 };
+  const identity = { source: "x", label: "x", kind: "sdk" as const, languages: ["js" as const] };
+
+  it("merges one request read by two producers, keeps the stronger provenance and both via chains", () => {
+    const dialect: ProducerOutput = { producer: "dialect", requests: [fact({ provenance: { verb: "dialect", path: "dialect" }, via: [{ at: { file: "src/users.js", line: 3 }, rule: "pack-rule" }] })], unread: [] };
+    const legacy: ProducerOutput = { producer: "legacy-extractor", requests: [fact({})], unread: [unread({ site: { file: "src/users.js", line: 3 } }), unread({ impl: "Users.list", site: { file: "src/users.js", line: 20 } }), unread({})] };
+    const model = assemble(identity, [dialect, legacy], context);
+    expect(model.requests).toHaveLength(1);
+    expect(model.requests[0]!.provenance).toEqual({ verb: "literal", path: "literal" });
+    expect(model.requests[0]!.via.map((step) => step.rule)).toEqual(["a", "pack-rule"]);
+    expect(model.producers).toEqual(["dialect", "legacy-extractor"]);
+    // The legacy unread site on the dialect fact's line, and the only unread site of an impl the dialect read, are resolved.
+    expect(model.unread.map((site) => `${site.impl}:${site.site.line}`)).toEqual(["Users.raw:9"]);
+  });
+
+  it("never merges a name-guessed request into a read one, and keeps two sites of one producer apart", () => {
+    const guessed: ProducerOutput = { producer: "dialect", requests: [fact({ provenance: { verb: "name-guess", path: "literal" } })], unread: [] };
+    const legacy: ProducerOutput = { producer: "legacy-extractor", requests: [fact({}), fact({ site: { file: "src/users.js", line: 7 } })], unread: [] };
+    const model = assemble(identity, [guessed, legacy], context);
+    expect(model.requests.map((request) => `${request.provenance.verb}:${request.site.line}`)).toEqual(["name-guess:3", "literal:3", "literal:7"]);
+    expect(model.sites).toEqual({ graph: 2, package: 2, witnessedUnread: 0 });
+  });
+
+  it("opens every region with a fact in the folder of a skipped file", () => {
+    const legacy: ProducerOutput = { producer: "legacy-extractor", requests: [fact({}), fact({ shape: "GET /v1/orders", pathTemplate: "/v1/orders", impl: "Orders.list", site: { file: "lib/orders.js", line: 2 } })], unread: [] };
+    const model = assemble(identity, [legacy], { ...context, skipped: [{ file: "src/huge.js", bytes: 99, reason: "too-large" }] });
+    expect(model.regions.map((region) => `${region.region} ${region.closed}`)).toEqual(["file:src/huge.js false", "orders true", "users false"]);
+  });
+});
