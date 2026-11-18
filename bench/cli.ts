@@ -14,6 +14,8 @@ import { runBench, type RunPlan, type RunResult } from "./core/runner.js";
 import { selftest } from "./core/selftest.js";
 import { isArea, VERDICT_STATUSES, type Area, type CriterionId, type OwnerPr, type VerdictStatus } from "./core/types.js";
 import { runLab } from "./lab/commands.js";
+import { toolScoreLike, truthCommand, TRUTH_USAGE } from "./truth/command.js";
+import { runTruth } from "./truth/run.js";
 
 const USAGE = `pnpm bench <command>   (run pnpm build:bench first)
 
@@ -30,6 +32,7 @@ const USAGE = `pnpm bench <command>   (run pnpm build:bench first)
                                      reject a diff that changes the product and the stick
   lint                               kernel lint: one of each, imports, cli.ts size, lab in dist
   ledger verify|show|accept --row id --from s --to s --why text --by name
+${TRUTH_USAGE}
   lab <command> [args]               lab instruments moved out of the lockstep CLI (pnpm bench lab help)
 
 Environment: BENCH_CACHE (default <repo>/.bench-cache).
@@ -50,7 +53,7 @@ function values(argv: readonly string[], flag: string): string[] {
 const value = (argv: readonly string[], flag: string): string | undefined => values(argv, flag).at(-1);
 const has = (argv: readonly string[], flag: string): boolean => argv.includes(flag);
 
-const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by"]);
+const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by", "--dataset"]);
 function rejectUnknown(argv: readonly string[], allowed: readonly string[]): void {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
@@ -100,6 +103,13 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   const env = benchEnv({ ...(lockstep ? { lockstepCli: lockstep } : {}), ...(jobs ? { jobs: Number(jobs) } : {}) });
   if (!existsSync(env.lockstepCli)) throw new CannotRun(`no Lockstep build at ${env.lockstepCli}: run pnpm build`);
   const result = await runBench(plan, env, { log: (line) => process.stderr.write(`${line}\n`) });
+  // Truth in recorded mode is part of the merge and nightly tiers (design 7.5): its scores go into
+  // the run, and from there into the ledger entry when --record is given.
+  if (plan.tier !== "stage") {
+    const truth = await runTruth("all", env, "recorded");
+    result.tools = truth.scores.map(toolScoreLike);
+    process.stderr.write(`truth: ${truth.scores.length} tool scores on corpus ${truth.corpusHash.slice(0, 12)}\n`);
+  }
   process.stdout.write(has(argv, "--json") ? `${JSON.stringify(result, null, 2)}\n` : formatScorecard(result, { rows: has(argv, "--rows") }));
   let exit = 0;
   if (!result.budget.ok) {
@@ -268,6 +278,18 @@ async function main(): Promise<number> {
     }
     case "ledger":
       return ledger(rest);
+    case "truth": {
+      rejectUnknown(rest, ["--dataset", "--live", "--export", "--json", "--lock", "--verify", "--lockstep"]);
+      const lockstep = value(rest, "--lockstep");
+      const env = benchEnv(lockstep ? { lockstepCli: lockstep } : {});
+      if (has(rest, "--live") && !existsSync(env.lockstepCli)) throw new CannotRun(`no Lockstep build at ${env.lockstepCli}: run pnpm build`);
+      return truthCommand(
+        { datasets: values(rest, "--dataset"), live: has(rest, "--live"), export: has(rest, "--export"), json: has(rest, "--json"), lock: has(rest, "--lock"), verify: has(rest, "--verify") },
+        env,
+        (text) => process.stdout.write(text),
+        (text) => process.stderr.write(text),
+      );
+    }
     case undefined:
     case "help":
     case "--help":
