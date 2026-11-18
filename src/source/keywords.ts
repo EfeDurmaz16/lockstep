@@ -88,11 +88,11 @@ const ROWS: readonly Row[] = [
   // additionalOperations in any document, so they are listed for every dialect.
   ["pathItem", "$ref", ALL, STRUCTURAL],
   ["pathItem", "get put post delete options head patch trace query parameters additionalOperations", ALL, LOWERED],
-  ["pathItem", "summary description", OAS3, LOWERED],
   ["pathItem", "servers", OAS3, degraded("operation.servers", "a path item's servers are not applied")],
   ["pathItem", SCHEMA_STRUCTURAL, ALL, STRUCTURAL],
-  ["pathItem", "title example examples default deprecated externalDocs", ALL, ANNOTATION],
-  ["pathItem", "summary description", SWAGGER2, ANNOTATION],
+  // A path item's summary and description are not inherited by its operations
+  // (v1 never read them, and the graph has no slot), in any dialect.
+  ["pathItem", "summary description title example examples default deprecated externalDocs", ALL, ANNOTATION],
 
   // Operation.
   ["operation", "tags summary description externalDocs operationId parameters responses deprecated security x-lockstep-name", ALL, LOWERED],
