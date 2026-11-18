@@ -1,0 +1,2020 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/change-impact/singles",
+  "level": "wire",
+  "tool": "diff",
+  "source": "regrade-evidence/change-impact/labels.json (40 labels, unchanged since the first audit), specs/single/*.yaml from make_singles.py, runs/single/*.{diff,oasdiff}.json at 9338690 with oasdiff v1.38.0; imported by bench/truth/import/change-impact.mjs",
+  "provenance": "planted",
+  "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "base": "specs/acme-v1.yaml",
+  "buckets": {
+    "break": "a wire-incompatible change: an existing request or response stops working",
+    "sdk-break": "wire-compatible, but code written against the generated SDK stops compiling or changes meaning",
+    "warn": "may break some callers (strict parsers, closed enums, success-status checks)",
+    "safe": "an existing caller keeps working"
+  },
+  "cases": [
+    {
+      "id": "T01",
+      "change": "remove POST /v1/legacy/export",
+      "bucket": "break",
+      "spec": "specs/T01.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T01.yaml"
+      },
+      "expect": [
+        {
+          "id": "T01/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_ff016b431e4abbb2",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "removed-operation",
+          "evidenceClass": "declared",
+          "note": "diff high removed-operation on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_b35bdffec691bc4d",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "api-path-removed-without-deprecation",
+          "evidenceClass": "declared",
+          "note": "oasdiff high api-path-removed-without-deprecation on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T02",
+      "change": "add GET /v1/teams",
+      "bucket": "safe",
+      "spec": "specs/T02.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T02.yaml"
+      },
+      "expect": [
+        {
+          "id": "T02/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_27d0cd2c4fdcd2e1",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "added-operation",
+          "evidenceClass": "declared",
+          "note": "diff info added-operation on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_1e918df87d727f84",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "endpoint-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info endpoint-added on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T03",
+      "change": "path param user_id renamed to id",
+      "bucket": "sdk-break",
+      "spec": "specs/T03.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T03.yaml"
+      },
+      "expect": [
+        {
+          "id": "T03/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket sdk-break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_51d56013b781326f",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "path-change",
+          "evidenceClass": "declared",
+          "note": "diff high path-change on a sdk-break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T04",
+      "change": "path /v1/reports moved to /v1/analytics/reports, same operationId",
+      "bucket": "break",
+      "spec": "specs/T04.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T04.yaml"
+      },
+      "expect": [
+        {
+          "id": "T04/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_340b8d68c59792fd",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "path-change",
+          "evidenceClass": "declared",
+          "note": "diff high path-change on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_0e92055c77eb3761",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "api-path-removed-without-deprecation",
+          "evidenceClass": "declared",
+          "note": "oasdiff high api-path-removed-without-deprecation on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_4e6017e9fb9b9a50",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "endpoint-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info endpoint-added on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T05",
+      "change": "new required query param region",
+      "bucket": "break",
+      "spec": "specs/T05.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T05.yaml"
+      },
+      "expect": [
+        {
+          "id": "T05/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_96412686e1bb865e",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "new-required-request-parameter",
+          "evidenceClass": "declared",
+          "note": "oasdiff high new-required-request-parameter on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T06",
+      "change": "optional query param q removed",
+      "bucket": "warn",
+      "spec": "specs/T06.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T06.yaml"
+      },
+      "expect": [
+        {
+          "id": "T06/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_571cad7ab9517cad",
+            "severity": "medium"
+          },
+          "class": "true-not-defect",
+          "kind": "request-parameter-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff medium request-parameter-removed on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T07",
+      "change": "query param offset integer to string",
+      "bucket": "sdk-break",
+      "spec": "specs/T07.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T07.yaml"
+      },
+      "expect": [
+        {
+          "id": "T07/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket sdk-break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_337d1f0c5914f9f1",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "request-parameter-type-generalized",
+          "evidenceClass": "declared",
+          "note": "oasdiff info request-parameter-type-generalized on a sdk-break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T08",
+      "change": "query param enum value archived removed",
+      "bucket": "break",
+      "spec": "specs/T08.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T08.yaml"
+      },
+      "expect": [
+        {
+          "id": "T08/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_ffc643dccc02bdd9",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-parameter-enum-value-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-parameter-enum-value-removed on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T09",
+      "change": "header X-Request-Id becomes required",
+      "bucket": "break",
+      "spec": "specs/T09.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T09.yaml"
+      },
+      "expect": [
+        {
+          "id": "T09/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_73f66137ff8e4fda",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-parameter-became-required",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-parameter-became-required on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T10",
+      "change": "request body new required owner_id",
+      "bucket": "break",
+      "spec": "specs/T10.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T10.yaml"
+      },
+      "expect": [
+        {
+          "id": "T10/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_5c94a7b1a14c8417",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "required-added",
+          "evidenceClass": "declared",
+          "note": "diff high required-added on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_f1b80b24363eb687",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "new-required-request-property",
+          "evidenceClass": "declared",
+          "note": "oasdiff high new-required-request-property on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T11",
+      "change": "request property size removed",
+      "bucket": "warn",
+      "spec": "specs/T11.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T11.yaml"
+      },
+      "expect": [
+        {
+          "id": "T11/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_0ba035731b99a723",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "field-removed",
+          "evidenceClass": "declared",
+          "note": "diff high field-removed on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_59da7d077e496eb0",
+            "severity": "medium"
+          },
+          "class": "true-not-defect",
+          "kind": "request-property-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff medium request-property-removed on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T12",
+      "change": "request enum value green removed",
+      "bucket": "break",
+      "spec": "specs/T12.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T12.yaml"
+      },
+      "expect": [
+        {
+          "id": "T12/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_064b20d4894ac969",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "enum-removed",
+          "evidenceClass": "declared",
+          "note": "diff high enum-removed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_457669ca5073706b",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-property-enum-value-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-property-enum-value-removed on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T13",
+      "change": "request enum value yellow added",
+      "bucket": "safe",
+      "spec": "specs/T13.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T13.yaml"
+      },
+      "expect": [
+        {
+          "id": "T13/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_6b9243e389e1a284",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "enum-added",
+          "evidenceClass": "declared",
+          "note": "diff info enum-added on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_e378393ee2585955",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "request-property-enum-value-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info request-property-enum-value-added on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T14a",
+      "change": "Widget.legacy_code removed (optional, response)",
+      "bucket": "sdk-break",
+      "spec": "specs/T14a.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T14a.yaml"
+      },
+      "expect": [
+        {
+          "id": "T14a/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket sdk-break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_91a7e5d01979e0e8",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "field-removed",
+          "evidenceClass": "declared",
+          "note": "diff high field-removed on a sdk-break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_8dee06d713154683",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "response-optional-property-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-removed on a sdk-break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_a542671d23c71ab7",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "response-optional-property-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-removed on a sdk-break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_a5c24f3dab9c6c8c",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "response-optional-property-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-removed on a sdk-break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_ecd6f7c40bef155c",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "response-optional-property-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-removed on a sdk-break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T14b",
+      "change": "User.legacy_code removed (optional, response)",
+      "bucket": "sdk-break",
+      "spec": "specs/T14b.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T14b.yaml"
+      },
+      "expect": [
+        {
+          "id": "T14b/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket sdk-break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_a37515bc39579a4f",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "field-removed",
+          "evidenceClass": "declared",
+          "note": "diff high field-removed on a sdk-break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_672ff3d1929f0e4a",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "response-optional-property-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-removed on a sdk-break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T15",
+      "change": "Widget.price integer to string (response)",
+      "bucket": "break",
+      "spec": "specs/T15.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T15.yaml"
+      },
+      "expect": [
+        {
+          "id": "T15/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_00e16cc7f51c469e",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "type-change",
+          "evidenceClass": "declared",
+          "note": "diff high type-change on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_ef0c183b8b971103",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-type-changed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-type-changed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_8a197c58d8ccdeb4",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-type-changed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-type-changed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_76a59a79ff3040ae",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-type-changed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-type-changed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_d5a178b4b2a15f8d",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-type-changed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-type-changed on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T16",
+      "change": "Widget.description becomes nullable (response)",
+      "bucket": "break",
+      "spec": "specs/T16.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T16.yaml"
+      },
+      "expect": [
+        {
+          "id": "T16/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_e5d74bc4551f8795",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "nullable",
+          "evidenceClass": "declared",
+          "note": "diff high nullable on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_5c4070a57a19ceb9",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-nullable",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-nullable on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_2df750bed9edb15c",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-nullable",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-nullable on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_9b0196f5833797f6",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-nullable",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-nullable on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_836a3ec4800e5ef4",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-nullable",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-nullable on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T17",
+      "change": "Widget.state enum value paused added (response)",
+      "bucket": "warn",
+      "spec": "specs/T17.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T17.yaml"
+      },
+      "expect": [
+        {
+          "id": "T17/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_0dd06f4165405fce",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "enum-added",
+          "evidenceClass": "declared",
+          "note": "diff info enum-added on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_9160e51fde87582a",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "response-property-enum-value-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-enum-value-added on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_759a87462aa81b31",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "response-property-enum-value-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-enum-value-added on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_c681ab89a2e5758b",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "response-property-enum-value-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-enum-value-added on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_2f3c1d1051b016af",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "response-property-enum-value-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-enum-value-added on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T18",
+      "change": "Widget.updated_at optional added (response)",
+      "bucket": "safe",
+      "spec": "specs/T18.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T18.yaml"
+      },
+      "expect": [
+        {
+          "id": "T18/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_c960f68db8413524",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "field-added",
+          "evidenceClass": "declared",
+          "note": "diff info field-added on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_5053defcc1445a53",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-optional-property-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-added on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_1effb46bd9732b6f",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-optional-property-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-added on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_68637fe570150b36",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-optional-property-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-added on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_6d12087a5e4b12c1",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-optional-property-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-added on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T19",
+      "change": "Widget.created_at no longer required (response)",
+      "bucket": "break",
+      "spec": "specs/T19.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T19.yaml"
+      },
+      "expect": [
+        {
+          "id": "T19/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_3daa920e8b11fc35",
+            "severity": "medium"
+          },
+          "class": "defect",
+          "kind": "required-removed",
+          "evidenceClass": "declared",
+          "note": "diff medium required-removed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_f4588363a0b6b8e9",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-optional",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-optional on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_38d8b180db25fbe8",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-optional",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-optional on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_21e62ba4ccda55df",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-optional",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-optional on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_57e9704cfca7462f",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "response-property-became-optional",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-became-optional on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T20",
+      "change": "createWidget success 201 to 200",
+      "bucket": "warn",
+      "spec": "specs/T20.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T20.yaml"
+      },
+      "expect": [
+        {
+          "id": "T20/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_2fc9efa90ad05cbc",
+            "severity": "medium"
+          },
+          "class": "true-not-defect",
+          "kind": "status-change",
+          "evidenceClass": "declared",
+          "note": "diff medium status-change on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_e856a94650a22673",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "response-success-status-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-success-status-removed on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_1355389903cd9db3",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-success-status-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-success-status-added on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T21",
+      "change": "Widget.state enum value deleted removed (response)",
+      "bucket": "safe",
+      "spec": "specs/T21.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T21.yaml"
+      },
+      "expect": [
+        {
+          "id": "T21/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_2a846db9fd4035a0",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "enum-removed",
+          "evidenceClass": "declared",
+          "note": "diff high enum-removed on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_6e21df92751313cb",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-enum-value-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-enum-value-removed on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_6be22d1eae869ea2",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-enum-value-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-enum-value-removed on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_bccbadfa16a413d7",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-enum-value-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-enum-value-removed on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_302386adb388c836",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-enum-value-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-enum-value-removed on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T22",
+      "change": "request oneOf variant Bank removed",
+      "bucket": "break",
+      "spec": "specs/T22.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T22.yaml"
+      },
+      "expect": [
+        {
+          "id": "T22/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_47057cfb22b290cf",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-property-one-of-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-property-one-of-removed on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T23",
+      "change": "response oneOf variant UpdatedEvent added",
+      "bucket": "warn",
+      "spec": "specs/T23.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T23.yaml"
+      },
+      "expect": [
+        {
+          "id": "T23/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_3f876e16e8922098",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "response-property-one-of-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-one-of-added on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T24",
+      "change": "Payment.amount int32 to int64 (response)",
+      "bucket": "warn",
+      "spec": "specs/T24.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T24.yaml"
+      },
+      "expect": [
+        {
+          "id": "T24/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_4645a3267e677272",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "response-property-type-changed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high response-property-type-changed on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T25",
+      "change": "request amount maximum lowered",
+      "bucket": "break",
+      "spec": "specs/T25.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T25.yaml"
+      },
+      "expect": [
+        {
+          "id": "T25/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_fe6d58efcfbadc09",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-property-max-decreased",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-property-max-decreased on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T26",
+      "change": "request description maxLength lowered",
+      "bucket": "break",
+      "spec": "specs/T26.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T26.yaml"
+      },
+      "expect": [
+        {
+          "id": "T26/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_3d9f2678bd3c9c30",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-property-max-length-decreased",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-property-max-length-decreased on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T27",
+      "change": "getUser security bearer to apiKey",
+      "bucket": "break",
+      "spec": "specs/T27.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T27.yaml"
+      },
+      "expect": [
+        {
+          "id": "T27/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_972c3e1998ef26ac",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "api-security-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high api-security-removed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_349ca68d751d46a9",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "api-security-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info api-security-added on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T28",
+      "change": "deleteWidget deprecated",
+      "bucket": "warn",
+      "spec": "specs/T28.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T28.yaml"
+      },
+      "expect": [
+        {
+          "id": "T28/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_69dcffa74d9cd71d",
+            "severity": "medium"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated",
+          "evidenceClass": "declared",
+          "note": "diff medium deprecated on a warn change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_8b5dd22b3221d4b4",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "endpoint-deprecated",
+          "evidenceClass": "declared",
+          "note": "oasdiff info endpoint-deprecated on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T29",
+      "change": "operationId listWidgetEvents renamed",
+      "bucket": "sdk-break",
+      "spec": "specs/T29.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T29.yaml"
+      },
+      "expect": [
+        {
+          "id": "T29/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket sdk-break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_eb2f24f2579cb3bd",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "api-operation-id-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info api-operation-id-removed on a sdk-break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T30",
+      "change": "getWidget 404 response removed",
+      "bucket": "safe",
+      "spec": "specs/T30.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T30.yaml"
+      },
+      "expect": [
+        {
+          "id": "T30/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_2fa8239947d04a50",
+            "severity": "medium"
+          },
+          "class": "false",
+          "kind": "error-status-removed",
+          "evidenceClass": "declared",
+          "note": "diff medium error-status-removed on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_402f09c0f35aae7c",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-non-success-status-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-non-success-status-removed on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T31",
+      "change": "updateWidget body optional to required",
+      "bucket": "break",
+      "spec": "specs/T31.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T31.yaml"
+      },
+      "expect": [
+        {
+          "id": "T31/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_de513fe86a82f129",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-body-became-required",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-body-became-required on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T32",
+      "change": "response header X-RateLimit-Remaining removed",
+      "bucket": "warn",
+      "spec": "specs/T32.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T32.yaml"
+      },
+      "expect": [
+        {
+          "id": "T32/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_2a913e060ea27105",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "optional-response-header-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info optional-response-header-removed on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T33",
+      "change": "query param limit default 20 to 50",
+      "bucket": "warn",
+      "spec": "specs/T33.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T33.yaml"
+      },
+      "expect": [
+        {
+          "id": "T33/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "medium",
+          "note": "bucket warn"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_0acbc98603eda036",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "request-parameter-default-value-changed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info request-parameter-default-value-changed on a warn change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T34",
+      "change": "request tags[] string to integer",
+      "bucket": "break",
+      "spec": "specs/T34.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T34.yaml"
+      },
+      "expect": [
+        {
+          "id": "T34/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_7fa33a4f0d362219",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "type-change",
+          "evidenceClass": "declared",
+          "note": "diff high type-change on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_888d6f57a4778a67",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-property-type-changed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-property-type-changed on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T35",
+      "change": "pagination next_cursor renamed next_page_token",
+      "bucket": "break",
+      "spec": "specs/T35.yaml",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T35.yaml"
+      },
+      "expect": [
+        {
+          "id": "T35/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_065e858a7bf055ff",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "field-removed",
+          "evidenceClass": "declared",
+          "note": "diff high field-removed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_cddb5abf38e8e99c",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "field-added",
+          "evidenceClass": "declared",
+          "note": "diff info field-added on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_04ba31bc74b7041b",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "response-optional-property-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-added on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_bd9d1256e645d200",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "response-optional-property-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-optional-property-removed on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T36",
+      "change": "WidgetUpdate.description nullable (request)",
+      "bucket": "safe",
+      "spec": "specs/T36.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T36.yaml"
+      },
+      "expect": [
+        {
+          "id": "T36/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_da66213b4f6d4e87",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "nullable",
+          "evidenceClass": "declared",
+          "note": "diff high nullable on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_ec5c77a46e6b51ce",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "request-property-became-nullable",
+          "evidenceClass": "declared",
+          "note": "oasdiff info request-property-became-nullable on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T37",
+      "change": "NewWidget.name no longer required (request)",
+      "bucket": "safe",
+      "spec": "specs/T37.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T37.yaml"
+      },
+      "expect": [
+        {
+          "id": "T37/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_b0f0bc8c4a7c56c1",
+            "severity": "medium"
+          },
+          "class": "false",
+          "kind": "required-removed",
+          "evidenceClass": "declared",
+          "note": "diff medium required-removed on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_a38e567bcbfd80f5",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "request-property-became-optional",
+          "evidenceClass": "declared",
+          "note": "oasdiff info request-property-became-optional on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T38",
+      "change": "Widget.color becomes required (response)",
+      "bucket": "safe",
+      "spec": "specs/T38.yaml",
+      "direction": "response",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T38.yaml"
+      },
+      "expect": [
+        {
+          "id": "T38/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "true-not-defect",
+          "severity": "info",
+          "note": "bucket safe"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_0fc61283f9abbe32",
+            "severity": "high"
+          },
+          "class": "false",
+          "kind": "required-added",
+          "evidenceClass": "declared",
+          "note": "diff high required-added on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_796e6e6df2abed15",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-became-required",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-became-required on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_01aa1c0352953c1e",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-became-required",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-became-required on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_135261892b5d518b",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-became-required",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-became-required on a safe change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_168b049fe164f948",
+            "severity": "info"
+          },
+          "class": "true-not-defect",
+          "kind": "response-property-became-required",
+          "evidenceClass": "declared",
+          "note": "oasdiff info response-property-became-required on a safe change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "T40",
+      "change": "createNote body json to form",
+      "bucket": "break",
+      "spec": "specs/T40.yaml",
+      "direction": "request",
+      "input": {
+        "kind": "spec-pair",
+        "ref": "specs/acme-v1.yaml..specs/T40.yaml"
+      },
+      "expect": [
+        {
+          "id": "T40/change",
+          "match": {
+            "subject": "spec"
+          },
+          "class": "defect",
+          "severity": "high",
+          "note": "bucket break"
+        }
+      ],
+      "judged": [
+        {
+          "match": {
+            "fingerprint": "lsf_10f644afa3e6e510",
+            "severity": "high"
+          },
+          "class": "defect",
+          "kind": "request-body-media-type-removed",
+          "evidenceClass": "declared",
+          "note": "oasdiff high request-body-media-type-removed on a break change"
+        },
+        {
+          "match": {
+            "fingerprint": "lsf_fb2cc0e402ce5b65",
+            "severity": "info"
+          },
+          "class": "defect",
+          "kind": "request-body-media-type-added",
+          "evidenceClass": "declared",
+          "note": "oasdiff info request-body-media-type-added on a break change"
+        }
+      ],
+      "provenance": "planted",
+      "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+      "labeledAt": "2026-11-17"
+    }
+  ]
+}

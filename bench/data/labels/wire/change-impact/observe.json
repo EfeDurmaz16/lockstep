@@ -1,0 +1,24 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/change-impact/observe",
+  "level": "wire",
+  "tool": "diff",
+  "source": "regrade-evidence/change-impact/runs/acme.observe.json and regrade/change-impact.md section 6 (C7); imported by bench/truth/import/change-impact.mjs",
+  "provenance": "labeled-diff",
+  "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
+  "labeledAt": "2026-11-17",
+  "pairs": [
+    {
+      "id": "acme",
+      "base": "specs/acme-v1.yaml",
+      "head": "specs/acme-v2.yaml",
+      "observedFailures": 7,
+      "predictedBreaking": 10,
+      "recorded": {
+        "observedFailures": 9,
+        "predictedBreaking": 13
+      },
+      "note": "observed over-claims C20 and C08; predicted breaking rows C03, C08, C21 are not wire breaks"
+    }
+  ]
+}

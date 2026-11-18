@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-property-became-nullable",
+    "text": "the request property `description` became nullable",
+    "level": 1,
+    "operation": "PATCH",
+    "operationId": "updateWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  }
+]

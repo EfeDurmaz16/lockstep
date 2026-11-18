@@ -1,0 +1,11 @@
+[
+  {
+    "id": "response-property-type-changed",
+    "text": "the `amount` response's property `format` changed from `int32` to `int64` for status `201`",
+    "level": 3,
+    "operation": "POST",
+    "operationId": "createPayment",
+    "path": "/v1/payments",
+    "section": "paths"
+  }
+]

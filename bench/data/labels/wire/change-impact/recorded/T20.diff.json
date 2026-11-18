@@ -1,0 +1,17 @@
+{
+  "mode": "predicted",
+  "breaking": 0,
+  "warning": 1,
+  "safe": 0,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "warning",
+      "category": "status-change",
+      "operationId": "createWidget",
+      "path": "createWidget",
+      "before": 201,
+      "after": 200
+    }
+  ]
+}

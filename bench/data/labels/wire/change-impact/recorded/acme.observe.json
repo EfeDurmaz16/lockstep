@@ -1,0 +1,170 @@
+{
+  "mode": "observed",
+  "breaking": 13,
+  "warning": 5,
+  "safe": 5,
+  "observedFailures": 9,
+  "changes": [
+    {
+      "id": "C28",
+      "kind": "breaking",
+      "category": "path-change",
+      "path": "getReport",
+      "observed": false
+    },
+    {
+      "id": "C29",
+      "kind": "breaking",
+      "category": "path-change",
+      "path": "getUser",
+      "observed": false
+    },
+    {
+      "id": "C27",
+      "kind": "breaking",
+      "category": "removed-operation",
+      "path": "POST /v1/legacy/export",
+      "observed": false
+    },
+    {
+      "id": "C19",
+      "kind": "breaking",
+      "category": "enum-removed",
+      "path": "schema.NewWidget.color",
+      "observed": true
+    },
+    {
+      "id": "C24",
+      "kind": "breaking",
+      "category": "required-added",
+      "path": "schema.NewWidget.owner_id",
+      "observed": true
+    },
+    {
+      "id": "C21",
+      "kind": "breaking",
+      "category": "field-removed",
+      "path": "schema.NewWidget.size",
+      "observed": true
+    },
+    {
+      "id": "C22",
+      "kind": "breaking",
+      "category": "type-change",
+      "path": "schema.NewWidget.tags[]",
+      "observed": true
+    },
+    {
+      "id": "C08",
+      "kind": "breaking",
+      "category": "required-added",
+      "path": "schema.WidgetPage.data[].color",
+      "observed": true
+    },
+    {
+      "id": "C01",
+      "kind": "breaking",
+      "category": "nullable",
+      "path": "schema.WidgetPage.data[].description",
+      "observed": false
+    },
+    {
+      "id": "C05",
+      "kind": "breaking",
+      "category": "field-removed",
+      "path": "schema.WidgetPage.data[].legacy_code",
+      "observed": false
+    },
+    {
+      "id": "C02",
+      "kind": "breaking",
+      "category": "type-change",
+      "path": "schema.WidgetPage.data[].price",
+      "observed": false
+    },
+    {
+      "id": "C03",
+      "kind": "breaking",
+      "category": "enum-removed",
+      "path": "schema.WidgetPage.data[].state",
+      "observed": true
+    },
+    {
+      "id": "C09",
+      "kind": "breaking",
+      "category": "field-removed",
+      "path": "schema.WidgetPage.next_cursor",
+      "observed": false
+    },
+    {
+      "id": "C41",
+      "kind": "warning",
+      "category": "status-change",
+      "path": "createWidget",
+      "observed": true
+    },
+    {
+      "id": "C74",
+      "kind": "warning",
+      "category": "deprecated",
+      "path": "deleteWidget",
+      "observed": false
+    },
+    {
+      "id": "C56",
+      "kind": "warning",
+      "category": "error-status-removed",
+      "path": "getWidget",
+      "observed": false
+    },
+    {
+      "id": "C23",
+      "kind": "warning",
+      "category": "required-removed",
+      "path": "schema.NewWidget.name",
+      "observed": true
+    },
+    {
+      "id": "C07",
+      "kind": "warning",
+      "category": "required-removed",
+      "path": "schema.WidgetPage.data[].created_at",
+      "observed": false
+    },
+    {
+      "id": "C75",
+      "kind": "safe",
+      "category": "added-operation",
+      "path": "GET /v1/teams",
+      "observed": false
+    },
+    {
+      "id": "C20",
+      "kind": "safe",
+      "category": "enum-added",
+      "path": "schema.NewWidget.color",
+      "observed": true
+    },
+    {
+      "id": "C04",
+      "kind": "safe",
+      "category": "enum-added",
+      "path": "schema.WidgetPage.data[].state",
+      "observed": false
+    },
+    {
+      "id": "C06",
+      "kind": "safe",
+      "category": "field-added",
+      "path": "schema.WidgetPage.data[].updated_at",
+      "observed": false
+    },
+    {
+      "id": "C10",
+      "kind": "safe",
+      "category": "field-added",
+      "path": "schema.WidgetPage.next_page_token",
+      "observed": false
+    }
+  ]
+}
