@@ -93,6 +93,9 @@ export interface HostHints {
   entry?: string;
   adapter?: string;
   hostCommand?: LoadSpec["hostCommand"];
+  /** The env name this SDK reads its base URL from (an exemplar whose constructor option is not `baseUrl`):
+   *  every load then carries it set to the recording server's URL. */
+  baseUrlEnv?: string;
 }
 
 export interface Subject {

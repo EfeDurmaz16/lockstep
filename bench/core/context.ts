@@ -92,6 +92,12 @@ export function createRunContext(options: ContextOptions): OwnedRunContext {
   const servers: RecordingServer[] = [];
   const workers: WorkerClient[] = [];
   let server: Promise<RecordingServer> | undefined;
+  let serverUrl: string | undefined;
+  /** An SDK that reads its base URL from an env name (subject.hosts[target].baseUrlEnv) gets the recording server there on every load. */
+  const withBaseUrlEnv = (target: WorkerTarget, spec: LoadSpec, url: string | undefined): LoadSpec => {
+    const name = subject.hosts?.[target]?.baseUrlEnv;
+    return name && url ? { ...spec, env: { [name]: url, ...(spec.env ?? {}) } } : spec;
+  };
   const draft = (status: VerdictDraft["status"]) => (note: string, evidence: EvidenceRef[] = []): VerdictDraft => ({ status, note, evidence });
   const tool = subject.kind === "fixture" ? cannedToolRunner(subject.root) : subject.lockstepCli ? cliToolRunner(subject.lockstepCli, { cwd: scratch }) : NO_TOOL;
   const ctx: OwnedRunContext = {
@@ -101,19 +107,20 @@ export function createRunContext(options: ContextOptions): OwnedRunContext {
     server() {
       server ??= startRecordingServer().then((started) => {
         servers.push(started);
+        serverUrl = started.url;
         return started;
       });
       return server;
     },
     loadSpec(target, overrides = {}) {
-      return defaultLoadSpec(subject, target, overrides);
+      return withBaseUrlEnv(target, defaultLoadSpec(subject, target, overrides), serverUrl);
     },
     async worker(target, overrides = {}) {
       const recording = await ctx.server();
       const remaining = Math.max(5_000, options.deadline - Date.now());
       const hostScratch = join(scratch, `host-${target}-${workers.length}-${Math.random().toString(16).slice(2, 6)}`);
       mkdirSync(hostScratch, { recursive: true });
-      const worker = await startWorker(recording, defaultLoadSpec(subject, target, overrides), {
+      const worker = await startWorker(recording, withBaseUrlEnv(target, defaultLoadSpec(subject, target, overrides), recording.url), {
         callTimeoutMs: Math.min(options.callTimeoutMs ?? 60_000, remaining),
         startTimeoutMs: Math.min(120_000, remaining),
         scratch: hostScratch,
