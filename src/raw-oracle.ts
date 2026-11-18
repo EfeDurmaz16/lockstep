@@ -20,8 +20,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { parseYaml } from "./source/yaml.js";
-import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
-import { bundleExternalRefs } from "./parse.js";
+import type { SpecOverlay } from "./overlay.js";
+import { applyOverlay, applyOverlayOperationIds, bundleExternalRefs } from "./source/bundle.js";
 
 type Json = Record<string, unknown>;
 
