@@ -220,6 +220,24 @@ export interface CoverageReport {
   judgment: { judged: boolean; basis: string; code?: string };
 }
 
+/**
+ * What an emitted adapter promises about its own calls, written into the adapter module as data
+ * (`export const capabilities` in TypeScript, a module-level `capabilities` dict in Python) so audit
+ * can leave a difference outside them "not compared" instead of calling it drift.
+ */
+export interface AdapterCapabilities {
+  /**
+   * "first-page": the adapter calls each mapped list method once and returns that answer; it never asks
+   * for a next page itself. "unknown": no list operation is mapped. "walks" is kept for an adapter that
+   * follows next links; none does yet.
+   */
+  pager: "walks" | "first-page" | "unknown";
+  /** "identity" only when the reader knows the SDK returns the wire body unchanged. Response shapes are not read yet. */
+  responseMap: "identity" | "unknown";
+  /** Every mapped operation with a request body is called through a planned call whose body keys all reach the SDK in its own spelling. */
+  bodyComplete: boolean;
+}
+
 export interface AdaptRun {
   surface: SdkSurface;
   mappings: OperationMapping[];

@@ -7,6 +7,7 @@ import { parse as parseYaml } from "yaml";
 import { loadAuditConfig, runAudit } from "../src/audit.js";
 import { loadRegistry } from "../src/adapt.js";
 import { adaptSurface, adaptTargets, AdaptUsageError, parseAdaptLanguage, runAdapt } from "../src/adapt/command.js";
+import { adapterCapabilities, emitPythonAdapter, emitTypescriptAdapter } from "../src/adapt/emit.js";
 import { mapSurface } from "../src/adapt/map.js";
 import { readJsSurface } from "../src/adapt/read-js.js";
 import { readPySurface } from "../src/adapt/read-py.js";
@@ -156,6 +157,23 @@ describe("adapt v2 on resend npm 6.38.1", () => {
     expect(byRoute(rows, "PATCH /contacts/{id}").call?.args).toEqual([{ kind: "object", fromPath: { id: "id" }, merge: "body", renames: { first_name: "firstName", last_name: "lastName" } }]);
     expect(byRoute(rows, "GET /api-keys").call?.args).toEqual([{ kind: "query" }]);
     expect(byRoute(rows, "GET /emails/{email_id}").call?.args).toEqual([{ kind: "pathParam", name: "email_id" }]);
+  });
+
+  it("writes what the adapter promises into the adapter as data: capabilities", () => {
+    // Two bodies go through code the reader could not follow (renameFields), so the bodies are not complete.
+    const opaque = rows.filter((row) => row.reasons.some((reason) => reason.startsWith("body keys sent as given"))).map((row) => row.operationId).sort();
+    expect(opaque).toEqual(["automations/create", "contacts/create-import"]);
+    const capabilities = adapterCapabilities(ir, surface, rows);
+    expect(capabilities).toEqual({ pager: "first-page", responseMap: "unknown", bodyComplete: false });
+    // A drifting call (audiences.create sends POST /segments for POST /audiences) is not a complete body either.
+    expect(rows.filter((row) => !row.target && row.drift).map((row) => row.operationId)).toContain("audiences/create");
+    const settled = rows.filter((row) => !opaque.includes(row.operationId) && row.target);
+    expect(adapterCapabilities(ir, surface, settled).bodyComplete).toBe(true);
+    // A row mapped by name has no read body at all: never complete.
+    const byName = settled.map((row) => (row.operationId === "emails/send" ? { ...row, evidence: "name" as const } : row));
+    expect(adapterCapabilities(ir, surface, byName).bodyComplete).toBe(false);
+    expect(emitTypescriptAdapter(ir, surface, rows, "./sdk.js")).toContain(`export const capabilities = ${JSON.stringify(capabilities)} as const;`);
+    expect(emitPythonAdapter(ir, { ...surface, language: "py", importPath: "resend" }, rows)).toContain('capabilities = {"pager": "first-page", "responseMap": "unknown", "bodyComplete": False}');
   });
 });
 
