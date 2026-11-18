@@ -49,6 +49,11 @@ const SKIP_DIRS = new Set([
   "site-packages", "target", ".gradle", "e2e", "benchmarks", "scripts", "__mocks__", "mocks",
 ]);
 
+/** True for a folder name the walk never enters (tests, examples, vendored code, tool caches). */
+export function isSkippedDir(name: string): boolean {
+  return SKIP_DIRS.has(name.toLowerCase());
+}
+
 const BUILD_DIRS = new Set(["dist", "build", "out", "lib-cjs", "esm", "cjs", "umd"]);
 
 /** Folder names that hold a build of the same source in some module format. */
@@ -190,7 +195,7 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
       if (entry.isDirectory()) {
         // A Java or Go source tree may legitimately contain a package named "example"; only the
         // conventional top-level noise is skipped by name everywhere.
-        if (SKIP_DIRS.has(entry.name.toLowerCase())) continue;
+        if (isSkippedDir(entry.name)) continue;
         stack.push({ dir: full, rel, built: built || BUILD_DIRS.has(entry.name) });
         continue;
       }

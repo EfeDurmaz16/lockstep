@@ -62,6 +62,13 @@ function holesOf(text: string): string {
   return text.replace(/%[-+ #0]*\d*(?:\.\d+)?[sdvifuxXqtcg]/g, "{}");
 }
 
+const BASE_SEGMENT = /^(v\d+(?:\.\d+)?|\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)*|api|rest)$/i;
+
+/** "/v1", "/api/v2", "https://api.x.com/v1": a base path every route shares, not a route. */
+function isBasePath(statics: readonly string[]): boolean {
+  return statics.every((segment) => BASE_SEGMENT.test(segment));
+}
+
 interface LiteralShape {
   statics: string[];
   /** Path-like by the rule of design section 4.1, before the import and file-kind exclusions. */
@@ -83,14 +90,14 @@ function shapeOf(text: string): LiteralShape {
     // A URL to the API's own host is path-like; a docs page, a CDN or another service is not.
     const apiHost = /^api[.-]|\.api\.|-api\./i.test(host);
     const statics = path ? staticSegments(path) : [];
-    return { statics, pathLike: apiHost && statics.length > 0 };
+    return { statics, pathLike: apiHost && statics.length > 0 && !isBasePath(statics) };
   }
   const bare = path.split(/[?#]/, 1)[0] ?? "";
   const statics = bare ? staticSegments(unifyHoles(bare)) : [];
   if (url || !bare || bare.startsWith(".") || bare.startsWith("~") || !/^[A-Za-z0-9_{}:.$%/-]+$/.test(bare)) return { statics, pathLike: false };
   const parts = bare.split("/").filter((part, index, all) => part !== "" || (index > 0 && index < all.length - 1));
   if (parts.some((part) => part === "")) return { statics, pathLike: false };
-  if (statics.length === 0 || !statics.some((segment) => /[a-z]/.test(segment))) return { statics, pathLike: false };
+  if (statics.length === 0 || !statics.some((segment) => /[a-z]/.test(segment)) || isBasePath(statics)) return { statics, pathLike: false };
   if (FILE_EXTENSION.test(bare) || DATE_FORMAT.test(bare)) return { statics, pathLike: false };
   if (bare.startsWith("/")) return { statics, pathLike: true };
   if (parts.length < 2) return { statics, pathLike: false };

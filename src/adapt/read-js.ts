@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "typescript";
-import { extractRoutes, sourceFiles } from "../routes/extract.js";
+import { extractLegacy, sourceFiles } from "../routes/extract.js";
 import { cleanPath, pathShape, routeShape } from "../match/route.js";
 import { isBareVerb, isTransportName } from "../routes/normalize.js";
 import type { CallSite, HttpVerb, RouteExtraction } from "../routes/types.js";
@@ -961,7 +961,7 @@ export interface JsSurfaceRead {
 
 /** Read a JS or TS SDK folder (an installed package or a checkout) into callable methods. */
 export function readJsSurface(root: string, options: { exportName?: string; declared?: Set<string>; rootExports?: Set<string> } = {}): JsSurfaceRead {
-  const extraction = extractRoutes(root, { languages: ["ts", "js"] });
+  const extraction = extractLegacy(root, { languages: ["ts", "js"] });
   const files = sourceFiles(root, ["ts", "js"]).map((file) => {
     const text = readFileSync(file.path, "utf8");
     const kind = /\.(ts|mts|cts)$/.test(file.rel) ? ts.ScriptKind.TS : ts.ScriptKind.JS;

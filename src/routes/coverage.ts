@@ -1,11 +1,7 @@
-// How much of an SDK's declared surface the route reader actually saw.
-//
-// The read ratio (extracted / (extracted + unparsed)) cannot see a call style the
-// reader does not know: such calls are neither read nor reported, so an SDK the
-// reader cannot read at all scores 100%. Public methods are counted by a
-// different, simpler rule (declarations, not calls), so they are an independent
-// denominator: an SDK with 70 public methods and 1 call site is not understood,
-// whatever the read ratio says.
+// How much of an SDK's declared surface the old route extractors saw: public methods counted by a
+// simpler rule than calls (declarations), and which of them reach a call site. This no longer gates
+// anything. Whether a source is judged is the reader's rule in src/read/judge.ts (graph share and
+// answer keys); the public-method ratio that used to mark accurately read SDKs "low" is gone.
 import { isBareVerb } from "./normalize.js";
 import type { CallSite, Confidence, ExtractionConfidence, MethodCoverage, MethodDecl, UnparsedSite } from "./types.js";
 
@@ -82,37 +78,19 @@ export function computeCoverage(input: CoverageInput): MethodCoverage {
   };
 }
 
-const RANK: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
-
 function readLevel(ratio: number, total: number): Confidence {
   return total === 0 ? "low" : ratio >= 0.95 ? "high" : ratio >= 0.8 ? "medium" : "low";
 }
 
 /**
- * Method coverage is lower than the read ratio even when the reader is perfect: SDKs declare
- * helpers, builders and convenience overloads that never call the API. The thresholds sit below
- * what fully read SDKs measure (see docs/fleet.md) and far above what an unread call style gives.
+ * The read ratio of the old extractors, extracted / (extracted + unparsed), for the views that still show
+ * it (adapt's extraction line). It judges nothing: whether a source is judged is src/read/judge.ts's rule,
+ * and the public-method ratio that used to lower this level is gone.
  */
-export const METHOD_HIGH = 0.6;
-export const METHOD_MEDIUM = 0.35;
-
-function methodLevel(ratio: number): Confidence {
-  return ratio >= METHOD_HIGH ? "high" : ratio >= METHOD_MEDIUM ? "medium" : "low";
-}
-
-export function confidenceOf(extracted: number, unparsed: number, coverage?: MethodCoverage): ExtractionConfidence {
+export function legacyConfidence(extracted: number, unparsed: number): ExtractionConfidence {
   const total = extracted + unparsed;
   const readRatio = total === 0 ? 0 : Number((extracted / total).toFixed(4));
-  const byRead = readLevel(readRatio, total);
-  const hasMethods = coverage !== undefined && coverage.publicMethods > 0;
-  const byMethods = hasMethods ? methodLevel(coverage.ratio) : undefined;
-  const level = byMethods !== undefined && RANK[byMethods] < RANK[byRead] ? byMethods : byRead;
-  const ratio = hasMethods ? Math.min(readRatio, coverage.ratio) : readRatio;
-  let basis: string;
-  if (total === 0) basis = "No call site was read.";
-  else if (byMethods !== undefined && RANK[byMethods] < RANK[byRead]) {
-    basis = `${coverage!.reached} of ${coverage!.publicMethods} public methods reach a call site this reader could see; the rest use a call style it does not read.`;
-  } else if (RANK[byRead] < 2) basis = `${unparsed} of ${total} HTTP-looking calls could not be read.`;
-  else basis = hasMethods ? `${coverage!.reached} of ${coverage!.publicMethods} public methods reach a call site, and ${extracted} of ${total} calls were read.` : `${extracted} of ${total} calls were read; no public method declarations were found to check against.`;
-  return { ratio: Number(ratio.toFixed(4)), level, extracted, unparsed, readRatio, ...(hasMethods ? { methodRatio: coverage.ratio } : {}), basis };
+  const level = readLevel(readRatio, total);
+  const basis = total === 0 ? "No call site was read." : `${extracted} of ${total} HTTP-looking calls were read.`;
+  return { ratio: readRatio, level, extracted, unparsed, readRatio, basis };
 }

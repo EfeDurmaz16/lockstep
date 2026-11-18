@@ -43,7 +43,7 @@ export function parseLanguages(flag: string | undefined): LanguageId[] | undefin
 export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike } = {}): Promise<RouteExtraction> {
   const resolved = await resolveSource(source, options.fetch ? { fetch: options.fetch } : {});
   try {
-    const extraction = extractRoutes(resolved.root, {
+    const extraction = await extractRoutes(resolved.root, {
       source,
       ...(options.languages ? { languages: options.languages } : {}),
       ...(options.label ? { label: options.label } : {}),
@@ -68,11 +68,9 @@ function pad(text: string, width: number): string {
 
 export function formatRoutesText(extraction: RouteExtraction): string {
   const lines: string[] = [];
-  const percent = Math.round(extraction.confidence.ratio * 100);
   lines.push(`${extraction.label} (${extraction.languages.join(", ") || "no supported language"}), ${extraction.filesScanned} file(s) read`);
-  lines.push(
-    `${extraction.callSites.length} call site(s), ${extraction.operations.length} operation(s), ${extraction.unparsed.length} unparsed. Extraction confidence: ${extraction.confidence.level}${extraction.confidence.extracted + extraction.confidence.unparsed > 0 ? ` (${percent}%)` : ""}. ${extraction.confidence.basis}`,
-  );
+  // The basis is the reader's judgment: "Judged: 412 of 430 sites read." or "Not judged (reason): ...".
+  lines.push(`${extraction.callSites.length} call site(s), ${extraction.operations.length} operation(s), ${extraction.unparsed.length} unparsed. ${extraction.confidence.basis}`);
   const coverage = extraction.coverage;
   if (coverage.publicMethods > 0) {
     lines.push(`${coverage.reached} of ${coverage.publicMethods} public method(s) reach a call site or an unparsed site (${Math.round(coverage.ratio * 100)}%).`);

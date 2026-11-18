@@ -1,19 +1,20 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { runRoutes } from "../src/routes/command.js";
-import { extractRoutes } from "../src/routes/extract.js";
+import { extractLegacy, extractRoutes } from "../src/routes/extract.js";
 import { extractJsFile } from "../src/routes/extract-js.js";
 import { extractLexicalFile, type LexLanguage } from "../src/routes/extract-lexical.js";
 import { finalizeCandidates } from "../src/routes/finalize.js";
 import { cleanPath } from "../src/match/route.js";
 import { verbFromName } from "../src/routes/normalize.js";
+import type { RouteExtraction } from "../src/routes/types.js";
 
 const FIXTURES = resolve("test/fixtures/fleet");
 
-function routesOf(dir: string): string[] {
-  return extractRoutes(join(FIXTURES, dir)).callSites.map((site) => `${site.verb} ${site.path}`);
+async function routesOf(dir: string): Promise<string[]> {
+  return (await extractRoutes(join(FIXTURES, dir))).callSites.map((site) => `${site.verb} ${site.path}`);
 }
 
 function lex(language: LexLanguage, source: string): string[] {
@@ -26,7 +27,10 @@ function js(source: string, file = "x.js"): ReturnType<typeof finalizeCandidates
 }
 
 describe("routes: TypeScript and JavaScript", () => {
-  const node = extractRoutes(join(FIXTURES, "node"));
+  let node: RouteExtraction;
+  beforeAll(async () => {
+    node = await extractRoutes(join(FIXTURES, "node"));
+  });
 
   it("reads wrapper-transport calls with literal, template, helper and concatenated paths", () => {
     expect(node.callSites.map((site) => `${site.verb} ${site.path} ${site.method} ${site.file}:${site.line}`)).toEqual([
@@ -43,7 +47,9 @@ describe("routes: TypeScript and JavaScript", () => {
 
   it("does not count a pass-through transport wrapper as a call site", () => {
     expect(node.callSites.some((site) => site.file === "lib/client.ts")).toBe(false);
-    expect(node.wrappers).toEqual(["Client.delete", "Client.get", "Client.postForm"]);
+    // The old extractors still name the wrappers they recognized; the reader's routes view has no such list.
+    expect(extractLegacy(join(FIXTURES, "node")).wrappers).toEqual(["Client.delete", "Client.get", "Client.postForm"]);
+    expect(node.wrappers).toEqual([]);
   });
 
   it("reports a path it cannot read as unparsed instead of guessing", () => {
@@ -62,8 +68,8 @@ describe("routes: TypeScript and JavaScript", () => {
     expect(node.callSites.find((site) => site.method === "Form.createWebhook")!.body).toEqual(["webhookURL"]);
   });
 
-  it("reads plain CommonJS: verb-first helper, fetch with a method option, prototype methods", () => {
-    const plain = extractRoutes(join(FIXTURES, "js"));
+  it("reads plain CommonJS: verb-first helper, fetch with a method option, prototype methods", async () => {
+    const plain = await extractRoutes(join(FIXTURES, "js"));
     expect(plain.callSites.map((site) => `${site.verb} ${site.path} ${site.method}`)).toEqual([
       "GET /notes Notes.list",
       "PUT /notes/{id} Notes.update",
@@ -73,8 +79,8 @@ describe("routes: TypeScript and JavaScript", () => {
     expect(plain.callSites[3]!.body).toEqual(["reason"]);
   });
 
-  it("does not turn a Map lookup with a slash in its key into a route", () => {
-    expect(routesOf("js")).not.toContain("GET /notes/all");
+  it("does not turn a Map lookup with a slash in its key into a route", async () => {
+    expect(await routesOf("js")).not.toContain("GET /notes/all");
   });
 
   it("follows a conditional url variable and drops the glued query hole", () => {
@@ -91,12 +97,12 @@ describe("routes: TypeScript and JavaScript", () => {
     expect(after).not.toContain("GET /user");
   });
 
-  it("reads one module format when a bundle ships as .mjs and .cjs", () => {
+  it("reads one module format when a bundle ships as .mjs and .cjs", async () => {
     const dir = mkdtempSync(join(tmpdir(), "routes-bundle-"));
     try {
       writeFileSync(join(dir, "index.mjs"), "export class A { get(id) { return this.http.get(`/things/${id}`); } }");
       writeFileSync(join(dir, "index.cjs"), "class A { get(id) { return this.http.get(`/things/${id}`); } } module.exports = A;");
-      expect(extractRoutes(dir).callSites.map((site) => site.file)).toEqual(["index.mjs"]);
+      expect((await extractRoutes(dir)).callSites.map((site) => site.file)).toEqual(["index.mjs"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -104,7 +110,10 @@ describe("routes: TypeScript and JavaScript", () => {
 });
 
 describe("routes: Python", () => {
-  const python = extractRoutes(join(FIXTURES, "python"));
+  let python: RouteExtraction;
+  beforeAll(async () => {
+    python = await extractRoutes(join(FIXTURES, "python"));
+  });
 
   it("reads fetch_url with a verb keyword, concatenation, % and .format paths, and a session verb method with an f-string", () => {
     expect(python.callSites.map((site) => `${site.verb} ${site.path} ${site.line}`)).toEqual([
@@ -134,8 +143,8 @@ describe("routes: Python", () => {
 });
 
 describe("routes: Go", () => {
-  it("reads a verb-literal transport, strconv concatenation, Sprintf through a local, and http.MethodX", () => {
-    expect(routesOf("go")).toEqual([
+  it("reads a verb-literal transport, strconv concatenation, Sprintf through a local, and http.MethodX", async () => {
+    expect(await routesOf("go")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -148,8 +157,8 @@ describe("routes: Go", () => {
     ]);
   });
 
-  it("ignores a header lookup and reads map-literal parameter names", () => {
-    const go = extractRoutes(join(FIXTURES, "go"));
+  it("ignores a header lookup and reads map-literal parameter names", async () => {
+    const go = await extractRoutes(join(FIXTURES, "go"));
     expect(go.callSites.some((site) => site.method.endsWith("headerValue"))).toBe(false);
     expect(go.callSites.find((site) => site.path === "/user/forms")!.query).toEqual(["offset", "limit"]);
     expect(go.package).toMatchObject({ registry: "go", name: "github.com/formo/formo-go" });
@@ -161,8 +170,8 @@ describe("routes: Go", () => {
 });
 
 describe("routes: PHP", () => {
-  it("reads {$var}, $var and dot concatenation paths, verb-named wrappers and a verb-first request call", () => {
-    expect(routesOf("php")).toEqual([
+  it("reads {$var}, $var and dot concatenation paths, verb-named wrappers and a verb-first request call", async () => {
+    expect(await routesOf("php")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -174,8 +183,8 @@ describe("routes: PHP", () => {
     ]);
   });
 
-  it("reads array keys as parameter names and unwraps the json options key", () => {
-    const php = extractRoutes(join(FIXTURES, "php"));
+  it("reads array keys as parameter names and unwraps the json options key", async () => {
+    const php = await extractRoutes(join(FIXTURES, "php"));
     expect(php.callSites.find((site) => site.path === "/user/forms")!.query).toEqual(["offset", "limit"]);
     expect(php.callSites.find((site) => site.path === "/form/{formID}/title")!.body).toEqual(["title"]);
     expect(php.callSites.some((site) => site.method === "Formo.option")).toBe(false);
@@ -183,8 +192,8 @@ describe("routes: PHP", () => {
 });
 
 describe("routes: Ruby", () => {
-  it("reads interpolation, + concatenation with to_s, calls without parentheses and bare verbs on a connection", () => {
-    expect(routesOf("ruby")).toEqual([
+  it("reads interpolation, + concatenation with to_s, calls without parentheses and bare verbs on a connection", async () => {
+    expect(await routesOf("ruby")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -203,8 +212,8 @@ describe("routes: Ruby", () => {
 });
 
 describe("routes: Java", () => {
-  it("reads + concatenation, String.format, String.valueOf and an HttpGet constructor", () => {
-    expect(routesOf("java")).toEqual([
+  it("reads + concatenation, String.format, String.valueOf and an HttpGet constructor", async () => {
+    expect(await routesOf("java")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -217,8 +226,8 @@ describe("routes: Java", () => {
     ]);
   });
 
-  it("does not report Map.put as a route or as unparsed, and reads put keys as parameter names", () => {
-    const java = extractRoutes(join(FIXTURES, "java"));
+  it("does not report Map.put as a route or as unparsed, and reads put keys as parameter names", async () => {
+    const java = await extractRoutes(join(FIXTURES, "java"));
     expect(java.unparsed).toEqual([]);
     expect(java.callSites.find((site) => site.path === "/user/forms")).toMatchObject({ query: ["offset", "limit"], paramsEvidence: "scope" });
     expect(java.package).toEqual({ registry: "maven", name: "io.formo:formo-java", declaredVersion: "3.0.1", manifest: "pom.xml" });
@@ -245,6 +254,22 @@ describe("routes: shared rules", () => {
   it("says where each verb came from: a literal or a verb-named callee, or the words of a longer name", () => {
     const result = js("class A { a() { return this.client.get('/a'); } b() { return this.request('POST', '/b'); } c() { return this.client.postForm('/c'); } d() { return this.client.executeGetRequest('/d'); } }");
     expect(result.callSites.map((site) => `${site.shape} ${site.verbFrom}`)).toEqual(["GET /a literal", "POST /b literal", "POST /c name", "GET /d name"]);
+  });
+
+  it("reads the verb of a call through the package's own pass-through wrapper, never from an overridable option", () => {
+    const result = js([
+      "class Api {",
+      "  executeHttpRequest(path, method) { return this.http.request(path, method); }",
+      "  executeGetRequest(path) { return this.executeHttpRequest(path, 'GET'); }",
+      "  postForm(url, body) { return this.inner.post(url, body); }",
+      "  getAPIList(path, opts) { return this.requestAPIList({ method: 'get', path, ...opts }); }",
+      "  user() { return this.executeGetRequest('/user'); }",
+      "  history() { return this.client.postForm('/user/history', {}); }",
+      "  files() { return this._client.getAPIList('/files', {}); }",
+      "  status() { return new HttpGet('/status'); }",
+      "}",
+    ].join("\n"));
+    expect(result.callSites.map((site) => `${site.shape} ${site.verbFrom}`)).toEqual(["GET /user wrapper", "POST /user/history wrapper", "GET /files name", "GET /status literal"]);
   });
 
   it("reports a transport call with a real path and no readable verb", () => {

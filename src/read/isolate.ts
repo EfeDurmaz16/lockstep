@@ -1,0 +1,207 @@
+// Read a source inside a worker thread with a deadline and a memory cap, so a reader that throws,
+// runs out of memory or never ends becomes a typed abstain ("reader-failed", "timeout") instead of a
+// crashed or hung command. Workers are kept warm between reads and replaced after any failure.
+// The worker loads src/read/worker.js from the build; when this module runs from TypeScript source
+// (vitest), the worker loads worker.ts through a TypeScript transpile hook instead.
+import { createRequire } from "node:module";
+import { availableParallelism } from "node:os";
+import { basename, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
+import { indexWitness, type WitnessData } from "./claims/witness.js";
+import type { ReadOptions, ReadResult } from "./index.js";
+import type { AbstainReason, SdkModel } from "./model.js";
+
+export interface IsolatedReadOptions extends ReadOptions {
+  /** Default 60 000. The read is stopped and the source abstains with "timeout" when it passes. */
+  deadlineMs?: number;
+  /** Default 1024. The worker's old-generation heap; running out abstains with "reader-failed". */
+  maxHeapMb?: number;
+}
+
+export const DEFAULT_DEADLINE_MS = 60_000;
+export const DEFAULT_MAX_HEAP_MB = 1024;
+
+/** What the worker is sent: options with the reference reduced to data a worker can receive. */
+export interface ReadJob {
+  type: "read";
+  id: number;
+  root: string;
+  options: Omit<ReadOptions, "reference"> & { reference?: Exclude<ReadOptions["reference"], { kind: "spec" }> | { kind: "spec-files"; files: string[] } };
+}
+
+export type ReadReply =
+  | { type: "done"; id: number; model: SdkModel; witness: WitnessData }
+  | { type: "failed"; id: number; message: string }
+  | { type: "fatal"; message: string };
+
+const SELF = fileURLToPath(import.meta.url);
+const FROM_SOURCE = SELF.endsWith(".ts");
+
+/**
+ * The worker's bootstrap. It runs as CommonJS (eval), so it can install a synchronous module hook first:
+ * from TypeScript source, relative ".js" imports resolve to the ".ts" file and are transpiled with the
+ * TypeScript compiler the package already depends on. From the build it only imports worker.js.
+ */
+const BOOTSTRAP = String.raw`
+const { parentPort, workerData } = require("node:worker_threads");
+(async () => {
+  if (workerData.typescript) {
+    const { registerHooks } = require("node:module");
+    const { existsSync, readFileSync } = require("node:fs");
+    const { fileURLToPath, pathToFileURL } = require("node:url");
+    const ts = require(workerData.typescript);
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (context.parentURL && context.parentURL.startsWith("file:") && context.parentURL.endsWith(".ts") && /^\.\.?\//.test(specifier) && specifier.endsWith(".js")) {
+          const candidate = new URL(specifier.replace(/\.js$/, ".ts"), context.parentURL);
+          if (existsSync(fileURLToPath(candidate))) return { url: candidate.href, shortCircuit: true };
+        }
+        return nextResolve(specifier, context);
+      },
+      load(url, context, nextLoad) {
+        if (url.startsWith("file:") && url.endsWith(".ts")) {
+          const fileName = fileURLToPath(url);
+          const output = ts.transpileModule(readFileSync(fileName, "utf8"), {
+            fileName,
+            compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+          });
+          return { format: "module", source: output.outputText, shortCircuit: true };
+        }
+        return nextLoad(url, context);
+      },
+    });
+  }
+  await import(workerData.entryUrl);
+})().catch((error) => parentPort.postMessage({ type: "fatal", message: String((error && error.stack) || error) }));
+`;
+
+interface Slot {
+  worker: Worker;
+  heapMb: number;
+}
+
+const idle: Slot[] = [];
+let running = 0;
+const waiting: Array<() => void> = [];
+const LIMIT = Math.max(2, Math.min(8, availableParallelism() - 1));
+let nextId = 1;
+
+function entryUrl(): URL | undefined {
+  if (!FROM_SOURCE) return new URL("./worker.js", import.meta.url);
+  return new URL("./worker.ts", import.meta.url);
+}
+
+function spawnSlot(heapMb: number): Slot {
+  const entry = entryUrl()!;
+  const typescript = FROM_SOURCE ? createRequire(import.meta.url).resolve("typescript") : undefined;
+  const worker = new Worker(BOOTSTRAP, {
+    eval: true,
+    workerData: { entryUrl: entry.href, lockstepReader: true, ...(typescript ? { typescript } : {}) },
+    resourceLimits: { maxOldGenerationSizeMb: heapMb },
+    stdout: false,
+    stderr: false,
+  });
+  return { worker, heapMb };
+}
+
+async function acquire(heapMb: number): Promise<Slot> {
+  while (running >= LIMIT) await new Promise<void>((resolveTurn) => waiting.push(resolveTurn));
+  running += 1;
+  const at = idle.findIndex((slot) => slot.heapMb === heapMb);
+  const slot = at === -1 ? spawnSlot(heapMb) : idle.splice(at, 1)[0]!;
+  slot.worker.ref();
+  return slot;
+}
+
+function release(slot: Slot | undefined, keep: boolean): void {
+  running -= 1;
+  if (slot) {
+    if (keep) {
+      // An idle worker never keeps the process alive.
+      slot.worker.unref();
+      idle.push(slot);
+    } else {
+      void slot.worker.terminate();
+    }
+  }
+  waiting.shift()?.();
+}
+
+/** The model of a source the reader could not finish: the identity known without reading it, and the reason. */
+function failedModel(root: string, options: ReadOptions, abstain: AbstainReason, ms: number): SdkModel {
+  return {
+    schema: "lockstep.sdk-model/v1",
+    source: root,
+    label: options.label ?? basename(resolve(root)),
+    kind: options.kind ?? "sdk",
+    languages: [],
+    requests: [],
+    methods: [],
+    unread: [],
+    skipped: [],
+    regions: [],
+    graphShare: 0,
+    sites: { graph: 0, package: 0, witnessedUnread: 0 },
+    abstain,
+    producers: [],
+    stats: { files: 0, bytes: 0, ms },
+    notes: [],
+  };
+}
+
+function jobOptions(options: ReadOptions): ReadJob["options"] {
+  const { reference, ...rest } = options;
+  if (!reference) return rest;
+  if (reference.kind === "spec") return { ...rest, reference: { kind: "spec-files", files: [...reference.view.files] } };
+  return { ...rest, reference };
+}
+
+/**
+ * Same as readSdk, inside a worker thread. Never rejects for a reader failure: a throw, an out-of-memory
+ * or a passed deadline returns a model with abstain "reader-failed" or "timeout" and the identity fields
+ * that are known without reading (source, label, kind).
+ */
+export async function readSdkIsolated(root: string, options: IsolatedReadOptions = {}): Promise<ReadResult> {
+  const { deadlineMs = DEFAULT_DEADLINE_MS, maxHeapMb = DEFAULT_MAX_HEAP_MB, ...read } = options;
+  const slot = await acquire(maxHeapMb);
+  const started = Date.now();
+  const id = nextId++;
+  const ms = (): number => Date.now() - started;
+  const empty = indexWitness({ hits: [], pathLike: [] });
+  return new Promise<ReadResult>((resolveRead) => {
+    let settled = false;
+    const finish = (result: ReadResult, keep: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      slot.worker.off("message", onMessage);
+      slot.worker.off("error", onError);
+      slot.worker.off("exit", onExit);
+      release(slot, keep);
+      resolveRead(result);
+    };
+    const fail = (code: "reader-failed" | "timeout", detail: string): void => finish({ model: failedModel(root, read, { code, detail, evidence: [] }, ms()), witness: empty }, false);
+    const onMessage = (message: ReadReply): void => {
+      if (message.type === "fatal") return fail("reader-failed", `the reader could not start: ${message.message.split("\n")[0]}`);
+      if (message.id !== id) return;
+      if (message.type === "failed") return fail("reader-failed", message.message);
+      finish({ model: message.model, witness: indexWitness(message.witness) }, true);
+    };
+    const onError = (error: Error): void => {
+      const outOfMemory = (error as NodeJS.ErrnoException).code === "ERR_WORKER_OUT_OF_MEMORY";
+      fail("reader-failed", outOfMemory ? `the reader ran out of memory (${maxHeapMb} MB heap)` : `the reader crashed: ${error.message}`);
+    };
+    const onExit = (code: number): void => fail("reader-failed", `the reader exited with code ${code} before it answered`);
+    const timer = setTimeout(() => fail("timeout", `the read did not finish within ${Math.round(deadlineMs / 1000)} s`), deadlineMs);
+    slot.worker.on("message", onMessage);
+    slot.worker.on("error", onError);
+    slot.worker.on("exit", onExit);
+    const job: ReadJob = { type: "read", id, root, options: jobOptions(read) };
+    try {
+      slot.worker.postMessage(job);
+    } catch (error) {
+      fail("reader-failed", `the read could not be sent to the reader: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
+}
