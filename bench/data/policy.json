@@ -1,7 +1,8 @@
 {
   "schema": "bench.policy/v1",
   "a": { "minScore": 0.85, "buyerFirstShare": 0.9 },
-  "bands": { "b": 0.65, "c": 0.4, "d": 0.2 },
+  "bands": { "b": 0.75, "c": 0.4, "d": 0.2 },
   "naWarnShare": 0.2,
-  "frozen": false
+  "frozen": true,
+  "calibration": "Bands set once by B4 (design 7.1 rule 7) from the regrade's own rows: the six surface regrades score ts-sdk 0.470 (graded C-), py-sdk 0.429 (C), mcp 0.633 (C+), docs 0.688 (C+), go-sdk 0.720 (C+), cli 0.735 (C+) by the policy's formula over their worst-of columns. B at 0.65 made go-sdk, cli and docs B where the graders said C+; B at 0.75 reproduces all six as C (the policy has no plus or minus). C at 0.40 and D at 0.20 stay (no surface regrade is D; the nine system regrades have no per-row cells to fit). The A rule was frozen from the first commit."
 }
