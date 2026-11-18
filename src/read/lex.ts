@@ -7,10 +7,16 @@
 // recursion; the code-only text is built from chunks, never by spreading characters.
 import type { LanguageId } from "../lang.js";
 
-export type LexFamily = "c" | "python" | "ruby";
+/** The quoting and comment rules a language follows. Internal: callers key everything by LanguageId. */
+type LexFamily = "c" | "python" | "ruby";
 
-export function lexFamilyOf(language: LanguageId): LexFamily {
+function lexFamilyOf(language: LanguageId): LexFamily {
   return language === "python" ? "python" : language === "ruby" ? "ruby" : "c";
+}
+
+/** True when two string literals side by side are one string ("a" "b" in Python and Ruby). */
+export function joinsAdjacentLiterals(language: LanguageId): boolean {
+  return lexFamilyOf(language) !== "c";
 }
 
 export interface SourceLiteral {

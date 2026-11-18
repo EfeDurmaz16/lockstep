@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { cleanPath, unifyHoles } from "../../match/route.js";
 import { staticSegments } from "../../match/template.js";
 import type { SourceFile } from "../files.js";
-import { lexFamilyOf, lexSource } from "../lex.js";
+import { joinsAdjacentLiterals, lexSource } from "../lex.js";
 import type { RequestFact, SourceRef, UnreadSite } from "../model.js";
 
 export interface LiteralHit {
@@ -124,7 +124,7 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
     } catch {
       continue;
     }
-    const family = lexFamilyOf(file.language);
+    const adjacent = joinsAdjacentLiterals(file.language);
     const { literals, code } = lexSource(text, file.language);
     // Runs: literals joined by + or . (with at most one simple operand between), or adjacent in Python and Ruby.
     const inRun = new Set<number>();
@@ -134,7 +134,7 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
       let joined = literals[first]!.text;
       while (last + 1 < literals.length) {
         const gap = code.slice(literals[last]!.end, literals[last + 1]!.start);
-        if (DIRECT_JOIN.test(gap) || (family !== "c" && ADJACENT.test(gap))) joined += literals[last + 1]!.text;
+        if (DIRECT_JOIN.test(gap) || (adjacent && ADJACENT.test(gap))) joined += literals[last + 1]!.text;
         else if (OPERAND_JOIN.test(gap)) joined += `{}${literals[last + 1]!.text}`;
         else break;
         last += 1;
