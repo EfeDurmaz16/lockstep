@@ -1,0 +1,241 @@
+// The one model of a source (an SDK, a CLI or an MCP server) that every consumer reads: the
+// requests it sends, each field with how it was obtained, what could not be read and why, and
+// whether the source is judged at all. Views for older consumers live in src/read/legacy.
+import { createHash } from "node:crypto";
+import type { LanguageId } from "../lang.js";
+import type { HttpVerb } from "../match/route.js";
+import type { PackageIdentity } from "../routes/types.js";
+
+/** How one field of a request fact was obtained. PLAN section 6 fixes this list. */
+export type Provenance =
+  | "literal" // written at the sending call or in a table row
+  | "local" // through assignments inside the same function
+  | "constant" // a module or class constant, an enum member
+  | "summary" // through a function summary (a helper or a transport wrapper)
+  | "dialect" // a generator pack rule recognized the idiom
+  | "manifest" // the generator's own spec, endpoint table or method list
+  | "observed" // seen on a real socket in observe mode
+  | "name-guess"; // from the words of an identifier. Never reaches a finding.
+
+/** Strongest first. The provenance of a fact is the weakest of its verb and path. */
+export const PROVENANCE_ORDER: readonly Provenance[] = ["observed", "manifest", "literal", "constant", "local", "summary", "dialect", "name-guess"];
+
+const STRENGTH = new Map<Provenance, number>(PROVENANCE_ORDER.map((value, index) => [value, index]));
+
+/** The weakest of the values by PROVENANCE_ORDER. An empty list is "name-guess": nothing was read. */
+export function weakestProvenance(values: readonly Provenance[]): Provenance {
+  let weakest: Provenance | undefined;
+  for (const value of values) if (weakest === undefined || STRENGTH.get(value)! > STRENGTH.get(weakest)!) weakest = value;
+  return weakest ?? "name-guess";
+}
+
+/** Negative when a is stronger than b, positive when weaker, 0 when equal. */
+export function compareProvenance(a: Provenance, b: Provenance): number {
+  return STRENGTH.get(a)! - STRENGTH.get(b)!;
+}
+
+export interface SourceRef {
+  file: string;
+  line: number;
+} // file is relative to the source root
+
+/** A parameter of the public method, and a key inside it. */
+export interface ParamRef {
+  index: number;
+  name: string;
+  keyPath?: string[];
+}
+export type Segment = { lit: string } | { hole: string; param?: ParamRef };
+
+/** One step from the public method down to the sink. `rule` names what bound it: a resolution rule
+ *  ("self-call", "field-ctor", "import", "unique-receiverless"), a sink row id, a dialect rule id or a table rule id. */
+export interface ViaStep {
+  at: SourceRef;
+  symbol?: string;
+  rule: string;
+}
+
+export interface RequestFact {
+  /** "rq_" + first 12 hex of sha256 over [site.file, site.line, verb, shape, impl]. */
+  id: string;
+  verb: HttpVerb;
+  /** Named holes, leading slash, written by cleanPath(): "/v1/customers/{id}". */
+  pathTemplate: string;
+  /** routeShape(verb, pathTemplate): "GET /v1/customers/{}". The join key. */
+  shape: string;
+  segments: Segment[];
+  /** True when the template starts with an unresolved value ("{base}/x"): the prefix is not known to be empty. */
+  prefixUnknown: boolean;
+  /** Speakeasy operationID, a manifest row, a table row name. */
+  operationId?: string;
+  query: string[];
+  body: string[];
+  /** A spread or a non-literal value: the lists may be incomplete. */
+  paramsOpen: boolean;
+  encoding?: "json" | "form" | "multipart";
+  /** How the public method's parameters fill the request. Present when the client graph reached the fact. */
+  binding?: { holes: Array<ParamRef | undefined>; body?: ParamRef | "inline"; query?: ParamRef };
+  /** Public call path as a user types it ("v1.customers.create"). Absent until the client graph exists for the language. */
+  method?: string;
+  /** Enclosing function as the source names it: "Customers.create". */
+  impl: string;
+  /** The sink, or the table row, or the dialect block. */
+  site: SourceRef;
+  /** Outermost first; at least one step. */
+  via: ViaStep[];
+  provenance: { verb: Provenance; path: Provenance; operationId?: Provenance; params?: Provenance };
+  /** Number of alternative path values the evaluator saw for this site (if/elif branches); 1 when there was one. */
+  alternatives: number;
+  language: LanguageId;
+  /** Section 4.2 of the design: the resource the path belongs to, or "file:<rel>". */
+  region: string;
+}
+
+export type UnreadReason =
+  | "dynamic-path" // verb known, path not reducible to a template
+  | "verb-unknown" // path known, no verb from evidence
+  | "name-guess-only" // the only verb or path available was a name guess
+  | "request-object" // a transport was handed a request built elsewhere and no summary resolved it
+  | "unresolved-callee" // a call that looks like a transport could not be bound to a function or sink row
+  | "budget" // the evaluator hit its depth, alternative or fixpoint cap
+  | "parse-error";
+
+export interface UnreadSite {
+  site: SourceRef;
+  callee: string;
+  impl: string;
+  reason: UnreadReason;
+  /** At most 160 characters. */
+  snippet: string;
+  language: LanguageId;
+  region: string;
+  /** Static path prefix when one is known ("/customers"); absent when the whole path is unknown. */
+  pathPrefix?: string;
+}
+
+export interface SkippedFile {
+  file: string;
+  bytes: number;
+  reason: "too-large" | "binary" | "unreadable" | "grammar-missing";
+}
+
+export interface RegionCoverage {
+  region: string;
+  /** Request facts in the region with no name-guess field. */
+  facts: number;
+  /** Unread sites in the region. */
+  unread: number;
+  /** Of those, sites with no pathPrefix. */
+  unknownPathUnread: number;
+  /** unread === 0 and no skipped file belongs to the region. */
+  closed: boolean;
+}
+
+/** PLAN's six reasons, plus five operational ones this design needs so that no source ends without a reason. */
+export type AbstainCode =
+  | "generic-client" // the SDK takes raw URLs (token.get(url)); it has no per-endpoint surface
+  | "graphql" // requests go to one GraphQL endpoint
+  | "binary-distribution" // the package ships compiled artifacts only (jar, dll, .so, minified bundle with no source)
+  | "no-source-in-repo" // the repository holds docs, examples or a submodule pointer only
+  | "dynamic-dispatch" // method_missing, Proxy, __getattr__ with computed routes, fluent chains built at run time
+  | "build-time-generated" // route code is generated at build time and is not checked in (dropbox-sdk-java)
+  | "unsupported-language" // no frontend for the languages present (Swift, Kotlin, Scala, Objective-C, Rust, Dart, Elixir)
+  | "call-style-unread" // HTTP sites exist and too few resolved (graphShare under the bar and no answer key)
+  | "no-http-sites" // code was parsed and nothing that sends a request was found, and none of the above applies
+  | "timeout" // the deadline passed
+  | "reader-failed"; // the worker threw or ran out of memory; the message is in detail
+
+export interface AbstainReason {
+  code: AbstainCode;
+  detail: string;
+  evidence: SourceRef[];
+}
+
+export interface AnswerKeyResult {
+  kind: "embedded-spec" | "endpoint-table" | "method-reference" | "stats-file" | "spec-url";
+  /** File inside the source, or a URL. */
+  source: string;
+  /** Rows in the key. */
+  operations: number;
+  /** Rows matched by a request fact (matchTemplate exact or hole-literal). */
+  matched: number;
+  /** Request facts with no row in the key. */
+  extra: number;
+  /** matched / operations; 0 when operations is 0. */
+  recall: number;
+}
+
+export interface MethodNode {
+  /** "v1.customers.create" */
+  callPath: string;
+  impl: string;
+  params: Array<{ name: string; optional: boolean; variadic: boolean; type?: string }>;
+  isStatic?: boolean;
+  isAsync?: boolean;
+  aliasOf?: string;
+  /** RequestFact.id */
+  requests: string[];
+  unread: number;
+}
+
+export interface EntryPlan {
+  kind: "class" | "module" | "functions";
+  exportName?: string;
+  /** Constructor arguments read from the declaration (.d.ts for TypeScript). Same shape adapt uses today. */
+  ctor?: import("../adapt/types.js").CtorArg[];
+  keywords?: { token?: string; baseUrl?: string };
+}
+
+export interface SdkModel {
+  schema: "lockstep.sdk-model/v1";
+  /** As the user wrote it. */
+  source: string;
+  label: string;
+  kind: "sdk" | "cli" | "mcp";
+  package?: PackageIdentity;
+  commit?: string;
+  languages: LanguageId[];
+  generator?: { name: string; version?: string; packs: string[] };
+  entry?: EntryPlan;
+  /** Every fact, name-guess ones included and marked by their provenance. */
+  requests: RequestFact[];
+  /** Empty until the client graph exists for the language. */
+  methods: MethodNode[];
+  unread: UnreadSite[];
+  skipped: SkippedFile[];
+  regions: RegionCoverage[];
+  /** graph sites over package sites, section 4.1. In [0, 1]. */
+  graphShare: number;
+  sites: { graph: number; package: number; witnessedUnread: number };
+  answerKey?: AnswerKeyResult;
+  /** Present when an answer key was found: answerKey.recall. */
+  answerKeyRecall?: number;
+  /** Present when the source is not judged. */
+  abstain?: AbstainReason;
+  /** How requests were produced, in the order they were merged. */
+  producers: Array<"dialect" | "table" | "delegate" | "evaluator" | "legacy-extractor" | "manifest" | "observe">;
+  stats: { files: number; bytes: number; ms: number };
+  notes: string[];
+}
+
+/** model.abstain === undefined */
+export function isJudged(model: SdkModel): boolean {
+  return model.abstain === undefined;
+}
+
+/** True when a field of the fact was guessed from an identifier's words. */
+export function hasNameGuess(fact: RequestFact): boolean {
+  const { verb, path, operationId, params } = fact.provenance;
+  return verb === "name-guess" || path === "name-guess" || operationId === "name-guess" || params === "name-guess";
+}
+
+/** Requests with no name-guess field: the only facts that may be shown, matched or turned into a finding. */
+export function judgedRequests(model: SdkModel): RequestFact[] {
+  return model.requests.filter((fact) => !hasNameGuess(fact));
+}
+
+/** "rq_" + first 12 hex of sha256 over [site.file, site.line, verb, shape, impl]. */
+export function requestId(fact: Pick<RequestFact, "site" | "verb" | "shape" | "impl">): string {
+  const digest = createHash("sha256").update(JSON.stringify([fact.site.file, fact.site.line, fact.verb, fact.shape, fact.impl])).digest("hex");
+  return `rq_${digest.slice(0, 12)}`;
+}

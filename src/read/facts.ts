@@ -1,0 +1,122 @@
+// The program facts a language frontend lowers source into: functions with their parameters,
+// assignments, calls and returns as small expressions, classes, enums, imports and the entry
+// exports. Types only; the evaluator (src/read/eval) and the client graph (src/read/graph) read
+// them, and each frontend (src/read/frontends) writes them.
+import type { LanguageId } from "../lang.js";
+import type { SourceFile } from "./files.js";
+import type { SourceRef } from "./model.js";
+
+export type Expr =
+  | { k: "lit"; v: string; at: SourceRef }
+  | { k: "num"; v: number }
+  | { k: "bool"; v: boolean }
+  | { k: "null" }
+  | { k: "concat"; parts: Expr[] }
+  | { k: "fmt"; style: "printf" | "brace" | "percent" | "template"; template: Expr; args: Arg[] }
+  | { k: "var"; name: string; at: SourceRef }
+  | { k: "param"; index: number; name: string }
+  /** this.x, self.x, a.b, Enum.MEMBER */
+  | { k: "field"; obj: Expr; name: string; at: SourceRef }
+  | { k: "call"; callee: Expr; args: Arg[]; at: SourceRef }
+  | { k: "new"; type: string; args: Arg[]; at: SourceRef }
+  /** a ? b : c, a || b, a ?? b, if/elif assignments */
+  | { k: "cond"; branches: Expr[] }
+  | { k: "obj"; entries: Array<{ key: string; value: Expr }>; spreads: Expr[] }
+  | { k: "arr"; items: Expr[] }
+  /** for s in segs: path += "/" + s */
+  | { k: "loopJoin"; seed: Expr; each: Expr; over: Expr; sep: string }
+  /** FnIR.id of a function expression */
+  | { k: "lambda"; fn: string }
+  | { k: "unknown"; text: string; at: SourceRef };
+
+export interface Arg {
+  name?: string;
+  value: Expr;
+  spread?: boolean;
+}
+
+export interface ParamIR {
+  name: string;
+  index: number;
+  default?: Expr;
+  variadic: boolean;
+  keyword: boolean;
+  type?: string;
+}
+
+export interface FnIR {
+  /** "<rel file>#Owner.name" (a counter suffix for overloads) */
+  id: string;
+  name: string;
+  owner?: string;
+  file: string;
+  at: SourceRef;
+  endLine: number;
+  visibility: "public" | "private";
+  isStatic: boolean;
+  isAsync: boolean;
+  params: ParamIR[];
+  /** In source order. `branch` groups assignments made in different arms of one conditional. */
+  assigns: Array<{ target: string; value: Expr; at: SourceRef; branch?: number; append?: boolean }>;
+  calls: Array<{ expr: Extract<Expr, { k: "call" | "new" }>; at: SourceRef }>;
+  returns: Expr[];
+  /** @GET("x"), [HttpGet("x")], #[Route] */
+  annotations: Array<{ name: string; args: Arg[]; at: SourceRef }>;
+}
+
+export interface ClassIR {
+  id: string;
+  name: string;
+  file: string;
+  at: SourceRef;
+  bases: string[];
+  exported: boolean;
+  /** this.x = new X(this), self.v1 = V1Services(...), a typed field declaration. */
+  fields: Array<{ name: string; value?: Expr; type?: string }>;
+  getters: Array<{ name: string; returns: Expr[] }>;
+  constants: Record<string, Expr>;
+  /** A string-keyed service table plus the loader that reads it (stripe-python _subservices and __getattr__). */
+  lazyTable?: { table: Expr; loader: string };
+  /** FnIR.id */
+  methods: string[];
+}
+
+export interface EnumIR {
+  id: string;
+  name: string;
+  file: string;
+  members: Record<string, string | number>;
+}
+
+/** imported "*" for a namespace, "default" for a default */
+export interface ImportIR {
+  file: string;
+  local: string;
+  from: string;
+  imported: string;
+}
+
+/** export name to class or function id */
+export interface EntryExports {
+  names: Record<string, string>;
+  reexports: string[];
+  lazy: Record<string, string>;
+}
+
+export interface ProgramFacts {
+  language: LanguageId;
+  files: string[];
+  fns: FnIR[];
+  classes: ClassIR[];
+  enums: EnumIR[];
+  imports: ImportIR[];
+  /** "<rel file>#NAME" to value */
+  constants: Record<string, Expr>;
+  entry: EntryExports;
+  errors: Array<{ file: string; line: number; reason: string }>;
+}
+
+export interface Frontend {
+  language: LanguageId;
+  lower(files: readonly SourceFile[]): Promise<ProgramFacts>;
+}
