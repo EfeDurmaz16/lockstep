@@ -273,7 +273,7 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
   await pool(tasks, env.jobs, async ({ criterion, subject }) => {
     const verdict = subject.generateFailed && criterion.subjectKinds.includes("kit")
       ? { criterion: criterion.id, version: criterion.version, subject: subject.id, status: "fail" as const, note: `the build shipped no kit for this spec: ${subject.generateFailed}`, evidence: [{ kind: "exit" as const, summary: subject.generateFailed.slice(0, 400) }], ms: 0 }
-      : await runCriterionOn(criterion, subject, { env, facts, factCache, timeoutMs: config.criterionTimeoutMs, scratchRoot });
+      : await runCriterionOn(criterion, subject, { env, facts, factCache, timeoutMs: criterion.timeoutMs ?? config.criterionTimeoutMs, scratchRoot });
     verdicts.push(verdict);
     timings.push({ what: `${criterion.id} on ${subjectLabel(subject)}`, ms: verdict.ms });
     log(`${verdict.status.padEnd(14)} ${criterion.id} on ${subjectLabel(subject)} (${verdict.ms} ms): ${verdict.note}`);
