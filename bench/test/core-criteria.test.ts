@@ -17,13 +17,13 @@ const cache = mkdtempSync(join(tmpdir(), "bench-criteria-cache-"));
 afterAll(() => rmSync(cache, { recursive: true, force: true }));
 
 describe("rubrics and registry", () => {
-  it("holds 297 surface rows from the research rubrics plus the three F1 wire rows, and 118 system rows, each id once", () => {
+  it("holds 297 surface rows from the research rubrics plus the three F1 wire rows, and 122 system rows, each id once", () => {
     const surface = SURFACE_AREAS.reduce((sum, area) => sum + loadRubric(area).rows.length, 0);
     // Changed on purpose in F1: ts-sdk/W1, py-sdk/W1 and go-sdk/W1 (calls send what the spec describes).
     expect(surface).toBe(300);
     expect(allRows().filter((row) => /\/W1$/.test(row.id)).map((row) => row.id).sort()).toEqual(["go-sdk/W1", "py-sdk/W1", "ts-sdk/W1"]);
     // PR 4 adds its reader rows to fleet-report, published-audit and architecture (design-pr4.md 9.2, founder decision D2).
-    expect(allRows().length - surface).toBe(118);
+    expect(allRows().length - surface).toBe(122);
     expect(new Set(allRows().map((row) => row.id)).size).toBe(allRows().length);
     for (const area of AREAS) expect(loadRubric(area).rows.length, area).toBeGreaterThan(0);
   });
