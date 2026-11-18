@@ -1,5 +1,9 @@
 // The frozen grade policy (design-pr1.md 7.1), one test per rule.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sha256 } from "../core/paths.js";
 import { buyerFirstRequired, gradeArea, loadPolicy } from "../core/policy.js";
 import { rowVerdict, scoreArea } from "../core/scorecard.js";
 import type { Rubric, RubricRow, Subject, Verdict, VerdictStatus } from "../core/types.js";
@@ -87,5 +91,28 @@ describe("grade policy", () => {
     expect(score.notRun).toEqual(["ts-sdk/B"]);
     expect(score.grade).toBe("ungraded");
     expect(scoreArea(rubric, [verdict("A", "pass"), verdict("B", "pass")], [real], policy, { withCriterion, partialPlan: true }).grade).toBe("ungraded");
+  });
+});
+
+// F1: frozen was a flag nothing read. A frozen policy must be the file the latest policy-freeze entry names.
+describe("the policy freeze is enforced", () => {
+  it("refuses a frozen policy.json whose sha256 is not the latest policy-freeze entry's", () => {
+    const root = mkdtempSync(join(tmpdir(), "bench-policy-"));
+    try {
+      mkdirSync(join(root, "bench", "data"), { recursive: true });
+      mkdirSync(join(root, "bench", "ledger"), { recursive: true });
+      const text = readFileSync(join(process.cwd(), "bench", "data", "policy.json"), "utf8");
+      writeFileSync(join(root, "bench", "data", "policy.json"), text);
+      const ledger = (sha: string) => `${JSON.stringify({ kind: "genesis", seq: 0 })}\n${JSON.stringify({ kind: "policy-freeze", seq: 1, policySha256: sha })}\n`;
+      writeFileSync(join(root, "bench", "ledger", "ledger.jsonl"), ledger(sha256(text)));
+      expect(loadPolicy(root).frozen).toBe(true);
+      const loosened = text.replace('"b": 0.75', '"b": 0.45');
+      writeFileSync(join(root, "bench", "data", "policy.json"), loosened);
+      expect(() => loadPolicy(root)).toThrow(/changed after the freeze/);
+      writeFileSync(join(root, "bench", "ledger", "ledger.jsonl"), `${JSON.stringify({ kind: "genesis", seq: 0 })}\n`);
+      expect(() => loadPolicy(root)).toThrow(/no policy-freeze entry/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

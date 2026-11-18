@@ -1,7 +1,8 @@
 // The frozen grade policy (design-pr1.md 7.1). The A rule is frozen from the first commit; the B, C
 // and D bands may be moved once by calibration (B4), which then writes a policy-freeze ledger entry.
-import { readFileSync } from "node:fs";
-import { dataPath } from "./paths.js";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { dataPath, repoRoot, sha256 } from "./paths.js";
 import type { Area } from "./types.js";
 
 export type Grade = "A" | "B" | "C" | "D" | "F" | "ungraded";
@@ -15,8 +16,27 @@ export interface GradePolicy {
   frozen: boolean;
 }
 
+/**
+ * The policy, checked. Once frozen, policy.json must be byte for byte the file the latest
+ * policy-freeze ledger entry names: a band edited after the freeze is refused here, not only by the
+ * guard. (The ledger is read without a chain check here; `bench ledger verify` and G2 do that.)
+ */
 export function loadPolicy(root?: string): GradePolicy {
-  const policy = JSON.parse(readFileSync(dataPath("policy.json", root), "utf8")) as GradePolicy;
+  const text = readFileSync(dataPath("policy.json", root), "utf8");
+  const policy = JSON.parse(text) as GradePolicy;
+  if (policy.frozen) {
+    const ledger = join(root ?? repoRoot(), "bench", "ledger", "ledger.jsonl");
+    const freezes = existsSync(ledger)
+      ? readFileSync(ledger, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line) as { kind?: string; policySha256?: string })
+          .filter((entry) => entry.kind === "policy-freeze")
+      : [];
+    const latest = freezes.at(-1);
+    if (!latest) throw new Error("policy.json says frozen, but the ledger has no policy-freeze entry");
+    if (latest.policySha256 !== sha256(text)) throw new Error(`policy.json changed after the freeze: its sha256 is ${sha256(text).slice(0, 12)}, the latest policy-freeze entry names ${String(latest.policySha256).slice(0, 12)}`);
+  }
   if (policy.schema !== "bench.policy/v1") throw new Error("policy.json: schema is not bench.policy/v1");
   if (policy.a.minScore !== 0.85 || policy.a.buyerFirstShare !== 0.9) throw new Error("policy.json: the A rule is frozen at score 0.85 and 0.9 of buyer-first rows");
   const { b, c, d } = policy.bands;
