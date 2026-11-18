@@ -121,9 +121,10 @@ export interface RouteTable<T> {
   readonly rows: readonly RouteRow<T>[];
 }
 
+/** path is the request path as it matched the template: trimmed, with a server base stripped or put in front. */
 export type RouteMatch<T> =
-  | { kind: "match"; value: T; template: string; params: Record<string, string> }
-  | { kind: "wrong-method"; template: string; allowed: string[] }
+  | { kind: "match"; value: T; template: string; params: Record<string, string>; path: string }
+  | { kind: "wrong-method"; template: string; allowed: string[]; path: string }
   | { kind: "none" };
 
 type Segment = { literal: string } | { hole: string } | { mixed: RegExp; names: string[] };
@@ -271,6 +272,8 @@ function candidatePaths(rawPath: string, table: Table<unknown>): Candidate[] {
 interface Hit<T> {
   entry: CompiledRow<T>;
   params: Record<string, string>;
+  /** The candidate path that matched, as sent (not decoded). */
+  path: string;
   /** Literal 2, mixed 1, hole 0 per segment, a stripped base counted literal; compared left to right. */
   rank: number[];
   variant: number;
@@ -289,7 +292,7 @@ function hitsOf<T>(table: RouteTable<T>, rawPath: string): Hit<T>[] {
   for (const candidate of candidatePaths(rawPath, full as Table<unknown>)) {
     full.compiled.forEach((entry, order) => {
       const params = matchSegments(entry.segments, candidate.parts);
-      if (params) hits.push({ entry, params, rank: [...Array<number>(candidate.prefix).fill(2), ...entry.rank], variant: candidate.variant, order });
+      if (params) hits.push({ entry, params, path: `/${candidate.parts.join("/")}`, rank: [...Array<number>(candidate.prefix).fill(2), ...entry.rank], variant: candidate.variant, order });
     });
   }
   return hits.sort((a, b) => compareRank(a.rank, b.rank) || a.variant - b.variant || a.order - b.order);
@@ -311,9 +314,9 @@ export function matchRoute<T>(table: RouteTable<T>, method: string, rawPath: str
   const tier = hits.filter((hit) => sameRank(hit.rank, top.rank));
   const verb = method.toUpperCase();
   const exact = tier.find((hit) => hit.entry.method === verb) ?? (verb === "HEAD" ? tier.find((hit) => hit.entry.method === "GET") : undefined);
-  if (exact) return { kind: "match", value: exact.entry.row.value, template: exact.entry.row.path, params: exact.params };
+  if (exact) return { kind: "match", value: exact.entry.row.value, template: exact.entry.row.path, params: exact.params, path: exact.path };
   // allowed lists the methods of the template that names the route, as an Allow header would.
-  return { kind: "wrong-method", template: top.entry.row.path, allowed: [...new Set(tier.map((hit) => hit.entry.method))].sort() };
+  return { kind: "wrong-method", template: top.entry.row.path, allowed: [...new Set(tier.map((hit) => hit.entry.method))].sort(), path: top.path };
 }
 
 /**

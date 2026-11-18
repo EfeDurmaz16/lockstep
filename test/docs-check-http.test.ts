@@ -4,7 +4,7 @@ import { checkHttpCall } from "../src/docs-check/check-http.js";
 import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
 import { docsCheckExitCode, formatDocsCheck } from "../src/docs-check/report.js";
 import { parseCurlCalls, parseHttpBlock, parseShell } from "../src/docs-check/shell.js";
-import { buildSpecIndex, declaredOpenShapes, markDeclaredOpenObjects, matchRoute } from "../src/docs-check/spec.js";
+import { buildSpecIndex, declaredOpenShapes, markDeclaredOpenObjects, routeDocPath as matchRoute } from "../src/docs-check/spec.js";
 
 const SPEC = `
 openapi: 3.1.0
