@@ -186,7 +186,13 @@ export interface OperationContract {
     /** WireField ids taken as positionals. */
     readonly subject: readonly string[];
   };
-  readonly mcp: { readonly tool: string; readonly access: "read" | "write" | "destructive" };
+  readonly mcp: {
+    /** The MCP server's tool (`<slug>_<namespace>_<verb>`), the name a client calls. */
+    readonly tool: string;
+    /** The tool name classic mode's mcp.ts writes (`<namespace>_<verb>`); docs examples name it too. */
+    readonly classicTool: string;
+    readonly access: "read" | "write" | "destructive";
+  };
   readonly docs: { readonly anchor: string; readonly page: readonly string[] };
   readonly examples: ExampleValues;
   readonly prose: { readonly summary?: string; readonly description?: string; readonly returns?: string };

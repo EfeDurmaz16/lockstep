@@ -46,7 +46,7 @@ function contract(spec: ContractSpec): OperationContract {
     errors: [],
     ...(spec.deprecated ? { deprecation: {} } : {}),
     cli: { group: spec.resource, command: spec.kind, flags: [], subject: [] },
-    mcp: { tool: spec.kind, access: "read" },
+    mcp: { tool: spec.kind, classicTool: spec.kind, access: "read" },
     docs: { anchor: spec.kind, page: [] },
     examples: { source: "synth", path: {}, query: {}, headers: {}, ...spec.examples },
     prose: {},

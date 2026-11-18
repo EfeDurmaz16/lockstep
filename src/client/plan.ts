@@ -1,0 +1,732 @@
+/**
+ * planClient (design-pr3 3.10 and 4.10): the only function that decides a
+ * name, an env variable, a package name, a call shape, a page strategy, an
+ * auth plan, a retry policy, a safety class or an example value. The graph
+ * says what the spec says; the model says what the kit will be.
+ *
+ * Pure: no file read, no environment read, no clock, no module state. The
+ * same graph, config and lock give the same model, byte for byte when
+ * serialized. Everything returned is frozen.
+ *
+ * Authority, highest first. A lock pin wins its slot on every target. Then
+ * names.operations in lockstep.yaml, the legacy naming: overlay,
+ * x-lockstep-name, an owner hint, inference (src/client/names/solve.ts).
+ * Pagination in lockstep.yaml outranks the graph's (declared, owner hint or
+ * inferred). Idempotency keys are the caller's unless the config says
+ * `when-declared` (DECISIONS 2026-08-25). A spec that declares no auth scheme
+ * gets a bearer fallback unless the config says `none` (decision 3).
+ */
+import { IDEMPOTENCY_HEADER, type BodyEncoding } from "../ir.js";
+import type { JsonPointer } from "../source/pointers.js";
+import type { McpMode } from "../kit/options.js";
+import type { OperationKey } from "../match/key.js";
+import type { ProjectConfig } from "../project.js";
+import { declEdges, indexGraph } from "../graph/index.js";
+import { deepFreeze } from "../graph/schema.js";
+import { graphDigest } from "../graph/hash.js";
+import {
+  isTypeRef,
+  type ApiGraph,
+  type AuthModel,
+  type GraphIndex,
+  type MediaBody,
+  type OperationNode,
+  type PaginationFact,
+  type ParamDecl,
+  type TypeId,
+  type Use,
+  type ValuePath,
+} from "../graph/types.js";
+import type { LockUnitV2, LockV2 } from "../lock/v2.js";
+import { exampleValues } from "./examples.js";
+import { goldenPath } from "./golden-path.js";
+import { kitIdentity, type IdentityConfig } from "./identity.js";
+import { buildLedger, targetsWithoutMethod } from "./ledger.js";
+import type {
+  AuthPlan,
+  ClientModel,
+  CredentialPlacement,
+  IdempotencyPolicy,
+  KitIdentity,
+  OperationContract,
+  PageStrategy,
+  PartialSymbols,
+  ResourceNode,
+  ResponseShape,
+  RetryPolicy,
+  TargetSymbol,
+  TypeSymbol,
+  WireField,
+} from "./model.js";
+import { CLIENT_FORMAT } from "./model.js";
+import { classicToolNames, mcpSlugOf, spellFields, spellPagers, spellTarget, spellTypes, SPELL_ORDER, type CommandFlagsOwned, type SpellRow } from "./names/collisions.js";
+import { flatIdent, nameInputs, planNames, type CanonicalName, type CanonicalPlan, type FrozenName, type LegacyNaming, type NameInput, type NamesConfig } from "./names/solve.js";
+import { camel } from "./names/words.js";
+import { resourceTree } from "./resources.js";
+import { safetyOf, type SafetyConfig } from "./safety.js";
+import { PROFILES, TARGETS, type TargetId } from "./targets/registry.js";
+import { operationRouteUnitKey, operationUnitKeys, typeUnitKeyFor } from "./units.js";
+
+export interface ClientConfig {
+  identity: IdentityConfig;
+  /** lockstep.yaml `names:`. */
+  names?: NamesConfig;
+  /** lockstep.yaml `naming:` (still honored). */
+  naming?: LegacyNaming;
+  mcpMode: McpMode;
+  /** Default mint "never": the key is the caller's (DECISIONS 2026-08-25). */
+  idempotency?: { mint?: "never" | "when-declared"; header?: string };
+  /** Default "bearer" (decision 3): a spec with no scheme sends `Authorization: Bearer` when the credential is set. */
+  auth?: { fallback?: "bearer" | { header: string } | "none" };
+  safety?: SafetyConfig;
+  /** By operationId or OperationKey. Outranks the graph's pagination, hints included. */
+  pagination?: Record<string, PaginationFact>;
+  /** Default true (decision 2). */
+  readOwnerHints?: boolean;
+  /** Default "nested" (decision 4). test/helpers/compat.ts passes "flat". */
+  defaultNesting?: "flat" | "nested";
+  /** The MCP server's name from the project's `mcp:` block: every tool name starts with it. Default: the API title. */
+  mcpServerName?: string;
+}
+
+/** Retries the generated runtimes make on a retryable call: 408, 409, 429 and the 5xx they meet. */
+const RETRY_STATUSES: readonly number[] = Object.freeze([408, 409, 429, 500, 502, 503, 504]);
+const SENDABLE_KINDS = new Set(["bearer", "basic", "apiKey", "inferredHeaderKey", "oauth2", "openIdConnect"]);
+
+/* ------------------------------------------------------------------------
+ * Config.
+ * --------------------------------------------------------------------- */
+
+/** The project's mcp.auth (`none` or `header:<name>`) is the auth fallback for a spec that declares no scheme. */
+function fallbackOf(project: ProjectConfig | undefined): ClientConfig["auth"] {
+  const raw = project?.mcp?.auth;
+  if (raw === "none") return { fallback: "none" };
+  if (raw?.startsWith("header:")) return { fallback: { header: raw.slice("header:".length) } };
+  return undefined;
+}
+
+export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcpMode?: McpMode; version?: string }): ClientConfig {
+  const naming = project?.naming;
+  const legacy = naming?.resources || naming?.methods ? { ...(naming.resources ? { resources: naming.resources } : {}), ...(naming.methods ? { methods: naming.methods } : {}) } : undefined;
+  const auth = fallbackOf(project);
+  return {
+    identity: {
+      ...(project?.tokenEnv ? { tokenEnv: project.tokenEnv } : {}),
+      ...(project?.publish ? { publish: project.publish } : {}),
+      ...(flags?.version ? { version: flags.version } : {}),
+    },
+    ...(naming?.names ? { names: naming.names } : {}),
+    ...(legacy ? { naming: legacy } : {}),
+    mcpMode: flags?.mcpMode ?? project?.mcpMode ?? "code",
+    ...(auth ? { auth } : {}),
+    ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
+  };
+}
+
+/* ------------------------------------------------------------------------
+ * Reading the graph.
+ * --------------------------------------------------------------------- */
+
+/** The success body the clients read: the declared exact media type, else the first JSON one, else the first. */
+function answerMedia(node: OperationNode, index: GraphIndex): MediaBody | undefined {
+  if (!node.success || node.success.empty) return undefined;
+  const content = index.response(node.success.response).content;
+  return content.find((media) => media.mediaType === node.success?.mediaType)
+    ?? content.find((media) => media.kind === "json")
+    ?? content.find((media) => media.type !== undefined);
+}
+
+function chosenBody(node: OperationNode): MediaBody | undefined {
+  return node.body?.chosen !== undefined ? node.body.media[node.body.chosen] : undefined;
+}
+
+/** An object the use reaches: the decl itself, or the first object among a union's variants. */
+function reachedFields(use: Use, index: GraphIndex, depth = 0): readonly { wire: string; type: Use; required: boolean }[] | undefined {
+  if (depth > 8) return undefined;
+  const decl = index.resolve(use).decl;
+  if (!decl) return undefined;
+  if (decl.shape.kind === "object") return decl.shape.fields;
+  if (decl.shape.kind === "union") {
+    for (const variant of decl.shape.variants) {
+      const found = reachedFields(variant, index, depth + 1);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+function arrayOf(use: Use, index: GraphIndex): Use | undefined {
+  const decl = index.resolve(use).decl;
+  if (!decl) return undefined;
+  if (decl.shape.kind === "array") return decl.shape.items;
+  if (decl.shape.kind === "union") {
+    for (const variant of decl.shape.variants) {
+      const inner = index.resolve(variant).decl;
+      if (inner?.shape.kind === "array") return inner.shape.items;
+    }
+  }
+  return undefined;
+}
+
+/** The rows of a list answer at `itemsPath` (listResponseField): the body when it is an array, else the field the path names. */
+function listField(success: Use, itemsPath: ValuePath, index: GraphIndex): Use | undefined {
+  if (arrayOf(success, index)) return success;
+  let current = success;
+  for (const segment of itemsPath) {
+    const field = reachedFields(current, index)?.find((candidate) => candidate.wire === String(segment));
+    if (!field) return undefined;
+    current = field.type;
+  }
+  return current;
+}
+
+/**
+ * The isPageable rule: a top-level list with a declared page strategy, no path
+ * parameter, no stream, a row field at the items path, and no request body
+ * besides a JSON one that carries the page slot. GraphQL has no pager yet.
+ */
+function pageableOf(node: OperationNode, pagination: PaginationFact | undefined, index: GraphIndex): boolean {
+  if (!pagination || node.kind.value !== "list" || node.stream || node.graphql) return false;
+  if (node.params.some((param) => param.in === "path")) return false;
+  const slot = "in" in pagination.scheme ? pagination.scheme.in : undefined;
+  if (slot?.in === "body") {
+    if (node.body?.encoding !== undefined && node.body.encoding !== "json") return false;
+  } else if (node.body) return false;
+  // v1 types an undeclared success body as `any`, and pages it when the items path is the body itself.
+  const success = answerMedia(node, index)?.type ?? untypedUse(node.pointer);
+  return listField(success, pagination.itemsPath, index) !== undefined;
+}
+
+function nonJsonSuccess(node: OperationNode): boolean {
+  return node.success?.mediaType !== undefined && !/json/i.test(node.success.mediaType);
+}
+
+function spellRowOf(node: OperationNode, input: NameInput, pageable: boolean, index: GraphIndex): SpellRow {
+  const success = answerMedia(node, index)?.type;
+  const answersArray = success !== undefined && index.resolve(success).decl?.shape.kind === "array";
+  const jsonValue = !node.stream && !nonJsonSuccess(node);
+  return {
+    key: node.key,
+    operationId: input.operationId,
+    idAuthored: input.idAuthored,
+    method: node.route.method,
+    path: node.route.path,
+    pathParams: node.params.filter((param) => param.in === "path").map((param) => param.wire),
+    ...(node.graphql ? { graphql: { field: node.graphql.field, resource: input.resource } } : {}),
+    stream: node.stream !== undefined,
+    pageable,
+    rows: jsonValue && (pageable || answersArray),
+    goPager: pageable && jsonValue,
+  };
+}
+
+/* ------------------------------------------------------------------------
+ * The lock.
+ * --------------------------------------------------------------------- */
+
+/** The unit an operation was pinned under: its unit key, else its route key (a unit written before its id was unique). */
+function unitOf(lock: LockV2 | undefined, key: OperationKey, unitKey: string): LockUnitV2 | undefined {
+  if (!lock) return undefined;
+  const unit = lock.units[unitKey] ?? lock.units[operationRouteUnitKey(key)];
+  return unit?.kind === "operation" ? unit : undefined;
+}
+
+/** The engine's frozen key: method, wire path and operationId (solve.ts operationKey). */
+function engineKey(input: NameInput): string {
+  return `${input.method.toUpperCase()} ${input.path} ${input.operationId}`;
+}
+
+/* ------------------------------------------------------------------------
+ * One operation.
+ * --------------------------------------------------------------------- */
+
+/** Path parameters in the order the route names them; one the route does not name keeps its declared place after. */
+function pathOrder(node: OperationNode): ParamDecl[] {
+  const at = (param: ParamDecl): number => {
+    const found = node.route.path.indexOf(`{${param.wire}}`);
+    return found < 0 ? Number.MAX_SAFE_INTEGER : found;
+  };
+  return node.params
+    .filter((param) => param.in === "path")
+    .map((param, declared) => ({ param, declared, at: at(param) }))
+    .sort((left, right) => left.at - right.at || left.declared - right.declared)
+    .map((row) => row.param);
+}
+
+type Field = Omit<WireField, "symbols">;
+
+/** A value the spec types no further. */
+function untypedUse(origin: JsonPointer): Use {
+  return { scalar: { kind: "unknown" }, nullable: false, origin };
+}
+
+function isBodyEncoding(kind: string): kind is BodyEncoding {
+  return kind === "json" || kind === "form" || kind === "multipart";
+}
+
+function roleOf(param: { in: string; wire: string }, node: OperationNode, page: PaginationFact | undefined): WireField["role"] {
+  if (param.in === "path" && node.route.path.replace(/\/+$/, "").endsWith(`{${param.wire}}`)) return "identity";
+  if (param.in === "header" && (param.wire.toLowerCase() === IDEMPOTENCY_HEADER || param.wire === node.retry.idempotencyHeader?.value)) return "idempotency-key";
+  if (!page) return undefined;
+  const location = param.in === "body" ? "body" : param.in;
+  if (page.limit && page.limit.in === location && page.limit.name === param.wire) return "page-size";
+  const slot = "in" in page.scheme ? page.scheme.in : undefined;
+  if (slot && slot.in === location && slot.name === param.wire) {
+    if (page.scheme.kind === "page") return "page";
+    if (page.scheme.kind === "offset") return "offset";
+    return "cursor";
+  }
+  return undefined;
+}
+
+function paramField(param: ParamDecl, node: OperationNode, page: PaginationFact | undefined): Field {
+  const role = roleOf(param, node, page);
+  const doc = param.doc?.description ?? param.doc?.summary;
+  return {
+    id: `${param.in}:${param.wire}`,
+    in: param.in,
+    wire: param.wire,
+    type: param.type,
+    required: param.required || param.in === "path",
+    style: param.style,
+    ...(role ? { role } : {}),
+    ...(param.default !== undefined ? { default: param.default } : {}),
+    ...(doc ? { doc } : {}),
+    ...(param.deprecated ? { deprecated: param.deprecated.message ?? "deprecated" } : {}),
+  };
+}
+
+/** Path fields in URL order, then query, header, cookie, then body fields; the body mode with them. */
+function fieldsOf(node: OperationNode, index: GraphIndex, page: PaginationFact | undefined): { fields: Field[]; mode?: "fields" | "value"; body?: MediaBody } {
+  const fields: Field[] = pathOrder(node).map((param) => paramField(param, node, page));
+  for (const location of ["query", "header", "cookie"] as const) {
+    for (const param of node.params) if (param.in === location) fields.push(paramField(param, node, page));
+  }
+  const body = chosenBody(node);
+  if (!body) return { fields };
+  // pythonSemanticInputs, for every target: a body that resolves to an object with fields is passed field by field.
+  const decl = body.type ? index.resolve(body.type).decl : undefined;
+  if (decl?.shape.kind === "object" && decl.shape.fields.length > 0) {
+    for (const field of decl.shape.fields) {
+      const role = roleOf({ in: "body", wire: field.wire }, node, page);
+      const doc = field.doc?.description ?? field.doc?.summary;
+      fields.push({
+        id: `body:${field.wire}`,
+        in: "body",
+        wire: field.wire,
+        type: field.type,
+        required: field.required,
+        ...(role ? { role } : {}),
+        ...(field.default !== undefined ? { default: field.default } : {}),
+        ...(doc ? { doc } : {}),
+        ...(field.deprecated ? { deprecated: field.deprecated.message ?? "deprecated" } : {}),
+      });
+    }
+    return { fields, mode: "fields", body };
+  }
+  fields.push({ id: "body", in: "body", wire: "body", type: body.type ?? untypedUse(body.pointer), required: node.body?.required ?? false });
+  return { fields, mode: "value", body };
+}
+
+function responseOf(node: OperationNode, index: GraphIndex, fields: readonly Field[]): ResponseShape {
+  const media = answerMedia(node, index);
+  if (node.stream) {
+    const event = node.stream.event;
+    if (node.stream.alsoJson) {
+      const json = index.response(node.success!.response).content.find((entry) => entry.kind === "json")?.type ?? media?.type;
+      // The caller picks the stream with a `stream` field: in the body when the body has one, else in the query.
+      const flag = fields.some((field) => field.id === "query:stream") && !fields.some((field) => field.id === "body:stream")
+        ? { in: "query" as const, name: "stream" }
+        : { in: "body" as const, name: "stream" };
+      if (json) return { kind: "jsonOrSse", type: json, ...(event ? { event } : {}), flag };
+    }
+    return { kind: "sse", ...(event ? { event } : {}) };
+  }
+  if (!media) return { kind: "empty" };
+  if (media.kind === "text") return { kind: "text" };
+  if (media.kind === "bytes" || media.kind === "other" || nonJsonSuccess(node)) return { kind: "bytes", media: media.mediaType };
+  return media.type ? { kind: "json", type: media.type } : { kind: "empty" };
+}
+
+function placementOf(auth: AuthModel, scheme: string): CredentialPlacement | undefined {
+  const decl = auth.schemes.get(scheme);
+  if (!decl) return undefined;
+  switch (decl.kind) {
+    case "bearer":
+    case "oauth2":
+    case "openIdConnect":
+      return "bearer";
+    case "basic": return "basic";
+    case "apiKey": return decl.in === "header" ? { header: decl.name } : decl.in === "query" ? { query: decl.name } : { cookie: decl.name };
+    case "inferredHeaderKey": return { header: decl.name };
+    case "unsupported": return undefined;
+  }
+}
+
+/**
+ * authPlan (4.12): an alternative is kept when a client can send every scheme
+ * in it (bearer, basic, an API key, or an OAuth2 or OpenID Connect token sent as
+ * a bearer, as the runtimes do). The first scheme of an alternative reads the
+ * one credential name; a scheme sent beside it reads its own. A spec that
+ * declares no scheme gets the fallback.
+ */
+function authPlanOf(graph: ApiGraph, node: OperationNode, identity: KitIdentity, config: ClientConfig): AuthPlan {
+  const alternatives: { scheme: string; env: string; placement: CredentialPlacement }[][] = [];
+  const dropped: string[] = [];
+  let open = false;
+  for (const requirement of node.auth.requirements) {
+    if (!requirement.schemes.length) {
+      open = true;
+      continue;
+    }
+    const sendable = requirement.schemes.every((entry) => SENDABLE_KINDS.has(graph.auth.schemes.get(entry.scheme)?.kind ?? ""));
+    if (!sendable) {
+      dropped.push(requirement.schemes.map((entry) => entry.scheme).join(" + "));
+      continue;
+    }
+    alternatives.push(requirement.schemes.map((entry, position) => ({
+      scheme: entry.scheme,
+      env: position === 0 ? identity.credentialEnv : identity.extraCredentialEnv[entry.scheme] ?? identity.credentialEnv,
+      placement: placementOf(graph.auth, entry.scheme)!,
+    })));
+  }
+  const degraded = node.auth.degraded ?? (dropped.length ? `no generated client can send ${dropped.join(", ")}` : undefined);
+  const setting = config.auth?.fallback;
+  const fallback = graph.auth.schemes.size === 0 && setting !== "none"
+    ? {
+      placement: setting && setting !== "bearer" ? { header: setting.header } : ("bearer" as const),
+      env: identity.credentialEnv,
+      source: setting ? ("config" as const) : ("default" as const),
+    }
+    : undefined;
+  return {
+    required: alternatives.length > 0 && !open,
+    alternatives,
+    ...(fallback ? { fallback } : {}),
+    ...(degraded ? { degraded } : {}),
+  };
+}
+
+function retryOf(node: OperationNode, config: ClientConfig): { retry: RetryPolicy; idempotency: IdempotencyPolicy } {
+  const header = node.retry.idempotencyHeader?.value ?? config.idempotency?.header;
+  const hint = node.retry.ownerHint?.value;
+  const statuses = hint && (hint.statuses.length || hint.ranges.length)
+    ? [...new Set([...hint.statuses, ...RETRY_STATUSES.filter((status) => hint.ranges.includes(`${Math.floor(status / 100)}XX` as never))])].sort((a, b) => a - b)
+    : [...RETRY_STATUSES];
+  const kind: RetryPolicy["class"] = node.retry.safe ? "safe" : node.retry.idempotent ? "idempotent" : header ? "with-key" : "never";
+  return {
+    retry: { class: kind, statuses, respectRetryAfter: true },
+    idempotency: { ...(header ? { header } : {}), mint: config.idempotency?.mint ?? "never" },
+  };
+}
+
+function pageOf(node: OperationNode, config: ClientConfig): { fact: PaginationFact; source: PageStrategy["source"]; confidence: PageStrategy["confidence"] } | undefined {
+  const configured = (node.operationId ? config.pagination?.[node.operationId.value] : undefined) ?? config.pagination?.[node.key];
+  if (configured) return { fact: configured, source: "config", confidence: "high" };
+  if (!node.pagination) return undefined;
+  return { fact: node.pagination.value, source: node.pagination.source, confidence: node.pagination.confidence };
+}
+
+/* ------------------------------------------------------------------------
+ * Types.
+ * --------------------------------------------------------------------- */
+
+type Usage = TypeSymbol["usage"][number];
+
+/** Which roles each decl plays: every decl reachable from a request, a success, an error or an event. */
+function typeUsage(graph: ApiGraph): Map<TypeId, Set<Usage>> {
+  const roots: Record<Usage, TypeId[]> = { input: [], output: [], error: [], event: [] };
+  const add = (usage: Usage, use: Use | undefined): void => {
+    if (use && isTypeRef(use)) roots[usage].push(use.id);
+  };
+  for (const node of graph.operations.values()) {
+    for (const param of node.params) add("input", param.type);
+    for (const media of node.body?.media ?? []) add("input", media.type);
+    const errors = new Set(node.errors.map((error) => error.response));
+    for (const use of node.responses) {
+      const decl = graph.responses.byId.get(use.response);
+      if (!decl) continue;
+      const usage: Usage = errors.has(use.response) ? "error" : "output";
+      for (const media of decl.content) add(usage, media.type);
+      for (const header of decl.headers) add(usage, header.type);
+    }
+    add("output", node.stream?.event);
+  }
+  for (const delivery of graph.events.deliveries) add("event", delivery.body);
+  const out = new Map<TypeId, Set<Usage>>();
+  for (const usage of ["input", "output", "error", "event"] as const) {
+    const queue = [...roots[usage]];
+    const seen = new Set<TypeId>();
+    while (queue.length) {
+      const id = queue.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const decl = graph.types.get(id);
+      if (!decl) continue;
+      (out.get(id) ?? out.set(id, new Set()).get(id)!).add(usage);
+      for (const next of declEdges(decl)) if (!seen.has(next)) queue.push(next);
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------
+ * Freezing.
+ * --------------------------------------------------------------------- */
+
+/** Freezes the model: the shared deepFreeze walks objects and arrays, so the two maps' values are frozen one by one. */
+function freezeModel(model: ClientModel): ClientModel {
+  for (const contract of model.operations.values()) deepFreeze(contract);
+  for (const symbol of model.types.values()) deepFreeze(symbol);
+  deepFreeze(model);
+  Object.freeze(model.operations);
+  Object.freeze(model.types);
+  return model;
+}
+
+/* ------------------------------------------------------------------------
+ * planClient.
+ * --------------------------------------------------------------------- */
+
+interface Planned {
+  node: OperationNode;
+  input: NameInput;
+  canonical: CanonicalName;
+  page?: { fact: PaginationFact; source: PageStrategy["source"]; confidence: PageStrategy["confidence"] };
+  pageable: boolean;
+  fields: Field[];
+  mode?: "fields" | "value";
+  body?: MediaBody;
+  unit?: LockUnitV2;
+}
+
+/** Pins per target from the lock: the pinned symbol path, its last entry the identifier. */
+function lockPins(planned: readonly Planned[]): { names: Record<TargetId, Map<OperationKey, readonly string[]>>; pagers: Record<TargetId, Map<OperationKey, string>> } {
+  const names = Object.fromEntries(TARGETS.map((target) => [target, new Map<OperationKey, readonly string[]>()])) as Record<TargetId, Map<OperationKey, readonly string[]>>;
+  const pagers = Object.fromEntries(TARGETS.map((target) => [target, new Map<OperationKey, string>()])) as Record<TargetId, Map<OperationKey, string>>;
+  for (const entry of planned) {
+    const unit = entry.unit;
+    if (!unit) continue;
+    for (const target of TARGETS) {
+      const pinned = unit.symbols[target];
+      if (pinned?.name) names[target].set(entry.node.key, [...pinned.path.slice(0, -1), pinned.name]);
+      const pager = unit.pager?.[target];
+      if (pager) pagers[target].set(entry.node.key, pager);
+    }
+  }
+  return { names, pagers };
+}
+
+export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2): ClientModel {
+  const index = indexGraph(graph);
+  const identity = kitIdentity(graph, config.identity);
+  const inputs = nameInputs(graph);
+  const unitKeys = operationUnitKeys(graph);
+  const nodes = [...graph.operations.values()];
+
+  const frozen = new Map<string, FrozenName>();
+  const units = new Map<OperationKey, LockUnitV2>();
+  nodes.forEach((node, position) => {
+    const unit = unitOf(lock, node.key, unitKeys.get(node.key)!);
+    if (!unit) return;
+    units.set(node.key, unit);
+    if (unit.canonical) {
+      frozen.set(engineKey(inputs[position]!), {
+        resource: flatIdent(unit.canonical.resourcePath),
+        method: camel(unit.canonical.verb),
+        resourcePath: [...unit.canonical.resourcePath],
+      });
+    }
+  });
+
+  const canonical: CanonicalPlan = planNames(inputs, {
+    ...(config.names ? { config: config.names } : {}),
+    ...(config.naming ? { legacy: config.naming } : {}),
+    frozen,
+    ...(config.defaultNesting ? { defaultNesting: config.defaultNesting } : {}),
+    ...(config.readOwnerHints !== undefined ? { readOwnerHints: config.readOwnerHints } : {}),
+  });
+
+  const planned: Planned[] = nodes.map((node, position) => {
+    const page = pageOf(node, config);
+    const { fields, mode, body } = fieldsOf(node, index, page?.fact);
+    const unit = units.get(node.key);
+    return {
+      node,
+      input: inputs[position]!,
+      canonical: canonical.names.get(node.key)!,
+      ...(page ? { page } : {}),
+      pageable: pageableOf(node, page?.fact, index),
+      fields,
+      ...(mode ? { mode } : {}),
+      ...(body ? { body } : {}),
+      ...(unit ? { unit } : {}),
+    };
+  });
+  const rows = planned.map((entry) => spellRowOf(entry.node, entry.input, entry.pageable, index));
+  const pins = lockPins(planned);
+  const mcpSlug = mcpSlugOf(graph.api.title, config.mcpServerName);
+
+  const names = {} as Record<TargetId, Map<OperationKey, TargetSymbol>>;
+  for (const target of SPELL_ORDER) {
+    names[target] = spellTarget(canonical, PROFILES[target], pins.names[target], { rows, ...(names.ts ? { ts: names.ts } : {}), mcpSlug });
+  }
+  const classic = classicToolNames(canonical, rows, names.ts);
+
+  // Contracts without pager names first: the pager ladder reads the method names.
+  const drafts: OperationContract[] = planned.map((entry) => {
+    const { node, canonical: name } = entry;
+    const safety = safetyOf(node, name, config.safety);
+    const { retry, idempotency } = retryOf(node, config);
+    const symbols: Partial<Record<TargetId, TargetSymbol>> = {};
+    for (const target of TARGETS) {
+      const found = names[target].get(node.key);
+      if (found) symbols[target] = found;
+    }
+    const owned: CommandFlagsOwned = {
+      pageable: entry.pageable,
+      body: node.body !== undefined,
+      write: node.route.method !== "get" && node.route.method !== "query",
+      declaresKey: node.params.some((param) => param.in === "header" && param.wire.toLowerCase() === IDEMPOTENCY_HEADER),
+      ...(entry.pageable && entry.page?.fact.limit ? { limitWire: entry.page.fact.limit.name } : {}),
+    };
+    const spelled = TARGETS.map((target) => [target, spellFields(entry.fields, PROFILES[target], target === "cli" ? "command" : "params", owned)] as const);
+    const fields: WireField[] = entry.fields.map((field) => {
+      const fieldSymbols: Partial<Record<TargetId, TargetSymbol>> = {};
+      for (const [target, map] of spelled) {
+        const found = map.get(field.id);
+        if (found) fieldSymbols[target] = found;
+      }
+      return { ...field, symbols: fieldSymbols };
+    });
+    const pageFact = entry.pageable ? entry.page : undefined;
+    const item = pageFact ? (() => {
+      const success = answerMedia(node, index)?.type;
+      const rowsUse = success ? listField(success, pageFact.fact.itemsPath, index) : undefined;
+      return rowsUse ? arrayOf(rowsUse, index) : undefined;
+    })() : undefined;
+    const cliSymbol = symbols.cli;
+    const doc = node.doc;
+    // A body the legacy encodings cannot name (bytes, text) has no contract body; the ledger says what each target does with it.
+    const bodyEncoding: BodyEncoding | undefined = node.body?.encoding ?? (entry.body && isBodyEncoding(entry.body.kind) ? entry.body.kind : undefined);
+    return {
+      key: node.key,
+      ...(node.operationId ? { operationId: node.operationId.value } : {}),
+      route: { method: node.route.method, path: node.route.path },
+      kind: node.kind.value,
+      resource: name.resourcePath,
+      canonical: { verb: name.verb, full: name.full, rule: name.rules.method, why: name.why },
+      names: symbols,
+      fields,
+      ...(node.dispatch ? { dispatch: node.dispatch } : {}),
+      ...(entry.body && entry.mode && bodyEncoding
+        ? { body: { encoding: bodyEncoding, required: node.body?.required ?? false, type: entry.body.type ?? untypedUse(entry.body.pointer), mode: entry.mode } }
+        : {}),
+      response: responseOf(node, index, entry.fields),
+      ...(node.success ? { successStatus: node.success.status } : {}),
+      ...(pageFact
+        ? { page: { scheme: pageFact.fact.scheme, itemsPath: pageFact.fact.itemsPath, ...(item ? { item } : {}), ...(pageFact.fact.limit ? { limit: pageFact.fact.limit } : {}), source: pageFact.source, confidence: pageFact.confidence, symbols: {} } }
+        : {}),
+      auth: authPlanOf(graph, node, identity, config),
+      retry,
+      idempotency,
+      safety,
+      errors: node.errors.map((error) => {
+        const type = index.response(error.response).content.find((media) => media.kind === "json")?.type ?? index.response(error.response).content[0]?.type;
+        return { status: error.status, ...(error.errorType ? { errorType: error.errorType } : {}), ...(type ? { type } : {}) };
+      }),
+      ...(node.deprecated ? { deprecation: node.deprecated.message !== undefined ? { message: node.deprecated.message } : {} } : {}),
+      cli: {
+        group: cliSymbol ? cliSymbol.path.slice(0, -1) : [],
+        command: cliSymbol?.name ?? "",
+        flags: fields.filter((field) => field.in !== "path" && field.id !== "body").map((field) => field.id),
+        subject: fields.filter((field) => field.in === "path").map((field) => field.id),
+      },
+      mcp: {
+        tool: symbols.mcp?.name ?? "",
+        classicTool: classic.get(node.key) ?? "",
+        access: safety.class === "read" ? "read" : safety.class === "write" ? "write" : "destructive",
+      },
+      docs: { anchor: symbols.docs?.name ?? "", page: name.resourcePath },
+      examples: exampleValues(node, index),
+      prose: {
+        ...(doc?.summary !== undefined ? { summary: doc.summary } : {}),
+        ...(doc?.description !== undefined ? { description: doc.description } : {}),
+        ...(node.successDescription !== undefined ? { returns: node.successDescription } : {}),
+      },
+      ...(node.variant ? { variant: node.variant } : {}),
+      ...(node.graphql ? { graphql: node.graphql } : {}),
+    };
+  });
+
+  const pagerNames = Object.fromEntries(TARGETS.map((target) => [target, spellPagers(drafts, PROFILES[target], pins.pagers[target])])) as Record<TargetId, Map<OperationKey, TargetSymbol>>;
+  const withPagers = drafts.map((contract): OperationContract => {
+    if (!contract.page) return contract;
+    const symbols: Partial<Record<TargetId, TargetSymbol>> = {};
+    for (const target of TARGETS) {
+      const found = pagerNames[target].get(contract.key);
+      if (found) symbols[target] = found;
+    }
+    return { ...contract, page: { ...contract.page, symbols } };
+  });
+
+  const ledger = buildLedger(graph, withPagers, PROFILES);
+  // A target that emits no method for an operation holds no symbol for it. A body or answer a target cannot carry
+  // keeps its symbol: the emitters write the method and refuse the input at call time, and bind must see it.
+  const operations = new Map<OperationKey, OperationContract>();
+  for (const contract of withPagers) {
+    const methodless = targetsWithoutMethod(graph.operations.get(contract.key)!);
+    const kept: Partial<Record<TargetId, TargetSymbol>> = {};
+    for (const target of TARGETS) {
+      const found = contract.names[target];
+      if (found && !methodless.has(target)) kept[target] = found;
+    }
+    operations.set(contract.key, { ...contract, names: kept as PartialSymbols });
+  }
+
+  const tree = resourceTree(canonical, PROFILES);
+  const resources: ResourceNode = {
+    ...tree,
+    classes: { ts: identity.clientClass.ts, python: identity.clientClass.python, pythonAsync: identity.clientClass.pythonAsync, go: identity.clientClass.go },
+  };
+
+  const reservedTypes = [identity.clientClass.ts, identity.clientClass.pythonAsync, "Client"];
+  const typePins = (target: TargetId): Map<TypeId, string> => {
+    const out = new Map<TypeId, string>();
+    if (!lock) return out;
+    for (const id of graph.types.keys()) {
+      const name = lock.units[typeUnitKeyFor(id)]?.symbols[target]?.name;
+      if (name) out.set(id, name);
+    }
+    return out;
+  };
+  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), reservedTypes)])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
+  const usage = typeUsage(graph);
+  const types = new Map<TypeId, TypeSymbol>();
+  for (const decl of graph.types.values()) {
+    const symbols: Partial<Record<TargetId, TargetSymbol>> = {};
+    for (const target of ["ts", "python", "go"] as const) {
+      const found = typeNames[target].get(decl.id);
+      if (found) symbols[target] = found;
+    }
+    const roles = usage.get(decl.id);
+    types.set(decl.id, {
+      id: decl.id,
+      names: symbols,
+      usage: (["input", "output", "error", "event"] as const).filter((role) => roles?.has(role)),
+      ...(decl.sameAs ? { sameAs: decl.sameAs } : {}),
+    });
+  }
+
+  return freezeModel({
+    format: CLIENT_FORMAT,
+    graph: graphDigest(graph),
+    identity,
+    resources,
+    operations,
+    types,
+    goldenPath: goldenPath(operations, resources),
+    ledger,
+    style: { nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth, mcpMode: config.mcpMode },
+  });
+}

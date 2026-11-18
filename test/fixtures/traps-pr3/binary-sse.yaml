@@ -1,0 +1,106 @@
+openapi: 3.0.3
+info:
+  title: Binary Stream API
+  version: 1.0.0
+servers:
+  - url: https://api.binary-stream.test
+paths:
+  /files:
+    post:
+      operationId: uploadFile
+      summary: Upload a file as raw bytes
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/File"
+  /files/{file_id}:
+    get:
+      operationId: getFile
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The file record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/File"
+  /files/{file_id}/content:
+    get:
+      operationId: downloadFile
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /files/{file_id}/summary:
+    get:
+      operationId: getFileSummary
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A plain text summary
+          content:
+            text/plain:
+              schema:
+                type: string
+  /events:
+    get:
+      operationId: streamEvents
+      summary: Stream file events
+      responses:
+        "200":
+          description: Server-sent events
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/FileEvent"
+components:
+  schemas:
+    File:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+    FileEvent:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+        file_id:
+          type: string
