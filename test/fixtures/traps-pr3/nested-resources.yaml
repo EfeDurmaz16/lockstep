@@ -1,0 +1,73 @@
+# Trap spec (design-pr3 4.11): resources that nest three deep. The nested default must give
+# inboxes.threads.messages.reply, not inboxes.replyThreadMessage, and keep the flat spelling
+# as a deprecated alias. terminal/readers has nothing on /terminal alone.
+openapi: 3.0.3
+info:
+  title: Mailroom API
+  version: "1.0.0"
+servers:
+  - url: https://api.mailroom.test/v1
+paths:
+  /inboxes:
+    get:
+      operationId: listInboxes
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+    post:
+      operationId: createInbox
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses:
+        "201": { description: created, content: { application/json: { schema: { type: object } } } }
+  /inboxes/{inbox_id}:
+    get:
+      operationId: getInbox
+      parameters: [{ name: inbox_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /inboxes/{inbox_id}/threads:
+    get:
+      operationId: listThreads
+      parameters: [{ name: inbox_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+  /inboxes/{inbox_id}/threads/{thread_id}:
+    get:
+      operationId: getThread
+      parameters:
+        - { name: inbox_id, in: path, required: true, schema: { type: string } }
+        - { name: thread_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /inboxes/{inbox_id}/threads/{thread_id}/messages:
+    get:
+      operationId: listThreadMessages
+      parameters:
+        - { name: inbox_id, in: path, required: true, schema: { type: string } }
+        - { name: thread_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+  /inboxes/{inbox_id}/threads/{thread_id}/messages/{message_id}/reply:
+    post:
+      operationId: replyToMessage
+      parameters:
+        - { name: inbox_id, in: path, required: true, schema: { type: string } }
+        - { name: thread_id, in: path, required: true, schema: { type: string } }
+        - { name: message_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { text: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /terminal/readers:
+    get:
+      operationId: listReaders
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+  /terminal/readers/{reader_id}:
+    get:
+      operationId: getReader
+      parameters: [{ name: reader_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }

@@ -1,0 +1,64 @@
+# Trap spec (design-pr3 4.11): an RPC-style API in Slack's shape. Most routes are dotted method
+# names, so the nested default would turn users.profile.get into a users.profile namespace. The
+# flat fallback takes the first group as the resource and the rest as the method.
+openapi: 3.0.3
+info:
+  title: Chatter Web API
+  version: "1.0.0"
+servers:
+  - url: https://chatter.test/api
+paths:
+  /chat.postMessage:
+    post:
+      operationId: chat_postMessage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { channel: { type: string }, text: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /chat.update:
+    post:
+      operationId: chat_update
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { ts: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /chat.delete:
+    post:
+      operationId: chat_delete
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { ts: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /conversations.list:
+    get:
+      operationId: conversations_list
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /conversations.history:
+    get:
+      operationId: conversations_history
+      parameters: [{ name: channel, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /users.info:
+    get:
+      operationId: users_info
+      parameters: [{ name: user, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /users.profile.get:
+    get:
+      operationId: users_profile_get
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /users.profile.set:
+    post:
+      operationId: users_profile_set
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { profile: { type: object } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
