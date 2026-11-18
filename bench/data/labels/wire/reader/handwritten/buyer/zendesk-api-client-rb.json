@@ -5,7 +5,7 @@
   "tool": "read",
   "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
   "provenance": "observed-live",
-  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic re-derivation pending (group 3)",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 40 cases re-derived blind (seed skeptic-2026-11-18:zendesk-api-client-rb), see each case's skeptic field",
   "labeledAt": "2026-11-18",
   "sdk": {
     "id": "zendesk-api-client-rb",
@@ -38,7 +38,16 @@
         "file": "lib/zendesk_api/resources.rb",
         "line": 221
       },
-      "note": "Brand#destroy! (line 226) first saves active=false (PUT brands/{id}), then super sends DELETE brands/{id} (lib/zendesk_api/actions.rb:234)."
+      "note": "Brand#destroy! (line 226) first saves active=false (PUT brands/{id}), then super sends DELETE brands/{id} (lib/zendesk_api/actions.rb:234).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": true,
+        "file": "lib/zendesk_api/resources.rb",
+        "line": 221,
+        "note": "Brand < Resource includes Destroy; destroy! deactivates then calls super.",
+        "agrees": true
+      }
     },
     {
       "id": "zendesk-api-client-rb/03",
@@ -132,6 +141,13 @@
       "expect": {
         "sends": false,
         "ruling": "No code names it: the incremental exports the SDK defines are tickets, ticket_events, organizations and users; the route is reachable only through Collection chaining, where an unknown method name becomes a path segment (lib/zendesk_api/collection.rb:274 to 281 and 465 to 473; README \"Custom resources paths\"), or the raw client.connection."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": false,
+        "note": "No routing attributes route in lib/.",
+        "agrees": true
       }
     },
     {
@@ -140,6 +156,13 @@
       "expect": {
         "sends": false,
         "ruling": "No resource class covers IT asset management; the route is reachable only through Collection chaining, where an unknown method name becomes a path segment (lib/zendesk_api/collection.rb:274 to 281 and 465 to 473; README \"Custom resources paths\"), or the raw client.connection."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": false,
+        "note": "No asset management resource in lib/.",
+        "agrees": true
       }
     },
     {
@@ -182,6 +205,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: Organization (lib/zendesk_api/resources.rb:193 to 219) has no merge verb (only User has put :merge, line 913, and Ticket post :merge)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": false,
+        "note": "Organization has no merge verb; merge exists on Ticket (post, line 524) and User (put, line 913).",
+        "agrees": true
       }
     },
     {
@@ -234,7 +264,16 @@
         "file": "lib/zendesk_api/resources.rb",
         "line": 619
       },
-      "note": "client.suspended_tickets.find(id: x): GET suspended_tickets/{id} (lib/zendesk_api/actions.rb:118)."
+      "note": "client.suspended_tickets.find(id: x): GET suspended_tickets/{id} (lib/zendesk_api/actions.rb:118).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": true,
+        "file": "lib/zendesk_api/resources.rb",
+        "line": 619,
+        "note": "SuspendedTicket < ReadResource includes Read.",
+        "agrees": true
+      }
     },
     {
       "id": "zendesk-api-client-rb/26",
@@ -268,6 +307,13 @@
       "expect": {
         "sends": false,
         "ruling": "No resource class covers task items or task links; the route is reachable only through Collection chaining, where an unknown method name becomes a path segment (lib/zendesk_api/collection.rb:274 to 281 and 465 to 473; README \"Custom resources paths\"), or the raw client.connection."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": false,
+        "note": "No task_items or task_links resource in lib/.",
+        "agrees": true
       }
     },
     {
@@ -296,7 +342,16 @@
         "file": "lib/zendesk_api/resources.rb",
         "line": 744
       },
-      "note": "client.triggers.find(id: x): GET triggers/{id}."
+      "note": "client.triggers.find(id: x): GET triggers/{id}.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": true,
+        "file": "lib/zendesk_api/resources.rb",
+        "line": 744,
+        "note": "Trigger < Rule < Resource (Read).",
+        "agrees": true
+      }
     },
     {
       "id": "zendesk-api-client-rb/33",
@@ -336,7 +391,16 @@
         "file": "lib/zendesk_api/resources.rb",
         "line": 832
       },
-      "note": "user.group_memberships (has_many, line 928) then membership.make_default: PUT users/{id}/group_memberships/{id}/make_default (lib/zendesk_api/verbs.rb:25)."
+      "note": "user.group_memberships (has_many, line 928) then membership.make_default: PUT users/{id}/group_memberships/{id}/make_default (lib/zendesk_api/verbs.rb:25).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": true,
+        "file": "lib/zendesk_api/resources.rb",
+        "line": 832,
+        "note": "User::GroupMembership put :make_default.",
+        "agrees": true
+      }
     },
     {
       "id": "zendesk-api-client-rb/37",
@@ -360,6 +424,13 @@
       "expect": {
         "sends": false,
         "ruling": "No code names it: View (lib/zendesk_api/resources.rb:714 to 742) has no active collection; the route is reachable only through Collection chaining, where an unknown method name becomes a path segment (lib/zendesk_api/collection.rb:274 to 281 and 465 to 473; README \"Custom resources paths\"), or the raw client.connection (client.views.active)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": false,
+        "note": "View defines no active route; only generic Collection chaining could reach views/active.",
+        "agrees": true
       }
     },
     {
@@ -368,6 +439,13 @@
       "expect": {
         "sends": false,
         "ruling": "No resource class covers contextual workspaces; the route is reachable only through Collection chaining, where an unknown method name becomes a path segment (lib/zendesk_api/collection.rb:274 to 281 and 465 to 473; README \"Custom resources paths\"), or the raw client.connection."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-rb",
+        "sends": false,
+        "note": "No workspace resource in lib/.",
+        "agrees": true
       }
     }
   ]

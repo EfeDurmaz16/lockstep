@@ -5,7 +5,7 @@
   "tool": "read",
   "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
   "provenance": "observed-live",
-  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic re-derivation pending (group 3)",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 40 cases re-derived blind (seed skeptic-2026-11-18:livechat-lc-sdk-go), see each case's skeptic field",
   "labeledAt": "2026-11-18",
   "sdk": {
     "id": "livechat-lc-sdk-go",
@@ -78,7 +78,15 @@
         "file": "agent/api.go",
         "line": 410
       },
-      "note": "agent.API method; a.Call sends POST to host/v3.7/agent/action/list_routing_statuses (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "agent.API method; a.Call sends POST to host/v3.7/agent/action/list_routing_statuses (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "agent/api.go",
+        "line": 410,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/07",
@@ -108,7 +116,15 @@
         "file": "agent/api.go",
         "line": 63
       },
-      "note": "agent.API method; a.Call sends POST to host/v3.7/agent/action/get_chat (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "agent.API method; a.Call sends POST to host/v3.7/agent/action/get_chat (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "agent/api.go",
+        "line": 63,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/10",
@@ -138,7 +154,15 @@
         "file": "configuration/api.go",
         "line": 604
       },
-      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/list_groups_properties (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/list_groups_properties (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "configuration/api.go",
+        "line": 604,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/13",
@@ -178,7 +202,15 @@
         "file": "configuration/api.go",
         "line": 583
       },
-      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/list_tags (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/list_tags (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "configuration/api.go",
+        "line": 583,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/17",
@@ -198,7 +230,15 @@
         "file": "configuration/api.go",
         "line": 760
       },
-      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/delete_form (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/delete_form (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "configuration/api.go",
+        "line": 760,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/19",
@@ -278,7 +318,15 @@
         "file": "configuration/api.go",
         "line": 52
       },
-      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/register_webhook (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/register_webhook (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "configuration/api.go",
+        "line": 52,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/27",
@@ -288,7 +336,15 @@
         "file": "configuration/api.go",
         "line": 343
       },
-      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/list_properties (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/list_properties (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "configuration/api.go",
+        "line": 343,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/28",
@@ -296,6 +352,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: configuration/api.go has no unban_customer call; the action is reachable only through the exported generic Call(action, ...) method of the API value."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": false,
+        "note": "No method names unban_customer; reachable only through the exported generic Call(action).",
+        "agrees": true
       }
     },
     {
@@ -326,7 +389,15 @@
         "file": "configuration/api.go",
         "line": 487
       },
-      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/delete_license_properties (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "configuration.API method; a.Call sends POST to host/v3.7/configuration/action/delete_license_properties (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "configuration/api.go",
+        "line": 487,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/32",
@@ -366,7 +437,15 @@
         "file": "customer/api.go",
         "line": 107
       },
-      "note": "customer.API method; a.Call sends POST to host/v3.7/customer/action/send_event (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7)."
+      "note": "customer.API method; a.Call sends POST to host/v3.7/customer/action/send_event (internal/web_api.go:87 to 88, URL from internal/web_api.go:292, apiVersion 3.7).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-go",
+        "sends": true,
+        "file": "customer/api.go",
+        "line": 107,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-go/36",

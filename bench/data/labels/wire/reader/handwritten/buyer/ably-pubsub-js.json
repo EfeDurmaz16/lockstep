@@ -5,7 +5,7 @@
   "tool": "read",
   "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
   "provenance": "observed-live",
-  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic re-derivation pending (group 3)",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 22 cases re-derived blind (seed skeptic-2026-11-18:ably-pubsub-js), see each case's skeptic field",
   "labeledAt": "2026-11-18",
   "sdk": {
     "id": "ably-pubsub-js",
@@ -38,7 +38,16 @@
         "file": "packages/core-impl/src/common/lib/client/httpchannelmixin.ts",
         "line": 53
       },
-      "note": "channel.status(); Resource.get on line 51."
+      "note": "channel.status(); Resource.get on line 51.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httpchannelmixin.ts",
+        "line": 53,
+        "note": "status(): Resource.get on basePath; '/channels/' literal on line 20.",
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/03",
@@ -46,6 +55,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method enumerates channels: the REST client has no channel list call; the route is reachable only through the generic request(method, path) method."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": false,
+        "note": "No /channels listing route; channel paths are always /channels/ plus a name.",
+        "agrees": true
       }
     },
     {
@@ -56,7 +72,16 @@
         "file": "packages/core-impl/src/common/lib/client/httppresence.ts",
         "line": 30
       },
-      "note": "presence.get(); basePath appends /presence (httppresencemixin.ts:11); GET through .get(params) (line 40)."
+      "note": "presence.get(); basePath appends /presence (httppresencemixin.ts:11); GET through .get(params) (line 40).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httppresence.ts",
+        "line": 30,
+        "note": "presenceMixin.basePath writes /presence (httppresencemixin.ts:11).",
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/05",
@@ -66,7 +91,15 @@
         "file": "packages/core-impl/src/common/lib/client/httppresencemixin.ts",
         "line": 27
       },
-      "note": "presence.history(); GET through .get(params) (line 37)."
+      "note": "presence.history(); GET through .get(params) (line 37).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httppresencemixin.ts",
+        "line": 27,
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/06",
@@ -76,7 +109,15 @@
         "file": "packages/core-impl/src/common/lib/client/httpchannel.ts",
         "line": 165
       },
-      "note": "channel.publish(); Resource.post on line 163."
+      "note": "channel.publish(); Resource.post on line 163.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/httpchannel.ts",
+        "line": 165,
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/07",
@@ -106,7 +147,15 @@
         "file": "packages/core-impl/src/common/lib/client/push.ts",
         "line": 229
       },
-      "note": "push.admin.publish()."
+      "note": "push.admin.publish().",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 229,
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/10",
@@ -136,7 +185,15 @@
         "file": "packages/core-impl/src/common/lib/client/push.ts",
         "line": 469
       },
-      "note": "push.admin.deviceRegistrations.removeWhere(). Push deactivation also sends it (plugins/push/pushactivation.ts:471)."
+      "note": "push.admin.deviceRegistrations.removeWhere(). Push deactivation also sends it (plugins/push/pushactivation.ts:471).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 469,
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/13",
@@ -146,7 +203,16 @@
         "file": "packages/core-impl/src/common/lib/client/push.ts",
         "line": 517
       },
-      "note": "push.admin.channelSubscriptions.list(); GET through .get(params) (line 527)."
+      "note": "push.admin.channelSubscriptions.list(); GET through .get(params) (line 527).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 517,
+        "note": "Also pushchannel.ts and pushactivation.ts:128.",
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/14",
@@ -184,7 +250,16 @@
         "file": "packages/core-impl/src/plugins/push/pushactivation.ts",
         "line": 438
       },
-      "note": "Push activation syncs the local device registration; Resource.patch on line 436."
+      "note": "Push activation syncs the local device registration; Resource.patch on line 436.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/plugins/push/pushactivation.ts",
+        "line": 438,
+        "note": "Resource.patch on line 436.",
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/18",
@@ -194,7 +269,16 @@
         "file": "packages/core-impl/src/common/lib/client/push.ts",
         "line": 494
       },
-      "note": "push.admin.channelSubscriptions.save(); Resource.post on line 492. Also sent by channel.push.subscribeDevice (plugins/push/pushchannel.ts:26)."
+      "note": "push.admin.channelSubscriptions.save(); Resource.post on line 492. Also sent by channel.push.subscribeDevice (plugins/push/pushchannel.ts:26).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-js",
+        "sends": true,
+        "file": "packages/core-impl/src/common/lib/client/push.ts",
+        "line": 494,
+        "note": "Also pushchannel.ts:26.",
+        "agrees": true
+      }
     },
     {
       "id": "ably-pubsub-js/19",

@@ -5,7 +5,7 @@
   "tool": "read",
   "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
   "provenance": "observed-live",
-  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic re-derivation pending (group 3)",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 15 cases re-derived blind (seed skeptic-2026-11-18:greipio-python), see each case's skeptic field",
   "labeledAt": "2026-11-18",
   "sdk": {
     "id": "greipio-python",
@@ -26,6 +26,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: the SDK has no account or data-deletion call, and has no generic request method."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": false,
+        "note": "No account/users route in greip/.",
+        "agrees": true
       }
     },
     {
@@ -34,6 +41,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: the SDK has no caller-IP geolocation call; its lookup method always sends GET /lookup/ip/{ip}."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": false,
+        "note": "The SDK sends lookup/ip/{ip} and geo/ip/bulk; no bare geo/ip route.",
+        "agrees": true
       }
     },
     {
@@ -44,7 +58,15 @@
         "file": "greip/greip.py",
         "line": 154
       },
-      "note": "bulk_lookup; sent by _make_http_request (requests.get, greip/greip.py:98)."
+      "note": "bulk_lookup; sent by _make_http_request (requests.get, greip/greip.py:98).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": true,
+        "file": "greip/greip.py",
+        "line": 154,
+        "agrees": true
+      }
     },
     {
       "id": "greipio-python/04",
@@ -72,7 +94,15 @@
         "file": "greip/greip.py",
         "line": 193
       },
-      "note": "asn; sent by _make_http_request."
+      "note": "asn; sent by _make_http_request.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": true,
+        "file": "greip/greip.py",
+        "line": 193,
+        "agrees": true
+      }
     },
     {
       "id": "greipio-python/07",
@@ -88,6 +118,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: the SDK has no card BIN lookup call."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": false,
+        "note": "No lookup/bin route in greip/.",
+        "agrees": true
       }
     },
     {
@@ -98,7 +135,15 @@
         "file": "greip/greip.py",
         "line": 221
       },
-      "note": "iban; sent by _make_http_request."
+      "note": "iban; sent by _make_http_request.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": true,
+        "file": "greip/greip.py",
+        "line": 221,
+        "agrees": true
+      }
     },
     {
       "id": "greipio-python/10",
@@ -128,7 +173,15 @@
         "file": "greip/greip.py",
         "line": 185
       },
-      "note": "profanity; sent by _make_http_post_request (requests.post, line 105)."
+      "note": "profanity; sent by _make_http_post_request (requests.post, line 105).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": true,
+        "file": "greip/greip.py",
+        "line": 185,
+        "agrees": true
+      }
     },
     {
       "id": "greipio-python/13",
@@ -138,7 +191,15 @@
         "file": "greip/greip.py",
         "line": 230
       },
-      "note": "payment; sent by _make_http_post_request (requests.post, line 105)."
+      "note": "payment; sent by _make_http_post_request (requests.post, line 105).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": true,
+        "file": "greip/greip.py",
+        "line": 230,
+        "agrees": true
+      }
     },
     {
       "id": "greipio-python/14",
@@ -148,7 +209,15 @@
         "file": "greip/greip.py",
         "line": 133
       },
-      "note": "threats; sent by _make_http_request."
+      "note": "threats; sent by _make_http_request.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": true,
+        "file": "greip/greip.py",
+        "line": 133,
+        "agrees": true
+      }
     },
     {
       "id": "greipio-python/15",
@@ -158,7 +227,15 @@
         "file": "greip/greip.py",
         "line": 213
       },
-      "note": "phone; sent by _make_http_request."
+      "note": "phone; sent by _make_http_request.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-python",
+        "sends": true,
+        "file": "greip/greip.py",
+        "line": 213,
+        "agrees": true
+      }
     }
   ]
 }

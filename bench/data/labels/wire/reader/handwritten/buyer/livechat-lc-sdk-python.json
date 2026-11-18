@@ -5,7 +5,7 @@
   "tool": "read",
   "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
   "provenance": "observed-live",
-  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic re-derivation pending (group 3)",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 40 cases re-derived blind (seed skeptic-2026-11-18:livechat-lc-sdk-python), see each case's skeptic field",
   "labeledAt": "2026-11-18",
   "sdk": {
     "id": "livechat-lc-sdk-python",
@@ -88,7 +88,15 @@
         "file": "livechat/agent/web/api/v36.py",
         "line": 453
       },
-      "note": "sent with self.session.post by the agent 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the agent 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/agent/web/api/v36.py",
+        "line": 453,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/08",
@@ -148,7 +156,15 @@
         "file": "livechat/configuration/api/v36.py",
         "line": 197
       },
-      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/configuration/api/v36.py",
+        "line": 197,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/14",
@@ -168,7 +184,15 @@
         "file": "livechat/configuration/api/v36.py",
         "line": 1509
       },
-      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/configuration/api/v36.py",
+        "line": 1509,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/16",
@@ -188,7 +212,15 @@
         "file": "livechat/configuration/api/v36.py",
         "line": 1627
       },
-      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/configuration/api/v36.py",
+        "line": 1627,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/18",
@@ -246,7 +278,15 @@
         "file": "livechat/configuration/api/v36.py",
         "line": 1017
       },
-      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the configuration 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/configuration/api/v36.py",
+        "line": 1017,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/24",
@@ -346,7 +386,15 @@
         "file": "livechat/customer/web/api/v36.py",
         "line": 619
       },
-      "note": "sent with self.session.post by the customer 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the customer 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/customer/web/api/v36.py",
+        "line": 619,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/34",
@@ -354,6 +402,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: the 3.6 Customer Web client (livechat/customer/web/api/v36.py) has accept_greeting and cancel_greeting but no send_greeting_button_clicked, in any version module."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": false,
+        "note": "No send_greeting_button_clicked method in livechat/ (any version).",
+        "agrees": true
       }
     },
     {
@@ -374,7 +429,15 @@
         "file": "livechat/reports/api/v36.py",
         "line": 295
       },
-      "note": "sent with self.session.post by the reports 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the reports 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/reports/api/v36.py",
+        "line": 295,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/37",
@@ -394,7 +457,15 @@
         "file": "livechat/reports/api/v36.py",
         "line": 206
       },
-      "note": "sent with self.session.post by the reports 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the reports 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/reports/api/v36.py",
+        "line": 206,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/39",
@@ -404,7 +475,15 @@
         "file": "livechat/reports/api/v36.py",
         "line": 116
       },
-      "note": "sent with self.session.post by the reports 3.6 client (the SDK default is the stable version 3.6, livechat/config.py)."
+      "note": "sent with self.session.post by the reports 3.6 client (the SDK default is the stable version 3.6, livechat/config.py).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:livechat-lc-sdk-python",
+        "sends": true,
+        "file": "livechat/reports/api/v36.py",
+        "line": 116,
+        "agrees": true
+      }
     },
     {
       "id": "livechat-lc-sdk-python/40",

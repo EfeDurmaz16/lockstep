@@ -5,7 +5,7 @@
   "tool": "read",
   "source": "Hand read of forcedotcom/SalesforceMobileSDK-Android at 5f3e61386c2cfbc6a0f880e9670aa1e2853c5fc4 (codeload tarball) against the truth named in sdk.truth; draw and rulings by stage c0-labels-handwritten-a (design-pr4.md 9.2 PA-14, 9.4)",
   "provenance": "observed-live",
-  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5): every case read by hand in the SDK source at the pinned sha; no reader or lockstep run was used; skeptic pass pending (group 3)",
+  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5): every case read by hand in the SDK source at the pinned sha; no reader or lockstep run was used; skeptic pass: 10 of 40 cases re-derived blind (seed skeptic-2026-11-18:salesforce-mobilesdk-android), see each case's skeptic field",
   "labeledAt": "2026-11-18",
   "note": "Truth and key normalization as in salesforcepy.json (Postman collection, 209 keys). RestRequest paths are '/services/data/' + apiVersion ('v62.0') + ..., so they match /services/data/v{version}/... Some RestAction templates end in a slash (METADATA '%s/sobjects/%s/'); a trailing slash is not a different route here. Collection entries for a named sobject count as sent when the SDK has a method whose object name is a caller argument. expect.line is the line that writes this route's path (the string literal or template, or the call that joins its segments). When the call that sends it is on another line, the case note names that line. Files are relative to the repository root at the pinned sha. A case with sends false carries the ruling: no method sends it, or the SDK sends a different path, named.",
   "sdk": {
@@ -73,6 +73,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: no listviews route under libs/."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "RestRequest.RestAction has no listviews template; no other libs/ code names it.",
+        "agrees": true
       }
     },
     {
@@ -125,7 +132,16 @@
         "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
         "line": 197
       },
-      "note": "RestAction.LIMITS; getRequestForLimits builds the GET at lines 983-984."
+      "note": "RestAction.LIMITS; getRequestForLimits builds the GET at lines 983-984.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": true,
+        "file": "libs/SalesforceSDK/src/com/salesforce/androidsdk/rest/RestRequest.java",
+        "line": 197,
+        "note": "RestAction.LIMITS; getRequestForLimits at line 982.",
+        "agrees": true
+      }
     },
     {
       "id": "salesforce-mobilesdk-android/10",
@@ -149,6 +165,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "The only ui-api template is ui-api/layout (RestRequest.java:187).",
+        "agrees": true
       }
     },
     {
@@ -173,6 +196,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: the only UI API route under libs/ is GET ui-api/layout/{object} (RestRequest.java:187)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "The only ui-api template is ui-api/layout (RestRequest.java:187).",
+        "agrees": true
       }
     },
     {
@@ -181,6 +211,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: no Bulk API route under libs/."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "No jobs/ingest template in libs/.",
+        "agrees": true
       }
     },
     {
@@ -213,6 +250,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: no compactLayouts route under libs/; describe is GET /sobjects/{type}/describe/ (RestRequest.java:176)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "DESCRIBE sends sobjects/{type}/describe/ (RestRequest.java:175); no compactLayouts route.",
+        "agrees": true
       }
     },
     {
@@ -257,6 +301,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: no Tooling API route under libs/."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "No tooling template in libs/.",
+        "agrees": true
       }
     },
     {
@@ -289,6 +340,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: no invocable actions route under libs/."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "No actions/standard template in libs/.",
+        "agrees": true
       }
     },
     {
@@ -333,6 +391,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: no appMenu route under libs/."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "No appMenu template in libs/.",
+        "agrees": true
       }
     },
     {
@@ -381,6 +446,13 @@
       "expect": {
         "sends": false,
         "ruling": "No method sends it: no support/dataCategoryGroups route under libs/."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:salesforce-mobilesdk-android",
+        "sends": false,
+        "note": "No support/dataCategoryGroups template in libs/.",
+        "agrees": true
       }
     }
   ]

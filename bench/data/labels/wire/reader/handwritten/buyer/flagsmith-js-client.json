@@ -5,7 +5,7 @@
   "tool": "read",
   "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
   "provenance": "observed-live",
-  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic re-derivation pending (group 3)",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 4 of 4 cases re-derived blind (seed skeptic-2026-11-18:flagsmith-js-client), see each case's skeptic field",
   "labeledAt": "2026-11-18",
   "sdk": {
     "id": "flagsmith-js-client",
@@ -26,6 +26,13 @@
       "expect": {
         "sends": false,
         "ruling": "No code requests the environment document: this is the browser and React Native client, which evaluates flags remotely through GET /flags/ and the identities endpoints; local evaluation is a server-side SDK feature."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-js-client",
+        "sends": false,
+        "note": "No environment-document route in the client.",
+        "agrees": true
       }
     },
     {
@@ -36,7 +43,15 @@
         "file": "flagsmith-core.ts",
         "line": 245
       },
-      "note": "getFlags without an identity; getJSON defaults to GET (line 879). api defaults to https://edge.api.flagsmith.com/api/v1/ (line 53)."
+      "note": "getFlags without an identity; getJSON defaults to GET (line 879). api defaults to https://edge.api.flagsmith.com/api/v1/ (line 53).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-js-client",
+        "sends": true,
+        "file": "flagsmith-core.ts",
+        "line": 245,
+        "agrees": true
+      }
     },
     {
       "id": "flagsmith-js-client/03",
@@ -46,7 +61,15 @@
         "file": "flagsmith-core.ts",
         "line": 235
       },
-      "note": "getFlags with an identifier and no traits; getJSON with no method sends GET."
+      "note": "getFlags with an identifier and no traits; getJSON with no method sends GET.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-js-client",
+        "sends": true,
+        "file": "flagsmith-core.ts",
+        "line": 235,
+        "agrees": true
+      }
     },
     {
       "id": "flagsmith-js-client/04",
@@ -56,7 +79,15 @@
         "file": "flagsmith-core.ts",
         "line": 218
       },
-      "note": "getFlags with an identity that has traits."
+      "note": "getFlags with an identity that has traits.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-js-client",
+        "sends": true,
+        "file": "flagsmith-core.ts",
+        "line": 218,
+        "agrees": true
+      }
     }
   ]
 }
