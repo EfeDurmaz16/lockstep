@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cursorAt } from "../src/source/cursor.js";
-import { digestOf, sniffDialect } from "../src/source/document.js";
+import { contentDigest, sniffDialect } from "../src/source/document.js";
 import { loadApi } from "../src/source/load.js";
 
 const MULTIFILE = resolve("test/fixtures/multifile");
@@ -26,7 +26,7 @@ describe("loadApi", () => {
     const sizes = ["openapi.yaml", "parameters/id.yaml", "schemas/widget.yaml"].map((name) => statSync(join(MULTIFILE, name)).size);
     expect(doc.files.map((file) => file.bytes)).toEqual(sizes);
     expect(doc.inputBytes).toBe(sizes.reduce((sum, size) => sum + size, 0));
-    expect(doc.files[1]!.digest).toBe(digestOf(readFileSync(join(MULTIFILE, "parameters/id.yaml"))));
+    expect(doc.files[1]!.digest).toBe(contentDigest(readFileSync(join(MULTIFILE, "parameters/id.yaml"))));
     expect(doc.text).toBe(readFileSync(join(MULTIFILE, "openapi.yaml"), "utf8"));
     // The schema file is hoisted under its name; the parameter file is inlined where it was used.
     expect(doc.get("#/components/schemas/widget/title")).toBe("Widget");

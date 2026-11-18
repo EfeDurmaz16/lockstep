@@ -46,7 +46,7 @@ export interface SourceDocument {
 }
 
 /** sha256 of the bytes (a string is read as UTF-8). */
-export function digestOf(bytes: string | Uint8Array): Digest {
+export function contentDigest(bytes: string | Uint8Array): Digest {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 

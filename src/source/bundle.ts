@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, normalize, relative, resolve, sep } from "node:path";
 import { HTTP_METHODS } from "../ir.js";
 import type { OverlayAuth, SpecOverlay } from "../overlay.js";
-import { digestOf, parseSpecText, type Digest } from "./document.js";
+import { contentDigest, parseSpecText, type Digest } from "./document.js";
 import { isRecord, type JsonObject } from "./json.js";
 import { decodePointerPart, escapePointerPart, pointerGet, pointerOf } from "./pointers.js";
 
@@ -287,7 +287,7 @@ function childSlot(slot: Slot, key: string): Slot {
 /** A position in the bundled document, as a parent chain: built per node, turned into a pointer only when recorded. */
 type At = { readonly up: At; readonly key: string } | undefined;
 
-function keysOf(at: At): string[] {
+function atKeys(at: At): string[] {
   const keys: string[] = [];
   for (let cur = at; cur; cur = cur.up) keys.push(cur.key);
   return keys.reverse();
@@ -335,7 +335,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
       if (found !== undefined && !remoteRead.has(abs)) {
         remoteRead.add(abs);
         const json = JSON.stringify(found) ?? "";
-        read.push({ abs, remote: true, bytes: Buffer.byteLength(json), digest: digestOf(json) });
+        read.push({ abs, remote: true, bytes: Buffer.byteLength(json), digest: contentDigest(json) });
       }
       return found;
     }
@@ -344,7 +344,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
     if (existsSync(abs)) {
       const bytes = readFileSync(abs);
       parsed = parseSpecText(bytes.toString("utf8"));
-      read.push({ abs, remote: false, bytes: bytes.length, digest: digestOf(bytes) });
+      read.push({ abs, remote: false, bytes: bytes.length, digest: contentDigest(bytes) });
     }
     files.set(abs, parsed);
     return parsed;
@@ -426,14 +426,14 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
   function inline(target: Target, slot: Slot, stack: Set<string>, at: At): unknown {
     const key = `${target.abs}${target.pointer}`;
     if (inlined.has(key)) {
-      const base = keysOf(at);
+      const base = atKeys(at);
       for (const entry of inlineLogs.get(key) ?? []) log.push({ keys: [...base, ...entry.rel], origin: entry.origin });
       return structuredClone(inlined.get(key));
     }
     if (stack.has(key) || budget <= 0) return undefined;
     const value = targetValue(target);
     if (value === undefined) return undefined;
-    const base = keysOf(at);
+    const base = atKeys(at);
     const mark = log.length;
     log.push({ keys: base, origin: originOf(target) });
     stack.add(key);
@@ -495,7 +495,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
   while (jobs.length) {
     const job = jobs.shift()!;
     const at: At = [...containerKeys, job.name].reduce<At>((up, key) => ({ up, key }), undefined);
-    log.push({ keys: keysOf(at), origin: originOf(job.target) });
+    log.push({ keys: atKeys(at), origin: originOf(job.target) });
     homes.set(job.name, walk(job.value, job.target.abs, new Set(), "schema", at));
   }
   const origins = new Map<string, BundleOrigin>();

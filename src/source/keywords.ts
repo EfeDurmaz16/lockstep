@@ -90,7 +90,7 @@ const ROWS: readonly Row[] = [
   ["pathItem", "get put post delete options head patch trace query parameters additionalOperations", ALL, LOWERED],
   ["pathItem", "summary description", OAS3, LOWERED],
   ["pathItem", "servers", OAS3, degraded("operation.servers", "a path item's servers are not applied")],
-  ["pathItem", `${SCHEMA_STRUCTURAL}`, ALL, STRUCTURAL],
+  ["pathItem", SCHEMA_STRUCTURAL, ALL, STRUCTURAL],
   ["pathItem", "title example examples default deprecated externalDocs", ALL, ANNOTATION],
   ["pathItem", "summary description", SWAGGER2, ANNOTATION],
 

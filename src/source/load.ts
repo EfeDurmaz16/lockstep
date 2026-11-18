@@ -4,7 +4,7 @@ import type { SpecOverlay } from "../overlay.js";
 import { applyOverlay, applyOverlayOperationIds, bundleWithTrace, type BundleTrace } from "./bundle.js";
 import {
   dialectOf,
-  digestOf,
+  contentDigest,
   filesDigest,
   parseSpecText,
   sniffDialect,
@@ -87,7 +87,7 @@ function lazyFile(uri: string, role: SourceFile["role"], text: string): SourceFi
     uri,
     role,
     get digest(): Digest {
-      return (digest ??= digestOf(text));
+      return (digest ??= contentDigest(text));
     },
     get bytes(): number {
       return (bytes ??= Buffer.byteLength(text));
