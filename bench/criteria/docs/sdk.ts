@@ -175,7 +175,9 @@ export const r1 = defineCriterion({
 });
 
 
-// v2: the write is idempotentCreate() from bench/core/roles.ts (it replaced a local keyedWrite).
+// v2: the write is idempotentCreate() from bench/core/roles.ts (it replaced a local keyedWrite), and a
+// declared header that is never generated counts as a gap even when the unkeyed write is not retried
+// (v1 passed an SDK that sent the write once with no key).
 export const r2 = defineCriterion({
   id: "docs/R2",
   area: "docs",
@@ -216,8 +218,10 @@ export const r2 = defineCriterion({
       const sameMint = header && plain.wire.length > 1 ? new Set(plain.wire.map((exchange) => requestHeader(exchange, header))).size === 1 : undefined;
       evidence.push({ kind: "wire", summary: `${SURFACE_LABEL[target]}: ${header ? `header ${header}` : "no declared idempotency header"}; caller key on ${keys.filter((key) => key === callerKey).length}/${keys.length} attempts; no-key write sent ${plain.wire.length} times${minted ? `, minted ${minted.slice(0, 12)}` : ""}` });
       if (header && !consistent) weak.push(`${SURFACE_LABEL[target]}: a caller idempotency key is not on every retry`);
-      if (header && plain.wire.length > 1 && !minted) weak.push(`${SURFACE_LABEL[target]}: a declared idempotency header is not auto-generated on a retried write`);
-      if (header && minted && !sameMint) weak.push(`${SURFACE_LABEL[target]}: the generated key changes between attempts`);
+      // The rule: a key is generated for each non-GET call. A write sent once with no key has none,
+      // whether or not the SDK then retried it.
+      if (header && !minted) weak.push(`${SURFACE_LABEL[target]}: a declared idempotency header is not generated for a write sent without one (${plain.wire.length} attempt(s))`);
+      if (header && minted && sameMint === false) weak.push(`${SURFACE_LABEL[target]}: the generated key changes between attempts`);
       if (!header && plain.wire.length > 1) weak.push(`${SURFACE_LABEL[target]}: a write with no declared idempotency header is replayed ${plain.wire.length} times`);
     }
     if (!evidence.length) return ctx.unknown(anyToolchain ?? "no SDK host could run", evidence);
@@ -225,7 +229,7 @@ export const r2 = defineCriterion({
       const hard = weak.filter((item) => /not on every retry|is replayed/.test(item));
       return hard.length ? ctx.fail(weak.join("; "), evidence) : ctx.partial(weak.join("; "), evidence);
     }
-    return ctx.pass(header ? `a caller idempotency key is reused on every retry of ${opKey} and a key is generated for an unkeyed retried write` : "with no declared idempotency header, a write is not replayed and a caller key is honored", evidence);
+    return ctx.pass(header ? `a caller idempotency key is reused on every retry of ${opKey} and every SDK generates one for a write sent without it` : "with no declared idempotency header, a write is not replayed and a caller key is honored", evidence);
   },
   redFixtures: [
     {
