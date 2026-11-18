@@ -1,7 +1,7 @@
 // The RunContext the runner hands a criterion for one (criterion, subject): a scratch dir, a
 // recording server, hosts for the subject's surfaces, the ToolRunner, facts and labels.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { bindingsFor, loadSpecFor } from "../../src/surface/manifest.js";
 import { startRecordingServer, startWorker, type LoadSpec, type RecordingServer, type WorkerClient, type WorkerTarget } from "../../src/wirekit/index.js";
 import type { ApplyContext, RunContext, VerdictDraft } from "./criterion.js";
@@ -54,6 +54,19 @@ export function defaultLoadSpec(subject: Subject, target: WorkerTarget, override
   return { ...base, credentials, bindings: bindingsFor(subject.manifest, target), ...overrides };
 }
 
+/**
+ * The selftest or run dir a subject lives in, when the bench deletes that dir after the run
+ * (`<cache>/selftest/<id>` or `<cache>/runs/<id>`); undefined for stable cache entries and paths
+ * outside the cache.
+ */
+export function ephemeralRoot(env: BenchEnv, root: string): string | undefined {
+  const cache = resolve(env.cacheDir);
+  const rel = relative(cache, resolve(root));
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return undefined;
+  const [top, id] = rel.split(sep);
+  return (top === "selftest" || top === "runs") && id ? join(cache, top, id) : undefined;
+}
+
 export interface ContextOptions {
   env: BenchEnv;
   subject: Subject;
@@ -104,7 +117,10 @@ export function createRunContext(options: ContextOptions): OwnedRunContext {
         callTimeoutMs: Math.min(options.callTimeoutMs ?? 60_000, remaining),
         startTimeoutMs: Math.min(120_000, remaining),
         scratch: hostScratch,
-        cacheDir: join(env.cacheDir, "hosts"),
+        // A compiled host is keyed by its module dir, so caching one for a throwaway copy (a red
+        // fixture, a per-run copy) in the shared cache only fills the disk. Those cache inside the
+        // selftest or run dir, which the bench deletes when it ends.
+        cacheDir: join(ephemeralRoot(env, subject.root) ?? env.cacheDir, "hosts"),
       });
       workers.push(worker);
       return worker;
