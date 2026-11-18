@@ -7,6 +7,8 @@ export interface RegistryRow {
   name: string;
   hidden: boolean;
   group?: string;
+  /** The row's source line. */
+  line: string;
 }
 
 export function registryRows(root: string): RegistryRow[] | undefined {
@@ -14,7 +16,7 @@ export function registryRows(root: string): RegistryRow[] | undefined {
   if (!existsSync(path)) return undefined;
   return readFileSync(path, "utf8")
     .split("\n")
-    .map((line) => /^\s*\{\s*name:\s*"([^"]+)"(.*)$/.exec(line))
-    .filter((match): match is RegExpExecArray => Boolean(match))
-    .map((match) => ({ name: match[1]!, hidden: /\bhidden:\s*true\b/.test(match[2]!), ...(/group:\s*"([^"]+)"/.exec(match[2]!)?.[1] ? { group: /group:\s*"([^"]+)"/.exec(match[2]!)![1]! } : {}) }));
+    .map((line) => ({ line, match: /^\s*\{\s*name:\s*"([^"-][^"]*)"(.*)$/.exec(line) }))
+    .filter((entry): entry is { line: string; match: RegExpExecArray } => Boolean(entry.match) && /\bgroup:\s*"/.test(entry.line))
+    .map(({ line, match }) => ({ name: match[1]!, hidden: /\bhidden:\s*true\b/.test(match[2]!), group: /group:\s*"([^"]+)"/.exec(match[2]!)![1]!, line }));
 }

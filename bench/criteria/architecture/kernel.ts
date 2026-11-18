@@ -6,6 +6,7 @@ import { defineCriterion } from "../../core/criterion.js";
 import { kernelLint, LAB_FILES } from "../../core/lint.js";
 import { runProcess } from "../../core/proc.js";
 import type { EvidenceRef } from "../../core/types.js";
+import { registryRows } from "../registry-rows.js";
 import { fakeTree, filler, sourceFiles } from "./support.js";
 
 const TOOL = ["tool", "fixture"] as const;
@@ -123,7 +124,7 @@ export const ar06 = defineCriterion({
     const cliLines = readFileSync(cliPath, "utf8").split("\n").length - 1;
     evidence.push({ kind: "file", summary: `src/cli.ts: ${cliLines} lines` });
     const table = join(root, "src", "commands", "index.ts");
-    const rows = existsSync(table) ? readFileSync(table, "utf8").split("\n").filter((line) => /^\s*\{\s*name:\s*"/.test(line)) : [];
+    const rows = (registryRows(root) ?? []).map((row) => row.line);
     const eager = rows.filter((line) => !/load:\s*lazy\(\(\)\s*=>\s*import\(/.test(line) && !/load:\s*\(\)\s*=>\s*import\(/.test(line));
     const staticImports = existsSync(table) ? [...readFileSync(table, "utf8").matchAll(/^import\s+(?!type\b)[^;]*from\s+"\.\/(?!registry)[^"]+"/gm)].length : 0;
     evidence.push({ kind: "file", summary: `registry: ${rows.length} rows, ${eager.length} without a lazy import, ${staticImports} value imports of command modules` });
@@ -147,7 +148,7 @@ export const ar06 = defineCriterion({
     {
       id: "fat-cli",
       describe: "src/cli.ts is 250 lines",
-      build: (fx) => fakeTree(fx, "tree", { "src/cli.ts": filler(250), "src/commands/index.ts": '{ name: "x", load: lazy(() => import("./x.js")) },\n' }),
+      build: (fx) => fakeTree(fx, "tree", { "src/cli.ts": filler(250), "src/commands/index.ts": '  { name: "x", group: "provider", load: lazy(() => import("./x.js")) },\n' }),
     },
   ],
 });

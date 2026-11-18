@@ -70,6 +70,17 @@ async function readSurface(ctx: RunContext, target: WorkerTarget, source: FactSo
   return { source, value: reached.length ? reached.join(",") : "(none)", how: "behavior", detail: `${candidates.length} candidates tried` };
 }
 
+/** The banner `lockstep serve <kit spec>` prints tells the user which env var the SDK, CLI and MCP read. */
+async function serveBanner(ctx: RunContext): Promise<FactReading> {
+  const spec = ["openapi.yaml", "openapi.json", "openapi.yml", "schema.graphql"].map((name) => join(ctx.subject.root, name)).find((path) => existsSync(path));
+  if (!ctx.subject.lockstepCli) return { source: "serve-banner", unreadable: "no Lockstep build for this subject", how: "behavior" };
+  if (!spec) return { source: "serve-banner", unreadable: "the kit carries no spec copy", how: "behavior" };
+  const run = await ctx.tool.run("serve", [spec, "--port", "0"], { cwd: ctx.scratch, timeoutMs: 4_000 });
+  const banner = run.stdout + run.stderr;
+  const name = [...banner.matchAll(NAME)].find((match) => /read|export|env/i.test(banner.slice(Math.max(0, (match.index ?? 0) - 80), (match.index ?? 0) + 40)))?.[0] ?? banner.match(NAME)?.[0];
+  return name ? { source: "serve-banner", value: name, how: "behavior", detail: banner.split("\n").find((line) => line.includes(name))?.trim().slice(0, 160) } : { source: "serve-banner", unreadable: "the serve banner names no credential env", how: "behavior" };
+}
+
 export const credentialEnv: Fact = {
   id: "credential.env",
   describe: "one credential env name on every surface: TypeScript, Python, Go, the CLI, the MCP server, the mcp module, README and AGENTS.md",
@@ -88,6 +99,7 @@ export const credentialEnv: Fact = {
       const name = firstNamed(text, candidates);
       readings.push(text === undefined ? { source, unreadable: `${file} is not in the kit`, how: "file" } : name ? { source, value: name, how: "file" } : { source, unreadable: `${file} names no credential env`, how: "file" });
     }
+    readings.push(await serveBanner(ctx));
     return readings;
   },
 };

@@ -46,6 +46,8 @@ export interface ScoreOptions {
   withCriterion: ReadonlySet<string>;
   /** Rows whose criterion this plan ran. Default: every row with a criterion. */
   ran?: ReadonlySet<string>;
+  /** The plan was filtered (--id, --owner): the area is reported, never graded. */
+  partialPlan?: boolean;
 }
 
 export function scoreArea(rubric: Rubric, verdicts: readonly Verdict[], subjects: readonly Subject[], policy: GradePolicy, options: ScoreOptions): AreaScore {
@@ -84,7 +86,8 @@ export function scoreArea(rubric: Rubric, verdicts: readonly Verdict[], subjects
   if (rubric.rows.length > 0 && notApplicable / rubric.rows.length > policy.naWarnShare) warnings.push(`${notApplicable} of ${rubric.rows.length} rows are not-applicable (more than ${Math.round(policy.naWarnShare * 100)}%)`);
   if (!real) warnings.push("no real subject: house fixtures and traps can fail a row but never grade an area");
   if (notRun.length) warnings.push(`${notRun.length} rows with a criterion were not run by this plan`);
-  const grade = notRun.length ? "ungraded" : gradeArea({ area: rubric.area, score, applicable, buyerFirst }, real, policy);
+  if (options.partialPlan) warnings.push("a filtered plan (--id or --owner) is reported, never graded");
+  const grade = notRun.length || options.partialPlan ? "ungraded" : gradeArea({ area: rubric.area, score, applicable, buyerFirst }, real, policy);
   return {
     area: rubric.area,
     rows: rubric.rows.length,

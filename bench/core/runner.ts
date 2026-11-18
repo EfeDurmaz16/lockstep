@@ -224,8 +224,9 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
 
   // Facts on the tier's fact kits.
   const factResults: RunResult["facts"] = [];
+  const factSubjects: Subject[] = [];
   if (plan.includeFacts && facts.length) {
-    const factSubjects = (await Promise.all(config.factKits.map((specId) => resolve({ kind: "kit", specId })))).filter((subject): subject is Subject => Boolean(subject));
+    factSubjects.push(...(await Promise.all(config.factKits.map((specId) => resolve({ kind: "kit", specId })))).filter((subject): subject is Subject => Boolean(subject)));
     for (const subject of factSubjects) {
       for (const fact of facts) {
         const begun = performance.now();
@@ -256,12 +257,12 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
       verdicts.filter((verdict) => verdict.criterion.startsWith(`${area}/`)),
       areaSubjects.get(area) ?? [],
       policy,
-      { withCriterion, ran },
+      { withCriterion, ran, partialPlan: filtered },
     ),
   );
 
   const wallMs = Math.round(performance.now() - started);
-  const subjects = [...new Map([...areaSubjects.values()].flat().map((subject) => [subject.id, subject])).values()];
+  const subjects = [...new Map([...[...areaSubjects.values()].flat(), ...factSubjects].map((subject) => [subject.id, subject])).values()];
   const tmpAfter = tmpEntries();
   const result: RunResult = {
     commit: env.commit,
