@@ -20,6 +20,8 @@ export interface PrecisionTable {
   schema: "lockstep.precision/v1";
   corpusHash: string;
   date: string;
+  /** Which build's outputs the numbers describe: recorded regrade outputs of an old commit, or a live run. */
+  outputs?: string;
   cells: PrecisionCell[];
 }
 
@@ -61,7 +63,7 @@ export function loadPrecision(packageRootDir: string = defaultPackageRoot()): Pr
       ![cell.n, cell.defect, cell.trueNotDefect, cell.false, cell.lowerBound].every((value) => typeof value === "number" && Number.isFinite(value));
     if (bad) throw new Error(`${path}: cell ${index} is malformed`);
   }
-  return { schema: "lockstep.precision/v1", corpusHash: String(parsed.corpusHash ?? ""), date: String(parsed.date ?? ""), cells };
+  return { schema: "lockstep.precision/v1", corpusHash: String(parsed.corpusHash ?? ""), date: String(parsed.date ?? ""), ...(typeof parsed.outputs === "string" ? { outputs: parsed.outputs } : {}), cells };
 }
 
 export function precisionFor(table: PrecisionTable, kind: string, evidenceClass: EvidenceClass): PrecisionCell | undefined {

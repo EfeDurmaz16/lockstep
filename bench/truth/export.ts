@@ -20,7 +20,22 @@ export function exportPrecision(scores: readonly ToolScore[], corpusHash: string
       for (let index = 0; index < cell.false; index += 1) addToCell(cells, cell.kind, cell.evidenceClass, "false");
     }
   }
-  return { schema: "lockstep.precision/v1", corpusHash, date, cells: finishCells(cells) };
+  return { schema: "lockstep.precision/v1", corpusHash, date, outputs: outputsOf(scores), cells: finishCells(cells) };
+}
+
+/** The commit whose outputs the recorded data sets hold (the regrade runs every label file names). */
+export const RECORDED_BUILD = "9338690";
+
+/**
+ * Which build the exported numbers describe. Recorded sets are constants of the label files (outputs
+ * of the regrade build); only live sets measure the build that ran the export.
+ */
+function outputsOf(scores: readonly ToolScore[]): string {
+  const exported = scores.filter((score) => !(REFERENCE_TOOLS as readonly string[]).includes(score.tool) && score.inPrecision);
+  const live = exported.filter((score) => score.mode === "live").length;
+  const recorded = exported.length - live;
+  if (live === 0) return `recorded outputs of build ${RECORDED_BUILD} for all ${recorded} tool sets; these numbers do not move with a newer build until truth runs live`;
+  return `${live} tool sets live from the exporting build, ${recorded} from recorded outputs of build ${RECORDED_BUILD}`;
 }
 
 export function precisionJson(table: PrecisionTable): string {
