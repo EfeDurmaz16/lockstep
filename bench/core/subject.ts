@@ -63,7 +63,9 @@ export async function loadExemplar(id: string, cacheDir: string): Promise<Subjec
 
 /** Read a kit dir into a subject (a cached kit, or a copy a red fixture mutated). */
 export function kitSubject(dir: string, options: { specId?: string; specFile?: string; real: boolean; lockstepCli?: string; producer: Producer; label: string; seed?: string; generateFailed?: string }): Subject {
-  const manifest = existsSync(join(dir, "surface-manifest.v2.json")) || existsSync(join(dir, "surface-manifest.json")) ? readSurfaceManifest(dir).manifest : undefined;
+  // A failed generate leaves whatever it wrote before it stopped (a v1 manifest without ir.json, for
+  // one): that is not a kit to read, and nothing of its area runs on it.
+  const manifest = !options.generateFailed && (existsSync(join(dir, "surface-manifest.v2.json")) || existsSync(join(dir, "surface-manifest.json"))) ? readSurfaceManifest(dir).manifest : undefined;
   const subject: Subject = {
     id: subjectId(options.seed ?? `kit\0${dir}`),
     kind: "kit",

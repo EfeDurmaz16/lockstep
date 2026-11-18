@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildHash, buildKit, kitKey, pinnedSpec, SpecNotPinned } from "../core/kits.js";
+import { benchEnv } from "../core/paths.js";
+import { GenerateFailed, resolveSubject } from "../core/subject.js";
 
 let dir: string;
 let cli: string;
@@ -72,6 +74,25 @@ describe("buildKit", () => {
     expect(first).toMatchObject({ exit: 1, cached: false });
     expect(first.stderrTail).toContain("boom");
     expect(await buildKit({ specId: `file:${join(dir, "spec.yaml")}`, lockstepCli: cli }, cache)).toMatchObject({ exit: 1, cached: true });
+  });
+
+  // F1: a generate that fails after writing part of the kit (a v1 surface manifest, no ir.json, as
+  // pagerduty's strict-tsc failure does) must still reach the runner as a failed kit, never unresolved.
+  it("hands the runner a failed kit even when the failed generate left a partial manifest", async () => {
+    writeFileSync(
+      cli,
+      `import { mkdirSync, writeFileSync } from "node:fs"; import { join } from "node:path";
+const [command, , , out] = process.argv.slice(2);
+if (command === "generate") { mkdirSync(out, { recursive: true }); writeFileSync(join(out, "surface-manifest.json"), "{}"); process.stderr.write("strict typecheck FAILED: 42 errors\\n"); process.exit(1); }
+process.exit(2);
+`,
+    );
+    const env = { ...benchEnv(), cacheDir: join(dir, "cache"), lockstepCli: cli };
+    const error = await resolveSubject({ kind: "kit", specId: `file:${join(dir, "spec.yaml")}`, lockstepCli: cli }, env).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(GenerateFailed);
+    const subject = (error as GenerateFailed).subject;
+    expect(subject.generateFailed).toMatch(/strict typecheck FAILED/);
+    expect(subject.manifest).toBeUndefined();
   });
 
   it("resolves house examples, traps and corpus gate ids, and refuses an unpinned id", () => {
