@@ -14,10 +14,11 @@
  * module declares them, so an older Lockstep kit still builds; asking for one it lacks
  * is a host failure on that call.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { goToolEnv } from "../env.js";
 import { WirekitError } from "../protocol.js";
 import type { HostProgram } from "./index.js";
 
@@ -824,8 +825,39 @@ func main() {
 
 const GO_BUILD_ENV = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", GOFLAGS: "-mod=mod", CGO_ENABLED: "0" };
 
-function goVersion(): string | undefined {
-  const probe = spawnSync("go", ["version"], { env: { ...process.env, ...GO_BUILD_ENV }, encoding: "utf8" });
+/**
+ * Run the Go toolchain without blocking the event loop: recording servers in this process keep
+ * answering while a host builds. The child gets the allowlisted env plus Go's own state dirs.
+ */
+function goTool(args: string[], options: { cwd?: string; timeoutMs: number }): Promise<{ status: number | null; stdout: string; stderr: string; error?: string }> {
+  return new Promise((done) => {
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn("go", args, { cwd: options.cwd, env: goToolEnv(GO_BUILD_ENV), stdio: ["ignore", "pipe", "pipe"] });
+    } catch (error) {
+      done({ status: null, stdout: "", stderr: "", error: error instanceof Error ? error.message : String(error) });
+      return;
+    }
+    let stdout = "";
+    let stderr = "";
+    child.stdout!.setEncoding("utf8");
+    child.stderr!.setEncoding("utf8");
+    child.stdout!.on("data", (chunk: string) => (stdout += chunk));
+    child.stderr!.on("data", (chunk: string) => (stderr += chunk));
+    const timer = setTimeout(() => child.kill("SIGKILL"), options.timeoutMs);
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      done({ status: null, stdout, stderr, error: error.message });
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
+async function goVersion(): Promise<string | undefined> {
+  const probe = await goTool(["version"], { timeoutMs: 30_000 });
   if (probe.status !== 0) return undefined;
   return /go\d+(?:\.\d+)*/.exec(probe.stdout)?.[0] ?? probe.stdout.trim();
 }
@@ -863,11 +895,11 @@ function declared(dir: string): { options: string[]; constructors: Set<string> }
  * The Go host for a kit module (`spec.entry` is the module directory). Without a Go toolchain this
  * rejects with toolchain-missing; a module that does not build rejects with start-failed.
  */
-export function goHost(spec: { entry: string; client?: { export?: string } }, scratch: string, cacheDir?: string): HostProgram {
+export async function goHost(spec: { entry: string; client?: { export?: string } }, scratch: string, cacheDir?: string): Promise<HostProgram> {
   const moduleDir = resolve(spec.entry);
   const goMod = join(moduleDir, "go.mod");
   if (!existsSync(goMod)) throw new WirekitError("start-failed", `no go.mod in ${moduleDir}`);
-  const version = goVersion();
+  const version = await goVersion();
   if (!version) throw new WirekitError("toolchain-missing", "toolchain-missing: go (no go toolchain on PATH)");
   const modText = readFileSync(goMod, "utf8");
   const module = /^module\s+(\S+)/m.exec(modText)?.[1];
@@ -894,9 +926,9 @@ export function goHost(spec: { entry: string; client?: { export?: string } }, sc
       writeFileSync(join(work, "go.mod"), `module wirekitgohost\n\ngo ${floor}\n\nrequire ${module} ${requireVersion(module)}\n\nreplace ${module} => ${moduleDir}\n`);
       writeFileSync(join(work, "main.go"), source);
       const output = join(work, process.platform === "win32" ? "wirekit-go-host.exe" : "wirekit-go-host");
-      const build = spawnSync("go", ["build", "-o", output, "."], { cwd: work, env: { ...process.env, ...GO_BUILD_ENV }, encoding: "utf8", timeout: 240_000 });
+      const build = await goTool(["build", "-o", output, "."], { cwd: work, timeoutMs: 240_000 });
       if (build.status !== 0) {
-        const detail = `${build.stdout ?? ""}\n${build.stderr ?? ""}`.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 6).join("; ");
+        const detail = `${build.stdout}\n${build.stderr}\n${build.error ?? ""}`.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 6).join("; ");
         if (cacheDir) rmSync(work, { recursive: true, force: true });
         throw new WirekitError("start-failed", `the Go host did not build against ${module}: ${detail || `exit ${build.status}`}`);
       }
