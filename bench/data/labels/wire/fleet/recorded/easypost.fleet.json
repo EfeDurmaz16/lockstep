@@ -1,0 +1,888 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:easypost-node",
+      "label": "easypost-node",
+      "judged": true
+    },
+    {
+      "id": "sdk:easypost-python",
+      "label": "easypost-python",
+      "judged": false
+    },
+    {
+      "id": "sdk:easypost-go",
+      "label": "easypost-go",
+      "judged": false
+    },
+    {
+      "id": "sdk:easypost-ruby",
+      "label": "easypost-ruby",
+      "judged": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/carrier_accounts/{id}: easypost-node sends DELETE and PATCH, easypost-ruby sends DELETE and GET and PUT",
+      "detail": "Surfaces disagree on the HTTP verb for /carrier_accounts/{}. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /carrier_accounts/{}",
+        "PATCH /carrier_accounts/{}",
+        "PUT /carrier_accounts/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/carrier_account.rb",
+          "line": 39,
+          "where": "EasyPost.retrieve"
+        },
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/carrier_account_service.ts",
+          "line": 59,
+          "where": "CarrierAccountService.update"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/carrier_account.rb",
+          "line": 53,
+          "where": "EasyPost.update"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/users/{id}: easypost-node sends DELETE and GET and PATCH, easypost-ruby sends DELETE and GET and PUT",
+      "detail": "Surfaces disagree on the HTTP verb for /users/{}. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "PATCH /users/{}",
+        "PUT /users/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/user_service.ts",
+          "line": 66,
+          "where": "UserService.update"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/user.rb",
+          "line": 29,
+          "where": "EasyPost.update"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/beta: 5 operations in other SDKs, missing in easypost-ruby",
+      "detail": "easypost-ruby has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /beta/financial_connections_sessions",
+        "POST /beta/rates",
+        "POST /beta/referral_customers/payment_method",
+        "POST /beta/referral_customers/refunds",
+        "POST /beta/setup_intents"
+      ],
+      "surfaces": [
+        "sdk:easypost-ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/beta_referral_customer_service.ts",
+          "line": 92,
+          "where": "BetaReferralCustomerService.createBankAccountClientSecret"
+        },
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/beta_rate_service.ts",
+          "line": 27,
+          "where": "BetaRateService.retrieveStatelessRates"
+        },
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/beta_referral_customer_service.ts",
+          "line": 33,
+          "where": "BetaReferralCustomerService.addPaymentMethod"
+        },
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/beta_referral_customer_service.ts",
+          "line": 50,
+          "where": "BetaReferralCustomerService.refundByAmount"
+        },
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/beta_referral_customer_service.ts",
+          "line": 80,
+          "where": "BetaReferralCustomerService.createCreditCardClientSecret"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/claims: 3 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /claims",
+        "GET /claims/{}",
+        "POST /claims/{}/cancel"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/claim.rb",
+          "line": 8,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/claim.rb",
+          "line": 15,
+          "where": "EasyPost.retrieve"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/claim.rb",
+          "line": 39,
+          "where": "EasyPost.cancel"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/end_shippers: 3 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "GET /end_shippers",
+        "POST /end_shippers",
+        "GET /end_shippers/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/end_shipper.rb",
+          "line": 23,
+          "where": "EasyPost.all"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/end_shipper.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/end_shipper.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/referral_customers: 3 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /referral_customers",
+        "POST /referral_customers/payment_method",
+        "POST /referral_customers/refunds"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/referral_customer.rb",
+          "line": 8,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/beta_referral_customer.rb",
+          "line": 13,
+          "where": "EasyPost.add_payment_method"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/beta_referral_customer.rb",
+          "line": 29,
+          "where": "EasyPost.refund_by_amount"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/addresses: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /addresses",
+        "GET /addresses/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/address.rb",
+          "line": 24,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/address.rb",
+          "line": 53,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/batches: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /batches",
+        "GET /batches/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/batch.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/batch.rb",
+          "line": 22,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/customs_infos: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /customs_infos",
+        "GET /customs_infos/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/customs_info.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/customs_info.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/customs_items: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /customs_items",
+        "GET /customs_items/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/customs_item.rb",
+          "line": 8,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/customs_item.rb",
+          "line": 15,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/insurances: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /insurances",
+        "GET /insurances/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/insurance.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/insurance.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/orders: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /orders",
+        "GET /orders/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/order.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/order.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/parcels: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /parcels",
+        "GET /parcels/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/parcel.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/parcel.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/pickups: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /pickups",
+        "GET /pickups/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/pickup.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/pickup.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/rates: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /rates",
+        "GET /rates/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/beta_rate.rb",
+          "line": 9,
+          "where": "EasyPost.retrieve_stateless_rates"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/rate.rb",
+          "line": 6,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/refunds: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /refunds",
+        "GET /refunds/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/refund.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/refund.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F17",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/scan_forms: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /scan_forms",
+        "GET /scan_forms/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/scan_form.rb",
+          "line": 8,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/scan_form.rb",
+          "line": 15,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/shipments: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /shipments",
+        "GET /shipments/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/shipment.rb",
+          "line": 11,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/shipment.rb",
+          "line": 18,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F19",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/trackers: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /trackers",
+        "GET /trackers/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/tracker.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/tracker.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F20",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "/webhooks: 2 operations in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for these operations, which other SDKs implement.",
+      "operations": [
+        "POST /webhooks",
+        "GET /webhooks/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/webhook.rb",
+          "line": 9,
+          "where": "EasyPost.create"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/webhook.rb",
+          "line": 16,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F21",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /events/{id} in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /events/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/event.rb",
+          "line": 10,
+          "where": "EasyPost.retrieve"
+        }
+      ]
+    },
+    {
+      "id": "F22",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /users/children in other SDKs, missing in easypost-ruby",
+      "detail": "easypost-ruby has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /users/children"
+      ],
+      "surfaces": [
+        "sdk:easypost-ruby"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/user_service.ts",
+          "line": 157,
+          "where": "UserService.allChildren"
+        }
+      ]
+    },
+    {
+      "id": "F23",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /api_keys in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /api_keys"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/api_key.rb",
+          "line": 34,
+          "where": "EasyPost.create"
+        }
+      ]
+    },
+    {
+      "id": "F24",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /bank_accounts in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /bank_accounts"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/referral_customer.rb",
+          "line": 69,
+          "where": "EasyPost.add_bank_account_from_stripe"
+        }
+      ]
+    },
+    {
+      "id": "F25",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /credit_cards in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /credit_cards"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/referral_customer.rb",
+          "line": 52,
+          "where": "EasyPost.add_credit_card_from_stripe"
+        }
+      ]
+    },
+    {
+      "id": "F26",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /financial_connections_sessions in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /financial_connections_sessions"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/beta_referral_customer.rb",
+          "line": 55,
+          "where": "EasyPost.create_bank_account_client_secret"
+        }
+      ]
+    },
+    {
+      "id": "F27",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /reports/{type} in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /reports/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/report.rb",
+          "line": 14,
+          "where": "EasyPost.create"
+        }
+      ]
+    },
+    {
+      "id": "F28",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /setup_intents in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /setup_intents"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/beta_referral_customer.rb",
+          "line": 47,
+          "where": "EasyPost.create_credit_card_client_secret"
+        }
+      ]
+    },
+    {
+      "id": "F29",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /users in other SDKs, missing in easypost-node",
+      "detail": "easypost-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /users"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/user.rb",
+          "line": 8,
+          "where": "EasyPost.create"
+        }
+      ]
+    },
+    {
+      "id": "F30",
+      "kind": "param-drift",
+      "severity": "medium",
+      "title": "PUT /referral_customers/{referralUserId}: parameter names differ between easypost-node and easypost-ruby",
+      "detail": "Parameters sent by some SDKs and not others: email (not in easypost-node).",
+      "operations": [
+        "PUT /referral_customers/{}"
+      ],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:easypost-node",
+          "file": "src/services/referral_customer_service.ts",
+          "line": 69,
+          "where": "ReferralCustomerService.updateEmail"
+        },
+        {
+          "surface": "sdk:easypost-ruby",
+          "file": "lib/easypost/services/referral_customer.rb",
+          "line": 20,
+          "where": "EasyPost.update_email"
+        }
+      ]
+    },
+    {
+      "id": "F31",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "easypost-go: not compared, extraction confidence is low: 115 of 119 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from easypost-go, so its gaps are not reported as drift. Run lockstep routes corpus/clones/EasyPost/easypost-go to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:easypost-go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F32",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "easypost-python: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from easypost-python, so its gaps are not reported as drift. Run lockstep routes corpus/clones/EasyPost/easypost-python to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:easypost-python"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F33",
+      "kind": "low-confidence",
+      "severity": "info",
+      "title": "easypost-node: 1 call site(s) could not be read",
+      "detail": "Extraction confidence is medium (45%). Routes reported as missing in this SDK may be among the unread call sites; run lockstep routes on it to see them.",
+      "operations": [],
+      "surfaces": [
+        "sdk:easypost-node"
+      ],
+      "evidence": []
+    }
+  ]
+}

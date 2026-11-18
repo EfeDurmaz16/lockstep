@@ -3,17 +3,21 @@
   "id": "wire/fleet/findings",
   "level": "wire",
   "tool": "fleet",
-  "source": "regrade-evidence/fleet-report/<org>/fleet/fleet.json at 9338690, verdicts in regrade/fleet-report.md section 4 (T to defect, T-weak to true-not-defect, Partial and F to false) and its verification (Postmark F01 Partial); imported by bench/truth/import/fleet.mjs",
+  "source": "regrade-evidence/fleet-report/<org>/fleet/fleet.json at 9338690, verdicts in regrade/fleet-report.md section 4 (T to defect, T-weak to true-not-defect, Partial and F to false) and its verification (Postmark F01 Partial); imported by bench/truth/import/fleet.mjs; plus the fleet hand-check tables of campaign2/corpus-*.md matched to the corpus agents' recorded fleet.json runs by bench/truth/import/corpus-fleet.mjs",
   "provenance": "observed-live",
   "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent",
   "labeledAt": "2026-11-17",
   "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
   "counts": {
-    "judged": 80,
+    "judged": 200,
     "byClass": {
-      "defect": 33,
-      "true-not-defect": 15,
-      "false": 32
+      "defect": 48,
+      "true-not-defect": 34,
+      "false": 118
+    },
+    "byStratum": {
+      "well-known": 71,
+      "buyer": 129
     },
     "notJudgedStatements": 24
   },
@@ -1289,6 +1293,1852 @@
           "title": "ruby: not compared, no routes could be read from it"
         }
       ]
+    },
+    {
+      "org": "openai",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "openai",
+      "recorded": "recorded/openai.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-ai.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "verb-drift:GET /organization/certificates/activate,POST /organization/certificates/activate",
+          "class": "false",
+          "verdict": "F",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_a085130479ffc11d",
+          "evidenceClass": "static-lexical",
+          "title": "/organization/certificates/activate: openai-python sends POST, openai-node sends GET",
+          "source": "campaign2/corpus-ai.md:209"
+        },
+        {
+          "id": "F02",
+          "key": "verb-drift:GET /organization/certificates/deactivate,POST /organization/certificates/deactivate",
+          "class": "false",
+          "verdict": "F",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_e48b263d208739e8",
+          "evidenceClass": "static-lexical",
+          "title": "/organization/certificates/deactivate: openai-python sends POST, openai-node sends GET",
+          "source": "campaign2/corpus-ai.md:209"
+        },
+        {
+          "id": "F03",
+          "key": "verb-drift:GET /organization/projects/{}/certificates/activate,POST /organization/projects/{}/certificates/activate",
+          "class": "false",
+          "verdict": "F",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_4a5115da0769b751",
+          "evidenceClass": "static-lexical",
+          "title": "/organization/projects/{projectID}/certificates/activate: openai-python sends POST, openai-node sends GET",
+          "source": "campaign2/corpus-ai.md:209"
+        },
+        {
+          "id": "F04",
+          "key": "verb-drift:GET /organization/projects/{}/certificates/deactivate,POST /organization/projects/{}/certificates/deactivate",
+          "class": "false",
+          "verdict": "F",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_085eaba84dc8e2ef",
+          "evidenceClass": "static-lexical",
+          "title": "/organization/projects/{projectID}/certificates/deactivate: openai-python sends POST, openai-node sends GET",
+          "source": "campaign2/corpus-ai.md:209"
+        },
+        {
+          "id": "F05",
+          "key": "verb-drift:GET /vector_stores/{}/search,POST /vector_stores/{}/search",
+          "class": "false",
+          "verdict": "F",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_ec59052b0b0785c8",
+          "evidenceClass": "static-lexical",
+          "title": "/vector_stores/{vectorStoreID}/search: openai-python sends POST, openai-node sends GET",
+          "source": "campaign2/corpus-ai.md:210"
+        },
+        {
+          "id": "F06",
+          "key": "missing-in-sdk:GET /computeMetadata/v1/instance/service-accounts/default/identity",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_406306cd66126afb",
+          "evidenceClass": "static-lexical",
+          "title": "GET /computeMetadata/v1/instance/service-accounts/default/identity in other SDKs, missing in openai-node",
+          "source": "campaign2/corpus-ai.md:211"
+        },
+        {
+          "id": "F07",
+          "key": "missing-in-sdk:GET /metadata/identity/oauth2/token",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_323b0d317bdea994",
+          "evidenceClass": "static-lexical",
+          "title": "GET /metadata/identity/oauth2/token in other SDKs, missing in openai-node",
+          "source": "campaign2/corpus-ai.md:211"
+        },
+        {
+          "id": "F08",
+          "key": "missing-in-sdk:GET /samples/mp3/blizzard_biased/sample-1.mp3",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:openai-python"
+          ],
+          "fingerprint": "lsf_7623c80b55ba23da",
+          "evidenceClass": "static-lexical",
+          "title": "GET /samples/mp3/blizzard_biased/sample-1.mp3 in other SDKs, missing in openai-python",
+          "source": "campaign2/corpus-ai.md:212"
+        },
+        {
+          "id": "F09",
+          "key": "missing-in-sdk:POST /fine_tuning/checkpoints/{}/permissions",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:openai-node"
+          ],
+          "fingerprint": "lsf_a496b10d38871826",
+          "evidenceClass": "static-lexical",
+          "title": "POST /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions in other SDKs, missing in openai-node",
+          "source": "campaign2/corpus-ai.md:213"
+        }
+      ]
+    },
+    {
+      "org": "easypost",
+      "stratum": "buyer",
+      "heldOut": false,
+      "run": "easypost",
+      "recorded": "recorded/easypost.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-content-commerce.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "verb-drift:GET /carrier_accounts/{},PATCH /carrier_accounts/{},PUT /carrier_accounts/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:easypost-ruby"
+          ],
+          "fingerprint": "lsf_586a57e29ec6cba7",
+          "evidenceClass": "static-lexical",
+          "title": "/carrier_accounts/{id}: easypost-node sends DELETE and PATCH, easypost-ruby sends DELETE and GET and PUT",
+          "source": "campaign2/corpus-content-commerce.md:161"
+        },
+        {
+          "id": "F02",
+          "key": "verb-drift:PATCH /users/{},PUT /users/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "verb-drift",
+          "surfaces": [
+            "sdk:easypost-ruby"
+          ],
+          "fingerprint": "lsf_a94097c0704ae030",
+          "evidenceClass": "static-lexical",
+          "title": "/users/{id}: easypost-node sends DELETE and GET and PATCH, easypost-ruby sends DELETE and GET and PUT",
+          "source": "campaign2/corpus-content-commerce.md:161"
+        },
+        {
+          "id": "F03",
+          "key": "missing-in-sdk:POST /beta/financial_connections_sessions,POST /beta/rates,POST /beta/referral_customers/payment_method,POST /beta/referral_customers/refunds,POST /beta/setup_intents",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-ruby"
+          ],
+          "fingerprint": "lsf_b0effc41dccc84e8",
+          "evidenceClass": "static-lexical",
+          "title": "/beta: 5 operations in other SDKs, missing in easypost-ruby",
+          "source": "campaign2/corpus-content-commerce.md:162"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:GET /claims/{},POST /claims,POST /claims/{}/cancel",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_5dc333651b691e51",
+          "evidenceClass": "static-lexical",
+          "title": "/claims: 3 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F05",
+          "key": "missing-in-sdk:GET /end_shippers,GET /end_shippers/{},POST /end_shippers",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_404a9205df78d2cc",
+          "evidenceClass": "static-lexical",
+          "title": "/end_shippers: 3 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F06",
+          "key": "missing-in-sdk:POST /referral_customers,POST /referral_customers/payment_method,POST /referral_customers/refunds",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_1ac9a0a87fba420c",
+          "evidenceClass": "static-lexical",
+          "title": "/referral_customers: 3 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F07",
+          "key": "missing-in-sdk:GET /addresses/{},POST /addresses",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_b846db47c955ecf5",
+          "evidenceClass": "static-lexical",
+          "title": "/addresses: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F08",
+          "key": "missing-in-sdk:GET /batches/{},POST /batches",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_e94f38385391b432",
+          "evidenceClass": "static-lexical",
+          "title": "/batches: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F09",
+          "key": "missing-in-sdk:GET /customs_infos/{},POST /customs_infos",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_763f133744fdfc69",
+          "evidenceClass": "static-lexical",
+          "title": "/customs_infos: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F10",
+          "key": "missing-in-sdk:GET /customs_items/{},POST /customs_items",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_acc6c22e5c1462e9",
+          "evidenceClass": "static-lexical",
+          "title": "/customs_items: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F11",
+          "key": "missing-in-sdk:GET /insurances/{},POST /insurances",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_2efba93e2848cbed",
+          "evidenceClass": "static-lexical",
+          "title": "/insurances: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F12",
+          "key": "missing-in-sdk:GET /orders/{},POST /orders",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_f7bbafbb65bb0a55",
+          "evidenceClass": "static-lexical",
+          "title": "/orders: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F13",
+          "key": "missing-in-sdk:GET /parcels/{},POST /parcels",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_0e77baeeccf68847",
+          "evidenceClass": "static-lexical",
+          "title": "/parcels: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F14",
+          "key": "missing-in-sdk:GET /pickups/{},POST /pickups",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_027a5986ff82c05e",
+          "evidenceClass": "static-lexical",
+          "title": "/pickups: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F15",
+          "key": "missing-in-sdk:GET /rates/{},POST /rates",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_323a14205d2125c2",
+          "evidenceClass": "static-lexical",
+          "title": "/rates: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F16",
+          "key": "missing-in-sdk:GET /refunds/{},POST /refunds",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_2f3c3062bff29546",
+          "evidenceClass": "static-lexical",
+          "title": "/refunds: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F17",
+          "key": "missing-in-sdk:GET /scan_forms/{},POST /scan_forms",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_8cd251eaf6bac3e4",
+          "evidenceClass": "static-lexical",
+          "title": "/scan_forms: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F18",
+          "key": "missing-in-sdk:GET /shipments/{},POST /shipments",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_71950c6122ac95d0",
+          "evidenceClass": "static-lexical",
+          "title": "/shipments: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F19",
+          "key": "missing-in-sdk:GET /trackers/{},POST /trackers",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_432490982227f190",
+          "evidenceClass": "static-lexical",
+          "title": "/trackers: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F20",
+          "key": "missing-in-sdk:GET /webhooks/{},POST /webhooks",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_b44e64820a823a10",
+          "evidenceClass": "static-lexical",
+          "title": "/webhooks: 2 operations in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F21",
+          "key": "missing-in-sdk:GET /events/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_d9835e2861c0fda7",
+          "evidenceClass": "static-lexical",
+          "title": "GET /events/{id} in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F23",
+          "key": "missing-in-sdk:POST /api_keys",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_1e54df7bf15a2ddf",
+          "evidenceClass": "static-lexical",
+          "title": "POST /api_keys in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F24",
+          "key": "missing-in-sdk:POST /bank_accounts",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_1dd3f28c8a1b2d34",
+          "evidenceClass": "static-lexical",
+          "title": "POST /bank_accounts in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F25",
+          "key": "missing-in-sdk:POST /credit_cards",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_b6dc7c662bdb1e0a",
+          "evidenceClass": "static-lexical",
+          "title": "POST /credit_cards in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F26",
+          "key": "missing-in-sdk:POST /financial_connections_sessions",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_53211457a7f2d412",
+          "evidenceClass": "static-lexical",
+          "title": "POST /financial_connections_sessions in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F27",
+          "key": "missing-in-sdk:POST /reports/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_d6a3ed4682818799",
+          "evidenceClass": "static-lexical",
+          "title": "POST /reports/{type} in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F28",
+          "key": "missing-in-sdk:POST /setup_intents",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_d630d1e3cb4681ce",
+          "evidenceClass": "static-lexical",
+          "title": "POST /setup_intents in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F29",
+          "key": "missing-in-sdk:POST /users",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_5b6f758d05b6fb4e",
+          "evidenceClass": "static-lexical",
+          "title": "POST /users in other SDKs, missing in easypost-node",
+          "source": "campaign2/corpus-content-commerce.md:163"
+        },
+        {
+          "id": "F22",
+          "key": "missing-in-sdk:GET /users/children",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:easypost-ruby"
+          ],
+          "fingerprint": "lsf_18422b642e404d0d",
+          "evidenceClass": "static-lexical",
+          "title": "GET /users/children in other SDKs, missing in easypost-ruby",
+          "source": "campaign2/corpus-content-commerce.md:164"
+        },
+        {
+          "id": "F30",
+          "key": "param-drift:PUT /referral_customers/{}",
+          "class": "false",
+          "verdict": "F",
+          "kind": "param-drift",
+          "surfaces": [
+            "sdk:easypost-node"
+          ],
+          "fingerprint": "lsf_1120f36c749d351c",
+          "evidenceClass": "static-lexical",
+          "title": "PUT /referral_customers/{referralUserId}: parameter names differ between easypost-node and easypost-ruby",
+          "source": "campaign2/corpus-content-commerce.md:165"
+        }
+      ]
+    },
+    {
+      "org": "clerk",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "clerk-spec",
+      "recorded": "recorded/clerk-spec.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-identity.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:PATCH /sessions/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:py"
+          ],
+          "fingerprint": "lsf_c1df8ade744ca44e",
+          "evidenceClass": "static-lexical",
+          "title": "PATCH /sessions/{session_id} in the spec, missing in py",
+          "source": "campaign2/corpus-identity.md:172"
+        },
+        {
+          "id": "F02",
+          "key": "undocumented:GET /{}/jwks",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:py"
+          ],
+          "fingerprint": "lsf_b1eeb4da0a1abadd",
+          "evidenceClass": "static-lexical",
+          "title": "GET /{api_version}/jwks called by py, not in the spec",
+          "source": "campaign2/corpus-identity.md:173"
+        }
+      ]
+    },
+    {
+      "org": "workos",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "workos-spec",
+      "recorded": "recorded/workos-spec.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-identity.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:GET /user_management/authkit_oauth_resources,GET /user_management/authorize,GET /user_management/cors_origins,GET /user_management/invitations,GET /user_management/organization_memberships,GET /user_management/organization_memberships/{}/groups,GET /user_management/redirect_uris,GET /user_management/sessions/logout,GET /user_management/users,GET /user_management/users/{}/api_keys,GET /user_management/users/{}/auth_factors,GET /user_management/users/{}/authorized_applications,GET /user_management/users/{}/feature-flags,GET /user_management/users/{}/sessions,GET /user_management/waitlists/{}/entries",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_703403d558fd65cb",
+          "evidenceClass": "static-lexical",
+          "title": "/user_management: 15 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F02",
+          "key": "missing-in-sdk:GET /authorization/groups/{}/role_assignments,GET /authorization/organization_memberships/{}/resources,GET /authorization/organization_memberships/{}/resources/{}/permissions,GET /authorization/organization_memberships/{}/resources/{}/{}/permissions,GET /authorization/organization_memberships/{}/role_assignments,GET /authorization/organizations/{}/resources/{}/{}/organization_memberships,GET /authorization/organizations/{}/resources/{}/{}/role_assignments,GET /authorization/permissions,GET /authorization/resources,GET /authorization/resources/{}/organization_memberships,GET /authorization/resources/{}/role_assignments",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_ff6e47d8426a3c72",
+          "evidenceClass": "static-lexical",
+          "title": "/authorization: 11 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F03",
+          "key": "missing-in-sdk:GET /organizations,GET /organizations/{}/api_keys,GET /organizations/{}/authorized_applications,GET /organizations/{}/feature-flags,GET /organizations/{}/groups,GET /organizations/{}/groups/{}/organization-memberships",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_e67aff2e941e4ef8",
+          "evidenceClass": "static-lexical",
+          "title": "/organizations: 6 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:GET /agents/blueprints,GET /agents/instances,GET /agents/sessions",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_317dd1ada076a25b",
+          "evidenceClass": "static-lexical",
+          "title": "/agents: 3 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F05",
+          "key": "missing-in-sdk:GET /directories,GET /directories/{}/groups,GET /directories/{}/users",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_ffd2455e75287ab3",
+          "evidenceClass": "static-lexical",
+          "title": "/directories: 3 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F06",
+          "key": "missing-in-sdk:GET /audit_logs/actions,GET /audit_logs/actions/{}/schemas",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_cd6e67ee9f18f992",
+          "evidenceClass": "static-lexical",
+          "title": "/audit_logs: 2 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F09",
+          "key": "missing-in-sdk:GET /sso/authorize,GET /sso/logout",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_e7d259b12402e465",
+          "evidenceClass": "static-lexical",
+          "title": "/sso: 2 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F10",
+          "key": "missing-in-sdk:GET /connect/applications",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_0d762b1ee69b95b0",
+          "evidenceClass": "static-lexical",
+          "title": "GET /connect/applications in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F11",
+          "key": "missing-in-sdk:GET /connections",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_6d5bf5f2471b0ab8",
+          "evidenceClass": "static-lexical",
+          "title": "GET /connections in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F12",
+          "key": "missing-in-sdk:GET /data-integrations",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_256a3425d4e07b97",
+          "evidenceClass": "static-lexical",
+          "title": "GET /data-integrations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F13",
+          "key": "missing-in-sdk:GET /events",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_02f6e891808455af",
+          "evidenceClass": "static-lexical",
+          "title": "GET /events in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F14",
+          "key": "missing-in-sdk:GET /feature-flags",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_b5ef0d02556b61ec",
+          "evidenceClass": "static-lexical",
+          "title": "GET /feature-flags in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F15",
+          "key": "missing-in-sdk:GET /vault/v1/kv",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_0981ee5430186004",
+          "evidenceClass": "static-lexical",
+          "title": "GET /vault/v1/kv in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F16",
+          "key": "missing-in-sdk:GET /webhook_endpoints",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_0f31c034f2e43318",
+          "evidenceClass": "static-lexical",
+          "title": "GET /webhook_endpoints in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:174"
+        },
+        {
+          "id": "F07",
+          "key": "missing-in-sdk:GET /directory_groups,GET /directory_groups/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_330e6514474b445f",
+          "evidenceClass": "static-lexical",
+          "title": "/directory_groups: 2 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:175"
+        },
+        {
+          "id": "F08",
+          "key": "missing-in-sdk:GET /directory_users,GET /directory_users/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_62176221c6c9c617",
+          "evidenceClass": "static-lexical",
+          "title": "/directory_users: 2 operations in the spec, missing in go",
+          "source": "campaign2/corpus-identity.md:175"
+        },
+        {
+          "id": "F17",
+          "key": "undocumented:POST /passwordless/sessions,POST /passwordless/sessions/{}/send",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_1e8a7cecf99d7f6b",
+          "evidenceClass": "static-lexical",
+          "title": "/passwordless: 2 operations called by go, not in the spec",
+          "source": "campaign2/corpus-identity.md:176"
+        }
+      ]
+    },
+    {
+      "org": "stytchauth",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "stytchauth",
+      "recorded": "recorded/stytchauth.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-identity.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:POST /saml/validate",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:ts"
+          ],
+          "fingerprint": "lsf_20455a4ff2037d12",
+          "evidenceClass": "static-lexical",
+          "title": "POST /saml/validate in other SDKs, missing in ts",
+          "source": "campaign2/corpus-identity.md:177"
+        }
+      ]
+    },
+    {
+      "org": "descope",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "descope",
+      "recorded": "recorded/descope.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-identity.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_2515d0ad27ef8037",
+          "evidenceClass": "registry-fact",
+          "title": "java: source is 547 days ahead of the last release",
+          "source": "campaign2/corpus-identity.md:180"
+        },
+        {
+          "id": "F02",
+          "key": "stale-release:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_9c3bc54ed544f463",
+          "evidenceClass": "registry-fact",
+          "title": "java: last release is 546 days behind ts",
+          "source": "campaign2/corpus-identity.md:180"
+        }
+      ]
+    },
+    {
+      "org": "okta",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "okta",
+      "recorded": "recorded/okta.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-identity.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_2515d0ad27ef8037",
+          "evidenceClass": "registry-fact",
+          "title": "java: source is 537 days ahead of the last release",
+          "source": "campaign2/corpus-identity.md:181"
+        },
+        {
+          "id": "F02",
+          "key": "stale-release:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_9c3bc54ed544f463",
+          "evidenceClass": "registry-fact",
+          "title": "java: last release is 530 days behind go",
+          "source": "campaign2/corpus-identity.md:181"
+        }
+      ]
+    },
+    {
+      "org": "ory",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "ory",
+      "recorded": "recorded/ory.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-identity.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_2515d0ad27ef8037",
+          "evidenceClass": "registry-fact",
+          "title": "java: source is 557 days ahead of the last release",
+          "source": "campaign2/corpus-identity.md:182"
+        },
+        {
+          "id": "F02",
+          "key": "stale-release:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_9c3bc54ed544f463",
+          "evidenceClass": "registry-fact",
+          "title": "java: last release is 557 days behind go",
+          "source": "campaign2/corpus-identity.md:182"
+        }
+      ]
+    },
+    {
+      "org": "kinde-oss",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "kinde-oss",
+      "recorded": "recorded/kinde-oss.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-identity.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "unreleased-changes:",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_90bbee6fcea24c22",
+          "evidenceClass": "registry-fact",
+          "title": "go: source is 74 days ahead of the last release",
+          "source": "campaign2/corpus-identity.md:183"
+        },
+        {
+          "id": "F02",
+          "key": "unreleased-changes:",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:py"
+          ],
+          "fingerprint": "lsf_d52c963a8ad3e62f",
+          "evidenceClass": "registry-fact",
+          "title": "py: source is 60 days ahead of the last release",
+          "source": "campaign2/corpus-identity.md:184"
+        }
+      ]
+    },
+    {
+      "org": "vonage",
+      "stratum": "buyer",
+      "heldOut": false,
+      "run": "vonage",
+      "recorded": "recorded/vonage.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-messaging.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:DELETE /v1/calls/{}/input/dtmf,DELETE /v1/conversations/{},DELETE /v1/conversations/{}/events/{},GET /v1/conversations,GET /v1/conversations/{},GET /v1/conversations/{}/events,GET /v1/conversations/{}/events/{},GET /v1/conversations/{}/members,GET /v1/conversations/{}/members/{},GET /v1/users/{}/conversations,GET /v1/users/{}/sessions,PATCH /v1/conversations/{}/members/{},POST /v1/conversations,POST /v1/conversations/{}/events,POST /v1/conversations/{}/members,POST /v1/redact/transaction,PUT /v1/calls/{}/input/dtmf,PUT /v1/conversations/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_1c876f760bd6aa78",
+          "evidenceClass": "static-lexical",
+          "title": "/v1: 18 operations in other SDKs, missing in python",
+          "source": "campaign2/corpus-messaging.md:178"
+        },
+        {
+          "id": "F02",
+          "key": "missing-in-sdk:DELETE /v2/reports/{},DELETE /v2/verify/templates/{},DELETE /v2/verify/templates/{}/template_fragments/{},GET /v2/project/{}/captions/{},GET /v2/reports/records,GET /v2/reports/{},GET /v2/verify/templates,GET /v2/verify/templates/{},GET /v2/verify/templates/{}/template_fragments,GET /v2/verify/templates/{}/template_fragments/{},PATCH /v2/verify/templates/{},PATCH /v2/verify/templates/{}/template_fragments/{},POST /v2/ni,POST /v2/project/{}/connect/{}/stop,POST /v2/reports,POST /v2/verify/templates,POST /v2/verify/templates/{}/template_fragments",
+          "class": "false",
+          "verdict": "Partial",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_c62a65ff3bdcd890",
+          "evidenceClass": "static-lexical",
+          "title": "/v2: 17 operations in other SDKs, missing in python",
+          "source": "campaign2/corpus-messaging.md:179"
+        },
+        {
+          "id": "F03",
+          "key": "missing-in-sdk:DELETE /v3/media/{},GET /v3/media,GET /v3/media/{}/info,PUT /v3/media/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_d6f6cdcfb410b37c",
+          "evidenceClass": "static-lexical",
+          "title": "/v3: 4 operations in other SDKs, missing in python",
+          "source": "campaign2/corpus-messaging.md:180"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:POST /number/buy,POST /number/cancel,POST /number/update",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_79bdc76f945d19e3",
+          "evidenceClass": "static-lexical",
+          "title": "/number: 3 operations in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:181"
+        },
+        {
+          "id": "F05",
+          "key": "missing-in-sdk:POST /account/settings,POST /account/top-up",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_190d0a5299d9498b",
+          "evidenceClass": "static-lexical",
+          "title": "/account: 2 operations in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:182"
+        },
+        {
+          "id": "F06",
+          "key": "missing-in-sdk:GET /{}/audit/events,GET /{}/audit/events/{}",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_1ba3d68acdd2d7ae",
+          "evidenceClass": "static-lexical",
+          "title": "/audit: 2 operations in other SDKs, missing in python",
+          "source": "campaign2/corpus-messaging.md:183"
+        },
+        {
+          "id": "F07",
+          "key": "missing-in-sdk:POST /oauth2/bc-authorize,POST /oauth2/token",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_34b83816900759dc",
+          "evidenceClass": "static-lexical",
+          "title": "/oauth2: 2 operations in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:184"
+        },
+        {
+          "id": "F08",
+          "key": "missing-in-sdk:GET /v2/project/{}/session/{}/stream/{},PUT /v2/project/{}/broadcast/{}/layout",
+          "class": "false",
+          "verdict": "Partial",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_1dde90b2c12a3292",
+          "evidenceClass": "static-lexical",
+          "title": "/v2: 2 operations in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:185"
+        },
+        {
+          "id": "F09",
+          "key": "missing-in-sdk:POST /camara/sim-swap/v040/retrieve-date",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_a978b0c6630f8cdf",
+          "evidenceClass": "static-lexical",
+          "title": "POST /camara/sim-swap/v040/retrieve-date in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:186"
+        },
+        {
+          "id": "F10",
+          "key": "missing-in-sdk:POST /conversions/sms",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_a5f8349c4d3f82a2",
+          "evidenceClass": "static-lexical",
+          "title": "POST /conversions/sms in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:187"
+        },
+        {
+          "id": "F11",
+          "key": "missing-in-sdk:POST /session/create",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_03e917eee35c6281",
+          "evidenceClass": "static-lexical",
+          "title": "POST /session/create in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:188"
+        },
+        {
+          "id": "F12",
+          "key": "missing-in-sdk:POST /verify/json",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python"
+          ],
+          "fingerprint": "lsf_eacf7f13c28378c2",
+          "evidenceClass": "static-lexical",
+          "title": "POST /verify/json in other SDKs, missing in python",
+          "source": "campaign2/corpus-messaging.md:189"
+        },
+        {
+          "id": "F13",
+          "key": "missing-in-sdk:POST /verify/network-unblock",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_5e6ee47d23eac039",
+          "evidenceClass": "static-lexical",
+          "title": "POST /verify/network-unblock in other SDKs, missing in node",
+          "source": "campaign2/corpus-messaging.md:190"
+        },
+        {
+          "id": "F14",
+          "key": "unreleased-changes:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_2515d0ad27ef8037",
+          "evidenceClass": "registry-fact",
+          "title": "java: source is 524 days ahead of the last release",
+          "source": "campaign2/corpus-messaging.md:191"
+        },
+        {
+          "id": "F15",
+          "key": "stale-release:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:java"
+          ],
+          "fingerprint": "lsf_9c3bc54ed544f463",
+          "evidenceClass": "registry-fact",
+          "title": "java: last release is 529 days behind php",
+          "source": "campaign2/corpus-messaging.md:191"
+        }
+      ]
+    },
+    {
+      "org": "resend",
+      "stratum": "buyer",
+      "heldOut": false,
+      "run": "resend",
+      "recorded": "recorded/resend.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-messaging.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:DELETE /audiences/{},GET /audiences,GET /audiences/{},POST /audiences",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python",
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_418e892413492c63",
+          "evidenceClass": "static-lexical",
+          "title": "/audiences: 4 operations in the spec, missing in every SDK",
+          "source": "campaign2/corpus-messaging.md:208"
+        },
+        {
+          "id": "F02",
+          "key": "missing-in-sdk:GET /segments/{}/contacts",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:python",
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_d464f43c0d85c93b",
+          "evidenceClass": "static-lexical",
+          "title": "GET /segments/{id}/contacts in the spec, missing in every SDK",
+          "source": "campaign2/corpus-messaging.md:209"
+        },
+        {
+          "id": "F03",
+          "key": "missing-in-sdk:DELETE /inboxes/{},DELETE /inboxes/{}/drafts/{},DELETE /inboxes/{}/labels/{},DELETE /inboxes/{}/threads/{},DELETE /inboxes/{}/threads/{}/labels/{},GET /inboxes/{},GET /inboxes/{}/agent,GET /inboxes/{}/drafts,GET /inboxes/{}/drafts/{},GET /inboxes/{}/labels,GET /inboxes/{}/threads,GET /inboxes/{}/threads/search,GET /inboxes/{}/threads/{},GET /inboxes/{}/threads/{}/emails,GET /inboxes/{}/threads/{}/emails/{},PATCH /inboxes/{},PATCH /inboxes/{}/agent,PATCH /inboxes/{}/drafts/{},PATCH /inboxes/{}/labels/{},PATCH /inboxes/{}/threads/{},POST /inboxes/{}/drafts,POST /inboxes/{}/drafts/{}/send,POST /inboxes/{}/labels,POST /inboxes/{}/threads/{}/emails/{}/forward,POST /inboxes/{}/threads/{}/emails/{}/reply,POST /inboxes/{}/threads/{}/labels,PUT /inboxes/{}/threads/{}/labels",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_29c7fd02fcb22790",
+          "evidenceClass": "static-lexical",
+          "title": "/inboxes: 27 operations in the spec, missing in go",
+          "source": "campaign2/corpus-messaging.md:210"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:POST /contacts/imports",
+          "class": "false",
+          "verdict": "F",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:go"
+          ],
+          "fingerprint": "lsf_7005452365e5afba",
+          "evidenceClass": "static-lexical",
+          "title": "POST /contacts/imports in the spec, missing in go",
+          "source": "campaign2/corpus-messaging.md:211"
+        }
+      ]
+    },
+    {
+      "org": "stripe",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "stripe-spec",
+      "recorded": "recorded/stripe-spec.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-payments.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "missing-in-sdk:DELETE /customers/{}/bank_accounts/{},DELETE /customers/{}/cards/{},DELETE /customers/{}/subscriptions/{},DELETE /customers/{}/subscriptions/{}/discount,GET /customers/{}/bank_accounts,GET /customers/{}/bank_accounts/{},GET /customers/{}/cards,GET /customers/{}/cards/{},GET /customers/{}/discount,GET /customers/{}/subscriptions,GET /customers/{}/subscriptions/{},GET /customers/{}/subscriptions/{}/discount,POST /customers/{}/bank_accounts,POST /customers/{}/bank_accounts/{},POST /customers/{}/bank_accounts/{}/verify,POST /customers/{}/cards,POST /customers/{}/cards/{},POST /customers/{}/subscriptions,POST /customers/{}/subscriptions/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_09ef8f7a440e1069",
+          "evidenceClass": "static-lexical",
+          "title": "/customers: 19 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F02",
+          "key": "missing-in-sdk:DELETE /accounts/{}/bank_accounts/{},DELETE /accounts/{}/people/{},GET /accounts/{}/bank_accounts/{},GET /accounts/{}/people,GET /accounts/{}/people/{},POST /accounts/{}/bank_accounts,POST /accounts/{}/bank_accounts/{},POST /accounts/{}/people,POST /accounts/{}/people/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_f64e40d94417ac75",
+          "evidenceClass": "static-lexical",
+          "title": "/accounts: 9 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F03",
+          "key": "missing-in-sdk:GET /charges/{}/dispute,GET /charges/{}/refunds,GET /charges/{}/refunds/{},POST /charges/{}/dispute,POST /charges/{}/dispute/close,POST /charges/{}/refund,POST /charges/{}/refunds,POST /charges/{}/refunds/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_f728923c8e17c64f",
+          "evidenceClass": "static-lexical",
+          "title": "/charges: 8 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:GET /linked_accounts,GET /linked_accounts/{},GET /linked_accounts/{}/owners,POST /linked_accounts/{}/disconnect,POST /linked_accounts/{}/refresh",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_a738a0b1b37afb8a",
+          "evidenceClass": "static-lexical",
+          "title": "/linked_accounts: 5 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F05",
+          "key": "missing-in-sdk:GET /balance/history,GET /balance/history/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_9a4cbdcc915c9170",
+          "evidenceClass": "static-lexical",
+          "title": "/balance: 2 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F06",
+          "key": "missing-in-sdk:GET /issuing/settlements/{},POST /issuing/settlements/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_434388c3511eedf1",
+          "evidenceClass": "static-lexical",
+          "title": "/issuing: 2 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F07",
+          "key": "missing-in-sdk:GET /link_account_sessions/{},POST /link_account_sessions",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_406c16d52b238544",
+          "evidenceClass": "static-lexical",
+          "title": "/link_account_sessions: 2 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F08",
+          "key": "missing-in-sdk:GET /sources/{}/mandate_notifications/{},GET /sources/{}/source_transactions/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_9242b405188ec507",
+          "evidenceClass": "static-lexical",
+          "title": "/sources: 2 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F09",
+          "key": "missing-in-sdk:POST /test_helpers/issuing/settlements,POST /test_helpers/issuing/settlements/{}/complete",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_2b57b11e58c0d70f",
+          "evidenceClass": "static-lexical",
+          "title": "/test_helpers: 2 operations in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F10",
+          "key": "missing-in-sdk:POST /application_fees/{}/refund",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_a6c5659476a2812a",
+          "evidenceClass": "static-lexical",
+          "title": "POST /application_fees/{id}/refund in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F11",
+          "key": "missing-in-sdk:POST /external_accounts/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_179689cef947ea48",
+          "evidenceClass": "static-lexical",
+          "title": "POST /external_accounts/{id} in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F12",
+          "key": "missing-in-sdk:POST /sigma/saved_queries/{}",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_f23bcd3a7836c31f",
+          "evidenceClass": "static-lexical",
+          "title": "POST /sigma/saved_queries/{id} in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F13",
+          "key": "missing-in-sdk:POST /terminal/refunds",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_4b3d36695af1692e",
+          "evidenceClass": "static-lexical",
+          "title": "POST /terminal/refunds in the spec, missing in node",
+          "source": "campaign2/corpus-payments.md:216"
+        },
+        {
+          "id": "F14",
+          "key": "undocumented:POST /oauth/deauthorize,POST /oauth/token",
+          "class": "true-not-defect",
+          "verdict": "T-weak",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_c515fcc1112f44d7",
+          "evidenceClass": "static-lexical",
+          "title": "/oauth: 2 operations called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:217"
+        },
+        {
+          "id": "F15",
+          "key": "undocumented:GET /basePath",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_827b5dc98956b628",
+          "evidenceClass": "static-lexical",
+          "title": "GET /basePath called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F16",
+          "key": "undocumented:GET /host",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_16f72f0c28e190a6",
+          "evidenceClass": "static-lexical",
+          "title": "GET /host called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F17",
+          "key": "undocumented:GET /httpClient",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_4073c9155cfb8028",
+          "evidenceClass": "static-lexical",
+          "title": "GET /httpClient called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F18",
+          "key": "undocumented:GET /maxNetworkRetries",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_2a16bdd57966e3d9",
+          "evidenceClass": "static-lexical",
+          "title": "GET /maxNetworkRetries called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F19",
+          "key": "undocumented:GET /path/123",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_1dc8700cdf4d753f",
+          "evidenceClass": "static-lexical",
+          "title": "GET /path/123 called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F20",
+          "key": "undocumented:GET /port",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_008f4414d00af629",
+          "evidenceClass": "static-lexical",
+          "title": "GET /port called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F21",
+          "key": "undocumented:GET /protocol",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_54bf9bcd465c7991",
+          "evidenceClass": "static-lexical",
+          "title": "GET /protocol called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F22",
+          "key": "undocumented:GET /stripeAccount",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_4e88a8651b61121b",
+          "evidenceClass": "static-lexical",
+          "title": "GET /stripeAccount called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F23",
+          "key": "undocumented:GET /stripeContext",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_4469984a44b9c7d8",
+          "evidenceClass": "static-lexical",
+          "title": "GET /stripeContext called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F24",
+          "key": "undocumented:GET /timeout",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_6bad52082518f56f",
+          "evidenceClass": "static-lexical",
+          "title": "GET /timeout called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F25",
+          "key": "undocumented:GET /version",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_1f22c030e8bcbe8f",
+          "evidenceClass": "static-lexical",
+          "title": "GET /version called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        },
+        {
+          "id": "F26",
+          "key": "undocumented:POST /api.stripe.com",
+          "class": "false",
+          "verdict": "F",
+          "kind": "undocumented",
+          "surfaces": [
+            "sdk:node"
+          ],
+          "fingerprint": "lsf_f90bb47e91299ecf",
+          "evidenceClass": "static-lexical",
+          "title": "POST /api.stripe.com called by node, not in the spec",
+          "source": "campaign2/corpus-payments.md:218"
+        }
+      ]
+    },
+    {
+      "org": "coinbase",
+      "stratum": "well-known",
+      "heldOut": false,
+      "run": "coinbase-spec",
+      "recorded": "recorded/coinbase-spec.fleet.json",
+      "labeledBy": "corpus agent (campaign2/corpus-payments.md), hand check against SDK source",
+      "findings": [
+        {
+          "id": "F01",
+          "key": "prefix-drift:GET /entities/{}/cross_margin/prime,GET /v2/entities/{}/cross_margin/prime",
+          "class": "false",
+          "verdict": "F",
+          "kind": "prefix-drift",
+          "surfaces": [
+            "spec"
+          ],
+          "fingerprint": "lsf_b5318f2103641396",
+          "evidenceClass": "static-lexical",
+          "title": "spec uses GET /v2/entities/{entity_id}/cross_margin/prime; prime-go and prime-py use /entities/{EntityId}/cross_margin/prime",
+          "source": "campaign2/corpus-payments.md:219"
+        },
+        {
+          "id": "F02",
+          "key": "missing-in-sdk:DELETE /portfolios/{}/webhooks/subscriptions/{},GET /portfolios/{}/rewards/rate,GET /portfolios/{}/webhooks/stats,GET /portfolios/{}/webhooks/subscriptions,GET /portfolios/{}/webhooks/subscriptions/{},GET /portfolios/{}/webhooks/subscriptions/{}/deliveries,GET /portfolios/{}/webhooks/subscriptions/{}/deliveries/{}/attempts,GET /portfolios/{}/webhooks/subscriptions/{}/stats,PATCH /portfolios/{}/webhooks/subscriptions/{},POST /portfolios/{}/wallets/{}/onchain_transaction,POST /portfolios/{}/webhooks/events/{}/replay,POST /portfolios/{}/webhooks/subscriptions,POST /portfolios/{}/webhooks/subscriptions/{}/rotate-hmac-secret,POST /portfolios/{}/webhooks/subscriptions/{}/simulate",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:prime-py"
+          ],
+          "fingerprint": "lsf_058e9ac466b97b2b",
+          "evidenceClass": "static-lexical",
+          "title": "/portfolios: 14 operations in the spec, missing in prime-py",
+          "source": "campaign2/corpus-payments.md:220"
+        },
+        {
+          "id": "F03",
+          "key": "missing-in-sdk:GET /entities/{}/futures/positions,GET /entities/{}/rewards/rate",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:prime-py"
+          ],
+          "fingerprint": "lsf_9426931aab2b4c30",
+          "evidenceClass": "static-lexical",
+          "title": "/entities: 2 operations in the spec, missing in prime-py",
+          "source": "campaign2/corpus-payments.md:221"
+        },
+        {
+          "id": "F04",
+          "key": "missing-in-sdk:GET /webhooks/event-types",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:prime-py"
+          ],
+          "fingerprint": "lsf_2fbd8c695bf9e451",
+          "evidenceClass": "static-lexical",
+          "title": "GET /webhooks/event-types in the spec, missing in prime-py",
+          "source": "campaign2/corpus-payments.md:222"
+        },
+        {
+          "id": "F05",
+          "key": "missing-in-sdk:POST /api-keys/rotate",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "missing-in-sdk",
+          "surfaces": [
+            "sdk:prime-go"
+          ],
+          "fingerprint": "lsf_f5621f7e642dfe6d",
+          "evidenceClass": "static-lexical",
+          "title": "POST /api-keys/rotate in the spec, missing in prime-go",
+          "source": "campaign2/corpus-payments.md:223"
+        },
+        {
+          "id": "F06",
+          "key": "unreleased-changes:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "unreleased-changes",
+          "surfaces": [
+            "sdk:prime-java"
+          ],
+          "fingerprint": "lsf_91b29812ce25ee87",
+          "evidenceClass": "registry-fact",
+          "title": "prime-java: source is 461 days ahead of the last release",
+          "source": "campaign2/corpus-payments.md:224"
+        },
+        {
+          "id": "F07",
+          "key": "stale-release:",
+          "class": "false",
+          "verdict": "F",
+          "kind": "stale-release",
+          "surfaces": [
+            "sdk:prime-java"
+          ],
+          "fingerprint": "lsf_62b9c5d05d4d9582",
+          "evidenceClass": "registry-fact",
+          "title": "prime-java: last release is 536 days behind prime-ts",
+          "source": "campaign2/corpus-payments.md:224"
+        },
+        {
+          "id": "F08",
+          "key": "sdk-only:POST /portfolios/{}/wallets/{}/transactions",
+          "class": "defect",
+          "verdict": "T",
+          "kind": "sdk-only",
+          "surfaces": [
+            "sdk:prime-py"
+          ],
+          "fingerprint": "lsf_c71a56312eecca00",
+          "evidenceClass": "static-lexical",
+          "title": "POST /portfolios/{portfolio_id}/wallets/{wallet_id}/transactions only in prime-py",
+          "source": "campaign2/corpus-payments.md:225"
+        }
+      ]
     }
-  ]
+  ],
+  "corpusImport": {
+    "accepted": [
+      "openai (9)",
+      "easypost (30)",
+      "clerk (2)",
+      "workos (17)",
+      "stytchauth (1)",
+      "descope (2)",
+      "okta (2)",
+      "ory (2)",
+      "kinde-oss (2)",
+      "vonage (15)",
+      "resend (4)",
+      "stripe (26)",
+      "coinbase (8)"
+    ],
+    "rejected": [
+      {
+        "group": "identity",
+        "run": "stytch spec",
+        "reason": "org stytchauth already has labels (the regrade fleet run, or another run of the same org); one entry per org"
+      },
+      {
+        "group": "messaging",
+        "run": "Postmark (13)",
+        "reason": "org postmark already has labels (the regrade fleet run, or another run of the same org); one entry per org"
+      },
+      {
+        "group": "payments",
+        "run": "adyen",
+        "reason": "1 of 3 ids fit corpus-payments/out/adyen/fleet/fleet.json"
+      }
+    ]
+  }
 }

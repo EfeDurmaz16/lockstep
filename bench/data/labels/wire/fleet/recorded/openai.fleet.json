@@ -1,0 +1,287 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:openai-python",
+      "label": "openai-python",
+      "judged": true
+    },
+    {
+      "id": "sdk:openai-node",
+      "label": "openai-node",
+      "judged": true
+    },
+    {
+      "id": "sdk:openai-go",
+      "label": "openai-go",
+      "judged": false
+    },
+    {
+      "id": "sdk:openai-ruby",
+      "label": "openai-ruby",
+      "judged": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/organization/certificates/activate: openai-python sends POST, openai-node sends GET",
+      "detail": "Surfaces disagree on the HTTP verb for /organization/certificates/activate. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /organization/certificates/activate",
+        "POST /organization/certificates/activate"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-node",
+          "file": "src/resources/admin/organization/certificates.ts",
+          "line": 471,
+          "where": "Certificates.activate"
+        },
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/resources/admin/organization/certificates.py",
+          "line": 313,
+          "where": "Certificates.activate"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/organization/certificates/deactivate: openai-python sends POST, openai-node sends GET",
+      "detail": "Surfaces disagree on the HTTP verb for /organization/certificates/deactivate. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /organization/certificates/deactivate",
+        "POST /organization/certificates/deactivate"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-node",
+          "file": "src/resources/admin/organization/certificates.ts",
+          "line": 502,
+          "where": "Certificates.deactivate"
+        },
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/resources/admin/organization/certificates.py",
+          "line": 355,
+          "where": "Certificates.deactivate"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/organization/projects/{projectID}/certificates/activate: openai-python sends POST, openai-node sends GET",
+      "detail": "Surfaces disagree on the HTTP verb for /organization/projects/{}/certificates/activate. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /organization/projects/{}/certificates/activate",
+        "POST /organization/projects/{}/certificates/activate"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-node",
+          "file": "src/resources/admin/organization/projects/certificates.ts",
+          "line": 278,
+          "where": "Certificates.activate"
+        },
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/resources/admin/organization/projects/certificates.py",
+          "line": 137,
+          "where": "Certificates.activate"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/organization/projects/{projectID}/certificates/deactivate: openai-python sends POST, openai-node sends GET",
+      "detail": "Surfaces disagree on the HTTP verb for /organization/projects/{}/certificates/deactivate. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /organization/projects/{}/certificates/deactivate",
+        "POST /organization/projects/{}/certificates/deactivate"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-node",
+          "file": "src/resources/admin/organization/projects/certificates.ts",
+          "line": 310,
+          "where": "Certificates.deactivate"
+        },
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/resources/admin/organization/projects/certificates.py",
+          "line": 182,
+          "where": "Certificates.deactivate"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "verb-drift",
+      "severity": "high",
+      "title": "/vector_stores/{vectorStoreID}/search: openai-python sends POST, openai-node sends GET",
+      "detail": "Surfaces disagree on the HTTP verb for /vector_stores/{}/search. One live request settles which side the API accepts; until then at least one of them is calling an endpoint that may not exist.",
+      "operations": [
+        "GET /vector_stores/{}/search",
+        "POST /vector_stores/{}/search"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-node",
+          "file": "src/resources/vector-stores/vector-stores.ts",
+          "line": 341,
+          "where": "VectorStores.search"
+        },
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/resources/vector_stores/vector_stores.py",
+          "line": 396,
+          "where": "VectorStores.search"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /computeMetadata/v1/instance/service-accounts/default/identity in other SDKs, missing in openai-node",
+      "detail": "openai-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /computeMetadata/v1/instance/service-accounts/default/identity"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/auth/_workload.py",
+          "line": 187,
+          "where": "get_token"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /metadata/identity/oauth2/token in other SDKs, missing in openai-node",
+      "detail": "openai-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /metadata/identity/oauth2/token"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/auth/_workload.py",
+          "line": 140,
+          "where": "get_token"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "GET /samples/mp3/blizzard_biased/sample-1.mp3 in other SDKs, missing in openai-python",
+      "detail": "openai-python has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "GET /samples/mp3/blizzard_biased/sample-1.mp3"
+      ],
+      "surfaces": [
+        "sdk:openai-python"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-node",
+          "file": "ecosystem-tests/browser-direct-import/public/index.js",
+          "line": 225,
+          "where": "<module>"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions in other SDKs, missing in openai-node",
+      "detail": "openai-node has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /fine_tuning/checkpoints/{}/permissions"
+      ],
+      "surfaces": [
+        "sdk:openai-node"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:openai-python",
+          "file": "src/openai/resources/fine_tuning/checkpoints/permissions.py",
+          "line": 87,
+          "where": "Permissions.create"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "openai-go: not compared, extraction confidence is low: 274 of 400 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from openai-go, so its gaps are not reported as drift. Run lockstep routes clones/openai__openai-go to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:openai-go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F11",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "openai-ruby: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from openai-ruby, so its gaps are not reported as drift. Run lockstep routes clones/openai__openai-ruby to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:openai-ruby"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F12",
+      "kind": "low-confidence",
+      "severity": "info",
+      "title": "openai-python: 168 call site(s) could not be read",
+      "detail": "Extraction confidence is medium (62%). Routes reported as missing in this SDK may be among the unread call sites; run lockstep routes on it to see them.",
+      "operations": [],
+      "surfaces": [
+        "sdk:openai-python"
+      ],
+      "evidence": []
+    }
+  ]
+}

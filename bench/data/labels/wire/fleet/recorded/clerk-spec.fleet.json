@@ -1,0 +1,122 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:ts",
+      "label": "ts",
+      "judged": false
+    },
+    {
+      "id": "sdk:py",
+      "label": "py",
+      "judged": true
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": false
+    },
+    {
+      "id": "sdk:rb",
+      "label": "rb",
+      "judged": false
+    },
+    {
+      "id": "spec",
+      "label": "spec",
+      "judged": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "high",
+      "title": "PATCH /sessions/{session_id} in the spec, missing in py",
+      "detail": "py has no call site for this operation, which the spec declare.",
+      "operations": [
+        "PATCH /sessions/{}"
+      ],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": [
+        {
+          "surface": "spec",
+          "file": "corpus/specs/clerk.yml",
+          "line": 0,
+          "where": "UpdateSession"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "undocumented",
+      "severity": "medium",
+      "title": "GET /{api_version}/jwks called by py, not in the spec",
+      "detail": "Either the spec is missing an operation the API serves, or these SDKs call routes that no longer exist.",
+      "operations": [
+        "GET /{}/jwks"
+      ],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:py",
+          "file": "src/clerk_backend_api/security/verifytoken.py",
+          "line": 151,
+          "where": "_fetch_jwks"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "go: not compared, extraction confidence is low: 138 of 139 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from go, so its gaps are not reported as drift. Run lockstep routes corpus/clones/clerk/clerk-sdk-go to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F04",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "rb: not compared, extraction confidence is low: 168 of 255 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from rb, so its gaps are not reported as drift. Run lockstep routes corpus/clones/clerk/clerk-sdk-ruby to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:rb"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F05",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "ts: not compared, extraction confidence is low: 142 of 198 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from ts, so its gaps are not reported as drift. Run lockstep routes corpus/clones/clerk/javascript to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:ts"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F06",
+      "kind": "low-confidence",
+      "severity": "info",
+      "title": "py: 1 call site(s) could not be read",
+      "detail": "Extraction confidence is medium (43%). Routes reported as missing in this SDK may be among the unread call sites; run lockstep routes on it to see them.",
+      "operations": [],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": []
+    }
+  ]
+}

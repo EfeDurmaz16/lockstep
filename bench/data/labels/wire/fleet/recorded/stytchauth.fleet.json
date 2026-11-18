@@ -1,0 +1,72 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:ts",
+      "label": "ts",
+      "judged": true
+    },
+    {
+      "id": "sdk:py",
+      "label": "py",
+      "judged": true
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": false
+    },
+    {
+      "id": "sdk:rb",
+      "label": "rb",
+      "judged": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "missing-in-sdk",
+      "severity": "medium",
+      "title": "POST /saml/validate in other SDKs, missing in ts",
+      "detail": "ts has no call site for this operation, which other SDKs implement.",
+      "operations": [
+        "POST /saml/validate"
+      ],
+      "surfaces": [
+        "sdk:ts"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:py",
+          "file": "stytch/samlshield/api/saml.py",
+          "line": 45,
+          "where": "Saml.validate"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "go: not compared, extraction confidence is low: 1 of 285 public methods reach a call site this reader could see; the rest use a call style it does not read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from go, so its gaps are not reported as drift. Run lockstep routes corpus/clones/stytchauth/stytch-go to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F03",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "rb: not compared, extraction confidence is low: 68 of 224 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from rb, so its gaps are not reported as drift. Run lockstep routes corpus/clones/stytchauth/stytch-ruby to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:rb"
+      ],
+      "evidence": []
+    }
+  ]
+}

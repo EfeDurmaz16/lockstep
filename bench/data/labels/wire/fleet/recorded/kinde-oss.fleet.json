@@ -1,0 +1,101 @@
+{
+  "schema": "lockstep.fleet/v1",
+  "surfaces": [
+    {
+      "id": "sdk:ts",
+      "label": "ts",
+      "judged": true
+    },
+    {
+      "id": "sdk:py",
+      "label": "py",
+      "judged": false
+    },
+    {
+      "id": "sdk:go",
+      "label": "go",
+      "judged": false
+    },
+    {
+      "id": "sdk:php",
+      "label": "php",
+      "judged": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F01",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "go: source is 74 days ahead of the last release",
+      "detail": "The last commit is dated 2026-11-06 but go still serves v0.3.0, released 2026-08-24. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:go",
+          "file": "https://proxy.golang.org/github.com/kinde-oss/kinde-go/@latest",
+          "line": 0,
+          "where": "v0.3.0 released 2026-08-24"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "unreleased-changes",
+      "severity": "medium",
+      "title": "py: source is 60 days ahead of the last release",
+      "detail": "The last commit is dated 2026-10-19 but pypi still serves 2.4.0, released 2026-08-20. Users installing from the registry do not get what this report read from source.",
+      "operations": [],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": [
+        {
+          "surface": "sdk:py",
+          "file": "https://pypi.org/pypi/kinde-python-sdk/json",
+          "line": 0,
+          "where": "2.4.0 released 2026-08-20"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "go: not compared, no routes could be read from it",
+      "detail": "No missing, only-in, verb or parameter finding is built from go, so its gaps are not reported as drift. Run lockstep routes corpus/clones/kinde-oss/kinde-go to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:go"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F04",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "php: not compared, extraction confidence is low: 296 of 299 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from php, so its gaps are not reported as drift. Run lockstep routes corpus/clones/kinde-oss/kinde-php-sdk to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:php"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F05",
+      "kind": "not-judged",
+      "severity": "info",
+      "title": "py: not compared, extraction confidence is low: 272 of 475 HTTP-looking calls could not be read.",
+      "detail": "No missing, only-in, verb or parameter finding is built from py, so its gaps are not reported as drift. Run lockstep routes corpus/clones/kinde-oss/kinde-python-sdk to see what was read and what was not.",
+      "operations": [],
+      "surfaces": [
+        "sdk:py"
+      ],
+      "evidence": []
+    }
+  ]
+}
