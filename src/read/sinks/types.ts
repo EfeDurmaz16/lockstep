@@ -19,11 +19,21 @@ export interface SinkRow {
   /** "ts/axios.request", "go/net-http.NewRequest", "ts/stainless.client" */
   id: string;
   language: LanguageId;
-  /** Callee name, or receiver and method. `receiver` is a RegExp source tested against the receiver's last name or resolved class. */
+  /**
+   * Callee name, or receiver and method. `receiver` is a RegExp source tested against the receiver's last name or resolved class.
+   * How src/read/eval/callgraph.ts reads them: `callee` is the exact name of a receiverless call (with `requiresImport`,
+   * a name the file imports from that module, under any local name for a default or namespace import) or, when it holds
+   * a dot, the exact dotted callee text; `method` is a RegExp source tested against the called method's name; the
+   * receiver candidates are its last name, its declared or constructed class, and the module a receiver variable is
+   * imported from. Rows of language "ts" also apply to "js".
+   */
   callee?: string;
   receiver?: string;
   method?: string;
-  /** Import the file must have for the row to apply ("axios", "net/http"). Absent for SDK-runtime rows keyed by a generator. */
+  /**
+   * Import the file must have for the row to apply ("axios", "net/http"); an import of "node:http" or of a subpath
+   * ("axios/index") matches too. Absent for SDK-runtime rows keyed by a generator.
+   */
   requiresImport?: string;
   generator?: GeneratorId;
   verb: ValueSource;
