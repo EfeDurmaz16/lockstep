@@ -1,0 +1,134 @@
+// exampleValues (design-pr3 3.10, cut C11): one value set per operation, from the spec's examples, then its
+// defaults, then values synthesized from the type. The graph is written by hand so it carries the examples,
+// defaults, formats and patterns a v1 IR drops. No HTTP.
+import { describe, expect, it } from "vitest";
+import { indexGraph } from "../src/graph/index.js";
+import type { ApiGraph, Field, MediaBody, OperationNode, ParamDecl, ResponseDecl, ResponseId, Shape, TypeDecl, TypeId, Use } from "../src/graph/types.js";
+import { exampleValues } from "../src/client/examples.js";
+import { EXAMPLE_TIMESTAMP, EXAMPLE_UUID } from "../src/example-synth.js";
+import { literalGraph } from "./support/graph-literal.js";
+
+const P = "#/test" as const;
+
+function ref(id: string): Use {
+  return { id: id as TypeId, nullable: false, origin: P };
+}
+function str(extra: Partial<{ format: string; pattern: string; examples: unknown[]; default: unknown }> = {}): Use {
+  return {
+    scalar: { kind: "string", ...(extra.format ? { format: extra.format } : {}), ...(extra.pattern ? { constraints: { pattern: extra.pattern } } : {}) },
+    nullable: false,
+    origin: P,
+    ...(extra.examples ? { examples: extra.examples as never } : {}),
+    ...(extra.default !== undefined ? { default: extra.default as never } : {}),
+  };
+}
+function int(minimum?: number): Use {
+  return { scalar: { kind: "integer", format: "int32", ...(minimum !== undefined ? { constraints: { minimum } } : {}) }, nullable: false, origin: P };
+}
+function field(wire: string, type: Use, required: boolean, extra: Partial<Field> = {}): Field {
+  return { wire, type, required, access: "readWrite", pointer: P, ...extra };
+}
+function decl(id: string, shape: Shape): TypeDecl {
+  return { id: id as TypeId, origin: "component", hint: { authored: id.slice(2), words: [] }, shape, nullable: false, pointer: P, structural: "sha256:0" };
+}
+function param(location: ParamDecl["in"], wire: string, type: Use, required: boolean, extra: Partial<ParamDecl> = {}): ParamDecl {
+  return { in: location, wire, type, required, style: { style: location === "query" || location === "cookie" ? "form" : "simple", explode: location === "query" }, pointer: P, ...extra };
+}
+function json(type: Use, examples?: unknown[]): MediaBody {
+  return { mediaType: "application/json", kind: "json", type, pointer: P, ...(examples ? { examples: examples as never } : {}) };
+}
+
+/** A graph with the shapes the examples read: components, one operation per case, and one success with an example. */
+function graph(): ApiGraph {
+  const base = literalGraph({
+    title: "Examples API",
+    operations: [
+      { method: "post", path: "/widgets", operationId: "createWidget" },
+      { method: "post", path: "/widgets/import", operationId: "importWidgets" },
+      { method: "get", path: "/widgets/{widget_id}", operationId: "getWidget" },
+      { method: "get", path: "/things/{id}", operationId: "getThing" },
+      { method: "get", path: "/items", operationId: "listItems" },
+    ],
+  });
+  const types = new Map<TypeId, TypeDecl>([
+    ["c:Color" as TypeId, decl("c:Color", { kind: "enum", base: "string", values: ["red", "blue"], open: false })],
+    ["c:WidgetInput" as TypeId, decl("c:WidgetInput", {
+      kind: "object",
+      extra: "closed",
+      fields: [
+        field("id", str(), true, { access: "readOnly" }),
+        field("name", str(), true, { examples: ["Sprocket"] }),
+        field("color", ref("c:Color"), true),
+        field("size", int(), true, { default: 3 }),
+        field("sku", str({ pattern: "^SKU-[0-9]{3}$" }), true),
+        field("made_at", str({ format: "date-time" }), true),
+        field("note", str(), false),
+      ],
+    })],
+  ]);
+  const success: ResponseDecl = { id: "i:GET /things/{id}#200" as ResponseId, headers: [], content: [json(str(), [{ id: "thing_9", name: "Thing" }])], pointer: P };
+  const edits: Record<string, (node: OperationNode) => OperationNode> = {
+    "POST /widgets": (node) => ({ ...node, body: { required: true, media: [json(ref("c:WidgetInput"))], chosen: 0 } }),
+    "POST /widgets/import": (node) => ({ ...node, body: { required: true, media: [json(ref("c:WidgetInput"), [{ name: "From the spec", color: "blue" }])], chosen: 0 } }),
+    "GET /widgets/{widget_id}": (node) => ({ ...node, params: [param("path", "widget_id", str(), true)] }),
+    "GET /things/{id}": (node) => ({
+      ...node,
+      params: [param("path", "id", str(), true, { examples: ["thing_9"] })],
+      responses: [{ status: 200, response: success.id, pointer: P }],
+      success: { status: 200, response: success.id, media: "json", empty: false },
+    }),
+    "GET /items": (node) => ({
+      ...node,
+      params: [
+        param("query", "limit", int(5), true),
+        param("query", "trace", str({ format: "uuid" }), true),
+        param("query", "page", int(), false),
+        param("header", "X-Api-Version", str(), true, { default: "2024-01" }),
+        param("header", "Authorization", str(), true),
+      ],
+    }),
+  };
+  const operations = new Map([...base.operations].map(([key, node]) => [key, edits[key]?.(node) ?? node] as const));
+  return { ...base, types, operations, responses: { byId: new Map([[success.id, success]]) } };
+}
+
+describe("exampleValues", () => {
+  const api = graph();
+  const index = indexGraph(api);
+  const values = (key: string) => exampleValues(api.operations.get(key as never)!, index);
+
+  it("takes a spec example on the parameter and on the success body", () => {
+    const thing = values("GET /things/{id}");
+    expect(thing.path).toEqual({ id: "thing_9" });
+    expect(thing.response).toEqual({ id: "thing_9", name: "Thing" });
+    expect(thing.source).toBe("spec-example");
+  });
+
+  it("takes the media type's example for the whole body over anything synthesized", () => {
+    const imported = values("POST /widgets/import");
+    expect(imported.body).toEqual({ name: "From the spec", color: "blue" });
+    expect(imported.source).toBe("spec-example");
+  });
+
+  it("builds a body from field examples, defaults and the type, skipping read-only and optional fields", () => {
+    const created = values("POST /widgets");
+    expect(created.body).toEqual({ name: "Sprocket", color: "red", size: 3, sku: "SKU-111", made_at: EXAMPLE_TIMESTAMP });
+    expect(created.source).toBe("synth");
+  });
+
+  it("synthesizes a path value from the parameter name", () => {
+    expect(values("GET /widgets/{widget_id}").path).toEqual({ widget_id: "widget_123" });
+  });
+
+  it("fills required query and header values only, from bounds, formats and defaults, and leaves the credential to the client", () => {
+    const items = values("GET /items");
+    expect(items.query).toEqual({ limit: 5, trace: EXAMPLE_UUID });
+    expect(items.headers).toEqual({ "X-Api-Version": "2024-01" });
+    expect(items.source).toBe("synth");
+  });
+
+  it("is deterministic and frozen", () => {
+    expect(JSON.stringify(values("POST /widgets"))).toBe(JSON.stringify(values("POST /widgets")));
+    expect(Object.isFrozen(values("GET /items"))).toBe(true);
+  });
+});
