@@ -1,0 +1,794 @@
+// The Go NodeMap for the tree-sitter walker (tree-sitter-go 0.25.0): functions and methods with
+// receivers, struct fields and their types, const and var blocks (iota and implicit repetition),
+// fmt.Sprintf as a printf fmt, local verb assignments (localVarHttpMethod = http.MethodGet,
+// strings.ToUpper("Get")), variadic parameters, imports with aliases, and range loops that append
+// to a path (resend-go inboxPath) as a loopJoin.
+//
+// Lowering choices the evaluator relies on:
+// - A method's receiver reads as { k: "var", name: "self" }; FnIR.owner is the receiver's type name.
+//   The methods of a type are listed on its ClassIR whichever file of the package defines them.
+// - net/http Method constants (http.MethodGet) are the literal verbs "GET" and so on: the standard
+//   library fixes their values. strings.ToUpper and strings.ToLower of a literal are folded.
+// - `&T{F: v}` and `new(T)` are { k: "new", type: "T" } with named args, not calls. A constructor
+//   function that builds `c := &Client{...}` and sets `c.Emails = &EmailsSvcImpl{...}` gives Client a
+//   field Emails whose value is that new (finish), which is how the client graph walks Go clients.
+// - `x = append(x, a, b)` is two appends to x. A call with several results assigns the call to the
+//   first target; the others read as unknown.
+// - ImportIR.from is the import path as written; local is the alias, or the last path segment without
+//   a major version, a .vN suffix or a go- prefix or -go suffix (github.com/resend/resend-go/v4 binds
+//   resend, gopkg.in/yaml.v3 binds yaml).
+// - An if/else-if/else chain is one conditional with one arm per link; a switch or select is one
+//   conditional with one arm per case; a for body is a conditional of its own with one arm.
+import type { Node } from "web-tree-sitter";
+import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
+import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
+import { joinConcat, loopParts, mergeField, typeName, unescapeString } from "./kit.js";
+
+type NewExpr = Extract<Expr, { k: "new" }>;
+
+const BUILTIN_TYPES = new Set([
+  "string", "bool", "byte", "rune", "error", "any", "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64",
+  "uintptr", "float32", "float64", "complex64", "complex128",
+]);
+
+function named(node: Node | null | undefined): Node[] {
+  return node ? node.namedChildren.filter((child): child is Node => child !== null && child.type !== "comment") : [];
+}
+
+function exported(name: string): boolean {
+  return /^\p{Lu}/u.test(name);
+}
+
+// ---- module and imports ----
+
+/** The name an import binds by default: the last path segment without a major version (/v4) or a .vN suffix. */
+function defaultLocal(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  let last = parts.pop() ?? path;
+  if (/^v\d+$/.test(last) && parts.length > 0) last = parts.pop()!;
+  return last.replace(/\.v\d+$/, "").replace(/^go-/, "").replace(/-go$/, "").replace(/[^A-Za-z0-9_]/g, "_");
+}
+
+const importSpec: StmtRule = (node, cx) => {
+  const pathNode = node.childForFieldName("path");
+  if (!pathNode) return;
+  const path = stringLiteral(pathNode, cx) ?? "";
+  const nameNode = node.childForFieldName("name");
+  const local = nameNode ? cx.text(nameNode) : defaultLocal(path);
+  if (local === "_") return;
+  cx.addImport({ local, from: path, imported: "*" });
+};
+
+// ---- strings and literals ----
+
+function stringLiteral(node: Node, cx: LowerCx): string | undefined {
+  const text = cx.text(node);
+  if (node.type === "raw_string_literal") return text.slice(1, -1).replace(/\r/g, "");
+  if (node.type === "interpreted_string_literal") return unescapeString(text.slice(1, -1));
+  return undefined;
+}
+
+function numberOf(text: string): number | undefined {
+  const clean = text.replace(/_/g, "");
+  const value = /^0[0-7]+$/.test(clean) ? Number.parseInt(clean, 8) : Number(clean);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+// ---- parameters ----
+
+function paramsOf(list: Node | null, cx: LowerCx): ParamIR[] {
+  const params: ParamIR[] = [];
+  for (const child of named(list)) {
+    const type = child.childForFieldName("type");
+    const typeText = type ? cx.text(type) : undefined;
+    const variadic = child.type === "variadic_parameter_declaration";
+    const names = child.childrenForFieldName("name");
+    const add = (name: string): void => {
+      const param: ParamIR = { name, index: params.length, variadic, keyword: false };
+      if (typeText !== undefined) param.type = typeName(typeText);
+      params.push(param);
+    };
+    if (names.length === 0) add(`_${params.length}`);
+    else for (const name of names) add(cx.text(name));
+  }
+  return params;
+}
+
+/** The type name a receiver's type names: *Svc[T] to Svc. */
+function receiverType(type: Node | null, cx: LowerCx): string | undefined {
+  let node = type;
+  while (node && (node.type === "pointer_type" || node.type === "parenthesized_type")) node = named(node)[0] ?? null;
+  if (!node) return undefined;
+  if (node.type === "generic_type") node = node.childForFieldName("type");
+  return node ? cx.text(node) : undefined;
+}
+
+const functionDeclaration: StmtRule = (node, cx) => {
+  const name = node.childForFieldName("name");
+  if (!name) return;
+  const text = cx.text(name);
+  cx.defineFunction({ name: text, node, params: paramsOf(node.childForFieldName("parameters"), cx), visibility: exported(text) ? "public" : "private", body: node.childForFieldName("body") });
+};
+
+const methodDeclaration: StmtRule = (node, cx) => {
+  const name = node.childForFieldName("name");
+  const receiver = named(node.childForFieldName("receiver"))[0];
+  if (!name || !receiver) return;
+  const owner = receiverType(receiver.childForFieldName("type"), cx);
+  if (!owner) return;
+  const receiverName = receiver.childForFieldName("name");
+  const text = cx.text(name);
+  const spec: FnSpec = {
+    name: text,
+    node,
+    params: paramsOf(node.childForFieldName("parameters"), cx),
+    owner,
+    visibility: exported(text) ? "public" : "private",
+    body: node.childForFieldName("body"),
+  };
+  if (receiverName && cx.text(receiverName) !== "_") spec.receiver = cx.text(receiverName);
+  cx.defineFunction(spec);
+};
+
+// ---- types ----
+
+const typeSpec: StmtRule = (node, cx) => {
+  const name = node.childForFieldName("name");
+  const type = node.childForFieldName("type");
+  if (!name || !type) return;
+  const text = cx.text(name);
+  if (type.type === "struct_type") {
+    const fields: ClassIR["fields"] = [];
+    const bases: string[] = [];
+    for (const list of named(type)) {
+      for (const field of named(list)) {
+        if (field.type !== "field_declaration") continue;
+        const fieldType = field.childForFieldName("type");
+        const typeText = fieldType ? typeName(cx.text(fieldType)) : undefined;
+        const names = field.childrenForFieldName("name");
+        if (names.length === 0 && typeText) bases.push(typeText.replace(/\[.*$/, ""));
+        for (const fieldName of names) fields.push(typeText === undefined ? { name: cx.text(fieldName) } : { name: cx.text(fieldName), type: typeText });
+      }
+    }
+    cx.defineClass({ name: text, node, bases, exported: exported(text), fields });
+    return;
+  }
+  if (type.type === "type_identifier" || type.type === "qualified_type" || type.type === "generic_type" || type.type === "pointer_type") {
+    const base = typeName(cx.text(type)).replace(/\[.*$/, "");
+    if (!BUILTIN_TYPES.has(base)) cx.defineClass({ name: text, node, bases: [base], exported: exported(text) });
+  }
+};
+
+// ---- declarations and assignments ----
+
+function targetOf(node: Node, cx: LowerCx): Expr | string | undefined {
+  if (node.type === "identifier") {
+    const name = cx.text(node);
+    return name === "_" ? undefined : name;
+  }
+  if (node.type === "selector_expression" || node.type === "index_expression" || node.type === "parenthesized_expression" || node.type === "unary_expression") return cx.expr(node);
+  return undefined;
+}
+
+/** x = append(x, a, b): the items appended to x, or undefined when the value is not that shape. */
+function appendedItems(target: Node, value: Node, cx: LowerCx): Node[] | undefined {
+  if (value.type !== "call_expression") return undefined;
+  const callee = value.childForFieldName("function");
+  if (callee?.type !== "identifier" || cx.text(callee) !== "append") return undefined;
+  const args = named(value.childForFieldName("arguments"));
+  if (args.length < 2 || cx.text(args[0]!) !== cx.text(target)) return undefined;
+  return args.slice(1);
+}
+
+function assignPairs(lefts: readonly Node[], rights: readonly Node[], node: Node, cx: LowerCx, operator: string): void {
+  if (operator !== "=" && operator !== ":=") {
+    const append = operator === "+=";
+    lefts.forEach((left, index) => {
+      const value = rights[index] ? cx.expr(rights[index]) : cx.unknown(node);
+      const target = targetOf(left, cx);
+      if (target !== undefined) cx.assign(target, append ? value : cx.unknown(node), node, append ? { append: true } : {});
+    });
+    return;
+  }
+  if (lefts.length === 1 && rights.length === 1) {
+    const items = appendedItems(lefts[0]!, rights[0]!, cx);
+    if (items) {
+      const target = targetOf(lefts[0]!, cx);
+      for (const item of items) {
+        const value = item.type === "variadic_argument" ? cx.unknown(item, "spread") : cx.expr(item);
+        if (target !== undefined) cx.assign(target, { k: "arr", items: [value] }, node, { append: true });
+      }
+      return;
+    }
+  }
+  if (lefts.length === rights.length) {
+    lefts.forEach((left, index) => {
+      const value = cx.expr(rights[index]);
+      const target = targetOf(left, cx);
+      if (target !== undefined) cx.assign(target, value, node);
+    });
+    return;
+  }
+  const value = rights.length === 1 ? cx.expr(rights[0]) : cx.unknown(node);
+  lefts.forEach((left, index) => {
+    const target = targetOf(left, cx);
+    if (target !== undefined) cx.assign(target, index === 0 ? value : cx.unknown(left, "second result"), node);
+  });
+}
+
+const shortVar: StmtRule = (node, cx) => {
+  assignPairs(named(node.childForFieldName("left")), named(node.childForFieldName("right")), node, cx, ":=");
+};
+
+const assignmentStatement: StmtRule = (node, cx) => {
+  const operator = node.childForFieldName("operator");
+  assignPairs(named(node.childForFieldName("left")), named(node.childForFieldName("right")), node, cx, operator ? cx.text(operator) : "=");
+};
+
+function specsOf(node: Node, spec: string): Node[] {
+  const specs: Node[] = [];
+  for (const child of named(node)) {
+    if (child.type === spec) specs.push(child);
+    else if (child.type.endsWith("_spec_list")) for (const inner of named(child)) if (inner.type === spec) specs.push(inner);
+  }
+  return specs;
+}
+
+const varDeclaration: StmtRule = (node, cx) => {
+  for (const spec of specsOf(node, "var_spec")) {
+    const names = spec.childrenForFieldName("name");
+    const value = spec.childForFieldName("value");
+    if (value) assignPairs(names, named(value), spec, cx, "=");
+  }
+};
+
+/** iota, iota + N and N + iota at spec index `index`, or undefined for any other value. */
+function iotaValue(node: Node, index: number, cx: LowerCx): number | undefined {
+  if (node.type === "iota") return index;
+  if (node.type !== "binary_expression" || cx.text(node.childForFieldName("operator") ?? node) !== "+") return undefined;
+  const left = node.childForFieldName("left");
+  const right = node.childForFieldName("right");
+  if (left?.type === "iota" && right?.type === "int_literal") return index + (numberOf(cx.text(right)) ?? 0);
+  if (right?.type === "iota" && left?.type === "int_literal") return index + (numberOf(cx.text(left)) ?? 0);
+  return undefined;
+}
+
+const constDeclaration: StmtRule = (node, cx) => {
+  let values: Node[] = [];
+  let type: string | undefined;
+  const members = new Map<string, Record<string, string | number>>();
+  specsOf(node, "const_spec").forEach((spec, index) => {
+    const value = spec.childForFieldName("value");
+    const typeNode = spec.childForFieldName("type");
+    if (value) {
+      values = named(value);
+      type = typeNode ? typeName(cx.text(typeNode)) : undefined;
+    } else if (typeNode) {
+      type = typeName(cx.text(typeNode));
+    }
+    spec.childrenForFieldName("name").forEach((nameNode, position) => {
+      const name = cx.text(nameNode);
+      if (name === "_") return;
+      const valueNode = values[position];
+      const iota = valueNode ? iotaValue(valueNode, index, cx) : undefined;
+      const lowered: Expr = iota !== undefined ? { k: "num", v: iota } : valueNode ? cx.expr(valueNode) : cx.unknown(spec);
+      cx.assign(name, lowered, spec);
+      if (type !== undefined && !BUILTIN_TYPES.has(type) && !cx.inFunction) {
+        const value = lowered.k === "lit" || lowered.k === "num" ? lowered.v : undefined;
+        if (value !== undefined) {
+          if (!members.has(type)) members.set(type, {});
+          members.get(type)![name] = value;
+        }
+      }
+    });
+  });
+  for (const [name, entries] of members) cx.addEnum(name, entries);
+};
+
+const returnStatement: StmtRule = (node, cx) => {
+  const values = named(named(node)[0]?.type === "expression_list" ? named(node)[0] : node);
+  values.forEach((value, index) => {
+    const lowered = cx.expr(value);
+    if (index === 0) cx.ret(lowered);
+  });
+};
+
+// ---- control flow ----
+
+const ifStatement: StmtRule = (node, cx) => {
+  const branch = cx.conditional();
+  let arm = 0;
+  for (let link: Node | null = node; link; ) {
+    const initializer = link.childForFieldName("initializer");
+    if (initializer) cx.visit(initializer);
+    cx.expr(link.childForFieldName("condition"));
+    cx.visit(link.childForFieldName("consequence"), { arm: { branch, arm: arm++ } });
+    const alternative: Node | null = link.childForFieldName("alternative");
+    if (alternative?.type === "if_statement") {
+      link = alternative;
+      continue;
+    }
+    if (alternative) cx.visit(alternative, { arm: { branch, arm: arm++ } });
+    link = null;
+  }
+};
+
+/** The statements of a block (through its statement_list). */
+function statementsOf(block: Node | null): Node[] {
+  if (!block) return [];
+  const out: Node[] = [];
+  for (const child of named(block)) {
+    if (child.type === "statement_list") out.push(...named(child));
+    else out.push(child);
+  }
+  return out;
+}
+
+/** The leftmost operand of a chain of `+`. */
+function leftmostAdd(node: Node, cx: LowerCx): Node {
+  let current = node;
+  while (current.type === "binary_expression" && cx.text(current.childForFieldName("operator") ?? current) === "+") {
+    const left = current.childForFieldName("left");
+    if (!left) break;
+    current = left;
+  }
+  return current;
+}
+
+/** `path += "/" + v` or `path = path + "/" + v` in a range body: one loopJoin assignment. */
+function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): boolean {
+  if (statement.type !== "assignment_statement") return false;
+  const lefts = named(statement.childForFieldName("left"));
+  const rights = named(statement.childForFieldName("right"));
+  if (lefts.length !== 1 || rights.length !== 1 || lefts[0]!.type !== "identifier") return false;
+  const left = lefts[0]!;
+  const right = rights[0]!;
+  const name = cx.text(left);
+  if (name === loopVar) return false;
+  const operator = cx.text(statement.childForFieldName("operator") ?? statement);
+  let appended: Expr | undefined;
+  if (operator === "+=") {
+    appended = cx.expr(right);
+  } else if (operator === "=") {
+    const head = leftmostAdd(right, cx);
+    if (head === right || head.type !== "identifier" || cx.text(head) !== name) return false;
+    const whole = cx.expr(right);
+    if (whole.k !== "concat" || whole.parts.length < 2) return false;
+    const tail = whole.parts.slice(1);
+    appended = tail.length === 1 ? tail[0]! : { k: "concat", parts: tail };
+  }
+  if (!appended) return false;
+  const { sep, each } = loopParts(appended);
+  cx.assign(name, { k: "loopJoin", seed: cx.ident(name, left), each, over, sep }, statement);
+  return true;
+}
+
+const forStatement: StmtRule = (node, cx) => {
+  const body = node.childForFieldName("body");
+  const head = named(node).find((child) => child.id !== body?.id);
+  let loopVar: string | undefined;
+  let over: Expr | undefined;
+  if (head?.type === "range_clause") {
+    const left = named(head.childForFieldName("left"));
+    over = cx.expr(head.childForFieldName("right"));
+    if (left.length === 2 && left[1]!.type === "identifier") loopVar = cx.text(left[1]!);
+  } else if (head?.type === "for_clause") {
+    const initializer = head.childForFieldName("initializer");
+    if (initializer) cx.visit(initializer);
+    cx.expr(head.childForFieldName("condition"));
+    const update = head.childForFieldName("update");
+    if (update) cx.visit(update, { branch: true });
+  } else if (head) {
+    cx.expr(head);
+  }
+  const rest: Node[] = [];
+  for (const statement of statementsOf(body)) if (!loopVar || !over || !loopJoin(statement, loopVar, over, cx)) rest.push(statement);
+  cx.visit(rest, { branch: true });
+};
+
+const CASES = new Set(["expression_case", "default_case", "type_case", "communication_case"]);
+
+const switchStatement: StmtRule = (node, cx) => {
+  const initializer = node.childForFieldName("initializer");
+  if (initializer) cx.visit(initializer);
+  const value = node.childForFieldName("value");
+  if (value) cx.expr(value);
+  const branch = cx.conditional();
+  let arm = 0;
+  for (const clause of named(node)) {
+    if (!CASES.has(clause.type)) continue;
+    const head = clause.childForFieldName("value") ?? clause.childForFieldName("communication");
+    if (head && clause.type === "expression_case") cx.expr(head);
+    else if (head) cx.visit(head);
+    const statements = named(clause).filter((child) => child.id !== head?.id && child.type !== "type_identifier" && child.type !== "qualified_type");
+    cx.visit(statements.flatMap((child) => (child.type === "statement_list" ? named(child) : [child])), { arm: { branch, arm: arm++ } });
+  }
+};
+
+const expressionStatement: StmtRule = (node, cx) => {
+  for (const child of named(node)) cx.expr(child);
+};
+
+const nothing: StmtRule = () => {};
+
+// ---- expressions ----
+
+function argPlan(list: Node | null): Array<{ node: Node; spread?: boolean }> {
+  return named(list).map((child) => (child.type === "variadic_argument" ? { node: named(child)[0] ?? child, spread: true } : { node: child }));
+}
+
+function argsOf(plan: ReadonlyArray<{ spread?: boolean }>, values: readonly Expr[]): Arg[] {
+  return plan.map((entry, index) => (entry.spread ? { value: values[index] ?? { k: "null" }, spread: true } : { value: values[index] ?? { k: "null" } }));
+}
+
+/** The package path an identifier names in this file (http to net/http), or undefined. */
+function packageOf(node: Node | null, cx: LowerCx): string | undefined {
+  if (node?.type !== "identifier") return undefined;
+  return cx.importOf(cx.text(node))?.from;
+}
+
+const CONVERSIONS = new Set(["slice_type", "array_type", "map_type", "pointer_type", "parenthesized_type", "qualified_type", "generic_type", "channel_type", "function_type"]);
+
+type GoCall =
+  | { kind: "sprintf"; args: Array<{ node: Node; spread?: boolean }> }
+  | { kind: "case"; arg: Node; upper: boolean }
+  | { kind: "new"; type: string }
+  | { kind: "convert"; arg: Node }
+  | { kind: "call"; callee: Node; args: Array<{ node: Node; spread?: boolean }> };
+
+function callPlan(node: Node, cx: LowerCx): GoCall {
+  const callee = node.childForFieldName("function")!;
+  const args = argPlan(node.childForFieldName("arguments"));
+  if (callee.type === "selector_expression") {
+    const operand = callee.childForFieldName("operand");
+    const field = callee.childForFieldName("field");
+    const pkg = packageOf(operand, cx);
+    const name = field ? cx.text(field) : "";
+    if (pkg === "fmt" && name === "Sprintf" && args.length >= 1) return { kind: "sprintf", args };
+    if (pkg === "strings" && (name === "ToUpper" || name === "ToLower") && args.length === 1 && (args[0]!.node.type === "interpreted_string_literal" || args[0]!.node.type === "raw_string_literal")) {
+      return { kind: "case", arg: args[0]!.node, upper: name === "ToUpper" };
+    }
+  }
+  if (callee.type === "identifier") {
+    const name = cx.text(callee);
+    if (name === "new" && args.length === 1) return { kind: "new", type: typeName(cx.text(args[0]!.node)) };
+    if (BUILTIN_TYPES.has(name) && args.length === 1) return { kind: "convert", arg: args[0]!.node };
+  }
+  if (CONVERSIONS.has(callee.type) && args.length === 1) return { kind: "convert", arg: args[0]!.node };
+  return { kind: "call", callee, args };
+}
+
+const call: ExprRule = {
+  kids(node, cx) {
+    const plan = callPlan(node, cx);
+    switch (plan.kind) {
+      case "sprintf":
+        return plan.args.map((arg) => arg.node);
+      case "case":
+        return [plan.arg];
+      case "convert":
+        return [plan.arg];
+      case "new":
+        return [];
+      case "call":
+        return [plan.callee, ...plan.args.map((arg) => arg.node)];
+    }
+  },
+  build(node, kids, cx) {
+    const plan = callPlan(node, cx);
+    const at = cx.at(node);
+    switch (plan.kind) {
+      case "sprintf":
+        return { k: "fmt", style: "printf", template: kids[0]!, args: argsOf(plan.args.slice(1), kids.slice(1)) };
+      case "case": {
+        const value = kids[0]!;
+        return value.k === "lit" ? { k: "lit", v: plan.upper ? value.v.toUpperCase() : value.v.toLowerCase(), at } : cx.unknown(node);
+      }
+      case "convert":
+        return kids[0]!;
+      case "new":
+        return cx.quiet({ k: "new", type: plan.type, args: [], at });
+      case "call":
+        return { k: "call", callee: kids[0]!, args: argsOf(plan.args, kids.slice(1)), at };
+    }
+  },
+};
+
+const selector: ExprRule = {
+  kids: (node) => [node.childForFieldName("operand")],
+  build(node, kids, cx) {
+    const field = cx.text(node.childForFieldName("field") ?? node);
+    if (packageOf(node.childForFieldName("operand"), cx) === "net/http") {
+      const verb = /^Method([A-Z][a-z]+)$/.exec(field);
+      if (verb) return { k: "lit", v: verb[1]!.toUpperCase(), at: cx.at(node) };
+    }
+    return { k: "field", obj: kids[0]!, name: field, at: cx.at(node) };
+  },
+};
+
+interface Element {
+  key?: string;
+  keyNode?: Node;
+  value: Node;
+}
+
+/** The elements of a literal_value: keyed (struct field or map key) or positional. */
+function elementsOf(body: Node | null, cx: LowerCx): Element[] {
+  const elements: Element[] = [];
+  for (const child of named(body)) {
+    if (child.type === "keyed_element") {
+      const key = child.childForFieldName("key") ?? named(child)[0];
+      const value = child.childForFieldName("value") ?? named(child)[1];
+      const valueInner = value?.type === "literal_element" ? named(value)[0] : value;
+      const keyInner = key?.type === "literal_element" ? named(key)[0] : key;
+      if (!valueInner) continue;
+      const element: Element = { value: valueInner };
+      if (keyInner?.type === "identifier" || keyInner?.type === "field_identifier") element.key = cx.text(keyInner);
+      else if (keyInner) {
+        const literal = stringLiteral(keyInner, cx);
+        if (literal !== undefined) element.key = literal;
+        else element.keyNode = keyInner;
+      }
+      elements.push(element);
+    } else {
+      const inner = child.type === "literal_element" ? named(child)[0] : child;
+      if (inner) elements.push({ value: inner });
+    }
+  }
+  return elements;
+}
+
+function literalKids(body: Node | null, cx: LowerCx): Node[] {
+  const elements = elementsOf(body, cx);
+  return [...elements.map((element) => element.value), ...elements.flatMap((element) => (element.keyNode ? [element.keyNode] : []))];
+}
+
+function untyped(elements: readonly Element[], kids: readonly Expr[]): Expr {
+  if (elements.some((element) => element.key !== undefined || element.keyNode !== undefined)) {
+    return { k: "obj", entries: elements.flatMap((element, index) => (element.key !== undefined ? [{ key: element.key, value: kids[index]! }] : [])), spreads: [] };
+  }
+  return { k: "arr", items: kids.slice(0, elements.length) };
+}
+
+const composite: ExprRule = {
+  kids: (node, cx) => literalKids(node.childForFieldName("body"), cx),
+  build(node, kids, cx) {
+    const elements = elementsOf(node.childForFieldName("body"), cx);
+    const type = node.childForFieldName("type");
+    if (!type || type.type === "map_type" || type.type === "slice_type" || type.type === "array_type" || type.type === "implicit_length_array_type") {
+      if (type?.type === "map_type") return { k: "obj", entries: elements.flatMap((element, index) => (element.key !== undefined ? [{ key: element.key, value: kids[index]! }] : [])), spreads: [] };
+      return untyped(elements, kids);
+    }
+    const base = typeName(cx.text(type)).replace(/\[.*$/, "");
+    const args: Arg[] = elements.map((element, index) => (element.key !== undefined ? { name: element.key, value: kids[index]! } : { value: kids[index]! }));
+    return cx.quiet({ k: "new", type: base, args, at: cx.at(node) });
+  },
+};
+
+const literalValue: ExprRule = {
+  kids: (node, cx) => literalKids(node, cx),
+  build: (node, kids, cx) => untyped(elementsOf(node, cx), kids),
+};
+
+const binary: ExprRule = {
+  kids: (node) => [node.childForFieldName("left"), node.childForFieldName("right")],
+  build(node, kids, cx) {
+    return cx.text(node.childForFieldName("operator") ?? node) === "+" ? joinConcat(kids[0]!, kids[1]!) : cx.unknown(node);
+  },
+};
+
+const unary: ExprRule = {
+  kids: (node) => [node.childForFieldName("operand")],
+  build(node, kids, cx) {
+    const operator = cx.text(node.childForFieldName("operator") ?? node);
+    const operand = kids[0]!;
+    if (operator === "&" || operator === "*") return operand;
+    if (operator === "-" && operand.k === "num") return { k: "num", v: -operand.v };
+    return cx.unknown(node);
+  },
+};
+
+const index: ExprRule = {
+  kids: (node) => [node.childForFieldName("operand"), node.childForFieldName("index")],
+  build(node, kids, cx) {
+    const key = node.childForFieldName("index");
+    const literal = key ? stringLiteral(key, cx) : undefined;
+    return literal !== undefined ? { k: "field", obj: kids[0]!, name: literal, at: cx.at(node) } : cx.unknown(node);
+  },
+};
+
+const operandOnly: ExprRule = {
+  kids: (node) => [node.childForFieldName("operand")],
+  build: (_node, kids) => kids[0]!,
+};
+
+const passThrough: ExprRule = {
+  kids: (node) => [named(node)[0]],
+  build: (_node, kids) => kids[0]!,
+};
+
+const funcLiteral: ExprRule = {
+  build: (node, _kids, cx) => cx.lambda({ node, params: paramsOf(node.childForFieldName("parameters"), cx), body: node.childForFieldName("body") }),
+};
+
+const leaf = (build: ExprRule["build"]): ExprRule => ({ build });
+
+const stringRule = leaf((node, _kids, cx) => ({ k: "lit", v: stringLiteral(node, cx) ?? "", at: cx.at(node) }));
+
+// ---- finish ----
+
+function dirOf(rel: string): string {
+  const slash = rel.lastIndexOf("/");
+  return slash < 0 ? "" : rel.slice(0, slash);
+}
+
+/** A local's constructed value: `c := &Client{...}`, or a var naming one. */
+function constructed(value: Expr, locals: ReadonlyMap<string, NewExpr>): NewExpr | undefined {
+  if (value.k === "new") return value;
+  if (value.k === "var") return locals.get(value.name);
+  return undefined;
+}
+
+function finish(facts: ProgramFacts, cx: FinishCx): void {
+  const classes = new Map<string, ClassIR>();
+  for (const cls of facts.classes) {
+    const key = `${dirOf(cls.file)}\0${cls.name}`;
+    if (!classes.has(key)) classes.set(key, cls);
+  }
+  const classIn = (dir: string, type: string): ClassIR | undefined => classes.get(`${dir}\0${type.includes(".") ? "" : type}`);
+  for (const fn of facts.fns) {
+    // Methods only: a function literal inside a method carries the owner too, but is not a method.
+    if (fn.owner === undefined || fn.id.slice(fn.id.indexOf("#") + 1).replace(/~\d+$/, "") !== `${fn.owner}.${fn.name}`) continue;
+    const cls = classIn(dirOf(fn.file), fn.owner);
+    if (cls && !cls.methods.includes(fn.id)) cls.methods.push(fn.id);
+  }
+  for (const fn of facts.fns) constructorFields(fn, classIn);
+  facts.entry = entryOf(facts, cx);
+}
+
+/** Fields a function gives the structs it builds: c := &Client{F: x}; c.Emails = &EmailsSvcImpl{...}. */
+function constructorFields(fn: FnIR, classIn: (dir: string, type: string) => ClassIR | undefined): void {
+  const dir = dirOf(fn.file);
+  const locals = new Map<string, NewExpr>();
+  const fill = (built: NewExpr): void => {
+    const cls = classIn(dir, built.type);
+    if (!cls) return;
+    for (const arg of built.args) {
+      if (arg.name === undefined || !cls.fields.some((field) => field.name === arg.name)) continue;
+      const value = constructed(arg.value, locals);
+      if (value) mergeField(cls, arg.name, { value });
+    }
+  };
+  for (const assign of fn.assigns) {
+    const value = constructed(assign.value, locals);
+    const dot = assign.target.indexOf(".");
+    if (dot < 0) {
+      if (value && !assign.append) {
+        locals.set(assign.target, value);
+        fill(value);
+      }
+      continue;
+    }
+    const head = assign.target.slice(0, dot);
+    const rest = assign.target.slice(dot + 1);
+    if (rest.includes(".") || !value) continue;
+    const owner = head === "self" && fn.owner !== undefined ? classIn(dir, fn.owner) : locals.has(head) ? classIn(dir, locals.get(head)!.type) : undefined;
+    if (owner) mergeField(owner, rest, { value });
+  }
+  for (const returned of fn.returns) {
+    const value = constructed(returned, locals);
+    if (value) fill(value);
+  }
+}
+
+/** The root package: the folder of go.mod when it holds Go files, else the shallowest folder. Its exported functions and types. */
+function entryOf(facts: ProgramFacts, cx: FinishCx): ProgramFacts["entry"] {
+  const entry: ProgramFacts["entry"] = { names: {}, reexports: [], lazy: {} };
+  const dirs = [...new Set(cx.files.map(dirOf))];
+  if (dirs.length === 0) return entry;
+  const depth = (dir: string): number => (dir === "" ? 0 : dir.split("/").length);
+  const root = dirs.includes("") ? "" : dirs.sort((a, b) => depth(a) - depth(b) || a.localeCompare(b))[0]!;
+  for (const fn of facts.fns) if (fn.owner === undefined && dirOf(fn.file) === root && fn.visibility === "public") entry.names[fn.name] ??= fn.id;
+  for (const cls of facts.classes) if (cls.exported && dirOf(cls.file) === root) entry.names[cls.name] ??= cls.id;
+  return entry;
+}
+
+// ---- assigned names ----
+
+function assignedNames(body: Node): Set<string> {
+  const names = new Set<string>();
+  const add = (node: Node | null): void => {
+    for (const child of node ? (node.type === "identifier" ? [node] : named(node)) : []) if (child.type === "identifier") names.add(child.text);
+  };
+  const stack: Node[] = named(body);
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    switch (node.type) {
+      case "assignment_statement":
+      case "short_var_declaration":
+        add(node.childForFieldName("left"));
+        break;
+      case "range_clause":
+        add(node.childForFieldName("left"));
+        break;
+      case "var_spec":
+      case "const_spec":
+        for (const name of node.childrenForFieldName("name")) names.add(name.text);
+        break;
+      case "inc_statement":
+      case "dec_statement":
+        add(named(node)[0] ?? null);
+        break;
+      default:
+        break;
+    }
+    if (node.type === "func_literal") continue;
+    for (const child of named(node)) stack.push(child);
+  }
+  return names;
+}
+
+// ---- the map ----
+
+export const GO_MAP: NodeMap = {
+  language: "go",
+  ignore: new Set(["comment"]),
+  statements: {
+    package_clause: nothing,
+    import_spec: importSpec,
+    function_declaration: functionDeclaration,
+    method_declaration: methodDeclaration,
+    type_spec: typeSpec,
+    type_alias: nothing,
+    const_declaration: constDeclaration,
+    var_declaration: varDeclaration,
+    short_var_declaration: shortVar,
+    assignment_statement: assignmentStatement,
+    expression_statement: expressionStatement,
+    return_statement: returnStatement,
+    if_statement: ifStatement,
+    for_statement: forStatement,
+    expression_switch_statement: switchStatement,
+    type_switch_statement: switchStatement,
+    select_statement: switchStatement,
+    inc_statement: nothing,
+    dec_statement: nothing,
+    break_statement: nothing,
+    continue_statement: nothing,
+    goto_statement: nothing,
+    fallthrough_statement: nothing,
+    empty_statement: nothing,
+    label_name: nothing,
+  },
+  expressions: {
+    identifier: leaf((node, _kids, cx) => cx.ident(cx.text(node), node)),
+    selector_expression: selector,
+    call_expression: call,
+    interpreted_string_literal: stringRule,
+    raw_string_literal: stringRule,
+    rune_literal: leaf((node, _kids, cx) => ({ k: "lit", v: unescapeString(cx.text(node).slice(1, -1)), at: cx.at(node) })),
+    int_literal: leaf((node, _kids, cx) => {
+      const value = numberOf(cx.text(node));
+      return value === undefined ? cx.unknown(node) : { k: "num", v: value };
+    }),
+    float_literal: leaf((node, _kids, cx) => {
+      const value = numberOf(cx.text(node));
+      return value === undefined ? cx.unknown(node) : { k: "num", v: value };
+    }),
+    true: leaf(() => ({ k: "bool", v: true })),
+    false: leaf(() => ({ k: "bool", v: false })),
+    nil: leaf(() => ({ k: "null" })),
+    iota: leaf((node, _kids, cx) => cx.unknown(node, "iota")),
+    binary_expression: binary,
+    unary_expression: unary,
+    composite_literal: composite,
+    literal_value: literalValue,
+    func_literal: funcLiteral,
+    parenthesized_expression: passThrough,
+    index_expression: index,
+    type_assertion_expression: operandOnly,
+    type_conversion_expression: operandOnly,
+  },
+  assignedNames,
+  finish,
+};
