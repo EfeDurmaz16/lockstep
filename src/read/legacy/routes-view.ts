@@ -65,7 +65,10 @@ export function toRouteExtraction(model: SdkModel): RouteExtraction {
   const level: Confidence = !judged ? "low" : model.graphShare >= 0.95 || (model.answerKeyRecall ?? 0) >= 0.95 ? "high" : "medium";
   const total = callSites.length + unparsed.length;
   const readRatio = total === 0 ? 0 : Number((callSites.length / total).toFixed(4));
-  const reached = model.methods.filter((method) => method.requests.length > 0 || method.unread > 0).length;
+  // A method reaches a site through the client graph's own links, or through a fact another producer read in it
+  // (the old extractors name the method a fact sits in, not a fact id).
+  const impls = new Set([...callSites.map((site) => site.method), ...unparsed.map((site) => site.method)]);
+  const reached = model.methods.filter((method) => method.requests.length > 0 || method.unread > 0 || impls.has(method.impl)).length;
   const publicMethods = model.methods.length;
   return {
     schema: "lockstep.routes/v1",
