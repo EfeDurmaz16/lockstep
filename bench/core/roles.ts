@@ -54,7 +54,7 @@ export interface RoleBinding {
 }
 
 // A local mirror of the kit's ir.json shapes (bench reads the file, it does not import src/ir.ts).
-type Schema =
+export type Schema =
   | { kind: "string"; enum?: string[]; format?: string; nullable?: boolean }
   | { kind: "number"; format?: string; nullable?: boolean }
   | { kind: "integer"; nullable?: boolean }
@@ -64,13 +64,14 @@ type Schema =
   | { kind: "union"; variants: Schema[]; nullable?: boolean; discriminator?: { propertyName: string; mapping?: Record<string, string> } }
   | { kind: "ref"; name: string; nullable?: boolean }
   | { kind: "any" };
-interface IrParam {
+export interface IrParam {
   name: string;
   schema: Schema;
   required: boolean;
+  description?: string;
   example?: string | number | boolean;
 }
-interface IrOperation {
+export interface IrOperation {
   id: string;
   kind: string;
   method: string;
@@ -88,7 +89,7 @@ interface IrOperation {
   streamEvent?: Schema;
   streamJson?: boolean;
 }
-interface IrFile {
+export interface IrFile {
   schemas: Record<string, Schema>;
   resources: Array<{ operations: IrOperation[] }>;
 }
@@ -231,12 +232,19 @@ export function buildPages(options: {
     let body = structuredClone(options.envelope);
     body = setPath(itemsPath === "$" ? undefined : body, itemsPath, items);
     if (pagination.style === "cursor" && pagination.cursorPath) body = setPath(body, pagination.cursorPath, index < pages - 1 ? `c${index + 1}` : null);
+    // A has-more flag the envelope carries says whether another page follows.
+    if (body && typeof body === "object" && !Array.isArray(body)) {
+      for (const flag of ["has_more", "hasMore", "has_next", "hasNext"]) if (flag in (body as Record<string, unknown>)) (body as Record<string, unknown>)[flag] = index < pages - 1 && count > 0;
+    }
     return body;
   };
+  // No cursor field: the SDK continues after the last row's id (Stripe and Resend style).
+  const byLastId = pagination.style === "cursor" && !pagination.cursorPath;
   const onValue = (value: string): StepMatch =>
     pagination.location === "body" ? { ...match, bodyContains: value } : { ...match, query: { ...(match.query ?? {}), [pagination.param]: `^${value}$` } };
   const steps: Step[] = [];
   const valueOf = (index: number): string => {
+    if (byLastId) return `item-${index - 1}-${perPage - 1}`;
     if (pagination.style === "cursor") return `c${index}`;
     if (pagination.style === "page") return String(index + 1);
     return String(index * perPage);
@@ -304,10 +312,13 @@ function kitBinding(role: RoleName, key: string, op: IrOperation, schemas: Recor
   return binding;
 }
 
-function readIr(root: string): IrFile | undefined {
-  const path = join(root, "ir.json");
-  if (!existsSync(path)) return undefined;
-  return JSON.parse(readFileSync(path, "utf8")) as IrFile;
+/** The kit's ir.json, or the model bench wrote beside a kit that omits it (kits.ts BENCH_IR). */
+export function readIr(root: string): IrFile | undefined {
+  for (const name of ["ir.json", ".bench-ir.json"]) {
+    const path = join(root, name);
+    if (existsSync(path)) return JSON.parse(readFileSync(path, "utf8")) as IrFile;
+  }
+  return undefined;
 }
 
 function kitRoles(subject: Subject): Partial<Record<RoleName, RoleBinding>> {

@@ -127,6 +127,20 @@ export function kitKey(lockstepCli: string, specFile: string, flags: readonly st
 }
 
 const META = ".bench-kit.json";
+/** Where bench keeps the model of a kit that does not ship ir.json (generate leaves it out above 1.5 MB). */
+export const BENCH_IR = ".bench-ir.json";
+
+/** roles.ts reads ir.json; when the kit omits it, `analyze <spec> --out <kit>/.bench-ir.json` with the same build. */
+async function ensureBenchIr(dir: string, specFile: string, lockstepCli: string): Promise<void> {
+  if (existsSync(join(dir, "ir.json")) || existsSync(join(dir, BENCH_IR))) return;
+  const cwd = join(dir, "..", `.analyze-${process.pid}-${Math.random().toString(16).slice(2, 8)}`);
+  mkdirSync(cwd, { recursive: true });
+  try {
+    await runProcess(process.execPath, [lockstepCli, "analyze", specFile, "--out", join(dir, BENCH_IR)], { cwd, timeoutMs: 300_000 });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
 
 /** The generate flags that change the manifest, in the form surface-manifest takes them. */
 function manifestFlags(flags: readonly string[]): string[] {
@@ -153,6 +167,7 @@ export async function buildKit(request: KitRequest, cacheDir: string, root = rep
   const metaPath = join(dir, META);
   if (existsSync(metaPath)) {
     const meta = JSON.parse(readFileSync(metaPath, "utf8")) as Omit<BuiltKit, "dir" | "cached">;
+    if (meta.exit === 0) await ensureBenchIr(dir, specFile, request.lockstepCli);
     return { ...meta, dir, cached: true };
   }
   const work = join(cacheDir, "kits", `.work-${process.pid}-${Math.random().toString(16).slice(2, 8)}`);
@@ -164,6 +179,7 @@ export async function buildKit(request: KitRequest, cacheDir: string, root = rep
   if (generate.exit === 0) {
     const surface = await runProcess(process.execPath, [request.lockstepCli, "surface-manifest", specFile, "--out", join(out, "surface-manifest.v2.json"), ...manifestFlags(flags)], { cwd, timeoutMs: 300_000 });
     manifest = surface.exit === 0;
+    await ensureBenchIr(out, specFile, request.lockstepCli);
   } else {
     mkdirSync(out, { recursive: true });
   }

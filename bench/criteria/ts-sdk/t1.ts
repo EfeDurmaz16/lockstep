@@ -1,26 +1,17 @@
 // ts-sdk/T1 (buyer-first): main calls return typed models. Every operation with a typed success
 // schema returns that type (never any, unknown or unknown[]), and a consumer that reads a field of the
 // main call (the get role) compiles. Checked by tsc, strict, against the shipped declaration files.
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { defineCriterion } from "../../core/criterion.js";
 import { replaceInFiles } from "../../core/mutation.js";
+import { readIr } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
 import { importPath, tscCheck, tsPackage } from "./support.js";
 
-interface IrOp {
-  method: string;
-  path: string;
-  id: string;
-  success?: { kind: string };
-}
-
-/** Keys of operations whose success schema is typed, from the kit's ir.json; undefined when there is none (an exemplar). */
+/** Keys of operations whose success schema is typed, from the kit's model; undefined when there is none (an exemplar). */
 function typedKeys(root: string): Set<string> | undefined {
-  const path = join(root, "ir.json");
-  if (!existsSync(path)) return undefined;
-  const ir = JSON.parse(readFileSync(path, "utf8")) as { resources: Array<{ operations: IrOp[] }> };
+  const ir = readIr(root);
+  if (!ir) return undefined;
   const out = new Set<string>();
   for (const op of ir.resources.flatMap((resource) => resource.operations)) if (op.success && op.success.kind !== "any") out.add(`${op.method.toUpperCase()} ${op.path}`);
   return out;

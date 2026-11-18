@@ -2,27 +2,17 @@
 // shipped declarations is wrapped in an async function next to a declared client and type-checked
 // strictly; every operation's method must appear in some example; a parameter the spec describes must
 // carry that description.
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { defineCriterion } from "../../core/criterion.js";
 import { replaceInFiles } from "../../core/mutation.js";
+import { readIr } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
 import { declarationFiles, examplesOf, importPath, tscCheck, tsPackage } from "./support.js";
 
-interface IrParam {
-  name: string;
-  description?: string;
-}
-interface IrOp {
-  pathParams: IrParam[];
-  queryParams: IrParam[];
-}
-
 function describedParams(root: string): string[] {
-  const path = join(root, "ir.json");
-  if (!existsSync(path)) return [];
-  const ir = JSON.parse(readFileSync(path, "utf8")) as { resources: Array<{ operations: IrOp[] }> };
+  const ir = readIr(root);
+  if (!ir) return [];
   const out = new Set<string>();
   for (const op of ir.resources.flatMap((resource) => resource.operations)) {
     for (const param of [...op.pathParams, ...op.queryParams]) {
@@ -74,9 +64,17 @@ export const d2 = defineCriterion({
     });
     const result = unique.length ? await tscCheck(ctx.scratch, `${lines.join("\n")}\n`) : { ran: true, exit: 0, errors: [], output: "" };
     if (!result.ran) return ctx.unknown(result.output);
-    const broken = new Set(result.errors.map((error) => ranges.find((range) => error.line >= range.from && error.line <= range.to)?.index).filter((index): index is number => index !== undefined));
+    // An example that uses an SDK export it does not import compiles once the reader adds the import:
+    // counted apart, as partial, not as broken.
+    const exported = new Set(texts.flatMap((text) => [...text.matchAll(/\bexport\s+(?:declare\s+)?(?:class|function|const|interface|type|enum)\s+([A-Za-z_$][\w$]*)/g, ), ...text.matchAll(/\bexport\s*\{([^}]*)\}/g)].flatMap((match) => match[1]!.split(",").map((name) => name.trim().split(/\s+as\s+/).pop()!.replace(/^type\s+/, "")))));
+    const needsImport = (message: string): boolean => {
+      const name = /Cannot find name '([^']+)'/.exec(message)?.[1];
+      return Boolean(name && exported.has(name));
+    };
+    const unimported = new Set(result.errors.filter((error) => needsImport(error.message)).map((error) => ranges.find((range) => error.line >= range.from && error.line <= range.to)?.index).filter((index): index is number => index !== undefined));
+    const broken = new Set(result.errors.filter((error) => !needsImport(error.message)).map((error) => ranges.find((range) => error.line >= range.from && error.line <= range.to)?.index).filter((index): index is number => index !== undefined));
     const header = result.errors.filter((error) => error.line < (ranges[0]?.from ?? Number.POSITIVE_INFINITY));
-    const declText = texts.join("\n").replace(/\s+/g, " ");
+    const declText = texts.join("\n").replace(/\n\s*\*\s?/g, " ").replace(/\s+/g, " ");
     const lostParams = describedParams(ctx.subject.root).filter((text) => !declText.includes(text));
     const evidence: EvidenceRef[] = [
       { kind: "typecheck", summary: `${unique.length} examples, ${broken.size} do not compile${broken.size ? `: ${[...broken].slice(0, 3).map((index) => unique[index]!.code.split("\n")[0]).join(" | ")}` : ""}`, data: result.errors.slice(0, 8) },
@@ -85,7 +83,11 @@ export const d2 = defineCriterion({
     if (header.length) return ctx.unknown(`the example harness itself did not compile: ${header[0]!.message}`, evidence);
     if (broken.size) return ctx.fail(`${broken.size} of ${unique.length} examples do not compile`, evidence);
     if (unique.length === 0 || uncovered.length * 2 > rows.length) return ctx.fail(`${uncovered.length} of ${rows.length} operations have no example`, evidence);
-    if (uncovered.length || lostParams.length) return ctx.partial(`every example compiles; ${uncovered.length} operations have no example${lostParams.length ? `, ${lostParams.length} parameter descriptions from the spec are missing` : ""}`, evidence);
+    if (unimported.size) evidence.push({ kind: "typecheck", summary: `${unimported.size} examples use an SDK export they do not import` });
+    if (uncovered.length || lostParams.length || unimported.size) {
+      const gaps = [uncovered.length ? `${uncovered.length} operations have no example` : "", lostParams.length ? `${lostParams.length} parameter descriptions from the spec are missing` : "", unimported.size ? `${unimported.size} examples need an import they do not show` : ""].filter(Boolean);
+      return ctx.partial(`every example compiles once imported; ${gaps.join(", ")}`, evidence);
+    }
     return ctx.pass(`all ${unique.length} examples compile and every operation has one`, evidence);
   },
   redFixtures: [
