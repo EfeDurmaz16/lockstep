@@ -17,6 +17,7 @@ import { invocationCwd } from "../project.js";
 import { arg, positionals, usage } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { loadOpenApi, missingSpec, projectOf, reportJudgment, specRef, userFile, userOut } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run({ argv }: CommandContext): Promise<void> {
   if (argv.includes("--restore")) {
@@ -24,7 +25,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
     const result = runRestore({ configPath: project?.path ?? resolve(invocationCwd(), "lockstep.yaml") });
     process.stdout.write(result.stdout);
     process.stderr.write(result.stderr);
-    process.exit(result.exitCode);
+    return exitAfterOutput(result.exitCode);
   }
   const pkg = positionals(argv)[0];
   if (!pkg && !arg("--from-dir", argv)) usage();
@@ -63,7 +64,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
     });
     process.stdout.write(result.stdout);
     process.stderr.write(result.stderr);
-    process.exit(result.exitCode);
+    return exitAfterOutput(result.exitCode);
   }
   const language = guessLanguage(pkg!, arg("--language", argv));
   const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;

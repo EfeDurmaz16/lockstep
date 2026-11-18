@@ -5,6 +5,7 @@ import { compare, formatReport, runHttp, runPython, runTs, type Step } from "../
 import { packageRoot } from "../project.js";
 import { writeGenerated } from "../write.js";
 import { loadOpenApi, writeJson } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 /** The Python lie demo CI runs: a clean Widget kit passes, the --python-lie kit is caught. */
 export async function run(): Promise<void> {
@@ -44,7 +45,7 @@ export async function run(): Promise<void> {
   await server.close();
   if (clean.ok && !dirty.ok) {
     process.stdout.write("\ndetected the lie. repair is the good Python client.\n");
-    process.exit(0);
+    return exitAfterOutput(0);
   }
-  process.exit(1);
+  return exitAfterOutput(1);
 }
