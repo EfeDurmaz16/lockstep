@@ -32,6 +32,17 @@ describe("kernel lint", () => {
     expect(rules(root).sort()).toEqual(["one-kernel src/mock.ts", "one-kernel src/mock.ts", "one-kernel src/report.ts"]);
   });
 
+  // F1 kernel review: the name-based rules missed a server or matcher under a new name.
+  it("flags a second HTTP server under any name, not a port probe or a listed product server", () => {
+    const root = tree({
+      "bench/criteria/x/fake-api.ts": 'import { createServer } from "node:http";\nexport function startFakeApi() { return createServer((req, res) => res.end("{}")); }\n',
+      "bench/criteria/x/port.ts": 'import { createServer } from "node:net";\nexport const probe = () => createServer();\n',
+      "src/serve.ts": 'import { createServer } from "node:http";\nexport const s = createServer(() => undefined);\n',
+      "src/other.ts": 'const text = `createServer((a) => a)`;\n',
+    });
+    expect(rules(root)).toEqual(["one-server bench/criteria/x/fake-api.ts"]);
+  });
+
   it("flags src importing bench, measuring bench code importing non-kernel src, and a fat cli.ts", () => {
     const root = tree({
       "src/cli.ts": `${"// x\n".repeat(201)}`,

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { listFiles } from "./paths.js";
 
-export type LintRule = "one-kernel" | "imports" | "cli-size" | "lab-in-dist" | "debt-stale";
+export type LintRule = "one-kernel" | "one-server" | "imports" | "cli-size" | "lab-in-dist" | "debt-stale";
 export interface LintProblem {
   rule: LintRule;
   file: string;
@@ -40,6 +40,21 @@ const KERNEL_SYMBOLS: KernelSymbol[] = [
   { name: "route matcher", pattern: fn("matchRoute|compileRoutes|compilePath|pathToRegex|templateToRegex"), owners: ["src/match/route.ts"] },
   { name: "HostRequest", pattern: typeDecl("HostRequest|HostReply"), owners: ["src/wirekit/protocol.ts"] },
 ];
+
+/**
+ * Files that may start an HTTP server with a handler (node:http or node:net createServer). The kernel
+ * recording server is the only scripted server; the others here are product servers, each named
+ * with what it serves. A port probe (createServer() with no handler) serves nothing and is allowed
+ * anywhere. Any other server is a second scripted server: the lint fails it unless kernel-debt.json
+ * lists the file with an owner PR. Name-based rules cannot see a server under a new name; this can.
+ */
+export const SERVER_ALLOWLIST: Record<string, string> = {
+  "src/wirekit/server.ts": "the kernel recording server",
+  "src/serve.ts": "lockstep serve: the reference server the product ships",
+  "src/mcp-server-runtime.ts": "the generated MCP server's Streamable HTTP transport",
+  "src/recover/proxy.ts": "lockstep record: the capture proxy in front of a real API",
+  "src/github/fake.ts": "the GitHub App's own offline fake (pr-check --fake), product code",
+};
 
 /** Measuring bench code: may import from src only the kernel. */
 const MEASURING = ["bench/core/", "bench/criteria/", "bench/facts/", "bench/journeys/", "bench/truth/", "bench/perf/", "bench/blind/", "bench/train/", "bench/calibrate/"];
@@ -118,6 +133,10 @@ export function kernelLint(repoRoot: string): LintResult {
         if (debt.entries.some((entry) => entry.file === file && entry.symbol === name)) continue;
         problems.push({ rule: "one-kernel", file, message: `${file} declares ${name}; the only ${symbol.name} lives in ${symbol.owners.join(", ")}` });
       }
+    }
+    // one-server: createServer( with an argument (a handler or options) outside the allowlist.
+    if (!SERVER_ALLOWLIST[file] && /\bcreateServer\s*\(\s*[^)\s]/.test(code) && !debt.entries.some((entry) => entry.file === file)) {
+      problems.push({ rule: "one-server", file, message: `${file} starts its own HTTP server; the only scripted server is src/wirekit/server.ts (express it as a wirekit Script, or list it in kernel-debt.json with an owner PR)` });
     }
     if (!file.startsWith("src/wirekit/") && /\.stdout\b/.test(code) && /type\s*===\s*"load"|case\s*"load"\s*:/.test(text) && /(createInterface|on\(\s*"data")/.test(code)) {
       problems.push({ rule: "one-kernel", file, message: `${file} reads lines from a child and switches on a load message: a second worker protocol` });

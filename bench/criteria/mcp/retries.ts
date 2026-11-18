@@ -2,6 +2,7 @@
 // replay a write that carries one), R2 (an unknown outcome is said as such, with the key used), R3 (a
 // cancel or timeout aborts the upstream request, and the tool deadline is one wall clock), R4 (a
 // Retry-After wait is honored and reported).
+import { templatePattern } from "../../../src/match/route.js";
 import type { CallArgs, Script } from "../../../src/wirekit/index.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
@@ -36,7 +37,8 @@ function keyedWrites(ctx: RunContext): KeyedWrite[] {
     for (const param of op.pathParams) args.path[param.name] = `${param.name.replace(/[^a-z0-9]/gi, "").toLowerCase()}_1`;
     for (const param of op.queryParams) if (param.required) args.query[param.name] = synth(param.schema, ir.schemas, 0, param.name);
     if (op.body) args.body = synth(op.body, ir.schemas);
-    const pattern = `^(?:/[^?]*?)?${path!.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\\\{[^}]+\\\}|\{[^}]+\}/g, "[^/]+")}/?$`;
+    // The kernel's template pattern, with one server prefix let through (as roles.ts does).
+    const pattern = templatePattern(path!).source.replace(/^\^/, "^(?:/[^?]*?)?");
     out.push({ key: row.key, header: header.name, args, match: { method: method!, pathPattern: pattern } });
   }
   return out;
