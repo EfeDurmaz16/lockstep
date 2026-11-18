@@ -5,3 +5,6 @@ packages:
 
 allowBuilds:
   esbuild: true
+  # The reader loads only the grammars' prebuilt .wasm files; their native addon build never runs.
+  tree-sitter-go: false
+  tree-sitter-python: false
