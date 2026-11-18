@@ -67,7 +67,7 @@ const CONSTRAINT_KEYWORDS = [
  * its own reviewed copy of this list, so widening this one does not widen the
  * oracle.
  */
-const ANNOTATION_KEYS = [
+export const ANNOTATION_KEYS = [
   "description", "summary", "title", "example", "examples", "default", "deprecated", "externalDocs",
   "$comment", "$schema", "$id", "$anchor", "$dynamicAnchor", "$vocabulary",
 ];
@@ -81,7 +81,7 @@ const ANNOTATION_KEYS = [
  * occurrence in the real fixtures and fails when the IR does not change and no
  * row names it.
  */
-const KNOWN_KEYS = {
+export const KNOWN_KEYS = {
   schema: [
     "$ref", "type", "properties", "required", "items", "allOf", "oneOf", "anyOf", "enum", "const", "nullable",
     "additionalProperties", "discriminator", "format", "contentMediaType", "contentEncoding", "prefixItems",
