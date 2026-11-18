@@ -58,7 +58,7 @@ const OTHER_LANGS = new Set(["ts", "typescript", "js", "javascript", "mjs", "tsx
 export const d1 = defineCriterion({
   id: "py-sdk/D1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -92,8 +92,11 @@ export const d1 = defineCriterion({
     if (python.length === 0) return ctx.fail(`${file} has no Python code block`, evidence);
     if (installs.length === 0) return ctx.fail(`${file} never says pip install`, evidence);
 
+    // v2: "Python-only" is the core of the rule, so a block in another language or another package
+    // manager is a fail, not a gap (v1 gave partial; calibration against the Python regrade, which
+    // graded the multi-language kit README FAIL, caught it).
+    if (other.length) return ctx.fail(`${file} is not Python-only: ${other.length} code blocks in other languages or package managers (${[...new Set(other.map((block) => block.lang || "shell"))].join(", ")})`, evidence);
     const gaps: string[] = [];
-    if (other.length) gaps.push(`${other.length} code blocks in other languages or package managers (${[...new Set(other.map((block) => block.lang || "shell"))].join(", ")})`);
     const byPath = installs.filter((target) => target.includes("/") || target.startsWith("."));
     if (byPath.length) gaps.push(`pip install points at a path (${byPath[0]}), not the distribution ${dist ?? "name"}`);
     if (missing.length) gaps.push(`no section for ${missing.join(", ")}`);
