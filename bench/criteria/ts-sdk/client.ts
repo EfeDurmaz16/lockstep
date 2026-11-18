@@ -2,8 +2,8 @@
 // overrides; C2 an escape hatch for undocumented endpoints that keeps auth and retries; C3 package
 // hygiene (exports, metadata, a clean tarball, source maps); O1 the user agent names the package and
 // its version; O5 request ids on success without shared per-call state; V2 VERSION matches the package.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { editJson, replaceInFile } from "../../core/mutation.js";
 import { listFiles } from "../../core/paths.js";
@@ -12,20 +12,19 @@ import type { EvidenceRef, Subject } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { tsBinding } from "./probe.js";
 import { ref } from "./refs.js";
-import { tsPackage } from "./support.js";
+import { packageRootOf, tsPackage } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
 }
 
-/** The TS package root (the dir of the nearest package.json above the entry) and its manifest. */
+/** The TS package root (the nearest package.json above the entry that names a package) and its manifest. */
 export function packageJson(subject: Subject): { dir: string; json: Record<string, unknown> } | undefined {
   const pkg = tsPackage(subject);
   if (!pkg) return undefined;
-  let dir = pkg.dir;
-  for (let depth = 0; depth < 6 && !existsSync(join(dir, "package.json")); depth += 1) dir = dirname(dir);
-  const path = join(dir, "package.json");
-  return existsSync(path) ? { dir, json: JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown> } : undefined;
+  const dir = packageRootOf(pkg.entry);
+  if (!dir) return undefined;
+  return { dir, json: JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Record<string, unknown> };
 }
 
 function adapterFile(scratch: string, name: string, source: string): string {
