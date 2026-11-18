@@ -1,0 +1,1547 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/published-audit/findings",
+  "level": "wire",
+  "tool": "audit",
+  "source": "regrade-evidence/published-sdk-audit/runs/e2e-resend/{audit-out,audit-out-both}/report.json and runs/e2e-resend-old/audit-out/report.json at 9338690, hand triage in regrade/published-sdk-audit.md ('Findings and how many are real'); imported by bench/truth/import/published-audit.mjs",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (published-sdk-audit): recorder wire truth plus hand checks against SDK source; the verifying agent re-ran the non-wire rows",
+  "labeledAt": "2026-11-17",
+  "note": "The PyPI findings come from the run that audited both clients; they are the resend-py client's rows. The reviewed run used the first run's hand-written adapters and scenarios, so the criteria do not re-run it.",
+  "runs": [
+    {
+      "id": "resend-npm",
+      "package": "npm:resend@6.38.1",
+      "spec": "resend",
+      "recorded": "recorded/resend-npm.audit.json",
+      "findings": [
+        {
+          "fingerprint": "lsf_761c3954fff99d31",
+          "class": "defect",
+          "rootCause": "audiences-sent-to-segments",
+          "severity": "critical",
+          "kind": "request.path",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F03"
+        },
+        {
+          "fingerprint": "lsf_9a2d7d93c685f738",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F01"
+        },
+        {
+          "fingerprint": "lsf_f2ac30e983adff53",
+          "class": "defect",
+          "rootCause": "audiences-sent-to-segments",
+          "severity": "high",
+          "kind": "request.path",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F02"
+        },
+        {
+          "fingerprint": "lsf_12e5dd0d053d8940",
+          "class": "false",
+          "rootCause": "sdk-camelcase-response-mapping",
+          "severity": "high",
+          "kind": "value.missing",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F04"
+        },
+        {
+          "fingerprint": "lsf_12e5dd0d053d8940",
+          "class": "false",
+          "rootCause": "sdk-camelcase-response-mapping",
+          "severity": "high",
+          "kind": "value.missing",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F05"
+        },
+        {
+          "fingerprint": "lsf_b3ed9abf7327cc43",
+          "class": "false",
+          "rootCause": "scenario-had-no-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F06"
+        },
+        {
+          "fingerprint": "lsf_4f4bd4b35abdd6a0",
+          "class": "false",
+          "rootCause": "unresolved-scenario-capture",
+          "severity": "high",
+          "kind": "request.path-encoding",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F07"
+        },
+        {
+          "fingerprint": "lsf_c55021b0a387119c",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F08"
+        },
+        {
+          "fingerprint": "lsf_f03247a40334e3ff",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F09"
+        },
+        {
+          "fingerprint": "lsf_20a334367a77fe0c",
+          "class": "false",
+          "rootCause": "sdk-camelcase-response-mapping",
+          "severity": "high",
+          "kind": "value.missing",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F10"
+        },
+        {
+          "fingerprint": "lsf_27af64068406beb8",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F11"
+        },
+        {
+          "fingerprint": "lsf_b795fb192525a539",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F12"
+        },
+        {
+          "fingerprint": "lsf_9e7d79103d004ca2",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F13"
+        },
+        {
+          "fingerprint": "lsf_d33b7549ebcfc638",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F14"
+        },
+        {
+          "fingerprint": "lsf_c2ab217a8c524a4f",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F15"
+        },
+        {
+          "fingerprint": "lsf_f80e56a87a86a08b",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F16"
+        },
+        {
+          "fingerprint": "lsf_cef65fede8f13ea8",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F17"
+        },
+        {
+          "fingerprint": "lsf_fd377b4f8b63822c",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F18"
+        },
+        {
+          "fingerprint": "lsf_6789cbd583695b4a",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F19"
+        },
+        {
+          "fingerprint": "lsf_ecf8c14512cedbf4",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F20"
+        },
+        {
+          "fingerprint": "lsf_0c60396cd9da9b88",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F21"
+        },
+        {
+          "fingerprint": "lsf_1a6858c7eeee6dd3",
+          "class": "defect",
+          "rootCause": "topics-list-takes-no-limit",
+          "severity": "high",
+          "kind": "request.query",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F22"
+        },
+        {
+          "fingerprint": "lsf_d0a09fe9bc9590de",
+          "class": "false",
+          "rootCause": "adapter-cannot-walk-pages",
+          "severity": "high",
+          "kind": "pagination",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F23"
+        }
+      ],
+      "rootCauses": 6
+    },
+    {
+      "id": "resend-pypi",
+      "package": "pypi:resend==2.51.0",
+      "spec": "resend",
+      "recorded": "recorded/resend-pypi.audit.json",
+      "findings": [
+        {
+          "fingerprint": "lsf_2e5da447b28fd58e",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F01"
+        },
+        {
+          "fingerprint": "lsf_c945661fadb67935",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F03"
+        },
+        {
+          "fingerprint": "lsf_c945661fadb67935",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F05"
+        },
+        {
+          "fingerprint": "lsf_e3f184bcdcd8545b",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F07"
+        },
+        {
+          "fingerprint": "lsf_94d4968e9401df9a",
+          "class": "defect",
+          "rootCause": "audiences-sent-to-segments",
+          "severity": "high",
+          "kind": "harness",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F10"
+        },
+        {
+          "fingerprint": "lsf_0cd14178db317238",
+          "class": "defect",
+          "rootCause": "audiences-sent-to-segments",
+          "severity": "high",
+          "kind": "harness",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F11"
+        },
+        {
+          "fingerprint": "lsf_448a9c66a8c9d766",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F13"
+        },
+        {
+          "fingerprint": "lsf_448a9c66a8c9d766",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F15"
+        },
+        {
+          "fingerprint": "lsf_21b995084a2a1d8d",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F19"
+        },
+        {
+          "fingerprint": "lsf_39e62e020a254a4b",
+          "class": "defect",
+          "rootCause": "py-keyerror-on-optional-field",
+          "severity": "high",
+          "kind": "outcome.client-failed",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F20"
+        },
+        {
+          "fingerprint": "lsf_21b995084a2a1d8d",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F21"
+        },
+        {
+          "fingerprint": "lsf_abc693c062726b69",
+          "class": "false",
+          "rootCause": "unresolved-scenario-capture",
+          "severity": "high",
+          "kind": "request.body",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F22"
+        },
+        {
+          "fingerprint": "lsf_9a2ce4e6b6f72b29",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F23"
+        },
+        {
+          "fingerprint": "lsf_9a2ce4e6b6f72b29",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F25"
+        },
+        {
+          "fingerprint": "lsf_3d6bf2919d464805",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F27"
+        },
+        {
+          "fingerprint": "lsf_3d6bf2919d464805",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F29"
+        },
+        {
+          "fingerprint": "lsf_e11cfe2c5005d9bc",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F32"
+        },
+        {
+          "fingerprint": "lsf_116b499d255272dc",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F33"
+        },
+        {
+          "fingerprint": "lsf_e11cfe2c5005d9bc",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F34"
+        },
+        {
+          "fingerprint": "lsf_3b875540fcaca772",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F36"
+        },
+        {
+          "fingerprint": "lsf_3b875540fcaca772",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F38"
+        },
+        {
+          "fingerprint": "lsf_2e099c2da89412cb",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F40"
+        },
+        {
+          "fingerprint": "lsf_2e099c2da89412cb",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F42"
+        },
+        {
+          "fingerprint": "lsf_f33d57a5d3b05edb",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F44"
+        },
+        {
+          "fingerprint": "lsf_f33d57a5d3b05edb",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F46"
+        },
+        {
+          "fingerprint": "lsf_7621eb379c37e510",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F48"
+        },
+        {
+          "fingerprint": "lsf_7621eb379c37e510",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F50"
+        },
+        {
+          "fingerprint": "lsf_2665bf29129dcd56",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F52"
+        },
+        {
+          "fingerprint": "lsf_726902db7924bbdd",
+          "class": "true-not-defect",
+          "rootCause": "path-param-repeated-in-body",
+          "severity": "high",
+          "kind": "request.body",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F53"
+        },
+        {
+          "fingerprint": "lsf_2665bf29129dcd56",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F54"
+        },
+        {
+          "fingerprint": "lsf_ee6bd97b65f55ba1",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F56"
+        },
+        {
+          "fingerprint": "lsf_52944d0f996e421e",
+          "class": "true-not-defect",
+          "rootCause": "path-param-repeated-in-body",
+          "severity": "high",
+          "kind": "request.body",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F57"
+        },
+        {
+          "fingerprint": "lsf_ee6bd97b65f55ba1",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F58"
+        },
+        {
+          "fingerprint": "lsf_3f150af14edf0c5a",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F60"
+        },
+        {
+          "fingerprint": "lsf_88be906ff054a87d",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F61"
+        },
+        {
+          "fingerprint": "lsf_a474cf5d29a5f26e",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F62"
+        },
+        {
+          "fingerprint": "lsf_507ce1108abd0758",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F64"
+        },
+        {
+          "fingerprint": "lsf_905761ca323c4986",
+          "class": "false",
+          "rootCause": "unresolved-scenario-capture",
+          "severity": "high",
+          "kind": "request.path-encoding",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F65"
+        },
+        {
+          "fingerprint": "lsf_a9b47b8377e56588",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F66"
+        },
+        {
+          "fingerprint": "lsf_2e5da447b28fd58e",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F68"
+        },
+        {
+          "fingerprint": "lsf_58f0fdbc003cefaf",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F70"
+        },
+        {
+          "fingerprint": "lsf_132fc1b9d41cd289",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F73"
+        },
+        {
+          "fingerprint": "lsf_9f89bc217af2419f",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F75"
+        },
+        {
+          "fingerprint": "lsf_0b49ed3c73c857e4",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F77"
+        },
+        {
+          "fingerprint": "lsf_7330d7823028eee8",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F79"
+        },
+        {
+          "fingerprint": "lsf_88b28ea0cbf7dd37",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F81"
+        },
+        {
+          "fingerprint": "lsf_5e74a211f5245724",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F83"
+        },
+        {
+          "fingerprint": "lsf_88be906ff054a87d",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F85"
+        },
+        {
+          "fingerprint": "lsf_a9b47b8377e56588",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F87"
+        },
+        {
+          "fingerprint": "lsf_507ce1108abd0758",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F88"
+        },
+        {
+          "fingerprint": "lsf_2f4efb608ab676d9",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F90"
+        },
+        {
+          "fingerprint": "lsf_691c8dfbc85f431b",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F92"
+        },
+        {
+          "fingerprint": "lsf_20ceedffd3e04abb",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F94"
+        },
+        {
+          "fingerprint": "lsf_37fa9dd2f3a42107",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F96"
+        },
+        {
+          "fingerprint": "lsf_c1ce6efb35b96838",
+          "class": "true-not-defect",
+          "rootCause": "get-sends-empty-json-body",
+          "severity": "high",
+          "kind": "request.header",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F98"
+        },
+        {
+          "fingerprint": "lsf_2c0e91bc0e2185b6",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F02"
+        },
+        {
+          "fingerprint": "lsf_28293485d6b0e096",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F04"
+        },
+        {
+          "fingerprint": "lsf_ebcca91b3e9afb31",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F12"
+        },
+        {
+          "fingerprint": "lsf_b498bf05784c8c0b",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F14"
+        },
+        {
+          "fingerprint": "lsf_ac899a6fff45f3d8",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F18"
+        },
+        {
+          "fingerprint": "lsf_f34f794d55933e01",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F24"
+        },
+        {
+          "fingerprint": "lsf_6f8afc9001f94b04",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F26"
+        },
+        {
+          "fingerprint": "lsf_51c2d265aa4dbfd6",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F28"
+        },
+        {
+          "fingerprint": "lsf_13a6ecfdc060e17b",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F31"
+        },
+        {
+          "fingerprint": "lsf_f39f0cf0a0f9cf5c",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F35"
+        },
+        {
+          "fingerprint": "lsf_24b98c848af8529d",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F37"
+        },
+        {
+          "fingerprint": "lsf_91f11a31d67e44fe",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F39"
+        },
+        {
+          "fingerprint": "lsf_3f2f29d3df39f7d8",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F41"
+        },
+        {
+          "fingerprint": "lsf_ce81aa9c101bf74b",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F43"
+        },
+        {
+          "fingerprint": "lsf_1a63de100b10be3b",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F45"
+        },
+        {
+          "fingerprint": "lsf_54a7b45bd39521d1",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F47"
+        },
+        {
+          "fingerprint": "lsf_6eb55a9c8f8a4bb4",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F49"
+        },
+        {
+          "fingerprint": "lsf_638459cd49481531",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F51"
+        },
+        {
+          "fingerprint": "lsf_109321d0f8e21562",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F55"
+        },
+        {
+          "fingerprint": "lsf_927114490f5ed27e",
+          "class": "true-not-defect",
+          "rootCause": "sdk-adds-http-headers",
+          "severity": "low",
+          "kind": "value.extra",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F59"
+        }
+      ],
+      "rootCauses": 6
+    }
+  ],
+  "reviewedRuns": [
+    {
+      "id": "resend-npm-reviewed",
+      "package": "npm:resend@6.38.1",
+      "spec": "resend",
+      "recorded": "recorded/resend-npm-reviewed.audit.json",
+      "findings": [
+        {
+          "fingerprint": "lsf_dc7026589538c5b8",
+          "class": "defect",
+          "rootCause": "audiences-sent-to-segments",
+          "severity": "critical",
+          "kind": "request.path",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F02"
+        },
+        {
+          "fingerprint": "lsf_29ae2a54fa5c36b8",
+          "class": "defect",
+          "rootCause": "audiences-sent-to-segments",
+          "severity": "high",
+          "kind": "request.path",
+          "evidenceClass": "executed-wire",
+          "recordedId": "F01"
+        }
+      ],
+      "rootCauses": 1,
+      "note": "hand-written adapters and scenarios of the first run; not reproducible by init, adapt, propose"
+    }
+  ],
+  "counts": {
+    "resend-npm": {
+      "defect": 3,
+      "false": 20
+    },
+    "resend-pypi": {
+      "true-not-defect": 70,
+      "defect": 3,
+      "false": 2
+    },
+    "resend-npm-reviewed": {
+      "defect": 2
+    }
+  },
+  "findings": [
+    {
+      "fingerprint": "lsf_761c3954fff99d31",
+      "class": "defect",
+      "rootCause": "audiences-sent-to-segments",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_9a2d7d93c685f738",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_f2ac30e983adff53",
+      "class": "defect",
+      "rootCause": "audiences-sent-to-segments",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_12e5dd0d053d8940",
+      "class": "false",
+      "rootCause": "sdk-camelcase-response-mapping",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_12e5dd0d053d8940",
+      "class": "false",
+      "rootCause": "sdk-camelcase-response-mapping",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_b3ed9abf7327cc43",
+      "class": "false",
+      "rootCause": "scenario-had-no-body",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_4f4bd4b35abdd6a0",
+      "class": "false",
+      "rootCause": "unresolved-scenario-capture",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_c55021b0a387119c",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_f03247a40334e3ff",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_20a334367a77fe0c",
+      "class": "false",
+      "rootCause": "sdk-camelcase-response-mapping",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_27af64068406beb8",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_b795fb192525a539",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_9e7d79103d004ca2",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_d33b7549ebcfc638",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_c2ab217a8c524a4f",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_f80e56a87a86a08b",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_cef65fede8f13ea8",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_fd377b4f8b63822c",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_6789cbd583695b4a",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_ecf8c14512cedbf4",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_0c60396cd9da9b88",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_1a6858c7eeee6dd3",
+      "class": "defect",
+      "rootCause": "topics-list-takes-no-limit",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_d0a09fe9bc9590de",
+      "class": "false",
+      "rootCause": "adapter-cannot-walk-pages",
+      "run": "resend-npm"
+    },
+    {
+      "fingerprint": "lsf_2e5da447b28fd58e",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_c945661fadb67935",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_c945661fadb67935",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_e3f184bcdcd8545b",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_94d4968e9401df9a",
+      "class": "defect",
+      "rootCause": "audiences-sent-to-segments",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_0cd14178db317238",
+      "class": "defect",
+      "rootCause": "audiences-sent-to-segments",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_448a9c66a8c9d766",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_448a9c66a8c9d766",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_21b995084a2a1d8d",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_39e62e020a254a4b",
+      "class": "defect",
+      "rootCause": "py-keyerror-on-optional-field",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_21b995084a2a1d8d",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_abc693c062726b69",
+      "class": "false",
+      "rootCause": "unresolved-scenario-capture",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_9a2ce4e6b6f72b29",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_9a2ce4e6b6f72b29",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_3d6bf2919d464805",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_3d6bf2919d464805",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_e11cfe2c5005d9bc",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_116b499d255272dc",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_e11cfe2c5005d9bc",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_3b875540fcaca772",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_3b875540fcaca772",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_2e099c2da89412cb",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_2e099c2da89412cb",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_f33d57a5d3b05edb",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_f33d57a5d3b05edb",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_7621eb379c37e510",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_7621eb379c37e510",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_2665bf29129dcd56",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_726902db7924bbdd",
+      "class": "true-not-defect",
+      "rootCause": "path-param-repeated-in-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_2665bf29129dcd56",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_ee6bd97b65f55ba1",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_52944d0f996e421e",
+      "class": "true-not-defect",
+      "rootCause": "path-param-repeated-in-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_ee6bd97b65f55ba1",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_3f150af14edf0c5a",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_88be906ff054a87d",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_a474cf5d29a5f26e",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_507ce1108abd0758",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_905761ca323c4986",
+      "class": "false",
+      "rootCause": "unresolved-scenario-capture",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_a9b47b8377e56588",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_2e5da447b28fd58e",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_58f0fdbc003cefaf",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_132fc1b9d41cd289",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_9f89bc217af2419f",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_0b49ed3c73c857e4",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_7330d7823028eee8",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_88b28ea0cbf7dd37",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_5e74a211f5245724",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_88be906ff054a87d",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_a9b47b8377e56588",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_507ce1108abd0758",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_2f4efb608ab676d9",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_691c8dfbc85f431b",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_20ceedffd3e04abb",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_37fa9dd2f3a42107",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_c1ce6efb35b96838",
+      "class": "true-not-defect",
+      "rootCause": "get-sends-empty-json-body",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_2c0e91bc0e2185b6",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_28293485d6b0e096",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_ebcca91b3e9afb31",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_b498bf05784c8c0b",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_ac899a6fff45f3d8",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_f34f794d55933e01",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_6f8afc9001f94b04",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_51c2d265aa4dbfd6",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_13a6ecfdc060e17b",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_f39f0cf0a0f9cf5c",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_24b98c848af8529d",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_91f11a31d67e44fe",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_3f2f29d3df39f7d8",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_ce81aa9c101bf74b",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_1a63de100b10be3b",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_54a7b45bd39521d1",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_6eb55a9c8f8a4bb4",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_638459cd49481531",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_109321d0f8e21562",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    },
+    {
+      "fingerprint": "lsf_927114490f5ed27e",
+      "class": "true-not-defect",
+      "rootCause": "sdk-adds-http-headers",
+      "run": "resend-pypi"
+    }
+  ]
+}

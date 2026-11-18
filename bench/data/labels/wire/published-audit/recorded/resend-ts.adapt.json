@@ -1,0 +1,1053 @@
+{
+  "coverage": {
+    "total": 142,
+    "byRoute": 138,
+    "missing": [
+      {
+        "operationId": "audiences/list",
+        "method": "GET",
+        "path": "/audiences"
+      },
+      {
+        "operationId": "audiences/create",
+        "method": "POST",
+        "path": "/audiences"
+      },
+      {
+        "operationId": "audiences/get",
+        "method": "GET",
+        "path": "/audiences/{id}"
+      },
+      {
+        "operationId": "audiences/remove",
+        "method": "DELETE",
+        "path": "/audiences/{id}"
+      }
+    ],
+    "sdkOnly": [
+      {
+        "method": "contacts.create",
+        "verb": "POST",
+        "path": "/audiences/{audienceId}/contacts",
+        "site": "dist/index.mjs:643"
+      },
+      {
+        "method": "contacts.get",
+        "verb": "GET",
+        "path": "/audiences/{audienceId}/contacts/{id}",
+        "site": "dist/index.mjs:682"
+      },
+      {
+        "method": "contacts.update",
+        "verb": "PATCH",
+        "path": "/audiences/{audienceId}/contacts/{id}",
+        "site": "dist/index.mjs:700"
+      },
+      {
+        "method": "contacts.remove",
+        "verb": "DELETE",
+        "path": "/audiences/{audienceId}/contacts/{id}",
+        "site": "dist/index.mjs:719"
+      }
+    ],
+    "readable": {
+      "sending": 140,
+      "routed": 140,
+      "ratio": 1,
+      "verdict": "read"
+    },
+    "version": "6.38.1"
+  },
+  "mappings": [
+    {
+      "method": "GET",
+      "path": "/api-keys",
+      "target": "apiKeys.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/api-keys",
+      "target": "apiKeys.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api-keys/{api_key_id}",
+      "target": "apiKeys.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api-keys/{api_key_id}",
+      "target": "apiKeys.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/audiences",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/audiences",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/audiences/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/audiences/{id}",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/automations",
+      "target": "automations.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/automations",
+      "target": "automations.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/automations/{automation_id}",
+      "target": "automations.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/automations/{automation_id}",
+      "target": "automations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/automations/{automation_id}",
+      "target": "automations.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/automations/{automation_id}/duplicate",
+      "target": "automations.duplicate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/automations/{automation_id}/stop",
+      "target": "automations.stop",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/automations/{automation_id}/runs",
+      "target": "automations.runs.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/automations/{automation_id}/runs/{run_id}",
+      "target": "automations.runs.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/broadcasts",
+      "target": "broadcasts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/broadcasts",
+      "target": "broadcasts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/broadcasts/{id}",
+      "target": "broadcasts.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/broadcasts/{id}",
+      "target": "broadcasts.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/broadcasts/{id}",
+      "target": "broadcasts.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/broadcasts/{id}/send",
+      "target": "broadcasts.send",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/broadcasts/{id}/cancel",
+      "target": "broadcasts.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/broadcasts/{id}/duplicate",
+      "target": "broadcasts.duplicate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/broadcasts/{id}/recipients",
+      "target": "broadcasts.recipients",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/broadcasts/{id}/clicked-links",
+      "target": "broadcasts.clickedLinks",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contact-properties",
+      "target": "contactProperties.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/contact-properties",
+      "target": "contactProperties.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contact-properties/{id}",
+      "target": "contactProperties.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/contact-properties/{id}",
+      "target": "contactProperties.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/contact-properties/{id}",
+      "target": "contactProperties.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contacts",
+      "target": "contacts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/contacts",
+      "target": "contacts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contacts/imports",
+      "target": "contacts.imports.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/contacts/imports",
+      "target": "contacts.imports.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contacts/imports/{id}",
+      "target": "contacts.imports.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contacts/{id}",
+      "target": "contacts.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/contacts/{id}",
+      "target": "contacts.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/contacts/{id}",
+      "target": "contacts.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contacts/{contact_id}/segments",
+      "target": "contacts.segments.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/contacts/{contact_id}/segments/{segment_id}",
+      "target": "contacts.segments.add",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/contacts/{contact_id}/segments/{segment_id}",
+      "target": "contacts.segments.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/contacts/{contact_id}/topics",
+      "target": "contacts.topics.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/contacts/{contact_id}/topics",
+      "target": "contacts.topics.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/domains",
+      "target": "domains.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/domains",
+      "target": "domains.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/domains/{domain_id}",
+      "target": "domains.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/domains/{domain_id}",
+      "target": "domains.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/domains/{domain_id}",
+      "target": "domains.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/domains/{domain_id}/verify",
+      "target": "domains.verify",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/domains/claim",
+      "target": "domains.claims.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/domains/{domain_id}/claim",
+      "target": "domains.claims.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/domains/{domain_id}/claim/verify",
+      "target": "domains.claims.verify",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails",
+      "target": "emails.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/emails",
+      "target": "emails.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/{email_id}",
+      "target": "emails.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/emails/{email_id}",
+      "target": "emails.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/emails/{email_id}/cancel",
+      "target": "emails.cancel",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/emails/{email_id}/share",
+      "target": "emails.share",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/emails/batch",
+      "target": "batch.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/{email_id}/attachments",
+      "target": "emails.attachments.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/{email_id}/attachments/{attachment_id}",
+      "target": "emails.attachments.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/metrics",
+      "target": "emails.metrics",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/events",
+      "target": "events.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/events",
+      "target": "events.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/events/send",
+      "target": "events.send",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/events/{identifier}",
+      "target": "events.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/events/{identifier}",
+      "target": "events.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/events/{identifier}",
+      "target": "events.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes",
+      "target": "inboxes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/inboxes",
+      "target": "inboxes.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}",
+      "target": "inboxes.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/inboxes/{inbox_id}",
+      "target": "inboxes.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/inboxes/{inbox_id}",
+      "target": "inboxes.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/agent",
+      "target": "inboxes.agent.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/inboxes/{inbox_id}/agent",
+      "target": "inboxes.agent.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/labels",
+      "target": "inboxes.labels.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/inboxes/{inbox_id}/labels",
+      "target": "inboxes.labels.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/inboxes/{inbox_id}/labels/{label_id}",
+      "target": "inboxes.labels.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/inboxes/{inbox_id}/labels/{label_id}",
+      "target": "inboxes.labels.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/threads",
+      "target": "inboxes.threads.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/threads/search",
+      "target": "inboxes.threads.search",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}",
+      "target": "inboxes.threads.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}",
+      "target": "inboxes.threads.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}",
+      "target": "inboxes.threads.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/labels",
+      "target": "inboxes.threads.labels.add",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PUT",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/labels",
+      "target": "inboxes.threads.labels.set",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/labels/{label_id}",
+      "target": "inboxes.threads.labels.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails",
+      "target": "inboxes.threads.emails.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}",
+      "target": "inboxes.threads.emails.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply",
+      "target": "inboxes.threads.emails.reply",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward",
+      "target": "inboxes.threads.emails.forward",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/drafts",
+      "target": "inboxes.drafts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/inboxes/{inbox_id}/drafts",
+      "target": "inboxes.drafts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}",
+      "target": "inboxes.drafts.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}",
+      "target": "inboxes.drafts.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}",
+      "target": "inboxes.drafts.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/inboxes/{inbox_id}/drafts/{draft_id}/send",
+      "target": "inboxes.drafts.send",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/logs",
+      "target": "logs.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/logs/{log_id}",
+      "target": "logs.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/oauth/grants",
+      "target": "oauthGrants.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/oauth/grants/{oauth_grant_id}",
+      "target": "oauthGrants.revoke",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/receiving",
+      "target": "emails.receiving.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/receiving/{email_id}",
+      "target": "emails.receiving.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/receiving/{email_id}/attachments",
+      "target": "emails.receiving.attachments.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/emails/receiving/{email_id}/attachments/{attachment_id}",
+      "target": "emails.receiving.attachments.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/segments",
+      "target": "segments.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/segments",
+      "target": "segments.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/segments/{id}",
+      "target": "segments.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/segments/{id}",
+      "target": "segments.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/segments/{id}",
+      "target": "segments.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/segments/{id}/contacts",
+      "target": "contacts.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/suppressions",
+      "target": "suppressions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/suppressions",
+      "target": "suppressions.add",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/suppressions/batch/add",
+      "target": "suppressions.batch.add",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/suppressions/batch/remove",
+      "target": "suppressions.batch.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/suppressions/{suppression}",
+      "target": "suppressions.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/suppressions/{suppression}",
+      "target": "suppressions.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/templates",
+      "target": "templates.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/templates",
+      "target": "templates.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/templates/{id}",
+      "target": "templates.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/templates/{id}",
+      "target": "templates.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/templates/{id}",
+      "target": "templates.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/templates/{id}/publish",
+      "target": "templates.publish",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/templates/{id}/duplicate",
+      "target": "templates.duplicate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/topics",
+      "target": "topics.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/topics",
+      "target": "topics.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/topics/{id}",
+      "target": "topics.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/topics/{id}",
+      "target": "topics.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/topics/{id}",
+      "target": "topics.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/usage",
+      "target": "usage.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhooks",
+      "target": "webhooks.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/webhooks",
+      "target": "webhooks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhooks/{webhook_id}",
+      "target": "webhooks.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "PATCH",
+      "path": "/webhooks/{webhook_id}",
+      "target": "webhooks.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/webhooks/{webhook_id}",
+      "target": "webhooks.remove",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/webhooks/{webhook_id}/signing-secret/rotate",
+      "target": "webhooks.rotateSigningSecret",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhooks/{webhook_id}/events",
+      "target": "webhooks.events.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhooks/{webhook_id}/events/{event_id}",
+      "target": "webhooks.events.get",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/webhooks/{webhook_id}/events/{event_id}/replay",
+      "target": "webhooks.events.replay",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhooks/{webhook_id}/events/{event_id}/attempts",
+      "target": "webhooks.events.attempts.list",
+      "confidence": "high",
+      "evidence": "route"
+    }
+  ]
+}

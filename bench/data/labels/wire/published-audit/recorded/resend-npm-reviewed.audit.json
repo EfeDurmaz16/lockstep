@@ -1,0 +1,48 @@
+{
+  "findings": [
+    {
+      "id": "F02",
+      "title": "resend npm 6.38.1 disagrees on get audience",
+      "severity": "critical",
+      "class": "client",
+      "client": "resend npm 6.38.1",
+      "clientId": "published-ts",
+      "scenario": "audiences list and get",
+      "step": "get audience",
+      "stepId": "s2",
+      "operationId": "audiences/get",
+      "cause": "request path: HTTP /audiences/audience_1, client /segments/audience_1; client got 404",
+      "difference": {
+        "kind": "request.path",
+        "path": "request.path",
+        "http": "/audiences/audience_1",
+        "client": "/segments/audience_1",
+        "clientOk": false,
+        "clientStatus": 404
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "F01",
+      "title": "resend npm 6.38.1 disagrees on list audiences",
+      "severity": "high",
+      "class": "client",
+      "client": "resend npm 6.38.1",
+      "clientId": "published-ts",
+      "scenario": "audiences list and get",
+      "step": "list audiences",
+      "stepId": "s1",
+      "operationId": "audiences/list",
+      "cause": "request path: HTTP /audiences, client /segments",
+      "difference": {
+        "kind": "request.path",
+        "path": "request.path",
+        "http": "/audiences",
+        "client": "/segments",
+        "clientOk": true,
+        "clientStatus": 200
+      },
+      "confidence": "high"
+    }
+  ]
+}

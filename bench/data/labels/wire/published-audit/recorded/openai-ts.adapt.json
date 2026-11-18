@@ -1,0 +1,2801 @@
+{
+  "coverage": {
+    "total": 388,
+    "byRoute": 379,
+    "missing": [
+      {
+        "operationId": "listAgentSessionSubagentTurnItems",
+        "method": "GET",
+        "path": "/agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items"
+      },
+      {
+        "operationId": "createAgentSession",
+        "method": "POST",
+        "path": "/agents/sessions"
+      },
+      {
+        "operationId": "activateOrganizationCertificates",
+        "method": "POST",
+        "path": "/organization/certificates/activate"
+      },
+      {
+        "operationId": "deactivateOrganizationCertificates",
+        "method": "POST",
+        "path": "/organization/certificates/deactivate"
+      },
+      {
+        "operationId": "activateProjectCertificates",
+        "method": "POST",
+        "path": "/organization/projects/{project_id}/certificates/activate"
+      },
+      {
+        "operationId": "deactivateProjectCertificates",
+        "method": "POST",
+        "path": "/organization/projects/{project_id}/certificates/deactivate"
+      },
+      {
+        "operationId": "createEmbedding",
+        "method": "POST",
+        "path": "/embeddings"
+      },
+      {
+        "operationId": "createFineTuningCheckpointPermission",
+        "method": "POST",
+        "path": "/fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions"
+      },
+      {
+        "operationId": "searchVectorStore",
+        "method": "POST",
+        "path": "/vector_stores/{vector_store_id}/search"
+      }
+    ],
+    "sdkOnly": [
+      {
+        "method": "vectorStores.search",
+        "verb": "GET",
+        "path": "/vector_stores/{vectorStoreID}/search",
+        "site": "src/resources/vector-stores/vector-stores.ts:341"
+      },
+      {
+        "method": "admin.organization.certificates.activate",
+        "verb": "GET",
+        "path": "/organization/certificates/activate",
+        "site": "src/resources/admin/organization/certificates.ts:471"
+      },
+      {
+        "method": "admin.organization.certificates.deactivate",
+        "verb": "GET",
+        "path": "/organization/certificates/deactivate",
+        "site": "src/resources/admin/organization/certificates.ts:502"
+      },
+      {
+        "method": "admin.organization.projects.certificates.activate",
+        "verb": "GET",
+        "path": "/organization/projects/{projectID}/certificates/activate",
+        "site": "src/resources/admin/organization/projects/certificates.ts:278"
+      },
+      {
+        "method": "admin.organization.projects.certificates.deactivate",
+        "verb": "GET",
+        "path": "/organization/projects/{projectID}/certificates/deactivate",
+        "site": "src/resources/admin/organization/projects/certificates.ts:310"
+      }
+    ],
+    "readable": {
+      "sending": 393,
+      "routed": 393,
+      "ratio": 1,
+      "verdict": "read"
+    },
+    "version": "7.57.0"
+  },
+  "mappings": [
+    {
+      "method": "GET",
+      "path": "/organization/admin_api_keys",
+      "target": "admin.organization.adminAPIKeys.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/admin_api_keys",
+      "target": "admin.organization.adminAPIKeys.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/admin_api_keys/{key_id}",
+      "target": "admin.organization.adminAPIKeys.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/admin_api_keys/{key_id}",
+      "target": "admin.organization.adminAPIKeys.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/automations",
+      "target": "beta.agents.automations.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/automations",
+      "target": "beta.agents.automations.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/automations/{automation_id}",
+      "target": "beta.agents.automations.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/automations/{automation_id}",
+      "target": "beta.agents.automations.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/agents/automations/{automation_id}",
+      "target": "beta.agents.automations.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/automations/{automation_id}/pause",
+      "target": "beta.agents.automations.pause",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/automations/{automation_id}/resume",
+      "target": "beta.agents.automations.resume",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/automations/{automation_id}/invocations",
+      "target": "beta.agents.automations.invocations.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/automations/{automation_id}/invocations",
+      "target": "beta.agents.automations.invocations.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/automations/{automation_id}/invocations/{invocation_id}",
+      "target": "beta.agents.automations.invocations.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/environments",
+      "target": "beta.agents.environments.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/environments",
+      "target": "beta.agents.environments.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/environments/{environment_id}",
+      "target": "beta.agents.environments.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/environments/{environment_id}/files",
+      "target": "beta.agents.environments.files.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/environments/{environment_id}/files",
+      "target": "beta.agents.environments.files.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/subagents",
+      "target": "beta.agents.sessions.subagents.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/subagents/{subagent_id}",
+      "target": "beta.agents.sessions.subagents.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/subagents/{subagent_id}/items",
+      "target": "beta.agents.sessions.subagents.items.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/subagents/{subagent_id}/turns",
+      "target": "beta.agents.sessions.subagents.turns.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}",
+      "target": "beta.agents.sessions.subagents.turns.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/agents",
+      "target": "beta.agents.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents",
+      "target": "beta.agents.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/{agent_id}",
+      "target": "beta.agents.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/{agent_id}",
+      "target": "beta.agents.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/agents/{agent_id}",
+      "target": "beta.agents.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/environments/templates",
+      "target": "beta.agents.environments.templates.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/environments/templates",
+      "target": "beta.agents.environments.templates.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/environments/templates/{environment_template_id}",
+      "target": "beta.agents.environments.templates.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/environments/templates/{environment_template_id}",
+      "target": "beta.agents.environments.templates.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/agents/environments/templates/{environment_template_id}",
+      "target": "beta.agents.environments.templates.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions",
+      "target": "beta.agents.sessions.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/sessions",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}",
+      "target": "beta.agents.sessions.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/sessions/{session_id}",
+      "target": "beta.agents.sessions.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/agents/sessions/{session_id}",
+      "target": "beta.agents.sessions.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/artifacts",
+      "target": "beta.agents.sessions.artifacts.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/artifacts/{artifact_id}",
+      "target": "beta.agents.sessions.artifacts.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/agents/sessions/{session_id}/artifacts/{artifact_id}",
+      "target": "beta.agents.sessions.artifacts.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/artifacts/{artifact_id}/content",
+      "target": "beta.agents.sessions.artifacts.content",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/events",
+      "target": "beta.agents.sessions.events.stream",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/agents/sessions/{session_id}/events",
+      "target": "beta.agents.sessions.events.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/items",
+      "target": "beta.agents.sessions.items.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/traces",
+      "target": "beta.agents.sessions.traces.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/turns",
+      "target": "beta.agents.sessions.turns.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/turns/{turn_id}",
+      "target": "beta.agents.sessions.turns.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/agents/sessions/{session_id}/turns/{turn_id}/items",
+      "target": "beta.agents.sessions.turns.items.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/safety/alerts/{id}",
+      "target": "safety.alerts.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}/api_keys",
+      "target": "admin.organization.projects.serviceAccounts.apiKeys.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/assistants",
+      "target": "beta.assistants.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/assistants",
+      "target": "beta.assistants.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/assistants/{assistant_id}",
+      "target": "beta.assistants.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/assistants/{assistant_id}",
+      "target": "beta.assistants.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/assistants/{assistant_id}",
+      "target": "beta.assistants.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads",
+      "target": "beta.threads.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/runs",
+      "target": "beta.threads.createAndRun",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/threads/{thread_id}",
+      "target": "beta.threads.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/{thread_id}",
+      "target": "beta.threads.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/threads/{thread_id}",
+      "target": "beta.threads.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/threads/{thread_id}/messages",
+      "target": "beta.threads.messages.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/{thread_id}/messages",
+      "target": "beta.threads.messages.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/threads/{thread_id}/messages/{message_id}",
+      "target": "beta.threads.messages.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/{thread_id}/messages/{message_id}",
+      "target": "beta.threads.messages.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/threads/{thread_id}/messages/{message_id}",
+      "target": "beta.threads.messages.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/threads/{thread_id}/runs",
+      "target": "beta.threads.runs.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/{thread_id}/runs",
+      "target": "beta.threads.runs.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/threads/{thread_id}/runs/{run_id}",
+      "target": "beta.threads.runs.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/{thread_id}/runs/{run_id}",
+      "target": "beta.threads.runs.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/{thread_id}/runs/{run_id}/cancel",
+      "target": "beta.threads.runs.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/threads/{thread_id}/runs/{run_id}/steps",
+      "target": "beta.threads.runs.steps.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/threads/{thread_id}/runs/{run_id}/steps/{step_id}",
+      "target": "beta.threads.runs.steps.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/threads/{thread_id}/runs/{run_id}/submit_tool_outputs",
+      "target": "beta.threads.runs.submitToolOutputs",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/audio/speech",
+      "target": "audio.speech.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/audio/transcriptions",
+      "target": "audio.transcriptions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/audio/translations",
+      "target": "audio.translations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/audio/voice_consents",
+      "target": "audio.voiceConsents.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/audio/voice_consents",
+      "target": "audio.voiceConsents.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/audio/voice_consents/{consent_id}",
+      "target": "audio.voiceConsents.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/audio/voice_consents/{consent_id}",
+      "target": "audio.voiceConsents.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/audio/voice_consents/{consent_id}",
+      "target": "audio.voiceConsents.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/audio/voices",
+      "target": "audio.voices.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/audio/voices/{voice_id}",
+      "target": "audio.voices.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/audit_logs",
+      "target": "admin.organization.auditLogs.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/batches",
+      "target": "batches.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/batches",
+      "target": "batches.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/batches/{batch_id}",
+      "target": "batches.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/batches/{batch_id}/cancel",
+      "target": "batches.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/chatkit/sessions/{session_id}/cancel",
+      "target": "beta.chatkit.sessions.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/safety/cases/{id}",
+      "target": "safety.cases.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/certificates",
+      "target": "admin.organization.certificates.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/certificates",
+      "target": "admin.organization.certificates.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/certificates/activate",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/certificates/deactivate",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/certificates/{certificate_id}",
+      "target": "admin.organization.certificates.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/certificates/{certificate_id}",
+      "target": "admin.organization.certificates.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/certificates/{certificate_id}",
+      "target": "admin.organization.certificates.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/certificates",
+      "target": "admin.organization.projects.certificates.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/certificates/activate",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/certificates/deactivate",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/chat/completions",
+      "target": "chat.completions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/completions",
+      "target": "chat.completions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/chat/completions/{completion_id}",
+      "target": "chat.completions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/completions/{completion_id}",
+      "target": "chat.completions.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/chat/completions/{completion_id}",
+      "target": "chat.completions.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/chat/completions/{completion_id}/messages",
+      "target": "chat.completions.messages.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/completions",
+      "target": "completions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/containers",
+      "target": "containers.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/containers",
+      "target": "containers.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/containers/{container_id}",
+      "target": "containers.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/containers/{container_id}",
+      "target": "containers.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/containers/{container_id}/files/{file_id}/content",
+      "target": "containers.files.content.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/content_provenance_checks",
+      "target": "contentProvenanceChecks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{conversation_id}/items",
+      "target": "conversations.items.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{conversation_id}/items",
+      "target": "conversations.items.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{conversation_id}/items/{item_id}",
+      "target": "conversations.items.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/conversations/{conversation_id}/items/{item_id}",
+      "target": "conversations.items.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/conversations",
+      "target": "conversations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{conversation_id}",
+      "target": "conversations.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{conversation_id}",
+      "target": "conversations.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/conversations/{conversation_id}",
+      "target": "conversations.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/data_retention",
+      "target": "admin.organization.dataRetention.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/data_retention",
+      "target": "admin.organization.dataRetention.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/data_retention",
+      "target": "admin.organization.projects.dataRetention.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/data_retention",
+      "target": "admin.organization.projects.dataRetention.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/decisions",
+      "target": "admin.organization.usage.decisions",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/decisions",
+      "target": "decisions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/embeddings",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/evals",
+      "target": "evals.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/evals",
+      "target": "evals.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/evals/{eval_id}",
+      "target": "evals.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/evals/{eval_id}",
+      "target": "evals.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/evals/{eval_id}",
+      "target": "evals.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/evals/{eval_id}/runs",
+      "target": "evals.runs.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/evals/{eval_id}/runs",
+      "target": "evals.runs.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/evals/{eval_id}/runs/{run_id}",
+      "target": "evals.runs.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/evals/{eval_id}/runs/{run_id}",
+      "target": "evals.runs.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/evals/{eval_id}/runs/{run_id}/cancel",
+      "target": "evals.runs.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/evals/{eval_id}/runs/{run_id}/output_items",
+      "target": "evals.runs.outputItems.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/evals/{eval_id}/runs/{run_id}/output_items/{output_item_id}",
+      "target": "evals.runs.outputItems.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/external_keys",
+      "target": "admin.organization.externalKeys.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/external_keys",
+      "target": "admin.organization.externalKeys.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/external_keys/{external_key_id}",
+      "target": "admin.organization.externalKeys.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/external_keys/{external_key_id}",
+      "target": "admin.organization.externalKeys.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/external_storage",
+      "target": "admin.organization.externalStorage.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/external_storage",
+      "target": "admin.organization.externalStorage.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/external_storage/{external_storage_id}",
+      "target": "admin.organization.externalStorage.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/external_storage/{external_storage_id}",
+      "target": "admin.organization.externalStorage.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules",
+      "target": "admin.organization.workloadIdentityProviders.federationRules.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules",
+      "target": "admin.organization.workloadIdentityProviders.federationRules.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}",
+      "target": "admin.organization.workloadIdentityProviders.federationRules.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}",
+      "target": "admin.organization.workloadIdentityProviders.federationRules.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}",
+      "target": "admin.organization.workloadIdentityProviders.federationRules.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/containers/{container_id}/files",
+      "target": "containers.files.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/containers/{container_id}/files",
+      "target": "containers.files.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/containers/{container_id}/files/{file_id}",
+      "target": "containers.files.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/containers/{container_id}/files/{file_id}",
+      "target": "containers.files.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/files",
+      "target": "files.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/files",
+      "target": "files.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/files/{file_id}",
+      "target": "files.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/files/{file_id}",
+      "target": "files.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/files/{file_id}/content",
+      "target": "files.content",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/fine_tuning/alpha/graders/run",
+      "target": "fineTuning.alpha.graders.run",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/fine_tuning/alpha/graders/validate",
+      "target": "fineTuning.alpha.graders.validate",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions",
+      "target": "fineTuning.checkpoints.permissions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "DELETE",
+      "path": "/fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions/{permission_id}",
+      "target": "fineTuning.checkpoints.permissions.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/fine_tuning/jobs",
+      "target": "fineTuning.jobs.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/fine_tuning/jobs",
+      "target": "fineTuning.jobs.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/fine_tuning/jobs/{fine_tuning_job_id}",
+      "target": "fineTuning.jobs.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/fine_tuning/jobs/{fine_tuning_job_id}/cancel",
+      "target": "fineTuning.jobs.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/fine_tuning/jobs/{fine_tuning_job_id}/checkpoints",
+      "target": "fineTuning.jobs.checkpoints.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/fine_tuning/jobs/{fine_tuning_job_id}/events",
+      "target": "fineTuning.jobs.listEvents",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/fine_tuning/jobs/{fine_tuning_job_id}/pause",
+      "target": "fineTuning.jobs.pause",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/fine_tuning/jobs/{fine_tuning_job_id}/resume",
+      "target": "fineTuning.jobs.resume",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/groups/{group_id}/roles",
+      "target": "admin.organization.groups.roles.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/groups/{group_id}/roles",
+      "target": "admin.organization.groups.roles.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/groups/{group_id}/roles/{role_id}",
+      "target": "admin.organization.groups.roles.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/groups/{group_id}/roles/{role_id}",
+      "target": "admin.organization.groups.roles.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/groups/{group_id}/users",
+      "target": "admin.organization.groups.users.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/groups/{group_id}/users",
+      "target": "admin.organization.groups.users.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/groups/{group_id}/users/{user_id}",
+      "target": "admin.organization.groups.users.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/groups/{group_id}/users/{user_id}",
+      "target": "admin.organization.groups.users.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/groups",
+      "target": "admin.organization.groups.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/groups",
+      "target": "admin.organization.groups.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/groups/{group_id}",
+      "target": "admin.organization.groups.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/groups/{group_id}",
+      "target": "admin.organization.groups.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/groups/{group_id}",
+      "target": "admin.organization.groups.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/hosted_tool_permissions",
+      "target": "admin.organization.projects.hostedToolPermissions.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/hosted_tool_permissions",
+      "target": "admin.organization.projects.hostedToolPermissions.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/images/edits",
+      "target": "images.edit",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/images/generations",
+      "target": "images.generate",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/images/variations",
+      "target": "images.createVariation",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/invites",
+      "target": "admin.organization.invites.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/invites",
+      "target": "admin.organization.invites.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/invites/{invite_id}",
+      "target": "admin.organization.invites.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/invites/{invite_id}",
+      "target": "admin.organization.invites.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/chatkit/threads/{thread_id}/items",
+      "target": "beta.chatkit.threads.listItems",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/live/sessions",
+      "target": "live.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/live/sessions/{session_id}/accept",
+      "target": "live.sessions.accept",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/live/sessions/{session_id}/fork",
+      "target": "live.sessions.fork",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/live/sessions/{session_id}/hangup",
+      "target": "live.sessions.hangup",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/live/sessions/{session_id}/refer",
+      "target": "live.sessions.refer",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/live/sessions/{session_id}/reject",
+      "target": "live.sessions.reject",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/live/sessions/{session_id}/content",
+      "target": "live.sessions.downloadRecording",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/models",
+      "target": "models.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/models/{model}",
+      "target": "models.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/models/{model}",
+      "target": "models.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/moderations",
+      "target": "moderations.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}/groups/{group_id}/roles",
+      "target": "admin.organization.projects.groups.roles.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/groups/{group_id}/roles",
+      "target": "admin.organization.projects.groups.roles.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}/groups/{group_id}/roles/{role_id}",
+      "target": "admin.organization.projects.groups.roles.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/projects/{project_id}/groups/{group_id}/roles/{role_id}",
+      "target": "admin.organization.projects.groups.roles.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/groups",
+      "target": "admin.organization.projects.groups.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/groups",
+      "target": "admin.organization.projects.groups.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/groups/{group_id}",
+      "target": "admin.organization.projects.groups.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/projects/{project_id}/groups/{group_id}",
+      "target": "admin.organization.projects.groups.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}/users/{user_id}/roles",
+      "target": "admin.organization.projects.users.roles.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/users/{user_id}/roles",
+      "target": "admin.organization.projects.users.roles.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}/users/{user_id}/roles/{role_id}",
+      "target": "admin.organization.projects.users.roles.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/projects/{project_id}/users/{user_id}/roles/{role_id}",
+      "target": "admin.organization.projects.users.roles.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects",
+      "target": "admin.organization.projects.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects",
+      "target": "admin.organization.projects.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}",
+      "target": "admin.organization.projects.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}",
+      "target": "admin.organization.projects.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/api_keys",
+      "target": "admin.organization.projects.apiKeys.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/api_keys/{api_key_id}",
+      "target": "admin.organization.projects.apiKeys.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/api_keys/{api_key_id}",
+      "target": "admin.organization.projects.apiKeys.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/projects/{project_id}/api_keys/{api_key_id}",
+      "target": "admin.organization.projects.apiKeys.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/archive",
+      "target": "admin.organization.projects.archive",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/model_permissions",
+      "target": "admin.organization.projects.modelPermissions.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/model_permissions",
+      "target": "admin.organization.projects.modelPermissions.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/projects/{project_id}/model_permissions",
+      "target": "admin.organization.projects.modelPermissions.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/rate_limits",
+      "target": "admin.organization.projects.rateLimits.listRateLimits",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/rate_limits/{rate_limit_id}",
+      "target": "admin.organization.projects.rateLimits.updateRateLimit",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/service_accounts",
+      "target": "admin.organization.projects.serviceAccounts.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/service_accounts",
+      "target": "admin.organization.projects.serviceAccounts.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}",
+      "target": "admin.organization.projects.serviceAccounts.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}",
+      "target": "admin.organization.projects.serviceAccounts.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/projects/{project_id}/service_accounts/{service_account_id}",
+      "target": "admin.organization.projects.serviceAccounts.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/users",
+      "target": "admin.organization.projects.users.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/users",
+      "target": "admin.organization.projects.users.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/users/{user_id}",
+      "target": "admin.organization.projects.users.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/users/{user_id}",
+      "target": "admin.organization.projects.users.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/projects/{project_id}/users/{user_id}",
+      "target": "admin.organization.projects.users.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/calls",
+      "target": "realtime.calls.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/calls/{call_id}/accept",
+      "target": "realtime.calls.accept",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/calls/{call_id}/hangup",
+      "target": "realtime.calls.hangup",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/calls/{call_id}/refer",
+      "target": "realtime.calls.refer",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/calls/{call_id}/reject",
+      "target": "realtime.calls.reject",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/client_secrets",
+      "target": "realtime.clientSecrets.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/sessions",
+      "target": "beta.realtime.sessions.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/transcription_sessions",
+      "target": "beta.realtime.transcriptionSessions.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/realtime/translations/client_secrets",
+      "target": "realtime.translations.clientSecrets.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses",
+      "target": "responses.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/responses/{response_id}",
+      "target": "responses.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/responses/{response_id}",
+      "target": "responses.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses/{response_id}/cancel",
+      "target": "responses.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/responses/{response_id}/input_items",
+      "target": "responses.inputItems.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses/input_tokens",
+      "target": "responses.inputTokens.count",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses/compact",
+      "target": "responses.compact",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses",
+      "target": "responses.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/responses/{response_id}",
+      "target": "responses.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/responses/{response_id}",
+      "target": "responses.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses/{response_id}/cancel",
+      "target": "responses.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses/compact",
+      "target": "responses.compact",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/responses/{response_id}/input_items",
+      "target": "responses.inputItems.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/responses/input_tokens",
+      "target": "responses.inputTokens.count",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/roles",
+      "target": "admin.organization.roles.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/roles",
+      "target": "admin.organization.roles.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/roles/{role_id}",
+      "target": "admin.organization.roles.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/roles/{role_id}",
+      "target": "admin.organization.roles.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/roles/{role_id}",
+      "target": "admin.organization.roles.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}/roles",
+      "target": "admin.organization.projects.roles.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/roles",
+      "target": "admin.organization.projects.roles.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}/roles/{role_id}",
+      "target": "admin.organization.projects.roles.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/roles/{role_id}",
+      "target": "admin.organization.projects.roles.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/projects/{project_id}/roles/{role_id}",
+      "target": "admin.organization.projects.roles.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}/rotate_secret",
+      "target": "webhooks.rotateSecret",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/service_tier_settings",
+      "target": "admin.organization.projects.serviceTierSettings.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/service_tier_settings",
+      "target": "admin.organization.projects.serviceTierSettings.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/chatkit/sessions",
+      "target": "beta.chatkit.sessions.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/skills",
+      "target": "skills.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/skills",
+      "target": "skills.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/skills/{skill_id}",
+      "target": "skills.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/skills/{skill_id}",
+      "target": "skills.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/skills/{skill_id}",
+      "target": "skills.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/skills/{skill_id}/content",
+      "target": "skills.content.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/skills/{skill_id}/versions",
+      "target": "skills.versions.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/skills/{skill_id}/versions",
+      "target": "skills.versions.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/skills/{skill_id}/versions/{version}",
+      "target": "skills.versions.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/skills/{skill_id}/versions/{version}",
+      "target": "skills.versions.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/skills/{skill_id}/versions/{version}/content",
+      "target": "skills.versions.content.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/spend_alerts",
+      "target": "admin.organization.projects.spendAlerts.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/spend_alerts",
+      "target": "admin.organization.projects.spendAlerts.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/spend_alerts/{alert_id}",
+      "target": "admin.organization.projects.spendAlerts.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/spend_alerts/{alert_id}",
+      "target": "admin.organization.projects.spendAlerts.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/projects/{project_id}/spend_alerts/{alert_id}",
+      "target": "admin.organization.projects.spendAlerts.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/spend_alerts",
+      "target": "admin.organization.spendAlerts.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/spend_alerts",
+      "target": "admin.organization.spendAlerts.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/spend_alerts/{alert_id}",
+      "target": "admin.organization.spendAlerts.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/spend_alerts/{alert_id}",
+      "target": "admin.organization.spendAlerts.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/spend_alerts/{alert_id}",
+      "target": "admin.organization.spendAlerts.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/spend_limit",
+      "target": "admin.organization.spendLimit.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/spend_limit",
+      "target": "admin.organization.spendLimit.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/spend_limit",
+      "target": "admin.organization.spendLimit.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/projects/{project_id}/spend_limit",
+      "target": "admin.organization.projects.spendLimit.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/projects/{project_id}/spend_limit",
+      "target": "admin.organization.projects.spendLimit.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/projects/{project_id}/spend_limit",
+      "target": "admin.organization.projects.spendLimit.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}/test",
+      "target": "webhooks.test",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/chatkit/threads/{thread_id}",
+      "target": "beta.chatkit.threads.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/chatkit/threads/{thread_id}",
+      "target": "beta.chatkit.threads.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/chatkit/threads",
+      "target": "beta.chatkit.threads.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/uploads",
+      "target": "uploads.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/uploads/{upload_id}/cancel",
+      "target": "uploads.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/uploads/{upload_id}/complete",
+      "target": "uploads.complete",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/uploads/{upload_id}/parts",
+      "target": "uploads.parts.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/costs",
+      "target": "admin.organization.usage.costs",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/audio_speeches",
+      "target": "admin.organization.usage.audioSpeeches",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/audio_transcriptions",
+      "target": "admin.organization.usage.audioTranscriptions",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/code_interpreter_sessions",
+      "target": "admin.organization.usage.codeInterpreterSessions",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/completions",
+      "target": "admin.organization.usage.completions",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/embeddings",
+      "target": "admin.organization.usage.embeddings",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/file_search_calls",
+      "target": "admin.organization.usage.fileSearchCalls",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/images",
+      "target": "admin.organization.usage.images",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/moderations",
+      "target": "admin.organization.usage.moderations",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/vector_stores",
+      "target": "admin.organization.usage.vectorStores",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/usage/web_search_calls",
+      "target": "admin.organization.usage.webSearchCalls",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/users/{user_id}/roles",
+      "target": "admin.organization.users.roles.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/users/{user_id}/roles",
+      "target": "admin.organization.users.roles.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/users/{user_id}/roles/{role_id}",
+      "target": "admin.organization.users.roles.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/users/{user_id}/roles/{role_id}",
+      "target": "admin.organization.users.roles.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/users",
+      "target": "admin.organization.users.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/users/{user_id}",
+      "target": "admin.organization.users.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/users/{user_id}",
+      "target": "admin.organization.users.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/users/{user_id}",
+      "target": "admin.organization.users.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/external_keys/{external_key_id}/validate",
+      "target": "admin.organization.externalKeys.validate",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/external_storage/{external_storage_id}/validate",
+      "target": "admin.organization.externalStorage.validate",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vaults",
+      "target": "beta.agents.vaults.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vaults",
+      "target": "beta.agents.vaults.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/{vault_id}",
+      "target": "beta.agents.vaults.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/{vault_id}",
+      "target": "beta.agents.vaults.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/{vault_id}",
+      "target": "beta.agents.vaults.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/{vault_id}/credentials",
+      "target": "beta.agents.vaults.credentials.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/{vault_id}/credentials",
+      "target": "beta.agents.vaults.credentials.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/{vault_id}/credentials/{credential_id}",
+      "target": "beta.agents.vaults.credentials.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/{vault_id}/credentials/{credential_id}",
+      "target": "beta.agents.vaults.credentials.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/{vault_id}/credentials/{credential_id}",
+      "target": "beta.agents.vaults.credentials.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vector_stores",
+      "target": "vectorStores.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vector_stores",
+      "target": "vectorStores.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vector_stores/{vector_store_id}",
+      "target": "vectorStores.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vector_stores/{vector_store_id}",
+      "target": "vectorStores.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/vector_stores/{vector_store_id}",
+      "target": "vectorStores.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vector_stores/{vector_store_id}/file_batches",
+      "target": "vectorStores.fileBatches.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vector_stores/{vector_store_id}/file_batches/{batch_id}",
+      "target": "vectorStores.fileBatches.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vector_stores/{vector_store_id}/file_batches/{batch_id}/cancel",
+      "target": "vectorStores.fileBatches.cancel",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vector_stores/{vector_store_id}/file_batches/{batch_id}/files",
+      "target": "vectorStores.fileBatches.listFiles",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vector_stores/{vector_store_id}/files",
+      "target": "vectorStores.files.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vector_stores/{vector_store_id}/files",
+      "target": "vectorStores.files.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vector_stores/{vector_store_id}/files/{file_id}",
+      "target": "vectorStores.files.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vector_stores/{vector_store_id}/files/{file_id}",
+      "target": "vectorStores.files.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/vector_stores/{vector_store_id}/files/{file_id}",
+      "target": "vectorStores.files.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/vector_stores/{vector_store_id}/files/{file_id}/content",
+      "target": "vectorStores.files.content",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/vector_stores/{vector_store_id}/search",
+      "confidence": "low",
+      "evidence": "none"
+    },
+    {
+      "method": "GET",
+      "path": "/videos",
+      "target": "videos.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/videos",
+      "target": "videos.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/videos/characters",
+      "target": "videos.createCharacter",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/videos/characters/{character_id}",
+      "target": "videos.getCharacter",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/videos/edits",
+      "target": "videos.edit",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/videos/extensions",
+      "target": "videos.extend",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/videos/{video_id}",
+      "target": "videos.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/videos/{video_id}",
+      "target": "videos.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/videos/{video_id}/content",
+      "target": "videos.downloadContent",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/videos/{video_id}/remix",
+      "target": "videos.remix",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhook_endpoints",
+      "target": "webhooks.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/webhook_endpoints",
+      "target": "webhooks.create",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}",
+      "target": "webhooks.retrieve",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}",
+      "target": "webhooks.update",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}",
+      "target": "webhooks.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/webhook_event_types",
+      "target": "webhooks.eventTypes.list",
+      "confidence": "high",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/workload_identity_providers",
+      "target": "admin.organization.workloadIdentityProviders.list",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/workload_identity_providers",
+      "target": "admin.organization.workloadIdentityProviders.create",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "GET",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}",
+      "target": "admin.organization.workloadIdentityProviders.retrieve",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "POST",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}",
+      "target": "admin.organization.workloadIdentityProviders.update",
+      "confidence": "medium",
+      "evidence": "route"
+    },
+    {
+      "method": "DELETE",
+      "path": "/organization/workload_identity_providers/{workload_identity_provider_id}",
+      "target": "admin.organization.workloadIdentityProviders.delete",
+      "confidence": "medium",
+      "evidence": "route"
+    }
+  ]
+}
