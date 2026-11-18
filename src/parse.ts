@@ -22,21 +22,15 @@ import type {
 import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
-import { arrayFormatOf, isConstraintOnlySchema, omission, pointerOf, scanUnmodeled, sortOmissions, TRANSPORT_HEADER_NAMES } from "./omissions.js";
+import { arrayFormatOf, isConstraintOnlySchema, omission, scanUnmodeled, sortOmissions, TRANSPORT_HEADER_NAMES } from "./omissions.js";
+import { asString, isRecord } from "./source/json.js";
+import { pointerGet, pointerOf } from "./source/pointers.js";
 import { bundleExternalRefs } from "./bundle.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
 const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 type Json = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function asString(value: unknown, fallback = ""): string {
-  return typeof value === "string" ? value : fallback;
-}
 
 function scalarHint(value: unknown): string | number | boolean | undefined {
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
@@ -53,25 +47,10 @@ function paramHints(param: Json): { example?: string | number | boolean; default
   };
 }
 
-function decodePointer(part: string): string {
-  return part.replace(/~1/g, "/").replace(/~0/g, "~");
-}
-
-function pointerGet(doc: unknown, pointer: string): unknown {
-  if (!pointer || pointer === "#") return doc;
-  const path = pointer.startsWith("#/") ? pointer.slice(2) : pointer.startsWith("#") ? pointer.slice(1) : pointer;
-  if (!path) return doc;
-  let cur = doc;
-  for (const part of path.split("/").map(decodePointer)) {
-    if (!isRecord(cur) || !(part in cur)) return undefined;
-    cur = cur[part];
-  }
-  return cur;
-}
-
 function resolveRef(doc: Json, ref: string): unknown {
   if (!ref.startsWith("#")) return undefined;
-  return pointerGet(doc, ref);
+  // v1 never followed a ref into an array; see PointerReadOptions.intoArrays.
+  return pointerGet(doc, ref, { intoArrays: false });
 }
 
 function parseDoc(text: string): unknown {

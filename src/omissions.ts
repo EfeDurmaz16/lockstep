@@ -1,4 +1,6 @@
 import type { Omission, OmissionSeverity } from "./ir.js";
+import { isRecord, type JsonObject } from "./source/json.js";
+import { pointerChild, pointerGet, pointerOf } from "./source/pointers.js";
 
 /**
  * The second reader of a spec. `parse.ts` builds the IR from what it models;
@@ -11,37 +13,7 @@ import type { Omission, OmissionSeverity } from "./ir.js";
  * parser starts to model is removed from the table in the same change.
  */
 
-type Json = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function escapePointerPart(part: string): string {
-  return part.replace(/~/g, "~0").replace(/\//g, "~1");
-}
-
-/** RFC 6901 pointer in URI fragment form, the way `$ref` writes it. */
-export function pointerOf(...parts: Array<string | number>): string {
-  return parts.length ? `#/${parts.map((part) => escapePointerPart(String(part))).join("/")}` : "#";
-}
-
-function childPointer(pointer: string, ...parts: Array<string | number>): string {
-  const tail = parts.map((part) => escapePointerPart(String(part))).join("/");
-  return pointer === "#" ? `#/${tail}` : `${pointer}/${tail}`;
-}
-
-function pointerGet(doc: unknown, pointer: string): unknown {
-  if (pointer === "#" || pointer === "") return doc;
-  let cur = doc;
-  for (const raw of pointer.replace(/^#\/?/, "").split("/")) {
-    const part = raw.replace(/~1/g, "/").replace(/~0/g, "~");
-    if (Array.isArray(cur)) cur = cur[Number(part)];
-    else if (isRecord(cur) && part in cur) cur = cur[part];
-    else return undefined;
-  }
-  return cur;
-}
+type Json = JsonObject;
 
 interface ConstructSpec {
   severity: OmissionSeverity;
@@ -378,7 +350,7 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
     const extra = also ? KNOWN_KEY_SETS[also] : undefined;
     for (const [key, value] of Object.entries(node)) {
       if (value === undefined || key.startsWith("x-") || known.has(key) || extra?.has(key)) continue;
-      hit("keyword.unknown", childPointer(pointer, key), where, `${kind} ${key}`);
+      hit("keyword.unknown", pointerChild(pointer, key), where, `${kind} ${key}`);
     }
   };
 
@@ -409,100 +381,100 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
       return;
     }
     if (typeof node.$dynamicRef === "string") hit("schema.dynamicRef", pointer, where, node.$dynamicRef);
-    if (Array.isArray(node.prefixItems)) hit("schema.prefixItems", childPointer(pointer, "prefixItems"), where);
+    if (Array.isArray(node.prefixItems)) hit("schema.prefixItems", pointerChild(pointer, "prefixItems"), where);
     if (isRecord(node.patternProperties) && Object.keys(node.patternProperties).length) {
-      hit("schema.patternProperties", childPointer(pointer, "patternProperties"), where);
+      hit("schema.patternProperties", pointerChild(pointer, "patternProperties"), where);
     }
     if (isRecord(node.additionalProperties) && Object.keys(node.additionalProperties).length) {
-      hit("schema.additionalPropertiesType", childPointer(pointer, "additionalProperties"), where);
+      hit("schema.additionalPropertiesType", pointerChild(pointer, "additionalProperties"), where);
     }
-    if (node.not !== undefined) hit("schema.not", childPointer(pointer, "not"), where);
+    if (node.not !== undefined) hit("schema.not", pointerChild(pointer, "not"), where);
     // The row points at the schema, because if, then and else are all unread and a pointer at one would leave the others unnamed.
     const conditional = ["if", "then", "else"].filter((key) => node[key] !== undefined);
     if (conditional.length) hit("schema.conditional", pointer, where, conditional.join(", "));
     for (const key of ["dependentSchemas", "dependentRequired"]) {
-      if (isRecord(node[key]) && Object.keys(node[key] as Json).length) hit("schema.dependent", childPointer(pointer, key), where, key);
+      if (isRecord(node[key]) && Object.keys(node[key] as Json).length) hit("schema.dependent", pointerChild(pointer, key), where, key);
     }
-    if (node.propertyNames !== undefined) hit("schema.propertyNames", childPointer(pointer, "propertyNames"), where);
-    if (node.contains !== undefined) hit("schema.contains", childPointer(pointer, "contains"), where);
+    if (node.propertyNames !== undefined) hit("schema.propertyNames", pointerChild(pointer, "propertyNames"), where);
+    if (node.contains !== undefined) hit("schema.contains", pointerChild(pointer, "contains"), where);
     for (const key of ["unevaluatedProperties", "unevaluatedItems"]) {
-      if (node[key] !== undefined) hit("schema.unevaluated", childPointer(pointer, key), where, key);
+      if (node[key] !== undefined) hit("schema.unevaluated", pointerChild(pointer, key), where, key);
     }
     const types = Array.isArray(node.type) ? node.type : [node.type];
     const numeric = types.some((type) => type === "integer" || type === "number");
     if (numeric && Array.isArray(node.enum) && node.enum.some((member) => typeof member === "number")) {
-      hit("schema.numericEnum", childPointer(pointer, "enum"), where);
+      hit("schema.numericEnum", pointerChild(pointer, "enum"), where);
     }
     if (types.includes("integer") && typeof node.format === "string" && node.format) {
-      hit("schema.integerFormat", childPointer(pointer, "format"), where, node.format);
+      hit("schema.integerFormat", pointerChild(pointer, "format"), where, node.format);
     }
     for (const key of CONSTRAINT_KEYWORDS) {
-      if (node[key] !== undefined) hit("schema.constraints", childPointer(pointer, key), where, key);
+      if (node[key] !== undefined) hit("schema.constraints", pointerChild(pointer, key), where, key);
     }
     for (const key of ["readOnly", "writeOnly"]) {
-      if (node[key] === true) hit("schema.readWriteOnly", childPointer(pointer, key), where, key);
+      if (node[key] === true) hit("schema.readWriteOnly", pointerChild(pointer, key), where, key);
     }
-    if (isRecord(node.xml)) hit("schema.xml", childPointer(pointer, "xml"), where);
-    if (node.contentSchema !== undefined) hit("schema.contentSchema", childPointer(pointer, "contentSchema"), where);
-    if (typeof node.discriminator === "string") hit("schema.discriminatorName", childPointer(pointer, "discriminator"), where, node.discriminator);
+    if (isRecord(node.xml)) hit("schema.xml", pointerChild(pointer, "xml"), where);
+    if (node.contentSchema !== undefined) hit("schema.contentSchema", pointerChild(pointer, "contentSchema"), where);
+    if (typeof node.discriminator === "string") hit("schema.discriminatorName", pointerChild(pointer, "discriminator"), where, node.discriminator);
     // The parser reads oneOf before anyOf and either one instead of the properties beside it.
     const unionKey = Array.isArray(node.oneOf) ? "oneOf" : Array.isArray(node.anyOf) ? "anyOf" : undefined;
     if (unionKey) {
       const arms = node[unionKey] as unknown[];
       const hasProperties = isRecord(node.properties) && Object.keys(node.properties).length > 0;
       if (arms.length && arms.every(isConstraintOnlySchema) && (hasProperties || node.type === "object")) {
-        hit("schema.constraintUnion", childPointer(pointer, unionKey), where);
+        hit("schema.constraintUnion", pointerChild(pointer, unionKey), where);
       } else if (hasProperties) {
         // At the schema: the sibling properties and type are what is lost, not the arms.
         hit("schema.unionSiblings", pointer, where, unionKey);
       }
     }
-    if (node.const !== undefined && typeof node.const !== "string") hit("schema.constValue", childPointer(pointer, "const"), where, "const");
+    if (node.const !== undefined && typeof node.const !== "string") hit("schema.constValue", pointerChild(pointer, "const"), where, "const");
     if (Array.isArray(node.enum)) {
       // null is read as nullable; every other member is kept only if it has the type the field is read as.
       const enumMembers = node.enum.filter((member) => member !== null);
       const memberKinds = new Set(enumMembers.map((member) => typeof member));
       const untypedNumeric = !types.some((type) => typeof type === "string" && type !== "null")
         && enumMembers.length > 0 && memberKinds.size === 1 && memberKinds.has("number");
-      if (untypedNumeric) hit("schema.numericEnum", childPointer(pointer, "enum"), where);
+      if (untypedNumeric) hit("schema.numericEnum", pointerChild(pointer, "enum"), where);
       else if (!numeric && enumMembers.length && memberKinds.size === 1 && memberKinds.has("boolean")) {
-        hit("schema.constValue", childPointer(pointer, "enum"), where, "enum");
+        hit("schema.constValue", pointerChild(pointer, "enum"), where, "enum");
       } else if (!numeric && (memberKinds.size > 1 || (memberKinds.size === 1 && !memberKinds.has("string")))) {
         const dropped = [...memberKinds].filter((kind) => kind !== "string").sort().join(", ");
-        hit("schema.mixedEnum", childPointer(pointer, "enum"), where, `${dropped} members`);
+        hit("schema.mixedEnum", pointerChild(pointer, "enum"), where, `${dropped} members`);
       }
     }
 
     for (const key of ["properties", "patternProperties", "dependentSchemas", "$defs"]) {
       const map = node[key];
       if (!isRecord(map)) continue;
-      for (const [name, value] of Object.entries(map)) walkSchema(value, childPointer(pointer, key, name), where);
+      for (const [name, value] of Object.entries(map)) walkSchema(value, pointerChild(pointer, key, name), where);
     }
     for (const key of ["items", "additionalProperties", "not", "if", "then", "else", "contains", "propertyNames", "unevaluatedProperties", "unevaluatedItems"]) {
-      walkSchema(node[key], childPointer(pointer, key), where);
+      walkSchema(node[key], pointerChild(pointer, key), where);
     }
     for (const key of ["allOf", "oneOf", "anyOf", "prefixItems"]) {
       const list = node[key];
       if (!Array.isArray(list)) continue;
-      list.forEach((value, index) => walkSchema(value, childPointer(pointer, key, index), where));
+      list.forEach((value, index) => walkSchema(value, pointerChild(pointer, key, index), where));
     }
   };
 
   const walkMedia = (node: unknown, mediaType: string, pointer: string, where: Where): void => {
     if (!isRecord(node)) return;
     unknownKeys(node, "media", pointer, where);
-    walkSchema(node.schema, childPointer(pointer, "schema"), where);
+    walkSchema(node.schema, pointerChild(pointer, "schema"), where);
     if (node.itemSchema !== undefined) {
       const base = (mediaType.split(";")[0] ?? "").trim().toLowerCase();
-      if (base !== "text/event-stream") hit("media.itemSchema", childPointer(pointer, "itemSchema"), where, mediaType);
-      walkSchema(node.itemSchema, childPointer(pointer, "itemSchema"), where);
+      if (base !== "text/event-stream") hit("media.itemSchema", pointerChild(pointer, "itemSchema"), where, mediaType);
+      walkSchema(node.itemSchema, pointerChild(pointer, "itemSchema"), where);
     }
-    if (isRecord(node.encoding) && Object.keys(node.encoding).length) hit("media.encoding", childPointer(pointer, "encoding"), where);
+    if (isRecord(node.encoding) && Object.keys(node.encoding).length) hit("media.encoding", pointerChild(pointer, "encoding"), where);
   };
 
   const walkContent = (content: unknown, pointer: string, where: Where): void => {
     if (!isRecord(content)) return;
-    for (const [mediaType, media] of Object.entries(content)) walkMedia(media, mediaType, childPointer(pointer, mediaType), where);
+    for (const [mediaType, media] of Object.entries(content)) walkMedia(media, mediaType, pointerChild(pointer, mediaType), where);
   };
 
   const walkParam = (node: unknown, pointer: string, where: Where): void => {
@@ -526,12 +498,12 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
       // A required Accept with a vendor media type is a request the kit cannot make; an optional one costs nothing.
       hit("parameter.transportHeader", pointer, where, name, node.required === true ? "degraded" : "info");
     }
-    if (node.allowReserved === true) hit("parameter.allowReserved", childPointer(pointer, "allowReserved"), where, name);
-    if (node.allowEmptyValue === true) hit("parameter.allowEmptyValue", childPointer(pointer, "allowEmptyValue"), where, name);
+    if (node.allowReserved === true) hit("parameter.allowReserved", pointerChild(pointer, "allowReserved"), where, name);
+    if (node.allowEmptyValue === true) hit("parameter.allowEmptyValue", pointerChild(pointer, "allowEmptyValue"), where, name);
     if (swagger2) {
       if (location === "body") {
         unknownKeys(node, "swagger2Parameter", pointer, where);
-        walkSchema(node.schema, childPointer(pointer, "schema"), where);
+        walkSchema(node.schema, pointerChild(pointer, "schema"), where);
         return;
       }
       // A Swagger 2 non-body parameter is its own schema.
@@ -548,11 +520,11 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
     }
     unknownKeys(node, "parameter", pointer, where);
     if (isRecord(node.content) && Object.keys(node.content).length) {
-      hit("parameter.content", childPointer(pointer, "content"), where, `${name}: ${Object.keys(node.content)[0]}`);
-      walkContent(node.content, childPointer(pointer, "content"), where);
+      hit("parameter.content", pointerChild(pointer, "content"), where, `${name}: ${Object.keys(node.content)[0]}`);
+      walkContent(node.content, pointerChild(pointer, "content"), where);
       return;
     }
-    walkSchema(node.schema, childPointer(pointer, "schema"), where);
+    walkSchema(node.schema, pointerChild(pointer, "schema"), where);
     const schema = deref(node.schema);
     const types = isRecord(schema) ? (Array.isArray(schema.type) ? schema.type : [schema.type]) : [];
     const isArray = types.includes("array");
@@ -567,7 +539,7 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
 
   const walkParams = (list: unknown, pointer: string, where: Where): void => {
     if (!Array.isArray(list)) return;
-    list.forEach((param, index) => walkParam(param, childPointer(pointer, index), where));
+    list.forEach((param, index) => walkParam(param, pointerChild(pointer, index), where));
   };
 
   const walkResponse = (node: unknown, pointer: string, where: Where): void => {
@@ -575,10 +547,10 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
     unknownKeys(node, swagger2 ? "swagger2Response" : "response", pointer, where);
     if (checkRef(node, pointer, where)) return;
     const fileSchema = deref(node.schema);
-    if (swagger2 && isRecord(fileSchema) && fileSchema.type === "file") hit("response.file", childPointer(pointer, "schema"), where);
-    if (isRecord(node.headers) && Object.keys(node.headers).length) hit("response.headers", childPointer(pointer, "headers"), where);
-    if (isRecord(node.links) && Object.keys(node.links).length) hit("response.links", childPointer(pointer, "links"), where);
-    walkContent(node.content, childPointer(pointer, "content"), where);
+    if (swagger2 && isRecord(fileSchema) && fileSchema.type === "file") hit("response.file", pointerChild(pointer, "schema"), where);
+    if (isRecord(node.headers) && Object.keys(node.headers).length) hit("response.headers", pointerChild(pointer, "headers"), where);
+    if (isRecord(node.links) && Object.keys(node.links).length) hit("response.links", pointerChild(pointer, "links"), where);
+    walkContent(node.content, pointerChild(pointer, "content"), where);
     if (isRecord(node.content)) {
       const content = node.content;
       const sse = Object.keys(content).find((type) => (type.split(";")[0] ?? "").trim().toLowerCase() === "text/event-stream");
@@ -586,19 +558,19 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
       // successFromResponses reads application/json first and the stream only when there is no JSON.
       if (sse && isRecord(media) && (media.schema !== undefined || media.itemSchema !== undefined)
         && Object.keys(content).some((type) => type !== sse && acceptsJson(type) && !type.includes("*"))) {
-        hit("response.streamSchema", childPointer(pointer, "content", sse), where);
+        hit("response.streamSchema", pointerChild(pointer, "content", sse), where);
       }
     }
-    if (swagger2) walkSchema(node.schema, childPointer(pointer, "schema"), where);
+    if (swagger2) walkSchema(node.schema, pointerChild(pointer, "schema"), where);
   };
 
   const walkRequestBody = (node: unknown, pointer: string, where: Where): void => {
     if (!isRecord(node)) return;
     unknownKeys(node, "requestBody", pointer, where);
     if (checkRef(node, pointer, where)) return;
-    walkContent(node.content, childPointer(pointer, "content"), where);
+    walkContent(node.content, pointerChild(pointer, "content"), where);
     if (isRecord(node.content) && Object.keys(node.content).length > 1) {
-      hit("requestBody.alternateContent", childPointer(pointer, "content"), where);
+      hit("requestBody.alternateContent", pointerChild(pointer, "content"), where);
     }
   };
 
@@ -608,7 +580,7 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
       const params = [...(Array.isArray(inherited) ? inherited : []), ...(Array.isArray(op.parameters) ? op.parameters : [])].map(deref);
       const consumes = Array.isArray(op.consumes) ? op.consumes : Array.isArray(doc.consumes) ? doc.consumes : [];
       const types = consumes.filter((value): value is string => typeof value === "string");
-      const consumesAt = childPointer(pointer, Array.isArray(op.consumes) ? "consumes" : "parameters");
+      const consumesAt = pointerChild(pointer, Array.isArray(op.consumes) ? "consumes" : "parameters");
       if (params.some((param) => isRecord(param) && param.in === "body") && types.length && !types.some(acceptsJson)) {
         hit("requestBody.unsendableContent", consumesAt, where, types.join(", "));
       }
@@ -625,20 +597,20 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
         return /^2\d\d$/.test(code) && isRecord(schema) && schema.type !== "file";
       });
       if (typedSuccess && produces.length && !produces.some(acceptsJson)) {
-        hit("response.unreadableContent", childPointer(pointer, Array.isArray(op.produces) ? "produces" : "responses"), where, produces.join(", "));
+        hit("response.unreadableContent", pointerChild(pointer, Array.isArray(op.produces) ? "produces" : "responses"), where, produces.join(", "));
       }
     }
-    if (Array.isArray(op.servers) && op.servers.length) hit("operation.servers", childPointer(pointer, "servers"), where);
-    if (isRecord(op.callbacks) && Object.keys(op.callbacks).length) hit("operation.callbacks", childPointer(pointer, "callbacks"), where);
-    walkParams(op.parameters, childPointer(pointer, "parameters"), where);
-    walkRequestBody(op.requestBody, childPointer(pointer, "requestBody"), where);
+    if (Array.isArray(op.servers) && op.servers.length) hit("operation.servers", pointerChild(pointer, "servers"), where);
+    if (isRecord(op.callbacks) && Object.keys(op.callbacks).length) hit("operation.callbacks", pointerChild(pointer, "callbacks"), where);
+    walkParams(op.parameters, pointerChild(pointer, "parameters"), where);
+    walkRequestBody(op.requestBody, pointerChild(pointer, "requestBody"), where);
     if (isRecord(op.responses)) {
       const withBody = Object.entries(op.responses).filter(([code, response]) => {
         const target = deref(response);
         return /^2\d\d$/.test(code) && isRecord(target) && (isRecord(target.content) ? Object.keys(target.content).length > 0 : target.schema !== undefined);
       });
-      if (withBody.length > 1) hit("response.alternateSuccess", childPointer(pointer, "responses"), where);
-      for (const [code, response] of Object.entries(op.responses)) walkResponse(response, childPointer(pointer, "responses", code), where);
+      if (withBody.length > 1) hit("response.alternateSuccess", pointerChild(pointer, "responses"), where);
+      for (const [code, response] of Object.entries(op.responses)) walkResponse(response, pointerChild(pointer, "responses", code), where);
     }
   };
 
@@ -648,11 +620,11 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
     // A path item that is itself an unresolved $ref is an operation-level loss; parse.ts names it.
     if (typeof item.$ref === "string") return;
     unknownKeys(item, "pathItem", pointer, where);
-    if (Array.isArray(item.servers) && item.servers.length) hit("operation.servers", childPointer(pointer, "servers"), where);
-    walkParams(item.parameters, childPointer(pointer, "parameters"), where);
+    if (Array.isArray(item.servers) && item.servers.length) hit("operation.servers", pointerChild(pointer, "servers"), where);
+    walkParams(item.parameters, pointerChild(pointer, "parameters"), where);
     for (const method of OPERATION_KEYS) {
       const op = item[method];
-      if (isRecord(op)) walkOperation(op, childPointer(pointer, method), { ...where, method }, item.parameters);
+      if (isRecord(op)) walkOperation(op, pointerChild(pointer, method), { ...where, method }, item.parameters);
     }
   };
 

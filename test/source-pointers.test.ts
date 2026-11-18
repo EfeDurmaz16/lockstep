@@ -54,6 +54,13 @@ describe("source pointers", () => {
     expect(pointerGet({ "{id}": 1 }, "#/%7Bid%7D")).toBeUndefined();
   });
 
+  it("does not step into an array when the v1 parser asks it not to", () => {
+    const doc = { components: { schemas: { Tag: { allOf: [{ type: "object" }] } } } };
+    expect(pointerGet(doc, "#/components/schemas/Tag/allOf/0")).toEqual({ type: "object" });
+    expect(pointerGet(doc, "#/components/schemas/Tag/allOf/0", { intoArrays: false })).toBeUndefined();
+    expect(pointerGet(doc, "#/components/schemas/Tag", { intoArrays: false })).toEqual({ allOf: [{ type: "object" }] });
+  });
+
   it("builds escaped pointers and walks back up", () => {
     const pointer = pointerOf("paths", "/v1/orders/{id}", "get", 0);
     expect(pointer).toBe("#/paths/~1v1~1orders~1{id}/get/0");

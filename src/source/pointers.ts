@@ -59,13 +59,25 @@ export function pointerParts(pointer: string): string[] {
 
 const ARRAY_INDEX = /^(?:0|[1-9]\d*)$/;
 
+export interface PointerReadOptions {
+  /**
+   * Default true. False reads an array step as absent. Only the v1 parser
+   * (`src/parse.ts`) sets it: it never followed a `$ref` into an array, and
+   * following them changes its IR (PagerDuty writes `#/components/schemas/Tag/allOf/0`
+   * 33 times). The graph reads them, as RFC 6901 says.
+   */
+  intoArrays?: boolean;
+}
+
 /** The value at `pointer` inside `root`, or `undefined` when any step is absent. */
-export function pointerGet(root: unknown, pointer: string): unknown {
+export function pointerGet(root: unknown, pointer: string, options: PointerReadOptions = {}): unknown {
   const tokens = pointerTokens(pointer);
   if (!tokens) return undefined;
+  const intoArrays = options.intoArrays ?? true;
   let cur = root;
   for (const token of tokens) {
     if (Array.isArray(cur)) {
+      if (!intoArrays) return undefined;
       if (!ARRAY_INDEX.test(token)) return undefined;
       cur = cur[Number(token)];
     } else if (isRecord(cur) && Object.hasOwn(cur, token)) {
