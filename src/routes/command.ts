@@ -11,6 +11,7 @@ import { renderHtml, renderMarkdown } from "./render.js";
 import { asVerb } from "../match/route.js";
 import { extractRoutes } from "./extract.js";
 import type { FetchLike } from "./registry.js";
+import type { RuntimeContext } from "../runtime/context.js";
 import { resolveSource, SourceError } from "./source.js";
 import type { RouteExtraction, RouteLanguage } from "./types.js";
 
@@ -40,8 +41,8 @@ export function parseLanguages(flag: string | undefined): RouteLanguage[] | unde
 }
 
 /** Resolve one source, scan it, and clean up anything that was fetched. */
-export async function routesFromSource(source: string, options: { languages?: RouteLanguage[]; label?: string; fetch?: FetchLike } = {}): Promise<RouteExtraction> {
-  const resolved = await resolveSource(source, options.fetch ? { fetch: options.fetch } : {});
+export async function routesFromSource(source: string, options: { languages?: RouteLanguage[]; label?: string; fetch?: FetchLike; runtime?: RuntimeContext } = {}): Promise<RouteExtraction> {
+  const resolved = await resolveSource(source, { ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.runtime ? { runtime: options.runtime } : {}) });
   try {
     const extraction = extractRoutes(resolved.root, {
       source,
@@ -110,13 +111,15 @@ export interface RoutesArgs {
   out?: string;
   language?: string;
   fetch?: FetchLike;
+  /** Fetched sources go through its workspace (quota, caps, cache). */
+  runtime?: RuntimeContext;
 }
 
 export async function runRoutes(args: RoutesArgs): Promise<CommandResult> {
   let extraction: RouteExtraction;
   try {
     const languages = parseLanguages(args.language);
-    extraction = await routesFromSource(args.source, { ...(languages ? { languages } : {}), ...(args.fetch ? { fetch: args.fetch } : {}) });
+    extraction = await routesFromSource(args.source, { ...(languages ? { languages } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}) });
   } catch (error) {
     if (error instanceof SourceError) return { exitCode: 2, stdout: "", stderr: `lockstep routes: ${error.message}\n` };
     throw error;
@@ -155,6 +158,8 @@ export interface FleetArgs {
   /** False skips the registry lookups (offline runs). */
   registry: boolean;
   fetch?: FetchLike;
+  /** Fetched sources go through its workspace (quota, caps, cache). */
+  runtime?: RuntimeContext;
   now?: Date;
 }
 
@@ -189,7 +194,7 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
   const scanned = await Promise.all(
     args.sources.map(async (raw) => {
       const { label, source } = splitLabel(raw);
-      const extraction = await routesFromSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}) });
+      const extraction = await routesFromSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}) });
       let release: ReleaseInfo | undefined;
       if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch);
       return { extraction, release };
