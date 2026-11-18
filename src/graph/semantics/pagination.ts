@@ -21,9 +21,10 @@ import type {
  * by the planner.
  *
  * The name lists below are the one copy the compiler reads at lowering time.
- * `src/parse.ts` and `src/schema.ts` keep theirs until parse.ts is deleted and
- * schema.ts imports these. The runtimes the legacy emitters template still
- * embed their own copies (PR 6 removes them).
+ * `src/schema.ts` re-exports the row and cursor lists and isAfterParam from
+ * here for the legacy emitters and the harness walk; `src/parse.ts` keeps its
+ * query lists until it is deleted. The runtimes the legacy emitters template
+ * embed these lists as data.
  */
 
 /** Query parameters that carry a continuation cursor. */

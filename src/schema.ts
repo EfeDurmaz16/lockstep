@@ -1,4 +1,13 @@
 import type { ApiIR, Discriminator, Schema } from "./ir.js";
+import { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, isAfterParam, LIST_ITEM_KEYS, NESTED_CURSOR_KEYS } from "./graph/semantics/pagination.js";
+
+/**
+ * The page key lists and the after-id rule have one copy, in the graph's
+ * pagination semantics. They are re-exported here for the legacy emitters,
+ * the harness walk and the runtime templates, so a spec read and a wire read
+ * cannot disagree about where rows and cursors live.
+ */
+export { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, isAfterParam, LIST_ITEM_KEYS, NESTED_CURSOR_KEYS };
 
 export function resolveSchema(
   schema: Schema,
@@ -185,23 +194,6 @@ export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema 
   };
 }
 
-export const LIST_ITEM_KEYS = ["items", "data", "results", "result", "objects"];
-export const ENVELOPE_SKIP = new Set([
-  "errors",
-  "error",
-  "warnings",
-  "messages",
-  "pagination",
-  "meta",
-  "metadata",
-  "links",
-  "cursors",
-  "cursor",
-  "next_cursor",
-  "success",
-  "has_more",
-  "result_info",
-]);
 
 /** The array a field names, looking through a nullable union: AWS models list
  *  fields as `union [T[], null]`, and a reader that sees only `union` walks zero rows. */
@@ -345,37 +337,6 @@ export function scalarKind(
   return "string";
 }
 
-/** Cursor field names we have seen on the wire, most specific first, both casings. */
-export const CURSOR_KEYS = [
-  "next_cursor",
-  "nextCursor",
-  "next_page_token",
-  "nextPageToken",
-  "next_page",
-  "nextPage",
-  "end_cursor",
-  "endCursor",
-  "cursor",
-];
-
-/**
- * A cursor parameter that takes the id of the last row seen (`after`, `starting_after`,
- * `after_id`). A `has_more` page without a cursor field is continued through it. Read by
- * the generated pagers and the harness walk, so both continue the same pages.
- */
-export function isAfterParam(name: string | undefined): boolean {
-  return Boolean(name && /after/i.test(name));
-}
-
-/** Objects a response hangs its `pagination` block under, outermost first. `""` is the
- * response body itself. One list, read by the parser and by both emitted fallbacks, so a
- * spec read and a wire read cannot disagree about where a cursor lives. A body that puts
- * its cursor in `meta.pagination` and a reader that only looks at the top level walk one
- * page and call it the whole list. */
-export const CURSOR_ENVELOPES = ["", "meta", "data"];
-
-/** A nested `next` is a cursor. A top-level `next` is usually a link and is read elsewhere. */
-export const NESTED_CURSOR_KEYS = [...CURSOR_KEYS, "next"];
 
 /** Envelope keys a row read falls back to when a paginated body is an object and the
  * IR carries no itemsPath for the rows. One list, read by the harness `itemsFromPage`
