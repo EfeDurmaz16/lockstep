@@ -2,7 +2,7 @@ import type { OperationKey } from "../match/key.js";
 import type { NodeCursor } from "../source/cursor.js";
 import { asString, isRecord } from "../source/json.js";
 import { pointerChild, pointerTokens, type JsonPointer } from "../source/pointers.js";
-import type { Diagnostic } from "./diagnostics.js";
+import { semanticRow, type Diagnostic } from "./diagnostics.js";
 import type {
   Fact,
   OperationHints,
@@ -93,7 +93,7 @@ const ownerHint = <T>(value: T, pointer: JsonPointer, why?: string): Fact<T> => 
 });
 
 function infoRow(code: "hint.stainless" | "hint.unusable", message: string, pointer: JsonPointer, key: OperationKey): Diagnostic {
-  return { code, severity: "info", message, pointer, operation: key };
+  return semanticRow(code, message, pointer, { operation: key });
 }
 
 /** Group levels from a dotted string or an array of strings; empty levels are dropped. */

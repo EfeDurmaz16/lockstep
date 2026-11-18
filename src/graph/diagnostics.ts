@@ -211,8 +211,52 @@ export const DIAGNOSTIC_CODE_TABLE = {
 
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODE_TABLE;
 
-/** The code table, read by any code. */
-export const DIAGNOSTIC_CODES: Readonly<Record<string, DiagnosticCodeSpec>> = DIAGNOSTIC_CODE_TABLE;
+/**
+ * Codes the graph's semantics write with a message of their own, because the
+ * message names the instance (the scheme, the field, the keyword). Listed so
+ * every code the compiler writes has its severity in one place. The v1
+ * omission scan never writes them, so they stay out of `UNMODELED`.
+ */
+export const SEMANTIC_CODE_TABLE = {
+  "auth.unusable": {
+    severity: "degraded",
+    text: "a security alternative no generated client can send is dropped, or the operation falls back to the closest credential",
+  },
+  "auth.scopes": { severity: "degraded", text: "a scope list that is not an array of strings is repaired" },
+  "schema.allOfConflict": {
+    severity: "degraded",
+    text: "allOf members disagree; a property keeps the last member's type, and members that are not all objects are read as a union",
+  },
+  "lockstep.keywordNotConsumed": {
+    severity: "degraded",
+    text: "a keyword the graph carries was not read here; it has no effect on the kit",
+  },
+  "hint.stainless": { severity: "info", text: "an x-stainless key is not read; Stainless keeps SDK names and settings in its own config" },
+  "hint.unusable": { severity: "info", text: "an owner hint the compiler cannot read is ignored" },
+} as const satisfies Record<string, DiagnosticCodeSpec>;
+
+export type SemanticCode = keyof typeof SEMANTIC_CODE_TABLE;
+
+/** Every code the compiler writes, read by any code: the v1 table and the semantic codes. */
+export const DIAGNOSTIC_CODES: Readonly<Record<string, DiagnosticCodeSpec>> = { ...DIAGNOSTIC_CODE_TABLE, ...SEMANTIC_CODE_TABLE };
+
+/** A semantic row: severity from the table, message from the writer. */
+export function semanticRow(
+  code: SemanticCode,
+  message: string,
+  pointer: JsonPointer,
+  where: { readonly operation?: OperationKey; readonly path?: string; readonly method?: string } = {},
+): Diagnostic {
+  return {
+    code,
+    severity: SEMANTIC_CODE_TABLE[code].severity,
+    message,
+    pointer,
+    ...(where.operation ? { operation: where.operation } : {}),
+    ...(where.path !== undefined ? { path: where.path } : {}),
+    ...(where.method ? { method: where.method } : {}),
+  };
+}
 
 const SEVERITY_RANK: Record<DiagnosticSeverity, number> = { operation: 0, degraded: 1, info: 2 };
 

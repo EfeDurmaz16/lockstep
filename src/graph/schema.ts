@@ -6,7 +6,16 @@ import type { Dialect, SourceDocument } from "../source/document.js";
 import { isRecord, type JsonObject, type JsonValue } from "../source/json.js";
 import { keywordRule, type KeywordContext } from "../source/keywords.js";
 import { pointerChild, pointerGet, type JsonPointer } from "../source/pointers.js";
-import { aggregateOccurrences, DIAGNOSTIC_CODES, sortDiagnostics, type Diagnostic, type DiagnosticOccurrence, type DiagnosticSeverity } from "./diagnostics.js";
+import {
+  aggregateOccurrences,
+  DIAGNOSTIC_CODES,
+  SEMANTIC_CODE_TABLE,
+  sortDiagnostics,
+  type Diagnostic,
+  type DiagnosticOccurrence,
+  type DiagnosticSeverity,
+  type SemanticCode,
+} from "./diagnostics.js";
 import { CanonicalHasher } from "./hash.js";
 import { readTypeHints } from "./hints.js";
 import { resolveUse } from "./resolve.js";
@@ -94,7 +103,7 @@ export interface LowerDiagnosticOptions {
 }
 
 /** The code written when a keyword the registry calls `lowered` was not taken by the lowerer. */
-export const KEYWORD_NOT_CONSUMED = "lockstep.keywordNotConsumed";
+export const KEYWORD_NOT_CONSUMED = "lockstep.keywordNotConsumed" satisfies SemanticCode;
 
 /**
  * Collects what lowering says about the document. Every node the lowerer reads
@@ -121,6 +130,11 @@ export class DiagnosticSink {
     this.occurrences.push({ code, severity, message, pointer, ...where });
   }
 
+  /** A semantic row: the severity comes from the code table, the message names the instance. */
+  semantic(code: SemanticCode, message: string, pointer: JsonPointer, where: DiagnosticWhere = {}): void {
+    this.note(code, SEMANTIC_CODE_TABLE[code].severity, message, pointer, where);
+  }
+
   /** The keywords at `cursor` nobody took, through the registry. Once per pointer and context. */
   rest(cursor: NodeCursor, where: DiagnosticWhere = {}): void {
     const key = `${cursor.context} ${cursor.pointer}`;
@@ -143,7 +157,7 @@ export class DiagnosticSink {
       if (this.options.strictKeywords) throw new Error(`${context} keyword ${keyword} at ${at} is lowered by the registry but the lowerer did not take it`);
       const name = `${context} ${keyword}`;
       this.notConsumed.set(name, (this.notConsumed.get(name) ?? 0) + 1);
-      this.note(KEYWORD_NOT_CONSUMED, "degraded", `${keyword} is a keyword the graph carries, but the lowerer did not read it here; it has no effect on the kit`, pointer, where);
+      this.semantic(KEYWORD_NOT_CONSUMED, `${keyword} is a keyword the graph carries, but the lowerer did not read it here; it has no effect on the kit`, pointer, where);
       return;
     }
     if (DIAGNOSTIC_CODES[fate.code]) {
@@ -913,7 +927,7 @@ class Table implements LoweringTypeTable {
     if (siblings) {
       for (const key of ["properties", "required", "additionalProperties", "type"]) cursor.take(key);
     }
-    this.sink.note("schema.allOfConflict", "degraded", "allOf members that are not all objects are read as a union of the members", pointerChild(cursor.pointer, "allOf"));
+    this.sink.semantic("schema.allOfConflict", "allOf members that are not all objects are read as a union of the members", pointerChild(cursor.pointer, "allOf"));
     const variants = members.map((_item, index) => this.childUse(cursor, "allOf", index, childSite(site, `allOf.${index}`)));
     const discriminator = this.discriminatorOf(cursor, raw, variants);
     return { nullable, ...annotations, shape: { kind: "union", variants, mode: "anyOf", ...(discriminator ? { discriminator } : {}) } };
@@ -992,7 +1006,7 @@ class Table implements LoweringTypeTable {
         // A later member's field wins; a description it does not repeat is kept from the earlier one (v1 merged descriptions apart).
         const earlier = fields.get(field.wire);
         if (earlier && earlier !== field && !sameUse(earlier.type, field.type)) {
-          this.sink.note("schema.allOfConflict", "degraded", `allOf members declare ${field.wire} with different types; the last member's type is kept`, field.pointer);
+          this.sink.semantic("schema.allOfConflict", `allOf members declare ${field.wire} with different types; the last member's type is kept`, field.pointer);
         }
         fields.set(field.wire, earlier?.doc && !field.doc ? { ...field, doc: earlier.doc } : field);
       }

@@ -4,7 +4,7 @@ import type { SourceDocument } from "../../source/document.js";
 import { asString, isRecord, type JsonObject } from "../../source/json.js";
 import { pointerChild, pointerOf, pointerParts, type JsonPointer } from "../../source/pointers.js";
 import type { OperationKey } from "../../match/key.js";
-import type { Diagnostic } from "../diagnostics.js";
+import { semanticRow, type Diagnostic } from "../diagnostics.js";
 import { followLocalRef } from "./refs.js";
 import type { AuthModel, AuthRequirementUse, AuthSchemeDecl, OperationAuth, SchemeId } from "../types.js";
 
@@ -205,18 +205,6 @@ export function operationsDeclareSecurity(doc: SourceDocument): boolean {
     isRecord(item) && HTTP_METHODS.some((method) => isRecord(item[method]) && Array.isArray((item[method] as JsonObject).security)));
 }
 
-function degradedRow(code: string, message: string, pointer: JsonPointer, at: { path: string; method?: string; operation?: OperationKey }): Diagnostic {
-  return {
-    code,
-    severity: "degraded",
-    message,
-    pointer,
-    ...(at.operation ? { operation: at.operation } : {}),
-    path: at.path,
-    ...(at.method ? { method: at.method } : {}),
-  };
-}
-
 /**
  * The API's schemes and default requirement. `defaultSource` is `declared`
  * exactly when the root `security` block was read and left something the kit
@@ -230,14 +218,14 @@ export function lowerAuth(doc: SourceDocument, diagnostics: Diagnostic[]): AuthM
   const root = readSecurity(doc.root.security, schemes);
   const rootAt = { path: "#/security" };
   for (const problem of root.unusable) {
-    diagnostics.push(degradedRow(
+    diagnostics.push(semanticRow(
       "auth.unusable",
       `root security: ${problem}; ${root.requirements ? "the other alternatives are kept" : "read as not declared"}`,
       "#/security",
       rootAt,
     ));
   }
-  for (const problem of root.repaired) diagnostics.push(degradedRow("auth.scopes", `root security: ${problem}`, "#/security", rootAt));
+  for (const problem of root.repaired) diagnostics.push(semanticRow("auth.scopes", `root security: ${problem}`, "#/security", rootAt));
   if (root.requirements) return { schemes, default: root.requirements, defaultSource: "declared" };
 
   let fallback: AuthRequirementUse[] = [];
@@ -290,7 +278,7 @@ export function operationAuth(
   const where = at ? { path: at.path, method: at.method, ...(at.key ? { operation: at.key } : {}) } : rowAt(cursor.pointer);
   const fallbackSource = rootDeclared ? "the API default" : "the first declared scheme";
   for (const problem of own.unusable) {
-    diagnostics.push(degradedRow(
+    diagnostics.push(semanticRow(
       "auth.unusable",
       own.requirements
         ? `${problem}; that alternative is not offered, the operation authenticates with ${describeRequirements(own.requirements)}`
@@ -299,7 +287,7 @@ export function operationAuth(
       where,
     ));
   }
-  for (const problem of own.repaired) diagnostics.push(degradedRow("auth.scopes", problem, pointer, where));
+  for (const problem of own.repaired) diagnostics.push(semanticRow("auth.scopes", problem, pointer, where));
   const degraded = !own.requirements && own.unusable.length ? own.unusable.join("; ") : undefined;
   return { requirements, inherited, ...(degraded ? { degraded } : {}) };
 }
