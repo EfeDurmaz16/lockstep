@@ -200,9 +200,10 @@ export function sameStem(left: string, right: string): boolean {
  * Words a language refuses in member position. TypeScript refuses nothing
  * there (`client.items.delete()` is legal), so only the class constructor is
  * held back. Python refuses its keywords and gets the PEP 8 trailing
- * underscore. Go members are exported, so no keyword can match.
+ * underscore. Go members are exported, so no keyword can match. The Python
+ * target profile escapes member names with this set (src/client/targets/registry.ts).
  */
-const PY_KEYWORDS = new Set([
+export const PY_MEMBER_KEYWORDS: ReadonlySet<string> = new Set([
   "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
   "False", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "None", "nonlocal", "not",
   "or", "pass", "raise", "return", "True", "try", "while", "with", "yield", "match", "case",
@@ -217,7 +218,20 @@ export function tsMember(list: readonly string[]): string {
 export function pyMember(list: readonly string[]): string {
   const ident = snake(list) || "op";
   const safe = /^[0-9]/.test(ident) ? `op_${ident}` : ident;
-  return PY_KEYWORDS.has(safe) ? `${safe}_` : safe;
+  return PY_MEMBER_KEYWORDS.has(safe) ? `${safe}_` : safe;
+}
+
+/** `HARBOR_API_KEY` from `["harbor", "api", "key"]`: the spelling of an environment variable. */
+export function screaming(list: readonly string[]): string {
+  return list.join("_").toUpperCase();
+}
+
+/** Unexported Go identifier: the exported spelling with its first word lower-cased, an initialism whole (`["id", "list"]` is `idList`, `["customer", "id"]` is `customerID`). */
+export function goUnexported(list: readonly string[]): string {
+  const exported = goExported(list);
+  const first = list[0];
+  if (first !== undefined && GO_INITIALISMS.has(first) && exported.startsWith(first.toUpperCase())) return first + exported.slice(first.length);
+  return exported ? `${exported[0]!.toLowerCase()}${exported.slice(1)}` : "x";
 }
 
 /**

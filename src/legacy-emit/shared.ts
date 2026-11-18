@@ -32,20 +32,8 @@ export const GENERATED_PY_RUNTIME_TYPES = [
   "Sleep", "AsyncSleep", "AuthProviderError", "UnprocessableEntityError",
 ];
 
-/** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
-export const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator"]);
-/**
- * Instance members the emitted Python client owns (the request method is `_request`, so it is safe).
- * A resource named like one takes a suffix: an instance attribute would shadow the method.
- */
-export const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
-export const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
-export const PY_OPERATION_CONTROL_NAMES = new Set([
-  "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
-]);
-export const PYDANTIC_MODEL_RESERVED = new Set([
-  "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
-]);
+/** Client members and operation control names the runtimes own: defined in the target registry. */
+export { JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, TS_OPERATION_CONTROL_NAMES } from "../client/targets/registry.js";
 
 /** Deterministic suffix so a resource accessor never collides with a built-in client member. */
 export function reserveClientMember(name: string, reserved: Set<string>): string {
