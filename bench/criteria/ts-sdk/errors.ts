@@ -24,7 +24,7 @@ function stringLeaves(node: unknown, out: string[] = []): string[] {
 export const e2 = defineCriterion({
   id: "ts-sdk/E2",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -57,17 +57,30 @@ export const e2 = defineCriterion({
     const gaps: string[] = [];
     const leaves = stringLeaves(body);
     if (leaves.length && !leaves.some((leaf) => message.includes(leaf))) gaps.push("the message drops the server's text");
-    if (one.report.requestId !== "req_e2_only") gaps.push("the request id is not read from a request-id header");
+    // v2: the API's request-id header is not declared to bench, so the id may come from request-id or
+    // x-request-id (openai-node reads x-request-id, the header its API sends; the gold control caught v1
+    // asking for request-id alone).
+    let idReport = one.report;
+    let idValue = "req_e2_only";
+    if (one.report.requestId !== "req_e2_only") {
+      const onlyX = { ...notFound, headers: { ...(notFound.headers ?? {}), "x-request-id": "req_e2_x" } };
+      const two = await tsProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [onlyX] }] }, options: { maxRetries: 0 } });
+      evidence.push({ kind: "result", summary: `x-request-id alone: requestId ${JSON.stringify(two.report?.requestId ?? null)}` });
+      if (two.report?.requestId === "req_e2_x") {
+        idReport = two.report;
+        idValue = "req_e2_x";
+      } else gaps.push("the request id is read from neither a request-id nor an x-request-id header");
+    }
     const unavailable = await tsProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [role.error(503)] }] }, options: { maxRetries: 0 } });
     const bad = await tsProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [role.error(400)] }] }, options: { maxRetries: 0 } });
     evidence.push({ kind: "result", summary: `retryable: 503 ${String(unavailable.report?.retryable)}, 400 ${String(bad.report?.retryable)}` });
     if (unavailable.report?.retryable !== true || bad.report?.retryable !== false) gaps.push("no retryable flag that is true on 503 and false on 400");
-    const json = one.report.stringified ?? "";
-    if (!json.includes("404") || !json.includes("req_e2_only")) gaps.push("JSON.stringify(error) does not show the status and request id");
+    const json = idReport.stringified ?? "";
+    if (!json.includes("404") || !json.includes(idValue)) gaps.push("JSON.stringify(error) does not show the status and request id");
     const code = body && typeof body === "object" ? ((body as { code?: unknown; error?: { code?: unknown } }).code ?? (body as { error?: { code?: unknown } }).error?.code) : undefined;
     if (typeof code === "string" && one.report.code !== code) gaps.push(`the body's code ${code} is not on error.code`);
     if (gaps.length) return ctx.partial(`the message carries the status; ${gaps.join("; ")}`, evidence);
-    return ctx.pass("status and server text in the message, the request id from request-id, a retryable flag, and a JSON form", evidence);
+    return ctx.pass(`status and server text in the message, the request id from ${idValue === "req_e2_x" ? "x-request-id" : "request-id"}, a retryable flag, and a JSON form`, evidence);
   },
   redFixtures: [
     {

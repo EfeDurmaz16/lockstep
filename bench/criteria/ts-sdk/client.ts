@@ -377,7 +377,7 @@ export const o5 = defineCriterion({
 export const v2 = defineCriterion({
   id: "ts-sdk/V2",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -391,7 +391,14 @@ export const v2 = defineCriterion({
   async run(ctx) {
     const { json } = packageJson(ctx.subject)!;
     const pkg = tsPackage(ctx.subject)!;
-    const adapter = adapterFile(ctx.scratch, "v2-adapter.mjs", `export async function invoke() { const mod = await import(${JSON.stringify(new URL(`file://${pkg.entry}`).href)}); return { VERSION: mod.VERSION ?? mod.version ?? null }; }\n`);
+    // v2: VERSION may live on the main entry or on the package's own `version` subpath beside it
+    // (openai-node exports it from openai/version; the gold control caught v1 reading the main entry only).
+    const entryUrl = new URL(`file://${pkg.entry}`).href;
+    const adapter = adapterFile(
+      ctx.scratch,
+      "v2-adapter.mjs",
+      `export async function invoke() { const mod = await import(${JSON.stringify(entryUrl)}); let v = mod.VERSION ?? mod.version ?? null; if (v === null) { for (const sub of ["./version.mjs", "./version.js"]) { try { const m = await import(new URL(sub, ${JSON.stringify(entryUrl)}).href); v = m.VERSION ?? m.version ?? null; if (v !== null) break; } catch {} } } return { VERSION: v }; }\n`,
+    );
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:v2": { kind: "adapter" } } });
     const result = await worker.call("probe:v2", { path: {}, query: {}, headers: {}, cookies: {} }, "call");
     if (result.outcome.kind !== "value") return ctx.unknown(`the probe failed: ${result.outcome.error.message.slice(0, 200)}`);

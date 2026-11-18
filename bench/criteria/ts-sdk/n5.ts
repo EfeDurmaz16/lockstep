@@ -50,7 +50,7 @@ function specText(root: string): string {
 export const n5 = defineCriterion({
   id: "ts-sdk/N5",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -93,7 +93,9 @@ export const n5 = defineCriterion({
       if (!/\.(m?js|cjs|d\.m?ts|ts|md|json|txt)$/i.test(file)) continue;
       const text = readFileSync(join(root, file), "utf8");
       for (const match of text.matchAll(GENERATOR_ENV)) if (!envHits.has(match[0])) envHits.set(match[0], file);
-      if (/\.md$/i.test(file)) {
+      // v2: a changelog is history (commit subjects such as "update OpenAPI spec or Stainless config"), not
+      // the README voice or an attribution; the gold control caught v1 counting openai-node's CHANGELOG.
+      if (/\.md$/i.test(file) && !/(^|\/)(CHANGELOG|HISTORY|CHANGES)[^/]*\.md$/i.test(file)) {
         for (const line of text.split("\n")) {
           if (!GENERATOR.test(line)) continue;
           if (spec.includes(line.replace(/^[#>*\s-]+/, "").trim().toLowerCase().slice(0, 60))) continue; // the API's own words, from its spec
