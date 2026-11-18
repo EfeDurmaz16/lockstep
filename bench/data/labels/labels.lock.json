@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "b1944ca253de7bd04a0a73ae5f180bade62083290bb4a2f143d63edef39b523c",
+  "corpusHash": "de9b7113e5295ee97cefc0748a2fe57c7a063ac41ad9c449db33284d9964a3d8",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -225,6 +225,8 @@
     "wire/reader/answer-keys/togethercomputer__together-typescript.json": "77f8160ab832e3042f360e30b38112f9331be35796b3e3e6a092dbfef2c91f50",
     "wire/reader/answer-keys/vercel__sdk.json": "45c3dea8cd7d92110e4f4c08435e4a17b33d524fef1b82d2985efe47820edf07",
     "wire/reader/cli-mcp.json": "8007cca2c88f9acd17dd41a1665f3673eef7b5e0880ed2a8dfaf6bb468bbdfb0",
+    "wire/reader/handwritten/well-known/auth0-python.json": "f73c6e6d4accb93d1eaeaeccf26313f06936b43a91792bbda8d84a2fa2f0aef6",
+    "wire/reader/handwritten/well-known/go-auth0.json": "ca05a8cc8a87f7f16367869159649adb1fd9cd59e6a99ba1944f3108c6541b62",
     "wire/reader/handwritten/well-known/huggingface-hub-python.json": "c5fc0d2a236a9d052fae558eb2aa1fd7bc2c81a4ecd01b22055a164fa8d61212",
     "wire/reader/handwritten/well-known/huggingface-js.json": "280b4d0295b00f45ec0273d56861ced4a74f33f63af897fa9da81d0e7c79843b",
     "wire/reader/handwritten/well-known/salesforce-mobilesdk-android.json": "09693df6f19766cb7456f289b4df8a0f8c12067dd5f7be00f7d2ac526dc56678",
