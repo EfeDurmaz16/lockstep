@@ -19,12 +19,14 @@ export type JsonPointer = `#${string}`;
 
 /** One reference token, escaped: "~" as "~0", "/" as "~1". */
 export function escapePointerPart(part: string): string {
-  return part.replace(/~/g, "~0").replace(/\//g, "~1");
+  return NEEDS_ESCAPE.test(part) ? part.replace(/~/g, "~0").replace(/\//g, "~1") : part;
 }
+
+const NEEDS_ESCAPE = /[~/]/;
 
 /** One reference token, unescaped. "~1" first, so "~01" reads as "~1". */
 export function decodePointerPart(part: string): string {
-  return part.replace(/~1/g, "/").replace(/~0/g, "~");
+  return part.includes("~") ? part.replace(/~1/g, "/").replace(/~0/g, "~") : part;
 }
 
 /** `pointerOf("paths", "/v1/orders", "get")` is "#/paths/~1v1~1orders/get". No parts is "#", the whole document. */
@@ -34,10 +36,9 @@ export function pointerOf(...parts: Array<string | number>): JsonPointer {
 
 /** `pointer` extended by `parts`. */
 export function pointerChild(pointer: string, ...parts: Array<string | number>): JsonPointer {
-  const head = pointer.startsWith("#") ? pointer : `#${pointer}`;
-  if (!parts.length) return head as JsonPointer;
-  const tail = parts.map((part) => escapePointerPart(String(part))).join("/");
-  return head === "#" ? `#/${tail}` : `${head}/${tail}` as JsonPointer;
+  let out = pointer.startsWith("#") ? pointer : `#${pointer}`;
+  for (const part of parts) out = `${out}/${escapePointerPart(String(part))}`;
+  return out as JsonPointer;
 }
 
 /**
@@ -69,25 +70,32 @@ export interface PointerReadOptions {
   intoArrays?: boolean;
 }
 
-/** The value at `pointer` inside `root`, or `undefined` when any step is absent. */
-export function pointerGet(root: unknown, pointer: string, options: PointerReadOptions = {}): unknown {
-  const tokens = pointerTokens(pointer);
-  if (!tokens) return undefined;
-  const intoArrays = options.intoArrays ?? true;
+/**
+ * The value at `pointer` inside `root`, or `undefined` when any step is absent.
+ * Walks the text token by token without building a token list: every `$ref` of
+ * every spec is read through here.
+ */
+export function pointerGet(root: unknown, pointer: string, options?: PointerReadOptions): unknown {
+  const body = pointer.startsWith("#") ? pointer.slice(1) : pointer;
+  if (!body) return root;
+  if (!body.startsWith("/")) return undefined;
+  const intoArrays = options?.intoArrays ?? true;
   let cur = root;
-  for (const token of tokens) {
+  let start = 1;
+  for (;;) {
+    const end = body.indexOf("/", start);
+    const token = decodePointerPart(end === -1 ? body.slice(start) : body.slice(start, end));
     if (Array.isArray(cur)) {
-      if (!intoArrays) return undefined;
-      if (!ARRAY_INDEX.test(token)) return undefined;
+      if (!intoArrays || !ARRAY_INDEX.test(token)) return undefined;
       cur = cur[Number(token)];
     } else if (isRecord(cur) && Object.hasOwn(cur, token)) {
       cur = cur[token];
     } else {
       return undefined;
     }
-    if (cur === undefined) return undefined;
+    if (cur === undefined || end === -1) return cur;
+    start = end + 1;
   }
-  return cur;
 }
 
 /** The pointer one level up. The parent of "#" is "#". */
