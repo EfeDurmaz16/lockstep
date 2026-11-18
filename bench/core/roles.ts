@@ -405,6 +405,32 @@ function exemplarRoles(subject: Subject, rolesPath: string): Partial<Record<Role
   return out;
 }
 
+/**
+ * The write an idempotency row measures. When the create role declares an idempotency header it is
+ * that role. Otherwise, on a kit whose model declares an idempotency header on a POST, the binding of
+ * that POST (fewest path params first), so a row about keys reaches the path the API keys (on Resend
+ * the create role is POST /api-keys while POST /emails declares Idempotency-Key). Else the create role.
+ */
+export function idempotentCreate(ctx: { subject: Subject; role(name: RoleName): RoleBinding | undefined }): RoleBinding | undefined {
+  const create = ctx.role("create");
+  if (create?.idempotencyHeader) return create;
+  const { subject } = ctx;
+  if (existsSync(join(subject.root, "roles.json"))) return create;
+  const ir = readIr(subject.root);
+  const manifest = subject.manifest;
+  if (!ir || !manifest) return create;
+  const keyed = manifest.operations
+    .map((row) => {
+      const [base, id] = row.key.split("#");
+      const parsed = parseOperationKey(base!);
+      const op = parsed ? ir.resources.flatMap((resource) => resource.operations).find((candidate) => candidate.method.toUpperCase() === parsed.method && candidate.path === parsed.path && (!id || candidate.id === id)) : undefined;
+      return { row, op };
+    })
+    .filter((entry): entry is { row: (typeof manifest.operations)[number]; op: IrOperation } => Boolean(entry.op && entry.op.method === "post" && entry.op.headerParams.some((param) => /idempotency/i.test(param.name))))
+    .sort((a, b) => a.op.pathParams.length - b.op.pathParams.length)[0];
+  return keyed ? kitBinding("create", keyed.row.key, keyed.op, ir.schemas) : create;
+}
+
 const roleCache = new Map<string, Partial<Record<RoleName, RoleBinding>>>();
 
 /**
