@@ -20,6 +20,8 @@ describe("test suites", () => {
     expect(pkg.scripts.test).toBe("vitest run --project default");
     expect(pkg.scripts["test:slow"]).toBe("vitest run --project slow");
     expect(pkg.scripts["test:release"]).toBe("vitest run --project release");
-    expect(pkg.scripts["test:all"]).toBe("vitest run");
+    // test:all builds dist/bench first: bench/test/lab/types-cli.test.ts spawns dist/bench/cli.js.
+    expect(pkg.scripts["test:all"]).toBe("tsc -p tsconfig.bench.json && vitest run");
+    expect(pkg.scripts["test:bench"]).toBe("tsc -p tsconfig.bench.json && vitest run --project bench");
   });
 });
