@@ -39,8 +39,8 @@
       "subject": "Resend",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T2 judges the enum fields of the get role's response only; Resend's has none, while the regrade found a closed enum elsewhere (owner PR 6: let T2 pick a role with an enum)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has a string enum field (bench/core/roles.ts roleWhere) instead of stopping at the get role; on Resend it now fails for the regrade's reason (status is a closed union, and a validating client throws on a new value)"
     },
     {
       "row": "ts-sdk/Te1",
@@ -103,8 +103,8 @@
       "subject": "Rs",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "the criterion returns not-applicable when the list and get roles are on different resources; policy rule 6 allows not-applicable only when no operation exists, so it should pick a matching pair (owner PR 6)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a pageable list with a get of its own items instead of not-applicable when the roles sit on different resources; on Resend it now fails (a paged automation is typed apart from what get() returns)"
     },
     {
       "row": "py-sdk/R2",
@@ -151,24 +151,24 @@
       "subject": "Rs",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T4 judges the get role's response only; where it has no enum the row is not-applicable although other responses carry enums (owner PR 6: pick a role with an enum)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has an enum field; on Resend it now fails (with validate=True a new value of status raises ValidationError)"
     },
     {
       "row": "py-sdk/T5",
       "subject": "Rs",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T5 judges the get role's response only; where it has no date field the row is not-applicable although other responses carry dates (owner PR 6: pick a role with a date field)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has a date or date-time field; on Resend it now fails (last_received has format date-time but comes back as str)"
     },
     {
       "row": "py-sdk/T5",
       "subject": "New",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T5 judges the get role's response only; where it has no date field the row is not-applicable although other responses carry dates (owner PR 6: pick a role with a date field)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has a date or date-time field; on Resend it now fails, so the worst of Harbor, Resend and OpenAI is fail"
     },
     {
       "row": "py-sdk/C6",
@@ -249,6 +249,70 @@
       "bench": "partial",
       "ruling": "criterion-stricter",
       "why": "the criterion folds the rubric's example lint (no { ... }, \"string\" or name_1 placeholders) into DOC4; the regrade graded that lint under a separate content-quality note and DOC4 coverage PASS"
+    },
+    {
+      "row": "cli/INP-4",
+      "subject": "New",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "open",
+      "why": "the regrade's PARTIAL is GitHub's issues create, where --title is a oneOf of string and integer and the flag demands JSON (grade-cli.md:83); INP-4 sends the create role's body fields, and no role field on the three kits is a oneOf of scalars, so the criterion does not reach that gap (owner PR 7: add a oneOf scalar field when the API has one)"
+    },
+    {
+      "row": "cli/INP-5",
+      "subject": "New",
+      "regrade": "pass",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the regrade's PASS cites Harbor only (grade-cli.md:84); the criterion applies the row to all three kits, and on GitHub, whose spec declares no security scheme, the CLI has no env var and no auth login, so a key can only be given on the command line"
+    },
+    {
+      "row": "cli/PAG-1",
+      "subject": "New",
+      "regrade": "fail",
+      "bench": "partial",
+      "ruling": "open",
+      "why": "the regrade's FAIL is GitHub's 203 page-numbered lists, where --limit exits 2 with a false message (grade-cli.md:118, confirmed by its skeptic pass); PAG-1 judges the list role, which on the GitHub kit is not a page-numbered list, so it sees only Harbor's gap (no next token) (owner PR 7: judge one list per pagination style the API uses)"
+    },
+    {
+      "row": "cli/AUT-1",
+      "subject": "New",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "both see the same GitHub behavior (the spec declares no security scheme, so there is no auth login and no credential is sent, grade-cli.md:134); the regrade weighed it as PARTIAL next to Harbor and Adyen, the criterion fails a kit with no working auth login"
+    },
+    {
+      "row": "cli/AUT-2",
+      "subject": "New",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the regrade graded the stored key file on Harbor only (grade-cli.md:135); the criterion also runs GitHub, which has no auth login to store a key with, and fails it"
+    },
+    {
+      "row": "cli/AGT-1",
+      "subject": "New",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "regrade-wrong",
+      "why": "the regrade's own skeptic pass corrects AGT-1 to PARTIAL (grade-cli.md:378: the reason is missing_argument, not action_required with the next commands), which is the bench's verdict and note"
+    },
+    {
+      "row": "cli/AGT-3",
+      "subject": "New",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "regrade-wrong",
+      "why": "the regrade's own skeptic pass corrects AGT-3 to PARTIAL (grade-cli.md:380: --jq is an unknown flag and lists send no default limit), which is the bench's verdict and note"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "GitHub new",
+      "regrade": "fail",
+      "bench": "partial",
+      "ruling": "open",
+      "why": "the regrade fails GitHub's quickstart because the API declares no authentication and a token passed to the client is sent as null (grade-docs.md:101); DOC1 judges the install line and strict-compiles the first block, so it does not see that the quickstart cannot authenticate (owner PR 9)"
     }
   ],
   "exemplars": [
