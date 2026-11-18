@@ -2,7 +2,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ProducerOutput } from "../src/read/assemble.js";
 import { listSourceFiles } from "../src/read/files.js";
-import { lexSource, readTables, TABLE_RULES, type TableRule } from "../src/read/tables.js";
+import { lexSource } from "../src/read/lex.js";
+import { readTables, TABLE_RULES, type TableRule } from "../src/read/tables.js";
 
 const DIR = resolve("test/fixtures/read/tables");
 

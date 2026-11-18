@@ -8,6 +8,7 @@
 // A file too large to hold in memory goes through BlockStream, which takes one line at a time and
 // splits at top-level boundaries.
 import type { LanguageId } from "../../lang.js";
+import { regexEnd } from "../lex.js";
 
 export interface Block {
   kind: "function" | "class" | "statement";
@@ -267,26 +268,6 @@ export class Lexer {
     const escapes = !(language === "go" && ch === "`") && !verbatim;
     return { skip: 1, frame: { kind: "string", quote: ch, triple: false, escapes, multiline, interp, verbatim } };
   }
-}
-
-/** End offset of a regular expression literal starting at `start`, or -1 when the line has none. */
-function regexEnd(text: string, start: number): number {
-  let inClass = false;
-  for (let at = start + 1; at < text.length; at += 1) {
-    const ch = text[at];
-    if (ch === "\\") {
-      at += 1;
-      continue;
-    }
-    if (ch === "[") inClass = true;
-    else if (ch === "]") inClass = false;
-    else if (ch === "/" && !inClass) {
-      let end = at + 1;
-      while (end < text.length && /[a-z]/i.test(text[end]!)) end += 1;
-      return end;
-    }
-  }
-  return -1;
 }
 
 /** The file with every string and comment character blanked; offsets and newlines unchanged. */

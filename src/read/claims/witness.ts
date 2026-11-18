@@ -1,14 +1,13 @@
 // The literal witness: every short string literal in a source, indexed by the static path segments
 // it names. An operation whose segments some literal names in order may be sent by code the reader
-// could not follow, so its absence is not proven. One pass per file with a string-literal scanner
-// per language family (C-like quotes and template strings; Python and Ruby quotes and heredocs; Go
-// raw strings). No syntax tree. The same pass collects the few code signals the judgment needs
-// (a GraphQL endpoint or document, method_missing, __getattr__, a Proxy).
+// could not follow, so its absence is not proven. One pass per file through the reader's one
+// string-and-comment scanner (lex.ts). No syntax tree. The same pass collects the few code signals
+// the judgment needs (a GraphQL endpoint or document, method_missing, __getattr__, a Proxy).
 import { readFileSync } from "node:fs";
-import type { LanguageId } from "../../lang.js";
 import { cleanPath, unifyHoles } from "../../match/route.js";
 import { staticSegments } from "../../match/template.js";
 import type { SourceFile } from "../files.js";
+import { lexFamilyOf, lexSource } from "../lex.js";
 import type { RequestFact, SourceRef, UnreadSite } from "../model.js";
 
 export interface LiteralHit {
@@ -42,20 +41,6 @@ export interface SourceSignals {
 
 const MAX_LITERAL = 300;
 const MAX_SIGNALS = 20;
-
-type Family = "c" | "python" | "ruby";
-
-function familyOf(language: LanguageId): Family {
-  return language === "python" ? "python" : language === "ruby" ? "ruby" : "c";
-}
-
-interface RawLiteral {
-  start: number;
-  end: number;
-  line: number;
-  text: string;
-  import: boolean;
-}
 
 /** printf placeholders and `{0}` become holes; everything else is kept as written. */
 function holesOf(text: string): string {
@@ -104,251 +89,6 @@ function shapeOf(text: string): LiteralShape {
   return { statics, pathLike: statics.some((segment) => /[a-z]{3,}/.test(segment)) };
 }
 
-/** True when the literal is a module specifier: import ... from "x", require("x"), a Go import, a Ruby require. */
-function isImportContext(before: string, family: Family, inGoImport: boolean): boolean {
-  if (inGoImport) return true;
-  if (family === "c") return /(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\(|\bdeclare\s+module)\s*$/.test(before) || /^\s*import\s+(?:[A-Za-z_.]+\s+)?$/.test(before);
-  if (family === "ruby") return /^\s*(?:require|require_relative|load|autoload\b.*,)\s*\(?\s*$/.test(before) || /\b(?:require|require_relative)\s*\(?\s*$/.test(before);
-  return /\bimport_module\s*\(\s*$/.test(before);
-}
-
-interface Scan {
-  literals: RawLiteral[];
-  /** The file with comment and literal bodies blanked: code only, offsets unchanged. */
-  code: string;
-}
-
-/**
- * One pass over a file. A small state machine: code, line comment, block comment, a string by quote
- * kind, a template string with its `${}` holes, a heredoc. Interpolations become `{name}` holes.
- * No recursion; the code-only text is built from chunks, never by spreading characters.
- */
-function scanFile(text: string, language: LanguageId): Scan {
-  const family = familyOf(language);
-  const literals: RawLiteral[] = [];
-  const chunks: string[] = [];
-  let codeFrom = 0;
-  let line = 1;
-  let lineStart = 0;
-  let index = 0;
-  let inGoImport = false;
-  let lastSignificant = "";
-  const length = text.length;
-  /** Copy [codeFrom, from) as code, then [from, to) with everything but newlines blanked. */
-  const blank = (from: number, to: number): void => {
-    if (from > codeFrom) chunks.push(text.slice(codeFrom, from));
-    chunks.push(text.slice(from, to).replace(/[^\n]/g, " "));
-    codeFrom = to;
-  };
-  const countLines = (from: number, to: number): void => {
-    for (let at = text.indexOf("\n", from); at !== -1 && at < to; at = text.indexOf("\n", at + 1)) {
-      line += 1;
-      lineStart = at + 1;
-    }
-  };
-  /** Read a quoted string at `index` (at the quote). The value keeps interpolations as holes. */
-  const quoted = (quote: string, escapes: boolean, interpolation: "none" | "js" | "ruby" | "php" | "brace", triple: boolean, multiline: boolean): void => {
-    const open = triple ? 3 : 1;
-    let value = "";
-    let at = index + open;
-    while (at < length) {
-      const char = text[at]!;
-      if (escapes && char === "\\") {
-        value += text[at + 1] ?? "";
-        at += 2;
-        continue;
-      }
-      if (triple ? text.startsWith(quote.repeat(3), at) : char === quote) {
-        at += open;
-        break;
-      }
-      // An unterminated single-line string stops at the line end rather than swallow the file.
-      if (char === "\n" && !multiline && !triple) break;
-      if ((interpolation === "js" && char === "$") || (interpolation === "ruby" && char === "#")) {
-        if (text[at + 1] === "{") {
-          const close = matchBrace(text, at + 1);
-          value += `{${holeName(text.slice(at + 2, close))}}`;
-          at = close + 1;
-          continue;
-        }
-      }
-      if (interpolation === "brace" && char === "{") {
-        if (text[at + 1] === "{") {
-          value += "{";
-          at += 2;
-          continue;
-        }
-        const close = matchBrace(text, at);
-        value += `{${holeName(text.slice(at + 1, close))}}`;
-        at = close + 1;
-        continue;
-      }
-      if (interpolation === "php" && char === "$" && /[A-Za-z_{]/.test(text[at + 1] ?? "")) {
-        const match = /^\$\{?([A-Za-z_]\w*)(?:->[A-Za-z_]\w*|\[[^\]]*\])*\}?/.exec(text.slice(at, at + 120));
-        if (match) {
-          value += `{${match[1]}}`;
-          at += match[0].length;
-          continue;
-        }
-      }
-      if (interpolation === "php" && char === "{" && text[at + 1] === "$") {
-        const close = matchBrace(text, at);
-        value += `{${holeName(text.slice(at + 1, close))}}`;
-        at = close + 1;
-        continue;
-      }
-      value += char;
-      at += 1;
-    }
-    const start = index;
-    const startLine = line;
-    const before = text.slice(lineStart, start);
-    countLines(start, at);
-    blank(start + 1, at);
-    index = at;
-    literals.push({ start, end: at, line: startLine, text: value, import: isImportContext(before, family, inGoImport) });
-  };
-
-  while (index < length) {
-    const char = text[index]!;
-    const next = text[index + 1];
-    // Line comments.
-    if ((family === "c" && char === "/" && next === "/") || ((family === "python" || family === "ruby" || language === "php") && char === "#" && !(language === "php" && next === "["))) {
-      const end = text.indexOf("\n", index);
-      const stop = end === -1 ? length : end;
-      blank(index, stop);
-      index = stop;
-      continue;
-    }
-    // Block comments.
-    if ((family === "c" && char === "/" && next === "*") || (family === "ruby" && char === "=" && index === lineStart && text.startsWith("=begin", index))) {
-      const end = char === "/" ? text.indexOf("*/", index + 2) : text.indexOf("\n=end", index);
-      const stop = end === -1 ? length : end + (char === "/" ? 2 : 5);
-      countLines(index, stop);
-      blank(index, stop);
-      index = stop;
-      continue;
-    }
-    // Heredocs: Ruby <<~ID, PHP <<<ID. The body is prose or a template; it is skipped, not indexed.
-    if ((family === "ruby" && char === "<" && next === "<") || (language === "php" && char === "<" && text.startsWith("<<<", index))) {
-      const match = /^<<<?[~-]?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(text.slice(index, index + 80));
-      const bodyStart = match ? text.indexOf("\n", index) : -1;
-      if (match && (language === "php" || /^[A-Z_]/.test(match[2]!)) && bodyStart !== -1) {
-        const terminator = new RegExp(`\\n[ \\t]*${match[2]}\\b`, "g");
-        terminator.lastIndex = bodyStart;
-        const found = terminator.exec(text);
-        const stop = found ? found.index + found[0].length : length;
-        // The rest of the opening line is code (`<<~EOS.strip`); the body starts after it.
-        countLines(bodyStart, stop);
-        blank(bodyStart, stop);
-        index = stop;
-        continue;
-      }
-    }
-    // Go import blocks.
-    if (language === "go" && index === lineStart) {
-      const rest = text.slice(index, index + 12);
-      if (/^\s*import\s*\(/.test(rest)) inGoImport = true;
-      else if (inGoImport && /^\s*\)/.test(rest)) inGoImport = false;
-    }
-    // Regular expression literals in JavaScript and Ruby: a slash where an operand starts.
-    if ((language === "ts" || language === "js" || family === "ruby") && char === "/" && next !== "/" && next !== "*" && /^$|[(,=:[!&|?{};+\-*%<>~^]$|\b(return|typeof|case|in|of|when)$/.test(lastSignificant)) {
-      const end = regexEnd(text, index);
-      if (end !== -1) {
-        blank(index, end);
-        index = end;
-        lastSignificant = "x";
-        continue;
-      }
-    }
-    // Strings.
-    if (family === "python" && (char === '"' || char === "'" || "rRbBuUfF".includes(char))) {
-      const prefix = /^([rRbBuUfF]{0,2})(['"])/.exec(text.slice(index, index + 4));
-      if (prefix) {
-        const quote = prefix[2]!;
-        const flags = prefix[1]!.toLowerCase();
-        index += prefix[1]!.length;
-        quoted(quote, !flags.includes("r"), flags.includes("f") ? "brace" : "none", text.startsWith(quote.repeat(3), index), false);
-        lastSignificant = "x";
-        continue;
-      }
-    } else if (char === '"' || char === "'" || char === "`") {
-      const triple = (language === "java" || language === "csharp") && char === '"' && text.startsWith('"""', index);
-      const verbatim = language === "csharp" && (text[index - 1] === "@" || text.slice(index - 2, index) === "$@" || text.slice(index - 2, index) === "@$");
-      let interpolation: "none" | "js" | "ruby" | "php" | "brace" = "none";
-      if (char === "`" && (language === "ts" || language === "js")) interpolation = "js";
-      else if (family === "ruby" && char === '"') interpolation = "ruby";
-      else if (language === "php" && char === '"') interpolation = "php";
-      else if (language === "csharp" && char === '"' && (text[index - 1] === "$" || text.slice(index - 2, index) === "@$" || text.slice(index - 2, index) === "$@")) interpolation = "brace";
-      const escapes = !(language === "go" && char === "`") && !verbatim;
-      const multiline = char === "`" || family === "ruby" || language === "php" || verbatim;
-      quoted(char, escapes, interpolation, triple, multiline);
-      lastSignificant = "x";
-      continue;
-    }
-    if (char === "\n") {
-      line += 1;
-      lineStart = index + 1;
-      index += 1;
-      continue;
-    }
-    if (/[\w$]/.test(char)) {
-      // A whole word at once: the regular expression rule reads the last word, and a Python string
-      // prefix (f"", rb"") is only seen at the start of a word, by the string branch above.
-      let end = index + 1;
-      while (end < length && /[\w$?]/.test(text[end]!)) end += 1;
-      lastSignificant = text.slice(index, end);
-      index = end;
-      continue;
-    }
-    if (!/\s/.test(char)) lastSignificant = char;
-    index += 1;
-  }
-  if (codeFrom < length) chunks.push(text.slice(codeFrom));
-  return { literals, code: chunks.join("") };
-}
-
-/** Index of the brace that closes the one at `open`, or the text end. Nested braces counted; no recursion. */
-function matchBrace(text: string, open: number): number {
-  let depth = 0;
-  for (let at = open; at < text.length; at += 1) {
-    const char = text[at];
-    if (char === "{") depth += 1;
-    else if (char === "}") {
-      depth -= 1;
-      if (depth === 0) return at;
-    } else if (char === "\n" && at - open > 2000) return at;
-  }
-  return text.length - 1;
-}
-
-/** End offset of a regular expression literal starting at `start`, or -1 when the line has none. */
-function regexEnd(text: string, start: number): number {
-  let inClass = false;
-  for (let at = start + 1; at < text.length; at += 1) {
-    const char = text[at];
-    if (char === "\n") return -1;
-    if (char === "\\") {
-      at += 1;
-      continue;
-    }
-    if (char === "[") inClass = true;
-    else if (char === "]") inClass = false;
-    else if (char === "/" && !inClass) {
-      let end = at + 1;
-      while (end < text.length && /[a-z]/i.test(text[end]!)) end += 1;
-      return end;
-    }
-  }
-  return -1;
-}
-
-/** A readable hole name for an interpolated expression: the last identifier in it. */
-function holeName(expression: string): string {
-  const names = expression.match(/[A-Za-z_$][\w$]*/g);
-  return names ? names[names.length - 1]!.replace(/\$/g, "") || "param" : "param";
-}
-
 const OPERAND = String.raw`[A-Za-z_$][\w$]*(?:(?:\.|->|::|\?\.)[A-Za-z_$][\w$]*)*(?:\([^()'"\x60]*\))?`;
 const DIRECT_JOIN = /^\s*[+.]\s*$/;
 const OPERAND_JOIN = new RegExp(String.raw`^\s*[+.]\s*${OPERAND}\s*[+.]\s*$`);
@@ -384,8 +124,8 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
     } catch {
       continue;
     }
-    const family = familyOf(file.language);
-    const { literals, code } = scanFile(text, file.language);
+    const family = lexFamilyOf(file.language);
+    const { literals, code } = lexSource(text, file.language);
     // Runs: literals joined by + or . (with at most one simple operand between), or adjacent in Python and Ruby.
     const inRun = new Set<number>();
     const runs: Array<{ from: number; to: number; text: string }> = [];

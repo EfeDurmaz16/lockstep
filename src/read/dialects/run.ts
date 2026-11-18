@@ -9,6 +9,7 @@ import { StringDecoder } from "node:string_decoder";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
 import type { SourceFile } from "../files.js";
+import { holeNameOf } from "../lex.js";
 import { requestId, segmentsOf, type RequestFact, type SourceRef, type UnreadSite } from "../model.js";
 import { BlockStream, splitBlocks, type Block } from "./blocks.js";
 import type { Capture, DialectPack, DialectRule } from "./types.js";
@@ -56,16 +57,6 @@ function globRegex(patterns: readonly string[]): RegExp {
 // Captured text to a value.
 
 type Piece = { lit: string } | { hole: string };
-
-/** A readable hole name for an expression: the first argument of a call, else the last identifier. */
-export function holeNameOf(expression: string): string {
-  const call = /^[\w$.\s]*\(\s*([^,()]*)/.exec(expression.trim());
-  const source = call && /[A-Za-z_$]/.test(call[1]!) ? call[1]! : expression;
-  const names = source.match(/[A-Za-z_][\w]*/g);
-  const name = names ? names[names.length - 1]! : "param";
-  // request.getCallId() names the hole callId.
-  return /^get[A-Z]/.test(name) && /\(\s*\)\s*$/.test(source) ? name.charAt(3).toLowerCase() + name.slice(4) : name;
-}
 
 const LITERAL = /([fFrRbBuU]{0,2}|[A-Za-z_$][\w$.]*)?(`(?:\\[\s\S]|\$\{[^}]*\}|[^`\\])*`|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')/g;
 

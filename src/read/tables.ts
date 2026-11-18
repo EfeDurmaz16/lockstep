@@ -5,12 +5,13 @@
 // Each row is one request fact with provenance literal for its verb and path (written in the row),
 // one ViaStep naming the rule, and the row's name as impl. A rule counts in a file only with at least
 // minRows rows there, so a request-options object at one call is never taken for a table.
-// Lexical: one pass per file over strings and comments, then brackets; no syntax tree (design 0.7).
+// Lexical: one pass per file through the reader's scanner (lex.ts), then brackets; no syntax tree (design 0.7).
 import { readFileSync } from "node:fs";
 import type { LanguageId } from "../lang.js";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../match/route.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
 import type { SourceFile } from "./files.js";
+import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
 import { requestId, segmentsOf, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 
 export interface TableRule {
@@ -77,177 +78,6 @@ const ROUTE_STRING = /^(GET|POST|PUT|PATCH|DELETE|HEAD)\s+(\S+)$/;
 /** Cheap tests before a file is lexed: it names a verb key, or holds a "VERB /path" string. */
 const RECORD_HINT = /\b(?:[Mm]ethod|HTTPMethod|HttpMethod|http_method|[Vv]erb)\b/;
 const ROUTE_HINT = /["'`](?:GET|POST|PUT|PATCH|DELETE|HEAD) /;
-
-// ---------------------------------------------------------------------------
-// Lexing. TEMPORARY: claims/witness.ts holds the full scanner (scanFile, private today). Core change
-// request: export it, and this section shrinks to an import. Until then this is the smaller copy the
-// table and delegation readers share; it keeps offsets, blanks comments and string bodies in `code`.
-
-export interface SourceLiteral {
-  /** Offset of the opening quote (or of a Python prefix). */
-  start: number;
-  /** Offset after the closing quote. */
-  end: number;
-  line: number;
-  /** The value, escapes resolved, interpolations as {name} holes. */
-  text: string;
-}
-export interface LexedSource {
-  text: string;
-  /** `text` with comments and string literals blanked (newlines kept), so brackets and calls read safely. */
-  code: string;
-  literals: SourceLiteral[];
-}
-
-/** The last identifier of an interpolated expression: ${p.page_id} is {page_id}. */
-function holeName(expression: string): string {
-  const names = expression.match(/[A-Za-z_$][\w$]*/g);
-  return names ? names[names.length - 1]!.replace(/\$/g, "") || "param" : "param";
-}
-
-function closeBrace(text: string, open: number): number {
-  let depth = 0;
-  for (let at = open; at < text.length; at += 1) {
-    const char = text[at];
-    if (char === "{") depth += 1;
-    else if (char === "}" && --depth === 0) return at;
-    else if (char === "\n" && at - open > 2000) return at;
-  }
-  return text.length - 1;
-}
-
-function regexEnd(text: string, start: number): number {
-  let inClass = false;
-  for (let at = start + 1; at < text.length; at += 1) {
-    const char = text[at];
-    if (char === "\n") return -1;
-    if (char === "\\") at += 1;
-    else if (char === "[") inClass = true;
-    else if (char === "]") inClass = false;
-    else if (char === "/" && !inClass) {
-      let end = at + 1;
-      while (end < text.length && /[a-z]/i.test(text[end]!)) end += 1;
-      return end;
-    }
-  }
-  return -1;
-}
-
-/** One pass: code, line comment, block comment, a string by quote kind, a template string, a regex literal. */
-export function lexSource(text: string, language: LanguageId): LexedSource {
-  const family = language === "python" ? "python" : language === "ruby" ? "ruby" : "c";
-  const jsLike = language === "ts" || language === "js";
-  const literals: SourceLiteral[] = [];
-  const chunks: string[] = [];
-  const length = text.length;
-  let from = 0;
-  let index = 0;
-  let line = 1;
-  let last = "";
-  const blank = (start: number, end: number): void => {
-    if (start > from) chunks.push(text.slice(from, start));
-    chunks.push(text.slice(start, end).replace(/[^\n]/g, " "));
-    from = end;
-  };
-  const countLines = (start: number, end: number): void => {
-    for (let at = text.indexOf("\n", start); at !== -1 && at < end; at = text.indexOf("\n", at + 1)) line += 1;
-  };
-  const string = (start: number, quoteAt: number, quote: string, triple: boolean, escapes: boolean, holes: "js" | "ruby" | "brace" | "none", multiline: boolean): void => {
-    let at = quoteAt + (triple ? 3 : 1);
-    let value = "";
-    while (at < length) {
-      const char = text[at]!;
-      if (escapes && char === "\\") {
-        value += text[at + 1] ?? "";
-        at += 2;
-        continue;
-      }
-      if (triple ? text.startsWith(quote.repeat(3), at) : char === quote) {
-        at += triple ? 3 : 1;
-        break;
-      }
-      if (char === "\n" && !multiline && !triple) break;
-      if (holes === "brace" && char === "{" && text[at + 1] === "{") {
-        value += "{";
-        at += 2;
-        continue;
-      }
-      const hole = ((holes === "js" && char === "$") || (holes === "ruby" && char === "#")) && text[at + 1] === "{" ? at + 1 : holes === "brace" && char === "{" ? at : -1;
-      if (hole !== -1) {
-        const close = closeBrace(text, hole);
-        value += `{${holeName(text.slice(hole + 1, close))}}`;
-        at = close + 1;
-        continue;
-      }
-      value += char;
-      at += 1;
-    }
-    literals.push({ start, end: at, line, text: value });
-    countLines(start, at);
-    blank(start, at);
-    index = at;
-    last = "x";
-  };
-  while (index < length) {
-    const char = text[index]!;
-    const next = text[index + 1];
-    if (char === "\n") {
-      line += 1;
-      index += 1;
-      continue;
-    }
-    if ((family === "c" && char === "/" && next === "/") || (char === "#" && (family !== "c" || (language === "php" && next !== "[")))) {
-      const end = text.indexOf("\n", index);
-      const stop = end === -1 ? length : end;
-      blank(index, stop);
-      index = stop;
-      continue;
-    }
-    if (family === "c" && char === "/" && next === "*") {
-      const end = text.indexOf("*/", index + 2);
-      const stop = end === -1 ? length : end + 2;
-      countLines(index, stop);
-      blank(index, stop);
-      index = stop;
-      continue;
-    }
-    if (jsLike && char === "/" && /^$|[(,=:[!&|?{};+\-*%<>~^]$|^(?:return|typeof|case|in|of)$/.test(last)) {
-      const end = regexEnd(text, index);
-      if (end !== -1) {
-        blank(index, end);
-        index = end;
-        last = "x";
-        continue;
-      }
-    }
-    if (family === "python") {
-      const prefix = /^([rRbBuUfF]{0,2})(['"])/.exec(text.slice(index, index + 3));
-      if (prefix) {
-        const flags = prefix[1]!.toLowerCase();
-        const quoteAt = index + prefix[1]!.length;
-        const quote = prefix[2]!;
-        string(index, quoteAt, quote, text.startsWith(quote.repeat(3), quoteAt), !flags.includes("r"), flags.includes("f") ? "brace" : "none", false);
-        continue;
-      }
-    } else if (char === '"' || char === "'" || char === "`") {
-      const triple = (language === "java" || language === "csharp") && text.startsWith('"""', index);
-      const holes = char === "`" && jsLike ? "js" : family === "ruby" && char === '"' ? "ruby" : "none";
-      string(index, index, char, triple, !(language === "go" && char === "`"), holes, char === "`" || family === "ruby" || language === "php");
-      continue;
-    }
-    if (/[\w$]/.test(char)) {
-      let end = index + 1;
-      while (end < length && /[\w$]/.test(text[end]!)) end += 1;
-      last = text.slice(index, end);
-      index = end;
-      continue;
-    }
-    if (!/\s/.test(char)) last = char;
-    index += 1;
-  }
-  if (from < length) chunks.push(text.slice(from));
-  return { text, code: chunks.join(""), literals };
-}
 
 // ---------------------------------------------------------------------------
 // Brackets and tokens over the lexed code.

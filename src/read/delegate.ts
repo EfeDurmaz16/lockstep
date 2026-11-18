@@ -10,7 +10,7 @@ import type { LanguageId } from "../lang.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
 import type { SourceFile } from "./files.js";
 import { hasNameGuess, requestId, type MethodNode, type RequestFact, type SdkModel, type SourceRef, type UnreadSite } from "./model.js";
-import { lexSource } from "./tables.js";
+import { lexSource } from "./lex.js";
 
 export interface DelegationResult extends ProducerOutput {
   /** Calls into a sibling SDK that did not resolve to a method of its model. */
