@@ -1,0 +1,351 @@
+import type { OperationKey } from "../match/key.js";
+import type { JsonPointer } from "../source/pointers.js";
+
+/**
+ * What lowering says about a spec: "the spec declares X and the kit does not
+ * carry it" (today's `Omission`). Shown by `inspect` and the README, and the row
+ * the capability ledger is built from. Not a kernel `Finding`: no blame, no
+ * evidence class, no fingerprint (design-pr3 2.4).
+ *
+ * The code table is shared with the v1 omission scan (`src/omissions.ts`
+ * imports it as `UNMODELED`), and so are sorting, aggregation and the
+ * `inspect` block: `omissions.ts` maps its rows onto these functions.
+ */
+
+export type DiagnosticSeverity = "operation" | "degraded" | "info";    // today's OmissionSeverity, same meaning
+
+export interface Diagnostic {
+  /** Stable machine name: "schema.prefixItems", "auth.unknownScheme", "response.unresolvedRef". Today's Omission.construct. */
+  readonly code: string;
+  readonly severity: DiagnosticSeverity;
+  readonly message: string;
+  readonly pointer: JsonPointer;
+  readonly operation?: OperationKey;
+  /** The path and method as the legacy Omission row printed them. */
+  readonly path?: string;
+  readonly method?: string;
+  /** Set on an aggregated row; `pointer` names the first occurrence. */
+  readonly count?: number;
+}
+
+export interface DiagnosticCodeSpec {
+  readonly severity: DiagnosticSeverity;
+  /** What the compiler does instead. One sentence, no trailing period. */
+  readonly text: string;
+  /** One row for the whole document with a count, instead of one row per occurrence. */
+  readonly aggregate?: boolean;
+}
+
+/**
+ * Every construct the compiler knows it does not model, moved here from
+ * `src/omissions.ts` (`UNMODELED`). Literal keys, so a code is checked where it
+ * is written.
+ */
+export const DIAGNOSTIC_CODE_TABLE = {
+  "schema.prefixItems": {
+    severity: "degraded",
+    text: "tuple positions are not modeled; read as an array of the union of the positional types",
+  },
+  "schema.patternProperties": {
+    severity: "degraded",
+    text: "property name patterns are not modeled; read as an open object",
+  },
+  "schema.additionalPropertiesType": {
+    severity: "degraded",
+    text: "the value type of extra keys is not modeled; read as an open object",
+    aggregate: true,
+  },
+  "schema.numericEnum": {
+    severity: "degraded",
+    text: "enum members of a number or integer are not modeled; read as the bare numeric type",
+    aggregate: true,
+  },
+  "schema.not": { severity: "degraded", text: "not is not modeled; the excluded shape is accepted" },
+  "schema.conditional": {
+    severity: "degraded",
+    text: "if/then/else is not modeled; only the unconditional keywords are read",
+  },
+  "schema.dependent": {
+    severity: "degraded",
+    text: "dependentSchemas and dependentRequired are not modeled; the dependency is not enforced",
+  },
+  "schema.propertyNames": { severity: "degraded", text: "propertyNames is not modeled; any key is accepted" },
+  "schema.contains": { severity: "degraded", text: "contains is not modeled; any item is accepted" },
+  "schema.unevaluated": {
+    severity: "degraded",
+    text: "unevaluatedProperties and unevaluatedItems are not modeled; read as open",
+  },
+  "schema.dynamicRef": { severity: "degraded", text: "$dynamicRef is not resolved; read as unknown" },
+  "schema.refSiblings": {
+    severity: "degraded",
+    text: "shape keywords beside $ref are ignored; only the referenced schema, nullable and description are read",
+  },
+  "schema.constraints": {
+    severity: "info",
+    text: "value constraints are not enforced by generated types",
+    aggregate: true,
+  },
+  "schema.integerFormat": {
+    severity: "info",
+    text: "integer format is not carried; int64 values are typed as the language's plain integer or number",
+    aggregate: true,
+  },
+  "schema.readWriteOnly": {
+    severity: "info",
+    text: "readOnly and writeOnly are not modeled; the field appears in both request and response types",
+    aggregate: true,
+  },
+  "schema.xml": { severity: "info", text: "xml serialization hints are not read; bodies are JSON, form or multipart", aggregate: true },
+  "ref.remote": { severity: "degraded", text: "remote $ref was not fetched; the target is read as unknown" },
+  "ref.file": {
+    severity: "degraded",
+    text: "file $ref could not be read (missing, or outside the spec folder); the target is read as unknown",
+  },
+  "ref.unresolved": { severity: "degraded", text: "$ref points at nothing in the document; the target is read as unknown" },
+  "parameter.in": { severity: "degraded", text: "parameter location is not modeled; the parameter is not sent" },
+  "parameter.unnamed": { severity: "degraded", text: "parameter has no name; it is not sent" },
+  "parameter.content": {
+    severity: "degraded",
+    text: "parameter content serialization is not modeled; the value is typed from its schema and sent as a plain string",
+  },
+  "parameter.style": {
+    severity: "degraded",
+    text: "parameter style is not written by generated transports; arrays go one key per item and objects are not expanded",
+  },
+  "parameter.arrayFormat": {
+    severity: "degraded",
+    text: "array format is recorded on the parameter but generated transports send one key per item",
+  },
+  "operation.servers": {
+    severity: "degraded",
+    text: "server override is not applied; the operation is sent to the API base URL",
+  },
+  "operation.callbacks": { severity: "info", text: "callbacks are not modeled; no receiver is generated", aggregate: true },
+  "servers.variables": {
+    severity: "degraded",
+    text: "server URL variables are set to their declared defaults and other values are not offered; a variable with no default stays in the URL as written",
+  },
+  "servers.alternates": { severity: "info", text: "only the first server is used as the base URL", aggregate: true },
+  "requestBody.alternateContent": {
+    severity: "info",
+    text: "only one request content type is sent; the others are not offered",
+    aggregate: true,
+  },
+  "response.alternateSuccess": {
+    severity: "info",
+    text: "only one success response is typed; other 2xx bodies are not",
+    aggregate: true,
+  },
+  "response.headers": { severity: "info", text: "response headers are not typed", aggregate: true },
+  "response.links": { severity: "info", text: "response links are not modeled", aggregate: true },
+  "media.itemSchema": {
+    severity: "degraded",
+    text: "itemSchema is read for text/event-stream only; items of this sequential media type are not typed",
+  },
+  "media.encoding": {
+    severity: "info",
+    text: "per-part encoding (content type, headers, style) is not applied to form and multipart bodies",
+    aggregate: true,
+  },
+  "schema.unionSiblings": {
+    severity: "degraded",
+    text: "properties beside oneOf/anyOf are not merged into each arm; where the schema is used directly, only the arms are read",
+  },
+  "schema.constraintUnion": {
+    severity: "degraded",
+    text: "oneOf/anyOf arms that only add constraints are not enforced; read as the object they constrain",
+  },
+  "schema.mixedEnum": {
+    severity: "degraded",
+    text: "enum members of a type other than the one the field is read as are dropped",
+  },
+  "schema.constValue": {
+    severity: "degraded",
+    text: "a const or enum whose values are not strings is read as its bare type; the values are not pinned",
+    aggregate: true,
+  },
+  "schema.contentSchema": {
+    severity: "info",
+    text: "contentSchema is not read; the encoded content is typed as a plain string",
+    aggregate: true,
+  },
+  "schema.discriminatorName": {
+    severity: "degraded",
+    text: "a Swagger 2 discriminator (a bare property name) is not read; subtypes are not narrowed by it",
+  },
+  "parameter.allowReserved": {
+    severity: "degraded",
+    text: "allowReserved is not applied; reserved characters in the value are percent-encoded",
+  },
+  "parameter.allowEmptyValue": {
+    severity: "info",
+    text: "allowEmptyValue is not applied; an empty value is not sent as a bare key",
+    aggregate: true,
+  },
+  "parameter.transportHeader": {
+    severity: "degraded",
+    text: "the transport owns this header; the declared parameter is not offered and its value is not sent",
+  },
+  "requestBody.unsendableContent": {
+    severity: "degraded",
+    text: "the body parameter is sent as JSON, but the operation consumes no JSON type",
+  },
+  "response.unreadableContent": {
+    severity: "degraded",
+    text: "the success response is read as JSON, but the operation produces no JSON type",
+  },
+  "response.streamSchema": {
+    severity: "degraded",
+    text: "the event-stream schema beside a JSON response is not read; stream events are typed as the JSON response",
+  },
+  "response.file": {
+    severity: "degraded",
+    text: "a Swagger 2 file response is read as an untyped JSON value; the bytes are not returned as a file",
+  },
+  "keyword.unknown": {
+    severity: "info",
+    text: "keyword is not read by the compiler and not otherwise named; it has no effect on the kit",
+    aggregate: true,
+  },
+} as const satisfies Record<string, DiagnosticCodeSpec>;
+
+export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODE_TABLE;
+
+/** The code table, read by any code. */
+export const DIAGNOSTIC_CODES: Readonly<Record<string, DiagnosticCodeSpec>> = DIAGNOSTIC_CODE_TABLE;
+
+const SEVERITY_RANK: Record<DiagnosticSeverity, number> = { operation: 0, degraded: 1, info: 2 };
+
+/** Stable order: severity, then code, then the order the rows were written. The one sort, for diagnostics and omission rows alike. */
+export function sortBySeverity<T>(rows: readonly T[], severity: (row: T) => DiagnosticSeverity, code: (row: T) => string): T[] {
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) =>
+      SEVERITY_RANK[severity(a.row)] - SEVERITY_RANK[severity(b.row)]
+      || code(a.row).localeCompare(code(b.row))
+      || a.index - b.index)
+    .map((entry) => entry.row);
+}
+
+/** Sorted so two lowerings of the same document write the same list. */
+export function sortDiagnostics(rows: readonly Diagnostic[]): Diagnostic[] {
+  return sortBySeverity(rows, (row) => row.severity, (row) => row.code);
+}
+
+/** One place a construct was seen, before rows are aggregated. */
+export interface DiagnosticOccurrence {
+  readonly code: string;
+  readonly pointer: JsonPointer;
+  /** Overrides the table's severity for this occurrence (an optional transport header is info, a required one is degraded). */
+  readonly severity?: DiagnosticSeverity;
+  readonly path?: string;
+  readonly method?: string;
+  readonly operation?: OperationKey;
+  /** The part of the message after the code's text, without the parentheses. */
+  readonly detail?: string;
+  /** The whole message, when it is not the code's text plus `detail`. */
+  readonly message?: string;
+  readonly count?: number;
+}
+
+/**
+ * Rows from occurrences. A code the table marks `aggregate` becomes one row with
+ * a count, the first pointer and up to 16 sorted details (with `aggregate`
+ * true); every other occurrence is one row, the first of each code and pointer
+ * kept. Rows come out in occurrence order, aggregated rows last.
+ */
+export function aggregateOccurrences(items: Iterable<DiagnosticOccurrence>, aggregate = true): Diagnostic[] {
+  const rows: Diagnostic[] = [];
+  const groups = new Map<string, { first: DiagnosticOccurrence; count: number; details: Set<string> }>();
+  const seen = new Set<string>();
+  for (const item of items) {
+    const spec = DIAGNOSTIC_CODES[item.code];
+    if (aggregate && spec?.aggregate) {
+      const entry = groups.get(item.code) ?? { first: item, count: 0, details: new Set<string>() };
+      entry.count += item.count ?? 1;
+      if (item.detail) entry.details.add(item.detail);
+      groups.set(item.code, entry);
+      continue;
+    }
+    const key = `${item.code} ${item.pointer}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push({
+      code: item.code,
+      severity: item.severity ?? spec?.severity ?? "info",
+      message: item.message ?? (spec ? withDetail(spec.text, item.detail) : item.detail ?? item.code),
+      pointer: item.pointer,
+      path: item.path ?? item.pointer,
+      ...(item.method ? { method: item.method } : {}),
+      ...(item.operation ? { operation: item.operation } : {}),
+      ...(item.count !== undefined ? { count: item.count } : {}),
+    });
+  }
+  for (const [code, entry] of groups) {
+    const spec = DIAGNOSTIC_CODES[code]!;
+    const details = [...entry.details].sort();
+    rows.push({
+      code,
+      severity: spec.severity,
+      message: details.length && details.length <= 16 ? `${spec.text} (${details.join(", ")})` : spec.text,
+      pointer: entry.first.pointer,
+      path: entry.first.path ?? entry.first.pointer,
+      count: entry.count,
+    });
+  }
+  return rows;
+}
+
+function withDetail(text: string, detail: string | undefined): string {
+  return detail ? `${text} (${detail})` : text;
+}
+
+/** The detail a message carries after its code's text, or undefined when it is the text alone or another sentence. */
+function detailOf(row: Pick<Diagnostic, "code" | "message">): string | undefined {
+  const base = DIAGNOSTIC_CODES[row.code]?.text;
+  return base && row.message.startsWith(`${base} (`) && row.message.endsWith(")") ? row.message.slice(base.length + 2, -1) : undefined;
+}
+
+/** Folds every code the table marks `aggregate` into one row with a count; other rows are kept once per code and pointer. */
+export function aggregateDiagnostics(rows: readonly Diagnostic[]): Diagnostic[] {
+  return aggregateOccurrences(rows.map((row) => {
+    const detail = detailOf(row);
+    return { ...row, ...(detail ? { detail } : {}) };
+  }));
+}
+
+/** How many pointers `inspect` prints under each code before it says "and N more". */
+const INSPECT_SAMPLE = 3;
+
+/**
+ * The `inspect` section for kept-but-reduced constructs: one block per code, a
+ * count, the reason, and the first few pointers.
+ */
+export function formatDegraded(rows: readonly Diagnostic[]): string[] {
+  if (!rows.length) return [];
+  const groups = new Map<string, Diagnostic[]>();
+  for (const row of rows) groups.set(row.code, [...(groups.get(row.code) ?? []), row]);
+  const total = rows.reduce((sum, row) => sum + (row.count ?? 1), 0);
+  const degraded = rows.filter((row) => row.severity === "degraded").reduce((sum, row) => sum + (row.count ?? 1), 0);
+  const lines = [
+    "",
+    `${total} construct${total === 1 ? "" : "s"} kept with reduced fidelity (${degraded} degraded, ${total - degraded} info) in ${groups.size} kind${groups.size === 1 ? "" : "s"}`,
+  ];
+  for (const [code, group] of groups) {
+    const count = group.reduce((sum, row) => sum + (row.count ?? 1), 0);
+    const first = group[0]!;
+    const base = DIAGNOSTIC_CODES[code]?.text;
+    // A per-occurrence row is "<base text> (<detail>)". Print the base once and the detail per pointer.
+    const detailOfRow = (row: Diagnostic): string =>
+      base && row.message.startsWith(`${base} (`) ? row.message.slice(base.length + 1) : "";
+    const shared = base && group.every((row) => row.message === base || detailOfRow(row)) ? base : first.message;
+    lines.push(`- [${first.severity}] ${code} x${count}: ${shared}`);
+    for (const row of group.slice(0, INSPECT_SAMPLE)) {
+      const where = row.method ? `${row.method.toUpperCase()} ${row.path}` : "";
+      const detail = shared === base ? detailOfRow(row) : row.message === shared ? "" : `(${row.message})`;
+      lines.push(`    ${row.pointer}${where ? `  [${where}]` : ""}${detail ? ` ${detail}` : ""}`);
+    }
+    if (group.length > INSPECT_SAMPLE) lines.push(`    and ${group.length - INSPECT_SAMPLE} more`);
+  }
+  return lines;
+}

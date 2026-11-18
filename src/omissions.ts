@@ -1,6 +1,15 @@
 import type { Omission, OmissionSeverity } from "./ir.js";
 import { isRecord, type JsonObject } from "./source/json.js";
-import { pointerChild, pointerGet, pointerOf } from "./source/pointers.js";
+import { pointerChild, pointerGet, pointerOf, type JsonPointer } from "./source/pointers.js";
+import {
+  aggregateOccurrences,
+  DIAGNOSTIC_CODE_TABLE,
+  formatDegraded as formatDiagnostics,
+  sortBySeverity,
+  type Diagnostic,
+  type DiagnosticCode,
+  type DiagnosticOccurrence,
+} from "./graph/diagnostics.js";
 
 /**
  * The second reader of a spec. `parse.ts` builds the IR from what it models;
@@ -15,188 +24,16 @@ import { pointerChild, pointerGet, pointerOf } from "./source/pointers.js";
 
 type Json = JsonObject;
 
-interface ConstructSpec {
-  severity: OmissionSeverity;
-  /** What the compiler does instead. One sentence, no trailing period. */
-  reason: string;
-  /** One row for the whole document with a count, instead of one row per occurrence. */
-  aggregate?: boolean;
-}
-
 /**
- * Every construct the compiler knows it does not model. Adding a row here is
- * the only way to make `inspect` name a new construct; removing one is part of
- * teaching the parser to read it.
+ * Every construct the compiler knows it does not model. The table lives in
+ * `src/graph/diagnostics.ts` as `DIAGNOSTIC_CODE_TABLE`, where the graph's
+ * diagnostics read it; this is the same object. Adding a row there is the only
+ * way to make `inspect` name a new construct; removing one is part of teaching
+ * the parser to read it.
  */
-export const UNMODELED = {
-  "schema.prefixItems": {
-    severity: "degraded",
-    reason: "tuple positions are not modeled; read as an array of the union of the positional types",
-  },
-  "schema.patternProperties": {
-    severity: "degraded",
-    reason: "property name patterns are not modeled; read as an open object",
-  },
-  "schema.additionalPropertiesType": {
-    severity: "degraded",
-    reason: "the value type of extra keys is not modeled; read as an open object",
-    aggregate: true,
-  },
-  "schema.numericEnum": {
-    severity: "degraded",
-    reason: "enum members of a number or integer are not modeled; read as the bare numeric type",
-    aggregate: true,
-  },
-  "schema.not": { severity: "degraded", reason: "not is not modeled; the excluded shape is accepted" },
-  "schema.conditional": {
-    severity: "degraded",
-    reason: "if/then/else is not modeled; only the unconditional keywords are read",
-  },
-  "schema.dependent": {
-    severity: "degraded",
-    reason: "dependentSchemas and dependentRequired are not modeled; the dependency is not enforced",
-  },
-  "schema.propertyNames": { severity: "degraded", reason: "propertyNames is not modeled; any key is accepted" },
-  "schema.contains": { severity: "degraded", reason: "contains is not modeled; any item is accepted" },
-  "schema.unevaluated": {
-    severity: "degraded",
-    reason: "unevaluatedProperties and unevaluatedItems are not modeled; read as open",
-  },
-  "schema.dynamicRef": { severity: "degraded", reason: "$dynamicRef is not resolved; read as unknown" },
-  "schema.refSiblings": {
-    severity: "degraded",
-    reason: "shape keywords beside $ref are ignored; only the referenced schema, nullable and description are read",
-  },
-  "schema.constraints": {
-    severity: "info",
-    reason: "value constraints are not enforced by generated types",
-    aggregate: true,
-  },
-  "schema.integerFormat": {
-    severity: "info",
-    reason: "integer format is not carried; int64 values are typed as the language's plain integer or number",
-    aggregate: true,
-  },
-  "schema.readWriteOnly": {
-    severity: "info",
-    reason: "readOnly and writeOnly are not modeled; the field appears in both request and response types",
-    aggregate: true,
-  },
-  "schema.xml": { severity: "info", reason: "xml serialization hints are not read; bodies are JSON, form or multipart", aggregate: true },
-  "ref.remote": { severity: "degraded", reason: "remote $ref was not fetched; the target is read as unknown" },
-  "ref.file": {
-    severity: "degraded",
-    reason: "file $ref could not be read (missing, or outside the spec folder); the target is read as unknown",
-  },
-  "ref.unresolved": { severity: "degraded", reason: "$ref points at nothing in the document; the target is read as unknown" },
-  "parameter.in": { severity: "degraded", reason: "parameter location is not modeled; the parameter is not sent" },
-  "parameter.unnamed": { severity: "degraded", reason: "parameter has no name; it is not sent" },
-  "parameter.content": {
-    severity: "degraded",
-    reason: "parameter content serialization is not modeled; the value is typed from its schema and sent as a plain string",
-  },
-  "parameter.style": {
-    severity: "degraded",
-    reason: "parameter style is not written by generated transports; arrays go one key per item and objects are not expanded",
-  },
-  "parameter.arrayFormat": {
-    severity: "degraded",
-    reason: "array format is recorded on the parameter but generated transports send one key per item",
-  },
-  "operation.servers": {
-    severity: "degraded",
-    reason: "server override is not applied; the operation is sent to the API base URL",
-  },
-  "operation.callbacks": { severity: "info", reason: "callbacks are not modeled; no receiver is generated", aggregate: true },
-  "servers.variables": {
-    severity: "degraded",
-    reason: "server URL variables are set to their declared defaults and other values are not offered; a variable with no default stays in the URL as written",
-  },
-  "servers.alternates": { severity: "info", reason: "only the first server is used as the base URL", aggregate: true },
-  "requestBody.alternateContent": {
-    severity: "info",
-    reason: "only one request content type is sent; the others are not offered",
-    aggregate: true,
-  },
-  "response.alternateSuccess": {
-    severity: "info",
-    reason: "only one success response is typed; other 2xx bodies are not",
-    aggregate: true,
-  },
-  "response.headers": { severity: "info", reason: "response headers are not typed", aggregate: true },
-  "response.links": { severity: "info", reason: "response links are not modeled", aggregate: true },
-  "media.itemSchema": {
-    severity: "degraded",
-    reason: "itemSchema is read for text/event-stream only; items of this sequential media type are not typed",
-  },
-  "media.encoding": {
-    severity: "info",
-    reason: "per-part encoding (content type, headers, style) is not applied to form and multipart bodies",
-    aggregate: true,
-  },
-  "schema.unionSiblings": {
-    severity: "degraded",
-    reason: "properties beside oneOf/anyOf are not merged into each arm; where the schema is used directly, only the arms are read",
-  },
-  "schema.constraintUnion": {
-    severity: "degraded",
-    reason: "oneOf/anyOf arms that only add constraints are not enforced; read as the object they constrain",
-  },
-  "schema.mixedEnum": {
-    severity: "degraded",
-    reason: "enum members of a type other than the one the field is read as are dropped",
-  },
-  "schema.constValue": {
-    severity: "degraded",
-    reason: "a const or enum whose values are not strings is read as its bare type; the values are not pinned",
-    aggregate: true,
-  },
-  "schema.contentSchema": {
-    severity: "info",
-    reason: "contentSchema is not read; the encoded content is typed as a plain string",
-    aggregate: true,
-  },
-  "schema.discriminatorName": {
-    severity: "degraded",
-    reason: "a Swagger 2 discriminator (a bare property name) is not read; subtypes are not narrowed by it",
-  },
-  "parameter.allowReserved": {
-    severity: "degraded",
-    reason: "allowReserved is not applied; reserved characters in the value are percent-encoded",
-  },
-  "parameter.allowEmptyValue": {
-    severity: "info",
-    reason: "allowEmptyValue is not applied; an empty value is not sent as a bare key",
-    aggregate: true,
-  },
-  "parameter.transportHeader": {
-    severity: "degraded",
-    reason: "the transport owns this header; the declared parameter is not offered and its value is not sent",
-  },
-  "requestBody.unsendableContent": {
-    severity: "degraded",
-    reason: "the body parameter is sent as JSON, but the operation consumes no JSON type",
-  },
-  "response.unreadableContent": {
-    severity: "degraded",
-    reason: "the success response is read as JSON, but the operation produces no JSON type",
-  },
-  "response.streamSchema": {
-    severity: "degraded",
-    reason: "the event-stream schema beside a JSON response is not read; stream events are typed as the JSON response",
-  },
-  "response.file": {
-    severity: "degraded",
-    reason: "a Swagger 2 file response is read as an untyped JSON value; the bytes are not returned as a file",
-  },
-  "keyword.unknown": {
-    severity: "info",
-    reason: "keyword is not read by the compiler and not otherwise named; it has no effect on the kit",
-    aggregate: true,
-  },
-} as const satisfies Record<string, ConstructSpec>;
+export const UNMODELED = DIAGNOSTIC_CODE_TABLE;
 
-export type UnmodeledConstruct = keyof typeof UNMODELED;
+export type UnmodeledConstruct = DiagnosticCode;
 
 /** A row written by the parser itself, with the same shape the scan writes. */
 export function omission(
@@ -315,16 +152,6 @@ function styleIsDefault(location: string, style: unknown, explode: unknown, isAr
   return true;
 }
 
-interface Hit {
-  construct: UnmodeledConstruct;
-  pointer: string;
-  path?: string;
-  method?: string;
-  detail?: string;
-  /** Overrides the table's severity for this occurrence (an optional transport header is info, a required one is degraded). */
-  severity?: OmissionSeverity;
-}
-
 interface Where {
   path?: string;
   method?: string;
@@ -337,11 +164,12 @@ interface Where {
  */
 export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {}): Omission[] {
   if (!isRecord(doc)) return [];
-  const hits: Hit[] = [];
+  const hits: DiagnosticOccurrence[] = [];
   const swagger2 = typeof doc.swagger === "string";
 
+  // Every pointer here is built by pointerOf or pointerChild, so it carries its "#".
   const hit = (construct: UnmodeledConstruct, pointer: string, where: Where, detail?: string, severity?: OmissionSeverity): void => {
-    hits.push({ construct, pointer, ...where, ...(detail ? { detail } : {}), ...(severity ? { severity } : {}) });
+    hits.push({ code: construct, pointer: pointer as JsonPointer, ...where, ...(detail ? { detail } : {}), ...(severity ? { severity } : {}) });
   };
 
   /** One `keyword.unknown` hit per key outside the allow list for this kind of object. */
@@ -673,60 +501,36 @@ export function arrayFormatOf(location: string, style: unknown, explode: unknown
 }
 
 /** `aggregate: false` writes one row per occurrence for every construct; the keyword-ablation test needs each pointer. */
-function rowsFromHits(hits: Hit[], aggregate: boolean): Omission[] {
-  const rows: Omission[] = [];
-  const aggregated = new Map<UnmodeledConstruct, { first: Hit; count: number; details: Set<string> }>();
-  const seen = new Set<string>();
-  for (const item of hits) {
-    const spec: ConstructSpec = UNMODELED[item.construct];
-    if (spec.aggregate && aggregate) {
-      const entry = aggregated.get(item.construct) ?? { first: item, count: 0, details: new Set<string>() };
-      entry.count += 1;
-      if (item.detail) entry.details.add(item.detail);
-      aggregated.set(item.construct, entry);
-      continue;
+function rowsFromHits(hits: DiagnosticOccurrence[], aggregate: boolean): Omission[] {
+  return aggregateOccurrences(hits, aggregate).map((row): Omission => row.count === undefined
+    ? {
+      path: row.path ?? row.pointer,
+      ...(row.method ? { method: row.method } : {}),
+      reason: row.message,
+      pointer: row.pointer,
+      construct: row.code,
+      severity: row.severity,
     }
-    const key = `${item.construct} ${item.pointer}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    rows.push({
-      path: item.path ?? item.pointer,
-      ...(item.method ? { method: item.method } : {}),
-      reason: item.detail ? `${spec.reason} (${item.detail})` : spec.reason,
-      pointer: item.pointer,
-      construct: item.construct,
-      severity: item.severity ?? spec.severity,
-    });
-  }
-  for (const [construct, entry] of aggregated) {
-    const spec: ConstructSpec = UNMODELED[construct];
-    const details = [...entry.details].sort();
-    rows.push({
-      path: entry.first.path ?? entry.first.pointer,
-      reason: details.length && details.length <= 16 ? `${spec.reason} (${details.join(", ")})` : spec.reason,
-      pointer: entry.first.pointer,
-      construct,
-      severity: spec.severity,
-      count: entry.count,
-    });
-  }
-  return rows;
+    : { path: row.path ?? row.pointer, reason: row.message, pointer: row.pointer, construct: row.code, severity: row.severity, count: row.count });
 }
 
 /** Sorted so two parses of the same document write the same list. */
 export function sortOmissions(rows: Omission[]): Omission[] {
-  const rank: Record<OmissionSeverity, number> = { operation: 0, degraded: 1, info: 2 };
-  return rows
-    .map((row, index) => ({ row, index }))
-    .sort((a, b) =>
-      rank[omissionSeverity(a.row)] - rank[omissionSeverity(b.row)]
-      || (a.row.construct ?? "").localeCompare(b.row.construct ?? "")
-      || a.index - b.index)
-    .map((entry) => entry.row);
+  return sortBySeverity(rows, omissionSeverity, (row) => row.construct ?? "");
 }
 
-/** How many pointers `inspect` prints under each construct before it says "and N more". */
-const INSPECT_SAMPLE = 3;
+/** An omission row read as a diagnostic, for the functions both share. */
+function asDiagnostic(row: Omission): Diagnostic {
+  return {
+    code: row.construct ?? "other",
+    severity: omissionSeverity(row),
+    message: row.reason,
+    pointer: (row.pointer ?? row.path) as JsonPointer,
+    path: row.path,
+    ...(row.method ? { method: row.method } : {}),
+    ...(row.count !== undefined ? { count: row.count } : {}),
+  };
+}
 
 /**
  * The `inspect` section for kept-but-reduced constructs: one block per
@@ -734,33 +538,5 @@ const INSPECT_SAMPLE = 3;
  * `degraded` in the IR (`lockstep analyze --out ir.json`).
  */
 export function formatDegraded(rows: Omission[] | undefined): string[] {
-  if (!rows?.length) return [];
-  const groups = new Map<string, Omission[]>();
-  for (const row of rows) {
-    const key = row.construct ?? "other";
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  const total = rows.reduce((sum, row) => sum + (row.count ?? 1), 0);
-  const degraded = rows.filter((row) => omissionSeverity(row) === "degraded").reduce((sum, row) => sum + (row.count ?? 1), 0);
-  const lines = [
-    "",
-    `${total} construct${total === 1 ? "" : "s"} kept with reduced fidelity (${degraded} degraded, ${total - degraded} info) in ${groups.size} kind${groups.size === 1 ? "" : "s"}`,
-  ];
-  for (const [construct, group] of groups) {
-    const count = group.reduce((sum, row) => sum + (row.count ?? 1), 0);
-    const first = group[0]!;
-    const base = (UNMODELED as Record<string, ConstructSpec>)[construct]?.reason;
-    // A per-occurrence row is "<base reason> (<detail>)". Print the base once and the detail per pointer.
-    const detailOf = (row: Omission): string =>
-      base && row.reason.startsWith(`${base} (`) ? row.reason.slice(base.length + 1) : "";
-    const shared = base && group.every((row) => row.reason === base || detailOf(row)) ? base : first.reason;
-    lines.push(`- [${omissionSeverity(first)}] ${construct} x${count}: ${shared}`);
-    for (const row of group.slice(0, INSPECT_SAMPLE)) {
-      const where = row.method ? `${row.method.toUpperCase()} ${row.path}` : "";
-      const detail = shared === base ? detailOf(row) : row.reason === shared ? "" : `(${row.reason})`;
-      lines.push(`    ${row.pointer ?? row.path}${where ? `  [${where}]` : ""}${detail ? ` ${detail}` : ""}`);
-    }
-    if (group.length > INSPECT_SAMPLE) lines.push(`    and ${group.length - INSPECT_SAMPLE} more`);
-  }
-  return lines;
+  return rows?.length ? formatDiagnostics(rows.map(asDiagnostic)) : [];
 }
