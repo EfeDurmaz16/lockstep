@@ -112,6 +112,9 @@ describe("runtime workspace clone", () => {
     const tagged = await ws.clone(`${smart.url}${sdk.path}`, "v1.0.0");
     expect(tagged.sha).toBe(sdk.shas[0]);
     expect(readFileSync(join(tagged.dir, "src/a.ts"), "utf8")).toBe("a1\n");
+    const bySha = await ws.clone(`${smart.url}${sdk.path}`, sdk.shas[1]);
+    expect(bySha.sha).toBe(sdk.shas[1]);
+    expect(readFileSync(join(bySha.dir, "src/b.ts"), "utf8")).toBe("b2\n");
     await ws.dispose();
   });
 
@@ -187,6 +190,9 @@ describe("runtime workspace partial clone", () => {
     await expect(clone.read("README.md", 1)).rejects.toBeInstanceOf(QuotaExceeded);
     const again = await ws.partialClone(`${smart.url}${sdk.path}`);
     expect(again).toMatchObject({ cached: true, gitDir: clone.gitDir });
+    const old = await ws.partialClone(`${smart.url}${sdk.path}`, sdk.shas[1]);
+    expect(old.sha).toBe(sdk.shas[1]);
+    expect(Buffer.from((await old.read("src/b.ts", 1024))!).toString("utf8")).toBe("b2\n");
     await ws.dispose();
   });
 
