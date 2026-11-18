@@ -17,7 +17,7 @@ import type {
   WebhookSignature,
 } from "./ir.js";
 import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
-import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
+import { groupingTags, groupResources, kindFromPath, pathForNaming } from "./shape.js";
 import type { SpecOverlay } from "./overlay.js";
 import { loadApi } from "./source/load.js";
 import { arrayFormatOf, isConstraintOnlySchema, omission, scanUnmodeled, sortOmissions, TRANSPORT_HEADER_NAMES } from "./omissions.js";
@@ -1253,17 +1253,15 @@ export function parseOpenApi(
     }
   }
 
-  const shares = tagShares(pending);
+  const grouping = groupResources(pending.map((item) => ({
+    method: item.method,
+    path: item.namingPath,
+    tags: groupingTags(item.tags),
+    operationId: asString(item.op.operationId) || undefined,
+  })));
   const grouped = new Map<string, Resource>();
   pending.forEach((item, index) => {
-    const tag = firstUsableTag(item.tags);
-    const resName = resourceName(
-      item.namingPath,
-      item.tags,
-      tag ? shares.get(tag) ?? 0 : 0,
-      pending.length,
-      asString(item.op.operationId) || undefined,
-    );
+    const resName = grouping.names[index]!;
     const resource = grouped.get(resName) ?? {
       name: resName,
       singular: singularize(resName),
@@ -1406,7 +1404,7 @@ export function parseOpenApi(
     authScheme,
     ...(Object.keys(authSchemes).length ? { authSchemes } : {}),
     authRequirements: globalAuthRequirements,
-    resources: sortResources([...grouped.values()]),
+    resources: grouping.order.map((name) => grouped.get(name)!),
     ...(webhooks.length || webhookSignature
       ? { webhooks: { events: webhooks, ...(webhookSignature ? { signature: webhookSignature } : {}) } }
       : {}),
