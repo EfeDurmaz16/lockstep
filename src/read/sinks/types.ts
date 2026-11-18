@@ -5,15 +5,19 @@ import type { LanguageId } from "../../lang.js";
 import type { GeneratorId } from "../inputs.js";
 
 export type ValueSource =
-  /** positional index or keyword name */
-  | { arg: number | string }
+  /**
+   * A positional index or keyword name. Where an argument may arrive either way (Python), `keyword` names the
+   * keyword a positional source may also arrive as and `position` the position a keyword source may arrive at;
+   * `default` is the value when the call gives neither (Stainless _get_api_list's method defaults to GET).
+   */
+  | { arg: number | string; keyword?: string; position?: number; default?: string }
   /** getAPIList(path, Page, { method: 'post' }) */
   | { option: { arg: number | string; key: string; default?: string } }
   /** the callee's own name: { get: "GET", post: "POST" } */
   | { name: Record<string, string> }
   | { const: string }
-  /** new Request(verb, url) then client.send(request) */
-  | { receiverCtor: number };
+  /** new Request(verb, url) then client.send(request); `keyword` when the constructor argument may arrive by name */
+  | { receiverCtor: number; keyword?: string };
 
 export interface SinkRow {
   /** "ts/axios.request", "go/net-http.NewRequest", "ts/stainless.client" */

@@ -4,15 +4,14 @@
 // HttpRequest). Each row is a reviewed statement about one known function; a name source here is the
 // library's own API, never a guess from an identifier (design 3.3).
 //
-// Python passes most arguments either by position or by keyword. SinkRow's `{ arg }` names one of
-// the two, the form these libraries are called with most; PYTHON_ARG_ALTERNATES gives the other one
-// and a default, per row and field, until sinks/types.ts can carry them on the row itself.
+// Python passes most arguments either by position or by keyword. A row's `{ arg }` names the form
+// these libraries are called with most and carries the other one (and a default) on the same source.
 import type { SinkRow, ValueSource } from "./types.js";
 
 type Field = "verb" | "url" | "query" | "body";
 
 /** For a row and field: the keyword a positional source may also arrive as, the position a keyword source may arrive at, and the value when neither is given. */
-export interface ArgAlternate {
+interface ArgAlternate {
   keyword?: string;
   position?: number;
   default?: string;
@@ -21,11 +20,22 @@ export interface ArgAlternate {
 const VERBS = ["get", "post", "put", "patch", "delete", "head", "options"] as const;
 
 const rows: SinkRow[] = [];
-const alternates: Record<string, Partial<Record<Field, ArgAlternate>>> = {};
+
+/** The source with the other way its argument arrives folded in. Only argument and constructor sources take one. */
+function withAlternate(source: ValueSource, alternate: ArgAlternate, where: string): ValueSource {
+  if ("arg" in source) return { ...source, ...alternate };
+  if ("receiverCtor" in source && alternate.keyword !== undefined && alternate.position === undefined && alternate.default === undefined) return { ...source, keyword: alternate.keyword };
+  throw new Error(`python sink row ${where}: an alternate needs an argument source`);
+}
 
 function row(entry: Omit<SinkRow, "language" | "provenance">, alternate?: Partial<Record<Field, ArgAlternate>>): void {
-  rows.push({ ...entry, language: "python", provenance: "manual" });
-  if (alternate) alternates[entry.id] = alternate;
+  const folded: Omit<SinkRow, "language" | "provenance"> = { ...entry };
+  for (const field of ["verb", "url", "query", "body"] as const) {
+    const extra = alternate?.[field];
+    const source = folded[field];
+    if (extra && source) folded[field] = withAlternate(source, extra, `${entry.id}.${field}`);
+  }
+  rows.push({ ...folded, language: "python", provenance: "manual" });
 }
 
 interface Library {
@@ -129,6 +139,3 @@ row({ id: "py/autorest.HttpRequest", callee: "HttpRequest", generator: "autorest
 
 /** The Python sink rows, SDK runtimes before the libraries they wrap: the first row that binds wins. */
 export const PYTHON_SINKS: readonly SinkRow[] = [...rows.filter((entry) => entry.generator !== undefined), ...rows.filter((entry) => entry.generator === undefined)];
-
-/** Per row id and field, the other way an argument arrives (see the header). */
-export const PYTHON_ARG_ALTERNATES: Readonly<Record<string, Readonly<Partial<Record<Field, ArgAlternate>>>>> = alternates;

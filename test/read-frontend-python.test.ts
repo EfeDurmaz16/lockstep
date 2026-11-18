@@ -1,9 +1,13 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { resolveCalls } from "../src/read/eval/callgraph.js";
+import { sendsOf, summarize } from "../src/read/eval/summaries.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../src/read/facts.js";
 import { listSourceFiles } from "../src/read/files.js";
 import { lowerTree } from "../src/read/frontends/treesitter.js";
-import { PYTHON_ARG_ALTERNATES, PYTHON_SINKS } from "../src/read/sinks/python.js";
+import { PYTHON_SINKS } from "../src/read/sinks/python.js";
 
 // Lowering of Python to ProgramFacts with the pinned tree-sitter grammar, in process. Nothing here
 // runs python3: the stage report runs this file with every python binary removed from PATH.
@@ -316,21 +320,46 @@ describe("Python sink rows", () => {
       expect(row.generator !== undefined || row.requiresImport !== undefined).toBe(true);
       if (row.receiver) expect(() => new RegExp(row.receiver!)).not.toThrow();
     }
-    for (const id of Object.keys(PYTHON_ARG_ALTERNATES)) expect(ids).toContain(id);
   });
 
   it("cover the libraries and runtimes of design 3.3, SDK runtimes first", () => {
     for (const library of ["requests", "httpx", "aiohttp", "urllib3", "urllib.request"]) expect(PYTHON_SINKS.some((row) => row.requiresImport === library), library).toBe(true);
     const byId = new Map(PYTHON_SINKS.map((row) => [row.id, row]));
     expect(byId.get("py/requests.get")).toMatchObject({ receiver: "^requests$", method: "get", verb: { const: "GET" }, url: { arg: 0 }, query: { arg: "params" } });
-    expect(byId.get("py/requests.request")).toMatchObject({ verb: { arg: 0 }, url: { arg: 1 } });
-    expect(PYTHON_ARG_ALTERNATES["py/requests.request"]).toEqual({ verb: { keyword: "method" }, url: { keyword: "url" } });
+    expect(byId.get("py/requests.request")).toMatchObject({ verb: { arg: 0, keyword: "method" }, url: { arg: 1, keyword: "url" } });
     expect(byId.get("py/stainless.post")).toMatchObject({ receiver: "^self$", method: "_post", generator: "stainless", verb: { const: "POST" }, url: { arg: 0 } });
-    expect(byId.get("py/stainless.get_api_list")).toMatchObject({ verb: { arg: "method" } });
-    expect(PYTHON_ARG_ALTERNATES["py/stainless.get_api_list"]?.verb).toEqual({ default: "GET" });
+    expect(byId.get("py/stainless.get_api_list")).toMatchObject({ verb: { arg: "method", default: "GET" }, url: { arg: 0, keyword: "path" } });
     const firstLibrary = PYTHON_SINKS.findIndex((row) => row.generator === undefined);
     expect(PYTHON_SINKS.slice(firstLibrary).every((row) => row.generator === undefined)).toBe(true);
     expect(new RegExp(byId.get("py/requests.Session.get")!.receiver!).test("_session")).toBe(true);
     expect(new RegExp(byId.get("py/httpx.Client.get")!.receiver!).test("httpx_client")).toBe(false);
+  });
+});
+
+describe("Python sink rows through the evaluator", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-py-sinks-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("read an argument given by keyword as well as by position (requests.request(method=..., url=...))", async () => {
+    // Synthetic: the resend-python call shape, one call by keyword and one by position.
+    writeFileSync(
+      join(dir, "client.py"),
+      [
+        "import requests",
+        "",
+        "def list_contacts(segment_id):",
+        '    return requests.request(method="GET", url=f"/segments/{segment_id}/contacts")',
+        "",
+        "def create_segment(body):",
+        '    return requests.request("POST", "/segments", json=body)',
+        "",
+      ].join("\n"),
+    );
+    const files = listSourceFiles(dir, { languages: ["python"] }).files.filter((file) => file.language === "python");
+    const { facts } = await lowerTree("python", files);
+    const graph = resolveCalls(facts, PYTHON_SINKS);
+    const out = sendsOf(facts, summarize(facts, graph, PYTHON_SINKS), graph);
+    expect(out.requests.map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort()).toEqual(["GET /segments/{segment_id}/contacts", "POST /segments"]);
+    expect(out.unread).toEqual([]);
   });
 });

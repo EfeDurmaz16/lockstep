@@ -414,10 +414,17 @@ class Engine {
     }
     if ("receiverCtor" in source) {
       const target = call.args[0] ? evaluate(call.args[0].value, env) : call.k === "call" && call.callee.k === "field" ? evaluate(call.callee.obj, env) : undefined;
-      if (target?.t === "obj") return own(target.entries, `$${source.receiverCtor}`) ?? absent();
+      if (target?.t === "obj") return own(target.entries, `$${source.receiverCtor}`) ?? (source.keyword === undefined ? undefined : own(target.entries, source.keyword)) ?? absent();
       return { t: "unknown", why: "request built elsewhere" };
     }
-    if ("arg" in source) return argOf(call, source.arg, env);
+    if ("arg" in source) {
+      // The same argument by position or by keyword, then the row's default.
+      let value = argOf(call, source.arg, env);
+      if (isAbsent(value) && source.keyword !== undefined) value = argOf(call, source.keyword, env);
+      if (isAbsent(value) && source.position !== undefined) value = argOf(call, source.position, env);
+      if (isAbsent(value) && source.default !== undefined) value = { t: "str", v: litStr(source.default, "constant") };
+      return value;
+    }
     let holder = argOf(call, source.option.arg, env);
     // Options handed over as a lambda that returns an object literal: that object.
     if (holder.t === "fn") holder = lambdaObject(holder.fn, env) ?? holder;
@@ -637,6 +644,10 @@ function isAbsentValue(value: Value): boolean {
 
 function exprTextOfCallee(call: CallExpr): string {
   return call.k === "new" ? `new ${call.type}` : exprText(call.callee, 80);
+}
+
+function isAbsent(value: Value): boolean {
+  return value.t === "unknown" && value.why === "absent";
 }
 
 /** The positional (number) or keyword (string) argument of a call, evaluated. */
