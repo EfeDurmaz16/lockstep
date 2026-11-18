@@ -1,0 +1,1768 @@
+{
+  "schema": "bench.calibration/v1",
+  "area": "py-sdk",
+  "report": "experiments/research/2026-11-17/regrade/grade-py-sdk.md",
+  "extractedBy": "bench/truth/import/calibration.mjs",
+  "note": "One cell per rubric row and regrade column. Columns are the regrade's kits or its worst-of column, as the table header names them.",
+  "rows": 49,
+  "rowsWithCells": 49,
+  "cells": [
+    {
+      "row": "py-sdk/N1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:87"
+    },
+    {
+      "row": "py-sdk/N1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:87"
+    },
+    {
+      "row": "py-sdk/N1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:87"
+    },
+    {
+      "row": "py-sdk/N1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:87"
+    },
+    {
+      "row": "py-sdk/N1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:87"
+    },
+    {
+      "row": "py-sdk/N2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:88"
+    },
+    {
+      "row": "py-sdk/N2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:88"
+    },
+    {
+      "row": "py-sdk/N2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:88"
+    },
+    {
+      "row": "py-sdk/N2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:88"
+    },
+    {
+      "row": "py-sdk/N2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:88"
+    },
+    {
+      "row": "py-sdk/N3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:89"
+    },
+    {
+      "row": "py-sdk/N3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:89"
+    },
+    {
+      "row": "py-sdk/N3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:89"
+    },
+    {
+      "row": "py-sdk/N3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:89"
+    },
+    {
+      "row": "py-sdk/N3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:89"
+    },
+    {
+      "row": "py-sdk/N4",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:90"
+    },
+    {
+      "row": "py-sdk/N4",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:90"
+    },
+    {
+      "row": "py-sdk/N4",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:90"
+    },
+    {
+      "row": "py-sdk/N4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:90"
+    },
+    {
+      "row": "py-sdk/N4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:90"
+    },
+    {
+      "row": "py-sdk/N5",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:91"
+    },
+    {
+      "row": "py-sdk/N5",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:91"
+    },
+    {
+      "row": "py-sdk/N5",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:91"
+    },
+    {
+      "row": "py-sdk/N5",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:91"
+    },
+    {
+      "row": "py-sdk/N5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:91"
+    },
+    {
+      "row": "py-sdk/E1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:97"
+    },
+    {
+      "row": "py-sdk/E1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:97"
+    },
+    {
+      "row": "py-sdk/E1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:97"
+    },
+    {
+      "row": "py-sdk/E1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:97"
+    },
+    {
+      "row": "py-sdk/E1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:97"
+    },
+    {
+      "row": "py-sdk/E2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:98"
+    },
+    {
+      "row": "py-sdk/E2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:98"
+    },
+    {
+      "row": "py-sdk/E2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:98"
+    },
+    {
+      "row": "py-sdk/E2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:98"
+    },
+    {
+      "row": "py-sdk/E2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:98"
+    },
+    {
+      "row": "py-sdk/E3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:99"
+    },
+    {
+      "row": "py-sdk/E3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:99"
+    },
+    {
+      "row": "py-sdk/E3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:99"
+    },
+    {
+      "row": "py-sdk/E3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:99"
+    },
+    {
+      "row": "py-sdk/E3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:99"
+    },
+    {
+      "row": "py-sdk/P1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:105"
+    },
+    {
+      "row": "py-sdk/P1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:105"
+    },
+    {
+      "row": "py-sdk/P1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:105"
+    },
+    {
+      "row": "py-sdk/P1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:105"
+    },
+    {
+      "row": "py-sdk/P1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:105"
+    },
+    {
+      "row": "py-sdk/P2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:106"
+    },
+    {
+      "row": "py-sdk/P2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:106"
+    },
+    {
+      "row": "py-sdk/P2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:106"
+    },
+    {
+      "row": "py-sdk/P2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:106"
+    },
+    {
+      "row": "py-sdk/P2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:106"
+    },
+    {
+      "row": "py-sdk/P3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:107"
+    },
+    {
+      "row": "py-sdk/P3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:107"
+    },
+    {
+      "row": "py-sdk/P3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:107"
+    },
+    {
+      "row": "py-sdk/P3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:107"
+    },
+    {
+      "row": "py-sdk/P3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:107"
+    },
+    {
+      "row": "py-sdk/R1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:113"
+    },
+    {
+      "row": "py-sdk/R1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:113"
+    },
+    {
+      "row": "py-sdk/R1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:113"
+    },
+    {
+      "row": "py-sdk/R1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:113"
+    },
+    {
+      "row": "py-sdk/R1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:113"
+    },
+    {
+      "row": "py-sdk/R2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:114"
+    },
+    {
+      "row": "py-sdk/R2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:114"
+    },
+    {
+      "row": "py-sdk/R2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:114"
+    },
+    {
+      "row": "py-sdk/R2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:114"
+    },
+    {
+      "row": "py-sdk/R2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:114"
+    },
+    {
+      "row": "py-sdk/R3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:115"
+    },
+    {
+      "row": "py-sdk/R3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:115"
+    },
+    {
+      "row": "py-sdk/R3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:115"
+    },
+    {
+      "row": "py-sdk/R3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:115"
+    },
+    {
+      "row": "py-sdk/R3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:115"
+    },
+    {
+      "row": "py-sdk/A1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:121"
+    },
+    {
+      "row": "py-sdk/A1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:121"
+    },
+    {
+      "row": "py-sdk/A1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:121"
+    },
+    {
+      "row": "py-sdk/A1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:121"
+    },
+    {
+      "row": "py-sdk/A1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:121"
+    },
+    {
+      "row": "py-sdk/A2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:122"
+    },
+    {
+      "row": "py-sdk/A2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:122"
+    },
+    {
+      "row": "py-sdk/A2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:122"
+    },
+    {
+      "row": "py-sdk/A2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:122"
+    },
+    {
+      "row": "py-sdk/A2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:122"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:123"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:123"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:123"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:123"
+    },
+    {
+      "row": "py-sdk/A3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:123"
+    },
+    {
+      "row": "py-sdk/S1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:129"
+    },
+    {
+      "row": "py-sdk/S1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:129"
+    },
+    {
+      "row": "py-sdk/S1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:129"
+    },
+    {
+      "row": "py-sdk/S1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:129"
+    },
+    {
+      "row": "py-sdk/S1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:129"
+    },
+    {
+      "row": "py-sdk/S2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:130"
+    },
+    {
+      "row": "py-sdk/S2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:130"
+    },
+    {
+      "row": "py-sdk/S2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:130"
+    },
+    {
+      "row": "py-sdk/S2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:130"
+    },
+    {
+      "row": "py-sdk/S2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:130"
+    },
+    {
+      "row": "py-sdk/T1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:136"
+    },
+    {
+      "row": "py-sdk/T1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:136"
+    },
+    {
+      "row": "py-sdk/T1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:136"
+    },
+    {
+      "row": "py-sdk/T1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:136"
+    },
+    {
+      "row": "py-sdk/T1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:136"
+    },
+    {
+      "row": "py-sdk/T2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:137"
+    },
+    {
+      "row": "py-sdk/T2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:137"
+    },
+    {
+      "row": "py-sdk/T2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:137"
+    },
+    {
+      "row": "py-sdk/T2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:137"
+    },
+    {
+      "row": "py-sdk/T2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:137"
+    },
+    {
+      "row": "py-sdk/T3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:138"
+    },
+    {
+      "row": "py-sdk/T3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:138"
+    },
+    {
+      "row": "py-sdk/T3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:138"
+    },
+    {
+      "row": "py-sdk/T3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:138"
+    },
+    {
+      "row": "py-sdk/T3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:138"
+    },
+    {
+      "row": "py-sdk/T4",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:139"
+    },
+    {
+      "row": "py-sdk/T4",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:139"
+    },
+    {
+      "row": "py-sdk/T4",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:139"
+    },
+    {
+      "row": "py-sdk/T4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:139"
+    },
+    {
+      "row": "py-sdk/T4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:139"
+    },
+    {
+      "row": "py-sdk/T5",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:140"
+    },
+    {
+      "row": "py-sdk/T5",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:140"
+    },
+    {
+      "row": "py-sdk/T5",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "na",
+      "source": "regrade/grade-py-sdk.md:140"
+    },
+    {
+      "row": "py-sdk/T5",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:140"
+    },
+    {
+      "row": "py-sdk/T5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:140"
+    },
+    {
+      "row": "py-sdk/T6",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:141"
+    },
+    {
+      "row": "py-sdk/T6",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:141"
+    },
+    {
+      "row": "py-sdk/T6",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:141"
+    },
+    {
+      "row": "py-sdk/T6",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:141"
+    },
+    {
+      "row": "py-sdk/T6",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:141"
+    },
+    {
+      "row": "py-sdk/C1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:147"
+    },
+    {
+      "row": "py-sdk/C1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:147"
+    },
+    {
+      "row": "py-sdk/C1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:147"
+    },
+    {
+      "row": "py-sdk/C1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:147"
+    },
+    {
+      "row": "py-sdk/C1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:147"
+    },
+    {
+      "row": "py-sdk/C2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:148"
+    },
+    {
+      "row": "py-sdk/C2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:148"
+    },
+    {
+      "row": "py-sdk/C2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:148"
+    },
+    {
+      "row": "py-sdk/C2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:148"
+    },
+    {
+      "row": "py-sdk/C2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:148"
+    },
+    {
+      "row": "py-sdk/C3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:149"
+    },
+    {
+      "row": "py-sdk/C3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:149"
+    },
+    {
+      "row": "py-sdk/C3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:149"
+    },
+    {
+      "row": "py-sdk/C3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:149"
+    },
+    {
+      "row": "py-sdk/C3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:149"
+    },
+    {
+      "row": "py-sdk/C4",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:150"
+    },
+    {
+      "row": "py-sdk/C4",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:150"
+    },
+    {
+      "row": "py-sdk/C4",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:150"
+    },
+    {
+      "row": "py-sdk/C4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:150"
+    },
+    {
+      "row": "py-sdk/C4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:150"
+    },
+    {
+      "row": "py-sdk/C5",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:151"
+    },
+    {
+      "row": "py-sdk/C5",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:151"
+    },
+    {
+      "row": "py-sdk/C5",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:151"
+    },
+    {
+      "row": "py-sdk/C5",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:151"
+    },
+    {
+      "row": "py-sdk/C5",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:151"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:152"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:152"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:152"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:152"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:152"
+    },
+    {
+      "row": "py-sdk/L1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:158"
+    },
+    {
+      "row": "py-sdk/L1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:158"
+    },
+    {
+      "row": "py-sdk/L1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:158"
+    },
+    {
+      "row": "py-sdk/L1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:158"
+    },
+    {
+      "row": "py-sdk/L1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:158"
+    },
+    {
+      "row": "py-sdk/L2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:159"
+    },
+    {
+      "row": "py-sdk/L2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:159"
+    },
+    {
+      "row": "py-sdk/L2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:159"
+    },
+    {
+      "row": "py-sdk/L2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:159"
+    },
+    {
+      "row": "py-sdk/L2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:159"
+    },
+    {
+      "row": "py-sdk/L3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:160"
+    },
+    {
+      "row": "py-sdk/L3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:160"
+    },
+    {
+      "row": "py-sdk/L3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:160"
+    },
+    {
+      "row": "py-sdk/L3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:160"
+    },
+    {
+      "row": "py-sdk/L3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:160"
+    },
+    {
+      "row": "py-sdk/L4",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:161"
+    },
+    {
+      "row": "py-sdk/L4",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:161"
+    },
+    {
+      "row": "py-sdk/L4",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:161"
+    },
+    {
+      "row": "py-sdk/L4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:161"
+    },
+    {
+      "row": "py-sdk/L4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:161"
+    },
+    {
+      "row": "py-sdk/X1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:167"
+    },
+    {
+      "row": "py-sdk/X1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:167"
+    },
+    {
+      "row": "py-sdk/X1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:167"
+    },
+    {
+      "row": "py-sdk/X1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:167"
+    },
+    {
+      "row": "py-sdk/X1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:167"
+    },
+    {
+      "row": "py-sdk/X2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:168"
+    },
+    {
+      "row": "py-sdk/X2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:168"
+    },
+    {
+      "row": "py-sdk/X2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:168"
+    },
+    {
+      "row": "py-sdk/X2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:168"
+    },
+    {
+      "row": "py-sdk/X2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:168"
+    },
+    {
+      "row": "py-sdk/X3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:169"
+    },
+    {
+      "row": "py-sdk/X3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:169"
+    },
+    {
+      "row": "py-sdk/X3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:169"
+    },
+    {
+      "row": "py-sdk/X3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:169"
+    },
+    {
+      "row": "py-sdk/X3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:169"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:175"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:175"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:175"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:175"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:175"
+    },
+    {
+      "row": "py-sdk/D2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:176"
+    },
+    {
+      "row": "py-sdk/D2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:176"
+    },
+    {
+      "row": "py-sdk/D2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:176"
+    },
+    {
+      "row": "py-sdk/D2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:176"
+    },
+    {
+      "row": "py-sdk/D2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:176"
+    },
+    {
+      "row": "py-sdk/D3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:177"
+    },
+    {
+      "row": "py-sdk/D3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:177"
+    },
+    {
+      "row": "py-sdk/D3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:177"
+    },
+    {
+      "row": "py-sdk/D3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:177"
+    },
+    {
+      "row": "py-sdk/D3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:177"
+    },
+    {
+      "row": "py-sdk/D4",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:178"
+    },
+    {
+      "row": "py-sdk/D4",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:178"
+    },
+    {
+      "row": "py-sdk/D4",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:178"
+    },
+    {
+      "row": "py-sdk/D4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:178"
+    },
+    {
+      "row": "py-sdk/D4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:178"
+    },
+    {
+      "row": "py-sdk/V1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:184"
+    },
+    {
+      "row": "py-sdk/V1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:184"
+    },
+    {
+      "row": "py-sdk/V1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:184"
+    },
+    {
+      "row": "py-sdk/V1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-py-sdk.md:184"
+    },
+    {
+      "row": "py-sdk/V1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:184"
+    },
+    {
+      "row": "py-sdk/V2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:185"
+    },
+    {
+      "row": "py-sdk/V2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:185"
+    },
+    {
+      "row": "py-sdk/V2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:185"
+    },
+    {
+      "row": "py-sdk/V2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:185"
+    },
+    {
+      "row": "py-sdk/V2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:185"
+    },
+    {
+      "row": "py-sdk/V3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:186"
+    },
+    {
+      "row": "py-sdk/V3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:186"
+    },
+    {
+      "row": "py-sdk/V3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:186"
+    },
+    {
+      "row": "py-sdk/V3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:186"
+    },
+    {
+      "row": "py-sdk/V3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:186"
+    },
+    {
+      "row": "py-sdk/V4",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:187"
+    },
+    {
+      "row": "py-sdk/V4",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:187"
+    },
+    {
+      "row": "py-sdk/V4",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:187"
+    },
+    {
+      "row": "py-sdk/V4",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:187"
+    },
+    {
+      "row": "py-sdk/V4",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:187"
+    },
+    {
+      "row": "py-sdk/G1",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:193"
+    },
+    {
+      "row": "py-sdk/G1",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:193"
+    },
+    {
+      "row": "py-sdk/G1",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:193"
+    },
+    {
+      "row": "py-sdk/G1",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:193"
+    },
+    {
+      "row": "py-sdk/G1",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:193"
+    },
+    {
+      "row": "py-sdk/G2",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:194"
+    },
+    {
+      "row": "py-sdk/G2",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:194"
+    },
+    {
+      "row": "py-sdk/G2",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:194"
+    },
+    {
+      "row": "py-sdk/G2",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:194"
+    },
+    {
+      "row": "py-sdk/G2",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:194"
+    },
+    {
+      "row": "py-sdk/G3",
+      "subject": "H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:195"
+    },
+    {
+      "row": "py-sdk/G3",
+      "subject": "Rs",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:195"
+    },
+    {
+      "row": "py-sdk/G3",
+      "subject": "O",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:195"
+    },
+    {
+      "row": "py-sdk/G3",
+      "subject": "New",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:195"
+    },
+    {
+      "row": "py-sdk/G3",
+      "subject": "Old",
+      "kind": "old",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:195"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "Report",
+      "kind": "verification",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:410"
+    },
+    {
+      "row": "py-sdk/D1",
+      "subject": "My call",
+      "kind": "verification",
+      "regrade": "fail",
+      "source": "regrade/grade-py-sdk.md:410"
+    },
+    {
+      "row": "py-sdk/A1",
+      "subject": "Report",
+      "kind": "verification",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:411"
+    },
+    {
+      "row": "py-sdk/A1",
+      "subject": "My call",
+      "kind": "verification",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:411"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "Report",
+      "kind": "verification",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:412"
+    },
+    {
+      "row": "py-sdk/C6",
+      "subject": "My call",
+      "kind": "verification",
+      "regrade": "partial",
+      "source": "regrade/grade-py-sdk.md:412"
+    }
+  ]
+}

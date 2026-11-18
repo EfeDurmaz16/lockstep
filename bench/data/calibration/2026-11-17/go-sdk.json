@@ -1,0 +1,1411 @@
+{
+  "schema": "bench.calibration/v1",
+  "area": "go-sdk",
+  "report": "experiments/research/2026-11-17/regrade/grade-go-sdk.md",
+  "extractedBy": "bench/truth/import/calibration.mjs",
+  "note": "One cell per rubric row and regrade column. Columns are the regrade's kits or its worst-of column, as the table header names them.",
+  "rows": 50,
+  "rowsWithCells": 50,
+  "cells": [
+    {
+      "row": "go-sdk/N1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:131"
+    },
+    {
+      "row": "go-sdk/N1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:131"
+    },
+    {
+      "row": "go-sdk/N1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:131"
+    },
+    {
+      "row": "go-sdk/N2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:132"
+    },
+    {
+      "row": "go-sdk/N2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:132"
+    },
+    {
+      "row": "go-sdk/N2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:132"
+    },
+    {
+      "row": "go-sdk/N3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:133"
+    },
+    {
+      "row": "go-sdk/N3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:133"
+    },
+    {
+      "row": "go-sdk/N3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:133"
+    },
+    {
+      "row": "go-sdk/N4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:134"
+    },
+    {
+      "row": "go-sdk/N4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-go-sdk.md:134"
+    },
+    {
+      "row": "go-sdk/N4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:134"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:135"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:135"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:135"
+    },
+    {
+      "row": "go-sdk/E2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:136"
+    },
+    {
+      "row": "go-sdk/E2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:136"
+    },
+    {
+      "row": "go-sdk/E2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:136"
+    },
+    {
+      "row": "go-sdk/E3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:137"
+    },
+    {
+      "row": "go-sdk/E3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:137"
+    },
+    {
+      "row": "go-sdk/E3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:137"
+    },
+    {
+      "row": "go-sdk/E4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:138"
+    },
+    {
+      "row": "go-sdk/E4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:138"
+    },
+    {
+      "row": "go-sdk/E4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:138"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:139"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:139"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:139"
+    },
+    {
+      "row": "go-sdk/P2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:140"
+    },
+    {
+      "row": "go-sdk/P2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:140"
+    },
+    {
+      "row": "go-sdk/P2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:140"
+    },
+    {
+      "row": "go-sdk/P3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:141"
+    },
+    {
+      "row": "go-sdk/P3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:141"
+    },
+    {
+      "row": "go-sdk/P3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:141"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:142"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:142"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:142"
+    },
+    {
+      "row": "go-sdk/R2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:143"
+    },
+    {
+      "row": "go-sdk/R2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:143"
+    },
+    {
+      "row": "go-sdk/R2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:143"
+    },
+    {
+      "row": "go-sdk/R3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:144"
+    },
+    {
+      "row": "go-sdk/R3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:144"
+    },
+    {
+      "row": "go-sdk/R3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:144"
+    },
+    {
+      "row": "go-sdk/R4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:145"
+    },
+    {
+      "row": "go-sdk/R4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:145"
+    },
+    {
+      "row": "go-sdk/R4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:145"
+    },
+    {
+      "row": "go-sdk/A1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:146"
+    },
+    {
+      "row": "go-sdk/A1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:146"
+    },
+    {
+      "row": "go-sdk/A1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:146"
+    },
+    {
+      "row": "go-sdk/A2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:147"
+    },
+    {
+      "row": "go-sdk/A2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:147"
+    },
+    {
+      "row": "go-sdk/A2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:147"
+    },
+    {
+      "row": "go-sdk/A3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:148"
+    },
+    {
+      "row": "go-sdk/A3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:148"
+    },
+    {
+      "row": "go-sdk/A3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:148"
+    },
+    {
+      "row": "go-sdk/A4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-go-sdk.md:149"
+    },
+    {
+      "row": "go-sdk/A4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-go-sdk.md:149"
+    },
+    {
+      "row": "go-sdk/A4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-go-sdk.md:149"
+    },
+    {
+      "row": "go-sdk/S1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:150"
+    },
+    {
+      "row": "go-sdk/S1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:150"
+    },
+    {
+      "row": "go-sdk/S1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:150"
+    },
+    {
+      "row": "go-sdk/S2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:151"
+    },
+    {
+      "row": "go-sdk/S2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:151"
+    },
+    {
+      "row": "go-sdk/S2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:151"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:152"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:152"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:152"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:153"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:153"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:153"
+    },
+    {
+      "row": "go-sdk/T3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:154"
+    },
+    {
+      "row": "go-sdk/T3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:154"
+    },
+    {
+      "row": "go-sdk/T3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:154"
+    },
+    {
+      "row": "go-sdk/T4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:155"
+    },
+    {
+      "row": "go-sdk/T4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:155"
+    },
+    {
+      "row": "go-sdk/T4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:155"
+    },
+    {
+      "row": "go-sdk/T5",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:156"
+    },
+    {
+      "row": "go-sdk/T5",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:156"
+    },
+    {
+      "row": "go-sdk/T5",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:156"
+    },
+    {
+      "row": "go-sdk/T6",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:157"
+    },
+    {
+      "row": "go-sdk/T6",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:157"
+    },
+    {
+      "row": "go-sdk/T6",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:157"
+    },
+    {
+      "row": "go-sdk/T7",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:158"
+    },
+    {
+      "row": "go-sdk/T7",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:158"
+    },
+    {
+      "row": "go-sdk/T7",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:158"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:159"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:159"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:159"
+    },
+    {
+      "row": "go-sdk/C2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:160"
+    },
+    {
+      "row": "go-sdk/C2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:160"
+    },
+    {
+      "row": "go-sdk/C2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:160"
+    },
+    {
+      "row": "go-sdk/C3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:161"
+    },
+    {
+      "row": "go-sdk/C3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:161"
+    },
+    {
+      "row": "go-sdk/C3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:161"
+    },
+    {
+      "row": "go-sdk/C4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:162"
+    },
+    {
+      "row": "go-sdk/C4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:162"
+    },
+    {
+      "row": "go-sdk/C4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:162"
+    },
+    {
+      "row": "go-sdk/TL1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:163"
+    },
+    {
+      "row": "go-sdk/TL1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:163"
+    },
+    {
+      "row": "go-sdk/TL1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:163"
+    },
+    {
+      "row": "go-sdk/TL2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:164"
+    },
+    {
+      "row": "go-sdk/TL2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:164"
+    },
+    {
+      "row": "go-sdk/TL2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:164"
+    },
+    {
+      "row": "go-sdk/TL3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:165"
+    },
+    {
+      "row": "go-sdk/TL3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:165"
+    },
+    {
+      "row": "go-sdk/TL3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:165"
+    },
+    {
+      "row": "go-sdk/TL4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-go-sdk.md:166"
+    },
+    {
+      "row": "go-sdk/TL4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-go-sdk.md:166"
+    },
+    {
+      "row": "go-sdk/TL4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "fail",
+      "source": "regrade/grade-go-sdk.md:166"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:167"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:167"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:167"
+    },
+    {
+      "row": "go-sdk/TS2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:168"
+    },
+    {
+      "row": "go-sdk/TS2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:168"
+    },
+    {
+      "row": "go-sdk/TS2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:168"
+    },
+    {
+      "row": "go-sdk/TS3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:169"
+    },
+    {
+      "row": "go-sdk/TS3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:169"
+    },
+    {
+      "row": "go-sdk/TS3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:169"
+    },
+    {
+      "row": "go-sdk/TS4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:170"
+    },
+    {
+      "row": "go-sdk/TS4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:170"
+    },
+    {
+      "row": "go-sdk/TS4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:170"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:171"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:171"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:171"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:172"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:172"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:172"
+    },
+    {
+      "row": "go-sdk/D3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:173"
+    },
+    {
+      "row": "go-sdk/D3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:173"
+    },
+    {
+      "row": "go-sdk/D3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:173"
+    },
+    {
+      "row": "go-sdk/V1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:174"
+    },
+    {
+      "row": "go-sdk/V1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:174"
+    },
+    {
+      "row": "go-sdk/V1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:174"
+    },
+    {
+      "row": "go-sdk/V2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:175"
+    },
+    {
+      "row": "go-sdk/V2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:175"
+    },
+    {
+      "row": "go-sdk/V2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:175"
+    },
+    {
+      "row": "go-sdk/V3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:176"
+    },
+    {
+      "row": "go-sdk/V3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:176"
+    },
+    {
+      "row": "go-sdk/V3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:176"
+    },
+    {
+      "row": "go-sdk/V4",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:177"
+    },
+    {
+      "row": "go-sdk/V4",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:177"
+    },
+    {
+      "row": "go-sdk/V4",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:177"
+    },
+    {
+      "row": "go-sdk/AG1",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:178"
+    },
+    {
+      "row": "go-sdk/AG1",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:178"
+    },
+    {
+      "row": "go-sdk/AG1",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:178"
+    },
+    {
+      "row": "go-sdk/AG2",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:179"
+    },
+    {
+      "row": "go-sdk/AG2",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:179"
+    },
+    {
+      "row": "go-sdk/AG2",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:179"
+    },
+    {
+      "row": "go-sdk/AG3",
+      "subject": "New H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:180"
+    },
+    {
+      "row": "go-sdk/AG3",
+      "subject": "New A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:180"
+    },
+    {
+      "row": "go-sdk/AG3",
+      "subject": "New G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:180"
+    },
+    {
+      "row": "go-sdk/N1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:214"
+    },
+    {
+      "row": "go-sdk/N1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:214"
+    },
+    {
+      "row": "go-sdk/N1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:214"
+    },
+    {
+      "row": "go-sdk/N1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:214"
+    },
+    {
+      "row": "go-sdk/N1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:214"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:215"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:215"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:215"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:215"
+    },
+    {
+      "row": "go-sdk/T1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:215"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:216"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:216"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:216"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:216"
+    },
+    {
+      "row": "go-sdk/C1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:216"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:217"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:217"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:217"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:217"
+    },
+    {
+      "row": "go-sdk/T2",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:217"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:218"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:218"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:218"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:218"
+    },
+    {
+      "row": "go-sdk/E1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:218"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:219"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:219"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:219"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:219"
+    },
+    {
+      "row": "go-sdk/P1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:219"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:220"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:220"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:220"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:220"
+    },
+    {
+      "row": "go-sdk/R1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:220"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:221"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:221"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:221"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:221"
+    },
+    {
+      "row": "go-sdk/D1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:221"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:222"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:222"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:222"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:222"
+    },
+    {
+      "row": "go-sdk/D2",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:222"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "go-github (hand-made)",
+      "kind": "exemplar",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:223"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "anthropic-sdk-go (Stainless)",
+      "kind": "exemplar",
+      "regrade": "partial",
+      "source": "regrade/grade-go-sdk.md:223"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "Lockstep H",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:223"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "Lockstep A",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:223"
+    },
+    {
+      "row": "go-sdk/TS1",
+      "subject": "Lockstep G",
+      "kind": "lockstep",
+      "regrade": "pass",
+      "source": "regrade/grade-go-sdk.md:223"
+    }
+  ]
+}
