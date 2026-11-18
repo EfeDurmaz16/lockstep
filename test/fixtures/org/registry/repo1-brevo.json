@@ -1,0 +1,41 @@
+{
+ "name": "repo1.maven.org com/brevo/brevo, recorded 2026-11-18 (the pom trimmed to its coordinates and scm)",
+ "steps": [
+  {
+   "id": "metadata",
+   "match": {
+    "method": "GET",
+    "path": "/maven2/com/brevo/brevo/maven-metadata.xml"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/xml"
+     },
+     "body": {
+      "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<metadata>\n  <groupId>com.brevo</groupId>\n  <artifactId>brevo</artifactId>\n  <versioning>\n    <latest>1.1.11</latest>\n    <release>1.1.11</release>\n    <versions>\n      <version>1.0.0</version>\n      <version>1.1.0</version>\n      <version>1.1.1</version>\n      <version>1.1.2</version>\n      <version>1.1.3</version>\n      <version>1.1.4</version>\n      <version>1.1.5</version>\n      <version>1.1.6</version>\n      <version>1.1.7</version>\n      <version>1.1.8</version>\n      <version>1.1.9</version>\n      <version>1.1.10</version>\n      <version>1.1.11</version>\n    </versions>\n    <lastUpdated>20261029100853</lastUpdated>\n  </versioning>\n</metadata>\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "pom",
+   "match": {
+    "method": "GET",
+    "path": "/maven2/com/brevo/brevo/1.1.11/brevo-1.1.11.pom"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/xml"
+     },
+     "body": {
+      "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project>\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>com.brevo</groupId>\n  <artifactId>brevo</artifactId>\n  <version>1.1.11</version>\n  <scm>\n        <connection>scm:git@github.com:getbrevo/brevo-java.git</connection>\n        <developerConnection>scm:git:git@github.com:getbrevo/brevo-java.git</developerConnection>\n        <url>https://github.com/getbrevo/brevo-java</url>\n    </scm>\n</project>\n"
+     }
+    }
+   ]
+  }
+ ]
+}

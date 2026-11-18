@@ -1,0 +1,10 @@
+{
+  "name": "@acme/cli",
+  "version": "2.1.0",
+  "bin": {
+    "acme": "bin/acme.js"
+  },
+  "dependencies": {
+    "@acme/sdk": "^2.0.0"
+  }
+}

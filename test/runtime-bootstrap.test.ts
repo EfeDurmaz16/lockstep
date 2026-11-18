@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterAll, describe, expect, it } from "vitest";
+import { githubCredentialName } from "../src/org/github.js";
 import { bootstrapRuntime, extractRuntimeFlags, RuntimeFlagError } from "../src/runtime/bootstrap.js";
 import { CredentialRefused } from "../src/runtime/credentials.js";
 
@@ -187,5 +188,14 @@ describe("bootstrapRuntime", () => {
     expect(runner.runtime.creds.get("GH_TOKEN")!.origins).toEqual(["https://github.example.test"]);
     const fromFile = await bootstrapRuntime(["sync", "--env-file", "gh.env"], fakeProcess(cwd, { ...BASE_ENV, LOCKSTEP_GITHUB_TOKEN: "ghs_value_three" }).proc);
     expect(fromFile.runtime.creds.get("LOCKSTEP_GITHUB_TOKEN")!.origins).toEqual(["https://api.github.com"]);
+  });
+
+  it("hands the org reader the GitHub token bootstrap registered: LOCKSTEP_GITHUB_TOKEN first, then GITHUB_TOKEN, then GH_TOKEN", async () => {
+    const cwd = folder();
+    const both = await bootstrapRuntime(["org", "acme"], fakeProcess(cwd, { ...BASE_ENV, GH_TOKEN: "ghs_value_four", GITHUB_TOKEN: "ghs_value_five" }).proc);
+    expect(githubCredentialName(both.runtime)).toBe("GITHUB_TOKEN");
+    const all = await bootstrapRuntime(["org", "acme"], fakeProcess(cwd, { ...BASE_ENV, GH_TOKEN: "ghs_value_four", LOCKSTEP_GITHUB_TOKEN: "ghs_value_six" }).proc);
+    expect(githubCredentialName(all.runtime)).toBe("LOCKSTEP_GITHUB_TOKEN");
+    expect(githubCredentialName((await bootstrapRuntime(["org", "acme"], fakeProcess(cwd, BASE_ENV).proc)).runtime)).toBeUndefined();
   });
 });

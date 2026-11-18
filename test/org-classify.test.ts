@@ -1,0 +1,172 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { classifyRepo, type Classification } from "../src/org/classify.js";
+import type { RegistryFact } from "../src/org/registry.js";
+import { localRepoView } from "../src/org/repo-view.js";
+import type { RepoListing } from "../src/org/types.js";
+import { detectGenerator } from "../src/read/dialects/fingerprint.js";
+import { ORG_FIXTURES } from "./fixtures/org/scripts.js";
+
+const NOW = new Date("2026-11-18T12:00:00Z");
+
+function listing(name: string, extra: Partial<RepoListing> = {}): RepoListing {
+  return { owner: "acme", name, description: "", language: null, topics: [], archived: false, fork: false, disabled: false, sizeKb: 40, pushedAt: "2026-10-01T00:00:00Z", defaultBranch: "main", homepage: "", stars: 3, ...extra };
+}
+
+async function classify(dir: string, repo: RepoListing, extra: Parameters<typeof classifyRepo>[4] = {}): Promise<Classification> {
+  const view = localRepoView(join(ORG_FIXTURES, dir));
+  return classifyRepo(repo, view, await detectGenerator(view), ["acme"], { now: NOW, ...extra });
+}
+
+function rules(result: Classification): string[] {
+  return result.because.map((evidence) => evidence.rule);
+}
+
+describe("org classify: kind", () => {
+  it("sdk from a generator marker", async () => {
+    const result = await classify("markers/stainless", listing("acme-node", { language: "TypeScript" }));
+    expect(result).toMatchObject({ kind: "sdk", language: "typescript", parts: [] });
+    expect(result.because).toContainEqual({ rule: "kind:sdk-generator-marker", file: ".stats.yml", text: "stainless" });
+  });
+
+  it("sdk from a publishable library manifest and a listing score of 3 or more", async () => {
+    const result = await classify("classify/sdk-hand", listing("acme-node", { language: "TypeScript", description: "Official Node.js client library" }));
+    expect(result).toMatchObject({ kind: "sdk", language: "typescript" });
+    expect(result.because).toContainEqual({ rule: "kind:sdk-library-manifest", file: "package.json", text: "npm:acme, listing score 7" });
+  });
+
+  it("sdk with no package manifest when the listing calls it a client and it holds source files", async () => {
+    const result = await classify("classify/sdk-no-manifest", listing("acme-api-ruby", { language: "Ruby", description: "Acme API - Ruby Client" }));
+    expect(result).toMatchObject({ kind: "sdk", language: "ruby" });
+    expect(result.because).toContainEqual({ rule: "kind:sdk-listing-and-source", file: "https://github.com/acme/acme-api-ruby", text: "Acme API - Ruby Client; 3 source files" });
+  });
+
+  it("not sdk for a published package with no SDK role in its name, topics or description", async () => {
+    const result = await classify("classify/build-tool", listing("zenith", { language: "TypeScript", topics: ["build", "javascript", "js", "monorepo"], description: "Lightning-fast javascript monorepo build tool" }));
+    expect(result.kind).toBe("other");
+  });
+
+  it("cli from a bin the README runs as a command", async () => {
+    const result = await classify("classify/cli", listing("acme-cli", { language: "JavaScript" }));
+    expect(result.kind).toBe("cli");
+    expect(result.because).toContainEqual({ rule: "kind:cli-bin", file: "package.json", text: "bin acme" });
+    expect(result.because).toContainEqual({ rule: "kind:cli-readme-command", file: "README.md", line: 5, text: "$ acme forms list --json" });
+  });
+
+  it("cli from a bin the README shows in inline code with an argument (modeled on getbrevo/brevo-cli)", async () => {
+    const result = await classify("classify/cli-inline", listing("acme-cli", { language: "TypeScript", description: "Acme Developer CLI" }));
+    expect(result.kind).toBe("cli");
+    expect(result.because).toContainEqual({ rule: "kind:cli-readme-command", file: "README.md", line: 5, text: "> Upgrade with `npm install -g @acme/cli@latest`, then run `acme app upload` again." });
+  });
+
+  it("cli from a Go main package the README runs", async () => {
+    const result = await classify("classify/go-cli", listing("acmectl", { language: "Go" }));
+    expect(result).toMatchObject({ kind: "cli", language: "go" });
+    expect(result.because).toContainEqual({ rule: "kind:cli-go-main", file: "main.go", text: "acmectl" });
+  });
+
+  it("an sdk that also ships a cli is an sdk with a cli part", async () => {
+    const result = await classify("classify/python-sdk-with-cli", listing("acme-python", { language: "Python", description: "The official Python library for the Acme API" }));
+    expect(result).toMatchObject({ kind: "sdk", language: "python" });
+    expect(result.parts).toEqual([
+      {
+        kind: "cli",
+        language: "python",
+        dir: "",
+        because: [
+          { rule: "kind:cli-bin", file: "pyproject.toml", text: "bin acme" },
+          { rule: "kind:cli-readme-command", file: "README.md", line: 6, text: "acme --help" },
+        ],
+      },
+    ]);
+  });
+
+  it("mcp from an MCP SDK dependency", async () => {
+    const result = await classify("classify/mcp", listing("acme-mcp-server", { language: "TypeScript" }));
+    expect(result.kind).toBe("mcp");
+    expect(result.because).toContainEqual({ rule: "kind:mcp-dependency", file: "package.json", text: "@modelcontextprotocol/sdk ^1.0.0" });
+  });
+
+  it("mcp for the settings of a hosted MCP server in a repository named mcp", async () => {
+    const result = await classify("classify/mcp-hosted", listing("mcp-server"));
+    expect(result.kind).toBe("mcp");
+    expect(result.because).toContainEqual({ rule: "kind:mcp-name-and-server-config", file: "gemini-extension.json", line: 4, text: '"mcpServers": {' });
+  });
+
+  it("spec from a root OpenAPI file and few source files", async () => {
+    const result = await classify("classify/spec", listing("acme-openapi"));
+    expect(result.kind).toBe("spec");
+    expect(result.because).toContainEqual({ rule: "kind:spec-openapi", file: "openapi.yaml", line: 1, text: "openapi: 3.1.0" });
+    expect(rules(result)).toContain("kind:spec-few-source-files");
+  });
+
+  it("docs from a docs site config at the root", async () => {
+    const result = await classify("classify/docs", listing("acme-docs"));
+    expect(result.kind).toBe("docs");
+    expect(result.because).toContainEqual({ rule: "kind:docs-site-config", file: "docusaurus.config.ts" });
+  });
+
+  it("other for everything else", async () => {
+    const result = await classify("classify/other", listing("brand-assets"));
+    expect(result.kind).toBe("other");
+    expect(rules(result)).toContain("kind:other");
+  });
+});
+
+describe("org classify: provenance, first match wins", () => {
+  const deprecatedPackage: RegistryFact = {
+    ref: { system: "npm", name: "acme" },
+    status: "published",
+    sources: [{ name: "deps.dev", url: "https://api.deps.dev/v3/systems/npm/packages/acme", status: 200 }],
+    defaultVersion: "1.2.0",
+    versions: 4,
+    deprecated: true,
+    checkedAt: NOW.toISOString(),
+  };
+
+  it("archived, even when the description also says deprecated", async () => {
+    const result = await classify("classify/sdk-hand", listing("acme-node", { archived: true, description: "Deprecated, no longer maintained" }));
+    expect(result.provenance).toBe("archived");
+    expect(result.because).toContainEqual({ rule: "provenance:archived", file: "https://github.com/acme/acme-node", text: "GitHub marks the repository archived" });
+  });
+
+  it("deprecated from the description", async () => {
+    const result = await classify("classify/sdk-hand", listing("acme-node", { description: "Deprecated: use acme-js instead" }));
+    expect(result.provenance).toBe("deprecated");
+    expect(rules(result)).toContain("provenance:deprecated-description");
+  });
+
+  it("deprecated from the README's first lines", async () => {
+    const result = await classify("classify/deprecated-readme", listing("acme-ruby", { language: "Ruby" }));
+    expect(result.provenance).toBe("deprecated");
+    expect(result.because).toContainEqual({ rule: "provenance:deprecated-readme", file: "README.md", line: 3, text: "> **Deprecated.** This gem is no longer maintained; please use acme-ruby-v2 instead." });
+  });
+
+  it("deprecated from the registry, before community", async () => {
+    const result = await classify("classify/sdk-hand", listing("acme-node", { owner: "someone" }), { registry: [deprecatedPackage] });
+    expect(result.provenance).toBe("deprecated");
+    expect(result.because).toContainEqual({ rule: "provenance:deprecated-registry", file: "https://api.deps.dev/v3/systems/npm/packages/acme", text: "npm:acme 1.2.0 is marked deprecated" });
+  });
+
+  it("community when the repository is not under the company's logins, even if a vendor generated it", async () => {
+    const result = await classify("markers/stainless", listing("acme-node", { owner: "someone" }));
+    expect(result.provenance).toBe("community");
+    expect(result.because).toContainEqual({ rule: "provenance:community", text: "someone is not one of acme" });
+  });
+
+  it("vendor-generated for Stainless, Fern, Speakeasy and the other vendors", async () => {
+    for (const generator of ["stainless", "fern", "speakeasy", "apimatic"]) {
+      const result = await classify(`markers/${generator}`, listing("acme-sdk"));
+      expect(result.provenance).toBe("vendor-generated");
+      expect(result.because).toContainEqual(expect.objectContaining({ rule: "provenance:vendor-generated", text: generator }));
+    }
+  });
+
+  it("first-party for the rest, in-house generators and OpenAPI Generator run by the company included", async () => {
+    expect((await classify("classify/sdk-hand", listing("acme-node"))).provenance).toBe("first-party");
+    const openapi = await classify("markers/openapi-generator", listing("acme-python"));
+    expect(openapi.provenance).toBe("first-party");
+    expect(openapi.because).toContainEqual({ rule: "provenance:first-party", text: "under the company's login, built with openapi-generator" });
+    expect((await classify("markers/castiron", listing("acme-node"))).provenance).toBe("first-party");
+  });
+});

@@ -1,0 +1,185 @@
+import { rmSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { createRegistryClient, depsDevPackageUrl, githubRepoOf, nativeRegistryUrl, registryPageUrl, type RegistryClient } from "../src/org/registry.js";
+import { factStoreFromSnapshot, memoryFactStore, OfflineMiss, type FactStore } from "../src/org/store.js";
+import { createRunMeter } from "../src/org/types.js";
+import { DEFAULT_ENDPOINTS } from "../src/runtime/index.js";
+import type { RecordingServer, Script } from "../src/wirekit/index.js";
+import { loopbackContext, mergeScripts, orgScript, registryEndpoints, serve } from "./fixtures/org/scripts.js";
+
+const NOW = new Date("2026-11-18T12:00:00Z");
+const DEPS_DEV_DOWN: Script = { steps: [{ id: "deps.dev 500", match: { pathPattern: "^/v3/" }, respond: [{ status: 500, body: { text: "internal error" } }] }] };
+const NOT_FOUND = orgScript("depsdev/not-found.json");
+
+async function withRegistry(script: Script, run: (client: RegistryClient, server: RecordingServer, store: FactStore) => Promise<void>, store: FactStore = memoryFactStore(() => NOW)): Promise<void> {
+  const server = await serve(script);
+  const ctx = loopbackContext(registryEndpoints(server.url), { now: () => NOW });
+  try {
+    await run(createRegistryClient(ctx, store), server, store);
+  } finally {
+    await server.close();
+    rmSync(ctx.workspace.root, { recursive: true, force: true });
+  }
+}
+
+function paths(server: RecordingServer): string[] {
+  return server.exchanges().map((exchange) => exchange.request.path);
+}
+
+describe("org registry: deps.dev first, the native registry second", () => {
+  it("reads Brevo's Maven package as published with default 1.1.11 from deps.dev, without asking repo1", async () => {
+    await withRegistry(mergeScripts(orgScript("depsdev/maven-brevo.json"), orgScript("registry/repo1-brevo.json"), NOT_FOUND), async (client, server) => {
+      const fact = await client.lookupPackage({ system: "maven", name: "com.brevo:brevo" });
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "1.1.11", defaultPublishedAt: "2026-10-29T10:03:01.000Z", versions: 13, deprecated: false });
+      expect(fact.sourceRepo).toEqual({ url: "https://github.com/getbrevo/brevo-java", provenance: "UNVERIFIED_METADATA" });
+      expect(fact.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["deps.dev 200"]);
+      expect(paths(server)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo", "/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11"]);
+    });
+  });
+
+  it("still reads Brevo's Maven package as published when deps.dev answers 500, from repo1's maven-metadata.xml", async () => {
+    await withRegistry(mergeScripts(DEPS_DEV_DOWN, orgScript("registry/repo1-brevo.json"), NOT_FOUND), async (client, server) => {
+      const fact = await client.lookupPackage({ system: "maven", name: "com.brevo:brevo" });
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "1.1.11", defaultPublishedAt: "2026-10-29T10:08:53.000Z", versions: 13 });
+      expect(fact.sourceRepo?.url).toBe("https://github.com/getbrevo/brevo-java");
+      expect(fact.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["deps.dev 500", "maven-repo1 200", "maven-repo1 200"]);
+      expect(paths(server)).toContain("/maven2/com/brevo/brevo/maven-metadata.xml");
+      expect(paths(server).some((path) => path.includes("solrsearch"))).toBe(false);
+    });
+  });
+
+  it("calls a package deps.dev does not know and the native registry does know published", async () => {
+    await withRegistry(mergeScripts(orgScript("registry/npm-jotform.json"), NOT_FOUND), async (client) => {
+      const fact = await client.lookupPackage({ system: "npm", name: "jotform" });
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "1.0.1", versions: 16 });
+      expect(fact.defaultPublishedAt).toMatch(/^2023-12-27T/);
+      expect(githubRepoOf(fact.sourceRepo?.url)).toEqual({ owner: "jotform", name: "jotform-api-nodejs" });
+      expect(fact.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["deps.dev 404", "npm 200"]);
+    });
+  });
+
+  it("says not-found only when two sources agree, and unknown when one of them did not answer", async () => {
+    await withRegistry(NOT_FOUND, async (client) => {
+      const fact = await client.lookupPackage({ system: "npm", name: "no-such-package-lockstep-xyz" });
+      expect(fact.status).toBe("not-found");
+      expect(fact.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["deps.dev 404", "npm 404"]);
+    });
+    const npmDown: Script = { steps: [{ match: { path: "/no-such-package-lockstep-xyz" }, respond: [{ status: 503 }] }] };
+    await withRegistry(mergeScripts(npmDown, NOT_FOUND), async (client) => {
+      expect((await client.lookupPackage({ system: "npm", name: "no-such-package-lockstep-xyz" })).status).toBe("unknown");
+    });
+    await withRegistry(mergeScripts(DEPS_DEV_DOWN, NOT_FOUND), async (client) => {
+      const fact = await client.lookupPackage({ system: "npm", name: "no-such-package-lockstep-xyz" });
+      expect(fact.status).toBe("unknown");
+      expect(fact.detail).toContain("deps.dev 500");
+    });
+    // Nothing listens on the deps.dev endpoint: a network failure is unknown and is not kept in the store.
+    const store = memoryFactStore(() => NOW);
+    const ctx = loopbackContext({ ...registryEndpoints("http://127.0.0.1:9"), depsDev: "http://127.0.0.1:9" }, { now: () => NOW });
+    try {
+      const fact = await createRegistryClient(ctx, store).lookupPackage({ system: "rubygems", name: "nope" });
+      expect(fact.status).toBe("unknown");
+      expect(store.snapshot().entries).toHaveLength(0);
+    } finally {
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  it("needs the packagist.org page as the second source for Packagist, and reads a branch-only package as published", async () => {
+    await withRegistry(mergeScripts(orgScript("registry/packagist.json"), NOT_FOUND), async (client, server) => {
+      const missing = await client.lookupPackage({ system: "packagist", name: "jotform/no-such-package-lockstep" });
+      expect(missing.status).toBe("not-found");
+      expect(missing.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["packagist 404", "packagist 404"]);
+      expect(paths(server)).toContain("/packages/jotform/no-such-package-lockstep.json");
+      const branchOnly = await client.lookupPackage({ system: "packagist", name: "jotform/jotform-api-php" });
+      expect(branchOnly).toMatchObject({ status: "published", defaultVersion: "dev-master", detail: "only branch versions are published; no tagged release" });
+      expect(branchOnly.sourceRepo?.url).toBe("https://github.com/jotform/jotform-api-php.git");
+    });
+    const pageAlive: Script = { steps: [{ match: { path: "/packages/jotform/no-such-package-lockstep.json" }, respond: [{ status: 200, body: { json: { package: {} } } }] }] };
+    await withRegistry(mergeScripts(pageAlive, orgScript("registry/packagist.json")), async (client) => {
+      expect((await client.lookupPackage({ system: "packagist", name: "jotform/no-such-package-lockstep" })).status).toBe("unknown");
+    });
+  });
+
+  it("finds NuGet's Stripe.net whatever its case, on deps.dev and on the lower-case flat container", async () => {
+    await withRegistry(mergeScripts(orgScript("depsdev/nuget-stripe.json"), NOT_FOUND), async (client) => {
+      const fact = await client.lookupPackage({ system: "nuget", name: "Stripe.net" });
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "53.1.0", ref: { system: "nuget", name: "Stripe.net" } });
+      expect(fact.sourceRepo?.url).toBe("https://github.com/stripe/stripe-dotnet");
+    });
+    await withRegistry(mergeScripts(DEPS_DEV_DOWN, orgScript("registry/nuget-stripe.json"), NOT_FOUND), async (client, server) => {
+      const fact = await client.lookupPackage({ system: "nuget", name: "Stripe.net" });
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "53.1.0" });
+      expect(fact.sourceRepo?.url).toBe("https://github.com/stripe/stripe-dotnet");
+      expect(paths(server)).toContain("/v3-flatcontainer/stripe.net/index.json");
+    });
+  });
+
+  it("keeps a Go module's major suffix: github.com/cloudflare/cloudflare-go/v2", async () => {
+    const ref = { system: "go" as const, name: "github.com/cloudflare/cloudflare-go/v2" };
+    expect(depsDevPackageUrl(DEFAULT_ENDPOINTS, ref)).toBe("https://api.deps.dev/v3/systems/go/packages/github.com%2Fcloudflare%2Fcloudflare-go%2Fv2");
+    expect(nativeRegistryUrl(DEFAULT_ENDPOINTS, ref)).toBe("https://proxy.golang.org/github.com/cloudflare/cloudflare-go/v2/@latest");
+    await withRegistry(mergeScripts(orgScript("depsdev/go-cloudflare-v2.json"), NOT_FOUND), async (client) => {
+      const fact = await client.lookupPackage(ref);
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "v2.4.0", defaultPublishedAt: "2024-07-16T23:54:47.000Z" });
+      expect(githubRepoOf(fact.sourceRepo?.url)).toEqual({ owner: "cloudflare", name: "cloudflare-go" });
+    });
+    await withRegistry(mergeScripts(DEPS_DEV_DOWN, orgScript("registry/goproxy-cloudflare-v2.json"), NOT_FOUND), async (client) => {
+      const fact = await client.lookupPackage(ref);
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "v2.4.0", defaultPublishedAt: "2024-07-16T23:54:47.000Z" });
+      expect(fact.sourceRepo?.url).toBe("https://github.com/cloudflare/cloudflare-go");
+    });
+  });
+
+  it("reads one version's links, the packages of a repository, and serves both again from the store", async () => {
+    const store = memoryFactStore(() => NOW);
+    await withRegistry(
+      mergeScripts(orgScript("depsdev/maven-brevo.json"), orgScript("depsdev/project-jotform-api-nodejs.json"), NOT_FOUND),
+      async (client, server) => {
+        const version = await client.lookupVersion({ system: "maven", name: "com.brevo:brevo" }, "1.1.11");
+        expect(version).toMatchObject({ version: "1.1.11", publishedAt: "2026-10-29T10:03:01.000Z", sourceRepo: { url: "https://github.com/getbrevo/brevo-java" } });
+        expect(version?.links).toContainEqual({ label: "registry", url: "https://central.sonatype.com/artifact/com.brevo/brevo/1.1.11" });
+        expect(version?.links).toContainEqual({ label: "source_repo", url: "https://github.com/getbrevo/brevo-java" });
+        // As recorded: deps.dev ties two npm names to the repository.
+        expect(await client.packagesOfRepo({ host: "github.com", owner: "jotform", name: "jotform-api-nodejs" })).toEqual([
+          { system: "npm", name: "jotform" },
+          { system: "npm", name: "jotform-api-nodejs" },
+        ]);
+        const sent = server.exchanges().length;
+        await client.lookupVersion({ system: "maven", name: "com.brevo:brevo" }, "1.1.11");
+        await client.packagesOfRepo({ host: "github.com", owner: "jotform", name: "jotform-api-nodejs" });
+        expect(server.exchanges().length).toBe(sent);
+      },
+      store,
+    );
+    const offline = factStoreFromSnapshot(store.snapshot(), () => NOW);
+    const ctx = loopbackContext(registryEndpoints("http://127.0.0.1:9"), { now: () => NOW });
+    try {
+      const client = createRegistryClient(ctx, offline);
+      expect((await client.lookupVersion({ system: "maven", name: "com.brevo:brevo" }, "1.1.11"))?.version).toBe("1.1.11");
+      await expect(client.lookupPackage({ system: "npm", name: "jotform" })).rejects.toBeInstanceOf(OfflineMiss);
+    } finally {
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  it("counts registry calls on the run meter and builds the human page links", async () => {
+    const meter = createRunMeter();
+    await withRegistry(mergeScripts(orgScript("depsdev/maven-brevo.json"), NOT_FOUND), async (_client, server) => {
+      const ctx = loopbackContext(registryEndpoints(server.url), { now: () => NOW });
+      try {
+        await createRegistryClient(ctx, memoryFactStore(() => NOW), { meter }).lookupPackage({ system: "maven", name: "com.brevo:brevo" });
+      } finally {
+        rmSync(ctx.workspace.root, { recursive: true, force: true });
+      }
+    });
+    expect(meter.registryCalls).toBe(2);
+    expect(registryPageUrl({ system: "npm", name: "@acme/sdk" }, "1.0.0")).toBe("https://www.npmjs.com/package/@acme/sdk/v/1.0.0");
+    expect(registryPageUrl({ system: "nuget", name: "Stripe.net" })).toBe("https://www.nuget.org/packages/Stripe.net");
+    expect(githubRepoOf("git+ssh://git@github.com/Acme/SDK.git#main")).toEqual({ owner: "acme", name: "sdk" });
+    expect(githubRepoOf("git@github.com:getbrevo/brevo-java.git")).toEqual({ owner: "getbrevo", name: "brevo-java" });
+    expect(githubRepoOf("https://www.github.com/acme/sdk/tree/main/packages/x")).toEqual({ owner: "acme", name: "sdk" });
+    expect(githubRepoOf("acme/sdk")).toEqual({ owner: "acme", name: "sdk" });
+    expect(githubRepoOf("https://gitlab.com/acme/sdk")).toBeUndefined();
+  });
+});

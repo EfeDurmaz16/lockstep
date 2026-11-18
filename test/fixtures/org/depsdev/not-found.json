@@ -1,0 +1,13 @@
+{
+ "name": "deps.dev for a name it does not know, recorded 2026-11-18",
+ "steps": [],
+ "fallback": {
+  "status": 404,
+  "headers": {
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": {
+   "text": "package not found"
+  }
+ }
+}

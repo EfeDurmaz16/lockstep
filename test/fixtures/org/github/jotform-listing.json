@@ -1,0 +1,1445 @@
+{
+ "name": "GET /orgs/jotform/repos, recorded 2026-11-18, 32 repositories split into 16 pages of 2",
+ "steps": [
+  {
+   "id": "page-2-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^2$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-2\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "58",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-2\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-3-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^3$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-3\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "57",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-3\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-4-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^4$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-4\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "56",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-4\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-5-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^5$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-5\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "55",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-5\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-6-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^6$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-6\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "54",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-6\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-7-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^7$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-7\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "53",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-7\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-8-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^8$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-8\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "52",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-8\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-9-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^9$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-9\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "51",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-9\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-10-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^10$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-10\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "50",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-10\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-11-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^11$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-11\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "49",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-11\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-12-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^12$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-12\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "48",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-12\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-13-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^13$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-13\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "47",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-13\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-14-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^14$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-14\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "46",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-14\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-15-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^15$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-15\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "45",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-15\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-16-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^16$"
+    },
+    "header": {
+     "if-none-match": "^W/\"jotform\\-page\\-16\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "44",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-16\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-1-not-modified",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "header": {
+     "if-none-match": "^W/\"7fd720d5de49bf3b1a45321c941a8344ed1e6e689c7bfc77e0f343726a13c68b\"$"
+    }
+   },
+   "respond": [
+    {
+     "status": 304,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "59",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"7fd720d5de49bf3b1a45321c941a8344ed1e6e689c7bfc77e0f343726a13c68b\""
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-2",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^2$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "58",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-2\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=3>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "jotform-api-nodejs",
+        "description": "JotForm API - NodeJS Client",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 52,
+        "pushed_at": "2025-12-15T08:38:30Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 37,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       },
+       {
+        "name": "jotform-api-php",
+        "description": "JotForm API - PHP Client",
+        "language": "PHP",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 65,
+        "pushed_at": "2022-02-16T08:47:58Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 52,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-3",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^3$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "57",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-3\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=4>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "jotform-api-python",
+        "description": "JotForm API - Python Client",
+        "language": "Python",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 51,
+        "pushed_at": "2024-02-23T14:34:02Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 56,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       },
+       {
+        "name": "jotform-api-java",
+        "description": "JotForm API - Java Client",
+        "language": "Java",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 753,
+        "pushed_at": "2024-01-08T17:46:52Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 6,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-4",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^4$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "56",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-4\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=5>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "api-use-cases",
+        "description": "JotForm API - Use cases",
+        "language": "PHP",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 11350,
+        "pushed_at": "2025-07-16T11:41:07Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 28,
+        "owner": {
+         "login": "jotform"
+        }
+       },
+       {
+        "name": "jotform-api-csharp",
+        "description": "JotForm API - C# Client",
+        "language": "C#",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2772,
+        "pushed_at": "2025-04-17T15:02:26Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 10,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-5",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^5$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "55",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-5\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=6>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "jotform-api-ruby",
+        "description": "JotForm API - Ruby Client",
+        "language": "Ruby",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 10,
+        "pushed_at": "2024-01-30T11:57:04Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 9,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       },
+       {
+        "name": "jotform-api-ios",
+        "description": "JotForm API - iOS Client",
+        "language": "Objective-C",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 37951,
+        "pushed_at": "2019-01-08T19:49:36Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 6,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-6",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^6$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "54",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-6\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=7>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "jotform-api-android",
+        "description": "JotForm API - Android Client",
+        "language": "Java",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 535,
+        "pushed_at": "2021-06-04T12:54:19Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       },
+       {
+        "name": "jotform-api-go",
+        "description": "JotForm API - Go Client",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 38,
+        "pushed_at": "2024-07-05T17:39:30Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 3,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-7",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^7$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "53",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-7\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=8>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "jotform-api-scala",
+        "description": "JotForm API - Scala Client",
+        "language": "Java",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 758,
+        "pushed_at": "2022-02-16T08:45:01Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "GPL-2.0"
+        }
+       },
+       {
+        "name": "wordpress-oembed-plugin",
+        "description": null,
+        "language": "PHP",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 26,
+        "pushed_at": "2025-11-20T10:58:15Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 0,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-8",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^8$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "52",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-8\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=9>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "css.js",
+        "description": "A lightweight, battle tested, fast, CSS parser in JavaScript",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": true,
+        "fork": false,
+        "disabled": false,
+        "size": 162,
+        "pushed_at": "2021-08-05T21:04:53Z",
+        "default_branch": "master",
+        "homepage": "https://medium.com/jotform-form-builder/writing-a-css-parser-in-javascript-3ecaa1719a43",
+        "stargazers_count": 427,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "before-after.js",
+        "description": "An Image Comparision Slider: See an example demo here: http://www.jotform.com/formscentral/",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 27,
+        "pushed_at": "2023-03-15T08:08:42Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 359,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-9",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^9$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "51",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-9\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=10>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "react-bootstrap",
+        "description": "Bootstrap 3 components built with React",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 2756,
+        "pushed_at": "2015-04-20T10:07:04Z",
+        "default_branch": "master",
+        "homepage": "http://react-bootstrap.github.io/",
+        "stargazers_count": 1,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "react-datepicker",
+        "description": "A simple and reusable datepicker component for React",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 1361,
+        "pushed_at": "2015-04-06T16:16:25Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 0,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-10",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^10$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "50",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-10\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=11>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "webhook-nodejs-test-app",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": true,
+        "fork": false,
+        "disabled": false,
+        "size": 184,
+        "pushed_at": "2015-07-25T21:09:30Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "react-zeroclipboard",
+        "description": "react component that abstracts zeroclipboard",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 1001,
+        "pushed_at": "2015-10-19T14:52:17Z",
+        "default_branch": "master",
+        "homepage": "brigand.github.io/react-zeroclipboard",
+        "stargazers_count": 0,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-11",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^11$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "49",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-11\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=12>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "react-color",
+        "description": "Color Pickers from Sketch, Photoshop, Chrome & more",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 2551,
+        "pushed_at": "2023-10-12T06:18:31Z",
+        "default_branch": "master",
+        "homepage": "http://casesandberg.github.io/react-color/",
+        "stargazers_count": 1,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "jotform-api-swagger",
+        "description": "Swagger Specifications for the JotForm API",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 0,
+        "pushed_at": "2016-05-18T09:13:38Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 0,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-12",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^12$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "48",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-12\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=13>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "Chart.js",
+        "description": "Simple HTML5 Charts using the <canvas> tag",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 695,
+        "pushed_at": "2015-05-05T07:50:47Z",
+        "default_branch": "master",
+        "homepage": "http://www.chartjs.org/",
+        "stargazers_count": 0,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "jotform-linter-configs",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 82,
+        "pushed_at": "2023-07-11T13:32:59Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 3,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-13",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^13$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "47",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-13\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=14>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "dnd-builder",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 11164,
+        "pushed_at": "2026-11-16T12:54:47Z",
+        "default_branch": "master",
+        "homepage": "https://www.jotform.com/open-source/dnd-builder/",
+        "stargazers_count": 57,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "react-native-webview",
+        "description": "React Native Cross-Platform WebView",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 7457,
+        "pushed_at": "2025-04-09T11:34:32Z",
+        "default_branch": "master",
+        "homepage": "https://github.com/react-native-community/discussions-and-proposals/pull/3",
+        "stargazers_count": 1,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-14",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^14$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "46",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-14\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=15>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "react-native-sqlite-storage",
+        "description": "Full featured SQLite3 Native Plugin for React Native (Android and iOS)",
+        "language": "Java",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 15655,
+        "pushed_at": "2026-04-29T08:15:47Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 0,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "react-native-relative-popup",
+        "description": "A popup component that sticks to an element and stays on top of everything.",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 15283,
+        "pushed_at": "2021-09-10T13:04:33Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 1,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-15",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^15$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "45",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-15\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "wordpress-store-plugin",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 4020,
+        "pushed_at": "2025-11-24T10:38:12Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "jotform"
+        }
+       },
+       {
+        "name": "zenith",
+        "description": "Lightning-fast javascript monorepo build tool with remote/local caching ability /w pnpm",
+        "language": "TypeScript",
+        "topics": [
+         "build",
+         "javascript",
+         "js",
+         "monorepo",
+         "pnpm"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 997,
+        "pushed_at": "2026-09-22T06:35:02Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 16,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-16",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos",
+    "query": {
+     "page": "^16$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "44",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"jotform-page-16\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "mcp-server",
+        "description": null,
+        "language": null,
+        "topics": [
+         "gemini-cli-extension"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 53,
+        "pushed_at": "2026-11-03T06:50:00Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 29,
+        "owner": {
+         "login": "jotform"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "mobile-patches",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 55864,
+        "pushed_at": "2026-08-18T16:41:38Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 0,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-1",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/jotform/repos"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "59",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"7fd720d5de49bf3b1a45321c941a8344ed1e6e689c7bfc77e0f343726a13c68b\"",
+      "link": "<{{api}}/orgs/jotform/repos?per_page=100&type=public&page=2>; rel=\"next\", <{{api}}/orgs/jotform/repos?per_page=100&type=public&page=16>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "wordpress-embed-plugin",
+        "description": "Wordpress Embed",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 4244,
+        "pushed_at": "2026-08-14T11:10:37Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 1,
+        "owner": {
+         "login": "jotform"
+        }
+       },
+       {
+        "name": "wordpress-feedback-plugin",
+        "description": "WordPress Feedback",
+        "language": "PHP",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2107,
+        "pushed_at": "2026-08-14T08:43:44Z",
+        "default_branch": "master",
+        "homepage": "http://wordpress.org/plugins/jotform-feedback-button/",
+        "stargazers_count": 1,
+        "owner": {
+         "login": "jotform"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

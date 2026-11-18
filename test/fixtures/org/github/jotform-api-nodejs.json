@@ -1,0 +1,279 @@
+{
+ "name": "tree and compare of jotform/jotform-api-nodejs, recorded 2026-11-18",
+ "steps": [
+  {
+   "id": "tree",
+   "match": {
+    "method": "GET",
+    "path": "/repos/jotform/jotform-api-nodejs/git/trees/2d5f235414a16815a08e5c640abd1fc752dc4747",
+    "query": {
+     "recursive": "^1$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "52",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core"
+     },
+     "body": {
+      "json": {
+       "sha": "2d5f235414a16815a08e5c640abd1fc752dc4747",
+       "truncated": false,
+       "tree": [
+        {
+         "path": ".github",
+         "type": "tree"
+        },
+        {
+         "path": ".github/workflows",
+         "type": "tree"
+        },
+        {
+         "path": ".github/workflows/build-test.yml",
+         "type": "blob",
+         "size": 965
+        },
+        {
+         "path": ".github/workflows/publish.yml",
+         "type": "blob",
+         "size": 1197
+        },
+        {
+         "path": ".gitignore",
+         "type": "blob",
+         "size": 20
+        },
+        {
+         "path": "LICENSE",
+         "type": "blob",
+         "size": 18014
+        },
+        {
+         "path": "README.md",
+         "type": "blob",
+         "size": 1071
+        },
+        {
+         "path": "jest.config.js",
+         "type": "blob",
+         "size": 145
+        },
+        {
+         "path": "lib",
+         "type": "tree"
+        },
+        {
+         "path": "lib/client.ts",
+         "type": "blob",
+         "size": 1859
+        },
+        {
+         "path": "lib/constants",
+         "type": "tree"
+        },
+        {
+         "path": "lib/constants/clientOptions.ts",
+         "type": "blob",
+         "size": 167
+        },
+        {
+         "path": "lib/enums",
+         "type": "tree"
+        },
+        {
+         "path": "lib/enums/plan.ts",
+         "type": "blob",
+         "size": 122
+        },
+        {
+         "path": "lib/enums/report.ts",
+         "type": "blob",
+         "size": 112
+        },
+        {
+         "path": "lib/folder.ts",
+         "type": "blob",
+         "size": 1247
+        },
+        {
+         "path": "lib/form.ts",
+         "type": "blob",
+         "size": 11518
+        },
+        {
+         "path": "lib/index.ts",
+         "type": "blob",
+         "size": 768
+        },
+        {
+         "path": "lib/interfaces",
+         "type": "tree"
+        },
+        {
+         "path": "lib/interfaces/client.ts",
+         "type": "blob",
+         "size": 84
+        },
+        {
+         "path": "lib/interfaces/folder.ts",
+         "type": "blob",
+         "size": 253
+        },
+        {
+         "path": "lib/interfaces/form.ts",
+         "type": "blob",
+         "size": 512
+        },
+        {
+         "path": "lib/interfaces/report.ts",
+         "type": "blob",
+         "size": 252
+        },
+        {
+         "path": "lib/interfaces/request.ts",
+         "type": "blob",
+         "size": 295
+        },
+        {
+         "path": "lib/interfaces/user.ts",
+         "type": "blob",
+         "size": 237
+        },
+        {
+         "path": "lib/report.ts",
+         "type": "blob",
+         "size": 916
+        },
+        {
+         "path": "lib/submission.ts",
+         "type": "blob",
+         "size": 997
+        },
+        {
+         "path": "lib/system.ts",
+         "type": "blob",
+         "size": 339
+        },
+        {
+         "path": "lib/types",
+         "type": "tree"
+        },
+        {
+         "path": "lib/types/common.ts",
+         "type": "blob",
+         "size": 99
+        },
+        {
+         "path": "lib/types/response.ts",
+         "type": "blob",
+         "size": 207
+        },
+        {
+         "path": "lib/user.ts",
+         "type": "blob",
+         "size": 4992
+        },
+        {
+         "path": "lib/utils.ts",
+         "type": "blob",
+         "size": 101
+        },
+        {
+         "path": "package-lock.json",
+         "type": "blob",
+         "size": 140116
+        },
+        {
+         "path": "package.json",
+         "type": "blob",
+         "size": 920
+        },
+        {
+         "path": "test",
+         "type": "tree"
+        },
+        {
+         "path": "test/folder.test.ts",
+         "type": "blob",
+         "size": 1357
+        },
+        {
+         "path": "test/form.test.ts",
+         "type": "blob",
+         "size": 7421
+        },
+        {
+         "path": "test/report.test.ts",
+         "type": "blob",
+         "size": 1021
+        },
+        {
+         "path": "test/user.test.ts",
+         "type": "blob",
+         "size": 3160
+        },
+        {
+         "path": "test/utils.ts",
+         "type": "blob",
+         "size": 970
+        },
+        {
+         "path": "tsconfig.json",
+         "type": "blob",
+         "size": 12318
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "compare",
+   "match": {
+    "method": "GET",
+    "path": "/repos/jotform/jotform-api-nodejs/compare/v1.0.1...2d5f235414a16815a08e5c640abd1fc752dc4747"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "51",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"c29e7ce62b79c325f7280dff4c88641fc9162f2bf94a3181e2063e84c6051175\""
+     },
+     "body": {
+      "json": {
+       "status": "ahead",
+       "ahead_by": 1,
+       "total_commits": 1,
+       "commits": [
+        {
+         "sha": "2d5f235414a16815a08e5c640abd1fc752dc4747",
+         "commit": {
+          "committer": {
+           "date": "2025-12-15T08:38:30Z"
+          },
+          "message": "docs: readme, logo path update"
+         }
+        }
+       ],
+       "files": [
+        {
+         "filename": "README.md",
+         "status": "modified"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

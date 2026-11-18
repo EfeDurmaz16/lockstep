@@ -27,7 +27,10 @@ export interface Endpoints {
   maven: string;
   rubygems: string;
   nuget: string;
+  /** "https://repo.packagist.org", the metadata (p2) API */
   packagist: string;
+  /** "https://packagist.org", the site whose packages/<name>.json is the second source for a Packagist "not found" */
+  packagistWeb: string;
 }
 
 export const DEFAULT_ENDPOINTS: Endpoints = {
@@ -42,6 +45,7 @@ export const DEFAULT_ENDPOINTS: Endpoints = {
   rubygems: "https://rubygems.org",
   nuget: "https://api.nuget.org",
   packagist: "https://repo.packagist.org",
+  packagistWeb: "https://packagist.org",
 };
 
 export interface RuntimeContext {
