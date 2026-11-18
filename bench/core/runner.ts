@@ -14,7 +14,7 @@ import { loadPolicy } from "./policy.js";
 import { allCriteria, criteriaFor } from "./registry.js";
 import { loadRubric } from "./rubric.js";
 import { scoreArea, type AreaScore } from "./scorecard.js";
-import { producerOf, resolveSubject, subjectLabel, SubjectUnavailable } from "./subject.js";
+import { GenerateFailed, producerOf, resolveSubject, subjectLabel, SubjectUnavailable } from "./subject.js";
 import { budgetOk, loadTiers } from "./tiers.js";
 import { AREAS, isSurfaceArea, type Area, type BenchEnv, type CriterionId, type OwnerPr, type Producer, type Subject, type SubjectSpec, type Verdict } from "./types.js";
 
@@ -52,7 +52,9 @@ export interface RunResult {
   commit: string;
   dirty: boolean;
   tier: Tier;
-  plan: { areas?: Area[]; ids?: CriterionId[]; owner?: OwnerPr };
+  plan: { areas?: Area[]; ids?: CriterionId[]; owner?: OwnerPr; facts?: boolean; journeys?: boolean; perf?: boolean };
+  /** The PR this run judges (perf rule 2's due date); "unknown" fails rule 2 closed. */
+  pr?: OwnerPr | "unknown";
   startedAt: string;
   wallMs: number;
   verdicts: Verdict[];
@@ -69,6 +71,9 @@ export interface RunResult {
   tmpLeftovers: string[];
 }
 
+/** The measuring code that is not a criterion (its hash is the run's `instrument`). */
+export const INSTRUMENT_DIRS = ["core", "facts", "journeys", "truth", "perf", "train", "calibrate"];
+
 export function stickHashes(root: string): StickHashes {
   return {
     rubrics: treeHash(dataPath("rubrics", root)),
@@ -77,7 +82,35 @@ export function stickHashes(root: string): StickHashes {
     budgets: treeHash(dataPath("budgets.json", root)),
     policy: sha256(treeHash(dataPath("policy.json", root)) + treeHash(benchPath("core/policy.ts", root)) + treeHash(benchPath("core/scorecard.ts", root))),
     corpus: treeHash(dataPath("corpus", root)),
+    tiers: treeHash(dataPath("tiers.json", root)),
+    instrument: sha256(INSTRUMENT_DIRS.map((dir) => treeHash(benchPath(dir, root))).join("\n")),
   };
+}
+
+/** The stable name of a subject in the ledger: its spec id for kits, else its kind. */
+export function subjectKey(info: Pick<SubjectInfo, "kind" | "specId">): string {
+  return info.specId ?? info.kind;
+}
+
+/** What the ledger keeps of a run besides the area rows: per-kit cells, criterion versions, the kit set, facts and journeys. */
+export function ledgerShapes(result: RunResult, tierKits: { kits: Record<string, string[]>; factKits: string[] }): {
+  cells: Record<string, Verdict["status"]>;
+  versions: Record<string, number>;
+  kitSet: string[];
+  facts: Array<{ key: string; ok: boolean }>;
+  journeys: Array<{ journey: string; ok: boolean }>;
+} {
+  const keyOf = new Map(result.subjects.map((subject) => [subject.id, subjectKey(subject)]));
+  const cells: Record<string, Verdict["status"]> = {};
+  const versions: Record<string, number> = {};
+  for (const verdict of result.verdicts) {
+    cells[`${verdict.criterion}@${keyOf.get(verdict.subject) ?? verdict.subject}`] = verdict.status;
+    versions[verdict.criterion] = verdict.version;
+  }
+  const kitSet = [...Object.entries(tierKits.kits).flatMap(([area, kits]) => kits.map((kit) => `${area}:${kit}`)), ...tierKits.factKits.map((kit) => `fact:${kit}`)].sort();
+  const facts = result.facts.map((fact) => ({ key: `${fact.fact}@${keyOf.get(fact.subject) ?? fact.subject}`, ok: fact.ok })).sort((a, b) => a.key.localeCompare(b.key));
+  const journeys = result.journeys.map((journey) => ({ journey: journey.journey, ok: journey.ok }));
+  return { cells, versions, kitSet, facts, journeys };
 }
 
 /** A small promise pool. */
@@ -185,6 +218,11 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
           return subject;
         },
         (error: unknown) => {
+          // A kit whose generate failed is judged, not dropped: its area's criteria fail on it.
+          if (error instanceof GenerateFailed) {
+            log(`subject ${subjectLabel(error.subject)}: ${error.message}`);
+            return error.subject;
+          }
           unresolved.push({ spec: key, reason: error instanceof Error ? error.message.split("\n")[0]! : String(error) });
           if (!(error instanceof SubjectUnavailable)) log(`subject ${key}: ${error instanceof Error ? error.message : String(error)}`);
           return undefined;
@@ -216,7 +254,9 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
   const verdicts: Verdict[] = [];
   const factCache = new Map<string, Promise<FactResult | undefined>>();
   await pool(tasks, env.jobs, async ({ criterion, subject }) => {
-    const verdict = await runCriterionOn(criterion, subject, { env, facts, factCache, timeoutMs: config.criterionTimeoutMs, scratchRoot });
+    const verdict = subject.generateFailed && criterion.subjectKinds.includes("kit")
+      ? { criterion: criterion.id, version: criterion.version, subject: subject.id, status: "fail" as const, note: `the build shipped no kit for this spec: ${subject.generateFailed}`, evidence: [{ kind: "exit" as const, summary: subject.generateFailed.slice(0, 400) }], ms: 0 }
+      : await runCriterionOn(criterion, subject, { env, facts, factCache, timeoutMs: config.criterionTimeoutMs, scratchRoot });
     verdicts.push(verdict);
     timings.push({ what: `${criterion.id} on ${subjectLabel(subject)}`, ms: verdict.ms });
     log(`${verdict.status.padEnd(14)} ${criterion.id} on ${subjectLabel(subject)} (${verdict.ms} ms): ${verdict.note}`);
@@ -227,8 +267,18 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
   const factSubjects: Subject[] = [];
   if (plan.includeFacts && facts.length) {
     factSubjects.push(...(await Promise.all(config.factKits.map((specId) => resolve({ kind: "kit", specId })))).filter((subject): subject is Subject => Boolean(subject)));
-    for (const subject of factSubjects) {
-      for (const fact of facts) {
+    // kit.compiles also runs on every surface tier kit, the ones whose generate failed included, so a
+    // kit that cannot be built is a false fact and not a silent gap.
+    const compileOnly = [...new Map([...areaSubjects.entries()].filter(([area]) => isSurfaceArea(area)).flatMap(([, subjects]) => subjects).filter((subject) => subject.kind === "kit").map((subject) => [subject.id, subject])).values()].filter(
+      (subject) => !factSubjects.some((candidate) => candidate.id === subject.id),
+    );
+    const plannedFacts: Array<{ subject: Subject; facts: readonly Fact[] }> = [
+      ...factSubjects.map((subject) => ({ subject, facts: subject.generateFailed ? facts.filter((fact) => fact.id === "kit.compiles") : facts })),
+      ...compileOnly.map((subject) => ({ subject, facts: facts.filter((fact) => fact.id === "kit.compiles") })),
+    ];
+    factSubjects.push(...compileOnly);
+    for (const { subject, facts: subjectFacts } of plannedFacts) {
+      for (const fact of subjectFacts) {
         const begun = performance.now();
         const ctx = createRunContext({ env, subject, scratch: join(scratchRoot, "facts", fact.id, subject.id), deadline: Date.now() + config.criterionTimeoutMs, facts, factCache });
         try {
@@ -268,7 +318,7 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
     commit: env.commit,
     dirty: env.dirty,
     tier: plan.tier,
-    plan: { ...(plan.areas ? { areas: plan.areas } : {}), ...(plan.ids ? { ids: plan.ids } : {}), ...(plan.owner !== undefined ? { owner: plan.owner } : {}) },
+    plan: { ...(plan.areas ? { areas: plan.areas } : {}), ...(plan.ids ? { ids: plan.ids } : {}), ...(plan.owner !== undefined ? { owner: plan.owner } : {}), facts: plan.includeFacts, journeys: plan.includeJourneys, perf: plan.includePerf },
     startedAt,
     wallMs,
     verdicts: verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion) || a.subject.localeCompare(b.subject)),

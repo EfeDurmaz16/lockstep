@@ -20,6 +20,8 @@ export interface BuiltKit {
   stderrTail: string;
   /** surface-manifest.v2.json was written next to the kit (the CLI has the command). */
   manifest: boolean;
+  /** The spec file the kit was generated from. */
+  specFile: string;
 }
 
 export class SpecNotPinned extends Error {}
@@ -166,9 +168,9 @@ export async function buildKit(request: KitRequest, cacheDir: string, root = rep
   const dir = join(cacheDir, "kits", key);
   const metaPath = join(dir, META);
   if (existsSync(metaPath)) {
-    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as Omit<BuiltKit, "dir" | "cached">;
+    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as Omit<BuiltKit, "dir" | "cached" | "specFile">;
     if (meta.exit === 0) await ensureBenchIr(dir, specFile, request.lockstepCli);
-    return { ...meta, dir, cached: true };
+    return { ...meta, dir, cached: true, specFile };
   }
   const work = join(cacheDir, "kits", `.work-${process.pid}-${Math.random().toString(16).slice(2, 8)}`);
   const cwd = join(work, "cwd");
@@ -192,5 +194,5 @@ export async function buildKit(request: KitRequest, cacheDir: string, root = rep
     // Another builder won the race; its kit has the same key, so it is the same kit.
   }
   rmSync(work, { recursive: true, force: true });
-  return { ...meta, dir, cached: false };
+  return { ...meta, dir, cached: false, specFile };
 }

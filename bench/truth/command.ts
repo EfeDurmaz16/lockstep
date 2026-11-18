@@ -52,6 +52,7 @@ export function toolScoreLike(score: ToolScore): { tool: string; dataset: string
     found: score.found,
     expected: score.expected,
     recall: score.recall,
+    recallInterval: score.recallInterval,
     judgedShown: score.judgedShown,
     defect: score.defect,
     trueNotDefect: score.trueNotDefect,

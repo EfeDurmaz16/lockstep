@@ -111,3 +111,34 @@ function findGitRoot(dir: string): string | undefined {
   const result = git(["rev-parse", "--show-toplevel"], dir);
   return result.ok ? result.stdout.trim() : undefined;
 }
+
+/** The PR a branch builds, from the campaign branch names (feat/c2-01-bench-kernel is PR 1). */
+export function prFromBranch(root: string): number | undefined {
+  const branch = git(["rev-parse", "--abbrev-ref", "HEAD"], root);
+  const match = branch.ok ? /(?:^|\/)c2-(\d{2})-/.exec(branch.stdout.trim()) : null;
+  const pr = match ? Number(match[1]) : undefined;
+  return pr !== undefined && pr >= 1 && pr <= 10 ? pr : undefined;
+}
+
+/** Every file a recorded run depends on is committed: no change to a tracked file and no untracked file (ignored files aside). */
+export function treeClean(root: string): { clean: boolean; lines: string[] } {
+  const status = git(["status", "--porcelain"], root);
+  const lines = status.ok ? status.stdout.split("\n").filter(Boolean) : ["git status failed"];
+  return { clean: status.ok && lines.length === 0, lines };
+}
+
+/**
+ * The built dist matches the sources: every src and bench measuring .ts file has its .js under dist,
+ * written after the source last changed. A record from a stale build would credit code nobody ran.
+ */
+export function distStale(root: string): string[] {
+  const stale: string[] = [];
+  const dirs = ["src", ...["core", "criteria", "facts", "journeys", "truth", "perf", "train", "calibrate"].map((dir) => `bench/${dir}`)];
+  const files = [...dirs.flatMap((dir) => listFiles(join(root, dir)).map((file) => join(dir, file))), ...(existsSync(join(root, "bench", "cli.ts")) ? ["bench/cli.ts"] : [])];
+  for (const file of files) {
+    if (!file.endsWith(".ts") || file.endsWith(".d.ts")) continue;
+    const out = join(root, "dist", file.replace(/\.ts$/, ".js"));
+    if (!existsSync(out) || statSync(out).mtimeMs + 1 < statSync(join(root, file)).mtimeMs) stale.push(file);
+  }
+  return stale;
+}

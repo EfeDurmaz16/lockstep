@@ -70,8 +70,8 @@ async function sample(cli: string, budget: PerfBudget, spec: string, work: strin
 }
 
 export interface PerfOptions {
-  /** The PR being judged, for rule 2's due date (default 1). */
-  pr?: OwnerPr;
+  /** The PR being judged, for rule 2's due date. "unknown" (the default) treats rule 2 as due: fail closed. */
+  pr?: OwnerPr | "unknown";
   /** Override every budget's round count. */
   rounds?: number;
   log?: (line: string) => void;
@@ -81,7 +81,7 @@ const ratio = (value: { ratio: number; low: number; high: number }): RatioResult
 
 export async function runPerf(budgets: readonly PerfBudget[], sides: { head: string; base?: string; anchor?: string }, env: BenchEnv, options: PerfOptions = {}): Promise<PerfResult[]> {
   const log = options.log ?? (() => undefined);
-  const pr = options.pr ?? 1;
+  const pr = options.pr ?? "unknown";
   const work = join(env.cacheDir, "perf", `${Date.now()}-${process.pid}`);
   mkdirSync(work, { recursive: true });
   const results: PerfResult[] = [];
@@ -114,6 +114,15 @@ export async function runPerf(budgets: readonly PerfBudget[], sides: { head: str
         result.ok = false;
         notes.push(`head exited ${failed.find((entry) => entry.side === "head")!.exit}`);
       }
+      // A side that is missing or never ran clean cannot hold its rule: fail closed, never skip.
+      if (!sides.base || of("base").length === 0) {
+        result.ok = false;
+        notes.push(`rule 1 not checked: the base ${sides.base ? "never ran clean" : "did not build"}`);
+      }
+      if (!sides.anchor || of("anchor").length === 0) {
+        result.ok = false;
+        notes.push(`rule 2 not checked: the anchor ${sides.anchor ? "never ran clean" : "did not build"}`);
+      }
       if (sides.base && of("base").length && head.length) {
         const wall = pairedRatio(of("base"), head);
         result.headVsBase = { ...ratio(wall), slower: wall.low > 1 };
@@ -124,10 +133,10 @@ export async function runPerf(budgets: readonly PerfBudget[], sides: { head: str
       }
       if (sides.anchor && of("anchor").length && head.length) {
         const wall = pairedRatio(of("anchor"), head);
-        const due = pr >= budget.anchor.dueAtPr;
+        const due = pr === "unknown" || pr >= budget.anchor.dueAtPr;
         result.headVsAnchor = { ...ratio(wall), within: wall.ratio <= budget.anchor.maxRatio, due };
         if (!result.headVsAnchor.within && due) result.ok = false;
-        notes.push(`rule 2 ${result.headVsAnchor.within ? "holds" : due ? "FAILS" : "red, not due"}: ${wall.ratio.toFixed(2)}x anchor ${budget.anchor.commit} (budget ${budget.anchor.maxRatio}x, due at PR ${budget.anchor.dueAtPr})`);
+        notes.push(`rule 2 ${result.headVsAnchor.within ? "holds" : due ? "FAILS" : "red, not due"}: ${wall.ratio.toFixed(2)}x anchor ${budget.anchor.commit} (budget ${budget.anchor.maxRatio}x, due at PR ${budget.anchor.dueAtPr}${pr === "unknown" ? "; the PR is unknown, so it is treated as due" : `; this is PR ${pr}`})`);
       }
       if (head.length) {
         const rss = (entry: PerfSample) => entry.rssMb;

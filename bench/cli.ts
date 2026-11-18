@@ -5,12 +5,13 @@ import { dirname, join } from "node:path";
 import { loadEnv } from "../src/env.js";
 import { CannotJudgeError, EXIT } from "../src/exit-policy.js";
 import type { Tier } from "./core/criterion.js";
-import { guardDiff } from "./core/guard.js";
+import { guardDiff, stickChangesSince } from "./core/guard.js";
 import { appendLedger, genesisLine, latestRun, ledgerPath, ratchet, readLedger, type LedgerEntry } from "./core/ledger.js";
 import { kernelLint } from "./core/lint.js";
-import { benchEnv } from "./core/paths.js";
+import { benchEnv, prFromBranch } from "./core/paths.js";
+import { recordRefusal } from "./core/record.js";
 import { formatLint, formatScorecard, formatSelftest } from "./core/report.js";
-import { runBench, type RunPlan, type RunResult } from "./core/runner.js";
+import { ledgerShapes, runBench, type RunPlan, type RunResult } from "./core/runner.js";
 import { selftest } from "./core/selftest.js";
 import { loadTiers } from "./core/tiers.js";
 import { isArea, VERDICT_STATUSES, type Area, type CriterionId, type OwnerPr, type VerdictStatus } from "./core/types.js";
@@ -32,8 +33,11 @@ const USAGE = `pnpm bench <command>   (run pnpm build:bench first)
   stage [run flags]                  run --tier stage
   merge [run flags]                  run --tier merge
   run --tier stage|merge|nightly     run criteria and facts, print the scorecard
-      [--owner N] [--area a]... [--id area/ROW]... [--lockstep dist/src/cli.js]
+      [--owner N] [--area a]... [--id area/ROW]... [--lockstep dist/src/cli.js] [--pr N]
       [--jobs n] [--no-facts] [--no-journeys] [--no-perf] [--rows] [--json] [--record]
+                                     --pr defaults to the PR of the branch name (c2-NN-...); unknown
+                                     fails perf rule 2 closed. --record needs a clean tree, the
+                                     repo's own fresh build, a full plan and every subject resolved.
   grade --area a [--tier t]          one area's grade with every row
   score [--json] [--rows]            the scorecard of the last run in the cache
   selftest [--area a]... [--id x]... [--no-green]
@@ -42,6 +46,9 @@ const USAGE = `pnpm bench <command>   (run pnpm build:bench first)
                                      reject a diff that changes the product and the stick
   lint                               kernel lint: one of each, imports, cli.ts size, lab in dist
   ledger verify|show|accept --row id --from s --to s --why text --by name
+  ledger stick-change --base <ref> --why text --by name
+                                     record the measuring files changed since <ref> (before and after sha256)
+  ledger annotate --about seq --note text --by name
 ${TRUTH_USAGE}
   journey [--id J01]... [--lockstep path] [--keep] [--json]
                                      the stranger journeys (J01 to J05) through the CLI under test
@@ -73,7 +80,7 @@ function values(argv: readonly string[], flag: string): string[] {
 const value = (argv: readonly string[], flag: string): string | undefined => values(argv, flag).at(-1);
 const has = (argv: readonly string[], flag: string): boolean => argv.includes(flag);
 
-const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by", "--dataset", "--case", "--budget", "--anchor", "--rounds", "--run"]);
+const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by", "--dataset", "--case", "--budget", "--anchor", "--rounds", "--run", "--about", "--note"]);
 function rejectUnknown(argv: readonly string[], allowed: readonly string[]): void {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
@@ -101,7 +108,15 @@ function areasOf(argv: readonly string[]): Area[] | undefined {
   return areas.length ? (areas as Area[]) : undefined;
 }
 
-const RUN_FLAGS = ["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--no-facts", "--no-journeys", "--no-perf", "--rows", "--json", "--record"];
+const RUN_FLAGS = ["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--pr", "--no-facts", "--no-journeys", "--no-perf", "--rows", "--json", "--record"];
+
+/** The PR a run judges: --pr, else the branch name, else "unknown" (perf rule 2 then fails closed). */
+function prOf(argv: readonly string[], root: string): OwnerPr | "unknown" {
+  const given = ownerOf(value(argv, "--pr"));
+  if (given !== undefined) return given;
+  const branch = prFromBranch(root);
+  return branch !== undefined ? (branch as OwnerPr) : "unknown";
+}
 
 async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   rejectUnknown(argv, tier ? RUN_FLAGS.filter((flag) => flag !== "--tier") : RUN_FLAGS);
@@ -122,14 +137,19 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   const lockstep = value(argv, "--lockstep");
   const env = benchEnv({ ...(lockstep ? { lockstepCli: lockstep } : {}), ...(jobs ? { jobs: Number(jobs) } : {}) });
   if (!existsSync(env.lockstepCli)) throw new CannotRun(`no Lockstep build at ${env.lockstepCli}: run pnpm build`);
+  const pr = prOf(argv, env.repoRoot);
   const result = await runBench(plan, env, { log: (line) => process.stderr.write(`${line}\n`) });
-  // Truth in recorded mode is part of the merge and nightly tiers (design 7.5): its scores go into
-  // the run, and from there into the ledger entry when --record is given.
+  result.pr = pr;
+  // Truth is part of the merge and nightly tiers: its scores go into the run, and from there into the
+  // ledger entry when --record is given. Live mode: every data set whose input is on disk is re-run
+  // with the build under test (the change-impact diff sets); the rest are scored from the outputs
+  // recorded at 9338690 and say mode "recorded" (constants of the label files, which the ratchet skips).
   const extraStarted = performance.now();
   if (plan.tier !== "stage") {
-    const truth = await runTruth("all", env, "recorded");
+    const truth = await runTruth("all", env, "live");
     result.tools = truth.scores.map(toolScoreLike);
-    process.stderr.write(`truth: ${truth.scores.length} tool scores on corpus ${truth.corpusHash.slice(0, 12)}\n`);
+    const live = truth.scores.filter((score) => score.mode === "live").length;
+    process.stderr.write(`truth: ${truth.scores.length} tool scores on corpus ${truth.corpusHash.slice(0, 12)} (${live} live, ${truth.scores.length - live} from recorded outputs)\n`);
   }
   // Journeys (design 7.5: J01 and J05 at stage, J01 to J05 at merge) and perf (merge and nightly)
   // run on full plans only: a --id, --owner or --area run is about criteria.
@@ -148,7 +168,7 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
     const budgets = loadBudgets(env.repoRoot);
     const selected = budgets.budgets.filter((budget) => budget.tiers.includes(plan.tier));
     const [base, anchor] = await Promise.all([buildCommit(budgets.base, env), buildCommit(budgets.anchor, env)]);
-    const perf = await runPerf(selected, { head: env.lockstepCli, ...(base.ok ? { base: base.cli } : {}), ...(anchor.ok ? { anchor: anchor.cli } : {}) }, env, { log: (line) => process.stderr.write(`${line}\n`) });
+    const perf = await runPerf(selected, { head: env.lockstepCli, ...(base.ok ? { base: base.cli } : {}), ...(anchor.ok ? { anchor: anchor.cli } : {}) }, env, { pr, log: (line) => process.stderr.write(`${line}\n`) });
     result.perf = perf.map((entry) => ({ budget: entry.budget, ok: entry.ok, note: entry.note, ...(entry.headVsBase ? { headVsBase: entry.headVsBase } : {}), ...(entry.headVsAnchor ? { headVsAnchor: entry.headVsAnchor } : {}) }));
     process.stderr.write(formatPerf(perf));
   }
@@ -168,38 +188,53 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   if (result.facts.some((fact) => !fact.ok)) exit = 1;
   if (result.journeys.some((journey) => !journey.ok)) exit = 1;
   if (result.perf.some((entry) => !entry.ok)) exit = 1;
-  if (has(argv, "--record")) exit = Math.max(exit, record(result));
+  // Against the last recorded run of this tier: a run that is not recorded still says what regressed.
+  if (plan.tier !== "stage" && full) {
+    const entries = readLedger();
+    const check = ratchet(latestRun(entries, plan.tier), ratchetInput(result, env.repoRoot), entries);
+    for (const problem of check.problems) process.stderr.write(`ratchet: ${problem}\n`);
+    for (const regression of check.regressions) process.stderr.write(`ratchet: ${regression.row} ${regression.from} -> ${regression.to}${regression.accepted ? " (accepted)" : ""}\n`);
+    if (!check.ok) exit = 1;
+  }
+  if (has(argv, "--record")) exit = Math.max(exit, record(result, env, lockstep !== undefined));
   return exit;
 }
 
-function record(result: RunResult): number {
-  if (result.tier === "stage") {
-    process.stderr.write("--record writes run entries for the merge and nightly tiers only\n");
-    return 2;
-  }
-  if (result.plan.ids || result.plan.owner !== undefined || result.plan.areas) {
-    process.stderr.write("--record needs a full plan (no --id, --owner or --area)\n");
+function ratchetInput(result: RunResult, root: string) {
+  const tier = loadTiers(root)[result.tier];
+  return { areas: result.areas, hashes: result.hashes, perf: result.perf, tools: result.tools, ...ledgerShapes(result, tier) };
+}
+
+function record(result: RunResult, env: { repoRoot: string; lockstepCli: string }, lockstepGiven: boolean): number {
+  const refusal = recordRefusal(result, env, lockstepGiven);
+  if (refusal) {
+    process.stderr.write(`${refusal}; nothing recorded\n`);
     return 2;
   }
   const entries = readLedger();
-  const previous = latestRun(entries, result.tier);
-  const check = ratchet(previous, result, entries);
-  if (check.incomparable.length) process.stderr.write(`ratchet: hashes changed since the last ${result.tier} run (${check.incomparable.join(", ")}); every changed criterion needs a criterion-change entry\n`);
-  for (const regression of check.regressions) process.stderr.write(`ratchet: ${regression.row} ${regression.from} -> ${regression.to}${regression.accepted ? " (accepted)" : ""}\n`);
+  const previous = latestRun(entries, result.tier as "merge" | "nightly");
+  const input = ratchetInput(result, env.repoRoot);
+  const check = ratchet(previous, input, entries);
   if (!check.ok) {
-    process.stderr.write("ratchet: unaccepted regressions; nothing recorded\n");
+    process.stderr.write("ratchet: unaccepted regressions or an unexplained instrument change; nothing recorded\n");
     return 1;
   }
   const entry = appendLedger({
     kind: "run",
     at: new Date().toISOString(),
     commit: result.commit,
-    tier: result.tier,
+    tier: result.tier as "merge" | "nightly",
+    ...(result.pr !== undefined && result.pr !== "unknown" ? { pr: result.pr } : {}),
     hashes: result.hashes,
     areas: result.areas.map((area) => ({ area: area.area, score: Number(area.score.toFixed(4)), buyerFirst: [area.buyerFirst.pass, area.buyerFirst.applicable], grade: area.grade, perRow: area.perRow })),
     tools: result.tools,
     perf: result.perf,
     wallMs: result.wallMs,
+    cells: input.cells,
+    versions: input.versions,
+    kitSet: input.kitSet,
+    facts: input.facts,
+    journeys: input.journeys,
   });
   process.stderr.write(`recorded run entry ${entry.seq} in ${ledgerPath()}\n`);
   return 0;
@@ -251,10 +286,10 @@ async function perfCommand(argv: readonly string[]): Promise<number> {
   if (!base.ok) process.stderr.write(`base ${baseRef} does not build: ${base.logTail}\n`);
   if (!anchor.ok) process.stderr.write(`anchor ${anchorRef} does not build: ${anchor.logTail}\n`);
   const rounds = value(argv, "--rounds");
-  const pr = ownerOf(value(argv, "--pr"));
+  const pr = prOf(argv, env.repoRoot);
   const results = await runPerf(budgets, { head: env.lockstepCli, ...(base.ok ? { base: base.cli } : {}), ...(anchor.ok ? { anchor: anchor.cli } : {}) }, env, {
     ...(rounds ? { rounds: Number(rounds) } : {}),
-    ...(pr !== undefined ? { pr } : {}),
+    pr,
     log: (line) => process.stderr.write(`${line}\n`),
   });
   process.stdout.write(has(argv, "--json") ? `${JSON.stringify(results, null, 2)}\n` : formatPerf(results));
@@ -363,18 +398,47 @@ function ledger(argv: readonly string[]): number {
   }
   if (sub === "accept") {
     rejectUnknown(rest, ["--row", "--from", "--to", "--why", "--by"]);
-    const row = value(rest, "--row") as CriterionId | undefined;
-    const from = value(rest, "--from") as VerdictStatus | undefined;
-    const to = value(rest, "--to") as VerdictStatus | undefined;
+    const row = value(rest, "--row");
+    const from = value(rest, "--from");
+    const to = value(rest, "--to");
     const why = value(rest, "--why");
     const by = value(rest, "--by");
     if (!row || !from || !to || !why || !by) throw new UsageError("ledger accept needs --row, --from, --to, --why and --by");
-    if (!VERDICT_STATUSES.includes(from) || !VERDICT_STATUSES.includes(to)) throw new UsageError("--from and --to take a verdict status");
+    // A row or a cell takes verdict statuses; facts, journeys, perf and tool keys take what the ratchet printed.
+    const keyed = /^(fact|journey|perf|tool):|^kit-set$/.test(row);
+    if (!keyed && (!VERDICT_STATUSES.includes(from as VerdictStatus) || !VERDICT_STATUSES.includes(to as VerdictStatus))) throw new UsageError("--from and --to take a verdict status");
     const entry = appendLedger({ kind: "accept", at: new Date().toISOString(), commit: benchEnv().commit, row, from, to, why, by });
     process.stdout.write(`${summarize(entry)}\n`);
     return 0;
   }
-  throw new UsageError("ledger takes verify, show, genesis or accept");
+  if (sub === "stick-change") {
+    rejectUnknown(rest, ["--base", "--why", "--by"]);
+    const base = value(rest, "--base");
+    const why = value(rest, "--why");
+    const by = value(rest, "--by");
+    if (!base || !why || !by) throw new UsageError("ledger stick-change needs --base, --why and --by");
+    const root = benchEnv().repoRoot;
+    const files = stickChangesSince(root, base, (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined));
+    if (files.length === 0) {
+      process.stdout.write(`no measuring file changed since ${base} that needs a stick-change entry\n`);
+      return 0;
+    }
+    const entry = appendLedger({ kind: "stick-change", at: new Date().toISOString(), commit: benchEnv().commit, files, why, by });
+    process.stdout.write(`${summarize(entry)}\n${files.map((file) => `  ${file.path}`).join("\n")}\n`);
+    return 0;
+  }
+  if (sub === "annotate") {
+    rejectUnknown(rest, ["--about", "--note", "--by"]);
+    const about = Number(value(rest, "--about"));
+    const note = value(rest, "--note");
+    const by = value(rest, "--by");
+    if (!Number.isInteger(about) || !note || !by) throw new UsageError("ledger annotate needs --about <seq>, --note and --by");
+    if (!readLedger().some((entry) => entry.seq === about)) throw new UsageError(`no ledger entry ${about}`);
+    const entry = appendLedger({ kind: "annotation", at: new Date().toISOString(), commit: benchEnv().commit, about, note, by });
+    process.stdout.write(`${summarize(entry)}\n`);
+    return 0;
+  }
+  throw new UsageError("ledger takes verify, show, genesis, accept, stick-change or annotate");
 }
 
 function summarize(entry: LedgerEntry): string {
@@ -386,6 +450,10 @@ function summarize(entry: LedgerEntry): string {
       return `${head} ${entry.row} ${entry.from} -> ${entry.to} by ${entry.by}: ${entry.why}`;
     case "genesis":
       return `${head} ${entry.note}`;
+    case "stick-change":
+      return `${head} ${entry.files.length} files by ${entry.by}: ${entry.why}`;
+    case "annotation":
+      return `${head} on ${entry.about} by ${entry.by}: ${entry.note}`;
     default:
       return `${head} ${"row" in entry ? entry.row : ""}`;
   }

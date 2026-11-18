@@ -33,11 +33,20 @@ export function subjectLabel(subject: Subject | string): string {
 
 /** The subject without anything that names its producer (it never holds one; this is the explicit strip). */
 export function blind(subject: Subject): Subject {
-  const { id, kind, root, specId, real, manifest, lockstepCli, hosts } = subject;
-  return { id, kind, root, ...(specId ? { specId } : {}), real, ...(manifest ? { manifest } : {}), ...(lockstepCli ? { lockstepCli } : {}), ...(hosts ? { hosts } : {}) };
+  const { id, kind, root, specId, specFile, real, manifest, lockstepCli, hosts } = subject;
+  return { id, kind, root, ...(specId ? { specId } : {}), ...(specFile ? { specFile } : {}), real, ...(manifest ? { manifest } : {}), ...(lockstepCli ? { lockstepCli } : {}), ...(hosts ? { hosts } : {}) };
 }
 
 export class SubjectUnavailable extends Error {}
+/** generate exited non-zero for a kit. `subject` is the failed kit (its dir holds whatever was written), for the runner. */
+export class GenerateFailed extends SubjectUnavailable {
+  constructor(
+    message: string,
+    readonly subject: Subject,
+  ) {
+    super(message);
+  }
+}
 
 export async function loadExemplar(id: string, cacheDir: string): Promise<Subject> {
   const loaded = await loadExemplarFiles(id, cacheDir);
@@ -53,13 +62,15 @@ export async function loadExemplar(id: string, cacheDir: string): Promise<Subjec
 }
 
 /** Read a kit dir into a subject (a cached kit, or a copy a red fixture mutated). */
-export function kitSubject(dir: string, options: { specId?: string; real: boolean; lockstepCli?: string; producer: Producer; label: string; seed?: string }): Subject {
+export function kitSubject(dir: string, options: { specId?: string; specFile?: string; real: boolean; lockstepCli?: string; producer: Producer; label: string; seed?: string; generateFailed?: string }): Subject {
   const manifest = existsSync(join(dir, "surface-manifest.v2.json")) || existsSync(join(dir, "surface-manifest.json")) ? readSurfaceManifest(dir).manifest : undefined;
   const subject: Subject = {
     id: subjectId(options.seed ?? `kit\0${dir}`),
     kind: "kit",
     root: dir,
     ...(options.specId ? { specId: options.specId } : {}),
+    ...(options.specFile ? { specFile: options.specFile } : {}),
+    ...(options.generateFailed ? { generateFailed: options.generateFailed } : {}),
     real: options.real,
     ...(manifest ? { manifest } : {}),
     ...(options.lockstepCli ? { lockstepCli: options.lockstepCli } : {}),
@@ -78,15 +89,22 @@ export async function resolveSubject(spec: SubjectSpec, env: BenchEnv): Promise<
         if (error instanceof SpecNotPinned) throw new SubjectUnavailable(error.message);
         throw error;
       }
-      if (built.exit !== 0) throw new SubjectUnavailable(`generate failed for ${spec.specId} (exit ${built.exit}): ${built.stderrTail.split("\n").slice(-3).join(" ")}`);
-      return kitSubject(built.dir, {
+      // A kit whose generate failed is still a subject to the runner: the build under test shipped
+      // nothing for this spec, so every criterion of its area fails on it (unrun). Other callers see
+      // the throw, as before.
+      const generateFailed = built.exit !== 0 ? `generate failed for ${spec.specId} (exit ${built.exit}): ${built.stderrTail.split("\n").slice(-3).join(" ")}` : undefined;
+      const subject = kitSubject(built.dir, {
         specId: spec.specId,
+        specFile: built.specFile,
+        ...(generateFailed ? { generateFailed } : {}),
         real: isRealSpec(spec.specId, env.repoRoot),
         lockstepCli: cli,
         producer: { kind: "lockstep", cli, commit: env.commit, dirty: env.dirty },
         label: `kit ${spec.specId}${spec.flags?.length ? ` ${spec.flags.join(" ")}` : ""}`,
         seed: `kit\0${built.key}`,
       });
+      if (generateFailed) throw new GenerateFailed(generateFailed, subject);
+      return subject;
     }
     case "exemplar":
       return loadExemplar(spec.exemplar, env.cacheDir);
@@ -112,7 +130,7 @@ export function copySubject(subject: Subject, scratch: string): Subject {
   const producer = producerOf(subject) ?? { kind: "fixture", fixture: subject.root };
   const label = `${subjectLabel(subject)} (copy)`;
   if (subject.kind === "kit") {
-    return kitSubject(dir, { ...(subject.specId ? { specId: subject.specId } : {}), real: false, ...(subject.lockstepCli ? { lockstepCli: subject.lockstepCli } : {}), producer, label, seed: `copy\0${dir}` });
+    return kitSubject(dir, { ...(subject.specId ? { specId: subject.specId } : {}), ...(subject.specFile ? { specFile: subject.specFile } : {}), real: false, ...(subject.lockstepCli ? { lockstepCli: subject.lockstepCli } : {}), producer, label, seed: `copy\0${dir}` });
   }
   const copy: Subject = { ...blind(subject), id: subjectId(`copy\0${dir}`), root: dir, real: false };
   return register(copy, producer, label);

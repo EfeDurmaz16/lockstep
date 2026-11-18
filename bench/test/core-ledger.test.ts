@@ -55,4 +55,68 @@ describe("ledger", () => {
     const entries = readLedger(ledgerPath());
     expect(entries[0]?.kind).toBe("genesis");
   });
+
+  // F1: the ratchet held only per-row status, so a red journey, a false fact, a slower anchor ratio, a
+  // fallen truth score, one kit regressing while another kit failed the row, a changed kit set and a
+  // changed instrument all passed it.
+  it("holds cells, facts, journeys, perf, live truth, the kit set and the instrument hashes", () => {
+    const full = { ...hashes, tiers: "t", instrument: "i" };
+    appendLedger(
+      {
+        kind: "run",
+        at: "x",
+        commit: "c",
+        tier: "merge",
+        hashes: full,
+        areas: [{ area: "ts-sdk", score: 0, buyerFirst: [0, 0], grade: "F", perRow: { "ts-sdk/A1": "fail" } }],
+        tools: [{ tool: "diff", dataset: "d", mode: "live", recall: 0.6, recallInterval: { point: 0.6, lower: 0.45, upper: 0.73, n: 40 }, precisionDefect: { point: 0.5, lower: 0.3, upper: 0.7, n: 20 } }],
+        perf: [{ budget: "generate-petstore", ok: true, headVsAnchor: { ratio: 2.8, low: 2.7, high: 2.9 } }],
+        wallMs: 1,
+        cells: { "ts-sdk/A1@resend": "pass", "ts-sdk/A1@pagerduty": "fail" },
+        versions: { "ts-sdk/A1": 1 },
+        kitSet: ["ts-sdk:resend", "ts-sdk:pagerduty"],
+        facts: [{ key: "kit.compiles@resend", ok: true }],
+        journeys: [{ journey: "J01", ok: true }],
+      },
+      path,
+    );
+    const entries = readLedger(path);
+    const previous = latestRun(entries, "merge");
+    const same = {
+      hashes: full,
+      areas: [{ area: "ts-sdk" as const, perRow: { "ts-sdk/A1": "fail" as const } }],
+      cells: { "ts-sdk/A1@resend": "pass" as const, "ts-sdk/A1@pagerduty": "fail" as const },
+      versions: { "ts-sdk/A1": 1 },
+      kitSet: ["ts-sdk:resend", "ts-sdk:pagerduty"],
+      facts: [{ key: "kit.compiles@resend", ok: true }],
+      journeys: [{ journey: "J01", ok: true }],
+      perf: [{ budget: "generate-petstore", ok: true, headVsAnchor: { ratio: 2.8, low: 2.75, high: 2.9 } }],
+      tools: [{ tool: "diff", dataset: "d", mode: "live", recall: 0.6, precisionDefect: { point: 0.5, lower: 0.3, upper: 0.7, n: 20 } }],
+    };
+    expect(ratchet(previous, same, entries)).toMatchObject({ ok: true, regressions: [], problems: [] });
+    const worse = {
+      ...same,
+      cells: { "ts-sdk/A1@resend": "partial" as const, "ts-sdk/A1@pagerduty": "fail" as const },
+      facts: [{ key: "kit.compiles@resend", ok: false }],
+      journeys: [{ journey: "J01", ok: false }],
+      perf: [{ budget: "generate-petstore", ok: true, headVsAnchor: { ratio: 3.4, low: 3.2, high: 3.6 } }],
+      tools: [{ tool: "diff", dataset: "d", mode: "live", recall: 0, precisionDefect: { point: 0.1, lower: 0.0, upper: 0.3, n: 20 } }],
+    };
+    const result = ratchet(previous, worse, entries);
+    expect(result.ok).toBe(false);
+    expect(result.regressions.map((regression) => regression.row).sort()).toEqual(
+      ["fact:kit.compiles@resend", "journey:J01", "perf:generate-petstore:anchor", "tool:diff@d:precision", "tool:diff@d:recall", "ts-sdk/A1@resend"].sort(),
+    );
+    // A dropped kit and a changed instrument are problems, not silently comparable.
+    const moved = ratchet(previous, { ...same, kitSet: ["ts-sdk:resend"], hashes: { ...full, instrument: "other" } }, entries);
+    expect(moved.ok).toBe(false);
+    expect(moved.problems.join("\n")).toMatch(/kit set changed/);
+    expect(moved.problems.join("\n")).toMatch(/instrument changed/);
+    // A changed criterion version needs a criterion-change entry, which then excuses its rows.
+    const bumped = ratchet(previous, { ...same, versions: { "ts-sdk/A1": 2 }, cells: { ...same.cells, "ts-sdk/A1@resend": "fail" as const } }, entries);
+    expect(bumped.problems.join("\n")).toMatch(/ts-sdk\/A1 changed from version 1 to 2/);
+    appendLedger({ kind: "criterion-change", at: "x", commit: "c", row: "ts-sdk/A1", fromVersion: 1, toVersion: 2, why: "stricter", by: "founder" }, path);
+    const excused = ratchet(previous, { ...same, versions: { "ts-sdk/A1": 2 }, cells: { ...same.cells, "ts-sdk/A1@resend": "fail" as const } }, readLedger(path));
+    expect(excused.ok).toBe(true);
+  });
 });

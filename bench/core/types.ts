@@ -105,6 +105,10 @@ export interface Subject {
   /** Kit dir, exemplar dir, repo root (tool), or fixture dir. */
   root: string;
   specId?: string;
+  /** The spec file the subject was generated from (kits): bench's own reading of it is the truth. */
+  specFile?: string;
+  /** Set when generate failed for this kit: every criterion of its area fails on it, unrun. */
+  generateFailed?: string;
   /** Built from a real public spec or a published exemplar; false for house fixtures and traps. */
   real: boolean;
   manifest?: SurfaceManifestV2;
