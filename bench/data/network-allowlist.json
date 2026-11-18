@@ -1,0 +1,16 @@
+{
+  "schema": "bench.network-allowlist/v1",
+  "module": "src/runtime/net.ts",
+  "allow": [
+    "src/commands/check.ts",
+    "src/commands/demo-lies.ts",
+    "src/docs-check/command.ts",
+    "src/harness.ts",
+    "src/mcp-client.ts",
+    "src/packages.ts",
+    "src/paginate.ts",
+    "src/recover/proxy.ts"
+  ],
+  "pr1Count": 8,
+  "note": "The PR 1 head ceiling: the 8 src files architecture/AR-10 found calling fetch or http(s).request outside a network module at the PR 1 base. New code goes through src/runtime/net.ts. The list only shrinks: remove a file when it moves onto the runtime; never add one (AR-10 fails when allow grows past pr1Count)."
+}
