@@ -1,0 +1,16 @@
+speakeasyVersion: 1.796.4
+sources:
+    mistral-openapi:
+        sourceNamespace: mistral-openapi
+        sourceRevisionDigest: sha256:36a8b6581aacc9133bd49339da1d2410a9fa8ee2d3c51a5ec91dc12550cb4221
+        sourceBlobDigest: sha256:123b96271beeb26e8318ce2f49bb29a3969f6709eeb44d59bd9d754d75825d6a
+        tags:
+            - latest
+targets:
+    mistralai-sdk:
+        source: mistral-openapi
+        sourceNamespace: mistral-openapi
+        sourceRevisionDigest: sha256:36a8b6581aacc9133bd49339da1d2410a9fa8ee2d3c51a5ec91dc12550cb4221
+        sourceBlobDigest: sha256:123b96271beeb26e8318ce2f49bb29a3969f6709eeb44d59bd9d754d75825d6a
+workflow:
+    workflowVersion: 1.0.0
