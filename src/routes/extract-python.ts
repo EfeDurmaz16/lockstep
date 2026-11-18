@@ -400,6 +400,12 @@ export interface PythonReaderStatus {
   detail?: string;
 }
 
+/**
+ * Longest the python3 reader may run. It runs inside the reader's worker, whose deadline cannot stop a
+ * blocked spawnSync, so the child must end on its own before that deadline (60 s by default).
+ */
+export const PYTHON_READER_TIMEOUT_MS = 45_000;
+
 /** Extract candidates from Python files in one subprocess. Returns undefined when python3 is missing. */
 export function extractPythonFiles(files: { path: string; rel: string }[]): FileExtraction | undefined {
   if (files.length === 0) return { candidates: [], errors: [] };
@@ -407,7 +413,13 @@ export function extractPythonFiles(files: { path: string; rel: string }[]): File
     input: files.map((file) => `${file.path}\t${file.rel}`).join("\n"),
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
+    timeout: PYTHON_READER_TIMEOUT_MS,
+    killSignal: "SIGKILL",
   });
+  if (run.signal === "SIGKILL" || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    // Killed at the timeout: the files were not read, and python3 is there; say so per file.
+    return { candidates: [], errors: files.map((file) => ({ file: file.rel, line: 1, callee: "", method: "", reason: "parse-error", snippet: `python3 reader stopped after ${PYTHON_READER_TIMEOUT_MS / 1000} s`, language: "python" })) };
+  }
   if (run.error || run.status !== 0) return undefined;
   const parsed = JSON.parse(run.stdout) as FileExtraction;
   return { candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] };
