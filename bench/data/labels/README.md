@@ -1,0 +1,111 @@
+# Labeled truth
+
+This folder holds the hand-checked truth that `pnpm bench truth` scores Lockstep's tools against. Every
+file is pinned by sha256 in `labels.lock.json`; `bench truth` refuses to score when a file does not match
+its lock. The labels name companies and their SDKs: they stay inside `bench/data` and never go into
+`src`, a kit, a report or a published package.
+
+## Two levels
+
+| Level | Folder | What it holds | Can it change? |
+| --- | --- | --- | --- |
+| wire | `wire/` | what went over the wire or is in a spec: planted changes and lies, findings checked against SDK source, registries and live outputs | No. Frozen. A new case gets a new id; an existing case is never edited or removed. |
+| surface | `surface/` | what depends on emitted code: compile breaks of a fixed caller against a generated SDK, printed names, CLI flags | Only through the relabel procedure below, with a `relabel` ledger entry. |
+
+The guard enforces both (`bench/core/guard.ts` rules G6 and G7) once PR 1 has merged.
+
+## The three classes
+
+Every judged finding carries one class. Precision in `src/data/precision.json` is computed on `defect` only.
+
+| Class | Meaning |
+| --- | --- |
+| `defect` | The claim as stated holds, and the owner should act on it. |
+| `true-not-defect` | The claim as stated holds, but it is not a defect the owner cares about: an intentional omission, a benign behavior, a legacy alias, or a severity or framing that misleads. |
+| `false` | The claim as stated does not hold, in whole or in part. |
+
+A shown finding that no label matches is `unjudged`. It is counted and reported, and never as correct.
+
+How each data set maps its source rulings to the three classes:
+
+| Data set | Source ruling | Class |
+| --- | --- | --- |
+| `wire/change-impact/singles`, `real-pairs` | a row at a severity above the change's bucket (breaking on a warn or safe change, warning on a safe change) | `false` |
+| | any other row on a `break` or `sdk-break` change (an under-called break stays a defect; the severity miss is counted apart as `severityRight`) | `defect` |
+| | any other row on a `warn` or `safe` change | `true-not-defect` |
+| `wire/published-audit/findings` | the regrade's hand triage by root cause: real drift (audiences sent to segments, topics.list takes no limit, Python KeyError on an optional field) | `defect` |
+| | real wire behavior, benign or rated far too high (GET sends `{}`, path id repeated in the body, SDK adds `http_headers`) | `true-not-defect` |
+| | not an SDK fault (the adapter cannot walk pages, camelCase response mapping read as data loss, unfilled scenario captures) | `false` |
+| `wire/published-audit/adapt-ops` | a missing claim on a route the SDK sends | `false` |
+| | a missing claim on `/audiences` (the SDK sends `/segments`) | `defect` |
+| | a missing claim on a route no method sends (legacy aliases, real gaps) | `true-not-defect` |
+| | a mapping to the labeled method (a fact row, kept out of precision.json) | `true-not-defect` |
+| | a mapping to any other method | `false` |
+| `wire/fleet/findings` | T (holds, a buyer should act) | `defect` |
+| | T-weak (holds, not a defect, or the framing misleads) | `true-not-defect` |
+| | Partial (some items hold) and F (wrong) | `false` |
+| `wire/check-engine/false-reds` | a red caused by a body or parameter check built itself, or by the reference server | `false` |
+| | the model lost request fields (POST /data_attributes) | `defect` |
+| `wire/drift-matrix/plants` | every finding of the reviewed hand-written-SDK audit is a planted drift | `defect` |
+
+Verdict sets (mutants, plants, compile breaks, release states, known drift) have no finding list in
+the evidence: each case records whether the tool caught the planted or known item at `9338690`, and
+the score is recall only.
+
+## Files
+
+| File | Tool | Cases | Read by |
+| --- | --- | --- | --- |
+| `wire/change-impact/singles.json` (+ `specs/`, `recorded/`) | diff, oasdiff | 40 single-change Acme pairs | CH-01, CH-02, CH-03, CH-08 |
+| `wire/change-impact/real-pairs.json` | diff | the combined Acme pair, 23 rows | CH-05, CH-06, CH-13 |
+| `wire/change-impact/observe.json` | diff --observe | Acme counts | CH-12 |
+| `surface/change-impact/compile-breaks.json` | bump | 40 cases, errors per language | CH-03 |
+| `wire/check-engine/mutants.json` | check | 20 kit mutants, 3 model mutants | CE-02 |
+| `wire/check-engine/false-reds.json` (+ `recorded/`) | check | 12 failed rows on 3 specs | CE-01 |
+| `wire/published-audit/adapt-ops.json` (+ `recorded/`) | adapt | 1,142 operations, 3 npm SDKs | PA-04, PA-06 |
+| `wire/published-audit/findings.json` (+ `recorded/`) | audit | 100 findings, 3 runs | PA-02, PA-03, CS-03 |
+| `wire/fleet/findings.json` (+ `recorded/`) | fleet | 80 judged findings, 24 not-judged lines, 7 fleets | FR-02, FR-04, FR-05, FR-13 |
+| `wire/fleet/jotform-matrix.json` | fleet | coverage per SDK, 5 deprecations | FR-06, FR-07 |
+| `wire/fleet/release-state.json` | fleet | 11 SDKs | FR-08 |
+| `wire/fleet/known-drift.json` | fleet | 76 items with source links | FR-12 |
+| `wire/drift-matrix/plants.json` (+ `recorded/`) | several | 46 plants, 3 controls, 12 blame labels | DM-01 to DM-12, DM-14 |
+
+Every file starts with the same envelope: `schema` (`bench.labels/v1`), `id`, `level`, `tool`,
+`source` (the evidence it came from and the import script), `provenance`, `labeledBy`, `labeledAt`,
+and for surface files `relabel: "surface-v1"`. The body is the shape the bench criteria read;
+`bench/truth/datasets.ts` turns each body into the normalized `LabelFile` it scores.
+
+`recorded/` holds the tool outputs the regrade measured at `9338690`, trimmed to the fields the
+kernel's legacy adapters read (no machine paths). `bench truth` scores them by default; `--live` runs
+the build under test instead wherever the input is on disk (the Acme change pairs today).
+
+## Where the truth came from
+
+All of it comes from `experiments/research/2026-11-17/regrade-evidence/` and the reports in
+`experiments/research/2026-11-17/regrade/`, plus the corpus reports in `.../campaign2/corpus-*.md`. The
+scripts under `bench/truth/import/` did the one-time conversion; each label file names its script in
+`source`. Rerunning a script is how a relabel re-derives a surface file. Running one on a wire file is
+only for adding new cases: the existing ones are frozen.
+
+## Relabel procedure `surface-v1`
+
+This is the only way a surface file changes. It exists for PRs that change emitted code on purpose
+(PR 6 and PR 7), so that names and compile breaks that move with the emitter do not stay stale.
+
+1. Build the head: `pnpm build && pnpm build:bench`.
+2. For each surface file to relabel, regenerate the kits it names with the head build (for
+   `surface/change-impact/compile-breaks.json`: the 40 Acme single-change kits, `lockstep generate`
+   from `wire/change-impact/specs/`).
+3. Re-derive the file by the method in its `source` field (for compile breaks: build the same fixed v1
+   callers with `tsc --strict`, pyright standard and `go build -gcflags=-e`, count errors per case and
+   language). Never edit a count by hand.
+4. Write the new file, run `pnpm bench truth --lock`, and record the old and new sha256.
+5. Append the ledger entry:
+   `{"kind": "relabel", "files": [{"path": ..., "before": ..., "after": ...}], "procedure": "surface-v1", "by": ...}`.
+   A human or a second agent signs `by`; the agent that changed the emitter never does.
+6. Commit the surface file, the lock and the ledger line in one commit that touches nothing else.
+
+## Adding a case
+
+Add it with a new id, run `pnpm bench truth --lock`, and commit the label file and the lock together
+in a commit that touches no product file. `pnpm bench truth --verify` checks the files against the lock.
