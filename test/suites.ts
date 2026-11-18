@@ -58,6 +58,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/python-transport.test.ts", // 8.5
   "test/redact.test.ts", // 15.8
   "test/runtime-correctness.test.ts", // 5.4
+  "test/runtime-workspace.test.ts", // 7.0
   "test/sdk-py-behavior.test.ts", // 7.1
   "test/sdk-quality-surface.test.ts", // 12.3
   "test/semantic-conformance.test.ts", // 6.1
