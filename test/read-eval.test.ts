@@ -205,6 +205,10 @@ describe("evaluate", () => {
     expect(texts(evaluate(x.call(x.f(x.lit("  /trim  "), "trim"), [], 2), env))).toEqual(["/trim"]);
     expect(texts(evaluate(x.call(x.v("sprintf"), [x.lit("/a/%s"), param(0, "id")], 2), env))).toEqual(["/a/{id}"]);
     expect(texts(evaluate(x.call(x.f(x.lit("/b/{}"), "format"), [param(0, "id")], 2), env))).toEqual(["/b/{id}"]);
+    // openapi-generator Go: strings.Replace(localVarPath, "{"+"identifier"+"}", fmt.Sprintf("%v", identifier), -1).
+    const filled = x.call(x.path("fmt.Sprintf"), [x.lit("%v"), param(0, "identifier")], 2);
+    expect(texts(evaluate(x.call(x.path("strings.Replace"), [x.lit("/contacts/{id}"), x.lit("{id}"), filled, x.lit("-1")], 2), env))).toEqual(["/contacts/{identifier}"]);
+    expect(texts(evaluate(x.call(x.path("strings.ReplaceAll"), [x.lit("/a/{x}/b/{x}"), x.lit("{x}"), param(1, "key")], 2), env))).toEqual(["/a/{key}/b/{key}"]);
   });
 
   it("joins a loop over a literal list, and leaves one hole for a list it cannot see", () => {

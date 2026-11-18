@@ -533,7 +533,7 @@ function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; n
 // ---------------------------------------------------------------------------
 // Pure string builtins
 
-type Builtin = "identity" | "upper" | "lower" | "trim" | "printf" | "brace" | "path-join" | "url-join" | "concat" | "join-go" | "join-php";
+type Builtin = "identity" | "upper" | "lower" | "trim" | "printf" | "brace" | "path-join" | "url-join" | "concat" | "join-go" | "join-php" | "replace-go";
 
 /** Module functions, matched on the last two (or one) segments of the dotted callee. */
 const MODULE_BUILTINS = new Map<string, Builtin>([
@@ -541,6 +541,8 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   ["strings.ToLower", "lower"],
   ["strings.TrimSpace", "trim"],
   ["strings.Join", "join-go"],
+  ["strings.Replace", "replace-go"],
+  ["strings.ReplaceAll", "replace-go"],
   ["fmt.Sprintf", "printf"],
   ["fmt.Sprint", "concat"],
   ["url.PathEscape", "identity"],
@@ -739,6 +741,12 @@ function applyBuiltin(kind: Builtin, args: readonly Value[], call: CallExpr, env
       const sep = singleLiteral(first);
       const list = args[1] ?? absent();
       return list.t === "arr" && sep !== undefined ? joinItems(list.items, sep, list.open) : unknown("join");
+    }
+    case "replace-go": {
+      // strings.Replace(path, "{"+"id"+"}", fmt.Sprintf("%v", id), -1): the openapi-generator Go path fill.
+      const search = singleLiteral(args[1] ?? absent());
+      if (search === undefined || first.t !== "str") return unknown("replace with a computed pattern");
+      return strValue(replaceStr(first.v, search, toStr(args[2] ?? absent())));
     }
   }
 }
