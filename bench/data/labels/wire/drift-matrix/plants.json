@@ -1,0 +1,1507 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/drift-matrix/plants",
+  "level": "wire",
+  "tool": "audit",
+  "source": "regrade/drift-matrix.md (plants table, R1 to R8) and regrade-evidence/drift-matrix (api-drift, kit, hand, handsdk, docsx, fleet-*), all measured at 9338690; imported by bench/truth/import/drift-matrix.mjs",
+  "provenance": "planted",
+  "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+  "labeledAt": "2026-11-17",
+  "note": "One case per planted drift; recorded.caught is the regrade's measurement, not a re-run. The plant fixtures themselves (proxy toggles, tampered kits, hand-written SDKs, docs pages) are rebuilt by the drift-matrix criteria; the hand-written Harbor SDKs are committed under bench/criteria/published-audit/fixtures.",
+  "counts": {
+    "plants": 46,
+    "caught": 33,
+    "controls": 3,
+    "findings": 12
+  },
+  "cases": [
+    {
+      "id": "toggle-rename",
+      "cell": "spec-vs-api",
+      "planted": "the live API renames Customer.email",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-rename/reported",
+          "match": {
+            "kind": "toggle-rename"
+          },
+          "class": "defect",
+          "note": "the live API renames Customer.email"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "check FAIL, trust 1 finding, audit 18 findings"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "toggle-nullable",
+      "cell": "spec-vs-api",
+      "planted": "the live API returns null for a non-nullable field",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-nullable/reported",
+          "match": {
+            "kind": "toggle-nullable"
+          },
+          "class": "defect",
+          "note": "the live API returns null for a non-nullable field"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "trust 1 critical"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "toggle-type",
+      "cell": "spec-vs-api",
+      "planted": "the live API returns Order.total as a string",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-type/reported",
+          "match": {
+            "kind": "toggle-type"
+          },
+          "class": "defect",
+          "note": "the live API returns Order.total as a string"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "trust medium listOrders $.data[0].total; audit gives 18 findings for one cause"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "toggle-extra",
+      "cell": "spec-vs-api",
+      "planted": "the live API adds Customer.tier, not in the spec",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-extra/reported",
+          "match": {
+            "kind": "toggle-extra"
+          },
+          "class": "defect",
+          "note": "the live API adds Customer.tier, not in the spec"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "INCONCLUSIVE; caught only by record, import har, diff by hand"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "toggle-cursor",
+      "cell": "spec-vs-api",
+      "planted": "the live API drops the cursor",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-cursor/reported",
+          "match": {
+            "kind": "toggle-cursor"
+          },
+          "class": "defect",
+          "note": "the live API drops the cursor"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "INCONCLUSIVE"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "toggle-removed",
+      "cell": "spec-vs-api",
+      "planted": "the live API removes an endpoint (404)",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-removed/reported",
+          "match": {
+            "kind": "toggle-removed"
+          },
+          "class": "defect",
+          "note": "the live API removes an endpoint (404)"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "an emulator gap, never red"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "toggle-auth",
+      "cell": "spec-vs-api",
+      "planted": "a public endpoint now answers 401",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-auth/reported",
+          "match": {
+            "kind": "toggle-auth"
+          },
+          "class": "defect",
+          "note": "a public endpoint now answers 401"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "an emulator gap; trust notes a 401 and exits 0"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "toggle-status",
+      "cell": "spec-vs-api",
+      "planted": "createX answers 200 where the spec says 201",
+      "tool": "check --against, trust, audit",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "toggle-status/reported",
+          "match": {
+            "kind": "toggle-status"
+          },
+          "class": "defect",
+          "note": "createX answers 200 where the spec says 201"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "INCONCLUSIVE; with expect added by hand: 3 findings, blamed on the client"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-spec",
+      "cell": "spec-vs-kit",
+      "planted": "tier added to openapi.yaml, no regenerate",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-spec/reported",
+          "match": {
+            "kind": "tamper-spec"
+          },
+          "class": "defect",
+          "note": "tier added to openapi.yaml, no regenerate"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "27 of 131 drifted, state spec"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-pypath",
+      "cell": "spec-vs-kit",
+      "planted": "Python create path edited to /v1/customer",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-pypath/reported",
+          "match": {
+            "kind": "tamper-pypath"
+          },
+          "class": "defect",
+          "note": "Python create path edited to /v1/customer"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-pysame",
+      "cell": "spec-vs-kit",
+      "planted": "same-length edit customers to customerz",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-pysame/reported",
+          "match": {
+            "kind": "tamper-pysame"
+          },
+          "class": "defect",
+          "note": "same-length edit customers to customerz"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited (hash)"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-cli",
+      "cell": "spec-vs-kit",
+      "planted": "cli.ts catalog path edited",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-cli/reported",
+          "match": {
+            "kind": "tamper-cli"
+          },
+          "class": "defect",
+          "note": "cli.ts catalog path edited"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-mcpserver",
+      "cell": "spec-vs-kit",
+      "planted": "mcp-server.ts operation path edited",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-mcpserver/reported",
+          "match": {
+            "kind": "tamper-mcpserver"
+          },
+          "class": "defect",
+          "note": "mcp-server.ts operation path edited"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-mcpts",
+      "cell": "spec-vs-kit",
+      "planted": "mcp.ts catalog path edited",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-mcpts/reported",
+          "match": {
+            "kind": "tamper-mcpts"
+          },
+          "class": "defect",
+          "note": "mcp.ts catalog path edited"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-readme",
+      "cell": "spec-vs-kit",
+      "planted": "README.md example method edited",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-readme/reported",
+          "match": {
+            "kind": "tamper-readme"
+          },
+          "class": "defect",
+          "note": "README.md example method edited"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-gopath",
+      "cell": "spec-vs-kit",
+      "planted": "go/customers.go path edited",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-gopath/reported",
+          "match": {
+            "kind": "tamper-gopath"
+          },
+          "class": "defect",
+          "note": "go/customers.go path edited"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-dist",
+      "cell": "spec-vs-kit",
+      "planted": "compiled dist/sdk.mjs edited, source untouched",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-dist/reported",
+          "match": {
+            "kind": "tamper-dist"
+          },
+          "class": "defect",
+          "note": "compiled dist/sdk.mjs edited, source untouched"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "edited"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-planted",
+      "cell": "spec-vs-kit",
+      "planted": "src/harbor/_planted.py added by hand",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-planted/reported",
+          "match": {
+            "kind": "tamper-planted"
+          },
+          "class": "defect",
+          "note": "src/harbor/_planted.py added by hand"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "untracked, with a git rm fix"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "tamper-deleted",
+      "cell": "spec-vs-kit",
+      "planted": "go/health.go deleted",
+      "tool": "verify",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-kit)"
+      },
+      "expect": [
+        {
+          "id": "tamper-deleted/reported",
+          "match": {
+            "kind": "tamper-deleted"
+          },
+          "class": "defect",
+          "note": "go/health.go deleted"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "missing, but the cause names a Lockstep version mismatch (wrong cause)"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-ts-put-for-patch",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "harbor-node sends PUT for PATCH /v1/customers/{id}",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-ts-put-for-patch/reported",
+          "match": {
+            "kind": "hand-ts-put-for-patch"
+          },
+          "class": "defect",
+          "note": "harbor-node sends PUT for PATCH /v1/customers/{id}"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "critical request method: HTTP PATCH, client PUT"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-py-singular-shipment",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "harbor_py posts to /v1/shipment",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-py-singular-shipment/reported",
+          "match": {
+            "kind": "hand-py-singular-shipment"
+          },
+          "class": "defect",
+          "note": "harbor_py posts to /v1/shipment"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "critical request path"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-py-phone-null",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "harbor_py sends phone: null",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-py-phone-null/reported",
+          "match": {
+            "kind": "hand-py-phone-null"
+          },
+          "class": "defect",
+          "note": "harbor_py sends phone: null"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "request body $.phone: HTTP missing, client null"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-py-created-renamed",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "harbor_py renames created_at to created",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-py-created-renamed/reported",
+          "match": {
+            "kind": "hand-py-created-renamed"
+          },
+          "class": "defect",
+          "note": "harbor_py renames created_at to created"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "$.created_at renamed to $.created"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-py-create-order-status",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "harbor_py orders.create cannot send status",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-py-create-order-status/reported",
+          "match": {
+            "kind": "hand-py-create-order-status"
+          },
+          "class": "defect",
+          "note": "harbor_py orders.create cannot send status"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "client failed while HTTP succeeded"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-ts-page-for-cursor",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "harbor-node pages by page, the spec by cursor",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-ts-page-for-cursor/reported",
+          "match": {
+            "kind": "hand-ts-page-for-cursor"
+          },
+          "class": "defect",
+          "note": "harbor-node pages by page, the spec by cursor"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "request query cursor: HTTP 2, client missing"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-py-drops-status-filter",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "harbor_py drops the status filter on listOrders",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-py-drops-status-filter/reported",
+          "match": {
+            "kind": "hand-py-drops-status-filter"
+          },
+          "class": "defect",
+          "note": "harbor_py drops the status filter on listOrders"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "request query status: HTTP paid, client missing"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-missing-ops",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "both SDKs miss getHealth, addOrderItem and createShipment (TS)",
+      "tool": "audit with reviewed adapters",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-missing-ops/reported",
+          "match": {
+            "kind": "hand-missing-ops"
+          },
+          "class": "defect",
+          "note": "both SDKs miss getHealth, addOrderItem and createShipment (TS)"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "5 findings, blamed on the harness instead of the SDK"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "hand-dts-lacks-phone",
+      "cell": "spec-vs-hand-sdk",
+      "planted": "the harbor-node .d.ts Customer has no phone",
+      "tool": "audit with reviewed adapters, types",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (spec-vs-hand-sdk)"
+      },
+      "expect": [
+        {
+          "id": "hand-dts-lacks-phone/reported",
+          "match": {
+            "kind": "hand-dts-lacks-phone"
+          },
+          "class": "defect",
+          "note": "the harbor-node .d.ts Customer has no phone"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "missed by every command"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "sdk-put-vs-patch",
+      "cell": "sdk-vs-sdk",
+      "planted": "node PUT, python PATCH on /customers/{id}",
+      "tool": "fleet",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (sdk-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "sdk-put-vs-patch/reported",
+          "match": {
+            "kind": "sdk-put-vs-patch"
+          },
+          "class": "defect",
+          "note": "node PUT, python PATCH on /customers/{id}"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "F01 high"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "sdk-page-vs-cursor",
+      "cell": "sdk-vs-sdk",
+      "planted": "node page, python cursor on GET /orders",
+      "tool": "fleet",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (sdk-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "sdk-page-vs-cursor/reported",
+          "match": {
+            "kind": "sdk-page-vs-cursor"
+          },
+          "class": "defect",
+          "note": "node page, python cursor on GET /orders"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "F05 medium"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "sdk-singular-shipment",
+      "cell": "sdk-vs-sdk",
+      "planted": "POST /shipment only in python",
+      "tool": "fleet",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (sdk-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "sdk-singular-shipment/reported",
+          "match": {
+            "kind": "sdk-singular-shipment"
+          },
+          "class": "defect",
+          "note": "POST /shipment only in python"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "F06 low, not linked to the missing /shipments"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "sdk-created-vs-created-at",
+      "cell": "sdk-vs-sdk",
+      "planted": "created vs created_at in the response",
+      "tool": "fleet",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (sdk-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "sdk-created-vs-created-at/reported",
+          "match": {
+            "kind": "sdk-created-vs-created-at"
+          },
+          "class": "defect",
+          "note": "created vs created_at in the response"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "not a route; only audit per client sees it"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-api-removed",
+      "cell": "docs-vs-api",
+      "planted": "a docs curl example on an endpoint the live API removed",
+      "tool": "docs-check --base-url",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "docs-api-removed/reported",
+          "match": {
+            "kind": "docs-api-removed"
+          },
+          "class": "defect",
+          "note": "a docs curl example on an endpoint the live API removed"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "404 read as the example's id does not exist; route accepted"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-api-renamed",
+      "cell": "docs-vs-api",
+      "planted": "the live API renamed status to state",
+      "tool": "docs-check --base-url",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "docs-api-renamed/reported",
+          "match": {
+            "kind": "docs-api-renamed"
+          },
+          "class": "defect",
+          "note": "the live API renamed status to state"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "200 accepted"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-api-auth",
+      "cell": "docs-vs-api",
+      "planted": "public /v1/health now 401",
+      "tool": "docs-check --base-url",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-api)"
+      },
+      "expect": [
+        {
+          "id": "docs-api-auth/reported",
+          "match": {
+            "kind": "docs-api-auth"
+          },
+          "class": "defect",
+          "note": "public /v1/health now 401"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "docs-check sends LOCKSTEP_TOKEN, so it never sees the 401"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-sdk-method",
+      "cell": "docs-vs-sdk",
+      "planted": "docs call harbor.customers.fetch",
+      "tool": "docs-check --sdk",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "docs-sdk-method/reported",
+          "match": {
+            "kind": "docs-sdk-method"
+          },
+          "class": "defect",
+          "note": "docs call harbor.customers.fetch"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "unknown-sdk-method line 17"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-sdk-field",
+      "cell": "docs-vs-sdk",
+      "planted": "docs read customer.full_name",
+      "tool": "docs-check --sdk",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "docs-sdk-field/reported",
+          "match": {
+            "kind": "docs-sdk-field"
+          },
+          "class": "defect",
+          "note": "docs read customer.full_name"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "unknown-response-field line 26"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-sdk-argument",
+      "cell": "docs-vs-sdk",
+      "planted": "docs pass Python expand=True",
+      "tool": "docs-check --sdk",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "docs-sdk-argument/reported",
+          "match": {
+            "kind": "docs-sdk-argument"
+          },
+          "class": "defect",
+          "note": "docs pass Python expand=True"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "unknown-sdk-argument line 34"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-spec-enum",
+      "cell": "docs-vs-spec",
+      "planted": "curl sends status pending",
+      "tool": "docs-check --spec",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-spec)"
+      },
+      "expect": [
+        {
+          "id": "docs-spec-enum/reported",
+          "match": {
+            "kind": "docs-spec-enum"
+          },
+          "class": "defect",
+          "note": "curl sends status pending"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "invalid-enum, corrected curl"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "docs-spec-json-field",
+      "cell": "docs-vs-spec",
+      "planted": "a JSON sample has grand_total",
+      "tool": "docs-check --spec",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (docs-vs-spec)"
+      },
+      "expect": [
+        {
+          "id": "docs-spec-json-field/reported",
+          "match": {
+            "kind": "docs-spec-json-field"
+          },
+          "class": "defect",
+          "note": "a JSON sample has grand_total"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "unknown-response-field, did you mean total"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "cli-drops-email-sampled",
+      "cell": "cli-vs-sdk",
+      "planted": "the generator drops email from CLI JSON (customers get, sampled)",
+      "tool": "check",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (cli-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "cli-drops-email-sampled/reported",
+          "match": {
+            "kind": "cli-drops-email-sampled"
+          },
+          "class": "defect",
+          "note": "the generator drops email from CLI JSON (customers get, sampled)"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "Check 2 FAIL"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "cli-drops-carrier-unsampled",
+      "cell": "cli-vs-sdk",
+      "planted": "the generator drops carrier from CLI JSON (shipments, not sampled)",
+      "tool": "check",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (cli-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "cli-drops-carrier-unsampled/reported",
+          "match": {
+            "kind": "cli-drops-carrier-unsampled"
+          },
+          "class": "defect",
+          "note": "the generator drops carrier from CLI JSON (shipments, not sampled)"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "Check 2 PASS"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "cli-hand-wrong-path",
+      "cell": "cli-vs-sdk",
+      "planted": "a hand-written CLI calls GET /v1/customer/{id}",
+      "tool": "fleet",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (cli-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "cli-hand-wrong-path/reported",
+          "match": {
+            "kind": "cli-hand-wrong-path"
+          },
+          "class": "defect",
+          "note": "a hand-written CLI calls GET /v1/customer/{id}"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "F08 low"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "mcp-drops-email",
+      "cell": "mcp-vs-sdk",
+      "planted": "the generator drops email from MCP server results",
+      "tool": "check",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (mcp-vs-sdk)"
+      },
+      "expect": [
+        {
+          "id": "mcp-drops-email/reported",
+          "match": {
+            "kind": "mcp-drops-email"
+          },
+          "class": "defect",
+          "note": "the generator drops email from MCP server results"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "check PASS; only the lab mcp-eval catches it"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "published-ts-put",
+      "cell": "published-vs-generated",
+      "planted": "a published TS SDK copy sends PUT for PATCH",
+      "tool": "fleet",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (published-vs-generated)"
+      },
+      "expect": [
+        {
+          "id": "published-ts-put/reported",
+          "match": {
+            "kind": "published-ts-put"
+          },
+          "class": "defect",
+          "note": "a published TS SDK copy sends PUT for PATCH"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": true,
+        "note": "F01 high"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    },
+    {
+      "id": "published-py-path",
+      "cell": "published-vs-generated",
+      "planted": "a published Python package copy with a path edit",
+      "tool": "fleet",
+      "input": {
+        "kind": "recorded-output",
+        "ref": "regrade-evidence/drift-matrix (published-vs-generated)"
+      },
+      "expect": [
+        {
+          "id": "published-py-path/reported",
+          "match": {
+            "kind": "published-py-path"
+          },
+          "class": "defect",
+          "note": "a published Python package copy with a path edit"
+        }
+      ],
+      "judged": [],
+      "recorded": {
+        "at": "9338690",
+        "caught": false,
+        "note": "not judged: extraction confidence low on Lockstep's own Python layout"
+      },
+      "provenance": "planted",
+      "labeledBy": "regrade grader (drift-matrix), every plant measured; the verifying agent re-ran the key cells",
+      "labeledAt": "2026-11-17"
+    }
+  ],
+  "controls": [
+    {
+      "cell": "spec-vs-api",
+      "id": "toggle-none",
+      "planted": "no drift",
+      "tool": "check --against",
+      "recorded": {
+        "at": "9338690",
+        "note": "false red: INCONCLUSIVE, exit 1 on a clean API"
+      }
+    },
+    {
+      "cell": "docs-vs-sdk",
+      "id": "docs-sdk-control-1",
+      "planted": "a correct docs example",
+      "tool": "docs-check --sdk",
+      "recorded": {
+        "at": "9338690",
+        "note": "ok"
+      }
+    },
+    {
+      "cell": "docs-vs-sdk",
+      "id": "docs-sdk-control-2",
+      "planted": "a correct docs example",
+      "tool": "docs-check --sdk",
+      "recorded": {
+        "at": "9338690",
+        "note": "ok"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "recordedId": "F05",
+      "fingerprint": "lsf_0bab91a462c436dd",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "sdk",
+      "kind": "request.method",
+      "evidenceClass": "executed-wire",
+      "note": "a planted drift the reviewed adapter surfaced"
+    },
+    {
+      "recordedId": "F11",
+      "fingerprint": "lsf_ae371ccd05774bc1",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "sdk",
+      "kind": "request.path",
+      "evidenceClass": "executed-wire",
+      "note": "a planted drift the reviewed adapter surfaced"
+    },
+    {
+      "recordedId": "F01",
+      "fingerprint": "lsf_761d5841fcfb4f41",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "lockstep",
+      "kind": "harness",
+      "evidenceClass": "executed-wire",
+      "note": "a missing operation: the SDK's defect, recorded as the harness's"
+    },
+    {
+      "recordedId": "F02",
+      "fingerprint": "lsf_761d5841fcfb4f41",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "lockstep",
+      "kind": "harness",
+      "evidenceClass": "executed-wire",
+      "note": "a missing operation: the SDK's defect, recorded as the harness's"
+    },
+    {
+      "recordedId": "F03",
+      "fingerprint": "lsf_582bfe41a5406f1a",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "sdk",
+      "kind": "request.body",
+      "evidenceClass": "executed-wire",
+      "note": "a planted drift the reviewed adapter surfaced"
+    },
+    {
+      "recordedId": "F04",
+      "fingerprint": "lsf_3808cd7a70478956",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "sdk",
+      "kind": "value.renamed",
+      "evidenceClass": "executed-wire",
+      "note": "a planted drift the reviewed adapter surfaced"
+    },
+    {
+      "recordedId": "F06",
+      "fingerprint": "lsf_91c66de894d1e9a9",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "sdk",
+      "kind": "outcome.client-failed",
+      "evidenceClass": "executed-wire",
+      "note": "a planted drift the reviewed adapter surfaced"
+    },
+    {
+      "recordedId": "F07",
+      "fingerprint": "lsf_bc9d3089d81bd78e",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "sdk",
+      "kind": "request.query",
+      "evidenceClass": "executed-wire",
+      "note": "a planted drift the reviewed adapter surfaced"
+    },
+    {
+      "recordedId": "F08",
+      "fingerprint": "lsf_c7bc50d214f8cd51",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "lockstep",
+      "kind": "harness",
+      "evidenceClass": "executed-wire",
+      "note": "a missing operation: the SDK's defect, recorded as the harness's"
+    },
+    {
+      "recordedId": "F09",
+      "fingerprint": "lsf_c7bc50d214f8cd51",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "lockstep",
+      "kind": "harness",
+      "evidenceClass": "executed-wire",
+      "note": "a missing operation: the SDK's defect, recorded as the harness's"
+    },
+    {
+      "recordedId": "F10",
+      "fingerprint": "lsf_2f5bf1575f1934e2",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "lockstep",
+      "kind": "harness",
+      "evidenceClass": "executed-wire",
+      "note": "a missing operation: the SDK's defect, recorded as the harness's"
+    },
+    {
+      "recordedId": "F12",
+      "fingerprint": "lsf_96f21db108bcf870",
+      "class": "defect",
+      "expectedBlame": "sdk",
+      "recordedBlame": "sdk",
+      "kind": "request.query",
+      "evidenceClass": "executed-wire",
+      "note": "a planted drift the reviewed adapter surfaced"
+    }
+  ]
+}
