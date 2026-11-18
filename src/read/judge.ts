@@ -94,7 +94,8 @@ function publicPassThrough(signals: JudgeSignals | undefined): SourceRef[] {
  * 2 nothing in a language with a frontend; 3 an answer key read at ANSWER_KEY_HIGH; 4 nothing read and
  * nothing unread (a code-generation plugin, or path literals with no request, name the reason when no
  * other evidence does); 5 graph share at GRAPH_SHARE_MIN; 6 generic-client evidence (URL-taking public
- * methods at least as many as the read requests) or dynamic-dispatch evidence; 7 call-style-unread.
+ * methods at least as many as the read requests) or dynamic-dispatch evidence, and graphql evidence when no
+ * request was read; 7 call-style-unread.
  */
 export function judge(model: Omit<SdkModel, "abstain">, context: JudgeContext): Judgment {
   const signals = context.signals;
@@ -117,6 +118,9 @@ export function judge(model: Omit<SdkModel, "abstain">, context: JudgeContext): 
   const share = `${model.sites.graph} of ${model.sites.package} sites read`;
   // A transport class with a public get(url) next to many read endpoints is not a generic client: the
   // URL-taking methods must be at least as many as the requests that were read.
+  // The evaluator lists a GraphQL client's document sends as unread transport calls: with nothing read and
+  // GraphQL evidence, those calls are the GraphQL surface, not a call style left unread.
+  if (model.sites.graph === 0 && signals?.graphql.length) return abstain("graphql", `${share}; requests go to a GraphQL endpoint (${where(signals.graphql)}); there is no per-endpoint surface to read`, signals.graphql);
   if (passThrough.length && passThrough.length >= model.sites.graph) return abstain("generic-client", `${share}; public methods take a URL from the caller and send it (${where(passThrough)})`, passThrough);
   if (signals?.dynamicDispatch.length) return abstain("dynamic-dispatch", `${share}; routes are built at run time (${where(signals.dynamicDispatch)})`, signals.dynamicDispatch);
   const callees = new Map<string, number>();
