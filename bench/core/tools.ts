@@ -79,7 +79,7 @@ export function cannedToolRunner(dir: string): ToolRunner {
       const path = join(dir, "tool", `${name}.json`);
       if (!existsSync(path)) return toolResult({ exit: 2, stdout: "", stderr: `unknown command ${name}\n`, ms: 0, timedOut: false });
       const canned = JSON.parse(readFileSync(path, "utf8")) as { exit?: number | null; stdout?: string; stderr?: string };
-      return toolResult({ exit: canned.exit ?? 0, stdout: canned.stdout ?? "", stderr: canned.stderr ?? "", ms: 0, timedOut: false });
+      return toolResult({ exit: "exit" in canned ? (canned.exit ?? null) : 0, stdout: canned.stdout ?? "", stderr: canned.stderr ?? "", ms: 0, timedOut: false });
     },
     findings: findingsOf,
   };

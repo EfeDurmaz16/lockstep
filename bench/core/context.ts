@@ -130,6 +130,7 @@ export function createRunContext(options: ContextOptions): OwnedRunContext {
     dataPath(relative) {
       return dataPath(relative, env.repoRoot);
     },
+    cacheDir: env.cacheDir,
     pass: draft("pass"),
     partial: draft("partial"),
     fail: draft("fail"),

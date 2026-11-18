@@ -41,7 +41,11 @@ export interface SelftestOptions {
 export async function selftest(ids: readonly CriterionId[] | "all", env: BenchEnv, options: SelftestOptions = {}): Promise<SelftestResult> {
   const log = options.log ?? (() => undefined);
   const every = options.criteria ?? allCriteria();
-  const chosen = criteriaFor({ ...(ids === "all" ? {} : { ids }), ...(options.areas ? { areas: options.areas } : {}) }, every);
+  // --area and --id add up: a criterion is chosen when its area or its id was named.
+  const chosen =
+    ids !== "all" && options.areas
+      ? every.filter((criterion) => ids.includes(criterion.id) || options.areas!.includes(criterion.area))
+      : criteriaFor({ ...(ids === "all" ? {} : { ids }), ...(options.areas ? { areas: options.areas } : {}) }, every);
   const config = loadTiers(env.repoRoot).nightly;
   const scratchRoot = join(env.cacheDir, "selftest", `${Date.now()}-${process.pid}`);
   mkdirSync(scratchRoot, { recursive: true });

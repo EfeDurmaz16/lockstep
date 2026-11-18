@@ -45,6 +45,8 @@ export interface RunContext extends ApplyContext {
   labels<T = unknown>(datasetId: string): T | undefined;
   /** A path under bench/data. */
   dataPath(relative: string): string;
+  /** The bench cache dir (BENCH_CACHE): last runs, perf results, fetched specs. */
+  cacheDir: string;
   pass(note: string, evidence?: EvidenceRef[]): VerdictDraft;
   partial(note: string, evidence?: EvidenceRef[]): VerdictDraft;
   fail(note: string, evidence?: EvidenceRef[]): VerdictDraft;
