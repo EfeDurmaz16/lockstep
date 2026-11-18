@@ -120,17 +120,20 @@ interface FalseRedLabels {
   rows: FalseRedLabel[];
 }
 
-/** The real specs the rule names; Whop is not in the corpus gate yet. */
+/** The real specs the rule names (Whop pinned by commit in bench/data/corpus/gate-kits.json). */
 const CE01_REAL = ["clerk-backend", "intercom", "whop", "adyen-checkout", "paypal-orders"];
 
 export const ce01 = defineCriterion({
   id: "check-engine/CE-01",
   area: "check-engine",
-  version: 1,
+  // v2: its own 12-minute deadline. With the Whop spec pinned (F2) the full check of its 389
+  // operations runs about 6 minutes and the merge tier's 180 s deadline stopped CE-01 as unknown.
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: true,
   tier: "merge",
+  timeoutMs: 720_000,
   subjectKinds: SYSTEM,
   exemplarRefs: [],
   applies: () => true,
