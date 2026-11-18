@@ -1,5 +1,19 @@
 import { createHash, type Hash } from "node:crypto";
+import type { OperationKey } from "../match/key.js";
 import type { Digest } from "../source/document.js";
+import { componentOf, operationResponses, operationUses, type TypeComponent } from "./index.js";
+import {
+  GRAPH_FORMAT,
+  isTypeRef,
+  type ApiGraph,
+  type ErrorTypeDecl,
+  type GraphIndex,
+  type OperationNode,
+  type ResponseDecl,
+  type Shape,
+  type TypeDecl,
+  type TypeId,
+} from "./types.js";
 
 /**
  * Canonical JSON straight into sha256: object keys sorted by UTF-16 code unit
@@ -126,4 +140,173 @@ function sortedValues(values: Set<unknown>): unknown[] {
     .map((item) => ({ item, key: new CanonicalHasher().update(item).digest() }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     .map((entry) => entry.item);
+}
+
+/* ------------------------------------------------------------------------
+ * Digests over graph nodes (design-pr3 3.5, 4.6, 4.7).
+ *
+ * A child is named by its id, never hashed in, so a change to Address changes
+ * Address's digest only. Arrays the graph fills from JSON object keys (fields
+ * from `properties`, responses from `responses`, media from `content`, headers)
+ * are hashed in a fixed order, so reordering keys in the spec text changes no
+ * digest; arrays the spec writes as arrays (parameters, enum values, union
+ * variants, servers) keep their order.
+ * --------------------------------------------------------------------- */
+
+function byText<T>(items: readonly T[], keyOf: (item: T) => string): T[] {
+  return [...items].sort((a, b) => {
+    const left = keyOf(a);
+    const right = keyOf(b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+}
+
+function hashOf(value: unknown): Digest {
+  return new CanonicalHasher().update(value).digest();
+}
+
+/** A shape with its fields in wire order. Everything else as it is. */
+function orderedShape(shape: Shape): Shape {
+  return shape.kind === "object" ? { ...shape, fields: byText(shape.fields, (field) => field.wire) } : shape;
+}
+
+/** A node in the order its digest reads it. */
+function canonicalNode(node: TypeDecl | OperationNode | ResponseDecl | ErrorTypeDecl): unknown {
+  // `structural` and `sameAs` are derived from the shape and the ids, which are hashed already.
+  if ("shape" in node) return { ...node, shape: orderedShape(node.shape), structural: undefined, sameAs: undefined };
+  if ("route" in node) {
+    const body = node.body;
+    const chosen = body?.chosen !== undefined ? body.media[body.chosen]?.mediaType : undefined;
+    return {
+      ...node,
+      responses: byText(node.responses, (use) => String(use.status)),
+      errors: byText(node.errors, (error) => String(error.status)),
+      ...(body
+        ? { body: { ...body, media: byText(body.media, (media) => media.mediaType), chosen: undefined, chosenMediaType: chosen } }
+        : {}),
+    };
+  }
+  if ("content" in node) {
+    return {
+      ...node,
+      headers: byText(node.headers, (header) => header.wire),
+      content: byText(node.content, (media) => media.mediaType),
+    };
+  }
+  return node;
+}
+
+/** Children are named by id, not hashed in. A change to Address changes Address only. */
+export function nodeDigest(node: TypeDecl | OperationNode | ResponseDecl | ErrorTypeDecl): Digest {
+  return hashOf(canonicalNode(node));
+}
+
+interface ContractMemo {
+  readonly nodes: Map<TypeId, Digest>;
+  readonly components: Map<TypeComponent, Digest>;
+  readonly operations: Map<OperationKey, Digest>;
+}
+
+/** Digests already computed for an index. A cache keyed by the index object; it holds nothing the index does not determine. */
+const CONTRACT_MEMO = new WeakMap<GraphIndex, ContractMemo>();
+
+function memoFor(index: GraphIndex): ContractMemo {
+  let memo = CONTRACT_MEMO.get(index);
+  if (!memo) {
+    memo = { nodes: new Map(), components: new Map(), operations: new Map() };
+    CONTRACT_MEMO.set(index, memo);
+  }
+  return memo;
+}
+
+/**
+ * Merkle over the component graph: a component's digest is its members' node
+ * digests and its successors' digests. Computed once per component, with an
+ * explicit stack, so a long chain of decls does not deepen the call stack.
+ */
+function componentDigest(index: GraphIndex, memo: ContractMemo, start: TypeComponent): Digest {
+  const stack = [start];
+  while (stack.length) {
+    const component = stack[stack.length - 1]!;
+    if (memo.components.has(component)) {
+      stack.pop();
+      continue;
+    }
+    const pending = component.next.filter((next) => !memo.components.has(next));
+    if (pending.length) {
+      stack.push(...pending);
+      continue;
+    }
+    const members = [...component.members].sort().map((id) => {
+      let digest = memo.nodes.get(id);
+      if (!digest) {
+        digest = nodeDigest(index.type(id));
+        memo.nodes.set(id, digest);
+      }
+      return [id, digest];
+    });
+    const next = [...new Set(component.next.map((item) => memo.components.get(item)!))].sort();
+    memo.components.set(component, hashOf({ members, next }));
+    stack.pop();
+  }
+  return memo.components.get(start)!;
+}
+
+/** Merkle: nodeDigest folded over the transitive closure. Changes when anything the node can reach changes. Memoized per component. */
+export function contractDigest(index: GraphIndex, node: { type: TypeId } | { operation: OperationKey }): Digest {
+  const memo = memoFor(index);
+  if ("type" in node) {
+    return hashOf(["type", node.type, componentDigest(index, memo, componentOf(index, node.type))]);
+  }
+  const cached = memo.operations.get(node.operation);
+  if (cached) return cached;
+  const op = index.op(node.operation);
+  const roots = new Set<Digest>();
+  for (const entry of operationUses(op, index.graph.responses)) {
+    if (!isTypeRef(entry.use) || !index.graph.types.has(entry.use.id)) continue;
+    roots.add(componentDigest(index, memo, componentOf(index, entry.use.id)));
+  }
+  const responses = byText(operationResponses(op, index.graph.responses), (decl) => decl.id).map((decl) => [decl.id, nodeDigest(decl)]);
+  const digest = hashOf(["operation", node.operation, nodeDigest(op), responses, [...roots].sort()]);
+  memo.operations.set(node.operation, digest);
+  return digest;
+}
+
+/** The (kind, key, digest) triples of the three records that are not nodes: api, auth, events. */
+export function graphRecordTriples(graph: ApiGraph): Array<[string, string, Digest]> {
+  return [["api", "", hashOf(graph.api)], ["auth", "", hashOf(graph.auth)], ["events", "", eventsDigest(graph.events)]];
+}
+
+/** One (kind, key, digest) triple per record graphDigest covers. The graph file collects the node triples as it writes. */
+function graphTriples(graph: ApiGraph): Array<[string, string, Digest]> {
+  const triples = graphRecordTriples(graph);
+  for (const decl of graph.types.values()) triples.push(["type", decl.id, nodeDigest(decl)]);
+  for (const decl of graph.responses.byId.values()) triples.push(["response", decl.id, nodeDigest(decl)]);
+  for (const decl of graph.errorTypes.values()) triples.push(["errorType", decl.id, nodeDigest(decl)]);
+  for (const op of graph.operations.values()) triples.push(["op", op.key, nodeDigest(op)]);
+  return triples;
+}
+
+function eventsDigest(events: ApiGraph["events"]): Digest {
+  return hashOf({ ...events, deliveries: byText(events.deliveries, (delivery) => `${delivery.name} ${delivery.method}`) });
+}
+
+/** The digest of a set of triples: the format tag, then the triples sorted by kind and key. */
+export function digestOfTriples(triples: ReadonlyArray<readonly [string, string, Digest]>): Digest {
+  const hasher = new CanonicalHasher().update(GRAPH_FORMAT);
+  const sorted = [...triples].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  for (const triple of sorted) hasher.update(triple);
+  return hasher.digest();
+}
+
+/**
+ * Format tag, then the sorted (kind, key, nodeDigest) triples of every decl,
+ * operation, response, error type, the auth model and events, plus the `api`
+ * block (title, version, servers, base URL), as the v1 IR hash covered it.
+ * `source` (file bytes and digests) and `diagnostics` are not covered: the
+ * digest says what the API is, and reformatting or reordering the spec text
+ * leaves it equal.
+ */
+export function graphDigest(graph: ApiGraph): Digest {
+  return digestOfTriples(graphTriples(graph));
 }
