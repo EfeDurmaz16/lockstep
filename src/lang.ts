@@ -13,17 +13,23 @@ export interface LanguageInfo {
    * is the old extractors behind src/read/legacy, "none" abstains with unsupported-language.
    */
   frontend: "ts-compiler" | "tree-sitter" | "legacy-lexical" | "none";
+  /**
+   * The old extractors still read a language that has a syntax frontend, next to it, until the frontend
+   * reads at least as much on the labeled sets and the old reader is deleted (design 5.4, 5.5). The facts of
+   * both are merged by assemble. Always true for "legacy-lexical".
+   */
+  legacy: boolean;
 }
 
 export const LANGUAGES: readonly LanguageInfo[] = [
-  { id: "ts", name: "TypeScript", extensions: [".ts", ".tsx", ".mts", ".cts"], frontend: "legacy-lexical" },
-  { id: "js", name: "JavaScript", extensions: [".js", ".jsx", ".mjs", ".cjs"], frontend: "legacy-lexical" },
-  { id: "python", name: "Python", extensions: [".py"], frontend: "legacy-lexical" },
-  { id: "go", name: "Go", extensions: [".go"], frontend: "legacy-lexical" },
-  { id: "java", name: "Java", extensions: [".java"], frontend: "legacy-lexical" },
-  { id: "php", name: "PHP", extensions: [".php"], frontend: "legacy-lexical" },
-  { id: "ruby", name: "Ruby", extensions: [".rb"], frontend: "legacy-lexical" },
-  { id: "csharp", name: "C#", extensions: [".cs"], frontend: "none" },
+  { id: "ts", name: "TypeScript", extensions: [".ts", ".tsx", ".mts", ".cts"], frontend: "ts-compiler", legacy: true },
+  { id: "js", name: "JavaScript", extensions: [".js", ".jsx", ".mjs", ".cjs"], frontend: "ts-compiler", legacy: true },
+  { id: "python", name: "Python", extensions: [".py"], frontend: "tree-sitter", legacy: true },
+  { id: "go", name: "Go", extensions: [".go"], frontend: "tree-sitter", legacy: true },
+  { id: "java", name: "Java", extensions: [".java"], frontend: "legacy-lexical", legacy: true },
+  { id: "php", name: "PHP", extensions: [".php"], frontend: "legacy-lexical", legacy: true },
+  { id: "ruby", name: "Ruby", extensions: [".rb"], frontend: "legacy-lexical", legacy: true },
+  { id: "csharp", name: "C#", extensions: [".cs"], frontend: "none", legacy: false },
 ];
 
 const BY_EXTENSION = new Map<string, LanguageId>(LANGUAGES.flatMap((info) => info.extensions.map((extension) => [extension, info.id] as const)));

@@ -71,7 +71,9 @@ describe("fleet with the reader, on real sources", () => {
   it("gives 0 drift findings from an unread source and a true not-judged line about it alone", async () => {
     const { report } = await fleetReport({ sources, spec: join(DIR, "notes.yaml"), json: false, registry: false, now: NOW, reader: true });
     expect(report.surfaces.map((surface) => `${surface.id} ${surface.judged}`)).toEqual(["sdk:notes true", "sdk:witnessed true", "sdk:opaque false", "spec true"]);
-    expect(report.surfaces.find((surface) => surface.id === "sdk:opaque")!.notJudged).toMatch(/^not judged: .*\(no-http-sites\)$/);
+    // The fetch with a URL built from configuration is an unread site of the evaluator (PR 4 integration), so the
+    // source ends call-style-unread; under the old extractors alone that call was dropped and it read as no-http-sites.
+    expect(report.surfaces.find((surface) => surface.id === "sdk:opaque")!.notJudged).toMatch(/^not judged: 0 of 4 sites read, .*\(call-style-unread\)$/);
     expect(report.findings.filter((finding) => finding.surfaces.includes("sdk:opaque")).map((finding) => finding.kind)).toEqual(["not-judged"]);
     expect(report.findings.filter((finding) => finding.kind === "not-judged").flatMap((finding) => finding.surfaces)).toEqual(["sdk:opaque"]);
   });
@@ -97,6 +99,6 @@ describe("fleet with the reader, on real sources", () => {
     scratch.push(out);
     const result = await runFleet({ sources: ["notes=" + join(DIR, "notes-js"), "opaque=" + join(DIR, "opaque-js")], json: false, registry: false, out, reader: true });
     expect(result.exitCode).toBe(2);
-    expect(result.stdout).toMatch(/opaque: not compared, not judged: .*\(no-http-sites\)/);
+    expect(result.stdout).toMatch(/opaque: not compared, not judged: .*\(call-style-unread\)/);
   });
 });

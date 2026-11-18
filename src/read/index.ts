@@ -1,19 +1,32 @@
-// The one reader of a source (an SDK, a CLI or an MCP server): which requests it sends, read by the
-// producers each language has today, assembled into one SdkModel and judged by one rule. Pure: no
-// network, no write outside the OS temp dir. The old extractors still behind it run python3 for
-// Python until the tree-sitter frontend replaces them (design 5.5).
+// The one reader of a source (an SDK, a CLI or an MCP server): which requests it sends, read by every
+// producer design section 4.7 names (dialect packs, route tables, SDK delegation, the syntax frontends
+// with the evaluator and the client graph, and the old extractors while they last), assembled into one
+// SdkModel and judged by one rule. Pure: no network, no write outside the OS temp dir. The old
+// extractors still behind it run python3 for Python until the tree-sitter frontend replaces them (design 5.5).
 import { basename, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import { languageInfo, type LanguageId } from "../lang.js";
+import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
 import { detectPackage, extractLegacy, type LegacyExtraction } from "../routes/extract.js";
 import { assemble, type ProducerOutput } from "./assemble.js";
 import { indexWitness, scanSources, unaccounted, witnessDataOf, type LiteralIndex } from "./claims/witness.js";
-import { listSourceFiles } from "./files.js";
-import { answerKeysOf, generatorOf } from "./inputs.js";
+import { resolveDelegation } from "./delegate.js";
+import { packNotes, packsFor } from "./dialects/registry.js";
+import { runPack } from "./dialects/run.js";
+import { resolveCalls } from "./eval/callgraph.js";
+import { sendsOf, summarize } from "./eval/summaries.js";
+import type { ProgramFacts } from "./facts.js";
+import { dependenciesOf, listSourceFiles, type SourceFile } from "./files.js";
+import { lowerTree } from "./frontends/treesitter.js";
+import { lowerTypeScript } from "./frontends/ts.js";
+import { clientGraph } from "./graph/client-graph.js";
+import { declaredSurface, entryOf } from "./graph/entry.js";
+import { answerKeysOf, generatorOf, type GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
 import { fromExtraction } from "./legacy/from-extraction.js";
-import { hasNameGuess, type SdkModel, type SourceRef } from "./model.js";
+import { hasNameGuess, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
 import type { ReferenceModel } from "./reference.js";
+import { sinkRowsOf } from "./sinks/index.js";
+import { readTables, TABLE_RULES } from "./tables.js";
 
 export interface ReadOptions {
   label?: string;
@@ -48,45 +61,154 @@ function publicPassThrough(legacy: LegacyExtraction | undefined): SourceRef[] {
     .map((entry) => ({ file: entry.file, line: entry.line }));
 }
 
+/** True when the old extractors read a fact or an unread site in one of the languages. */
+function legacySaw(output: ProducerOutput, languages: readonly LanguageId[]): boolean {
+  return output.unread.some((site) => languages.includes(site.language)) || output.requests.some((fact) => {
+    const language = languageOfFile(fact.site.file);
+    return language !== undefined && languages.includes(language);
+  });
+}
+
+/** One program the syntax frontends read: TypeScript and JavaScript together (imports cross them), else one language. */
+interface Program {
+  languages: LanguageId[];
+  files: SourceFile[];
+}
+
+function programsOf(files: readonly SourceFile[], languages: readonly LanguageId[]): Program[] {
+  const out: Program[] = [];
+  const compiler = languages.filter((language) => languageInfo(language).frontend === "ts-compiler");
+  if (compiler.length) out.push({ languages: compiler, files: files.filter((file) => compiler.includes(file.language)) });
+  for (const language of languages) {
+    if (languageInfo(language).frontend === "tree-sitter") out.push({ languages: [language], files: files.filter((file) => file.language === language) });
+  }
+  return out;
+}
+
+/** The facts of one program, and the files its frontend could not read at all (a missing grammar). */
+async function lowerProgram(program: Program): Promise<{ facts: ProgramFacts; skipped: SkippedFile[]; missing?: string }> {
+  const [first] = program.languages;
+  if (languageInfo(first!).frontend === "ts-compiler") return { facts: lowerTypeScript(program.files, program.languages.includes("ts") ? "ts" : "js"), skipped: [] };
+  const lowered = await lowerTree(first!, program.files);
+  return { facts: lowered.facts, skipped: lowered.skipped, ...(lowered.grammarMissing ? { missing: lowered.grammarMissing } : {}) };
+}
+
+/** A syntax error the frontend recovered from, as an unread site of its file: the file may hold a request no fact shows. */
+function parseErrorSites(facts: ProgramFacts, missing: boolean): UnreadSite[] {
+  if (missing) return [];
+  const seen = new Set<string>();
+  const out: UnreadSite[] = [];
+  for (const error of facts.errors) {
+    if (seen.has(error.file)) continue;
+    seen.add(error.file);
+    out.push({ site: { file: error.file, line: error.line }, callee: "", impl: `${error.file}:${error.line}`, reason: "parse-error", snippet: error.reason.slice(0, 160), language: facts.language, region: `file:${error.file}` });
+  }
+  return out;
+}
+
+/**
+ * The evaluator over one program (design 4.7, step 4): call graph, summaries, request facts at public
+ * methods, the entry and the client graph. Public pass-through wrappers are generic-client evidence.
+ */
+async function readProgram(root: string, program: Program, generator: GeneratorInfo | undefined): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; notes: string[] }> {
+  const { facts, skipped, missing } = await lowerProgram(program);
+  const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); read by the old extractors only`] : [];
+  const rows = sinkRowsOf(facts.language, generator);
+  const graph = resolveCalls(facts, rows);
+  const summaries = summarize(facts, graph, rows);
+  const sent = sendsOf(facts, summaries, graph);
+  const entry = entryOf(facts, declaredSurface(root, facts.language));
+  const client = clientGraph(facts, summaries, entry, { graph, emitted: sent.requests });
+  return {
+    output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrorSites(facts, missing !== undefined)], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}) },
+    skipped,
+    passThrough: sent.passThrough,
+    notes,
+  };
+}
+
 /** Reads a local folder. Pure: no network, no child process of its own, no write outside the OS temp dir. */
 export async function readSdk(root: string, options: ReadOptions = {}): Promise<ReadResult> {
   const started = performance.now();
   const absolute = resolve(root);
   const listed = listSourceFiles(absolute, { ...(options.languages ? { languages: options.languages } : {}), ...(options.maxFileBytes !== undefined ? { maxFileBytes: options.maxFileBytes } : {}) });
-  const { files, skipped, otherLanguages, artifacts } = listed;
+  const { files, otherLanguages, artifacts } = listed;
+  const skipped = [...listed.skipped];
   const { witness, signals } = scanSources(files);
   const generator = await generatorOf(absolute);
   const answerKeys = await answerKeysOf(absolute, generator);
   const present = [...new Set(files.map((file) => file.language))].sort();
+  const kind = options.kind ?? "sdk";
   const outputs: ProducerOutput[] = [];
+  const notes: string[] = [];
+  const passThrough: SourceRef[] = [];
 
   // Producers, in the order design section 4.7 fixes. Strength, not order, decides a merge.
-  // 1. Dialect packs for the fingerprinted generator (stage s2-dialects): runPack(pack, files) per pack.
-  // 2. Route tables, and SDK delegation for a cli or mcp source (stage s3-tables).
-  // 3. Languages with a syntax frontend (LANGUAGES[].frontend "ts-compiler" or "tree-sitter", stage s4):
-  //    frontend.lower, resolveCalls, summarize, sendsOf and the client graph, one output per language.
-  // 4. Languages still on the old extractors, read in one pass so their shared transport rules see every file.
-  const legacyLanguages = present.filter((language) => languageInfo(language).frontend === "legacy-lexical");
+  // 1. Dialect packs for the fingerprinted generator.
+  const packs = packsFor(generator, present);
+  for (const pack of packs) outputs.push(runPack(pack, files));
+  notes.push(...packNotes(packs, generator));
+
+  // 2. Route tables; the go-swagger pack already reads the operations the go-swagger table rule would.
+  const rules = packs.some((pack) => pack.id === "go-swagger") ? TABLE_RULES.filter((rule) => rule.id !== "go-swagger-operation") : TABLE_RULES;
+  outputs.push(readTables(files, rules));
+
+  // 3. SDK delegation for a CLI or an MCP server.
+  if (kind === "cli" || kind === "mcp") {
+    const delegated = resolveDelegation(files, dependenciesOf(absolute), options.siblings ?? []);
+    outputs.push(delegated);
+    if (delegated.sibling !== undefined) notes.push(`delegates to ${delegated.sibling}; ${delegated.unresolved.length} call(s) on it unresolved`);
+  }
+
+  // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file.
+  const legacyLanguages = present.filter((language) => languageInfo(language).legacy);
   let legacy: LegacyExtraction | undefined;
+  let legacyOutput: ProducerOutput | undefined;
   if (legacyLanguages.length) {
     legacy = extractLegacy(absolute, { files, languages: legacyLanguages, ...(options.label ? { label: options.label } : {}) });
-    outputs.push(fromExtraction(legacy));
+    legacyOutput = fromExtraction(legacy);
+    passThrough.push(...publicPassThrough(legacy));
   }
+
+  // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
+  for (const program of programsOf(files, present)) {
+    const dual = program.languages.every((language) => languageInfo(language).legacy);
+    try {
+      const read = await readProgram(absolute, program, generator);
+      // While the old extractors also read a language, they decide what is unread there whenever they saw
+      // anything in it: the evaluator adds the facts it read (which remove the old unread sites they
+      // resolve) but not its own unread sites. Its unread sites count only where the old extractors are blind.
+      const output = dual && legacyOutput && legacySaw(legacyOutput, program.languages) ? { ...read.output, unread: [] } : read.output;
+      if (output !== read.output && read.output.unread.length) notes.push(`${program.languages.join(", ")}: ${read.output.unread.length} unread site(s) of the evaluator not counted while the old extractors read the language`);
+      outputs.push(output);
+      // A file the frontend could not read is skipped only when no old extractor reads it either.
+      if (!dual) skipped.push(...read.skipped);
+      passThrough.push(...read.passThrough);
+      notes.push(...read.notes);
+    } catch (error) {
+      // While the old extractors still read the language this is a lost producer, not a lost read.
+      if (!dual) throw error;
+      notes.push(`${program.languages.join(", ")}: the evaluator failed (${error instanceof Error ? error.message : String(error)}); read by the old extractors only`);
+    }
+  }
+  if (legacyOutput) outputs.push(legacyOutput);
+  // A producer is listed in the model only when it read something: a fact, an unread site or a method.
+  const contributed = outputs.filter((output) => output === legacyOutput || output.requests.length > 0 || output.unread.length > 0 || (output.methods?.length ?? 0) > 0);
 
   const pkg = detectPackage(absolute);
   const identity: Parameters<typeof assemble>[0] = {
     source: root,
     label: options.label ?? pkg?.name ?? basename(absolute),
-    kind: options.kind ?? "sdk",
+    kind,
     ...(pkg ? { package: pkg } : {}),
     languages: present,
-    ...(generator && generator.name !== "unknown" ? { generator: { name: generator.name, ...(generator.version ? { version: generator.version } : {}), packs: [] } } : {}),
+    ...(generator && generator.name !== "unknown" ? { generator: { name: generator.name, ...(generator.version ? { version: generator.version } : {}), packs: packs.map((pack) => pack.id) } } : {}),
   };
-  const assembled = assemble(identity, outputs, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0 });
-  const judgment = judge(assembled, { files, otherLanguages, artifacts, signals: { graphql: signals.graphql, dynamicDispatch: signals.dynamicDispatch, passThrough: publicPassThrough(legacy) } });
+  const assembled = assemble(identity, contributed, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0 });
+  const judgment = judge(assembled, { files, otherLanguages, artifacts, signals: { graphql: signals.graphql, dynamicDispatch: signals.dynamicDispatch, passThrough } });
   const model: SdkModel = {
     ...assembled,
-    notes: [...(legacy?.notes ?? []), ...assembled.notes],
+    notes: [...notes, ...(legacy?.notes ?? []), ...assembled.notes],
     stats: { ...assembled.stats, ms: Math.round(performance.now() - started) },
     ...(judgment.abstain ? { abstain: judgment.abstain } : {}),
   };

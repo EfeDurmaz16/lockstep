@@ -41,7 +41,8 @@ describe("readSdk", () => {
   it("keeps a name-guessed request in the model, marked, and counts it as unread", async () => {
     const { model } = await readSdk(DIR);
     expect(model.schema).toBe("lockstep.sdk-model/v1");
-    expect(model).toMatchObject({ label: "ledger-model", kind: "sdk", languages: ["js"], producers: ["legacy-extractor"], package: { registry: "npm", name: "ledger-model" } });
+    // The evaluator runs next to the old extractors and is listed because its client graph found the public methods.
+    expect(model).toMatchObject({ label: "ledger-model", kind: "sdk", languages: ["js"], producers: ["evaluator", "legacy-extractor"], package: { registry: "npm", name: "ledger-model" } });
     expect(model.requests.map((fact) => `${fact.shape} ${fact.impl} ${fact.provenance.verb}/${fact.provenance.path}`)).toEqual([
       "GET /v1/orders Orders.list literal/literal",
       "POST /v1/orders Orders.create literal/literal",

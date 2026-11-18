@@ -272,7 +272,8 @@ describe("routes: the judgment, not the public-method ratio, sets the confidence
       // routes prints the judgment, not the public-method ratio.
       const text = (await runRoutes({ source: dir, json: false })).stdout;
       expect(text).toContain("Judged: 1 of 1 sites read.");
-      expect(text).not.toContain("public method(s) reach a call site");
+      // The coverage line counts the client graph's public methods (design 2.13); the confidence is the judgment.
+      expect(text).not.toMatch(/Extraction confidence/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

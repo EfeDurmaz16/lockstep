@@ -49,11 +49,13 @@ describe("lockstep read --json", () => {
   it("exits 2 for a source that is not judged, and gives only the not-judged finding", async () => {
     const plain = await runRead(args(join(DIR, "opaque-js")));
     expect(plain.exitCode).toBe(2);
-    expect(plain.stderr).toMatch(/is not judged: .*\(no-http-sites\)\. Nothing is claimed about it\./);
+    // The fetch with a URL built from configuration is an unread site of the evaluator (PR 4 integration), so the
+    // source ends call-style-unread; under the old extractors alone that call was dropped and it read as no-http-sites.
+    expect(plain.stderr).toMatch(/is not judged: .*\(call-style-unread\)\. Nothing is claimed about it\./);
     const claimed = await runRead(args(join(DIR, "opaque-js"), { specs: [join(DIR, "notes.yaml")], claims: true }));
     expect(claimed.exitCode).toBe(2);
     const doc = JSON.parse(claimed.stdout) as { model: { abstain: { code: string } }; claims: { judged: boolean; claims: unknown[] }; findings: Array<{ kind: string; blame: string }> };
-    expect(doc.model.abstain.code).toBe("no-http-sites");
+    expect(doc.model.abstain.code).toBe("call-style-unread");
     expect(doc.claims).toMatchObject({ judged: false, claims: [] });
     expect(doc.findings.map((finding) => `${finding.kind} ${finding.blame}`)).toEqual(["not-judged input"]);
   });
