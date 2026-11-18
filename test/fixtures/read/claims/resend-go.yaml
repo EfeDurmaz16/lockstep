@@ -1,0 +1,30 @@
+# Synthetic spec for the resend-go-like fixture.
+openapi: 3.0.3
+info: { title: Resendlike, version: 1.0.0 }
+servers: [{ url: https://api.resendlike.test }]
+paths:
+  /emails:
+    post: { operationId: sendEmail, responses: { "200": { description: ok } } }
+  /emails/{email_id}:
+    parameters: [{ name: email_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getEmail, responses: { "200": { description: ok } } }
+    patch: { operationId: updateEmail, responses: { "200": { description: ok } } }
+  /emails/{email_id}/cancel:
+    parameters: [{ name: email_id, in: path, required: true, schema: { type: string } }]
+    post: { operationId: cancelEmail, responses: { "200": { description: ok } } }
+  /emails/{email_id}/attachments:
+    parameters: [{ name: email_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: listAttachments, responses: { "200": { description: ok } } }
+  /emails/{email_id}/legacy:
+    parameters: [{ name: email_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getEmailLegacy, deprecated: true, responses: { "200": { description: ok } } }
+  /segments:
+    post: { operationId: createSegment, responses: { "200": { description: ok } } }
+    get: { operationId: listSegments, responses: { "200": { description: ok } } }
+  /segments/{segment_id}:
+    parameters: [{ name: segment_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getSegment, responses: { "200": { description: ok } } }
+    delete: { operationId: removeSegment, responses: { "200": { description: ok } } }
+  /audiences:
+    get: { operationId: listAudiences, responses: { "200": { description: ok } } }
+    post: { operationId: createAudience, responses: { "200": { description: ok } } }

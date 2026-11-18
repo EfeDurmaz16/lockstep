@@ -1,0 +1,39 @@
+# Synthetic spec for the openai-like fixture.
+openapi: 3.0.3
+info: { title: OpenAI-like, version: 1.0.0 }
+servers: [{ url: https://api.openai-like.test/v1 }]
+paths:
+  /chat/completions:
+    post: { operationId: createChatCompletion, responses: { "200": { description: ok } } }
+  /files:
+    post: { operationId: createFile, responses: { "200": { description: ok } } }
+    get: { operationId: listFiles, responses: { "200": { description: ok } } }
+  /files/{file_id}:
+    parameters: [{ name: file_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: retrieveFile, responses: { "200": { description: ok } } }
+    delete: { operationId: deleteFile, responses: { "200": { description: ok } } }
+  /models:
+    get: { operationId: listModels, responses: { "200": { description: ok } } }
+  /models/{model}:
+    parameters: [{ name: model, in: path, required: true, schema: { type: string } }]
+    get: { operationId: retrieveModel, responses: { "200": { description: ok } } }
+    delete: { operationId: deleteModel, responses: { "200": { description: ok } } }
+  /batches:
+    post: { operationId: createBatch, responses: { "200": { description: ok } } }
+    get: { operationId: listBatches, responses: { "200": { description: ok } } }
+  /batches/{batch_id}:
+    parameters: [{ name: batch_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: retrieveBatch, responses: { "200": { description: ok } } }
+  /batches/{batch_id}/cancel:
+    parameters: [{ name: batch_id, in: path, required: true, schema: { type: string } }]
+    post: { operationId: cancelBatch, responses: { "200": { description: ok } } }
+  /embeddings:
+    post: { operationId: createEmbedding, responses: { "200": { description: ok } } }
+  /moderations:
+    post: { operationId: createModeration, responses: { "200": { description: ok } } }
+  /images/generations:
+    post: { operationId: createImage, responses: { "200": { description: ok } } }
+  /audio/speech:
+    post: { operationId: createSpeech, responses: { "200": { description: ok } } }
+  /fine_tuning/jobs:
+    get: { operationId: listFineTuningJobs, responses: { "200": { description: ok } } }
