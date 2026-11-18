@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "00c0a0a0073ca22e475d9c98cf6fba5eb700db30a7ce0fdd7bdd0e0367b4d334",
+  "corpusHash": "031eb93491a5ddc67f1b21718702673ebda1787396af778a675c8b045d3f3fc9",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -225,6 +225,8 @@
     "wire/reader/answer-keys/togethercomputer__together-typescript.json": "77f8160ab832e3042f360e30b38112f9331be35796b3e3e6a092dbfef2c91f50",
     "wire/reader/answer-keys/vercel__sdk.json": "45c3dea8cd7d92110e4f4c08435e4a17b33d524fef1b82d2985efe47820edf07",
     "wire/reader/cli-mcp.json": "8007cca2c88f9acd17dd41a1665f3673eef7b5e0880ed2a8dfaf6bb468bbdfb0",
+    "wire/reader/handwritten/buyer/greipio-node.json": "85fe8876a61aa9296fea6f9919e0d9c923fba936846216fd9ab04cfdfc3ebcf6",
+    "wire/reader/handwritten/buyer/greipio-python.json": "4f957d30ba789503ca465f4e985402622b5f4d34a2d11d9e162395569915ee6e",
     "wire/reader/handwritten/buyer/selection.json": "05212e94e4e45749728186454cd7ba05ab84dc88b1f4f774a1a708d8ea1e116c",
     "wire/reader/handwritten/well-known/auth0-python.json": "f73c6e6d4accb93d1eaeaeccf26313f06936b43a91792bbda8d84a2fa2f0aef6",
     "wire/reader/handwritten/well-known/go-auth0.json": "ca05a8cc8a87f7f16367869159649adb1fd9cd59e6a99ba1944f3108c6541b62",
