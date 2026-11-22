@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { generateSurfaces, type GenerateOptions, type McpMode } from "./generate.js";
-import { isGraphqlSource, parseGraphql } from "./graphql.js";
+import { isGraphqlSource } from "./graphql.js";
 import type { ApiIR } from "./ir.js";
 import { LOCKFILE_NAME, parseLockfile, type Lockfile } from "./lockfile.js";
 import { legacyApi } from "./graph/legacy.js";
@@ -173,7 +173,7 @@ function readCommitted(root: string, rel: string): Committed {
 
 function parseSource(path: string, text: string, options: VerifyOptions): ApiIR {
   return isGraphqlSource(path)
-    ? parseGraphql(path, text, options.graphqlName ? { name: options.graphqlName } : undefined)
+    ? legacyApi(path, { text, ...(options.graphqlName ? { graphqlName: options.graphqlName } : {}) })
     : legacyApi(path, { text, overlay: options.project?.overlay, webhookSignature: options.project?.webhookSignature });
 }
 

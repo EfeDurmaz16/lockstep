@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { buildSurfacePlan, generateSurfaces, type GenerateOptions, type SurfaceOperationPlan } from "../generate.js";
-import { isGraphqlSource, parseGraphql } from "../graphql.js";
+import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR } from "../ir.js";
 import type { Lockfile } from "../lockfile.js";
 import { legacyApi } from "../graph/legacy.js";
@@ -34,7 +34,7 @@ export function surfaceOfFile(file: string): KitSurface {
 
 export function parseSpec(path: string, text: string, project?: ProjectConfig): ApiIR {
   return isGraphqlSource(path)
-    ? parseGraphql(path, text, project?.name ? { name: project.name } : undefined)
+    ? legacyApi(path, { text, ...(project?.name ? { graphqlName: project.name } : {}) })
     : legacyApi(path, { text, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
 }
 
