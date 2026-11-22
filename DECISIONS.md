@@ -1260,3 +1260,17 @@ Thirteenth, the legacy bridge. About 45 files written before the runtime still r
 Fourteenth, the kernel additions: `Tool` gains `"org"`, and `CommandContext` gains `runtime`; `dispatch(argv, { runtime })` builds one from the process when it is not handed one, so library callers and old tests keep working. What would flip it: a second runtime per process, which nothing needs.
 
 Not done here: legacy children get the scrubbed environment but no timeout or output cap; `adapt` installs still run through `spawnSync` with five names (moving them to the async spawner reaches `src/adapt/command.ts` and `restore.ts`, which other PRs own); `src/env.ts` stays only because `bench/cli.ts` imports `loadEnv`.
+
+## The org report states facts, not judgments (2026-11-18)
+
+`lockstep org` reports on a named company that did not ask for it. A wrong or loaded sentence about a named company costs more than no report, so the report states facts and nothing else.
+
+First, a fact is a statement a person checks by opening two links: two answer-key lines, a manifest and a registry page, a registry page and a 404, a probe answer and the docs line that lists the route. A fact without two https links is kept in the JSON and not shown. Every fact is a kernel finding with tool `org` and severity `info`; its fingerprint holds no version and no date, so it keeps its identity when the versions move.
+
+Second, no judgment words. Every sentence the report prints lives in `src/org/report/wording.ts`, and a test fails when one holds stale, broken, bug, wrong, outdated, neglected, abandoned, bad, poor or fail. A difference between two SDKs says what each file states, never which one is right. Text from outside (an error, a README line) is shown only when it passes the same check. The founder reads `wording.ts` and `REPORT_NOTES` once before any report is sent; agents never send one.
+
+Third, a comparison the rules will not make is a row under "What was not compared, and why", never a fact: two generators, answer keys that cover different parts of the API, different path prefixes, a package that was not matched, a registry that gave no clear answer, a run that stopped early.
+
+Fourth, the probe is opt-in. Only `--probe` sends requests to the company's API: GET only, no credential, no cookie, at most 25 requests one second apart, 10 s and 64 KiB each, same-origin redirects, the base URL's host only, a stop at the first 429 or block page. The user agent names Lockstep and the probe; `--probe-contact` adds the contact address the founder supplies (none yet). Only a deprecation answer becomes a fact.
+
+What would flip it: a buyer who asks for a ranked list or a score would get it as a separate, labeled view on top of the facts, never in place of them; a company that asks us not to probe its API gets a refusal list, not a quieter probe; a measured false fact on the 200-fact hand check (gate G2-05 below 98 percent) turns the failing rule off until it is fixed.

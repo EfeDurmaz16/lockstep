@@ -16,6 +16,10 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - `routes` and `fleet` keep `npm:`, `pypi:` and `github:` sources in a cache (`--cache-dir`, default `~/.cache/lockstep`) with a 2 GiB quota per run and caps per download, unpacked archive and clone. Archives are unpacked by Lockstep with the caps checked while it writes; `git` runs with no user config, hooks or LFS. The `tar` and `unzip` children are gone.
 - `--fetch-refs` judges addresses with the same classifier: `https://[::ffff:169.254.169.254]/` is now a metadata address, not a public one.
 
+### lockstep org
+
+- New: `lockstep org <name | domain | npm:pkg | docs url>` reports facts about a company's SDKs, CLIs and MCP servers from public data, each with two links, as text, JSON and one static HTML file; `--probe` sends at most 25 GET requests without credentials, and `init` without a spec and `run` on a docs page now name `lockstep org`, `lockstep fleet` and `lockstep recover`. See `docs/org.md`.
+
 ### Start in one line
 
 - The start works now from a tarball: `npx --yes --package ./lockstep-0.2.0.tgz lockstep init`, then `generate` and `check`, with nothing installed first. README and `docs/install.md` lead with that line, and `docs/install.md` lists every prerequisite in one table.
