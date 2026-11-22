@@ -159,10 +159,12 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   // Truth is part of the merge and nightly tiers: its scores go into the run, and from there into the
   // ledger entry when --record is given. Live mode: every data set whose input is on disk (or pinned
   // and fetched once) is re-run with the build under test: diff, bump, adapt, audit, the check
-  // mutants and fleet on the pinned orgs (findings, known drift, release state) at merge, and the
-  // drift-matrix plants DM-01 and DM-02 re-measure in this run; check on the false-red specs at merge
-  // but for the Whop spec (about 6 minutes), which is live at nightly. The rest are scored from the outputs recorded at 9338690 and say mode
-  // "recorded" (constants of the label files, which the ratchet skips).
+  // mutants and fleet on the pinned orgs (findings, known drift, release state) at merge; the
+  // drift-matrix criteria DM-01, DM-02 and DM-04 to DM-09 re-measure their plants in this run and truth
+  // reads them (bench/truth/tools/plants.ts), and the reviewed hand-SDK audit re-runs; check on the
+  // false-red specs at merge but for the Whop spec (about 6 minutes), which is live at nightly. Recorded
+  // only (outputs of 9338690, mode "recorded", which the ratchet skips): the oasdiff reference scores
+  // and the published-against-generated plants.
   const extraStarted = performance.now();
   // Truth, journeys and perf run on full plans only: a --id, --owner, --area or --kit run is about criteria.
   const full = !result.plan.ids && result.plan.owner === undefined && !result.plan.areas && !result.plan.subjects;
