@@ -77,13 +77,14 @@ export const tl1 = defineCriterion({
 });
 
 // v2: the success half reads the response through the bench Go driver (a per-call response option, or
-// the response a result carries), and on errors the request ID counts when the error reaches it, as a
-// field or in the response headers it holds (go-github keeps the *http.Response on ErrorResponse; the
-// rubric cites its HeaderRequestID), the reading E1 already uses.
+// the response a result carries).
+// v3: on errors the request ID counts only as the value of a field of the error, as in v1 ("exposed on
+// errors"). v2 also took any field whose text contained it, which a dump of the response header map the
+// error keeps satisfies, so an error that never reads the id passed; v1's red fixture is back.
 export const tl2 = defineCriterion({
   id: "go-sdk/TL2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -100,7 +101,9 @@ export const tl2 = defineCriterion({
     const failed = await probeOnce(ctx, ready, role, binding, [role.error(404, { requestId: "req_bench_tl2_err" })]);
     if ("error" in failed) return ctx.unknown(failed.error);
     if (failed.setup) return ctx.unknown(`the probe could not call ${binding.service}.${binding.method}: ${failed.setup}`);
-    const errorField = Object.entries(failed.err?.fields ?? {}).find(([, value]) => value.includes("req_bench_tl2_err"))?.[0];
+    const errorFields = Object.entries(failed.err?.fields ?? {});
+    const errorField = errorFields.find(([, value]) => value === "req_bench_tl2_err")?.[0];
+    const inHeaders = errorFields.find(([, value]) => value.includes("req_bench_tl2_err"))?.[0];
     const ok = role.ok();
     let onSuccess = false;
     let rawNote = "";
@@ -113,24 +116,20 @@ export const tl2 = defineCriterion({
       rawNote = error instanceof Error ? error.message.slice(0, 120) : String(error);
     }
     const evidence: EvidenceRef[] = [
-      { kind: "result", summary: `request id on the 404 error: ${errorField ? `in ${errorField}` : "not reachable"}` },
+      { kind: "result", summary: `request id on the 404 error: ${errorField ? `in ${errorField}` : inHeaders ? `no field holds it; only inside ${inHeaders}` : "not reachable"}` },
       { kind: "result", summary: `request id reachable on a success: ${onSuccess} (${rawNote})` },
     ];
-    if (!errorField) return ctx.fail("the request ID header is not reachable from the error", evidence);
+    if (!errorField) return ctx.fail(inHeaders ? `no field of the error exposes the request ID; it is only inside the response headers it carries (${inHeaders})` : "the request ID header is not on the error", evidence);
     if (!onSuccess) return ctx.partial(`the request ID is on errors (${errorField}), but not reachable on a success`, evidence);
     return ctx.pass(`the request ID is reachable on errors (${errorField}) and on successes (${rawNote})`, evidence);
   }),
   redFixtures: [
     {
       id: "request-id-dropped",
-      describe: "the error never reads a request ID header and keeps no response header",
+      describe: "the error never reads a request ID header",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(
-          base,
-          replaceInFile("go/errors.go", /var requestIDHeaders = \[\]string\{[^}]*\}/, "var requestIDHeaders = []string{}", "read no request ID header"),
-          replaceInFile("go/errors.go", "\t\tHeader:     res.Header,\n", "", "keep no response header on the error"),
-        );
+        return fx.mutate(base, replaceInFile("go/errors.go", /var requestIDHeaders = \[\]string\{[^}]*\}/, "var requestIDHeaders = []string{}", "read no request ID header"));
       },
     },
   ],

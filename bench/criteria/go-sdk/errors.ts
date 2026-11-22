@@ -27,10 +27,14 @@ export function errorRole(ctx: { role(name: "get" | "list"): RoleBinding | undef
   return ctx.role("get") ?? ctx.role("list");
 }
 
+// v3: the request ID counts only as the value of a field of the error (RequestID, or a field of a
+// struct it holds, such as LastResponse.RequestID), as in v1 and as the rule names it. v2 also took any
+// field whose text contained the id, which a dump of the response header map satisfies, so an error that
+// never reads the id passed. An id reachable only through the headers the error carries is a gap.
 export const e1 = defineCriterion({
   id: "go-sdk/E1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -76,8 +80,8 @@ export const e1 = defineCriterion({
     const gaps: string[] = [];
     const raw = body === undefined ? undefined : JSON.stringify(body);
     if (raw && !values.some((value) => value.replace(/\s+/g, "") === raw.replace(/\s+/g, ""))) gaps.push("no field holds the raw body");
-    // The request ID counts when the error reaches it: a field, or the response headers it carries.
-    if (!values.some((value) => value.includes(REQUEST_ID))) gaps.push("the request ID header is not reachable from the error");
+    // The request ID counts as a field that holds it, not as text inside a header map the error carries.
+    if (!values.includes(REQUEST_ID)) gaps.push(values.some((value) => value.includes(REQUEST_ID)) ? "no field holds the request ID (it is only inside the response headers the error carries)" : "the request ID is not on the error");
     const code = bodyCode(body);
     if (code && !values.includes(code)) gaps.push(`the body's code ${code} is not on the error`);
     if (raw?.includes("bench error 404") && !values.some((value) => value.includes("bench error 404") && !value.includes("{"))) gaps.push("no field holds the body's message");
