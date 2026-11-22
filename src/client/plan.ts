@@ -176,6 +176,23 @@ export function generationClientConfig(settings: GenerationSettings = {}): Clien
   };
 }
 
+/**
+ * The product defaults (design-pr3 decisions 2 and 4) with the project's planner blocks: nested resources with flat
+ * deprecated aliases, owner hints read unless `hints: off`, and the project's auth, idempotency, safety and
+ * pagination settings. `lockstep generate` plans with these; the compat defaults stay flat with hints off.
+ */
+export function productPlannerSettings(project: ProjectConfig | undefined): PlannerSettings {
+  const config = clientConfigOf(project);
+  return {
+    defaultNesting: "nested",
+    readOwnerHints: config.readOwnerHints ?? true,
+    ...(config.auth ? { auth: config.auth } : {}),
+    ...(config.idempotency ? { idempotency: config.idempotency } : {}),
+    ...(config.safety ? { safety: config.safety } : {}),
+    ...(config.pagination ? { pagination: config.pagination } : {}),
+  };
+}
+
 /* ------------------------------------------------------------------------
  * Reading the graph.
  * --------------------------------------------------------------------- */

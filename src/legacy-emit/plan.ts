@@ -14,7 +14,8 @@ import { kitIdentity, versionOf } from "../client/identity.js";
 import type { PublishConfig } from "../project.js";
 import { tsSdkModuleFiles } from "../ts-sdk-modules.js";
 import type { NamingOverlay } from "../client/names/overlay.js";
-import { buildLockfile, formatLockfile, LOCKFILE_NAME, type Lockfile, recordAliases } from "../lockfile.js";
+import { buildLockfile, formatLockfile, LOCKFILE_NAME, operationUnitKey, type Lockfile, recordAliases } from "../lockfile.js";
+import { flatIdent } from "../client/names/solve.js";
 import { MCP_CLASSIC_MAX, type McpMode, type GenerateStyle } from "../kit/options.js";
 import { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations } from "./shared.js";
 
@@ -307,7 +308,22 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const identity = planned.model.identity;
   const emitted: EmittedSymbols[] = [];
   const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
-  // The written lock pins the surfaces' final aliases, read from the model.
+  // The written lock pins the model's canonical names and the surfaces' final aliases, so a regeneration that
+  // migrates this lock pins what this kit ships, nested chains included.
+  for (const [key, { op }] of planned.ops) {
+    const unit = lock.units[operationUnitKey(op.method, op.path, op.id)];
+    const contract = planned.model.operations.get(key);
+    if (!unit || !contract || contract.graphql) continue;
+    const method = contract.canonical.full.split(".").at(-1) ?? "";
+    if (!method || !contract.resource.length) continue;
+    const { resourcePath: _drop, ...rest } = unit;
+    lock.units[operationUnitKey(op.method, op.path, op.id)] = {
+      ...rest,
+      resource: flatIdent(contract.resource),
+      ...(contract.resource.length > 1 ? { resourcePath: [...contract.resource] } : {}),
+      method,
+    };
+  }
   recordAliases(lock, api, (_resource, op, lang) => legacyMember(planned, op, lang === "js" ? "ts" : "python").method);
   const surfacePlan = planned.surface;
   const errorNames = options?.naming?.errors;

@@ -8,6 +8,7 @@ import { reportGoGate } from "../go/gate.js";
 import { LOCKFILE_NAME, parseLockfile } from "../lockfile.js";
 import { writeGenerated } from "../write.js";
 import { ledgerCounts, ledgerRowLine, strictFailures } from "../client/ledger.js";
+import { productPlannerSettings } from "../client/plan.js";
 import { exitAfterOutput } from "./exit.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
@@ -52,6 +53,8 @@ export async function run({ argv }: CommandContext): Promise<void> {
     mcpServer: mcpServerOf(project),
     lockstepAction: readLockstepActionPin(out),
     changelog: carriedChangelog(out),
+    // The product defaults: nested resources with flat aliases, owner hints read (design-pr3 decisions 2 and 4).
+    client: productPlannerSettings(project),
   });
   // The capability ledger (design-pr3 4.15): what each target keeps, degrades or omits. --strict refuses a kit
   // in which a target omits something the spec declares, and writes nothing.
