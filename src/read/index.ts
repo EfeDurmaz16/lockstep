@@ -18,7 +18,7 @@ import type { ProgramFacts } from "./facts.js";
 import { dependenciesOf, listSourceFiles, type SourceFile } from "./files.js";
 import { lowerTree } from "./frontends/treesitter.js";
 import { lowerTypeScript } from "./frontends/ts.js";
-import { clientGraph } from "./graph/client-graph.js";
+import { CLIENT_GRAPH_LANGUAGES, clientGraph, reachedRequests } from "./graph/client-graph.js";
 import { declaredSurface, entryOf } from "./graph/entry.js";
 import { inputsOf, type GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
@@ -150,7 +150,8 @@ async function readProgram(
   program: Program,
   generator: GeneratorInfo | undefined,
   dual: boolean,
-): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; notes: string[] }> {
+  kind: SdkModel["kind"],
+): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; unreached: string[]; notes: string[] }> {
   const { facts, skipped, missing } = await lowerProgram(program);
   const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
   const rows = sinkRowsOf(facts.language, generator);
@@ -159,13 +160,28 @@ async function readProgram(
   const sent = sendsOf(facts, summaries, graph);
   const entry = entryOf(facts, declaredSurface(root, facts.language));
   const client = clientGraph(facts, summaries, entry, { graph, emitted: sent.requests });
+  // Design 4.1: once the client graph exists for a language the old extractors no longer read, the graph share
+  // counts only the facts a public method reaches. The graph exists when its entry reaches at least one
+  // request: an entry that reaches none (a transport class picked as the client) describes no surface, and
+  // every fact counts as before. A CLI or an MCP server has commands, not a client to walk.
+  const narrowed = kind === "sdk" && !dual && program.languages.every((language) => CLIENT_GRAPH_LANGUAGES.has(language)) && client.entry !== undefined;
+  const reached = narrowed ? reachedRequests(client) : new Set<string>();
+  const unreached = reached.size > 0 ? sent.requests.filter((fact) => !reached.has(fact.id)).map((fact) => fact.id) : [];
+  if (unreached.length) {
+    notes.push(`${program.languages.join(", ")}: ${unreached.length} of ${sent.requests.length} request(s) read are reached by no public method of the client (${entryText(client.entry!)}) and are not counted in the graph share`);
+  }
   return {
     output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrorSites(facts, missing !== undefined)], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}) },
     skipped,
     passThrough: sent.passThrough,
     dispatchRead: readDispatch(facts),
+    unreached,
     notes,
   };
+}
+
+function entryText(entry: NonNullable<SdkModel["entry"]>): string {
+  return entry.exportName ? `${entry.kind} ${entry.exportName}` : `${entry.kind} entry`;
 }
 
 /** Reads a local folder. Pure: no network, no child process of its own, no write outside the OS temp dir. */
@@ -184,6 +200,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const notes: string[] = [];
   const passThrough: SourceRef[] = [];
   const dispatchRead = new Set<string>();
+  const unreached = new Set<string>();
 
   // Producers, in the order design section 4.7 fixes. Strength, not order, decides a merge.
   // 1. Dialect packs for the fingerprinted generator.
@@ -216,7 +233,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   for (const program of programsOf(files, present)) {
     const dual = program.languages.every((language) => legacyReads(language, legacyMode));
     try {
-      const read = await readProgram(absolute, program, generator, dual);
+      const read = await readProgram(absolute, program, generator, dual, kind);
       // While the old extractors also read a language, they decide what is unread there whenever they saw
       // anything in it: the evaluator adds the facts it read (which remove the old unread sites they
       // resolve) but not its own unread sites. Its unread sites count only where the old extractors are blind.
@@ -227,6 +244,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
       if (!dual) skipped.push(...read.skipped);
       passThrough.push(...read.passThrough);
       for (const at of read.dispatchRead) dispatchRead.add(`${at.file}:${at.line}`);
+      for (const id of read.unreached) unreached.add(id);
       notes.push(...read.notes);
     } catch (error) {
       // While the old extractors still read the language this is a lost producer, not a lost read.
@@ -247,7 +265,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     languages: present,
     ...(generator && generator.name !== "unknown" ? { generator: { name: generator.name, ...(generator.version ? { version: generator.version } : {}), packs: packs.map((pack) => pack.id) } } : {}),
   };
-  const assembled = assemble(identity, contributed, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0 });
+  const assembled = assemble(identity, contributed, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0, unreached });
   const dynamicDispatch = signals.dynamicDispatch.filter((at) => !dispatchRead.has(`${at.file}:${at.line}`));
   const judgment = judge(assembled, { files, otherLanguages, artifacts, signals: { graphql: signals.graphql, dynamicDispatch, passThrough } });
   const model: SdkModel = {

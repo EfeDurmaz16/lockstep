@@ -64,6 +64,8 @@ function unionVia(a: readonly ViaStep[], b: readonly ViaStep[]): ViaStep[] {
 interface Placed {
   fact: RequestFact;
   producer: ProducerOutput["producer"];
+  /** False only when every fact merged into it is one the client graph reaches from no public method. */
+  counted: boolean;
 }
 
 /**
@@ -71,28 +73,33 @@ interface Placed {
  * request; the one with the stronger provenance is kept and the via chains are unioned. Facts of one
  * producer at different sites stay apart. A name-guess fact never merges into a read one.
  */
-function mergeFacts(outputs: readonly ProducerOutput[], basePaths: readonly string[]): RequestFact[] {
+function mergeFacts(outputs: readonly ProducerOutput[], basePaths: readonly string[], unreached: ReadonlySet<string>): Placed[] {
   const placed: Placed[] = [];
   const byImpl = new Map<string, number>();
   const bySite = new Map<string, number>();
   for (const output of outputs) {
     for (const raw of output.requests) {
       const fact: RequestFact = { ...raw, region: regionOf(raw.pathTemplate, raw.site, basePaths) };
+      const counted = !(output.producer === "evaluator" && unreached.has(raw.id));
       const implKey = `${fact.shape}|${fact.impl}`;
       const siteKey = `${fact.shape}|${fact.site.file}:${fact.site.line}`;
       const at = byImpl.get(implKey) ?? bySite.get(siteKey);
       const existing = at === undefined ? undefined : placed[at];
       if (existing && at !== undefined && existing.producer !== output.producer && !hasNameGuess(fact) && !hasNameGuess(existing.fact)) {
         const stronger = compareProvenance(strength(fact), strength(existing.fact)) < 0 ? fact : existing.fact;
-        placed[at] = { fact: { ...stronger, via: unionVia(stronger.via, stronger === fact ? existing.fact.via : fact.via) }, producer: stronger === fact ? output.producer : existing.producer };
+        placed[at] = {
+          fact: { ...stronger, via: unionVia(stronger.via, stronger === fact ? existing.fact.via : fact.via) },
+          producer: stronger === fact ? output.producer : existing.producer,
+          counted: existing.counted || counted,
+        };
         continue;
       }
       if (!byImpl.has(implKey)) byImpl.set(implKey, placed.length);
       if (!bySite.has(siteKey)) bySite.set(siteKey, placed.length);
-      placed.push({ fact, producer: output.producer });
+      placed.push({ fact, producer: output.producer, counted });
     }
   }
-  return placed.map((entry) => entry.fact);
+  return placed;
 }
 
 /**
@@ -193,18 +200,37 @@ function witnessedUnreadOf(judged: readonly RequestFact[], unread: readonly Unre
   return count;
 }
 
+export interface AssembleContext {
+  files: SourceFile[];
+  skipped: SkippedFile[];
+  witness: LiteralIndex;
+  answerKeys: AnswerKey[];
+  reference?: ReferenceModel;
+  otherLanguages: Record<string, number>;
+  ms: number;
+  /**
+   * Ids of evaluator facts in a program whose client graph exists that no public method reaches (design
+   * 4.1: after the client graph exists, sites.graph counts only facts a public method reaches). Such a fact
+   * stays in requests and counts nowhere in the graph share, unless another producer read the same request.
+   */
+  unreached?: ReadonlySet<string>;
+}
+
 /** The model of one source from the outputs of its producers, before the judgment. */
 export function assemble(
   identity: Pick<SdkModel, "source" | "label" | "kind" | "package" | "commit" | "languages" | "generator">,
   outputs: readonly ProducerOutput[],
-  context: { files: SourceFile[]; skipped: SkippedFile[]; witness: LiteralIndex; answerKeys: AnswerKey[]; reference?: ReferenceModel; otherLanguages: Record<string, number>; ms: number },
+  context: AssembleContext,
 ): SdkModel {
   const bases = context.reference ? referenceBasePaths(context.reference) : [];
-  const requests = mergeFacts(outputs, bases);
+  const placed = mergeFacts(outputs, bases, context.unreached ?? new Set());
+  const requests = placed.map((entry) => entry.fact);
   const unread = keptUnread(outputs, bases);
   const judged = requests.filter((fact) => !hasNameGuess(fact));
   const witnessedUnread = witnessedUnreadOf(judged, unread, context.witness, context.reference);
-  const graph = judged.length;
+  // The graph share weighs the read requests a user of the SDK can reach: a fact only code outside the client
+  // graph sends (an example, a script, a helper no public method calls) is neither read nor unread surface.
+  const graph = placed.filter((entry) => entry.counted && !hasNameGuess(entry.fact)).length;
   const packageSites = graph + unread.length + witnessedUnread;
   const keys = context.answerKeys.map((key) => answerKeyRecall(judged, key, bases));
   const best = keys.reduce<(typeof keys)[number] | undefined>((top, key) => (!top || key.recall > top.recall ? key : top), undefined);

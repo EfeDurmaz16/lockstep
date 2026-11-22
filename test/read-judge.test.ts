@@ -5,6 +5,7 @@ import { readSdk } from "../src/read/index.js";
 import { readSdkIsolated } from "../src/read/isolate.js";
 import { ANSWER_KEY_HIGH, GRAPH_SHARE_MIN, judge } from "../src/read/judge.js";
 import type { AbstainCode, SdkModel } from "../src/read/model.js";
+import { readSnippetModel } from "./helpers/read.js";
 
 const DIR = resolve("test/fixtures/read/core/judge");
 
@@ -44,6 +45,32 @@ describe("judge: every source ends judged or with a typed reason", () => {
     expect(model.abstain).toBeUndefined();
     expect(model.sites).toEqual({ graph: 9, package: 9, witnessedUnread: 0 });
     expect(model.graphShare).toBe(1);
+  });
+});
+
+describe("judge: the graph share counts what a public method reaches", () => {
+  // Design 4.1: once the client graph exists, sites.graph counts only the request facts a public method reaches.
+  const files = {
+    "package.json": '{"name":"notes","version":"1.0.0","main":"index.js"}',
+    "index.js": 'const { Notes } = require("./notes");\nclass Client {\n  constructor() {\n    this.notes = new Notes();\n  }\n}\nmodule.exports = { Client };\n',
+    "notes.js": 'const axios = require("axios");\nconst { pathOf } = require("./paths");\nclass Notes {\n  list() {\n    return axios.get("/notes");\n  }\n  get(id) {\n    return axios.get(pathOf(id));\n  }\n}\nmodule.exports = { Notes };\n',
+    // Sends four requests, and no public method of the client calls it.
+    "seed.js": 'const axios = require("axios");\nfunction seed() {\n  axios.post("/a");\n  axios.post("/b");\n  axios.post("/c");\n  return axios.post("/d");\n}\nmodule.exports = { seed };\n',
+  };
+
+  it("leaves the requests of code no public method calls out of the share, and says how many", async () => {
+    const model = await readSnippetModel("js", files);
+    expect(model.requests.map((fact) => fact.shape).sort()).toEqual(["GET /notes", "POST /a", "POST /b", "POST /c", "POST /d"]);
+    expect(model.sites).toEqual({ graph: 1, package: 2, witnessedUnread: 0 });
+    expect(model.abstain?.code).toBe("call-style-unread");
+    expect(model.notes).toContain("js: 4 of 5 request(s) read are reached by no public method of the client (class Client) and are not counted in the graph share");
+  });
+
+  it("counts every request when the client graph reaches none of them (the entry is no surface), and for a CLI", async () => {
+    const lone = await readSnippetModel("js", { "seed.js": files["seed.js"], "tool.js": 'const axios = require("axios");\nclass Tool {\n  run() {\n    return 1;\n  }\n  stop() {\n    return 2;\n  }\n}\nmodule.exports = { Tool };\n' });
+    expect(lone.sites.graph).toBe(4);
+    const cli = await readSnippetModel("js", files, { kind: "cli" });
+    expect(cli.sites).toEqual({ graph: 5, package: 6, witnessedUnread: 0 });
   });
 });
 
