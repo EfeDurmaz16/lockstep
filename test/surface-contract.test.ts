@@ -65,13 +65,16 @@ describe("surfaceManifestOf", () => {
     expect(manifest.schema).toBe(snapshot.schema);
     expect(manifest.api).toEqual(snapshot.api);
     expect(manifest.packages).toEqual(snapshot.packages);
-    expect(manifest.operations.map((row) => row.key)).toEqual(snapshot.operations.map((row) => row.key));
+    // The kernel puts the rows in key order (design-pr3 3.13); today's manifest listed them in plan order.
+    const byText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+    expect(manifest.operations.map((row) => row.key)).toEqual(snapshot.operations.map((row) => row.key).sort(byText));
+    const rowOf = new Map(manifest.operations.map((row) => [row.key, row] as const));
     // Today's builder looks the CLI command and the MCP tool up by route, so twins on one route show the last
     // twin's; rows that share a route are compared in the twins test below instead.
     const routes = new Map<string, number>();
     for (const row of snapshot.operations) routes.set(row.key.split("#")[0]!, (routes.get(row.key.split("#")[0]!) ?? 0) + 1);
-    snapshot.operations.forEach((held, position) => {
-      const planned = comparable(manifest.operations[position]!);
+    snapshot.operations.forEach((held) => {
+      const planned = comparable(rowOf.get(held.key)!);
       const today = comparable(held);
       if ((routes.get(held.key.split("#")[0]!) ?? 0) > 1) {
         delete planned.cli;
@@ -150,9 +153,10 @@ describe("surfaceManifestOf", () => {
     expect(shared!.cli?.argv).toEqual(["files", "get-files-id-get-shared-link"]);
     expect(plain!.mcp).toEqual({ kind: "mcp", mode: "tool", tool: "box_platform_files_get" });
     expect(shared!.mcp).toEqual({ kind: "mcp", mode: "tool", tool: "box_platform_files_get_files_id_get_shared_link" });
-    for (const [position, contract] of contracts.entries()) {
-      expect(manifest.operations[position]!.cli?.argv).toEqual(contract.names.cli!.path);
-      expect(manifest.operations[position]!.ts?.path).toEqual(contract.names.ts!.path);
+    for (const contract of contracts) {
+      const row = manifest.operations.find((candidate) => candidate.key === contract.key)!;
+      expect(row.cli?.argv).toEqual(contract.names.cli!.path);
+      expect(row.ts?.path).toEqual(contract.names.ts!.path);
     }
   });
 
@@ -161,10 +165,11 @@ describe("surfaceManifestOf", () => {
     const keys = [...model.operations.keys()];
     const emitted: EmittedSymbols[] = [{ target: "ts", operations: [{ key: keys[0]!, path: ["widgets", "listAll"] }] }];
     const manifest = surfaceManifestOf(model, graph, emitted);
-    expect(manifest.operations[0]!.ts?.path).toEqual(["widgets", "listAll"]);
-    expect(manifest.operations.slice(1).every((row) => row.ts === undefined)).toBe(true);
+    const rowOf = (key: string) => manifest.operations.find((row) => row.key === key)!;
+    expect(rowOf(keys[0]!).ts?.path).toEqual(["widgets", "listAll"]);
+    expect(manifest.operations.filter((row) => row.key !== keys[0]).every((row) => row.ts === undefined)).toBe(true);
     // Python had no collector, so it is bound to the model's names.
-    expect(manifest.operations[1]!.python?.path).toEqual(model.operations.get(keys[1]!)!.names.python!.path);
+    expect(rowOf(keys[1]!).python?.path).toEqual(model.operations.get(keys[1]!)!.names.python!.path);
   });
 
   it("takes the Go emitter's body and params types when they are passed", () => {

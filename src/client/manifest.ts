@@ -4,12 +4,10 @@
  * operation on each surface, and surface-contract.json, the public surface as
  * data for diff, bump and the black-box audit.
  *
- * PR 1's kernel (src/surface/manifest.ts) fills the manifest from the IR, the
- * surface plan and the emitted files, and looks CLI commands and MCP tools up
- * by route, so twin operations on one route all show the last twin's command
- * and tool. Here every row is keyed by the full operation key, so twins keep
- * their own. The kernel's input becoming plain data is stage m2-kit's; until
- * then the result is checked with the kernel's own parseSurfaceManifest.
+ * The kernel (src/surface/manifest.ts) takes the manifest's contents as plain
+ * data and only validates and sorts them (design-pr3 3.13); this module builds
+ * that data from the model. Every row is keyed by the full operation key, so
+ * twin operations on one route keep their own command and tool.
  *
  * Pure: no file read, no environment.
  */
@@ -20,7 +18,7 @@ import { indexGraph } from "../graph/index.js";
 import type { ApiGraph, GraphIndex, OperationNode, TypeId, Use } from "../graph/types.js";
 import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { OperationKey } from "../match/key.js";
-import { parseSurfaceManifest, SURFACE_NAMES, type SurfaceManifestV2, type SurfaceName, type SurfaceOperationV2 } from "../surface/manifest.js";
+import { buildSurfaceManifest, SURFACE_NAMES, type SurfaceManifestV2, type SurfaceName, type SurfaceOperationV2 } from "../surface/manifest.js";
 import type { KwField, OpBinding } from "../wirekit/protocol.js";
 import type { Digest } from "../source/document.js";
 
@@ -202,8 +200,8 @@ export function surfaceManifestOf(model: ClientModel, graph: ApiGraph, emitted: 
   const identity = model.identity;
   const env: SurfaceManifestV2["env"] = {};
   for (const surface of SURFACE_NAMES) env[surface as SurfaceName] = { credential: identity.credentialEnv, baseUrl: identity.baseUrlEnv };
-  const manifest: SurfaceManifestV2 = {
-    schema: "lockstep.surface/v2",
+  // The kernel validates the rows (a key named twice or a row without an id throws) and puts them in key order.
+  return buildSurfaceManifest({
     api: { name: graph.api.title, version: graph.api.version, baseUrl: graph.api.baseUrl },
     env,
     packages: {
@@ -214,9 +212,7 @@ export function surfaceManifestOf(model: ClientModel, graph: ApiGraph, emitted: 
       mcp: { bin: identity.bins.mcp, entry: `bin/${identity.bins.mcp}.mjs`, mode: model.style.mcpMode },
     },
     operations: [...model.operations.values()].map((contract) => surfaceRow(contract, index.op(contract.key), index, account, extras)),
-  };
-  // The kernel's reader is the acceptance test of the shape: a key named twice or a row without an id throws here.
-  return parseSurfaceManifest(JSON.stringify(manifest));
+  });
 }
 
 /* ------------------------------------------------------------------------
