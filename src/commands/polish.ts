@@ -15,7 +15,6 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const out = generateOutOf(argv, project);
   const specText = sources.read(file);
   const { inputs, view, loaded } = commandGeneration(argv, project, out, file, specText);
-  for (const note of inputs.lockNotes) process.stderr.write(`${note}\n`);
   const proposalsPath = arg("--proposals", argv);
   const raw = proposalsPath ? JSON.parse(readFileSync(resolve(proposalsPath), "utf8")) : undefined;
   const proposals = Array.isArray(raw) ? raw : raw && typeof raw === "object" && Array.isArray((raw as { proposals?: unknown[] }).proposals)
@@ -31,6 +30,8 @@ export async function run({ argv }: CommandContext): Promise<void> {
     process.stderr.write(formatPolishReview(result));
     return exitAfterOutput(1);
   }
+  // Printed only on the path that writes the migrated lock.
+  for (const note of inputs.lockNotes) process.stderr.write(`${note}\n`);
   // The polished lock replaces the kit's; every other input is the one generate resolves.
   const kit = generateKit(graphOfView(view), { ...inputs, lock: result.lock }, loaded);
   const { written, skipped } = writeKit(kit, out);

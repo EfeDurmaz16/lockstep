@@ -207,4 +207,16 @@ describe("lockstep generate on a kit that holds a v1 lock", () => {
     const verify = run("verify", resolve("examples/harbor/openapi.yaml"), "--out", kit);
     expect(verify.status, verify.stdout + verify.stderr).toBe(0);
   });
+
+  it("upgrade with nothing to accept leaves the v1 lock and says generate will migrate it, not that it did", () => {
+    const kit = scratch("v1-upgrade");
+    for (const name of ["lockstep.lock", "openapi.yaml"]) copyFileSync(resolve("test/fixtures/lock-v1/harbor", name), join(kit, name));
+    const before = readFileSync(join(kit, "lockstep.lock"), "utf8");
+    const cwd = scratch("cwd-upgrade");
+    const upgrade = spawnSync(process.execPath, [CLI, "upgrade", resolve("examples/harbor/openapi.yaml"), "--out", kit], { cwd, encoding: "utf8" });
+    expect(upgrade.status, upgrade.stderr).toBe(0);
+    expect(upgrade.stderr).not.toContain("lock format 1 migrated to format 2");
+    expect(upgrade.stderr).toContain("the next lockstep generate migrates it to format 2");
+    expect(readFileSync(join(kit, "lockstep.lock"), "utf8")).toBe(before);
+  });
 });
