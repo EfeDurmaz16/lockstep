@@ -811,11 +811,17 @@ function implementers(facts: ProgramFacts, interfaces: ReadonlyMap<string, reado
     const names = new Set(cls.methods.map((id) => id.slice(id.lastIndexOf(".") + 1)));
     if (names.size) methodsOf.set(cls.id, names);
   }
+  // The structs that define each method name, so an interface is checked against the few that define its rarest
+  // method instead of every struct (cloudflare-go: thousands of interfaces and structs, 1.7 s of the read).
+  const definers = new Map<string, Set<string>>();
+  for (const [cls, names] of methodsOf) for (const name of names) (definers.get(name) ?? definers.set(name, new Set()).get(name)!).add(cls);
   const byId = new Map(facts.classes.map((cls) => [cls.id, cls]));
   for (const [id, wanted] of interfaces) {
     const iface = byId.get(id);
     if (!iface) continue;
-    const all = facts.classes.filter((cls) => wanted.every((name) => methodsOf.get(cls.id)?.has(name)));
+    const sets = wanted.map((name) => definers.get(name) ?? new Set<string>());
+    const rarest = sets.reduce<Set<string> | undefined>((best, set) => (!best || set.size < best.size ? set : best), undefined) ?? new Set<string>();
+    const all = [...rarest].filter((cls) => wanted.every((name) => methodsOf.get(cls)?.has(name))).map((cls) => byId.get(cls)!).filter(Boolean);
     const real = all.filter((cls) => !isDouble(cls));
     const only = real.length === 1 ? real[0] : undefined;
     if (only) iface.bases = [only.name];

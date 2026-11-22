@@ -204,6 +204,28 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     else dirs.set(dir, [file]);
   }
 
+  // Every trailing run of segments of a stem or a folder ("b/c" and "c" of "a/b/c"), to the files under it: a
+  // bare specifier is matched by suffix, and scanning every stem for every import was quadratic (cloudflare-go).
+  // A stem a/x/__init__ also answers for a/x (a Python package). Lists keep the order of the map they come from.
+  const bySuffix = (map: ReadonlyMap<string, string[]>, init: boolean): Map<string, string[]> => {
+    const out = new Map<string, string[]>();
+    for (const [key, list] of map) {
+      const keys = new Set<string>();
+      for (const path of init && key.endsWith("/__init__") ? [key, key.slice(0, -"/__init__".length)] : [key]) {
+        const parts = path.split("/");
+        for (let start = 0; start < parts.length; start += 1) keys.add(parts.slice(start).join("/"));
+      }
+      for (const suffix of keys) {
+        const known = out.get(suffix);
+        if (known) known.push(...list);
+        else out.set(suffix, [...list]);
+      }
+    }
+    return out;
+  };
+  const stemSuffixes = bySuffix(stems, true);
+  const dirSuffixes = bySuffix(dirs, false);
+
   const importByLocal = new Map<string, Map<string, ImportIR>>();
   for (const [file, list] of importsByFile) {
     const byLocal = new Map<string, ImportIR>();
@@ -242,8 +264,7 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     const segments = (specifier.includes("/") ? stemOf(specifier).split("/") : specifier.split(".")).filter(Boolean);
     if (segments.length < 2) return [];
     const matching = (path: string): void => {
-      for (const [stem, list] of stems) if (stem === path || stem.endsWith(`/${path}`) || stem === `${path}/__init__` || stem.endsWith(`/${path}/__init__`)) for (const file of list) found.add(file);
-      for (const [dir, list] of dirs) if (dir === path || dir.endsWith(`/${path}`)) for (const file of list) found.add(file);
+      for (const index of [stemSuffixes, dirSuffixes]) for (const file of index.get(path) ?? []) found.add(file);
     };
     // A Python dotted module names its whole path (src/ layouts by suffix): stripe.treasury._x is
     // stripe/treasury/_x.py, never stripe/test_helpers/treasury/_x.py. Only when the whole name matches
