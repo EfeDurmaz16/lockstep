@@ -34,6 +34,10 @@ describe("org input: the four doors", () => {
   it("reads github.com links and domains the way the doors compare them", () => {
     const links = githubLinksIn('<a href="https://github.com/getbrevo/brevo-node">x</a> https://github.com/getbrevo/brevo-php.git github.com/orgs/getbrevo github.com/features github.com/getbrevo/brevo-node/issues');
     expect([...links.values()].map((entry) => [entry.login, entry.links, [...entry.repos].sort()])).toEqual([["getbrevo", 4, ["brevo-node", "brevo-php"]]]);
+    // The github org snapshot of 2026-11-22 took "site-policy" as a company login from the footer links of
+    // github.com, which point to docs.github.com/site-policy/...: the host must be github.com itself.
+    const footer = githubLinksIn('<a href="https://docs.github.com/site-policy/github-terms/github-terms-of-service">Terms</a> <a href="https://docs.github.com/site-policy/privacy-policies/github-privacy-statement">Privacy</a> https://www.github.com/octokit/octokit.js gist.github.com/someone/abc');
+    expect([...footer.values()].map((entry) => entry.login)).toEqual(["octokit"]);
     expect(onDomain("https://www.brevo.com", "brevo.com")).toBe(true);
     expect(onDomain("developers.brevo.com", "brevo.com")).toBe(true);
     expect(onDomain("https://notbrevo.com", "brevo.com")).toBe(false);

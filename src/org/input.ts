@@ -100,10 +100,13 @@ interface LinkCount {
   repos: Set<string>;
 }
 
-/** github.com/<login>[/<repo>] links in a page, counted per login. */
+/**
+ * github.com/<login>[/<repo>] links in a page, counted per login. The host must be github.com itself (or
+ * www.github.com): docs.github.com/site-policy/... is a docs page, not the login site-policy.
+ */
 export function githubLinksIn(text: string): Map<string, LinkCount> {
   const counts = new Map<string, LinkCount>();
-  for (const match of text.matchAll(/github\.com\/(?:orgs\/)?([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?:\/([A-Za-z0-9._-]+))?/gi)) {
+  for (const match of text.matchAll(/(?<![A-Za-z0-9.-])(?:www\.)?github\.com\/(?:orgs\/)?([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?:\/([A-Za-z0-9._-]+))?/gi)) {
     const login = match[1]!;
     const key = login.toLowerCase();
     if (NOT_A_LOGIN.has(key)) continue;
