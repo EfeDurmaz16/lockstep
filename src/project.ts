@@ -10,6 +10,7 @@ import { packageRoot } from "./package-root.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./kit/options.js";
 import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server.js";
+import type { PaginationFact, PaginationScheme, ParamSlot, ValuePath } from "./graph/types.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -36,7 +37,21 @@ export interface ProjectConfig {
   /** The `mcp:` block: settings for the runnable MCP server. */
   mcp?: McpServerConfig;
   publish?: PublishConfig;
+  /** `hints: off` (design-pr3 decision 2): other vendors' x-fern-*, x-speakeasy-* and x-stainless-* keys are not read. Absent: read. */
+  hints?: boolean;
+  /** `safety:` the class of an operation, by operationId or `METHOD /path`, where the planner's word rule is wrong. */
+  safety?: Record<string, SafetyClass>;
+  /** `pagination:` how an operation pages, by operationId or `METHOD /path`. Outranks what the spec declares or implies. */
+  pagination?: Record<string, PaginationFact>;
+  /** `idempotency:` whether generated clients mint a key, and the header it goes in. Default: the caller's key, never minted. */
+  idempotency?: IdempotencySettings;
+  /** `auth:` what a client sends when the spec declares no security scheme. Default: `Authorization: Bearer` when the credential is set. */
+  auth?: AuthSettings;
 }
+
+export type SafetyClass = "read" | "write" | "destructive" | "money";
+export interface IdempotencySettings { mint?: "never" | "when-declared"; header?: string }
+export interface AuthSettings { fallback?: "bearer" | "none" | { header: string } }
 
 export interface NpmPublishIdentity {
   name?: string;
@@ -78,6 +93,11 @@ type RawProject = {
   webhooks?: { signature?: unknown };
   publish?: unknown;
   mcp?: unknown;
+  hints?: unknown;
+  safety?: unknown;
+  pagination?: unknown;
+  idempotency?: unknown;
+  auth?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -166,6 +186,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     mcp: parseMcpServerConfig(raw.mcp),
     naming: namingFrom(raw.naming, parseNamesConfig(raw.names)),
     publish: parsePublishConfig(raw.publish),
+    ...clientSettingsFrom(raw),
     style: {
       fullDocs: raw.generate?.fullDocs,
       conventionalOrder: raw.generate?.conventionalOrder,
@@ -263,6 +284,179 @@ export function parsePublishConfig(value: unknown): PublishConfig | undefined {
     ...(pypi ? { pypi } : {}),
   };
   return Object.keys(parsed).length ? parsed : undefined;
+}
+
+/* ------------------------------------------------------------------------
+ * The planner's settings: hints, safety, pagination, idempotency, auth.
+ * --------------------------------------------------------------------- */
+
+const SAFETY_CLASSES: readonly SafetyClass[] = ["read", "write", "destructive", "money"];
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
+function clientSettingsFrom(raw: RawProject): Pick<ProjectConfig, "hints" | "safety" | "pagination" | "idempotency" | "auth"> {
+  const hints = parseHintsSetting(raw.hints);
+  const safety = parseSafetySettings(raw.safety);
+  const pagination = parsePaginationSettings(raw.pagination);
+  const idempotency = parseIdempotencySettings(raw.idempotency);
+  const auth = parseAuthSettings(raw.auth);
+  return {
+    ...(hints !== undefined ? { hints } : {}),
+    ...(safety ? { safety } : {}),
+    ...(pagination ? { pagination } : {}),
+    ...(idempotency ? { idempotency } : {}),
+    ...(auth ? { auth } : {}),
+  };
+}
+
+/** `hints: off` or `hints: on`; YAML 1.1 readers also write the booleans. */
+export function parseHintsSetting(value: unknown): boolean | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (value === "off" || value === false) return false;
+  if (value === "on" || value === true) return true;
+  throw new Error(`hints must be on or off, got ${JSON.stringify(value)}`);
+}
+
+function operationMap(value: unknown, label: string): Record<string, unknown> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must map an operationId or "METHOD /path" to a setting`);
+  const rec = value as Record<string, unknown>;
+  for (const key of Object.keys(rec)) if (!key.trim()) throw new Error(`${label} has an empty operation name`);
+  return Object.keys(rec).length ? rec : undefined;
+}
+
+export function parseSafetySettings(value: unknown): Record<string, SafetyClass> | undefined {
+  const rec = operationMap(value, "safety");
+  if (!rec) return undefined;
+  const out: Record<string, SafetyClass> = {};
+  for (const [operation, safety] of Object.entries(rec)) {
+    if (typeof safety !== "string" || !SAFETY_CLASSES.includes(safety as SafetyClass)) {
+      throw new Error(`safety.${operation} must be read, write, destructive or money, got ${JSON.stringify(safety)}`);
+    }
+    out[operation] = safety as SafetyClass;
+  }
+  return out;
+}
+
+/** A dotted path into a response body: `meta.next_cursor`. A segment of digits (or `-1`, the last row) is an index. */
+function valuePathSetting(rec: Record<string, unknown>, key: string, label: string): ValuePath | undefined {
+  const value = rec[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") throw new Error(`${label}.${key} must be a dotted path such as meta.next_cursor`);
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  const segments = trimmed.split(".");
+  if (segments.some((segment) => !segment)) throw new Error(`${label}.${key} must be a dotted path such as meta.next_cursor`);
+  return segments.map((segment) => (/^-?\d+$/.test(segment) ? Number(segment) : segment));
+}
+
+function requiredPathSetting(rec: Record<string, unknown>, key: string, label: string, scheme: string): ValuePath {
+  const path = valuePathSetting(rec, key, label);
+  if (!path || !path.length) throw new Error(`${label}.${key} is required for scheme ${scheme}`);
+  return path;
+}
+
+/** A request slot: `cursor` (a query parameter) or `{ in: body, name: cursor }`. */
+function slotSetting(value: unknown, label: string): ParamSlot | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "string" && value.trim()) return { in: "query", name: value.trim() };
+  if (typeof value === "object" && !Array.isArray(value)) {
+    const rec = value as Record<string, unknown>;
+    rejectUnknown(rec, ["in", "name"], label);
+    const name = optionalString(rec, "name", `${label}.name`);
+    if (!name) throw new Error(`${label}.name is required`);
+    const where = rec.in ?? "query";
+    if (where !== "query" && where !== "body" && where !== "header") throw new Error(`${label}.in must be query, body or header`);
+    return { in: where, name };
+  }
+  throw new Error(`${label} must be a parameter name or { in, name }`);
+}
+
+const PAGINATION_KEYS = ["scheme", "param", "next", "done", "id", "hasMore", "start", "current", "totalPages", "total", "items", "limit"] as const;
+
+function paginationSetting(value: unknown, label: string): PaginationFact {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${label} must be an object with a scheme`);
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, PAGINATION_KEYS, label);
+  const kind = rec.scheme;
+  const param = (): ParamSlot => {
+    const slot = slotSetting(rec.param, `${label}.param`);
+    if (!slot) throw new Error(`${label}.param is required for scheme ${String(kind)}`);
+    return slot;
+  };
+  let scheme: PaginationScheme;
+  switch (kind) {
+    case "cursor": {
+      const done = valuePathSetting(rec, "done", label);
+      scheme = { kind, in: param(), nextPath: requiredPathSetting(rec, "next", label, kind), ...(done ? { donePath: done } : {}) };
+      break;
+    }
+    case "afterId":
+      scheme = { kind, in: param(), idPath: requiredPathSetting(rec, "id", label, kind), hasMorePath: requiredPathSetting(rec, "hasMore", label, kind) };
+      break;
+    case "page": {
+      const start = rec.start ?? 1;
+      if (start !== 0 && start !== 1) throw new Error(`${label}.start must be 0 or 1`);
+      const totalPages = valuePathSetting(rec, "totalPages", label);
+      const current = valuePathSetting(rec, "current", label);
+      if (current && !totalPages) throw new Error(`${label}.current needs totalPages`);
+      const terminal = totalPages?.length ? (current?.length ? { currentPath: current, totalPagesPath: totalPages } : { totalPagesPath: totalPages }) : ("emptyPage" as const);
+      scheme = { kind, in: param(), start, terminal };
+      break;
+    }
+    case "offset": {
+      const total = valuePathSetting(rec, "total", label);
+      scheme = { kind, in: param(), ...(total?.length ? { totalPath: total } : {}) };
+      break;
+    }
+    case "linkHeader":
+      scheme = { kind, rel: "next" };
+      break;
+    case "nextUrl":
+      scheme = { kind, nextPath: requiredPathSetting(rec, "next", label, kind), sameOrigin: true };
+      break;
+    default:
+      throw new Error(`${label}.scheme must be cursor, afterId, page, offset, linkHeader or nextUrl, got ${JSON.stringify(kind)}`);
+  }
+  const limit = slotSetting(rec.limit, `${label}.limit`);
+  return { scheme, itemsPath: valuePathSetting(rec, "items", label) ?? [], ...(limit ? { limit } : {}) };
+}
+
+export function parsePaginationSettings(value: unknown): Record<string, PaginationFact> | undefined {
+  const rec = operationMap(value, "pagination");
+  if (!rec) return undefined;
+  return Object.fromEntries(Object.entries(rec).map(([operation, setting]) => [operation, paginationSetting(setting, `pagination.${operation}`)] as const));
+}
+
+export function parseIdempotencySettings(value: unknown): IdempotencySettings | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("idempotency must be an object");
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, ["mint", "header"], "idempotency");
+  const mint = rec.mint;
+  if (mint !== undefined && mint !== "never" && mint !== "when-declared") throw new Error(`idempotency.mint must be never or when-declared, got ${JSON.stringify(mint)}`);
+  const header = optionalString(rec, "header", "idempotency.header");
+  if (header && !HEADER_NAME.test(header)) throw new Error("idempotency.header must be an HTTP header name");
+  const out: IdempotencySettings = { ...(mint ? { mint } : {}), ...(header ? { header } : {}) };
+  return Object.keys(out).length ? out : undefined;
+}
+
+export function parseAuthSettings(value: unknown): AuthSettings | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("auth must be an object");
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, ["fallback"], "auth");
+  const fallback = rec.fallback;
+  if (fallback === undefined || fallback === null) return undefined;
+  if (fallback === "bearer" || fallback === "none") return { fallback };
+  if (typeof fallback === "object" && !Array.isArray(fallback)) {
+    const inner = fallback as Record<string, unknown>;
+    rejectUnknown(inner, ["header"], "auth.fallback");
+    const header = optionalString(inner, "header", "auth.fallback.header");
+    if (!header) throw new Error("auth.fallback.header is required");
+    if (!HEADER_NAME.test(header)) throw new Error("auth.fallback.header must be an HTTP header name");
+    return { fallback: { header } };
+  }
+  throw new Error(`auth.fallback must be bearer, none or { header: <name> }, got ${JSON.stringify(fallback)}`);
 }
 
 /** Live publication cannot rely on a name or version derived from the spec.
