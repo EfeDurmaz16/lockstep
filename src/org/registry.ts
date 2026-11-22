@@ -513,7 +513,7 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
     }
   };
 
-  return {
+  return singleFlight({
     async lookupPackage(ref) {
       const key: StoreKey = { kind: "pkg", system: ref.system, name: canonicalPackageName(ref) };
       const known = store.get<RegistryFact>(key);
@@ -636,6 +636,31 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
       store.put(key, refs);
       return refs;
     },
+  });
+}
+
+/**
+ * One lookup per package, version or repository at a time. Surfaces are read six at a time, and two of them often
+ * name the same package: the second caller waits for the answer already on its way instead of asking again. Before,
+ * both asked, the later answer overwrote the stored one, and a replay gave the first surface a later checkedAt
+ * than the live run had.
+ */
+function singleFlight(client: RegistryClient): RegistryClient {
+  const flights = new Map<string, Promise<unknown>>();
+  const once = <T>(key: string, run: () => Promise<T>): Promise<T> => {
+    const known = flights.get(key) as Promise<T> | undefined;
+    if (known) return known;
+    const flight = run().finally(() => flights.delete(key));
+    flights.set(key, flight);
+    return flight;
+  };
+  return {
+    lookupPackage: async (ref) => ({ ...(await once(`pkg\0${ref.system}\0${canonicalPackageName(ref)}`, () => client.lookupPackage(ref))), ref }),
+    lookupVersion: async (ref, version) => {
+      const fact = await once(`version\0${ref.system}\0${canonicalPackageName(ref)}\0${version}`, () => client.lookupVersion(ref, version));
+      return fact ? { ...fact, ref } : undefined;
+    },
+    packagesOfRepo: (repo) => once(`repo\0${repo.host}/${repo.owner}/${repo.name}`, () => client.packagesOfRepo(repo)),
   };
 }
 

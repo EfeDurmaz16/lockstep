@@ -37,6 +37,25 @@ describe("org registry: deps.dev first, the native registry second", () => {
     });
   });
 
+  // Two surfaces of one org often name the same package and are read at the same time. Both asked, and the later
+  // answer overwrote the stored one, so a replay gave the first surface a later checkedAt than the live run had.
+  it("asks once for a package, a version and a repository that two callers look up at the same time", async () => {
+    await withRegistry(mergeScripts(orgScript("depsdev/maven-brevo.json"), orgScript("registry/repo1-brevo.json"), NOT_FOUND), async (client, server, store) => {
+      const ref = { system: "maven" as const, name: "com.brevo:brevo" };
+      const [first, second] = await Promise.all([client.lookupPackage(ref), client.lookupPackage(ref)]);
+      expect(second).toEqual(first);
+      // One package lookup reads the package and its default version, once.
+      expect(paths(server)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo", "/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11"]);
+      const [one, two] = await Promise.all([client.lookupVersion(ref, "1.1.11"), client.lookupVersion(ref, "1.1.11")]);
+      expect(two).toEqual(one);
+      const repo = { host: "github.com" as const, owner: "getbrevo", name: "brevo-java" };
+      await Promise.all([client.packagesOfRepo(repo), client.packagesOfRepo(repo)]);
+      // The two version lookups asked once, and the two repository lookups asked once.
+      expect(paths(server).slice(2)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11", `/v3/projects/${encodeURIComponent("github.com/getbrevo/brevo-java")}:packageversions`]);
+      expect(store.snapshot().entries.find((entry) => entry.key.kind === "pkg")?.value).toMatchObject({ checkedAt: first.checkedAt });
+    });
+  });
+
   it("still reads Brevo's Maven package as published when deps.dev answers 500, from repo1's maven-metadata.xml", async () => {
     await withRegistry(mergeScripts(DEPS_DEV_DOWN, orgScript("registry/repo1-brevo.json"), NOT_FOUND), async (client, server) => {
       const fact = await client.lookupPackage({ system: "maven", name: "com.brevo:brevo" });
