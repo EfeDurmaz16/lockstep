@@ -189,10 +189,16 @@ export function formatRelease(state: ReleaseState): string {
  */
 export function readRelease(kitDir: string, project: ProjectConfig | undefined, specVersion: string): { state: ReleaseState; from: "release.json" | "legacy" } {
   const file = join(kitDir, RELEASE_FILE);
-  if (existsSync(file)) return { state: parseRelease(readFileSync(file, "utf8")), from: "release.json" };
-  const version = versionOf(specVersion, project?.publish?.version);
+  if (existsSync(file)) return releaseOfTexts({ release: readFileSync(file, "utf8") }, project, specVersion);
   const changelog = join(kitDir, CHANGELOG_FILE);
-  const text = existsSync(changelog) ? readFileSync(changelog, "utf8") : "";
+  return releaseOfTexts(existsSync(changelog) ? { changelog: readFileSync(changelog, "utf8") } : {}, project, specVersion);
+}
+
+/** readRelease over the two files' texts already in hand (a kit read from a repository): the same rules. */
+export function releaseOfTexts(texts: { release?: string; changelog?: string }, project: ProjectConfig | undefined, specVersion: string): { state: ReleaseState; from: "release.json" | "legacy" } {
+  if (texts.release !== undefined) return { state: parseRelease(texts.release), from: "release.json" };
+  const version = versionOf(specVersion, project?.publish?.version);
+  const text = texts.changelog ?? "";
   const parsed = text.trim() ? parseChangelog(text) : { entries: [] };
   return { state: { schema: RELEASE_SCHEMA, version, ...parsed }, from: "legacy" };
 }
