@@ -89,10 +89,14 @@ export const ag1 = defineCriterion({
   ],
 });
 
+// v3: the shipped map must name the Go symbol of every bound operation, as the rule says (operation to
+// Go symbol and route). v2 also took an index that lists the routes only (go-github's
+// openapi_operations.yaml holds no Go symbol, the harbor kit's api.md no Go name), so the "to Go symbol"
+// half was not measured. An index with routes only is a gap (partial), as v1 had it.
 export const ag2 = defineCriterion({
   id: "go-sdk/AG2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -123,17 +127,18 @@ export const ag2 = defineCriterion({
     // api.md) that names every bound operation's Go symbol.
     const bindings = goBindings(ctx.subject);
     const indexes = shippedIndexes(ctx.subject, ready.mod);
-    // The index lists every bound operation, by its Go symbol or by its route (the in-code annotations
-    // already tie the route to the symbol, as go-github's openapi_operations.yaml beside //meta:operation).
-    const listed = (text: string, key: string, binding: (typeof bindings)[number]["binding"]): boolean => {
+    // The map names every bound operation's Go symbol; an index that lists the routes only is not a map
+    // to the Go symbol, whatever the in-code annotations say.
+    const routed = (text: string, key: string): boolean => {
       const parsed = parseOperationKey(key.split("#")[0]!);
-      return indexesSymbol(text, binding) || Boolean(parsed && namesRoute(text, parsed.method, parsed.path));
+      return Boolean(parsed && namesRoute(text, parsed.method, parsed.path));
     };
-    const mapping = indexes.find((index) => bindings.every(({ key, binding }) => listed(index.text, key, binding)));
-    evidence.push({ kind: "file", summary: `shipped index files: ${indexes.map((index) => index.path.split("/").pop()).join(", ") || "none"}; ${mapping ? `${mapping.path.split("/").pop()} lists every bound operation` : "none lists every bound operation"}` });
+    const mapping = indexes.find((index) => bindings.every(({ binding }) => indexesSymbol(index.text, binding)));
+    const routesOnly = mapping ? undefined : indexes.find((index) => bindings.every(({ key }) => routed(index.text, key)));
+    evidence.push({ kind: "file", summary: `shipped index files: ${indexes.map((index) => index.path.split("/").pop()).join(", ") || "none"}; ${mapping ? `${mapping.path.split("/").pop()} names every bound operation's Go symbol` : routesOnly ? `${routesOnly.path.split("/").pop()} lists every bound route but no Go symbol` : "none lists every bound operation"}` });
     const problems: string[] = [];
     if (unrouted.length) problems.push(`${unrouted.length} methods do not name their route`);
-    if (!mapping) problems.push("no shipped index lists every operation by Go symbol or route");
+    if (!mapping) problems.push(routesOnly ? `${routesOnly.path.split("/").pop()} lists the routes but names no Go symbol, so no shipped index maps operations to Go symbols` : "no shipped index maps every operation to its Go symbol");
     if (problems.length) return ctx.partial(problems.join("; "), evidence);
     return ctx.pass(`all ${methods} operation methods name their route and ${mapping!.path.split("/").pop()} maps them`, evidence);
   },
