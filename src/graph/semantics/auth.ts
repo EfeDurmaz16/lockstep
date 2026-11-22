@@ -10,11 +10,11 @@ import type { AuthModel, AuthRequirementUse, AuthSchemeDecl, OperationAuth, Sche
 
 /**
  * Auth as graph semantics: the declared schemes, the API default and each
- * operation's requirements, with the v1 rules of `src/parse.ts`
+ * operation's requirements, with the v1 rules of the deleted `src/parse.ts`
  * (authSchemeFromDeclaration, authSchemesFromDoc, readAuthRequirements,
- * inferHeaderKeyAuth and the fallback in parseOpenApi) carried over on the
- * graph types. `parse.ts` keeps its copy until it is deleted; the legacy
- * projection back to `ApiIR.authScheme` lives with the legacy view.
+ * inferHeaderKeyAuth and v1's fallback to the first declared scheme) carried
+ * over on the graph types. This is the only copy; the legacy projection back
+ * to `ApiIR.authScheme` lives with the legacy view.
  *
  * OpenAPI security is OR across the array and AND across the keys of one
  * entry. `undefined` means a level declared nothing; `[]` is an explicit

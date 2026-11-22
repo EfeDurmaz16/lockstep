@@ -1,4 +1,4 @@
-import type { ApiIR, Discriminator, Schema } from "./ir.js";
+import type { ApiIR, Schema } from "./ir.js";
 import { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, isAfterParam, LIST_ITEM_KEYS, NESTED_CURSOR_KEYS } from "./graph/semantics/pagination.js";
 
 /**
@@ -165,36 +165,6 @@ export function volatileFieldNames(
   return out;
 }
 
-/** The tag property a discriminator names accepts what the schema declares and what
- *  the mapping points here under. Overwriting the declared list with the tags made
- *  one copy of a component disagree with another (Adyen maps five tags at a variant
- *  whose component enumerates four), and the stub and the validation table then read
- *  different schemas for one field. */
-export function mergeTags(declared: Schema | undefined, tags: string[]): string[] {
-  const existing = declared?.kind === "string" ? declared.enum ?? [] : [];
-  return [...new Set([...existing, ...tags])];
-}
-
-export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema {
-  if (schema.kind !== "object") return schema;
-  const tags = Object.entries(disc.mapping)
-    .filter(([, name]) => name === schema.name)
-    .map(([tag]) => tag);
-  if (!tags.length) return schema;
-  const required = schema.required.includes(disc.property)
-    ? schema.required
-    : [...schema.required, disc.property];
-  return {
-    ...schema,
-    properties: {
-      ...schema.properties,
-      [disc.property]: { kind: "string", enum: mergeTags(schema.properties[disc.property], tags), nullable: false },
-    },
-    required,
-  };
-}
-
-
 /** The array a field names, looking through a nullable union: AWS models list
  *  fields as `union [T[], null]`, and a reader that sees only `union` walks zero rows. */
 export function unionArraySchema(
@@ -343,73 +313,6 @@ export function scalarKind(
  * and by both emitted pagers, so the harness and a generated pager can never count a
  * page's rows differently when the itemsPath is `$`. */
 export const LOOSE_ROW_KEYS = ["data", "items", "results"];
-
-function firstCursorKey(
-  object: Extract<Schema, { kind: "object" }>,
-  keys: readonly string[],
-): string | undefined {
-  return keys.find((key) => object.properties[key]);
-}
-
-export function listCursorPath(schema: Schema, schemas: Record<string, Schema>): string | undefined {
-  const object = asObject(schema, schemas);
-  if (!object) return undefined;
-  const top = firstCursorKey(object, CURSOR_KEYS);
-  if (top) return `$.${top}`;
-  for (const envelope of CURSOR_ENVELOPES) {
-    const holder = envelope ? asObject(object.properties[envelope] ?? { kind: "any" }, schemas) : object;
-    const block = holder?.properties.pagination;
-    const inner = block ? asObject(block, schemas) : undefined;
-    const nested = inner ? firstCursorKey(inner, NESTED_CURSOR_KEYS) : undefined;
-    if (nested) return `$.${envelope ? `${envelope}.` : ""}pagination.${nested}`;
-  }
-  return undefined;
-}
-
-/**
- * Exact response paths for page-number terminal metadata. The generated pager reads
- * only the pair committed to the IR. It never probes runtime response keys.
- */
-export function listPageTerminalPaths(
-  schema: Schema,
-  schemas: Record<string, Schema>,
-): { currentPagePath: string; totalPagesPath: string } | undefined {
-  const object = asObject(schema, schemas);
-  if (!object) return undefined;
-  const pairs = [
-    ["currentPage", "totalPages"],
-    ["current_page", "total_pages"],
-    ["page", "totalPages"],
-    ["page", "total_pages"],
-    ["page", "pages"],
-    ["page", "pageCount"],
-    ["page", "page_count"],
-    ["page", "lastPage"],
-    ["page", "last_page"],
-  ] as const;
-  for (const envelope of CURSOR_ENVELOPES) {
-    const holder = envelope ? asObject(object.properties[envelope] ?? { kind: "any" }, schemas) : object;
-    if (!holder) continue;
-    const candidates = [
-      { object: holder, prefix: `$.${envelope ? `${envelope}.` : ""}` },
-      {
-        object: asObject(holder.properties.pagination ?? { kind: "any" }, schemas),
-        prefix: `$.${envelope ? `${envelope}.` : ""}pagination.`,
-      },
-    ];
-    for (const candidate of candidates) {
-      if (!candidate.object) continue;
-      const pair = pairs.find(([current, total]) => candidate.object?.properties[current] && candidate.object.properties[total]);
-      if (pair) {
-        return {
-          currentPagePath: `${candidate.prefix}${pair[0]}`,
-          totalPagesPath: `${candidate.prefix}${pair[1]}`,
-        };
-      }
-    }
-  }
-  return undefined;
-}
 
 export function itemIdPath(itemsPath: string, idField = "id"): string {
   return itemsPath === "$" ? `$.0.${idField}` : `${itemsPath}.0.${idField}`;

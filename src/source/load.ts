@@ -28,8 +28,8 @@ export interface LoadOptions {
 /**
  * The only spec reader. Reads the text once (or takes it), parses JSON or YAML,
  * applies the overlay, bundles sibling files and prefetched remote documents,
- * and refuses a document that is not OpenAPI with the messages `parseOpenApi`
- * has always thrown. Synchronous, `node:fs` only, no network, no environment.
+ * and refuses a document that is not OpenAPI with the messages the v1
+ * parser threw. Synchronous, `node:fs` only, no network, no environment.
  *
  * GraphQL SDL is recognized and handed back as text (`sdl`); its root is `{}`.
  */
@@ -43,7 +43,7 @@ export function loadApi(input: string, options: LoadOptions = {}): SourceDocumen
   let doc = parseSpecText(text) as unknown;
   if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
   // Bundling runs when the entry is a file on disk (siblings resolve against
-  // it) or when remote documents were prefetched, exactly as parseOpenApi did.
+  // it) or when remote documents were prefetched, exactly as the v1 parser did.
   const entryAbs = existsSync(input) ? resolve(input) : "";
   let trace: BundleTrace | undefined;
   if (entryAbs || options.remoteDocs) {
