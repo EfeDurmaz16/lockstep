@@ -132,21 +132,25 @@ export async function runExemplars(env: BenchEnv, options: ExemplarOptions = {})
       log(`exemplar ${id}: no bindings.json`);
       continue;
     }
-    const criteria = every.filter((criterion) => criterion.area === area && criterion.subjectKinds.includes("exemplar") && tierRank(criterion.tier) <= tierRank(tier));
-    const scratchRoot = join(env.cacheDir, "runs", `exemplar-${id}-${Date.now()}`);
-    mkdirSync(scratchRoot, { recursive: true });
-    const verdicts: ExemplarRun["verdicts"] = [];
-    await pool(criteria, options.jobs ?? env.jobs, async (criterion) => {
-      const verdict = await runCriterionOn(criterion, subject, { env, timeoutMs: 180_000, scratchRoot, exemplarId: id });
-      const settled = verdict.status === "pass" || verdict.status === "not-applicable" ? undefined : exemplarSettlementFor(settlements, verdict.criterion, id, verdict.status);
-      verdicts.push(settled ? { ...verdict, settled: `${settled.ruling}: ${settled.why}` } : verdict);
-      log(`exemplar ${id} ${verdict.status.padEnd(14)} ${criterion.id} (${verdict.ms} ms): ${verdict.note}`);
-    });
-    verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion));
-    rmSync(scratchRoot, { recursive: true, force: true });
-    const withCriterion = new Set(every.map((criterion) => criterion.id));
-    const score = scoreArea(loadRubric(area, env.repoRoot), verdicts, [subject], policy, { withCriterion, ran: new Set(criteria.map((criterion) => criterion.id)) });
-    runs.push({ exemplar: id, area, loaded: true, note: `${criteria.length} criteria of ${area} run`, verdicts, score, ms: Math.round(performance.now() - started) });
+    // One run per area the subject is a gold exemplar for (its own area first, then alsoAreas).
+    for (const runArea of [area, ...(entry.alsoAreas ?? [])]) {
+      const areaStarted = runArea === area ? started : performance.now();
+      const criteria = every.filter((criterion) => criterion.area === runArea && criterion.subjectKinds.includes("exemplar") && tierRank(criterion.tier) <= tierRank(tier));
+      const scratchRoot = join(env.cacheDir, "runs", `exemplar-${id}-${runArea}-${Date.now()}`);
+      mkdirSync(scratchRoot, { recursive: true });
+      const verdicts: ExemplarRun["verdicts"] = [];
+      await pool(criteria, options.jobs ?? env.jobs, async (criterion) => {
+        const verdict = await runCriterionOn(criterion, subject, { env, timeoutMs: 180_000, scratchRoot, exemplarId: id });
+        const settled = verdict.status === "pass" || verdict.status === "not-applicable" ? undefined : exemplarSettlementFor(settlements, verdict.criterion, id, verdict.status);
+        verdicts.push(settled ? { ...verdict, settled: `${settled.ruling}: ${settled.why}` } : verdict);
+        log(`exemplar ${id} ${verdict.status.padEnd(14)} ${criterion.id} (${verdict.ms} ms): ${verdict.note}`);
+      });
+      verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion));
+      rmSync(scratchRoot, { recursive: true, force: true });
+      const withCriterion = new Set(every.map((criterion) => criterion.id));
+      const score = scoreArea(loadRubric(runArea, env.repoRoot), verdicts, [subject], policy, { withCriterion, ran: new Set(criteria.map((criterion) => criterion.id)) });
+      runs.push({ exemplar: id, area: runArea, loaded: true, note: `${criteria.length} criteria of ${runArea} run`, verdicts, score, ms: Math.round(performance.now() - areaStarted) });
+    }
   }
   mkdirSync(env.cacheDir, { recursive: true });
   writeFileSync(join(env.cacheDir, "last-exemplars.json"), `${JSON.stringify(runs, null, 2)}\n`);

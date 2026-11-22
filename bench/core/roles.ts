@@ -485,7 +485,17 @@ function exemplarRoles(subject: Subject, rolesPath: string): Partial<Record<Role
     }
     out[name] = binding;
   }
-  void subject;
+  // An exemplar whose lock names its API's spec: each role carries the spec's own reading of its
+  // operation, as on a kit (the spec check on calls stays a kit rule: the exemplar is not the
+  // spec's producer, and its pinned release may trail the spec).
+  const model = specModelOf(subject);
+  if (model && subject.manifest) {
+    const keys = new Set(subject.manifest.operations.map((row) => row.key.split("#")[0]!));
+    for (const binding of Object.values(out)) {
+      const op = specOperationFor(model, binding.opKey, keys);
+      if (op) binding.spec = op;
+    }
+  }
   return out;
 }
 
