@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "0de328797184a0e004454875ded58cf3c32efd48f7b0de25abee9d5961b7aba2",
+  "corpusHash": "230204a7ba7f5bd36501ffe10636ee7cd3f92e7dc12ad226dd816e1fd0af342b",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -164,6 +164,7 @@
     "wire/fleet/recorded/workos-spec.fleet.json": "bb463442815fd1416a6af6bddcf4c7e85f58b01a7f2b35b81b58e54099681236",
     "wire/fleet/release-state.json": "02c68bdce6658373816dcea7a143ed89521f9c9e6f1621bb3bc0ca7d0eca1e09",
     "wire/org/README.md": "50673c054006b599f59675ec4ad4f19099da93e47856725ece37851c98d1f472",
+    "wire/org/facts.json": "b826cf378476d34881e9557363496f29bb6f8fd962fbf022530af688c1f01c04",
     "wire/org/inventory.json": "f98e2e2d32b2332c132e35b9c8274e8dc22f554ee1a9001f18afd730b6c14a69",
     "wire/org/jotform-probe.json": "3439e1ffceee22a4c47a7dd9ecac2894b933096298bbc242167a7d2246f7a42a",
     "wire/org/registry.json": "f56a1a77f5f7677afa140a210ba5ebd718839507b6af727734343d53b8b21462",
