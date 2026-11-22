@@ -192,11 +192,19 @@ function jsonRespond(status: number, body: unknown, headers: Record<string, stri
   return body === undefined ? { status, headers } : { status, headers: { "content-type": "application/json", ...headers }, body: { json: body } };
 }
 
-function errorRespond(status: number, template: unknown, extra: { requestId?: string; retryAfterS?: number } = {}): Respond {
+/** The request-id header names a role's own ok() answer carries (x-github-request-id for GitHub). */
+function requestIdHeaders(ok: unknown): string[] {
+  const headers = ok && typeof ok === "object" ? (ok as { headers?: Record<string, unknown> }).headers : undefined;
+  return Object.keys(headers ?? {}).filter((name) => /request-?id$/i.test(name) && !/^(x-)?request-id$/i.test(name));
+}
+
+function errorRespond(status: number, template: unknown, extra: { requestId?: string; retryAfterS?: number } = {}, ownHeaders: readonly string[] = []): Respond {
   const headers: Record<string, string> = {};
   if (extra.requestId) {
     headers["x-request-id"] = extra.requestId;
     headers["request-id"] = extra.requestId;
+    // The API's own request-id header too, so a row asks for the id where this API really sends it.
+    for (const name of ownHeaders) headers[name.toLowerCase()] = extra.requestId;
   }
   if (extra.retryAfterS !== undefined) headers["retry-after"] = String(extra.retryAfterS);
   return jsonRespond(status, template, headers);
@@ -473,7 +481,7 @@ function exemplarRoles(subject: Subject, rolesPath: string): Partial<Record<Role
       opKey: spec.opKey,
       args: { path: {}, query: {}, headers: {}, cookies: {}, ...(spec.args ?? {}) },
       ok: () => structuredClone(spec.ok),
-      error: (status, extra) => errorRespond(status, fill(spec.error, status), extra),
+      error: (status, extra) => errorRespond(status, fill(spec.error, status), extra, requestIdHeaders(spec.ok)),
       match: spec.match,
       ...(spec.idempotencyHeader ? { idempotencyHeader: spec.idempotencyHeader } : {}),
     };
