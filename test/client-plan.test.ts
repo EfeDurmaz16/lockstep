@@ -222,15 +222,25 @@ describe("nesting", () => {
     expect(flat.style.nesting).toBe("flat");
     const chained = [...nested.operations.values()].filter((contract) => contract.resource.length > 1);
     expect(chained.length).toBeGreaterThan(0);
+    let aliased = 0;
     for (const contract of chained) {
       const ts = contract.names.ts!;
       expect(ts.path.length).toBe(contract.resource.length + 1);
       const was = flat.operations.get(contract.key)!.names.ts!;
-      // The alias is the name the flat kit gave this operation, so code written against it still resolves.
+      // Code written against the name the flat kit gave this operation still resolves: through the alias, or,
+      // when the flat spelling is the operation's own flat namespace and member (terminalReaders.list is
+      // terminal.readers.list's class under the client field every kit keeps), through that field itself.
+      const own = was.path.length === 2 && was.path[0] === ts.namespace && was.path[1] === ts.name;
+      if (own) {
+        expect(ts.aliases).toBeUndefined();
+        continue;
+      }
+      aliased += 1;
       expect(ts.aliases).toEqual([was.path]);
       expect(contract.names.python!.aliases?.length).toBe(1);
       expect(contract.names.cli!.aliases?.length).toBe(1);
     }
+    expect(aliased).toBeGreaterThan(0);
     // Targets without nesting spell one joined namespace and a ledger row says so.
     const sample = chained[0]!;
     expect(nested.ledger.some((row) => row.construct === "resource.nesting" && row.subject === sample.key && row.target === "go" && row.status === "degraded")).toBe(true);

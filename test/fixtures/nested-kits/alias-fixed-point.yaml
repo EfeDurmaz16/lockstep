@@ -1,0 +1,52 @@
+# Nested-default trap (fix-review, Adyen Management shape): POST /companies/{companyId}/campaignManagement wants
+# companies.campaignManagement, which nesting gives to the child namespace below it, so it steps to
+# campaignCampaignManagement. The flat solve has no child namespace and spells it campaignManagement. An alias
+# from that difference is noise on a one-segment name, and it used to appear on the first generate only: the
+# second, reading the lock, dropped it, so a fresh kit failed verify until it was generated twice.
+openapi: 3.0.3
+info:
+  title: Campaigns API
+  version: "1.0.0"
+servers:
+  - url: https://api.campaigns.test
+paths:
+  /companies/{companyId}:
+    get:
+      operationId: get-companies-companyId
+      parameters: [{ name: companyId, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }
+  /companies/{companyId}/campaignManagement:
+    post:
+      operationId: post-companies-companyId-campaignManagement
+      summary: Create a donation campaign
+      parameters: [{ name: companyId, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }
+  /companies/{companyId}/campaignManagement/{donationCampaignId}:
+    patch:
+      operationId: patch-companies-companyId-campaignManagement-donationCampaignId
+      parameters:
+        - { name: companyId, in: path, required: true, schema: { type: string } }
+        - { name: donationCampaignId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }
+    delete:
+      operationId: delete-companies-companyId-campaignManagement-donationCampaignId
+      parameters:
+        - { name: companyId, in: path, required: true, schema: { type: string } }
+        - { name: donationCampaignId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: deleted }
+  /companies/{companyId}/campaignManagement/accountHolders/{accountHolderId}:
+    get:
+      operationId: get-companies-companyId-campaignManagement-accountHolders-accountHolderId
+      parameters:
+        - { name: companyId, in: path, required: true, schema: { type: string } }
+        - { name: accountHolderId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }

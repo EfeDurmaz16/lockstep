@@ -385,13 +385,30 @@ function memberLadder(plan: CanonicalPlan, target: MemberTarget, pins: ReadonlyM
     const chain = name.resourcePath.length > 1 && !row.graphql
       ? name.resourcePath.map((segment, at) => (at === 0 ? namespaceOf(segment, target) : childAccessor(segment, target)))
       : [ns];
-    // The flat spelling of a nested name stays as a deprecated alias (decision 4), a lock-pinned nested name's too.
-    const aliases = name.flat
-      ? [[namespaceOf(name.flat.resource, target), memberAlias(name.flat.method, target)]]
-      : undefined;
-    out.set(row.key, symbol(picked.name, [...chain, picked.name], picked.rule, picked.pinned || PINNED_RULES.has(picked.rule), aliases, ns));
+    const alias = flatAliasOf(plan, name, target, usedByNs);
+    out.set(row.key, symbol(picked.name, [...chain, picked.name], picked.rule, picked.pinned || PINNED_RULES.has(picked.rule), alias ? [alias] : undefined, ns));
   }
   return out;
+}
+
+/**
+ * The flat spelling of a nested name, kept as a deprecated alias (decision 4), when the SDK can carry it: a
+ * member on the flat namespace's class, which must hold operations of its own and sit above the nested
+ * operation, under a name no member of that class holds. The class's members are its operations, its pagers
+ * and helpers and its child namespace accessors (Square: `inventory.batchRetrieveChanges` is both a child
+ * namespace and the flat spelling of `inventory.changes.batchRetrieve`, so there is no alias). An alias takes
+ * its name, so a second alias that wants it has none either. Undefined: no alias.
+ */
+function flatAliasOf(plan: CanonicalPlan, name: CanonicalName, target: MemberTarget, usedByNs: ReadonlyMap<string, Set<string>>): string[] | undefined {
+  if (!name.flat) return undefined;
+  const namespace = namespaceOf(name.flat.resource, target);
+  const member = memberAlias(name.flat.method, target);
+  const used = usedByNs.get(namespace);
+  const holder = plan.nodes.get(name.flat.resource)?.path;
+  if (!used || !holder || used.has(member)) return undefined;
+  if (holder.length >= name.resourcePath.length || holder.some((segment, at) => name.resourcePath[at] !== segment)) return undefined;
+  used.add(member);
+  return [namespace, member];
 }
 
 /* ------------------------------------------------------------------------
