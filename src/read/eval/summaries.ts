@@ -51,7 +51,13 @@ import {
 } from "./values.js";
 
 export interface SummarySend {
-  verb: { value: HttpVerb; from: Provenance } | { param: ParamRef; default?: HttpVerb } | { table: Record<string, HttpVerb>; key: ParamRef };
+  /**
+   * A parameter verb with a `default` takes the default when the caller's value lacks the verb. With
+   * `callerDecides`, a generic transport (fetch, axios(config)) was handed an options object that is the
+   * caller's: the default applies only where a caller is seen passing no verb, and at a public method,
+   * where no caller is seen, the verb is unknown (verb-unknown), never the transport's default.
+   */
+  verb: { value: HttpVerb; from: Provenance } | { param: ParamRef; default?: HttpVerb; callerDecides?: true } | { table: Record<string, HttpVerb>; key: ParamRef };
   /** Holes may be params of the summarized function. */
   path: StrVal;
   query?: Value;
@@ -233,7 +239,7 @@ function renderAlt(alt: readonly Part[]): string {
 
 function verbKey(verb: SummarySend["verb"]): string {
   if ("value" in verb) return `v${verb.value}:${verb.from}`;
-  if ("param" in verb) return `p${verb.param.index}.${verb.param.name}.${(verb.param.keyPath ?? []).join(".")}:${verb.default ?? ""}`;
+  if ("param" in verb) return `p${verb.param.index}.${verb.param.name}.${(verb.param.keyPath ?? []).join(".")}:${verb.default ?? ""}${verb.callerDecides ? "?" : ""}`;
   return `t${verb.key.index}`;
 }
 
@@ -254,6 +260,14 @@ function literalTexts(value: Value): string[] | undefined {
     texts.push(alt.map((part) => ("lit" in part ? part.lit : "")).join(""));
   }
   return texts.length > 0 ? texts : undefined;
+}
+
+/**
+ * The caller's options object: a parameter, or an object built on one (`{ query, ...options }`) that does
+ * not set the key itself. It may hold the key or not, so the row's default is only one alternative.
+ */
+function optionFromCaller(holder: Value, key: string): boolean {
+  return holder.t === "param" || (holder.t === "obj" && holder.base !== undefined && own(holder.entries, key) === undefined);
 }
 
 /** Whether a guard can hold for any of the literal texts. */
@@ -653,9 +667,17 @@ class Engine {
     // The options object is the caller's (`options`, or `{ query, ...options }` without the key): it may hold the
     // key or not, so the row's default is an alternative. An object literal that names the key (`{ method: verb }`)
     // gets no default.
-    const fromCaller = holder.t === "param" || (holder.t === "obj" && holder.base !== undefined && own(holder.entries, source.option.key) === undefined);
-    if (fromCaller) return joinValues([value, fallback]);
+    if (optionFromCaller(holder, source.option.key)) return joinValues([value, fallback]);
     return value;
+  }
+
+  /** The option a row reads the verb from sits in an object the caller handed over (see SummarySend.verb). */
+  private verbFromCaller(row: SinkRow, call: CallExpr, env: EvalEnv): boolean {
+    const source = row.verb;
+    if (!("option" in source) || source.option.default === undefined) return false;
+    let holder = argOf(call, source.option.arg, env);
+    if (holder.t === "fn") holder = lambdaObject(holder.fn, env) ?? holder;
+    return optionFromCaller(holder, source.option.key);
   }
 
   private sinkSends(row: SinkRow, call: CallExpr, env: EvalEnv, at: SourceRef): { sends: SummarySend[]; pending?: UnreadSite } {
@@ -667,6 +689,9 @@ class Engine {
     const query = this.source(row.query, call, env, method);
     const body = this.source(row.body, call, env, method);
     let verbs = verbsOf(verbValue);
+    // fetch(url, options) with the caller's options: the transport's default is not the request's verb. A
+    // generator's runtime row (Stainless getAPIList) keeps it: there the default is the runtime's contract.
+    if (row.generator === undefined && this.verbFromCaller(row, call, env)) verbs = verbs.map((verb) => ("param" in verb && verb.default !== undefined ? { ...verb, callerDecides: true as const } : verb));
     const via: ViaStep[] = [{ at, symbol: exprTextOfCallee(call), rule: row.id }];
     // Several verbs and several paths at one sink (`hard ? "DELETE" : "POST"` with `hard ? a : b`): which
     // verb goes with which path is not known, and a cross product would invent requests. Not read.
@@ -1112,8 +1137,12 @@ function substituteSend(send: SummarySend, bind: (ref: ParamRef) => Value | unde
   }
   const bound = substitute({ t: "param", ref: send.verb.param }, bind);
   const fallback = send.verb.default;
+  const callerDecides = send.verb.callerDecides;
   const verbs = isAbsent(bound) && fallback ? [{ value: fallback, from: "constant" as Provenance }] : verbsOf(bound);
-  return verbs.map((verb) => ({ verb: "param" in verb && verb.default === undefined && fallback ? { ...verb, default: fallback } : verb, ...rest }));
+  return verbs.map((verb) => ({
+    verb: "param" in verb ? { ...verb, ...(verb.default === undefined && fallback ? { default: fallback } : {}), ...(callerDecides ? { callerDecides } : {}) } : verb,
+    ...rest,
+  }));
 }
 
 /** Summaries of every function, bottom-up over the call graph's components. */
@@ -1204,7 +1233,7 @@ export function emitSend(facts: ProgramFacts, fn: FnIR, input: SummarySend): { r
   if ("value" in send.verb) {
     verb = send.verb.value;
     verbFrom = send.verb.from;
-  } else if ("param" in send.verb && send.verb.default) {
+  } else if ("param" in send.verb && send.verb.default && !send.verb.callerDecides) {
     verb = send.verb.default;
     verbFrom = "constant";
   } else {

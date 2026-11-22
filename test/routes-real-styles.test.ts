@@ -205,10 +205,18 @@ describe("routes: call styles of a second vendor per language", () => {
     expect(unread(await read({ "x.js": 'class C { i(k) { return this.client.get(k === "a" ? "/alpha" : "/beta"); } }' }))).toEqual(["name-guess-only /alpha C.i"]);
   });
 
-  it("OLD fetch with no method read as GET, and /dyn, /spread (options from the caller) unparsed verb-unknown; NEW all four GET, the fetch row's declared default, also where the options object is the caller's", async () => {
+  it("fetch with no method reads GET, the fetch row's declared default; with the caller's options (o, { ...m }) the verb is the caller's, so /dyn and /spread are verb-unknown, never GET", async () => {
     const model = await read({ "x.js": 'class C { a() { return fetch("/things"); } b() { return fetch("/users", { headers: { accept: "x" } }); } c(o) { return fetch("/dyn", o); } d(m) { return fetch("/spread", { ...m }); } }' });
-    expect(facts(model)).toEqual(["GET /things C.a", "GET /users C.b", "GET /dyn C.c", "GET /spread C.d"]);
+    expect(facts(model)).toEqual(["GET /things C.a", "GET /users C.b"]);
     expect(judgedRequests(model).every((fact) => fact.provenance.verb === "constant")).toBe(true);
+    expect(unread(model)).toEqual(["verb-unknown /dyn C.c", "verb-unknown /spread C.d"]);
+  });
+
+  it("a private fetch helper handed the caller's options settles on what each public method passes, and on GET where a method passes none", async () => {
+    const model = await read({
+      "x.js": 'class C { req(path, o) { return fetch(path, o); } create() { return this.req("/things", { method: "POST" }); } list() { return this.req("/things", {}); } plain() { return this.req("/ping"); } }',
+    });
+    expect(facts(model)).toEqual(["POST /things C.create", "GET /things C.list", "GET /ping C.plain"]);
     expect(model.unread).toEqual([]);
   });
 
