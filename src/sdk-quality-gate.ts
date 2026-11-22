@@ -22,7 +22,9 @@ import {
   type GenerateResult,
 } from "./generate.js";
 import type { ApiIR } from "./ir.js";
-import { parseLockfile, type Lockfile } from "./lockfile.js";
+import { lockOfText, type LockV2 } from "./lock/v2.js";
+import type { LockfileV1 } from "./lock/v1-types.js";
+import { GRAPH_FILE } from "./graph/serialize.js";
 import { legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
@@ -555,7 +557,7 @@ function boundProof(report: ArtifactProofReport, artifactManifestSha256: string)
   };
 }
 
-function generationOptions(project: ProjectConfig | undefined, specText: string, lockfile: Lockfile | undefined): GenerateOptions {
+function generationOptions(project: ProjectConfig | undefined, specText: string, lockfile: LockV2 | LockfileV1 | undefined): GenerateOptions {
   return {
     publish: project?.publish,
     sanitizeIds: true,
@@ -599,7 +601,7 @@ function evaluateKit(
   let project: ProjectConfig | undefined;
   let configText: string | undefined;
   let sourceLockText: string | undefined;
-  let sourceLock: Lockfile | undefined;
+  let sourceLock: LockV2 | LockfileV1 | undefined;
   let api: ApiIR | undefined;
   let firstFiles: Record<string, string> | undefined;
   let secondFiles: Record<string, string> | undefined;
@@ -645,7 +647,8 @@ function evaluateKit(
         const path = repoPath(repoRoot, entry.lock);
         if (!existsSync(path) || !lstatSync(path).isFile()) throw new Error(`source lock missing: ${entry.lock}`);
         sourceLockText = readFileSync(path, "utf8");
-        sourceLock = parseLockfile(JSON.parse(sourceLockText));
+        const found = lockOfText(sourceLockText);
+        sourceLock = found.lock ?? found.v1;
         record(passedCheck("lock.authority", `${entry.lock} format ${sourceLock.format}`));
       }
     } catch (error) {
@@ -684,7 +687,7 @@ function evaluateKit(
         const freshApi = legacyApi(repoPath(repoRoot, entry.input), { text: specText, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
         const files = options.generator(freshApi, generationOptions(project, specText, sourceLock)).files;
         writeGenerated(outputDir, files);
-        if ("ir.skipped.txt" in files || !("ir.json" in files)) throw new Error("generated IR was skipped or omitted");
+        if (!(GRAPH_FILE in files)) throw new Error(`generated IR was skipped or omitted (no ${GRAPH_FILE})`);
         record(passedCheck(id, `${Object.keys(files).length} files written to a distinct empty directory`));
         return files;
       } catch (error) {
@@ -711,7 +714,8 @@ function evaluateKit(
       if (!firstFiles) throw new Error("first generated tree unavailable");
       const text = firstFiles["lockstep.lock"];
       if (text === undefined) throw new Error("generated lockstep.lock is missing");
-      const lock = parseLockfile(JSON.parse(text));
+      const parsedLock = lockOfText(text);
+      const lock = parsedLock.lock ?? parsedLock.v1;
       manifests = {
         generatedLockSha256: sha256(text),
         surfaceManifestSha256: "",

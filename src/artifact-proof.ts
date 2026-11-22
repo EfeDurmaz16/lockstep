@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { parseYaml } from "./source/yaml.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -9,15 +8,16 @@ import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERS
 import { parseNpmPackJson } from "./npm-pack.js";
 import type { ToolchainMode } from "./toolchain.js";
 import type { ApiIR } from "./ir.js";
-import { generateSurfaces, type GenerateOptions } from "./generate.js";
-import { carriedChangelog } from "./github/bump.js";
-import { parseLockfile } from "./lockfile.js";
-import type { PublishConfig } from "./project.js";
+import { generateKit, kitFiles } from "./kit/generate.js";
+import { resolveInputs, type GenerationInputs } from "./kit/inputs.js";
+import { kitIdentity } from "./client/identity.js";
+import { clientConfigOf } from "./client/plan.js";
+import { readGraph, GRAPH_FILE } from "./graph/serialize.js";
+import type { ProjectConfig, PublishConfig } from "./project.js";
 import { redactString } from "./redact.js";
 import { IR_FORMAT, irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
-import { legacyApi } from "./graph/legacy.js";
+import { graphOfView, legacyApi, toLegacyIr } from "./graph/legacy.js";
 import { loadProjectFile } from "./project.js";
-import { readLockstepActionPin } from "./ci-workflow.js";
 import { atomicWriteGenerated, ensureSafeDirectory, readRegularFile, writeImmutableGenerated } from "./safe-write.js";
 
 export const ARTIFACT_CHECK_IDS = [
@@ -293,7 +293,15 @@ export function irFormatMigration(previous: Pick<ReleaseManifest, "version" | "i
   return `${current.version}: IR hash format migration (irSha256 ${previous.irSha256} was format 1, ${current.irSha256} is irFormat ${IR_FORMAT}, the graph digest); allowed once under the same version. Add this changelog line under ${current.version}: ${IR_FORMAT_CHANGELOG_LINE}`;
 }
 
-function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: ApiIR): GenerateOptions {
+/**
+ * The project a kit was generated with, as far as the kit itself says it: its own lockstep.yaml, plus each release
+ * fact the manifests and package files record that the project would not give by itself (the version, the npm bin,
+ * the Python import name, the license, the repository, npm access) and the Python floor pyproject.toml declares.
+ * A fact the kit's project already gives is not added, so a kit that is its own project proves from that project
+ * as it is. The registry names stay what the kit's lockstep.yaml declares, so the docs install from a registry
+ * exactly when the kit says so.
+ */
+function proofProject(dir: string, release: ReleaseManifest, api: ApiIR): ProjectConfig {
   const pkg = readJson(join(dir, "package.json")) as {
     license?: unknown;
     repository?: unknown;
@@ -306,57 +314,58 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: A
       : undefined;
   const pyproject = readRegularFile(join(dir, "pyproject.toml"), "pyproject.toml authority").toString("utf8");
   const pythonFloor = /^requires-python\s*=\s*">=(\d+\.\d+)"/m.exec(pyproject)?.[1];
-  const project = readRegularFile(join(dir, "lockstep.yaml"), "lockstep.yaml authority").toString("utf8");
-  const lockfile = parseLockfile(readJson(join(dir, "lockstep.lock")));
-  const sourceName = api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
+  readRegularFile(join(dir, "lockstep.yaml"), "lockstep.yaml authority");
+  const project = loadProjectFile(join(dir, "lockstep.yaml"));
+  const declared = project.publish;
+  // What the kit's own project gives without the release facts.
+  const derived = kitIdentity(graphOfView(api), clientConfigOf(project).identity);
+  const access: "public" | "restricted" | undefined = pkg.publishConfig?.access === "public" || pkg.publishConfig?.access === "restricted" ? pkg.publishConfig.access : undefined;
+  const npm = {
+    ...declared?.npm,
+    ...(release.npm.bin !== derived.bins.cli ? { bin: release.npm.bin } : {}),
+    ...(access && access !== declared?.npm?.access ? { access } : {}),
+  };
+  const pypi = { ...declared?.pypi, ...(release.python.import !== derived.packages.pyImport ? { import: release.python.import } : {}) };
+  const added = {
+    ...(release.version !== derived.version ? { version: release.version } : {}),
+    ...(typeof pkg.license === "string" && pkg.license !== declared?.license ? { license: pkg.license } : {}),
+    ...(typeof repository === "string" && repository !== declared?.repository ? { repository } : {}),
+    ...(Object.keys(npm).length && (npm.bin !== declared?.npm?.bin || npm.access !== declared?.npm?.access) ? { npm } : {}),
+    ...(Object.keys(pypi).length && pypi.import !== declared?.pypi?.import ? { pypi } : {}),
+  };
+  const publish: PublishConfig | undefined = Object.keys(added).length ? { ...declared, ...added } : declared;
   return {
-    publish: {
-      version: release.version,
-      ...(typeof pkg.license === "string" ? { license: pkg.license } : {}),
-      ...(typeof repository === "string" ? { repository } : {}),
-      npm: {
-        name: release.npm.name,
-        bin: release.npm.bin,
-        ...(pkg.publishConfig?.access === "public" || pkg.publishConfig?.access === "restricted"
-          ? { access: pkg.publishConfig.access }
-          : {}),
-      },
-      pypi: { distribution: release.python.distribution, import: release.python.import },
-    },
-    ...(pythonFloor ? { pythonFloor } : {}),
-    // The kit preserves the input text under the name generate chose for it.
-    specText: readRegularFile(join(dir, sourceName), `${sourceName} authority`).toString("utf8"),
-    lockfile,
-    mcpMode: /^\s*mcp:\s*classic\s*$/m.test(project) ? "classic" : "code",
-    // `publish` above always names a package (the manifest records one); whether the
-    // docs install from a registry follows what the kit's lockstep.yaml declares.
-    registries: declaredRegistries(project),
-    lockstepAction: readLockstepActionPin(dir),
-    // A changelog written by lockstep bump is history, not IR output: it is an
-    // input to regeneration. Any other CHANGELOG.md is still regenerated and hashed.
-    changelog: carriedChangelog(dir),
+    ...project,
+    ...(publish ? { publish } : {}),
+    ...(pythonFloor && pythonFloor !== project.pythonFloor ? { pythonFloor } : {}),
   };
 }
 
-function declaredRegistries(project: string): { npm: boolean; pypi: boolean } {
-  let doc: unknown;
-  try {
-    doc = parseYaml(project);
-  } catch {
-    return { npm: false, pypi: false };
-  }
-  const publish = (doc as { publish?: { npm?: { name?: unknown }; pypi?: { distribution?: unknown } } } | null)?.publish;
-  return { npm: typeof publish?.npm?.name === "string", pypi: typeof publish?.pypi?.distribution === "string" };
+/**
+ * The generation inputs of the publish proof for a kit: resolveInputs over the kit folder (its lock, changelog,
+ * action pin and project file) with the project proofProject reads back and the kit's stored spec copy, so the
+ * proof regenerates the way generate did.
+ */
+export function proofInputs(dir: string, release: ReleaseManifest, api: ApiIR = committedIrAuthority(dir, release)): GenerationInputs {
+  const sourceName = existsSync(join(dir, "schema.graphql")) ? "schema.graphql" : "openapi.yaml";
+  const specPath = join(dir, sourceName);
+  return resolveInputs(dir, {
+    cwd: dir,
+    project: proofProject(dir, release, api),
+    specOverride: specPath,
+    // The kit preserves the input text under the name generate chose for it.
+    specText: readRegularFile(specPath, `${sourceName} authority`).toString("utf8"),
+    version: release.version,
+  });
 }
 
 /**
- * The committed IR authority whose hash the release manifest names (design-pr3 G4.7). A kit's `irSha256` is
+ * The committed IR authority whose hash the release manifest names (design-pr3 G4.7, G4.8). A kit's `irSha256` is
  * the graph digest of the spec it was generated from, so the kit's own spec copy (openapi.yaml or
  * schema.graphql), read the way a bare regenerate from the kit folder reads it (the kit's lockstep.yaml
- * overlay, webhook signature and GraphQL name), is the authority. That needs no ir.json, so a kit whose
- * legacy IR was too large to write proves too. A kit generated from an IR rather than a spec (its stored copy
- * does not hash to the manifest) is proved from its committed ir.json, whose up-converted graph's digest the
- * manifest then names. Neither matching is an error.
+ * overlay, webhook signature and GraphQL name), is the authority. When that copy does not hash to the manifest
+ * (a kit generated from a hand-built IR, an overlay or sibling files outside the kit), the kit's graph.ndjson is,
+ * read through readGraph; an older kit's ir.json last. Neither matching is an error.
  */
 function committedIrAuthority(dir: string, release: ReleaseManifest): ApiIR {
   const sourceName = existsSync(join(dir, "schema.graphql")) ? "schema.graphql" : "openapi.yaml";
@@ -374,11 +383,18 @@ function committedIrAuthority(dir: string, release: ReleaseManifest): ApiIR {
       });
       if (irSha256Of(api) === release.irSha256) return api;
     } catch {
-      // A stored copy that no longer loads is not the authority; the committed ir.json may be.
+      // A stored copy that no longer loads is not the authority; the committed graph may be.
     }
   }
-  if (existsSync(join(dir, "ir.json"))) {
-    const api = readJson(join(dir, "ir.json")) as ApiIR;
+  for (const name of [GRAPH_FILE, "ir.json"]) {
+    if (!existsSync(join(dir, name))) continue;
+    let api: ApiIR;
+    try {
+      api = toLegacyIr(readGraph(readRegularFile(join(dir, name), `${name} authority`).toString("utf8")));
+    } catch {
+      // A graph file whose bytes do not match its own end record, or that does not parse, is no authority.
+      continue;
+    }
     if (irSha256Of(api) === release.irSha256) return api;
   }
   throw new Error("committed IR hash disagrees with release manifest");
@@ -393,7 +409,7 @@ export function proveArtifactManifest(dir: string, release: ReleaseManifest): st
   if ((artifact.irFormat ?? 1) !== (release.irFormat ?? 1)) throw new Error("artifact and release manifest IR hash formats disagree");
   if (release.irFormat !== IR_FORMAT) throw new Error(`release manifest IR hash is format 1; regenerate the kit for irFormat ${IR_FORMAT}`);
   const api = committedIrAuthority(dir, release);
-  const regenerated = generateSurfaces(api, inferredGenerationOptions(dir, release, api)).files;
+  const regenerated = kitFiles(generateKit(graphOfView(api), proofInputs(dir, release, api), { view: api }));
   const regeneratedManifest = regenerated["artifact-manifest.json"];
   if (!regeneratedManifest) throw new Error("independent generation emitted no artifact manifest");
   const expected = parseArtifactManifest(JSON.parse(regeneratedManifest));

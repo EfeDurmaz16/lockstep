@@ -101,7 +101,7 @@ describe("artifact proof contract", () => {
     expect(() => parseReleaseManifest({ ...MANIFEST, irFormat: 3 })).toThrow(/irFormat must be 2 or absent/);
   });
 
-  it("proves a kit from its stored spec copy: ir.json is a generated file, not the authority", () => {
+  it("proves a kit from its stored spec copy: graph.ndjson is a generated file, not the authority", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-spec-"));
     const text = readFileSync(join("examples", "harbor", "openapi.yaml"), "utf8");
     const files = generateSurfaces(parseOpenApi("openapi.yaml", text), { specText: text }).files;
@@ -109,12 +109,16 @@ describe("artifact proof contract", () => {
     const release = parseReleaseManifest(JSON.parse(files["release-manifest.json"]!));
     expect(release.irFormat).toBe(2);
     expect(proveArtifactManifest(dir, release)).toContain("generated file hashes agree");
-    // A doctored ir.json with its row rehashed is caught by the regeneration from the spec copy.
-    tamperAndRehash(dir, "ir.json", `${files["ir.json"]!.replace("Harbor", "Harbour")}`);
-    expect(() => proveArtifactManifest(dir, release)).toThrow(/content authority differs from regenerated IR at ir.json/);
-    // An edited spec copy no longer hashes to the manifest.
+    // A doctored graph.ndjson with its row rehashed is caught by the regeneration from the spec copy.
+    tamperAndRehash(dir, "graph.ndjson", `${files["graph.ndjson"]!.replace("Harbor", "Harbour")}`);
+    expect(() => proveArtifactManifest(dir, release)).toThrow(/content authority differs from regenerated IR at graph.ndjson/);
+    // An edited spec copy no longer hashes to the manifest, so the kit's graph.ndjson is the authority (G4.8), and the
+    // regeneration from it does not give the edited copy's bytes back.
     writeGenerated(dir, files);
     tamperAndRehash(dir, "openapi.yaml", text.replace("title: Harbor", "title: Harbour"));
+    expect(() => proveArtifactManifest(dir, release)).toThrow(/content authority differs from regenerated IR/);
+    // With neither the spec copy nor the graph hashing to the manifest, nothing is the authority.
+    tamperAndRehash(dir, "graph.ndjson", `${files["graph.ndjson"]!.replace("Harbor", "Harbour")}`);
     expect(() => proveArtifactManifest(dir, release)).toThrow(/committed IR hash disagrees with release manifest/);
   });
 

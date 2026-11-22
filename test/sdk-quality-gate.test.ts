@@ -375,8 +375,8 @@ describe("deterministic all-kit SDK quality gate", () => {
       ...fixture,
       generator: (api, options) => {
         const result = generateSurfaces(api, options);
-        delete result.files["ir.json"];
-        result.files["ir.skipped.txt"] = "ir.json omitted by test\n";
+        // Kits carry the graph as graph.ndjson (design-pr3 G4.8); ir.json and ir.skipped.txt are gone.
+        delete result.files["graph.ndjson"];
         return result;
       },
     });

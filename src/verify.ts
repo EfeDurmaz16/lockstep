@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { generateSurfaces, type GenerateOptions, type McpMode } from "./generate.js";
+import type { McpMode } from "./generate.js";
+import { generateKit, kitFiles } from "./kit/generate.js";
+import { inputsOf, readKitSources, type GenerationInputs } from "./kit/inputs.js";
 import { isGraphqlSource } from "./graphql.js";
 import type { ApiIR } from "./ir.js";
-import { LOCKFILE_NAME, parseLockfile, type Lockfile } from "./lockfile.js";
-import { legacyApi } from "./graph/legacy.js";
+import { LOCKFILE_NAME, lockOfText, type LockV2 } from "./lock/v2.js";
+import type { LockfileV1 } from "./lock/v1-types.js";
+import { graphOfView, legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { parseArtifactManifest, type ArtifactManifest } from "./release-artifacts.js";
 import { readRegularFileWithin } from "./safe-write.js";
@@ -14,7 +17,6 @@ import {
   isTrustedLockstepActionPin,
   parseLockstepActionPin,
   readCommittedLockstepActionPin,
-  readLockstepActionPin,
 } from "./ci-workflow.js";
 import { describeGenerator, lockstepVersion, type GeneratorIdentity } from "./generator-identity.js";
 
@@ -244,12 +246,13 @@ function readRecord(out: string): { manifest?: ArtifactManifest; state: VerifyRe
   }
 }
 
-function readLock(out: string): { lockfile?: Lockfile; status: LockfileStatus; detail: string } {
+function readLock(out: string): { lockfile?: LockV2 | LockfileV1; status: LockfileStatus; detail: string } {
   const committed = readCommitted(out, LOCKFILE_NAME);
   if (committed.kind === "absent") return { status: "missing", detail: `${LOCKFILE_NAME} is not committed` };
   if (committed.kind !== "file") return { status: "invalid", detail: `${LOCKFILE_NAME} ${committed.reason}` };
   try {
-    return { lockfile: parseLockfile(JSON.parse(committed.bytes.toString("utf8"))), status: "consistent", detail: "" };
+    const found = lockOfText(committed.bytes.toString("utf8"));
+    return { lockfile: found.lock ?? found.v1, status: "consistent", detail: "" };
   } catch (error) {
     return { status: "invalid", detail: `${LOCKFILE_NAME} does not parse: ${error instanceof Error ? error.message : String(error)}` };
   }
@@ -283,6 +286,30 @@ export function describeCause(cause: DriftCause): string {
   return CAUSE_TEXT[cause];
 }
 
+/**
+ * The inputs verify regenerates the kit from: the ones generate resolves for it (resolveInputs' rules over the
+ * kit folder). A lock that does not parse is reported as invalid, so it is not an input here.
+ */
+export function verifyInputs(options: VerifyOptions, specText = readFileSync(resolve(options.spec), "utf8")): GenerationInputs {
+  const { lock: committedLock, ...withoutLock } = readKitSources(resolve(options.out));
+  let lockValid = committedLock !== undefined;
+  if (committedLock !== undefined) {
+    try {
+      lockOfText(committedLock);
+    } catch {
+      lockValid = false;
+    }
+  }
+  return inputsOf(lockValid ? { ...withoutLock, lock: committedLock! } : withoutLock, {
+    cwd: options.cwd ?? process.cwd(),
+    project: options.project ?? null,
+    specOverride: resolve(options.spec),
+    specText,
+    ...(options.mcpMode ? { mcpMode: options.mcpMode } : {}),
+    sanitizeIds: options.sanitizeIds ?? true,
+  });
+}
+
 /** Compare the committed kit with a fresh in-memory regeneration. */
 export function verifyKit(options: VerifyOptions): VerifyReport {
   const cwd = options.cwd ?? process.cwd();
@@ -296,18 +323,7 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
 
   const committedPin = readCommittedLockstepActionPin(out);
   const recordedPin = record.manifest?.generator?.action;
-  const generateOptions: GenerateOptions = {
-    publish: options.project?.publish,
-    sanitizeIds: options.sanitizeIds ?? true,
-    pythonFloor: options.project?.pythonFloor,
-    specText,
-    naming: options.project?.naming,
-    style: options.project?.style,
-    lockfile: lock.lockfile,
-    mcpMode: options.mcpMode ?? options.project?.mcpMode ?? "code",
-    lockstepAction: readLockstepActionPin(out),
-  };
-  const expected = generateSurfaces(ir, generateOptions).files;
+  const expected = kitFiles(generateKit(graphOfView(ir), verifyInputs(options, specText), { view: ir }));
   const sourceName = isGraphqlSource(specPath) ? "schema.graphql" : "openapi.yaml";
   const normalizedSpec = specText.endsWith("\n") ? specText : `${specText}\n`;
   const currentSpecHash = sha256(normalizedSpec);
