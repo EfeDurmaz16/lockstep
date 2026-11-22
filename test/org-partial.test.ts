@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGitHubReader } from "../src/org/github.js";
-import { localRepoView, partialRepoView, publicPageStatus, remoteRepoView, repoCommitsSince, repoTags, resolveRepo, cloneUrl } from "../src/org/repo-view.js";
+import { localRepoView, partialRepoView, publicPageStatus, remoteRepoView, repoCommitsSince, repoResolves, repoTags, resolveRepo, cloneUrl } from "../src/org/repo-view.js";
 import { factStoreFromSnapshot, memoryFactStore, OfflineMiss } from "../src/org/store.js";
 import { createRunMeter, type RepoListing } from "../src/org/types.js";
 import { detectGenerator } from "../src/read/dialects/fingerprint.js";
@@ -186,6 +186,38 @@ describe("org repo view over a partial clone", () => {
       expect(pages.exchanges()).toHaveLength(1);
     } finally {
       await pages.close();
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  // A read a reader went on from (a manifest file that answered 500, a page or repository with no answer) left
+  // nothing in the snapshot, so the replay of a complete run met "not in the snapshot" there.
+  it("replays a failed file read, a page with no answer and a repository git cannot reach, with no request", async () => {
+    const broken = await serve({ steps: [], fallback: { status: 500, body: { text: "internal error" } } });
+    const ctx = loopbackContext({ githubWeb: git.url, githubRaw: broken.url, githubApi: api.url }, { now: () => NOW, allowLoopbackRepos: true, cacheDir: join(root, "cache-failures"), processEnv: GIT_ENV });
+    const store = memoryFactStore(() => NOW);
+    try {
+      const ref = await resolveRepo(listing, ctx, store);
+      const view = await remoteRepoView(ref!, createGitHubReader(ctx, store), ctx, store);
+      await expect(view.read("package.json")).rejects.toThrow(/answered 500$/);
+      // Live, the failure is not read back: the next read asks again.
+      await expect(view.read("package.json")).rejects.toThrow(/answered 500$/);
+      expect(broken.exchanges()).toHaveLength(2);
+      expect(await publicPageStatus("http://127.0.0.1:9/acme/gone", ctx, store)).toBe(0);
+      expect(await repoResolves({ owner: "acme", name: "no-such-repo" }, ctx, store)).toBe(false);
+      const dead = loopbackContext({ githubWeb: "http://127.0.0.1:9", githubRaw: "http://127.0.0.1:9", githubApi: "http://127.0.0.1:9" }, { now: () => NOW, allowLoopbackRepos: true, processEnv: GIT_ENV });
+      try {
+        const offline = factStoreFromSnapshot(JSON.parse(JSON.stringify(store.snapshot())), () => NOW);
+        const replay = await remoteRepoView((await resolveRepo(listing, dead, offline))!, createGitHubReader(dead, offline), dead, offline);
+        await expect(replay.read("package.json")).rejects.toThrow(/answered 500$/);
+        expect(await publicPageStatus("http://127.0.0.1:9/acme/gone", dead, offline)).toBe(0);
+        expect(await repoResolves({ owner: "acme", name: "no-such-repo" }, dead, offline)).toBe(false);
+        expect(await repoResolves({ owner: "acme", name: "never-asked" }, dead, offline).catch((error: unknown) => error)).toBeInstanceOf(OfflineMiss);
+      } finally {
+        rmSync(dead.workspace.root, { recursive: true, force: true });
+      }
+    } finally {
+      await broken.close();
       rmSync(ctx.workspace.root, { recursive: true, force: true });
     }
   });

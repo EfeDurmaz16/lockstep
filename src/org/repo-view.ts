@@ -61,8 +61,9 @@ export function inForeignDir(path: string): boolean {
   return path.split("/").slice(0, -1).some((segment) => FOREIGN_DIRS.has(segment.toLowerCase()));
 }
 
-/** Stored value of a file key: the text, or a note that the path is not a file at that sha. */
-type StoredFile = { text: string } | { missing: true } | { tooLarge: number };
+/** Stored value of a file key: the text, a note that the path is not a file at that sha, or (kept by putFailure, read
+ *  back only offline) the error a read met. */
+type StoredFile = { text: string } | { missing: true } | { tooLarge: number } | { error: string };
 
 function encodePath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
@@ -79,6 +80,10 @@ function repoSlug(repo: RepoRef): string {
   return `${repo.owner}/${repo.name}`;
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function cappedText(bytes: Uint8Array, path: string, maxBytes: number): string {
   if (bytes.byteLength > maxBytes) throw new FileTooLarge(path, maxBytes);
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("utf8");
@@ -88,6 +93,7 @@ function storedRead(store: FactStore, key: StoreKey & { kind: "file" }, maxBytes
   const known = store.get<StoredFile>(key);
   if (!known) return null;
   const value = known.value;
+  if ("error" in value) throw new Error(value.error);
   if ("missing" in value) return undefined;
   if ("tooLarge" in value) {
     if (value.tooLarge > maxBytes) throw new FileTooLarge(key.path, maxBytes);
@@ -154,6 +160,7 @@ export function partialRepoView(clone: PartialClone, repo: RepoRef, store: FactS
           store.put(key, { tooLarge: maxBytes + 1 });
           throw new FileTooLarge(path, maxBytes);
         }
+        store.putFailure(key, { error: messageOf(error) });
         throw error;
       }
       if (!bytes) {
@@ -225,6 +232,7 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
           store.put(key, { tooLarge: maxBytes + 1 });
           throw new FileTooLarge(path, maxBytes);
         }
+        store.putFailure(key, { error: messageOf(error) });
         throw error;
       }
       if (result.status === 404) {
@@ -235,7 +243,11 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
         const fallback = partialRepoView(await partial(), repo, store, meter);
         return fallback.read(path, { maxBytes });
       }
-      if (result.status !== 200) throw new Error(`${url} answered ${result.status}`);
+      if (result.status !== 200) {
+        const message = `${url} answered ${result.status}`;
+        store.putFailure(key, { error: message });
+        throw new Error(message);
+      }
       const text = cappedText(result.body, path, maxBytes);
       store.put(key, { text });
       return text;
@@ -345,12 +357,39 @@ export async function repoCommitsSince(repo: RepoRef, base: string, ctx: Runtime
   return commits;
 }
 
-/** The HTTP status a reader who is not signed in gets for a page (HEAD, no credential), kept for 24 hours. */
+/**
+ * The HTTP status a reader who is not signed in gets for a page (HEAD, no credential), kept for 24 hours. 0 when
+ * there was no answer; that failure is kept only for a replay.
+ */
 export async function publicPageStatus(url: string, ctx: RuntimeContext, store: FactStore): Promise<number> {
   const key: StoreKey = { kind: "http", url: `HEAD ${url}` };
   const known = store.get<{ status: number }>(key);
   if (known && (known.fresh || store.offline)) return known.value.status;
-  const result = await ctx.http(url, { method: "HEAD", policy: { redirects: "same-origin" } });
-  store.put(key, { status: result.status });
-  return result.status;
+  try {
+    const result = await ctx.http(url, { method: "HEAD", policy: { redirects: "same-origin" } });
+    store.put(key, { status: result.status });
+    return result.status;
+  } catch {
+    store.putFailure(key, { status: 0 });
+    return 0;
+  }
+}
+
+/**
+ * Whether git finds a repository at all (ls-remote of HEAD, no credential), kept for 24 hours under the repository's
+ * github.com address, so a replay runs no git. A failure counts as not found and is kept only for a replay.
+ */
+export async function repoResolves(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<boolean> {
+  const key: StoreKey = { kind: "http", url: `https://github.com/${repo.owner}/${repo.name}.git#HEAD` };
+  const known = store.get<{ sha: string } | { missing: true }>(key);
+  if (known && (known.fresh || store.offline)) return "sha" in known.value;
+  if (meter) meter.gitFetches += 1;
+  try {
+    const resolved = await ctx.workspace.resolveRef(cloneUrl(ctx, repo));
+    store.put(key, resolved ? { sha: resolved.sha } : { missing: true });
+    return Boolean(resolved);
+  } catch {
+    store.putFailure(key, { missing: true });
+    return false;
+  }
 }

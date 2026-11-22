@@ -147,6 +147,8 @@ export async function resolveLogins(input: OrgInput, ctx: RuntimeContext, also: 
       store.put(key, { status: result.status, text, finalUrl: result.url });
       return result.status === 200 ? { text, url: result.url } : undefined;
     } catch {
+      // No answer: kept only for a replay, which then reads the same nothing.
+      store.putFailure(key, { status: 0, text: "" });
       return undefined;
     }
   };
