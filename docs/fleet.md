@@ -21,14 +21,16 @@ Read this first.
   the source does not show is listed as *unparsed* with its file and line. It is
   never guessed, and it is not in the matrix. A column with unparsed sites can
   show a route as missing that the SDK does call; the report says so.
-- **Go, PHP, Ruby and Java are tokenized, not parsed.** Calls shaped like
+- **PHP, Ruby and Java are tokenized, not parsed.** Calls shaped like
   `transport(verb, path)` and `verbNamedHelper(path)` are read. Builder chains
   (`new Request.Builder().url(...).post(...)`) and request objects assembled far
-  from the send call are not; they are reported as unparsed.
+  from the send call are not; they are reported as unparsed. TypeScript,
+  JavaScript, Python and Go are parsed (table below). C# and other languages
+  are not read: such a source is not judged (`unsupported-language`).
 - **The reader knows some vendors' call styles and not others.** An SDK whose
-  style it does not know is rated low and left out of the comparison (see the
-  measured table below). It is never judged on the few calls that happen to
-  look familiar.
+  style it does not know is not judged, with the reason, and left out of the
+  comparison (see the measured table below). It is never judged on the few
+  calls that happen to look familiar.
 - **Docs are read from "VERB /path" text and curl samples.** A docs site that
   renders its content with JavaScript, or spreads it over many pages, is only
   partly seen from one URL. Pass a folder of saved pages or Markdown instead.
@@ -56,36 +58,64 @@ lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php
 | `github:org/repo#branch` | a shallow clone of a public repository |
 
 Tests, examples, vendored dependencies, `.d.ts` files and build output next to
-real source are skipped. A bundle shipped as `.mjs` and `.cjs` is read once. A Go
-repository with a `v2/` module is read at its newest major only.
+real source are skipped. A folder below the top level whose name an API may also
+give a resource (`tests`, `samples`, `docs` and the like) is read after all when
+the package's own code imports a module in it: a generated client keeps its
+`tests` resource in such a folder. A bundle shipped as `.mjs` and `.cjs` is read
+once. A Go repository with a `v2/` module is read at its newest major only.
 
 For each call site: verb, path template, query and body parameter names, the
 file and line, the SDK method that makes the call, and the transport it calls.
 
-How each language is read:
+How each language is read (`src/read`, the same reader `lockstep read` and
+`adapt` use):
 
-| Language | Reader | Call styles covered by tests |
+| Language | Reader | What is followed |
 | --- | --- | --- |
-| TypeScript, JavaScript | TypeScript compiler API | `client.get("/x")`, verb-prefixed helpers (`postForm`), `request("GET", "/x")`, `fetch(url, { method })`, template literals, Stainless path tags (``path`/files/${id}` ``), `+` concatenation, a conditional `url` variable (one site per branch), path helper functions, module constants, prototype methods in plain CommonJS |
-| Python | `ast` under `python3 -I` | `fetch_url(path, params, "GET")`, `method=` and `verb=` keywords, `Request[T](path=..., verb="post")`, `session.get(...)`, f-strings, `+`, `%` and `.format`. Only a positional argument or a keyword named like a path (`path`, `url`, `endpoint`) is read as the path |
-| Go | tokenizer | `transport(path, params, "GET")`, `http.NewRequest(http.MethodDelete, ...)`, `fmt.Sprintf` through a local, `strconv` concatenation |
+| TypeScript, JavaScript | TypeScript compiler frontend, then the value evaluator | the path and verb through locals, constants, enums, default parameters, options objects, callbacks, helpers in other modules and fields set in a constructor, up to a reviewed sink row: `fetch`, axios, got, ky, superagent, undici, `node:http(s)`, the request package, and the Stainless, Speakeasy and stripe-node runtimes. The client graph from the package's exports names the public method of each request |
+| Python | tree-sitter frontend and the evaluator; the old `ast` reader under `python3 -I` still runs next to it | requests, httpx and httpx2, aiohttp, urllib3, urllib.request and the SDK runtime rows (Stainless, Speakeasy, Fern, openapi-generator, AutoRest, stripe); f-strings, `+`, `%` and `.format`. Without `python3`, or when the old reader stops at its 45 s timeout, the frontend reads Python alone and the note says so (`adapt` still needs `python3` to map a Python SDK) |
+| Go | tree-sitter frontend and the evaluator; the old tokenizer still runs next to it | net/http, go-retryablehttp, resty and the generator runtimes; `fmt.Sprintf`, `url.Parse` and `JoinPath`, an interface with one implementer |
 | PHP | tokenizer | `executeGetRequest("form/{$id}")`, `$var` interpolation, `.` concatenation, `sprintf`, `request('PUT', ...)` with an options array |
 | Ruby | tokenizer | `"form/#{id}"`, `+` with `to_s`, calls without parentheses, `@conn.delete(...)`, symbol verbs, `Net::HTTP::Delete.new`, `Request.new(path, body, "post")` |
 | Java | tokenizer | `+` concatenation, `String.format`, `String.valueOf`, `new HttpGet(...)`, verb-named helpers |
 
+Python and Go keep the old readers next to the frontend until the frontend
+reads every request they read (DECISIONS.md, 2026-11-22); the facts of both are
+merged and counted once. Two more producers read any language:
+
+- **Dialect packs** for generated SDKs. When the source's generator is
+  detected (Speakeasy, Fern, Stainless, Castiron, openapi-generator,
+  swagger-codegen, Kiota, Hey API, ogen, go-swagger, oapi-codegen, AutoRest,
+  Stone), its pack reads the generator's request idiom. The answer key the
+  generator ships with the SDK (an embedded spec, an endpoint table, a method
+  reference, a `.stats.yml` count) is read too.
+- **Route tables**: rows such as `"POST /orgs/{org}"`, `{ method, path }`
+  records, `OperationData{HTTPMethod, Path}` and MCP tool records, five or more
+  in one file (one is enough where the keys can name nothing but a route, such
+  as `PathPattern` or `httpPath`).
+
 ### What counts as a call site
 
-One rule set for every language (`src/routes/finalize.ts`):
+The frontends (TypeScript, JavaScript, Python, Go) count a request only at a
+sink row: a reviewed statement about one function that sends HTTP (`axios.get`
+sends GET, `http.NewRequest(method, url, body)` takes its verb and URL from
+those arguments). The evaluator follows the verb and the path from the public
+method down to that call, through every helper in between. A call it cannot
+bind, or a value it cannot read, is an unread site with the reason.
+
+The old tokenizer and the `python3` reader (PHP, Ruby and Java, and Python and
+Go next to their frontends) follow one rule set (`src/routes/finalize.ts`):
 
 - The call has a verb: a literal at the call (`"GET"`, `method: "POST"`,
-  `http.MethodGet`, `:patch`) or the called function's name (`get`, `postForm`,
-  `executeGetRequest`).
+  `http.MethodGet`, `:patch`) or a callee that is exactly a verb (`get`,
+  `delete`). A verb taken from the words of a longer name (`postForm`,
+  `executeGetRequest`) is a name guess (see below).
 - One argument reduces to a path template. A path with a leading slash or a host
   is taken as is. A path without one (`user/forms`) is taken only when the callee
   reads like a transport, so `params.put("offset", x)` and `cache.get("a/b")` are
   never routes.
 - A call whose path argument is just a parameter of the enclosing function is a
-  pass-through wrapper. It is listed under wrappers and is not a call site.
+  pass-through wrapper. It is not a call site; the calls into it are.
 - A call to a function that produced routes elsewhere, whose path could not be
   read, is listed under unparsed with the reason. So is a call that says it is
   HTTP by itself (a verb literal, a request-named callee, a verb on a transport
@@ -102,12 +132,18 @@ same for `routes`, `fleet`, `adapt` and `read`:
 - **Judged** when at least 80% of the sites that look like requests were read
   (graph share: read sites over read sites, unread sites and path literals that
   no read request accounts for), or when the answer key the source ships (an
-  embedded spec, an endpoint table) is read at 90% or more.
-- Otherwise **not judged**, with a typed reason: GraphQL, a generic client that
-  takes raw URLs, dynamic dispatch, compiled artifacts only, no source, a code
-  generator that runs at build time, an unsupported language, a call style the
-  reader does not read, no request sites at all, a timeout, or a reader failure.
-  A source with nothing read never ends without a reason.
+  embedded spec, an endpoint table) is read at 90% or more. For TypeScript and
+  JavaScript, once the client graph reaches a request, the read sites are the
+  requests a public method reaches; a request only an example or an unused
+  helper sends stays in the list and is named in a note.
+- Otherwise **not judged**, with a typed reason: `graphql`, `generic-client`
+  (it takes raw URLs), `dynamic-dispatch`, `binary-distribution` (compiled
+  artifacts only), `no-source-in-repo`, `build-time-generated`,
+  `unsupported-language`, `call-style-unread`, `no-http-sites`, `timeout` or
+  `reader-failed`. A source with nothing read never ends without a reason. Not
+  judged is cannot judge: nothing is claimed about the source, `read` and
+  `adapt` exit 2 for it, and `fleet` cannot say "no drift" while it is in the
+  run.
 - A verb or path guessed from the words of a name is kept and marked, counted as
   an unread site, and never a call site, a match or a finding.
 
@@ -149,8 +185,8 @@ attribute access (`sg.client.mail.send.post()`); resend-java declares many
 public builder methods, which lowers its method ratio while its read ratio is
 high.
 
-Exit codes: 0 when call sites were found, 2 when none were or the source could
-not be read.
+Exit codes: 0 when call sites were found (a source that is not judged says so
+in its basis line), 2 when none were or the source could not be read.
 
 ### routes JSON (`lockstep.routes/v1`)
 
@@ -184,8 +220,8 @@ not be read.
   ],
   "operations": [{ "verb": "POST", "path": "/user/history", "shape": "POST /user/history", "sites": [/* call sites */] }],
   "unparsed": [{ "file": "lib/x.ts", "line": 9, "callee": "client.get", "method": "X.raw", "reason": "dynamic-path", "snippet": "build()", "language": "ts" }],
-  "wrappers": ["Client.get", "Client.postForm"],
-  "coverage": { "publicMethods": 52, "reached": 49, "ratio": 0.9423, "unreached": [{ "file": "lib/x.ts", "line": 3, "method": "X.raw" }], "silentFiles": [] },
+  "wrappers": [],                                   // kept for the schema; always empty
+  "coverage": { "publicMethods": 52, "reached": 49, "ratio": 0.9423, "unreached": [], "silentFiles": [] },  // from the client graph
   "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "basis": "Judged: 49 of 49 sites read." },
   "notes": []
 }

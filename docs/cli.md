@@ -83,7 +83,9 @@ A run with no evidence is never a pass. Each of these exits 2 and prints `lockst
 | `audit` | the spec has operations Lockstep cannot model (unless waived), no audit mode (only `mode: live` runs scenarios), 0 scenarios, no step that expects success got a 2xx from HTTP (every step a 404, refused, or redirected), no client configured, or the harness could not drive any client |
 | `trust` | the spec has operations Lockstep cannot model (unless waived), no probeable GET, `--limit 0`, no HTTP response, or no GET returned a readable 2xx on the URL it asked (every probe a 404, refused with 401 or 403, or redirected, for example to a login page) |
 | `adapt` | the package mapped 0 operations (no registry entry is written), or the reader did not judge the SDK it mapped: nothing is called missing |
-| `read`, `routes`, `fleet` | the source is not judged (the reason is printed as `not judged: <reason>`), or cannot be resolved; `fleet` also when fewer than two surfaces can be compared |
+| `read` | the source is not judged (the reason is printed as `not judged: <reason>`), or cannot be resolved |
+| `routes` | no call site was read (a source that is not judged says why), or the source cannot be resolved |
+| `fleet` | fewer than two surfaces can be compared, a surface is not judged and the judged ones agree, or a source cannot be resolved |
 
 Operations Lockstep cannot model mean different things per command. `check` judges the kit it generates, so a spec with omitted operations is a finding about that kit: FAIL, exit 1 (and `check --against` reports the omissions, exit 1). `audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2: nothing was compared. A bot reading `check` sees 1; reading `audit` or `trust`, 2 and the omissions named in the message. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
 
@@ -110,9 +112,12 @@ when the answer key it ships is read at 90% or more. Otherwise it is **not
 judged**, with a typed reason (`graphql`, `generic-client`, `dynamic-dispatch`,
 `binary-distribution`, `no-source-in-repo`, `build-time-generated`,
 `unsupported-language`, `call-style-unread`, `no-http-sites`, `timeout`,
-`reader-failed`). Each source is read in a worker with a deadline (`--deadline`,
-default 60 s) and a 1 GB heap; a reader that hangs or fails ends as `timeout` or
-`reader-failed`, never a crash.
+`reader-failed`). Not judged is cannot judge: nothing is claimed about the
+source and the exit code is 2. Each source is read in a worker with a deadline
+(`--deadline`, default 60 s) and a 1 GB heap; a reader that hangs or fails ends
+as `timeout` or `reader-failed`, never a crash. `--lang` takes `ts`, `js`, `py`,
+`go`, `php`, `rb` or `java` (`ts` and `js` read each other). How each language
+is read is in [docs/fleet.md](fleet.md).
 
 With `--claims`, each reference operation is one of: sent; differs (verb, path,
 or parameter names the source sends and the reference does not declare);

@@ -1379,3 +1379,48 @@ names `direction` for the node fixture). `adapt` on the npm tarballs of openai 7
 tarball, and stripe's compiled JavaScript sends through an untyped `this._stripe._requestSender`.
 PA-04 recall, measured in process, fell from passing to 138 of 1,076 until those are read. What would flip it: none
 expected for the deletion; the gaps are reader work, not a reason to keep a second TypeScript reader.
+
+## PR 4 is stacked on PR 2 (2026-11-22)
+
+The reader needs three things PR 2 owns: the runtime that fetches and clones `npm:`, `pypi:` and
+`github:` sources into a capped workspace (`src/runtime`), the generator fingerprint
+(`src/read/dialects/fingerprint.ts`) and the manifest readers (`src/read/manifests/`). This branch
+merged PR 2 at `8a1f8d2c` with a normal merge (`24bcd801`) instead of copying them. Those files are
+not edited here. `src/read/inputs.ts` is the one file of the reader outside `manifests/` that
+imports the fingerprint or the manifests, so a change to their shapes lands in that file only.
+
+The merge needed two changes outside the reader. The `src/github/fake.ts` row of
+`src/runtime/ambient-allowlist.json` is removed: PR 1 moved that fake onto the wirekit recording
+server, its count is 0, and PR 2's lint calls such a row stale. The four `bench/data/labels/wire/org`
+files PR 2 added got lock rows, because `pnpm bench truth --verify` refuses every label file while one
+has none. PR 2's branch has since made both changes too.
+
+PR 2 merges into main first. PR 4 merges after it and takes PR 2's later commits through main. What
+would flip it: PR 2 being dropped; the reader would then need its own fetch path and no answer keys.
+
+## Reader rules are reviewed .ts data, and the Kiota and APIMatic packs had to earn a place (2026-11-22, design cuts C1 and C5)
+
+Dialect packs (`src/read/dialects/*.ts`), table rules (`TABLE_RULES` in `src/read/tables.ts`) and
+sink rows (`src/read/sinks/*.ts`) are TypeScript data modules, not the `sinks/<lang>.yaml` files the
+campaign plan named. A YAML file would add a second YAML reader in `src` (PR 3's gate allows `yaml`
+only in `src/source`), and `tsc` copies no assets into `dist`. Each row is written and reviewed by
+hand and proven by a pinned fixture of at most 60 lines; none is drafted by a model.
+
+Thirteen packs ship: Speakeasy, Fern, Stainless, Castiron, openapi-generator, swagger-codegen,
+Kiota, Hey API, ogen, go-swagger, oapi-codegen, AutoRest and Stone. Kiota and APIMatic had no
+measured idiom when the design was written, so each would ship only if its fixture reached the bar.
+Kiota did: its Go pack reads hashicorp/go-tfe at `55fa4350`, 515 of 515 sends. APIMatic is not
+shipped: there is no pinned APIMatic SDK fixture yet. An SDK from a generator with no pack is read by
+the frontends like a hand-written one, and is judged or not by the same rule. What would flip it: a
+pinned APIMatic SDK in the gate set that the frontends do not read.
+
+## ReadOptions.legacy is a measurement lever, kept while Python and Go are dual (2026-11-22)
+
+`ReadOptions.legacy` (`"dual"` by default, or `"off"`) was added to measure the new frontends
+against the old readers on the same sources. No command sets it; `lockstep read`, `routes`, `fleet`
+and `adapt` always read with the default. TypeScript and JavaScript are off in both modes. The
+option is kept because Python and Go still run the old readers next to their frontends (see the
+entry above on the compiler frontend), and the tests that prove a reading rule run with `"off"`
+(`readSnippet` in `test/helpers/read.ts`), so a rule is never credited to an old reader. It is
+removed when Python and Go leave the old readers; `readSnippet` then calls `readSdk` with its
+defaults. What would flip it: none expected; it is temporary.
