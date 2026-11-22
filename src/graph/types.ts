@@ -45,7 +45,8 @@ export interface ArrayConstraints { minItems?: number; maxItems?: number; unique
 export type Scalar =
   | { kind: "string"; format?: string; constraints?: StringConstraints }
   | { kind: "integer"; format: "int32" | "int64" | "unix-time" | "unspecified"; constraints?: NumberConstraints }
-  | { kind: "number"; format?: "float" | "double" | "decimal"; constraints?: NumberConstraints }
+  /** `format` as written: float, double and decimal, and also int32, int64 and others some specs write on a number (v1 kept them; example synthesis reads them). */
+  | { kind: "number"; format?: string; constraints?: NumberConstraints }
   | { kind: "boolean" }
   | { kind: "literal"; value: string | number | boolean }
   | { kind: "binary"; media?: string }
@@ -74,18 +75,26 @@ export interface Field {
   readonly pointer: JsonPointer;
 }
 
+/** A discriminator: the tag property and the decl each tag value names. */
+export interface TagMapping { readonly property: string; readonly mapping: Readonly<Record<string, TypeId>> }
+
 export type Shape =
   | { kind: "object"; fields: readonly Field[]; extra: "closed" | "open" | { values: Use };
       /** `anyOf: [{required:[a]},{required:[b]}]` beside properties: at least one group must be present. */
-      requiredOneOf?: readonly (readonly string[])[] }
+      requiredOneOf?: readonly (readonly string[])[];
+      /** Required names with no property beside them: on an open object, keys that must be present with any value. */
+      requiredUndeclared?: readonly string[];
+      /** A discriminator written on the object itself: a polymorphic base whose subtypes extend it with allOf. */
+      discriminator?: TagMapping }
   | { kind: "map"; values: Use; keys?: { pattern?: string; enum?: readonly string[] } }
   | { kind: "array"; items: Use; constraints?: ArrayConstraints }
   | { kind: "tuple"; prefix: readonly Use[]; rest?: Use }
   | { kind: "enum"; base: "string" | "integer" | "number"; values: readonly (string | number)[];
       /** True when the spec says more values may appear (x-extensible-enum, anyOf [enum, string]). */
-      open: boolean; deprecatedValues?: readonly (string | number)[] }
-  | { kind: "union"; variants: readonly Use[]; mode: "oneOf" | "anyOf" | "typeArray";
-      discriminator?: { property: string; mapping: Readonly<Record<string, TypeId>> } }
+      open: boolean; deprecatedValues?: readonly (string | number)[];
+      /** The format written beside a string or number enum (Box writes date-time on string enums). */
+      format?: string }
+  | { kind: "union"; variants: readonly Use[]; mode: "oneOf" | "anyOf" | "typeArray"; discriminator?: TagMapping }
   | { kind: "scalar"; scalar: Scalar }               // a component that is a scalar ("Email", "Money")
   | { kind: "alias"; target: Use };                  // a component that is only a ref to another component
 

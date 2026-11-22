@@ -19,10 +19,6 @@ export type DeltaCode =
   | "cycle-cut-moved"
   | "array-ref-followed"
   | "discriminator-tag-shared"
-  | "string-enum-format"
-  | "object-discriminator-dropped"
-  | "required-without-field"
-  | "number-format-dropped"
   | "deep-ref-renamed"
   | "stream-event-from-item-schema"
   | "pagination-from-owner-hint"
@@ -467,39 +463,6 @@ export const INTENDED_DELTAS: readonly IntendedDelta[] = [
       if (!properties.size) return false;
       if (entry.path[2] === "required") return typeof entry.b === "string" ? properties.has(entry.b) : typeof entry.a === "string" && properties.has(entry.a);
       return entry.path[2] === "properties" && typeof entry.path[3] === "string" && properties.has(entry.path[3]);
-    },
-  },
-  {
-    code: "string-enum-format",
-    why: "a string enum's format is not carried: the graph's enum shape has no format (requested as a types change), so the legacy view prints the enum without it",
-    matches: (entry, context) => {
-      if (entry.path.at(-1) !== "format" || typeof entry.a !== "string" || entry.b !== undefined) return false;
-      const parent = nodeAt(context.sides.b, entry.path.slice(0, -1));
-      return isRecord(parent) && Array.isArray(parent.enum);
-    },
-  },
-  {
-    code: "object-discriminator-dropped",
-    why: "a discriminator written on an object (a polymorphic base class) has no place in the graph's object shape (requested as a types change); the lowerer leaves it untaken, so it is a lockstep.keywordNotConsumed row, and the legacy object has no discriminator",
-    matches: (entry) => entry.path.at(-1) === "discriminator" && isRecord(entry.a) && entry.b === undefined,
-  },
-  {
-    code: "required-without-field",
-    why: "a required name with no property beside it, on an object that admits extra keys: v1 kept the name in `required`; the graph's object says requiredness per field and has no field for it (a gap, reported)",
-    matches: (entry, context) => {
-      if (entry.path.at(-2) !== "required" || typeof entry.a !== "string" || entry.b !== undefined) return false;
-      const side = nodeAt(context.sides.a, entry.path.slice(0, -2));
-      const node = resolved(side, context, "a");
-      return Boolean(node && node.kind === "object" && !(entry.a in node.properties));
-    },
-  },
-  {
-    code: "number-format-dropped",
-    why: "a number format other than float, double or decimal (int32, int64, int on `type: number`) has no place in the graph's number scalar (requested as a types change); the lowerer leaves it untaken, so it is a lockstep.keywordNotConsumed row",
-    matches: (entry, context) => {
-      if (entry.path.at(-1) !== "format" || typeof entry.a !== "string" || entry.b !== undefined) return false;
-      const parent = nodeAt(context.sides.a, entry.path.slice(0, -1));
-      return isRecord(parent) && parent.kind === "number";
     },
   },
   {

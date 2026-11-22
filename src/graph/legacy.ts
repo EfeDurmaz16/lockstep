@@ -3,6 +3,7 @@ import type {
   ArrayFormat,
   AuthRequirement,
   AuthScheme,
+  Discriminator,
   Omission,
   Operation,
   Pagination,
@@ -26,7 +27,7 @@ import { INFERRED_HEADER_SCHEME } from "./semantics/auth.js";
 import { continuationInputs, pageCursorPath, pageItemsPath, pageTerminalPaths, type PaginationIndex } from "./semantics/pagination.js";
 import { followLocalRef } from "./semantics/refs.js";
 import type { Diagnostic } from "./diagnostics.js";
-import type { ApiGraph, OperationNode, PaginationFact, ParamDecl, Scalar, ScalarUse, SchemeId, TypeDecl, TypeId, Use, ValuePath } from "./types.js";
+import type { ApiGraph, OperationNode, PaginationFact, ParamDecl, Scalar, ScalarUse, SchemeId, TagMapping, TypeDecl, TypeId, Use, ValuePath } from "./types.js";
 import type { RouteConstraints, SpecConstraints } from "./values.js";
 
 /*
@@ -547,9 +548,14 @@ class LegacyNodes {
           ...(name ? { name } : {}),
           properties,
           ...(Object.keys(descriptions).length ? { descriptions } : {}),
-          required: shape.fields.filter((field) => field.required).map((field) => field.wire),
+          // v1 kept a required name with no property only where extra keys are allowed: on a closed object it cannot be met.
+          required: [
+            ...shape.fields.filter((field) => field.required).map((field) => field.wire),
+            ...(shape.extra !== "closed" ? shape.requiredUndeclared ?? [] : []),
+          ],
           additional: shape.extra !== "closed",
           nullable,
+          ...(shape.discriminator ? { discriminator: this.legacyDiscriminator(shape.discriminator) } : {}),
         };
         return name ? this.stamped(object, name) : object;
       }
@@ -567,12 +573,13 @@ class LegacyNodes {
         return { kind: "array", items: items.length === 1 ? items[0]! : { kind: "union", variants: items, nullable: false }, nullable };
       }
       case "enum":
-        if (shape.base === "string") return shape.open ? { kind: "string", nullable } : { kind: "string", enum: shape.values.map(String), nullable };
-        return shape.base === "integer" ? { kind: "integer", nullable } : { kind: "number", nullable };
+        if (shape.base === "string") {
+          const format = shape.format ? { format: shape.format } : {};
+          return shape.open ? { kind: "string", ...format, nullable } : { kind: "string", enum: shape.values.map(String), ...format, nullable };
+        }
+        return shape.base === "integer" ? { kind: "integer", nullable } : { kind: "number", ...(shape.format ? { format: shape.format } : {}), nullable };
       case "union": {
-        const discriminator = shape.discriminator
-          ? { property: shape.discriminator.property, mapping: Object.fromEntries(Object.entries(shape.discriminator.mapping).map(([tag, id]) => [tag, this.nameOf(id) ?? id])) }
-          : undefined;
+        const discriminator = shape.discriminator ? this.legacyDiscriminator(shape.discriminator) : undefined;
         return { kind: "union", variants: shape.variants.map((variant) => this.schemaOf(variant)), nullable, ...(discriminator ? { discriminator } : {}) };
       }
       case "scalar":
@@ -588,6 +595,11 @@ class LegacyNodes {
         return this.stamped({ ...node, name }, name);
       }
     }
+  }
+
+  /** A discriminator with each target named as v1 named it. */
+  private legacyDiscriminator(discriminator: TagMapping): Discriminator {
+    return { property: discriminator.property, mapping: Object.fromEntries(Object.entries(discriminator.mapping).map(([tag, id]) => [tag, this.nameOf(id) ?? id])) };
   }
 
   /** The discriminator tags a named object answers to, written onto its tag property and made required. */

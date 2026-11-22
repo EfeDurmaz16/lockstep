@@ -56,7 +56,7 @@ export function shapeUses(shape: Shape): Use[] {
 export function declEdges(decl: TypeDecl): TypeId[] {
   const out = new Set<TypeId>();
   for (const use of shapeUses(decl.shape)) if (isTypeRef(use)) out.add(use.id);
-  if (decl.shape.kind === "union" && decl.shape.discriminator) {
+  if ((decl.shape.kind === "union" || decl.shape.kind === "object") && decl.shape.discriminator) {
     for (const id of Object.values(decl.shape.discriminator.mapping)) out.add(id);
   }
   return [...out];
@@ -278,7 +278,7 @@ export function indexGraph(graph: ApiGraph): GraphIndex {
         add(use, { component: decl.id, location: "type" });
         if (isTypeRef(use)) named.add(use.id);
       }
-      if (decl.shape.kind === "union" && decl.shape.discriminator) {
+      if ((decl.shape.kind === "union" || decl.shape.kind === "object") && decl.shape.discriminator) {
         for (const id of new Set(Object.values(decl.shape.discriminator.mapping))) {
           if (named.has(id)) continue;
           const list = out.get(id) ?? [];
