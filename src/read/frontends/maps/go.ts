@@ -31,7 +31,7 @@ import { posix } from "node:path";
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
-import { joinConcat, leftmostAdd, loopParts, mergeField, typeTextOf, unescapeString } from "./kit.js";
+import { armGuards, guardsOf, joinConcat, leftmostAdd, loopParts, mergeField, named, typeTextOf, unescapeString, type GuardParts } from "./kit.js";
 
 type NewExpr = Extract<Expr, { k: "new" }>;
 
@@ -39,10 +39,6 @@ const BUILTIN_TYPES = new Set([
   "string", "bool", "byte", "rune", "error", "any", "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64",
   "uintptr", "float32", "float64", "complex64", "complex128",
 ]);
-
-function named(node: Node | null | undefined): Node[] {
-  return node ? node.namedChildren.filter((child): child is Node => child !== null && child.type !== "comment") : [];
-}
 
 function exported(name: string): boolean {
   return /^\p{Lu}/u.test(name);
@@ -374,20 +370,53 @@ const ifStatement: StmtRule = (node, cx) => {
   }
   const branch = cx.conditional();
   let arm = 0;
+  const conditions: Array<Node | null> = [];
   for (let link: Node | null = node; link; ) {
-    const initializer = link.childForFieldName("initializer");
-    if (initializer) cx.visit(initializer);
-    cx.expr(link.childForFieldName("condition"));
-    cx.visit(link.childForFieldName("consequence"), { arm: { branch, arm: arm++ } });
+    conditions.push(link.childForFieldName("condition"));
     const alternative: Node | null = link.childForFieldName("alternative");
     if (alternative?.type === "if_statement") {
       link = alternative;
       continue;
     }
-    if (alternative) cx.visit(alternative, { arm: { branch, arm: arm++ } });
+    if (alternative) conditions.push(null);
+    link = null;
+  }
+  const guards = armGuards(conditions, cx, goGuardParts);
+  for (let link: Node | null = node; link; ) {
+    const initializer = link.childForFieldName("initializer");
+    if (initializer) cx.visit(initializer);
+    cx.expr(link.childForFieldName("condition"));
+    cx.visit(link.childForFieldName("consequence"), { arm: { branch, arm }, guards: guards[arm] ?? [] });
+    arm += 1;
+    const alternative: Node | null = link.childForFieldName("alternative");
+    if (alternative?.type === "if_statement") {
+      link = alternative;
+      continue;
+    }
+    if (alternative) cx.visit(alternative, { arm: { branch, arm }, guards: guards[arm] ?? [] });
+    arm += 1;
     link = null;
   }
 };
+
+const GO_STRINGS = new Set(["interpreted_string_literal", "raw_string_literal"]);
+
+/** A Go condition split for kit.ts guardsOf: `x == "A"`, `x != "A"`, `a && b`, parentheses. */
+function goGuardParts(node: Node): GuardParts {
+  if (node.type === "parenthesized_expression") {
+    const inner = named(node);
+    return inner.length === 1 ? { kind: "and", sides: inner } : { kind: "other" };
+  }
+  if (node.type !== "binary_expression") return { kind: "other" };
+  const op = node.childForFieldName("operator")?.type;
+  let left = node.childForFieldName("left");
+  let right = node.childForFieldName("right");
+  if (!left || !right) return { kind: "other" };
+  if (op === "&&") return { kind: "and", sides: [left, right] };
+  if (op !== "==" && op !== "!=") return { kind: "other" };
+  if (GO_STRINGS.has(left.type) && !GO_STRINGS.has(right.type)) [left, right] = [right, left];
+  return GO_STRINGS.has(right.type) ? { kind: "compare", op, subject: left, literals: [right] } : { kind: "other" };
+}
 
 /** The statements of a block (through its statement_list). */
 function statementsOf(block: Node | null): Node[] {
@@ -460,13 +489,33 @@ const switchStatement: StmtRule = (node, cx) => {
   if (value) cx.expr(value);
   const branch = cx.conditional();
   let arm = 0;
-  for (const clause of named(node)) {
-    if (!CASES.has(clause.type)) continue;
+  // `switch method { case "GET", "HEAD": ... }`: a case of string literals on a name is the guard of its arm
+  // (Go cases do not fall through), and default is guarded by none of the case literals.
+  const subject = value && node.type === "expression_switch_statement" ? value : undefined;
+  const caseLiterals = (clause: Node): Node[] | undefined => {
+    const head = clause.childForFieldName("value");
+    const list = head ? (head.type === "expression_list" ? named(head) : [head]) : [];
+    return list.length > 0 && list.every((item) => GO_STRINGS.has(item.type)) ? list : undefined;
+  };
+  const clauses = named(node).filter((clause) => CASES.has(clause.type));
+  const literalCases = subject ? clauses.filter((clause) => clause.type === "expression_case").map(caseLiterals) : [];
+  const allLiteral = literalCases.length > 0 && literalCases.every((list) => list !== undefined);
+  const guardFor = (clause: Node) => {
+    if (!subject) return [];
+    const parts = (literals: Node[], op: "in" | "not in") => () => ({ kind: "compare" as const, op, subject, literals });
+    if (clause.type === "expression_case") {
+      const literals = caseLiterals(clause);
+      return literals ? (guardsOf(clause, cx, parts(literals, "in")) ?? []) : [];
+    }
+    if (clause.type === "default_case" && allLiteral) return guardsOf(clause, cx, parts(literalCases.flatMap((list) => list!), "not in")) ?? [];
+    return [];
+  };
+  for (const clause of clauses) {
     const head = clause.childForFieldName("value") ?? clause.childForFieldName("communication");
     if (head && clause.type === "expression_case") cx.expr(head);
     else if (head) cx.visit(head);
     const statements = named(clause).filter((child) => child.id !== head?.id && child.type !== "type_identifier" && child.type !== "qualified_type");
-    cx.visit(statements.flatMap((child) => (child.type === "statement_list" ? named(child) : [child])), { arm: { branch, arm: arm++ } });
+    cx.visit(statements.flatMap((child) => (child.type === "statement_list" ? named(child) : [child])), { arm: { branch, arm: arm++ }, guards: guardFor(clause) });
   }
 };
 

@@ -27,7 +27,7 @@
 import { readFileSync } from "node:fs";
 import type { Node, Parser } from "web-tree-sitter";
 import type { LanguageId } from "../../lang.js";
-import type { ClassIR, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
+import type { CallGuard, ClassIR, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
 import type { SourceFile } from "../files.js";
 import type { SkippedFile, SourceRef } from "../model.js";
 import { grammarSkipped, GRAMMAR_PINS, loadGrammar, type WasmPin } from "./grammars.js";
@@ -116,9 +116,10 @@ export interface LowerCx {
   conditional(): number;
   /**
    * Schedules statements in the current scope, before the next sibling. `arm` puts them in one arm of a
-   * conditional; `branch: true` is a conditional of its own with one arm (a loop body).
+   * conditional; `branch: true` is a conditional of its own with one arm (a loop body). `guards` are the
+   * conditions the statements run under (facts.ts CallGuard), added to the enclosing ones for their calls.
    */
-  visit(nodes: Node | ReadonlyArray<Node | null | undefined> | null | undefined, options?: { arm?: { branch: number; arm: number }; branch?: boolean }): void;
+  visit(nodes: Node | ReadonlyArray<Node | null | undefined> | null | undefined, options?: { arm?: { branch: number; arm: number }; branch?: boolean; guards?: readonly CallGuard[] }): void;
   /** Records an assignment: in a function an assign, in a class body a class constant, at module level a constant. */
   assign(target: Expr | string, value: Expr, node: Node, options?: { append?: boolean }): void;
   ret(value: Expr): void;
@@ -231,6 +232,8 @@ interface Scope {
   fn?: FnBuilder;
   branch?: number;
   arm?: number;
+  /** The conditions the statements of this scope run under (a function body starts with none). */
+  guards?: readonly CallGuard[];
 }
 
 type Work = { node: Node; scope: Scope } | { returnOf: Node; scope: Scope };
@@ -398,11 +401,12 @@ class Walker implements LowerCx {
     return ++this.branches;
   }
 
-  visit(nodes: Node | ReadonlyArray<Node | null | undefined> | null | undefined, options: { arm?: { branch: number; arm: number }; branch?: boolean } = {}): void {
+  visit(nodes: Node | ReadonlyArray<Node | null | undefined> | null | undefined, options: { arm?: { branch: number; arm: number }; branch?: boolean; guards?: readonly CallGuard[] } = {}): void {
     if (!nodes) return;
     const list = Array.isArray(nodes) ? (nodes as ReadonlyArray<Node | null | undefined>) : [nodes as Node];
     const arm = options.arm ?? (options.branch ? { branch: this.conditional(), arm: 0 } : undefined);
-    const scope = arm ? { ...this.scope, branch: arm.branch, arm: arm.arm } : this.scope;
+    let scope = arm ? { ...this.scope, branch: arm.branch, arm: arm.arm } : this.scope;
+    if (options.guards && options.guards.length > 0) scope = { ...scope, guards: [...(scope.guards ?? []), ...options.guards] };
     for (const node of list) if (node) this.pending.push({ node, scope });
   }
 
@@ -451,7 +455,8 @@ class Walker implements LowerCx {
     if ((built.k === "call" || built.k === "new") && !this.quietSet.has(built) && !this.recorded.has(built)) {
       this.recorded.add(built);
       const fn = this.scope.fn ?? this.moduleFn();
-      fn.ir.calls.push({ expr: built, at: built.at });
+      const guards = this.scope.fn ? this.scope.guards : undefined;
+      fn.ir.calls.push({ expr: built, at: built.at, ...(guards && guards.length > 0 ? { guard: [...guards] } : {}) });
       fn.callStarts.push(frame.node.startIndex);
     }
     return built;

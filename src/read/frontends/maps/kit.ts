@@ -3,7 +3,7 @@
 // and the walker appear here as types only, so a map imports this file and only types from the walker
 // (no import cycle at run time).
 import type { Node } from "web-tree-sitter";
-import type { ClassIR, Expr } from "../../facts.js";
+import type { CallGuard, ClassIR, Expr } from "../../facts.js";
 import { clip } from "../../text.js";
 import type { LowerCx } from "../treesitter.js";
 
@@ -174,6 +174,11 @@ export function loopParts(appended: Expr): { sep: string; each: Expr } {
   return { sep: "", each: appended };
 }
 
+/** The named children of a node, comments left out. */
+export function named(node: Node | null | undefined): Node[] {
+  return node ? node.namedChildren.filter((child): child is Node => child !== null && child.type !== "comment") : [];
+}
+
 /** The leftmost operand of a chain of `+` (a + b + c gives a). `binary` is the grammar's node type for a binary operation. */
 export function leftmostAdd(node: Node, cx: LowerCx, binary: string): Node {
   let current = node;
@@ -183,4 +188,50 @@ export function leftmostAdd(node: Node, cx: LowerCx, binary: string): Node {
     current = left;
   }
   return current;
+}
+
+/**
+ * The guards of a comparison against string literals (facts.ts CallGuard), or undefined when the condition
+ * is anything else. `parts` splits one condition node into what the language's grammar holds: the operator,
+ * the compared node and the literal nodes, or the two sides of a conjunction. The compared side must be a
+ * name or a chain of names (no call, so lowering it again records nothing twice); each literal must lower to
+ * one string literal.
+ */
+export type GuardParts =
+  | { kind: "compare"; op: "==" | "!=" | "in" | "not in"; subject: Node; literals: Node[] }
+  | { kind: "and"; sides: Node[] }
+  | { kind: "other" };
+
+export function guardsOf(node: Node | null | undefined, cx: LowerCx, parts: (node: Node) => GuardParts): CallGuard[] | undefined {
+  if (!node) return undefined;
+  const split = parts(node);
+  if (split.kind === "and") {
+    const out: CallGuard[] = [];
+    for (const side of split.sides) out.push(...(guardsOf(side, cx, parts) ?? []));
+    return out.length > 0 ? out : undefined;
+  }
+  if (split.kind !== "compare" || !/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/.test(cx.text(split.subject, 200))) return undefined;
+  const eq: string[] = [];
+  for (const literal of split.literals) {
+    const value = cx.expr(literal);
+    if (value.k !== "lit") return undefined;
+    eq.push(value.v);
+  }
+  if (eq.length === 0) return undefined;
+  return [{ test: cx.expr(split.subject), eq, ...(split.op === "!=" || split.op === "not in" ? { negate: true } : {}) }];
+}
+
+/**
+ * The guards of each arm of an if/else-if chain: its own condition's guards, plus the negation of every
+ * earlier arm whose condition was one comparison (an `else` arm has only those). `conditions` holds one
+ * entry per arm, null for a closing else.
+ */
+export function armGuards(conditions: ReadonlyArray<Node | null>, cx: LowerCx, parts: (node: Node) => GuardParts): CallGuard[][] {
+  const earlier: CallGuard[] = [];
+  return conditions.map((condition) => {
+    const own = condition ? guardsOf(condition, cx, parts) : undefined;
+    const arm = [...earlier, ...(own ?? [])];
+    if (own && own.length === 1) earlier.push({ ...own[0]!, ...(own[0]!.negate ? { negate: undefined } : { negate: true }) });
+    return arm.map((guard) => (guard.negate ? guard : { test: guard.test, eq: guard.eq }));
+  });
 }

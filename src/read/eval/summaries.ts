@@ -13,7 +13,7 @@
 // that function's call passed (reason name-guess-only when only the method's name speaks for the verb).
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
-import type { Arg, Expr, FnIR, ProgramFacts } from "../facts.js";
+import type { Arg, CallGuard, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { requestId, weakestProvenance, type ParamRef, type Provenance, type RequestFact, type Segment, type SourceRef, type UnreadReason, type UnreadSite, type ViaStep } from "../model.js";
 import type { SinkRow, ValueSource } from "../sinks/types.js";
 import { clip, SNIPPET_MAX } from "../text.js";
@@ -59,6 +59,19 @@ export interface SummarySend {
   operationId?: StrVal;
   site: SourceRef;
   via: ViaStep[];
+  /**
+   * The send happens only when each of these parameters equals one of its literals (or, negated, none):
+   * a sink inside `if method == "GET"` of a transport that takes the verb from its caller. A caller that
+   * passes a literal keeps or drops the send (substituteSend); one that passes its own parameter hands the
+   * guard on. Optional; absent is unconditional.
+   */
+  guard?: SendGuard[];
+}
+
+export interface SendGuard {
+  ref: ParamRef;
+  eq: string[];
+  negate?: boolean;
 }
 
 export interface Summary {
@@ -224,8 +237,46 @@ function verbKey(verb: SummarySend["verb"]): string {
   return `t${verb.key.index}`;
 }
 
+function guardKey(guard: readonly SendGuard[] | undefined): string {
+  return (guard ?? []).map((one) => `${one.ref.index}.${one.ref.name}.${(one.ref.keyPath ?? []).join(".")}${one.negate ? "!" : "="}${one.eq.join(",")}`).join("&");
+}
+
 function sendKey(send: SummarySend): string {
-  return [verbKey(send.verb), valueKey({ t: "str", v: send.path }), valueKey(send.query), valueKey(send.body), `${send.site.file}:${send.site.line}`].join("|");
+  return [verbKey(send.verb), valueKey({ t: "str", v: send.path }), valueKey(send.query), valueKey(send.body), `${send.site.file}:${send.site.line}`, guardKey(send.guard)].join("|");
+}
+
+/** The one literal text a value is, or undefined (a parameter, an unknown, several alternatives with parts). */
+function literalTexts(value: Value): string[] | undefined {
+  if (value.t !== "str" || value.v.open) return undefined;
+  const texts: string[] = [];
+  for (const alt of value.v.alts) {
+    if (!alt.every((part) => "lit" in part)) return undefined;
+    texts.push(alt.map((part) => ("lit" in part ? part.lit : "")).join(""));
+  }
+  return texts.length > 0 ? texts : undefined;
+}
+
+/** Whether a guard can hold for any of the literal texts. */
+function guardHolds(texts: readonly string[], eq: readonly string[], negate: boolean | undefined): boolean {
+  return texts.some((text) => eq.includes(text) !== Boolean(negate));
+}
+
+/**
+ * A guard read in the environment of the call it sits on: "never" when a literal the caller passed rules
+ * it out, else the guards on this function's own parameters that the callers must settle.
+ */
+export function readGuards(guards: readonly CallGuard[] | undefined, env: EvalEnv): "never" | SendGuard[] {
+  const out: SendGuard[] = [];
+  for (const guard of guards ?? []) {
+    const value = evaluate(guard.test, env);
+    const texts = literalTexts(value);
+    if (texts) {
+      if (!guardHolds(texts, guard.eq, guard.negate)) return "never";
+      continue;
+    }
+    if (value.t === "param") out.push({ ref: value.ref, eq: guard.eq, ...(guard.negate ? { negate: true } : {}) });
+  }
+  return out;
 }
 
 /** A value with every provenance set to literal: two reads of one request compare equal whatever they went through. */
@@ -244,7 +295,7 @@ function plain(value: Value | undefined): Value | undefined {
 /** The request a send makes, without how it was read: verb, path, query, body, site. */
 function requestKey(send: SummarySend): string {
   const verb = "value" in send.verb ? `v${send.verb.value}` : verbKey(send.verb);
-  return [verb, valueKey(plain({ t: "str", v: send.path })), valueKey(plain(send.query)), valueKey(plain(send.body)), `${send.site.file}:${send.site.line}`].join("|");
+  return [verb, valueKey(plain({ t: "str", v: send.path })), valueKey(plain(send.query)), valueKey(plain(send.body)), `${send.site.file}:${send.site.line}`, guardKey(send.guard)].join("|");
 }
 
 function summaryKey(summary: Pick<Summary, "sends" | "returns" | "complete" | "unread">): string {
@@ -729,12 +780,17 @@ class Engine {
       }
       const { expr, at } = event.call!;
       const here = env();
+      // A call under `if method == "GET"`: a literal in scope that rules the branch out means it never runs;
+      // a guard on this function's own parameter goes on every send below it, for the callers to settle.
+      const guarded = readGuards(event.call!.guard, here);
+      if (guarded === "never") continue;
+      const withGuard = (send: SummarySend): SummarySend => (guarded.length > 0 ? { ...send, guard: [...(send.guard ?? []), ...guarded] } : send);
       const binding = this.resolve(fn, expr);
       if (binding && "sink" in binding.target) {
         const row = this.rows.get(binding.target.sink);
         if (!row) continue;
         const out = this.sinkSends(row, expr, here, at);
-        sends.push(...out.sends);
+        sends.push(...out.sends.map(withGuard));
         if (out.pending) pending.push(out.pending);
         continue;
       }
@@ -757,7 +813,7 @@ class Engine {
           budget = true;
           if (keepUnread) unread.push(this.unreadAt(fn, expr, at, "budget", here));
         }
-        for (const send of result.sends) sends.push({ ...weakenSend(send, "summary"), via: [{ at, symbol: implOf(run.target.fn), rule: run.target.rule }, ...send.via] });
+        for (const send of result.sends) sends.push(withGuard({ ...weakenSend(send, "summary"), via: [{ at, symbol: implOf(run.target.fn), rule: run.target.rule }, ...send.via] }));
         for (const site of result.pending) pending.push(site);
       }
       if (target) continue;
@@ -1017,7 +1073,7 @@ function mergeSends(input: readonly SummarySend[]): SummarySend[] {
   const out: SummarySend[] = [];
   const byKey = new Map<string, number>();
   for (const send of sends) {
-    const key = [verbKey(send.verb), valueKey(send.query), valueKey(send.body), `${send.site.file}:${send.site.line}`, send.via.map((step) => `${step.at.line}:${step.rule}`).join(">")].join("|");
+    const key = [verbKey(send.verb), valueKey(send.query), valueKey(send.body), `${send.site.file}:${send.site.line}`, send.via.map((step) => `${step.at.line}:${step.rule}`).join(">"), guardKey(send.guard)].join("|");
     const at = byKey.get(key);
     if (at === undefined) {
       byKey.set(key, out.length);
@@ -1032,10 +1088,21 @@ function mergeSends(input: readonly SummarySend[]): SummarySend[] {
 
 /** A send of a summary with the arguments of one call put in for its parameters. */
 function substituteSend(send: SummarySend, bind: (ref: ParamRef) => Value | undefined): SummarySend[] {
+  // The guard first: a caller's literal that rules the branch out drops the send before anything is read.
+  const guard: SendGuard[] = [];
+  for (const one of send.guard ?? []) {
+    const bound = substitute({ t: "param", ref: one.ref }, bind);
+    const texts = literalTexts(bound);
+    if (texts) {
+      if (!guardHolds(texts, one.eq, one.negate)) return [];
+      continue;
+    }
+    if (bound.t === "param") guard.push({ ...one, ref: bound.ref });
+  }
   const path = toStr(substitute({ t: "str", v: send.path }, bind));
   const query = send.query ? substitute(send.query, bind) : undefined;
   const body = send.body ? substitute(send.body, bind) : undefined;
-  const rest = { path, ...(query ? { query } : {}), ...(body ? { body } : {}), ...(send.operationId ? { operationId: send.operationId } : {}), site: send.site, via: send.via };
+  const rest = { path, ...(query ? { query } : {}), ...(body ? { body } : {}), ...(send.operationId ? { operationId: send.operationId } : {}), site: send.site, via: send.via, ...(guard.length > 0 ? { guard } : {}) };
   if ("value" in send.verb) return [{ verb: send.verb, ...rest }];
   if ("table" in send.verb) {
     const key = substitute({ t: "param", ref: send.verb.key }, bind);

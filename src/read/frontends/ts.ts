@@ -44,7 +44,7 @@ import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "typescript";
 import type { LanguageId } from "../../lang.js";
-import type { Arg, ClassIR, EntryExports, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
+import type { Arg, CallGuard, ClassIR, EntryExports, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
 import type { SourceFile } from "../files.js";
 import type { SourceRef } from "../model.js";
 import { clip } from "../text.js";
@@ -81,6 +81,8 @@ interface FnState {
   loop: { name: string; over: Expr } | undefined;
   /** The next FnIR seq: calls and assigns numbered in the order they are recorded, the order they run in. */
   seq: number;
+  /** The conditions the statement being lowered runs under (facts.ts CallGuard), outermost first. */
+  guards: CallGuard[];
 }
 
 interface Work {
@@ -341,7 +343,7 @@ function newFn(cx: Cx, init: { name: string; owner?: string; qual: string; node:
     annotations: [],
   };
   cx.p.fns.push(ir);
-  return { ir, qual: init.qual, isModule: init.isModule ?? false, params: new Map(), reassigned: new Set(), branches: 0, branch: undefined, arms: [], loop: undefined, seq: 0 };
+  return { ir, qual: init.qual, isModule: init.isModule ?? false, params: new Map(), reassigned: new Set(), branches: 0, branch: undefined, arms: [], loop: undefined, seq: 0, guards: [] };
 }
 
 function moduleFn(cx: Cx): FnState {
@@ -710,8 +712,42 @@ function templateOf(cx: Cx, node: ts.TemplateLiteral, depth: number): Expr {
 }
 
 function recordCall(cx: Cx, call: Call): Call {
-  if (cx.fn) cx.fn.ir.calls.push({ expr: call, at: call.at, seq: cx.fn.seq++ });
+  if (cx.fn) cx.fn.ir.calls.push({ expr: call, at: call.at, seq: cx.fn.seq++, ...(cx.fn.guards.length > 0 ? { guard: [...cx.fn.guards] } : {}) });
   return call;
+}
+
+/** A name or a chain of names (`method`, `options.method`): lowering it records no call. */
+function isNameChain(node: ts.Expression): boolean {
+  if (ts.isIdentifier(node)) return true;
+  return ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.name) && (isNameChain(node.expression) || node.expression.kind === ts.SyntaxKind.ThisKeyword);
+}
+
+/** The guards of a condition: `x === "A"`, `x !== "A"`, `a && b`, parentheses (facts.ts CallGuard). */
+function guardsOfCondition(cx: Cx, node: ts.Expression): CallGuard[] | undefined {
+  if (ts.isParenthesizedExpression(node)) return guardsOfCondition(cx, node.expression);
+  if (!ts.isBinaryExpression(node)) return undefined;
+  const op = node.operatorToken.kind;
+  if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+    const out = [...(guardsOfCondition(cx, node.left) ?? []), ...(guardsOfCondition(cx, node.right) ?? [])];
+    return out.length > 0 ? out : undefined;
+  }
+  const negate = op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken;
+  if (!negate && op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken) return undefined;
+  const literal = (side: ts.Expression): side is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral => ts.isStringLiteral(side) || ts.isNoSubstitutionTemplateLiteral(side);
+  const [subject, value] = literal(node.right) ? [node.left, node.right] : literal(node.left) ? [node.right, node.left] : [undefined, undefined];
+  if (!subject || !value || !isNameChain(subject)) return undefined;
+  return [{ test: lowerExpr(cx, subject, 0), eq: [value.text], ...(negate ? { negate: true } : {}) }];
+}
+
+/** Guards per arm of an if/else-if chain: its own, and the negation of each earlier single comparison. */
+function ifArmGuards(cx: Cx, conditions: ReadonlyArray<ts.Expression | undefined>): CallGuard[][] {
+  const earlier: CallGuard[] = [];
+  return conditions.map((condition) => {
+    const own = condition ? guardsOfCondition(cx, condition) : undefined;
+    const arm = [...earlier, ...(own ?? [])];
+    if (own && own.length === 1) earlier.push(own[0]!.negate ? { test: own[0]!.test, eq: own[0]!.eq } : { ...own[0]!, negate: true });
+    return arm;
+  });
 }
 
 /** Calls the module code makes to declare exports: defineProperty getters and __exportStar. */
@@ -977,17 +1013,18 @@ function lowerLoopBody(cx: Cx, body: ts.Statement, end: ts.Node, depth: number):
 }
 
 /** Arms of one conditional, each lowered under its own branch id, then the synthetic T = T assigns. */
-function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaustive: boolean, end: ts.Node, depth: number, loop = false): void {
+function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaustive: boolean, end: ts.Node, depth: number, loop = false, guards: ReadonlyArray<readonly CallGuard[]> = []): void {
   const fn = cx.fn;
   if (!fn) return;
-  const saved = { branch: fn.branch, arms: fn.arms };
+  const saved = { branch: fn.branch, arms: fn.arms, guards: fn.guards };
   const states: Arm[] = [];
-  for (const statements of arms) {
+  for (const [index, statements] of arms.entries()) {
     fn.branches += 1;
     const arm: Arm = { id: fn.branches, targets: new Set() };
     states.push(arm);
     fn.branch = arm.id;
     fn.arms = [...saved.arms, arm];
+    fn.guards = [...saved.guards, ...(guards[index] ?? [])];
     const first = fn.ir.assigns.length;
     for (const statement of statements) lowerStatement(cx, statement, depth + 1);
     if (loop) {
@@ -1004,6 +1041,7 @@ function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaust
   }
   fn.branch = saved.branch;
   fn.arms = saved.arms;
+  fn.guards = saved.guards;
   const targets = new Set(states.flatMap((arm) => [...arm.targets]));
   const at: SourceRef = { file: cx.f.rel, line: cx.f.sf.getLineAndCharacterOfPosition(end.getEnd()).line + 1 };
   for (const arm of states) {
@@ -1036,11 +1074,13 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
     if (statement.expression) fn?.ir.returns.push(lowerExpr(cx, statement.expression, 0));
   } else if (ts.isIfStatement(statement)) {
     const arms: Array<readonly ts.Statement[]> = [];
+    const conditions: Array<ts.Expression | undefined> = [];
     let current: ts.IfStatement = statement;
     let exhaustive = false;
     for (;;) {
       lowerExpr(cx, current.expression, 0);
       arms.push(statementsOf(current.thenStatement));
+      conditions.push(current.expression);
       const next = current.elseStatement;
       if (!next) break;
       if (ts.isIfStatement(next)) {
@@ -1048,16 +1088,36 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
         continue;
       }
       arms.push(statementsOf(next));
+      conditions.push(undefined);
       exhaustive = true;
       break;
     }
-    lowerArms(cx, arms, exhaustive, statement, depth);
+    lowerArms(cx, arms, exhaustive, statement, depth, false, ifArmGuards(cx, conditions));
   } else if (ts.isSwitchStatement(statement)) {
     lowerExpr(cx, statement.expression, 0);
     const clauses = statement.caseBlock.clauses;
     for (const clause of clauses) if (ts.isCaseClause(clause)) lowerExpr(cx, clause.expression, 0);
     const arms = clauses.filter((clause) => clause.statements.length > 0).map((clause) => clause.statements);
-    lowerArms(cx, arms, clauses.some(ts.isDefaultClause), statement, depth);
+    // `switch (method) { case "GET": case "HEAD": ... }`: an arm runs for its own label and those of the empty
+    // clauses that fall into it. Guarded only when every label so far is a string and no arm falls through
+    // into the next (each ends in return, break or throw); a default arm gets no guard.
+    const subject = isNameChain(statement.expression) ? statement.expression : undefined;
+    const ends = (list: readonly ts.Statement[]): boolean => {
+      const last = list[list.length - 1];
+      return last !== undefined && (ts.isReturnStatement(last) || ts.isBreakStatement(last) || ts.isThrowStatement(last));
+    };
+    const guards: CallGuard[][] = [];
+    let labels: string[] | undefined = [];
+    for (const clause of clauses) {
+      if (ts.isDefaultClause(clause)) labels = undefined;
+      else if (labels && (ts.isStringLiteral(clause.expression) || ts.isNoSubstitutionTemplateLiteral(clause.expression))) labels.push(clause.expression.text);
+      else labels = undefined;
+      if (clause.statements.length === 0) continue;
+      guards.push(subject && labels && labels.length > 0 && ends(clause.statements) ? [{ test: lowerExpr(cx, subject, 0), eq: labels }] : []);
+      // An arm that falls through runs the next arm too: that one cannot be guarded by its own labels.
+      labels = ends(clause.statements) ? [] : undefined;
+    }
+    lowerArms(cx, arms, clauses.some(ts.isDefaultClause), statement, depth, false, guards);
   } else if (ts.isForOfStatement(statement) || ts.isForInStatement(statement)) {
     const over = lowerExpr(cx, statement.expression, 0);
     const init = statement.initializer;

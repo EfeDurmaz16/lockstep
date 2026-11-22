@@ -16,7 +16,7 @@
 //   of the package, binds the module: from ".emails", imported "*". @typing.overload stubs are skipped.
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, EntryExports, Expr, FnIR, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import { callToNew, isConstantName, joinConcat, leftmostAdd, loopParts, typeTextOf, unescapeString } from "./maps/kit.js";
+import { armGuards, callToNew, isConstantName, joinConcat, leftmostAdd, loopParts, named, typeTextOf, unescapeString, type GuardParts } from "./maps/kit.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "./treesitter.js";
 
 type Lit = Extract<Expr, { k: "lit" }>;
@@ -511,17 +511,44 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
   return true;
 }
 
+const PY_STRING_SET = new Set(["tuple", "list", "set"]);
+
+/** A Python condition split for kit.ts guardsOf: `x == "A"`, `x != "A"`, `x in ("A", "B")`, `a and b`, parentheses. */
+function pythonGuardParts(node: Node): GuardParts {
+  if (node.type === "parenthesized_expression") {
+    const inner = named(node);
+    return inner.length === 1 ? { kind: "and", sides: inner } : { kind: "other" };
+  }
+  if (node.type === "boolean_operator") {
+    const left = node.childForFieldName("left");
+    const right = node.childForFieldName("right");
+    return node.childForFieldName("operator")?.type === "and" && left && right ? { kind: "and", sides: [left, right] } : { kind: "other" };
+  }
+  if (node.type !== "comparison_operator") return { kind: "other" };
+  const operands = named(node);
+  const operators = node.childrenForFieldName("operators").map((token) => token.type).join(" ");
+  if (operands.length !== 2 || !["==", "!=", "in", "not in"].includes(operators)) return { kind: "other" };
+  let [subject, other] = operands as [Node, Node];
+  if (subject.type === "string" && other.type !== "string" && (operators === "==" || operators === "!=")) [subject, other] = [other, subject];
+  const literals = other.type === "string" ? [other] : PY_STRING_SET.has(other.type) && (operators === "in" || operators === "not in") ? named(other) : [];
+  if (literals.length === 0 || literals.some((literal) => literal.type !== "string")) return { kind: "other" };
+  return { kind: "compare", op: operators as "==" | "!=" | "in" | "not in", subject, literals };
+}
+
 const ifStatement: StmtRule = (node, cx) => {
   const branch = cx.conditional();
   let arm = 0;
+  const alternatives = node.childrenForFieldName("alternative");
+  const conditions = [node.childForFieldName("condition"), ...alternatives.map((alternative) => (alternative.type === "elif_clause" ? alternative.childForFieldName("condition") : null))];
+  const guards = armGuards(conditions, cx, pythonGuardParts);
   cx.expr(node.childForFieldName("condition"));
-  cx.visit(node.childForFieldName("consequence"), { arm: { branch, arm: arm++ } });
-  for (const alternative of node.childrenForFieldName("alternative")) {
+  cx.visit(node.childForFieldName("consequence"), { arm: { branch, arm: arm++ }, guards: guards[0] ?? [] });
+  for (const [index, alternative] of alternatives.entries()) {
     if (alternative.type === "elif_clause") {
       cx.expr(alternative.childForFieldName("condition"));
-      cx.visit(alternative.childForFieldName("consequence"), { arm: { branch, arm: arm++ } });
+      cx.visit(alternative.childForFieldName("consequence"), { arm: { branch, arm: arm++ }, guards: guards[index + 1] ?? [] });
     } else {
-      cx.visit(alternative.childForFieldName("body") ?? alternative, { arm: { branch, arm: arm++ } });
+      cx.visit(alternative.childForFieldName("body") ?? alternative, { arm: { branch, arm: arm++ }, guards: guards[index + 1] ?? [] });
     }
   }
 };

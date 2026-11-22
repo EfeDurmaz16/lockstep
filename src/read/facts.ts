@@ -38,6 +38,18 @@ export type Expr =
   | { k: "lambda"; fn: string }
   | { k: "unknown"; text: string; at: SourceRef };
 
+/**
+ * A condition a call runs under: `test` equals one of `eq`, or with `negate` none of them. A frontend
+ * records it only for a comparison of a name or a field chain against string literals (`if method == "GET"`,
+ * `case "POST":`, and the earlier arms of an else-if chain, negated), so a transport that branches on the
+ * caller's verb sends only the branch the caller's literal selects. Without a guard the call may always run.
+ */
+export interface CallGuard {
+  test: Expr;
+  eq: string[];
+  negate?: boolean;
+}
+
 export interface Arg {
   name?: string;
   value: Expr;
@@ -85,7 +97,7 @@ export interface FnIR {
    * `seq` (optional, on calls and assigns alike): the order the frontend recorded them in, which is the
    * order they run in. Two events on one line (`const url = a; send(url)`) are ordered by it when both have one.
    */
-  calls: Array<{ expr: Extract<Expr, { k: "call" | "new" }>; at: SourceRef; seq?: number }>;
+  calls: Array<{ expr: Extract<Expr, { k: "call" | "new" }>; at: SourceRef; seq?: number; guard?: CallGuard[] }>;
   returns: Expr[];
   /** @GET("x"), [HttpGet("x")], #[Route] */
   annotations: Array<{ name: string; args: Arg[]; at: SourceRef }>;
