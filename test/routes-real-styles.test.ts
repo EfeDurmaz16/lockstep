@@ -253,6 +253,29 @@ describe("routes: call styles of a second vendor per language", () => {
     expect(shapes(result)).toEqual(["POST /v2.1/accounts high"]);
   });
 
+  it("never takes a content type for the path (checkout/checkout-sdk-go client/client.go:71)", () => {
+    const result = lex(
+      "go",
+      [
+        "package client",
+        "",
+        'import "net/http"',
+        "",
+        "func (a *ApiClient) GetWithContext(ctx context.Context, path string) error {",
+        '	req, err := a.buildRequest(ctx, http.MethodGet, path, nil, "application/json", nil, nil)',
+        "	return err",
+        "}",
+        "",
+        "func (a *ApiClient) PostForm(ctx context.Context, path string) error {",
+        '	req, err := a.buildRequest(ctx, http.MethodPost, path, nil, "application/x-www-form-urlencoded", nil, nil)',
+        "	return err",
+        "}",
+      ].join("\n"),
+    );
+    // OLD GET /application/json and POST /application/x-www-form-urlencoded with literal provenance, in a judged source.
+    expect(shapes(result).filter((shape) => shape.includes("application"))).toEqual([]);
+  });
+
   it("reports a request object handed to a transport (resend-php Email.php)", () => {
     const result = lex(
       "php",
