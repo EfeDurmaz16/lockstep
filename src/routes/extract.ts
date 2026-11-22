@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { LANGUAGES, type LanguageId } from "../lang.js";
-import { isSkippedDir, listSourceFiles, type SourceFile } from "../read/files.js";
+import { goModuleOf, isSkippedDir, listSourceFiles, type SourceFile } from "../read/files.js";
 import { readSdkIsolated } from "../read/isolate.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
 import { extractLexicalFile } from "./extract-lexical.js";
@@ -128,7 +128,7 @@ export function detectPackage(root: string): PackageIdentity | undefined {
   const goMod = [join(dir, "go.mod"), ...children.map((child) => join(dir, child, "go.mod"))].map((path) => ({ path, text: readIfExists(path) })).filter((entry) => entry.text);
   if (goMod.length) {
     // The deepest module path wins: a v2 folder is the current major version.
-    const best = goMod.map((entry) => ({ path: entry.path, module: /^module\s+(\S+)/m.exec(entry.text!)?.[1] })).filter((entry) => entry.module).sort((a, b) => b.module!.length - a.module!.length)[0];
+    const best = goMod.map((entry) => ({ path: entry.path, module: goModuleOf(entry.text!) })).filter((entry) => entry.module).sort((a, b) => b.module!.length - a.module!.length)[0];
     if (best?.module) return { registry: "go", name: best.module, manifest: relative(dir, best.path).split(sep).join("/") };
   }
   const gemspec = safeFiles(dir).find((name) => name.endsWith(".gemspec"));

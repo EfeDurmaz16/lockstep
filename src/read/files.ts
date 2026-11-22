@@ -69,10 +69,15 @@ const IMPORT_LANGUAGES = new Set<LanguageId>(["ts", "js", "python", "go"]);
 /** A file read for its imports only when it is this small; a larger one is read by the reader alone. */
 const IMPORT_SCAN_BYTES = 4 * 1024 * 1024;
 
+/** The module path a go.mod declares (`module example.com/x`, quotes allowed), or undefined. */
+export function goModuleOf(text: string): string | undefined {
+  return /^\s*module\s+("?)([^\s"]+)\1/m.exec(text)?.[2];
+}
+
 /** The module path of the root go.mod, for Go imports of the module's own packages. */
 function goModulePath(root: string): string | undefined {
   const text = readCapped(join(root, "go.mod"), 64 * 1024);
-  return text ? /^\s*module\s+(\S+)/m.exec(text)?.[1] : undefined;
+  return text ? goModuleOf(text) : undefined;
 }
 
 /**
