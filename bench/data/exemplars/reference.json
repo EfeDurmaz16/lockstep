@@ -1,0 +1,261 @@
+{
+  "schema": "bench.exemplar-reference/v1",
+  "instrumentGapCeiling": 0.1,
+  "exemplars": [
+    {
+      "exemplar": "gh",
+      "version": "v2.105.0",
+      "area": "cli",
+      "score": 0.3878,
+      "grade": "D",
+      "rows": 49,
+      "applicable": 49,
+      "pass": 11,
+      "partial": 16,
+      "fail": 15,
+      "unknown": 7,
+      "belowPass": 38,
+      "unruled": 0,
+      "stale": 0,
+      "open": 3,
+      "instrumentGaps": 7,
+      "instrumentGapShare": 0.1429,
+      "control": "fail",
+      "reasons": [
+        "3 rulings are open",
+        "7 instrument-gap rows are 14.3% of 49 applicable rows, over the 10% ceiling (at most 4)"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    },
+    {
+      "exemplar": "openai-node",
+      "version": "7.57.0",
+      "area": "docs",
+      "score": 0.6463,
+      "grade": "C",
+      "rows": 50,
+      "applicable": 41,
+      "pass": 23,
+      "partial": 7,
+      "fail": 4,
+      "unknown": 7,
+      "belowPass": 18,
+      "unruled": 0,
+      "stale": 0,
+      "open": 2,
+      "instrumentGaps": 7,
+      "instrumentGapShare": 0.1707,
+      "control": "fail",
+      "reasons": [
+        "2 rulings are open",
+        "7 instrument-gap rows are 17.1% of 41 applicable rows, over the 10% ceiling (at most 4)"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    },
+    {
+      "exemplar": "go-github",
+      "version": "v89.0.0",
+      "area": "go-sdk",
+      "score": 0.44,
+      "grade": "C",
+      "rows": 51,
+      "applicable": 50,
+      "pass": 16,
+      "partial": 12,
+      "fail": 11,
+      "unknown": 11,
+      "belowPass": 34,
+      "unruled": 0,
+      "stale": 0,
+      "open": 4,
+      "instrumentGaps": 11,
+      "instrumentGapShare": 0.22,
+      "control": "fail",
+      "reasons": [
+        "4 rulings are open",
+        "11 instrument-gap rows are 22.0% of 50 applicable rows, over the 10% ceiling (at most 5)"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    },
+    {
+      "exemplar": "stripe-go",
+      "version": "v87.1.0",
+      "area": "go-sdk",
+      "score": 0.5408,
+      "grade": "C",
+      "rows": 51,
+      "applicable": 49,
+      "pass": 19,
+      "partial": 15,
+      "fail": 7,
+      "unknown": 8,
+      "belowPass": 30,
+      "unruled": 0,
+      "stale": 0,
+      "open": 3,
+      "instrumentGaps": 8,
+      "instrumentGapShare": 0.1633,
+      "control": "fail",
+      "reasons": [
+        "3 rulings are open",
+        "8 instrument-gap rows are 16.3% of 49 applicable rows, over the 10% ceiling (at most 4)"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    },
+    {
+      "exemplar": "sentry-mcp",
+      "version": "0.49.0",
+      "area": "mcp",
+      "score": 0.3125,
+      "grade": "D",
+      "rows": 49,
+      "applicable": 48,
+      "pass": 9,
+      "partial": 12,
+      "fail": 12,
+      "unknown": 15,
+      "belowPass": 39,
+      "unruled": 0,
+      "stale": 0,
+      "open": 5,
+      "instrumentGaps": 15,
+      "instrumentGapShare": 0.3125,
+      "control": "fail",
+      "reasons": [
+        "5 rulings are open",
+        "15 instrument-gap rows are 31.3% of 48 applicable rows, over the 10% ceiling (at most 4)"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    },
+    {
+      "exemplar": "openai-python",
+      "version": "3.54.0",
+      "area": "py-sdk",
+      "score": 0.5816,
+      "grade": "C",
+      "rows": 50,
+      "applicable": 49,
+      "pass": 22,
+      "partial": 13,
+      "fail": 10,
+      "unknown": 4,
+      "belowPass": 27,
+      "unruled": 0,
+      "stale": 0,
+      "open": 2,
+      "instrumentGaps": 4,
+      "instrumentGapShare": 0.0816,
+      "control": "fail",
+      "reasons": [
+        "2 rulings are open"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    },
+    {
+      "exemplar": "openai-node",
+      "version": "7.57.0",
+      "area": "ts-sdk",
+      "score": 0.6667,
+      "grade": "C",
+      "rows": 51,
+      "applicable": 51,
+      "pass": 28,
+      "partial": 12,
+      "fail": 6,
+      "unknown": 5,
+      "belowPass": 23,
+      "unruled": 0,
+      "stale": 0,
+      "open": 2,
+      "instrumentGaps": 6,
+      "instrumentGapShare": 0.1176,
+      "control": "fail",
+      "reasons": [
+        "2 rulings are open",
+        "6 instrument-gap rows are 11.8% of 51 applicable rows, over the 10% ceiling (at most 5)"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    },
+    {
+      "exemplar": "stripe-node",
+      "version": "23.1.0",
+      "area": "ts-sdk",
+      "score": 0.4574,
+      "grade": "C",
+      "rows": 51,
+      "applicable": 47,
+      "pass": 17,
+      "partial": 9,
+      "fail": 13,
+      "unknown": 8,
+      "belowPass": 30,
+      "unruled": 0,
+      "stale": 0,
+      "open": 1,
+      "instrumentGaps": 8,
+      "instrumentGapShare": 0.1702,
+      "control": "fail",
+      "reasons": [
+        "1 rulings are open",
+        "8 instrument-gap rows are 17.0% of 47 applicable rows, over the 10% ceiling (at most 4)"
+      ],
+      "measured": {
+        "commit": "9996b80e718965d170f297bf25f51d91cb8b1086",
+        "dirty": false,
+        "at": "2026-11-22T21:47:09.312Z",
+        "tier": "merge",
+        "criteria": "d7b6736be688fbf780c394a3a8d22f4181dbae7b0698a4229460e0c64671f286",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+      }
+    }
+  ]
+}
