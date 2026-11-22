@@ -26,8 +26,10 @@ orders.items.add   POST /v1/orders/{id}/items  id.verb
     alt  orders.items.create  (crud: the author's verb is more specific than the inferred one)
 ```
 
-`lockstep names --json` prints the same per operation: the key, the
-operationId, the canonical name, and the name and path on each target.
+`lockstep names --json` prints the api, version and style, the summary (rule
+counts and the fallback names `--strict` refuses) and, per operation, the key,
+the operationId, the canonical name, and the name and path on each target.
+With `--why` each operation also carries its rule and decision trace.
 
 ## The rules, in order of authority
 
@@ -106,7 +108,14 @@ chain as accessors: `client.inboxes.threads.emails.reply(...)`. The flat
 namespace property (`client.inboxesThreadsEmails`) is the same object and
 stays. The flat spelling the kit would have had (`client.inboxes.replyThreadEmail`)
 stays too, marked deprecated for one major: a deprecated method in TypeScript
-and Python, and a deprecated CLI command that names the new one.
+and Python, and a deprecated CLI command that names the new one. Only a nested
+name (a chain of two or more) that nobody wrote down keeps one, and the alias
+is solved without the lock, so the first and the second generate write the
+same kit. An alias that would take a member its class already holds (another
+operation, a pager, or the accessor of a child namespace: Square's
+`inventory.batchRetrieveChanges`) is left out, because the class cannot hold
+both. When a flat spelling is the operation's own flat namespace and member,
+the flat namespace property above already resolves it and no alias is written.
 
 A kit that already has a `lockstep.lock` keeps the style its lock was written
 in. A lock whose names are all one resource deep keeps the kit flat, so an
