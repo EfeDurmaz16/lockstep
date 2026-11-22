@@ -10,8 +10,8 @@
 //
 // Other languages plug in through DECLARED_READERS, keyed by LanguageId (Python: __init__ exports and
 // the client class signature, design 2.12; built by the Python stage).
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import type { LanguageId } from "../../lang.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
@@ -205,10 +205,12 @@ function collectDts(root: string, hasEsm: boolean): string[] {
     const path = join(frame.dir, name);
     let stat;
     try {
-      stat = statSync(path);
+      // lstat: a symbolic link is never followed, so the walk stays inside the folder it was given.
+      stat = lstatSync(path);
     } catch {
       continue;
     }
+    if (stat.isSymbolicLink()) continue;
     if (stat.isDirectory()) {
       const next = open(path, frame.esm, frame.depth + 1);
       if (next) frames.push(next);
@@ -266,7 +268,27 @@ function manifestTypeCandidates(value: unknown, out: string[]): void {
   }
 }
 
-/** The declaration file a consumer's compiler would load for `import pkg from "pkg"`. */
+/**
+ * True when `path` names a file inside `root` with no symbolic link on the way, so its real path is
+ * the lexical one. The source being read is untrusted: a package.json `types` of "../outside.d.ts",
+ * an absolute path or a link out of the tree must never make the reader open a file outside it.
+ */
+export function insideRoot(root: string, path: string, options: { links?: boolean } = {}): boolean {
+  const rel = relative(resolve(root), resolve(path));
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return false;
+  let realRoot: string;
+  let real: string;
+  try {
+    realRoot = realpathSync(root);
+    real = realpathSync(path);
+  } catch {
+    return false;
+  }
+  if (options.links) return real.startsWith(realRoot + sep);
+  return real === join(realRoot, rel);
+}
+
+/** The declaration file a consumer's compiler would load for `import pkg from "pkg"`, never one outside pkgDir. */
 export function packageTypesEntry(pkgDir: string): string | undefined {
   const candidates: string[] = [];
   try {
@@ -284,7 +306,7 @@ export function packageTypesEntry(pkgDir: string): string | undefined {
   candidates.push("index.d.ts", "dist/index.d.ts", "dist/cjs/index.d.ts", "dist/esm/index.d.ts");
   for (const candidate of candidates) {
     const path = resolve(pkgDir, candidate);
-    if (existsSync(path)) return path;
+    if (existsSync(path) && insideRoot(pkgDir, path)) return path;
   }
   return undefined;
 }
@@ -312,9 +334,44 @@ interface EntryRead {
   checker: ts.TypeChecker;
 }
 
+/**
+ * A compiler host that serves only the default library files of the TypeScript package Lockstep runs
+ * and files inside the allowed roots. The declarations are untrusted input: imports, `/// <reference>`
+ * paths, symbolic links and an ancestor node_modules must not make the checker read anything outside
+ * the package (or adapt's own install folder, whose packages are linked by npm, so links that stay
+ * inside it are allowed there).
+ */
+function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): ts.CompilerHost {
+  const base = ts.createCompilerHost(ENTRY_COMPILER_OPTIONS, true);
+  const libDir = dirname(ts.getDefaultLibFilePath(ENTRY_COMPILER_OPTIONS));
+  const cache = new Map<string, boolean>();
+  const allowed = (fileName: string): boolean => {
+    const path = resolve(fileName);
+    const known = cache.get(path);
+    if (known !== undefined) return known;
+    const ok = dirname(path) === libDir || roots.some((root) => insideRoot(root.dir, path, { links: root.links }));
+    cache.set(path, ok);
+    return ok;
+  };
+  const allowedDir = (dir: string): boolean => {
+    const path = resolve(dir);
+    return path === libDir || roots.some((root) => path === resolve(root.dir) || insideRoot(root.dir, path, { links: root.links }));
+  };
+  return {
+    ...base,
+    fileExists: (fileName) => allowed(fileName) && base.fileExists(fileName),
+    readFile: (fileName) => (allowed(fileName) ? base.readFile(fileName) : undefined),
+    getSourceFile: (fileName, languageVersion, onError, shouldCreate) => (allowed(fileName) ? base.getSourceFile(fileName, languageVersion, onError, shouldCreate) : undefined),
+    directoryExists: (dir) => allowedDir(dir) && (base.directoryExists?.(dir) ?? existsSync(dir)),
+    getDirectories: (dir) => (allowedDir(dir) ? (base.getDirectories?.(dir) ?? []) : []),
+    // realpath is the identity: a link is never resolved to a target outside the roots.
+    realpath: (path) => path,
+  };
+}
+
 /** Every export of the entry that constructs something, with its call paths, best first. */
-function readEntry(entry: string): EntryRead | undefined {
-  const program = ts.createProgram([entry], ENTRY_COMPILER_OPTIONS);
+function readEntry(entry: string, allowedRoots: ReadonlyArray<{ dir: string; links: boolean }>): EntryRead | undefined {
+  const program = ts.createProgram({ rootNames: [entry], options: ENTRY_COMPILER_OPTIONS, host: containedHost(allowedRoots) });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(entry);
   const moduleSymbol = source ? checker.getSymbolAtLocation(source) : undefined;
@@ -392,14 +449,19 @@ function walkInstance(program: ts.Program, checker: ts.TypeChecker, instance: ts
  * constructor runs: prototype getters that lazily build a sub-client are just typed members here,
  * which an instantiated object hides.
  */
-export function declarationPathsFromEntry(entry: string): string[] {
-  return readEntry(entry)?.roots[0]?.paths ?? [];
+export function declarationPathsFromEntry(entry: string, roots: ReadonlyArray<{ dir: string; links: boolean }> = [{ dir: dirname(entry), links: false }]): string[] {
+  return readEntry(entry, roots)?.roots[0]?.paths ?? [];
+}
+
+/** The folders a package's declarations may be read from: the package, and adapt's install folder when there is one. */
+function entryRoots(pkgDir: string, sandbox?: string): Array<{ dir: string; links: boolean }> {
+  return [{ dir: pkgDir, links: false }, ...(sandbox ? [{ dir: sandbox, links: true }] : [])];
 }
 
 export function declarationPathsForPackage(pkgDir: string, sandbox?: string): string[] {
   const entry = packageTypesEntry(pkgDir);
   if (entry) {
-    const fromEntry = declarationPathsFromEntry(entry);
+    const fromEntry = declarationPathsFromEntry(entry, entryRoots(pkgDir, sandbox));
     if (fromEntry.length > 0) return fromEntry;
   }
   const extras: string[] = [];
@@ -483,7 +545,7 @@ function declaredCtor(checker: ts.TypeChecker, symbol: ts.Symbol): CtorArg[] | u
 
 function typescriptDeclared(root: string, options: DeclaredOptions): DeclaredSurface | undefined {
   const entry = packageTypesEntry(root);
-  const read = entry ? readEntry(entry) : undefined;
+  const read = entry ? readEntry(entry, entryRoots(root, options.sandbox)) : undefined;
   const best = read?.roots[0];
   if (read && best && best.paths.length > 0) {
     const ctor = declaredCtor(read.checker, best.symbol);

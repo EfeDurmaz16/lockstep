@@ -2,7 +2,7 @@
 // builds the client, from the package's .d.ts entry (package.json types and exports map) and, with no
 // declarations, from the lowered source alone. TypeScript fixtures are synthetic, under test/fixtures/read/ts;
 // the Python ones are excerpts of pinned repositories under test/fixtures/read/python.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -52,6 +52,40 @@ describe("declaredSurface: the package's .d.ts entry", () => {
     // Python's reader is added by its own stage; until then the language has none.
     expect(declaredSurface(entryFixture("types-field"), "python")).toBeUndefined();
     expect(declaredSurface(entryFixture("types-field"), "go")).toBeUndefined();
+  });
+
+  it("never reads a declaration outside the package: a types path out of the tree, an import out of it, or a link", () => {
+    const top = mkdtempSync(join(tmpdir(), "lockstep-entry-out-"));
+    try {
+      const outside = join(top, "outside");
+      mkdirSync(outside);
+      writeFileSync(join(outside, "secret.d.ts"), "export declare class OutsideSecretClient { constructor(options: { apiKey: string }); things: { list(): Promise<unknown> }; }\n");
+      // 1. package.json types points out of the package.
+      const escape = join(top, "escape");
+      mkdirSync(escape);
+      writeFileSync(join(escape, "package.json"), JSON.stringify({ name: "escape", types: "../outside/secret.d.ts" }));
+      expect(packageTypesEntry(escape)).toBeUndefined();
+      expect(declaredSurface(escape, "ts")).toBeUndefined();
+      // 2. the entry is inside, but re-exports a class from outside: the import is not served.
+      const reexport = join(top, "reexport");
+      mkdirSync(reexport);
+      writeFileSync(join(reexport, "package.json"), JSON.stringify({ name: "reexport", types: "index.d.ts" }));
+      writeFileSync(join(reexport, "index.d.ts"), 'export { OutsideSecretClient } from "../outside/secret";\n');
+      expect(packageTypesEntry(reexport)).toBe(join(reexport, "index.d.ts"));
+      expect(declaredSurface(reexport, "ts")?.root).toBeUndefined();
+      expect(declaredSurface(reexport, "ts")?.callPaths ?? []).toEqual([]);
+      // 3. a link inside the package to the outside file is neither an entry nor walked.
+      const linked = join(top, "linked");
+      mkdirSync(linked);
+      writeFileSync(join(linked, "package.json"), JSON.stringify({ name: "linked", types: "index.d.ts" }));
+      symlinkSync(join(outside, "secret.d.ts"), join(linked, "index.d.ts"));
+      symlinkSync(outside, join(linked, "types"));
+      expect(packageTypesEntry(linked)).toBeUndefined();
+      expect(hasDeclarations(linked)).toBe(false);
+      expect(declaredSurface(linked, "ts")).toBeUndefined();
+    } finally {
+      rmSync(top, { recursive: true, force: true });
+    }
   });
 
   it("falls back to every .d.ts in the package when the entry declares no client", () => {
