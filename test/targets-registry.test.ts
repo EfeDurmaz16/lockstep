@@ -21,6 +21,7 @@ import {
   TS_TYPE_RESERVED,
   type NameRole,
 } from "../src/client/targets/registry.js";
+import { typePascalOf } from "../src/client/names/collisions.js";
 import { goExported, kebab, pyMember, snake, tsMember } from "../src/client/names/words.js";
 import * as ident from "../src/ident.js";
 import * as pyNames from "../src/py-sdk/names.js";
@@ -116,11 +117,12 @@ describe("target registry", () => {
     expect(pyNames.pyModuleName("type")).toBe("type_");
   });
 
-  test("the runtime's own type names are the ones src/legacy-emit/shared.ts holds, until it re-exports these", () => {
-    // The registry holds a copy (spellTypes and the resource class names read it; src/client may not import legacy-emit).
-    expect(GENERATED_ERROR_TYPES).toEqual(shared.GENERATED_ERROR_TYPES);
-    expect(GENERATED_TS_RUNTIME_TYPES).toEqual(shared.GENERATED_TS_RUNTIME_TYPES);
-    expect(GENERATED_PY_RUNTIME_TYPES).toEqual(shared.GENERATED_PY_RUNTIME_TYPES);
+  test("the runtime's own type names and the pascal rule have one copy, which src/legacy-emit/shared.ts re-exports", () => {
+    // spellTypes and the resource class names read the registry; the legacy emitters read the same arrays.
+    expect(shared.GENERATED_ERROR_TYPES).toBe(GENERATED_ERROR_TYPES);
+    expect(shared.GENERATED_TS_RUNTIME_TYPES).toBe(GENERATED_TS_RUNTIME_TYPES);
+    expect(shared.GENERATED_PY_RUNTIME_TYPES).toBe(GENERATED_PY_RUNTIME_TYPES);
+    expect(shared.pascalTypeName).toBe(typePascalOf);
   });
 
   test("the profiles hold the moved data", () => {

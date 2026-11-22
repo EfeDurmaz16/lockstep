@@ -196,8 +196,7 @@ export const PYDANTIC_MODEL_RESERVED = new Set([
 
 /**
  * Type and class names the generated TypeScript and Python runtimes declare themselves, so no schema type and no
- * resource class may take one. Copied from src/legacy-emit/shared.ts, which keeps its own definition until
- * m1-switch makes it re-export these (test/targets-registry.test.ts holds the two copies equal until then).
+ * resource class may take one. The one copy: src/legacy-emit/shared.ts re-exports these.
  */
 export const GENERATED_ERROR_TYPES = [
   "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",

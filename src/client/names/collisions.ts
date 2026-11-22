@@ -792,7 +792,7 @@ export function fieldIdOf(location: ParamLocation | "body", wire?: string): stri
   return wire === undefined ? "body" : `${location}:${wire}`;
 }
 
-/** pascalTypeName (src/legacy-emit/shared.ts): the identifier with each `_` word capitalized and the `_` dropped. */
+/** The identifier with each `_` word capitalized and the `_` dropped. src/legacy-emit/shared.ts re-exports it as pascalTypeName. */
 export function typePascalOf(raw: string): string {
   return jsIdent(raw).replace(/(^|_)([A-Za-z0-9])/g, (_, __, ch: string) => ch.toUpperCase()).replace(/_/g, "") || "Op";
 }

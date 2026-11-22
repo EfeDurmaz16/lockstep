@@ -1,5 +1,6 @@
 import { type ApiIR, type Operation, type Param, type Resource, type Schema, IDEMPOTENCY_HEADER, SAFE_METHODS } from "../ir.js";
 import { jsIdent } from "../ident.js";
+import { typePascalOf } from "../client/names/collisions.js";
 import { declaredArg, dispatchParams, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "../schema.js";
 import { seedId } from "../serve.js";
 import { lookupUnit, operationSourceHash, operationUnitKey, type LockDocs, type Lockfile } from "../lockfile.js";
@@ -10,27 +11,12 @@ export const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.st
 export const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
 /**
- * Error classes the generated module always emits at module scope (both languages use these
- * exact names). A vendor schema that sanitizes to one of them would produce two declarations
- * of the same identifier (TS2300 / TS2415), so schema naming reserves them.
+ * Error classes and runtime types the generated modules declare themselves, so
+ * schema naming reserves them (a vendor schema that sanitizes to one would
+ * declare the same identifier twice, TS2300 / TS2415). Defined in the target
+ * registry, which the client model's type names read too.
  */
-export const GENERATED_ERROR_TYPES = [
-  "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
-  "BadRequestError", "UnprocessableEntityError", "TimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
-  "InternalServerError", "ResponseDecodeError", "NotFoundError", "ConflictError",
-  "LogicalError", "GraphqlError", "ValidationError",
-];
-export const GENERATED_TS_RUNTIME_TYPES = [
-  "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
-  "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
-  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream", "PagePromise", "ListPage",
-  "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
-];
-export const GENERATED_PY_RUNTIME_TYPES = [
-  "ApiResponse", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential", "AuthProvider",
-  "AsyncAuthProvider", "AuthConfig", "AsyncAuthConfig", "RetryContext", "Backoff", "AsyncBackoff",
-  "Sleep", "AsyncSleep", "AuthProviderError", "UnprocessableEntityError",
-];
+export { GENERATED_ERROR_TYPES, GENERATED_PY_RUNTIME_TYPES, GENERATED_TS_RUNTIME_TYPES } from "../client/targets/registry.js";
 
 /** Client members and operation control names the runtimes own: defined in the target registry. */
 export { JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, TS_OPERATION_CONTROL_NAMES } from "../client/targets/registry.js";
@@ -65,14 +51,11 @@ export function schemaTypeName(name: string): string {
 /** A status code reads as itself: `Error402`, `Error4XX`, `ErrorDefault`. */
 export function statusSeg(code: string): string {
   const clean = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  return /^\d/.test(clean) ? clean : pascalTypeName(clean.toLowerCase());
+  return /^\d/.test(clean) ? clean : typePascalOf(clean.toLowerCase());
 }
 
-export function pascalTypeName(raw: string): string {
-  const ident = jsIdent(raw);
-  const pascal = ident.replace(/(^|_)([A-Za-z0-9])/g, (_, __, ch: string) => ch.toUpperCase()).replace(/_/g, "");
-  return pascal || "Op";
-}
+/** The identifier with each `_` word capitalized and the `_` dropped. One rule, in src/client/names/collisions.ts. */
+export { typePascalOf as pascalTypeName };
 
 export function namedType(schema: Schema, aliases: Map<string, string>): string | undefined {
   if (schema.kind === "ref") return aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
