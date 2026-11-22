@@ -1,7 +1,7 @@
 // Synthetic programs, written as ProgramFacts, for the value-flow idioms the evaluator must read. Each
 // one imitates the shape of a pattern named in understand-readers.md and exemplar-code-reading.md; the
 // names are the pattern's, the code is ours (no third-party source is copied).
-import type { ProgramFacts } from "../../../../src/read/facts.js";
+import type { Expr, ProgramFacts } from "../../../../src/read/facts.js";
 import type { SinkRow } from "../../../../src/read/sinks/types.js";
 import { assign, classWith, concat, cond, enumOf, fn, fmt, imp, lambda, loopJoin, named, nul, obj, on, param, program, ret, run } from "./build.js";
 
@@ -287,7 +287,8 @@ export function defaultVerb(): ProgramFacts {
         visibility: "private",
         line: 4,
         params: ["path", { name: "verb", default: nul() }],
-        body: [assign("method", cond(param(1, "verb"), base.path("HttpMethod.Get", 5)), 5), ret(base.call(base.v("fetch", 6), [param(0, "path"), obj({ method: base.v("method", 6) })], 6))],
+        // method = verb ?? HttpMethod.Get: the operator is recorded (facts.ts cond.short), as the TypeScript frontend writes it.
+        body: [assign("method", { ...cond(param(1, "verb"), base.path("HttpMethod.Get", 5)), short: "nullish" } as Expr, 5), ret(base.call(base.v("fetch", 6), [param(0, "path"), obj({ method: base.v("method", 6) })], 6))],
       }),
     (owner) =>
       fn(base.file, "request", {

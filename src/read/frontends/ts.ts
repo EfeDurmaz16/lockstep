@@ -22,7 +22,14 @@
 // - `x += e` is an append; `parts.push(a, b)` is one append per argument. Inside `for (const s of
 //   segs)`, `path += "/" + s` is path = loopJoin(seed path, each s, over segs, sep "/").
 // - Template literals and tagged templates are concat (the tag is dropped: stainless path`/x/${id}`);
-//   `a || b` and `a ?? b` are cond; `a && b` is b; `(0, f)(x)` (compiled imports) calls f.
+//   `a || b` and `a ?? b` are cond with `short` "or" or "nullish" (a destructuring default is nullish);
+//   `t ? a : b` is cond with `test`; `a && b` is b; `(0, f)(x)` (compiled imports) calls f.
+// - A regular expression literal is new RegExp(source, flags), not recorded as a call.
+// - Every call and assignment carries `seq`, the order it was recorded in, which is the order it runs in.
+// - A loop body (for, for-of, for-in, while) is one arm of a conditional with no else: it may not run. A
+//   loop join stays a plain assignment. A do-while body runs at least once and is plain.
+// - `export { a as b } from`, `export * from` and `export * as ns from` are also ImportIRs with `reexport`.
+// - A field set to a lambda (or `x ?? lambda`) in any method is a field value, not only in the constructor.
 // - Downlevelled async (return __awaiter(this, ..., function* () { body })) is read as the body.
 // - ImportIR.from is the rel path of the imported file when the specifier resolves to a lowered file
 //   (./x.js meaning x.ts, a folder's index, the package's own name), else the specifier as written.
@@ -71,6 +78,8 @@ interface FnState {
   branch: number | undefined;
   arms: Arm[];
   loop: { name: string; over: Expr } | undefined;
+  /** The next FnIR seq: calls and assigns numbered in the order they are recorded, the order they run in. */
+  seq: number;
 }
 
 interface Work {
@@ -306,6 +315,11 @@ function addImport(cx: Cx, local: string, spec: string, imported: string): void 
   cx.f.importsByLocal.set(local, ir);
 }
 
+/** A re-export as an ImportIR the program index follows: `export { a as b } from "./x"`, `export * from "./x"`. */
+function addReexport(cx: Cx, exported: string, from: string, imported: string): void {
+  cx.p.imports.push({ file: cx.f.rel, local: exported, from, imported, reexport: true });
+}
+
 // ---- functions -------------------------------------------------------------------------------
 
 function newFn(cx: Cx, init: { name: string; owner?: string; qual: string; node: ts.Node; visibility: FnIR["visibility"]; isStatic?: boolean; isAsync?: boolean; isModule?: boolean }): FnState {
@@ -327,7 +341,7 @@ function newFn(cx: Cx, init: { name: string; owner?: string; qual: string; node:
     annotations: [],
   };
   cx.p.fns.push(ir);
-  return { ir, qual: init.qual, isModule: init.isModule ?? false, params: new Map(), reassigned: new Set(), branches: 0, branch: undefined, arms: [], loop: undefined };
+  return { ir, qual: init.qual, isModule: init.isModule ?? false, params: new Map(), reassigned: new Set(), branches: 0, branch: undefined, arms: [], loop: undefined, seq: 0 };
 }
 
 function moduleFn(cx: Cx): FnState {
@@ -434,7 +448,7 @@ function paramRef(fn: FnState, name: string, index: number): Expr {
 function recordAssign(cx: Cx, target: string, value: Expr, at: SourceRef, append: boolean, declaration: boolean): void {
   const fn = cx.fn;
   if (!fn) return;
-  fn.ir.assigns.push({ target, value, at, ...(fn.branch !== undefined ? { branch: fn.branch } : {}), ...(append ? { append: true } : {}) });
+  fn.ir.assigns.push({ target, value, at, ...(fn.branch !== undefined ? { branch: fn.branch } : {}), ...(append ? { append: true } : {}), seq: fn.seq++ });
   if (!declaration) for (const arm of fn.arms) arm.targets.add(target);
 }
 
@@ -458,7 +472,8 @@ function destructure(cx: Cx, pattern: ts.BindingPattern | ts.ObjectLiteralExpres
       if (target) recordAssign(cx, target, value, refOf(cx.f, name), false, declaration);
     }
   };
-  const withDefault = (value: Expr, init: ts.Expression | undefined): Expr => (init ? { k: "cond", branches: [value, lowerExpr(cx, init, depth + 1)] } : value);
+  // A destructuring default applies when the value is undefined: nullish.
+  const withDefault = (value: Expr, init: ts.Expression | undefined): Expr => (init ? { k: "cond", branches: [value, lowerExpr(cx, init, depth + 1)], short: "nullish" } : value);
   if (ts.isObjectBindingPattern(pattern)) {
     for (const element of pattern.elements) {
       if (element.dotDotDotToken) {
@@ -553,7 +568,7 @@ function lowerAssignment(cx: Cx, node: ts.BinaryExpression, depth: number): Expr
     return value;
   }
   if (op === ts.SyntaxKind.QuestionQuestionEqualsToken || op === ts.SyntaxKind.BarBarEqualsToken) {
-    const merged: Expr = { k: "cond", branches: [targetExpr(cx.fn, target, at), value] };
+    const merged: Expr = { k: "cond", branches: [targetExpr(cx.fn, target, at), value], short: op === ts.SyntaxKind.QuestionQuestionEqualsToken ? "nullish" : "or" };
     recordAssign(cx, target, merged, at, false, false);
     return merged;
   }
@@ -593,7 +608,10 @@ function exportValue(cx: Cx, name: string, value: ts.Expression): void {
   const required = requireOf(value);
   if (required) {
     const from = resolveSpec(cx.p, f.rel, required.spec);
-    if (from) f.exportsFrom.set(name, { from, imported: required.imported === "*" ? "default" : required.imported });
+    if (from) {
+      f.exportsFrom.set(name, { from, imported: required.imported === "*" ? "default" : required.imported });
+      addReexport(cx, name, from, required.imported === "*" ? "default" : required.imported);
+    }
     return;
   }
   if (ts.isClassExpression(value)) {
@@ -686,7 +704,7 @@ function templateOf(cx: Cx, node: ts.TemplateLiteral, depth: number): Expr {
 }
 
 function recordCall(cx: Cx, call: Call): Call {
-  cx.fn?.ir.calls.push({ expr: call, at: call.at });
+  if (cx.fn) cx.fn.ir.calls.push({ expr: call, at: call.at, seq: cx.fn.seq++ });
   return call;
 }
 
@@ -697,7 +715,10 @@ function moduleCall(cx: Cx, node: ts.CallExpression): boolean {
   if (/(^|\.)__exportStar$|(^|\.)__export$/.test(callee) && first) {
     const required = requireOf(first);
     const from = required ? resolveSpec(cx.p, cx.f.rel, required.spec) : undefined;
-    if (from) cx.f.stars.push(from);
+    if (from) {
+      cx.f.stars.push(from);
+      addReexport(cx, "*", from, "*");
+    }
     return Boolean(required);
   }
   if (callee === "Object.defineProperty" && first && ts.isIdentifier(unwrap(first)) && (unwrap(first) as ts.Identifier).text === "exports" && second && ts.isStringLiteralLike(second) && third && ts.isObjectLiteralExpression(unwrap(third))) {
@@ -711,13 +732,18 @@ function moduleCall(cx: Cx, node: ts.CallExpression): boolean {
     if (required) {
       const from = resolveSpec(cx.p, cx.f.rel, required.spec) ?? required.spec;
       cx.f.lazy.set(second.text, from);
-      if (cx.p.fileSet.has(from)) cx.f.exportsFrom.set(second.text, { from, imported: required.imported === "*" ? "default" : required.imported });
+      if (cx.p.fileSet.has(from)) {
+        cx.f.exportsFrom.set(second.text, { from, imported: required.imported === "*" ? "default" : required.imported });
+        addReexport(cx, second.text, from, required.imported === "*" ? "default" : required.imported);
+      }
       return true;
     }
     if (ts.isPropertyAccessExpression(inner) && ts.isIdentifier(inner.expression)) {
       const imported = cx.f.importsByLocal.get(inner.expression.text);
-      if (imported) cx.f.exportsFrom.set(second.text, { from: imported.from, imported: inner.name.text });
-      else cx.f.exportsLocal.set(second.text, inner.name.text);
+      if (imported) {
+        cx.f.exportsFrom.set(second.text, { from: imported.from, imported: inner.name.text });
+        addReexport(cx, second.text, imported.from, inner.name.text);
+      } else cx.f.exportsLocal.set(second.text, inner.name.text);
       return true;
     }
     if (ts.isIdentifier(inner)) {
@@ -787,7 +813,12 @@ function lowerExpr(cx: Cx, input: ts.Expression, depth: number, hint?: Hint): Ex
     if (op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment) return lowerAssignment(cx, node, depth);
     if (op === ts.SyntaxKind.PlusToken) return concatOf(chain(node, [ts.SyntaxKind.PlusToken]).map((part) => lowerExpr(cx, part, depth + 1)), refOf(f, node));
     if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
-      return { k: "cond", branches: chain(node, [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken]).map((part) => lowerExpr(cx, part, depth + 1)) };
+      // a || b || c and a ?? b ?? c keep their operator; a chain that mixes them is a plain cond.
+      const or = chain(node, [ts.SyntaxKind.BarBarToken]);
+      const nullish = chain(node, [ts.SyntaxKind.QuestionQuestionToken]);
+      const mixed = chain(node, [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken]);
+      const short = mixed.length === or.length ? "or" : mixed.length === nullish.length ? "nullish" : undefined;
+      return { k: "cond", branches: mixed.map((part) => lowerExpr(cx, part, depth + 1)), ...(short ? { short } : {}) };
     }
     if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
       lowerExpr(cx, node.left, depth + 1);
@@ -802,8 +833,8 @@ function lowerExpr(cx: Cx, input: ts.Expression, depth: number, hint?: Hint): Ex
     return unknownOf(f, node);
   }
   if (ts.isConditionalExpression(node)) {
-    lowerExpr(cx, node.condition, depth + 1);
-    return { k: "cond", branches: [lowerExpr(cx, node.whenTrue, depth + 1), lowerExpr(cx, node.whenFalse, depth + 1)] };
+    const test = lowerExpr(cx, node.condition, depth + 1);
+    return { k: "cond", branches: [lowerExpr(cx, node.whenTrue, depth + 1), lowerExpr(cx, node.whenFalse, depth + 1)], test };
   }
   if (ts.isObjectLiteralExpression(node)) return lowerObject(cx, node, depth, hint);
   if (ts.isArrayLiteralExpression(node)) return { k: "arr", items: node.elements.map((item) => (ts.isSpreadElement(item) ? lowerExpr(cx, item.expression, depth + 1) : lowerExpr(cx, item, depth + 1))) };
@@ -814,6 +845,11 @@ function lowerExpr(cx: Cx, input: ts.Expression, depth: number, hint?: Hint): Ex
     return { k: "null" };
   }
   if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) return { k: "num", v: -Number(node.operand.text) };
+  // /\/$/g is new RegExp("\\/$", "g"): the evaluator applies it in replace(). Not a call of the program.
+  if (ts.isRegularExpressionLiteral(node)) {
+    const match = /^\/(.*)\/([a-z]*)$/s.exec(node.text);
+    if (match) return { k: "new", type: "RegExp", args: [{ value: { k: "lit", v: match[1]!, at: refOf(f, node) } }, { value: { k: "lit", v: match[2]!, at: refOf(f, node) } }], at: refOf(f, node) };
+  }
   if (ts.isYieldExpression(node)) return node.expression ? lowerExpr(cx, node.expression, depth + 1) : { k: "null" };
   if (ts.isSpreadElement(node)) return lowerExpr(cx, node.expression, depth + 1);
   // Anything else (typeof, delete, ++, comparisons, JSX, regular expressions): its calls still count.
@@ -925,8 +961,17 @@ function lowerEnum(cx: Cx, node: ts.EnumDeclaration): void {
   if (hasModifier(node, ts.SyntaxKind.ExportKeyword)) cx.f.exportsLocal.set(node.name.text, node.name.text);
 }
 
+/**
+ * A loop body may run zero times: one arm of a conditional with no else, so a name it reassigns keeps its
+ * earlier value as an alternative (`req = await hook(req)` in a loop over hooks). A loop join
+ * (`path += "/" + s` over a list) stays a plain assignment: it already reads every element and the empty list.
+ */
+function lowerLoopBody(cx: Cx, body: ts.Statement, end: ts.Node, depth: number): void {
+  lowerArms(cx, [statementsOf(body)], false, end, depth, true);
+}
+
 /** Arms of one conditional, each lowered under its own branch id, then the synthetic T = T assigns. */
-function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaustive: boolean, end: ts.Node, depth: number): void {
+function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaustive: boolean, end: ts.Node, depth: number, loop = false): void {
   const fn = cx.fn;
   if (!fn) return;
   const saved = { branch: fn.branch, arms: fn.arms };
@@ -937,7 +982,15 @@ function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaust
     states.push(arm);
     fn.branch = arm.id;
     fn.arms = [...saved.arms, arm];
+    const first = fn.ir.assigns.length;
     for (const statement of statements) lowerStatement(cx, statement, depth + 1);
+    if (loop) {
+      for (const assign of fn.ir.assigns.slice(first)) {
+        if (assign.value.k !== "loopJoin" || assign.branch !== arm.id) continue;
+        delete assign.branch;
+        arm.targets.delete(assign.target);
+      }
+    }
   }
   if (!exhaustive) {
     fn.branches += 1;
@@ -949,7 +1002,7 @@ function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaust
   const at: SourceRef = { file: cx.f.rel, line: cx.f.sf.getLineAndCharacterOfPosition(end.getEnd()).line + 1 };
   for (const arm of states) {
     for (const target of targets) {
-      if (!arm.targets.has(target)) fn.ir.assigns.push({ target, value: targetExpr(cx.fn, target, at), at, branch: arm.id });
+      if (!arm.targets.has(target)) fn.ir.assigns.push({ target, value: targetExpr(cx.fn, target, at), at, branch: arm.id, seq: fn.seq++ });
     }
   }
 }
@@ -1005,7 +1058,7 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
     const declared = ts.isVariableDeclarationList(init) && init.declarations.length === 1 && ts.isIdentifier(init.declarations[0]!.name) ? init.declarations[0]!.name.text : undefined;
     const saved = fn?.loop;
     if (fn && declared && ts.isForOfStatement(statement)) fn.loop = { name: declared, over };
-    lowerStatement(cx, statement.statement, depth + 1);
+    lowerLoopBody(cx, statement.statement, statement, depth);
     if (fn) fn.loop = saved;
   } else if (ts.isForStatement(statement)) {
     const init = statement.initializer;
@@ -1013,8 +1066,12 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
     else if (init) lowerExpr(cx, init, 0);
     if (statement.condition) lowerExpr(cx, statement.condition, 0);
     if (statement.incrementor) lowerExpr(cx, statement.incrementor, 0);
-    lowerStatement(cx, statement.statement, depth + 1);
-  } else if (ts.isWhileStatement(statement) || ts.isDoStatement(statement)) {
+    lowerLoopBody(cx, statement.statement, statement, depth);
+  } else if (ts.isWhileStatement(statement)) {
+    lowerExpr(cx, statement.expression, 0);
+    lowerLoopBody(cx, statement.statement, statement, depth);
+  } else if (ts.isDoStatement(statement)) {
+    // A do-while body runs at least once: its assignments are plain.
     lowerExpr(cx, statement.expression, 0);
     lowerStatement(cx, statement.statement, depth + 1);
   } else if (ts.isTryStatement(statement)) {
@@ -1088,14 +1145,22 @@ function lowerModuleStatement(cx: Cx, statement: ts.ImportDeclaration | ts.Expor
     const from = spec !== undefined ? resolveSpec(cx.p, f.rel, spec) ?? spec : undefined;
     const clause = statement.exportClause;
     if (!clause) {
-      if (from !== undefined) f.stars.push(from);
+      if (from !== undefined) {
+        f.stars.push(from);
+        addReexport(cx, "*", from, "*");
+      }
     } else if (ts.isNamespaceExport(clause)) {
-      if (from !== undefined) f.exportsFrom.set(clause.name.text, { from, imported: "*" });
+      if (from !== undefined) {
+        f.exportsFrom.set(clause.name.text, { from, imported: "*" });
+        addReexport(cx, clause.name.text, from, "*");
+      }
     } else {
       for (const element of clause.elements) {
         const local = (element.propertyName ?? element.name).text;
-        if (from !== undefined) f.exportsFrom.set(element.name.text, { from, imported: local });
-        else f.exportsLocal.set(element.name.text, local);
+        if (from !== undefined) {
+          f.exportsFrom.set(element.name.text, { from, imported: local });
+          addReexport(cx, element.name.text, from, local);
+        } else f.exportsLocal.set(element.name.text, local);
       }
     }
   } else {
@@ -1204,7 +1269,9 @@ function finishClasses(p: Program, f: FileState, fileFns: readonly FnIR[]): void
         const match = /^this\.([\w$#]+)$/.exec(assign.target);
         if (!match || assign.append) continue;
         const lazyNew = assign.value.k === "new" || (assign.value.k === "cond" && assign.value.branches.some((branch) => branch.k === "new"));
-        if (!constructing && !lazyNew) continue;
+        // this.client = options.fetch ?? ((input, init) => fetch(input, init)), set in an init method.
+        const lambda = assign.value.k === "lambda" || (assign.value.k === "cond" && assign.value.branches.some((branch) => branch.k === "lambda"));
+        if (!constructing && !lazyNew && !lambda) continue;
         const existing = cls.fields.find((field) => field.name === match[1]);
         if (!existing) cls.fields.push({ name: match[1]!, value: assign.value });
         else if (existing.value === undefined) existing.value = assign.value;

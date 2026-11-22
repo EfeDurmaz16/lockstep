@@ -1,0 +1,14 @@
+// Trimmed from resend/resend-node ebbf51acba963b06a7028f0f636d427d790fea82 (MIT), src/broadcasts/broadcasts.ts:
+// the path carries a query string a helper builds; the path is read, the unseen query is cut off.
+import type { Resend } from '../resend';
+
+export class Broadcasts {
+  constructor(private readonly resend: Resend) {}
+
+  async recipients(id: string, options: ListBroadcastRecipientsOptions, requestOptions: RequestOptions = {}) {
+    const queryString = buildRecipientsQuery(options as ListBroadcastRecipientsOptions);
+    const url = `/broadcasts/${id}/recipients?${queryString}`;
+    const data = await this.resend.get(url, requestOptions);
+    return data;
+  }
+}

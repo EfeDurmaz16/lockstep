@@ -1,0 +1,11 @@
+// File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
+// Trimmed from openai/openai-node 015ddc917420df528d19866c135634cd7e5f8e3a (Apache-2.0), src/core/resource.ts.
+import type { OpenAI } from '../client';
+
+export abstract class APIResource {
+  protected _client: OpenAI;
+
+  constructor(client: OpenAI) {
+    this._client = client;
+  }
+}

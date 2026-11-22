@@ -46,4 +46,15 @@ export interface SinkRow {
   body?: ValueSource;
   /** The only value; kept as a column so a later source of rows is visible. */
   provenance: "manual";
+  /**
+   * The call sends a request object another row of the same runtime already read (Speakeasy
+   * `client._do(req)` after `client._createRequest(...)`): it is bound, so the runtime below it is not
+   * followed, and it adds no send and no unread site of its own. Optional; absent means the row reads a request.
+   */
+  forwardsRead?: boolean;
+  /**
+   * The row applies only to a call no resolution rule binds to a function of the package: `this.fetch(url,
+   * init)` reads as fetch when the class defines no fetch method of its own. Optional; absent means first.
+   */
+  fallback?: boolean;
 }

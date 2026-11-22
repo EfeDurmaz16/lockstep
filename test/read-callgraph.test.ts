@@ -1,6 +1,11 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { callResolver, resolveCalls, type CallGraph } from "../src/read/eval/callgraph.js";
 import type { ProgramFacts } from "../src/read/facts.js";
+import { listSourceFiles } from "../src/read/files.js";
+import { lowerTypeScript } from "../src/read/frontends/ts.js";
 import { TS_SINKS } from "../src/read/sinks/ts.js";
 import { classWith, fn, imp, on, param, program, ret, run, type CallExpr } from "./fixtures/read/eval/build.js";
 
@@ -231,5 +236,79 @@ describe("components", () => {
     expect(sccs).toHaveLength(20_000);
     expect(sccs[0]).toEqual(["src/chain.ts#f19999"]);
     expect(sccs.at(-1)).toEqual(["src/chain.ts#f0"]);
+  });
+});
+
+describe("rules added for TypeScript sources (lowered by the TypeScript frontend)", () => {
+  const lowered = (files: Record<string, string>): ProgramFacts => {
+    const dir = mkdtempSync(join(tmpdir(), "callgraph-"));
+    try {
+      for (const [rel, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(dir, rel)), { recursive: true });
+        writeFileSync(join(dir, rel), text);
+      }
+      return lowerTypeScript(listSourceFiles(dir).files, "ts");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const rulesOf = (graph: CallGraph, caller: string): string[] => graph.calls.filter((call) => call.caller.endsWith(`#${caller}`)).map((call) => `${call.rule} ${"fn" in call.target ? call.target.fn.split("#")[1] : `sink:${call.target.sink}`}`);
+
+  it("param-declared-type, local-ctor and ctor-arg: a typed parameter, a local built with new, a field set from a constructor parameter", () => {
+    const facts = lowered({
+      "core.ts": "export class Core { send(path: string) { return fetch(path); } }",
+      "api.ts": [
+        'import { Core } from "./core";',
+        "export function viaParam(client: Core) { return client.send('/a'); }",
+        "export function viaLocal() { const core = new Core(); return core.send('/b'); }",
+        "class Base { constructor(protected http) {} }",
+        "class Users extends Base { list() { return this.http.send('/users'); } }",
+        "class Teams { constructor(http) { this.http = http; } list() { return this.http.send('/teams'); } }",
+        "export class Client { constructor() { const core = new Core(); this.users = new Users(core); this.teams = new Teams(core); } }",
+      ].join("\n"),
+    });
+    const graph = resolved(facts);
+    expect(rulesOf(graph, "viaParam")).toEqual(["param-declared-type Core.send"]);
+    expect(rulesOf(graph, "viaLocal")).toEqual(["local-ctor Core.send"]);
+    expect(rulesOf(graph, "Users.list")).toEqual(["ctor-arg Core.send"]);
+    expect(rulesOf(graph, "Teams.list")).toEqual(["ctor-arg Core.send"]);
+  });
+
+  it("ctor-arg: two new sites that pass different classes bind nothing", () => {
+    const facts = lowered({
+      "x.ts": [
+        "class A { send(p) { return fetch(p); } }",
+        "class B { send(p) { return fetch(p); } }",
+        "class Res { constructor(http) { this.http = http; } go() { return this.http.send('/x'); } }",
+        "export function one() { return new Res(new A()); }",
+        "export function two() { return new Res(new B()); }",
+      ].join("\n"),
+    });
+    expect(rulesOf(resolved(facts), "Res.go")).toEqual([]);
+  });
+
+  it("self-call to an abstract method the one subclass defines; a callback edge to a lambda handed to a call", () => {
+    const facts = lowered({
+      "x.ts": [
+        "abstract class Base { constructor() { this.init(); } abstract init(): void; }",
+        "class Impl extends Base { init() { return fetch('/init'); } }",
+        "export function run(items: string[]) { return items.map((item) => fetch(item)); }",
+      ].join("\n"),
+    });
+    const graph = resolved(facts);
+    expect(rulesOf(graph, "Base.constructor")).toEqual(["self-call Impl.init"]);
+    expect(rulesOf(graph, "run")).toEqual([expect.stringMatching(/^callback run\.<lambda@3>$/)]);
+  });
+
+  it("binds a namespace member a module hands on through export * and a namespace-qualified class", () => {
+    const facts = lowered({
+      "core/fetcher.ts": "export function fetcher(args) { return fetch(args.url, { method: args.method }); }",
+      "core/index.ts": 'export * from "./fetcher";\nexport { Users as UsersClient } from "./users";',
+      "core/users.ts": "export class Users { list() { return fetch('/users'); } }",
+      "client.ts": 'import * as core from "./core";\nexport class Client { users = new core.UsersClient(); get() { return core.fetcher({ url: "/x", method: "GET" }); } all() { return this.users.list(); } }',
+    });
+    const graph = resolved(facts);
+    expect(rulesOf(graph, "Client.get")).toEqual(["import fetcher"]);
+    expect(rulesOf(graph, "Client.all")).toEqual(["field-ctor Users.list"]);
   });
 });

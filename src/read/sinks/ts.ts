@@ -22,6 +22,20 @@ export const TS_SINKS: readonly SinkRow[] = [
     body: { option: { arg: 1, key: "body" } },
     provenance: "manual",
   },
+  // A fetch implementation the caller injects and the SDK keeps (this.fetch = options.fetch ?? fetch,
+  // this.fetchImpl, this._fetch): called with fetch's own (url, init) contract. Only where the package
+  // defines no function of that name the call binds to (Customers.fetch(id) is the package's own method).
+  {
+    id: "ts/fetch.injected",
+    language: "ts",
+    receiver: "^(this|_?options|_?opts|_?config)$",
+    method: "^#?_?fetch(Impl|Fn|Function|Api)?$",
+    verb: { option: { arg: 1, key: "method", default: "GET" } },
+    url: { arg: 0 },
+    body: { option: { arg: 1, key: "body" } },
+    provenance: "manual",
+    fallback: true,
+  },
   // axios(config) and axios.request(config): every field in the one config object.
   {
     id: "ts/axios.call",
@@ -194,11 +208,66 @@ export const TS_SINKS: readonly SinkRow[] = [
     body: { option: { arg: 1, key: "body" } },
     provenance: "manual",
   },
-  // Stainless runtime: this._client.get(path, { query }), this._client.post(path, { body }).
+  // The `request` package (deprecated, still in openapi-generator's typescript-node output):
+  // localVarRequest({ method: 'GET', uri: localVarPath, qs }, callback).
+  {
+    id: "ts/request.call",
+    language: "ts",
+    callee: "request",
+    requiresImport: "request",
+    verb: { option: { arg: 0, key: "method", default: "GET" } },
+    url: { option: { arg: 0, key: "uri" } },
+    query: { option: { arg: 0, key: "qs" } },
+    body: { option: { arg: 0, key: "body" } },
+    provenance: "manual",
+  },
+  // stripe-node's own transport, the method every resource ends in: RequestSender._request(method, host,
+  // path, data, ...) (src/RequestSender.ts, "the main HTTP method that all resources eventually call").
+  // Keyed by the receiver's class, which the call graph resolves through Stripe._requestSender's declared
+  // type; below it the HTTP client is chosen at run time (getApiField('httpClient')), so no row reads further.
+  {
+    id: "ts/stripe-node.RequestSender._request",
+    language: "ts",
+    receiver: "^RequestSender$",
+    method: "^_request$",
+    verb: { arg: 0 },
+    url: { arg: 2 },
+    body: { arg: 3 },
+    provenance: "manual",
+  },
+  // Speakeasy runtime: client._createRequest(context, { method: "POST", path, query, body, ... }, options)
+  // in each generated src/funcs/*.ts. Below it the runtime hands a Request object through hooks to a
+  // fetcher chosen at run time; the request is read here, where the generated code names it.
+  {
+    id: "ts/speakeasy.createRequest",
+    language: "ts",
+    receiver: ".",
+    method: "^_createRequest$",
+    generator: "speakeasy",
+    verb: { option: { arg: 1, key: "method" } },
+    url: { option: { arg: 1, key: "path" } },
+    query: { option: { arg: 1, key: "query" } },
+    body: { option: { arg: 1, key: "body" } },
+    provenance: "manual",
+  },
+  // ... then client._do(req, { context, errorCodes }) sends that request: nothing more to read.
+  {
+    id: "ts/speakeasy.do",
+    language: "ts",
+    receiver: ".",
+    method: "^_do$",
+    generator: "speakeasy",
+    verb: { arg: 0 },
+    url: { arg: 0 },
+    provenance: "manual",
+    forwardsRead: true,
+  },
+  // Stainless runtime: this._client.get(path, { query }), this._client.post(path, { body }) in a resource,
+  // client.post("/embeddings", opts) in a helper of lib/ handed the client (openai createEmbedding).
   {
     id: "ts/stainless.client",
     language: "ts",
-    receiver: "^_client$",
+    receiver: "^_?client$",
     method: "^(get|post|put|patch|delete)$",
     generator: "stainless",
     verb: { name: VERB_NAMES },
@@ -211,7 +280,7 @@ export const TS_SINKS: readonly SinkRow[] = [
   {
     id: "ts/stainless.getAPIList",
     language: "ts",
-    receiver: "^_client$",
+    receiver: "^_?client$",
     method: "^getAPIList$",
     generator: "stainless",
     verb: { option: { arg: 2, key: "method", default: "GET" } },

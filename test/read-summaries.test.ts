@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { resolveCalls } from "../src/read/eval/callgraph.js";
-import { MAX_ROUNDS, emitSend, sendsOf, summarize } from "../src/read/eval/summaries.js";
+import { MAX_ROUNDS, emitSend, hostCut, queryCut, sendsOf, summarize } from "../src/read/eval/summaries.js";
 import { toStr } from "../src/read/eval/values.js";
 import { requestId } from "../src/read/model.js";
 import { TS_SINKS } from "../src/read/sinks/ts.js";
 import { assign, classWith, concat, cond, fn, imp, named, nul, obj, on, param, program, readFacts, ret, run, spread, type Stmt } from "./fixtures/read/eval/build.js";
 import { GO_TEST_SINKS } from "./fixtures/read/eval/idioms.js";
+import { readSnippetModel } from "./helpers/read.js";
 
 const a = on("src/api.ts");
 
@@ -249,5 +250,75 @@ describe("sendsOf emission", () => {
   it("is deterministic: the same facts give the same output", () => {
     const again = sendsOf(facts, summarize(facts, resolveCalls(facts, TS_SINKS), TS_SINKS), resolveCalls(facts, TS_SINKS));
     expect(JSON.stringify(again)).toBe(JSON.stringify(out));
+  });
+});
+
+describe("paths a caller cannot see in full, and what is no request", () => {
+  it("cuts a query or a fragment the reader cannot see, keeps a known query whole, and puts a placeholder for an unseen host", () => {
+    expect(queryCut([{ lit: "/x/" }, { hole: "id" }, { lit: "?" }, { unknown: "qs" }])).toEqual([{ lit: "/x/" }, { hole: "id" }]);
+    expect(queryCut([{ lit: "/x?limit=" }, { hole: "n" }])).toEqual([{ lit: "/x?limit=" }, { hole: "n" }]);
+    expect(queryCut([{ lit: "/funding-sources/" }, { hole: "id" }, { lit: "/micro-deposits#initiate" }])).toEqual([{ lit: "/funding-sources/" }, { hole: "id" }, { lit: "/micro-deposits" }]);
+    expect(hostCut([{ lit: "https://" }, { unknown: "host" }, { lit: "/bounces" }])).toEqual([{ lit: "https://host/bounces" }]);
+    expect(hostCut([{ lit: "https://api.example.com/v1/" }, { unknown: "x" }])).toEqual([{ lit: "https://api.example.com/v1/" }, { unknown: "x" }]);
+  });
+
+  it("reads the path of an absolute URL whose host comes from options the reader cannot see", async () => {
+    const model = await readSnippetModel("ts", { "x.ts": "export class C {\n  constructor(private options: any) {}\n  bounces() { return fetch(`https://${resolveHost(this.options)}/bounces`); }\n}\n" });
+    expect(model.requests.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /bounces"]);
+  });
+
+  it("reads a wrapper whose verb and path are both the caller's as a pass-through, also when a hook may rewrite the request", async () => {
+    const model = await readSnippetModel("ts", {
+      "x.ts": [
+        "export class Http {",
+        "  base = 'https://api.example.com';",
+        "  hooks: Array<(r: string) => string> = [];",
+        "  async request(method: string, path: string) {",
+        "    let target = path;",
+        "    for (const hook of this.hooks) target = await hook(target);",
+        "    return fetch(`${this.base}/${target}`, { method });",
+        "  }",
+        "  list() { return this.request('GET', 'teams'); }",
+        "}",
+      ].join("\n"),
+    });
+    expect(model.requests.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`)).toEqual(["GET /teams Http.list"]);
+    expect(model.unread).toEqual([]);
+  });
+
+  it("never reads get or delete on a collection as a request: a Map field, a Map local, a parameter typed as a Map", async () => {
+    const model = await readSnippetModel("ts", {
+      "x.ts": [
+        "export class Room {",
+        "  private tracks: Map<string, string> = new Map();",
+        "  constructor(private client: any) {}",
+        "  a(id: string) { return this.tracks.get(`/t/${id}`); }",
+        "  b(id: string) { const seen = new Set<string>(); seen.delete(`/s/${id}`); return this.client.get(`/rooms/${id}`); }",
+        "  c(index: Map<string, string>, id: string) { return index.get(`/i/${id}`); }",
+        "}",
+      ].join("\n"),
+    });
+    expect(model.requests).toEqual([]);
+    expect(model.unread.map((site) => `${site.reason} ${site.pathPrefix} ${site.impl}`)).toEqual(["name-guess-only /rooms Room.b"]);
+  });
+
+  it("runs a callback with the locals it closes over, and a function value through .call", async () => {
+    const model = await readSnippetModel("ts", {
+      "x.ts": [
+        "export class Api {",
+        "  send(path: string, init: { method: string }) { return fetch(`https://api.example.com${path}`, init); }",
+        "  list(team: string) {",
+        "    const path = `/teams/${team}/members`;",
+        "    const init = { method: 'GET' };",
+        "    return new Promise((resolve) => { this.send(path, init).then(resolve); });",
+        "  }",
+        "  remove(id: string) { return Api.prototype.send.call(this, `/members/${id}`, { method: 'DELETE' }); }",
+        "}",
+      ].join("\n"),
+    });
+    expect(model.requests.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl} ${fact.via.map((step) => step.rule).join(">")}`).sort()).toEqual([
+      "DELETE /members/{id} Api.remove fn-call>ts/fetch",
+      "GET /teams/{team}/members Api.list callback>self-call>ts/fetch",
+    ]);
   });
 });

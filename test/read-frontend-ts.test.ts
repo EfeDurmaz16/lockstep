@@ -338,3 +338,47 @@ describe("TypeScript frontend: robustness", () => {
     expect(facts.errors[0]!.reason).toMatch(/^unreadable/);
   });
 });
+
+describe("TypeScript frontend: lowerings the evaluator reads (stage g2)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-ts-g2-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const lower = (text: string, rel = "x.ts"): ProgramFacts => {
+    writeFileSync(join(dir, rel), text);
+    return lowerTypeScript([{ path: join(dir, rel), rel, language: "ts", bytes: text.length, built: false, generatedHeader: false }]);
+  };
+
+  it("lowers a regular expression literal as new RegExp(source, flags) without recording a call", () => {
+    const facts = lower("export function f(base: string) { return base.replace(/\\/$/g, ''); }");
+    const sent = fn(facts, "x.ts#f").returns[0]!;
+    expect(render(sent)).toBe('@base.replace(new RegExp("\\\\/$", "g"), "")');
+    expect(calls(facts, "x.ts#f")).toEqual(['@base.replace(new RegExp("\\\\/$", "g"), "")']);
+  });
+
+  it("keeps a ternary's test and the operator of || and ??, and marks a destructuring default nullish", () => {
+    const facts = lower("export function f(o, { method = 'get' } = {}) { const a = o.m ? o.m : 'GET'; const b = o.x || 'X'; const c = o.y ?? 'Y'; return [a, b, c, method]; }");
+    const values = fn(facts, "x.ts#f").assigns.map((assign) => assign.value);
+    const kinds = values.filter((value): value is Extract<Expr, { k: "cond" }> => value.k === "cond").map((value) => `${value.test ? `test ${render(value.test)}` : value.short}`);
+    expect(kinds).toEqual(["nullish", "test @o.m", "or", "nullish"]);
+  });
+
+  it("numbers calls and assignments in the order they run, so one line is read in order", () => {
+    const facts = lower("export function f(q) { const url = q ? `/a?${q}` : '/a'; return send(url); }");
+    const target = fn(facts, "x.ts#f");
+    const events = [...target.calls.map((call) => ({ seq: call.seq!, what: "call" })), ...target.assigns.map((assign) => ({ seq: assign.seq!, what: `assign ${assign.target}` }))].sort((a, b) => a.seq - b.seq);
+    expect(events.map((event) => event.what)).toEqual(["assign url", "call"]);
+  });
+
+  it("records re-exports as ImportIRs the program index follows: export { a as b } from, export * from, export * as ns from", () => {
+    writeFileSync(join(dir, "inner.ts"), "export function a() {}");
+    const text = 'export { a as b } from "./inner";\nexport * from "./inner";\nexport * as ns from "./inner";\n';
+    writeFileSync(join(dir, "index.ts"), text);
+    const facts = lowerTypeScript(["inner.ts", "index.ts"].map((rel) => ({ path: join(dir, rel), rel, language: "ts" as const, bytes: 1, built: false, generatedHeader: false })));
+    expect(facts.imports.filter((imp) => imp.file === "index.ts").map((imp) => `${imp.local} ${imp.imported} ${imp.from} ${imp.reexport}`)).toEqual(["b a inner.ts true", "* * inner.ts true", "ns * inner.ts true"]);
+  });
+
+  it("takes a field holding a lambda set in a method other than the constructor (postmark.js initHttpClient)", () => {
+    const facts = lower("export class C { client!: any; init(o) { this.client = o.fetch ?? ((input, init) => fetch(input, init)); } }");
+    const field = facts.classes.find((item) => item.name === "C")!.fields.find((item) => item.name === "client")!;
+    expect(field.value && render(field.value, facts)).toBe("(@o.fetch | fn:<lambda@1>)");
+  });
+});

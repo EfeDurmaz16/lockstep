@@ -200,7 +200,15 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     else dirs.set(dir, [file]);
   }
 
-  const importOf = (file: string, local: string): ImportIR | undefined => importsByFile.get(file)?.find((imp) => imp.local === local);
+  const importByLocal = new Map<string, Map<string, ImportIR>>();
+  for (const [file, list] of importsByFile) {
+    const byLocal = new Map<string, ImportIR>();
+    for (const imp of list) if (!byLocal.has(imp.local)) byLocal.set(imp.local, imp);
+    importByLocal.set(file, byLocal);
+  }
+  const importOf = (file: string, local: string): ImportIR | undefined => importByLocal.get(file)?.get(local);
+  /** Files a file re-exports wholesale (export * from "./x"). */
+  const starsOf = (file: string): ImportIR[] => (importsByFile.get(file) ?? []).filter((imp) => imp.reexport === true && imp.local === "*");
 
   const moduleFiles = (fromFile: string, specifier: string): string[] => {
     // A frontend may write the resolved file itself (the TypeScript frontend does).
@@ -250,8 +258,20 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
       }
       const direct = moduleFn(target, imp.imported);
       if (direct) return direct;
-      const onward = importedFn(target, imp.imported, hops + 1);
+      const onward = importedFn(target, imp.imported, hops + 1) ?? starFn(target, imp.imported, hops + 1);
       if (onward) return onward;
+    }
+    return undefined;
+  };
+
+  /** A function a file hands on through export * from "./x". */
+  const starFn = (file: string, name: string, hops: number): FnIR | undefined => {
+    if (hops > MAX_REEXPORT_HOPS) return undefined;
+    for (const star of starsOf(file)) {
+      for (const target of moduleFiles(file, star.from)) {
+        const found = moduleFn(target, name) ?? importedFn(target, name, hops + 1) ?? starFn(target, name, hops + 1);
+        if (found) return found;
+      }
     }
     return undefined;
   };
@@ -265,6 +285,15 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
       for (const target of moduleFiles(fromFile, imp.from)) {
         const hit = viaImport(target, imp.imported === "default" ? name : imp.imported, hops + 1);
         if (hit) return hit;
+      }
+    }
+    if (hops > 0 && hops <= MAX_REEXPORT_HOPS) {
+      // Reached through an import of this file: names it re-exports with export * count too.
+      for (const star of starsOf(fromFile)) {
+        for (const target of moduleFiles(fromFile, star.from)) {
+          const hit = viaImport(target, name, hops + 1);
+          if (hit) return hit;
+        }
       }
     }
     return all.length === 1 ? all[0] : undefined;
@@ -294,7 +323,7 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     const queue = [...cls.bases.map((base) => ({ base, file: cls.file }))];
     while (queue.length && out.length < MAX_BASE_HOPS) {
       const next = queue.shift()!;
-      const found = classByName(next.base, next.file);
+      const found = qualifiedClass(next.base, next.file);
       if (!found || seen.has(found.id)) continue;
       seen.add(found.id);
       out.push(found);
@@ -339,6 +368,60 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     return undefined;
   };
 
+  type Member = { fn?: FnIR; cls?: ClassIR; enumIR?: EnumIR; constant?: { file: string; expr: Expr } };
+  /** What a module exposes under a name: its own definition, or one it imports or re-exports (export *, export { x } from). */
+  const moduleMember = (target: string, member: string, hops: number): Member | undefined => {
+    const fn = moduleFn(target, member);
+    if (fn) return { fn };
+    const cls = (classesByName.get(member) ?? []).find((item) => item.file === target);
+    if (cls) return { cls };
+    const enumIR = (enumsByName.get(member) ?? []).find((item) => item.file === target);
+    if (enumIR) return { enumIR };
+    const constant = Object.hasOwn(facts.constants, `${target}#${member}`) ? facts.constants[`${target}#${member}`] : undefined;
+    if (constant) return { constant: { file: target, expr: constant } };
+    if (hops >= MAX_REEXPORT_HOPS) return undefined;
+    const onward = importOf(target, member);
+    if (onward && onward.imported !== "*") {
+      for (const next of moduleFiles(target, onward.from)) {
+        const found = moduleMember(next, onward.imported === "default" ? member : onward.imported, hops + 1);
+        if (found) return found;
+      }
+    }
+    for (const star of starsOf(target)) {
+      for (const next of moduleFiles(target, star.from)) {
+        const found = moduleMember(next, member, hops + 1);
+        if (found) return found;
+      }
+    }
+    return undefined;
+  };
+
+  const namespaceMember = (file: string, local: string, member: string): Member | undefined => {
+    const imp = importOf(file, local);
+    if (!imp || (imp.imported !== "*" && imp.imported !== "default")) return undefined;
+    for (const target of moduleFiles(file, imp.from)) {
+      const found = moduleMember(target, member, 0);
+      if (found) return found;
+    }
+    return undefined;
+  };
+
+  /** API.Completions through `import * as API`: the namespace decides, even when two classes share the name. */
+  const classMemo = new Map<string, ClassIR | null>();
+  function qualifiedClass(name: string, fromFile: string): ClassIR | undefined {
+    const key = `${name}\u0000${fromFile}`;
+    const known = classMemo.get(key);
+    if (known !== undefined) return known ?? undefined;
+    const found = qualifiedClassOf(name, fromFile);
+    classMemo.set(key, found ?? null);
+    return found;
+  }
+  function qualifiedClassOf(name: string, fromFile: string): ClassIR | undefined {
+    const dotted = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(name.trim().replace(/<.*$/s, ""));
+    const member = dotted ? namespaceMember(fromFile, dotted[1]!, dotted[2]!) : undefined;
+    return member?.cls ?? classByName(name, fromFile);
+  }
+
   const stubs = new Map<string, FnIR>();
   const stubFn = (file: string, owner?: string): FnIR => {
     const key = `${file}#${owner ?? ""}`;
@@ -371,7 +454,7 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     classById,
     fnsNamed: (name) => fnsByName.get(name) ?? [],
     classOf,
-    classByName: (name, fromFile) => classByName(name, fromFile),
+    classByName: (name, fromFile) => qualifiedClass(name, fromFile),
     enumByName: (name, fromFile) => enumByName(name, fromFile),
     methodOf: (cls, name) => inHierarchy(cls, (one) => ownMethods(one).find((fn) => fn.name === name)),
     fieldOf: (cls, name) => inHierarchy(cls, (one) => {
@@ -390,21 +473,7 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     isPackageImport: (imp) => isRelative(imp.from) || moduleFiles(imp.file, imp.from).length > 0,
     moduleFn,
     importedFn: (file, local) => importedFn(file, local),
-    namespaceMember: (file, local, member) => {
-      const imp = importOf(file, local);
-      if (!imp || (imp.imported !== "*" && imp.imported !== "default")) return undefined;
-      for (const target of moduleFiles(file, imp.from)) {
-        const fn = moduleFn(target, member);
-        if (fn) return { fn };
-        const cls = (classesByName.get(member) ?? []).find((item) => item.file === target);
-        if (cls) return { cls };
-        const enumIR = (enumsByName.get(member) ?? []).find((item) => item.file === target);
-        if (enumIR) return { enumIR };
-        const constant = Object.hasOwn(facts.constants, `${target}#${member}`) ? facts.constants[`${target}#${member}`] : undefined;
-        if (constant) return { constant: { file: target, expr: constant } };
-      }
-      return undefined;
-    },
+    namespaceMember,
     constantNamed: (file, name) => constantNamed(file, name),
     stubFn,
   };

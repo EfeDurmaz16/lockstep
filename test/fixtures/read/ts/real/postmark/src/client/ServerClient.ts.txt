@@ -1,0 +1,35 @@
+// Trimmed from ActiveCampaign/postmark.js dc6e49a48eea1a1b3445258befa09e0365e60160 (MIT),
+// src/client/BaseClient.ts and src/client/ServerClient.ts: an enum verb through two processRequest helpers.
+import { FetchHttpClient } from "./HttpClient";
+import { ClientOptions } from "./models/ClientOptions";
+
+export abstract class BaseClient {
+    public httpClient: FetchHttpClient;
+
+    protected constructor(configOptions?: ClientOptions.Configuration) {
+        this.httpClient = new FetchHttpClient(configOptions);
+    }
+
+    protected processRequestWithBody<T>(method: ClientOptions.HttpMethod, path: string, body: (null | object)): Promise<T> {
+        return this.processRequest(method, path, {}, body);
+    }
+
+    protected processRequestWithoutBody<T>(method: ClientOptions.HttpMethod, path: string, queryParameters: object = {}): Promise<T> {
+        return this.processRequest(method, path, queryParameters, null);
+    }
+
+    private processRequest<T>(method: ClientOptions.HttpMethod, path: string, queryParameters: object, body: (null | object)): Promise<T> {
+        return this.httpClient.httpRequest<T>(method, path, queryParameters, body, {})
+            .then((response: any) => response);
+    }
+}
+
+export class ServerClient extends BaseClient {
+    public getBounces(filter: object = {}): Promise<unknown> {
+        return this.processRequestWithoutBody(ClientOptions.HttpMethod.GET, "/bounces", filter);
+    }
+
+    public activateBounce(id: number): Promise<unknown> {
+        return this.processRequestWithBody(ClientOptions.HttpMethod.PUT, `/bounces/${id}/activate`, {});
+    }
+}

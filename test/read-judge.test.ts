@@ -11,7 +11,7 @@ const DIR = resolve("test/fixtures/read/core/judge");
 describe("judge: every source ends judged or with a typed reason", () => {
   const cases: Array<[AbstainCode, RegExp]> = [
     // The evaluator lists the sends of these two as unread transport calls, so the detail leads with the share.
-    ["generic-client", /^0 of 2 sites read; public methods take a URL from the caller and send it \(client\.js:3, client\.js:4\)/],
+    ["generic-client", /^public methods take a URL from the caller and send it \(client\.js:3, client\.js:4\); the SDK has no per-endpoint surface$/],
     ["graphql", /^0 of 3 sites read; requests go to a GraphQL endpoint \(index\.js:3, index\.js:4, index\.js:5\)/],
     ["binary-distribution", /^the package ships 1 compiled artifact, 1 type declaration file and no source to read$/],
     ["no-source-in-repo", /^no source file in a language Lockstep reads$/],

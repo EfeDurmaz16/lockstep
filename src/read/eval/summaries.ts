@@ -7,13 +7,18 @@
 // call inside the component reuses the member's current summary with the arguments substituted. Request
 // facts are emitted only at public functions and at functions nothing calls; a pass-through wrapper (a send
 // whose whole path is a parameter) produces nothing and counts toward a generic client when it is public.
+// Lambdas handed to a call the reader cannot bind (new Promise(executor), list.forEach(cb), p.then(cb)) run
+// as part of the caller, with the closure they were written in. A verb-named or transport-like call that
+// binds to nothing is never a fact: it is a pending unread site of the function that emits, with the path
+// that function's call passed (reason name-guess-only when only the method's name speaks for the verb).
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
-import type { Arg, FnIR, ProgramFacts } from "../facts.js";
+import type { Arg, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { requestId, weakestProvenance, type ParamRef, type Provenance, type RequestFact, type Segment, type SourceRef, type UnreadReason, type UnreadSite, type ViaStep } from "../model.js";
 import type { SinkRow, ValueSource } from "../sinks/types.js";
+import { isBareVerb, isDataReceiver, isServerReceiver } from "../../routes/normalize.js";
 import { callResolver, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
-import { exprText, programIndex, type ProgramIndex } from "./program.js";
+import { dottedText, exprText, isSelfExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
 import {
   BUDGET,
   capValue,
@@ -36,6 +41,7 @@ import {
   weaken,
   type CallExpr,
   type EvalEnv,
+  type FnValue,
   type Part,
   type StrVal,
   type Value,
@@ -60,6 +66,8 @@ export interface Summary {
   /** Every call in the body was resolved or is known not to send. */
   complete: boolean;
   unread: UnreadSite[];
+  /** The function hands its caller's URL to a verb-named call the reader cannot bind. Optional. */
+  passThrough?: boolean;
 }
 
 /** The evaluator's producer output, plus the public pass-through wrappers the judgment weighs as generic-client evidence. */
@@ -69,6 +77,20 @@ export interface EvaluatorOutput extends ProducerOutput {
 
 /** Rounds of the fixpoint inside one component of the call graph. */
 export const MAX_ROUNDS = 8;
+
+/** Library collections whose get and delete are lookups, never requests. */
+const COLLECTIONS = new Set(["Map", "Set", "WeakMap", "WeakSet", "URLSearchParams", "Headers", "FormData", "ReadonlyMap", "ReadonlySet", "Record"]);
+
+/** The function a call runs, how it was bound, and what replaces the call's own arguments. */
+interface Target {
+  fn: FnIR;
+  rule: string;
+  closure?: ReadonlyMap<string, Value>;
+  /** f.call(thisArg, ...args): the arguments after thisArg. */
+  args?: readonly Arg[];
+  /** f.apply(thisArg, list): the list's values. */
+  values?: readonly Value[];
+}
 
 const SELF_PARAMS = new Set(["self", "cls"]);
 
@@ -81,6 +103,8 @@ interface BodyResult {
   complete: boolean;
   /** A depth or fixpoint cap was reached somewhere below. */
   budget: boolean;
+  /** The body hands its caller's URL to a call the reader cannot bind (a public generic-client method). */
+  passThrough?: boolean;
 }
 
 /** The name a function has in a fact's impl and an unread site: "Customers.create". */
@@ -129,6 +153,58 @@ function isBareParamAlt(full: readonly Part[]): boolean {
   if (!("hole" in last) || last.param === undefined) return false;
   const before = alt[alt.length - 2];
   return before === undefined || "hole" in before || ("lit" in before && !before.lit.endsWith("/"));
+}
+
+/**
+ * The alternative with a query or fragment the reader cannot see cut off: `"/x/" + id + "?" + qs(params)`
+ * sends /x/{id} whatever the query string holds. An alternative whose query is all known stays whole, so
+ * its query keys are read.
+ */
+export function queryCut(alt: readonly Part[]): readonly Part[] {
+  const at = alt.findIndex((part) => "lit" in part && /[?#]/.test(part.lit));
+  if (at < 0) return alt;
+  const text = (alt[at] as { lit: string }).lit;
+  const mark = text.search(/[?#]/);
+  // A fragment is never sent (Speakeasy keys two operations on one path as /x#initiate and /x#verify).
+  const fragment = text[mark] === "#";
+  if (!fragment && alt.slice(at + 1).every((part) => !("unknown" in part))) return alt;
+  const head = text.slice(0, mark);
+  return head ? [...alt.slice(0, at), { lit: head }] : alt.slice(0, at);
+}
+
+/**
+ * An absolute URL whose host the reader cannot see (`https://${options.requestHost}/bounces`) still names its
+ * path: the scheme and host become a placeholder host, the path stays.
+ */
+export function hostCut(alt: readonly Part[]): readonly Part[] {
+  const first = alt[0];
+  if (!first || !("lit" in first)) return alt;
+  const scheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.exec(first.lit);
+  if (!scheme) return alt;
+  let unseen = false;
+  for (let at = 0; at < alt.length; at += 1) {
+    const part = alt[at]!;
+    if ("lit" in part) {
+      const slash = part.lit.indexOf("/", at === 0 ? scheme[0].length : 0);
+      if (slash < 0) continue;
+      return unseen ? [{ lit: `https://host${part.lit.slice(slash)}` }, ...alt.slice(at + 1)] : alt;
+    }
+    if ("unknown" in part) unseen = true;
+  }
+  return alt;
+}
+
+function cutQueries(path: StrVal): StrVal {
+  const cut = (alt: readonly Part[]): readonly Part[] => queryCut(hostCut(alt));
+  return path.alts.some((alt) => cut(alt) !== alt) ? makeStr(path.alts.map(cut), path.open, path.from, path.chain) : path;
+}
+
+/** A path that is one segment, the caller's parameter: `${base}/${path}`. */
+function callerSegment(alt: readonly Part[]): boolean {
+  const parts = alt.map((part, at): Part => (at === 0 && "lit" in part ? { lit: part.lit.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*/, "") } : part));
+  const rest = parts.filter((part) => !("lit" in part && /^\/*$/.test(part.lit)));
+  const only = rest.length === 1 ? rest[0]! : undefined;
+  return only !== undefined && "hole" in only && only.param !== undefined;
 }
 
 function renderAlt(alt: readonly Part[]): string {
@@ -226,6 +302,8 @@ class Engine {
   readonly index: ProgramIndex;
   readonly resolve: CallResolver;
   readonly rows: Map<string, SinkRow>;
+  /** Generators whose runtime rows are in use: the rows sinkRowsOf kept for the detected generator. */
+  readonly generators: ReadonlySet<string>;
   readonly summaries = new Map<string, Summary>();
   readonly componentOf = new Map<string, number>();
   /** The component being iterated: calls into it use current summaries. */
@@ -236,6 +314,14 @@ class Engine {
   touched = false;
   /** Functions some other function calls: they emit nothing unless public. */
   readonly called = new Set<string>();
+  /**
+   * Functions whose own summary (read with its parameters as themselves) sends nothing, leaves no sink unread
+   * and is complete. A call of one in a body is not followed for sends unless it is handed a function: its
+   * value, when an expression needs it, is still read through valueOfCall.
+   */
+  readonly quiet = new Set<string>();
+  /** Name-guess sites whose path is still the caller's parameter: reported by the callers, not here. */
+  readonly bareSites = new WeakSet<UnreadSite>();
 
   constructor(facts: ProgramFacts, graph: CallGraph, sinks: readonly SinkRow[]) {
     this.facts = facts;
@@ -243,6 +329,7 @@ class Engine {
     this.index = programIndex(facts);
     this.resolve = callResolver(facts, sinks);
     this.rows = new Map(sinks.map((row) => [row.id, row]));
+    this.generators = new Set(sinks.flatMap((row) => (row.generator ? [row.generator] : [])));
     graph.sccs.forEach((component, at) => {
       for (const id of component) this.componentOf.set(id, at);
     });
@@ -255,7 +342,41 @@ class Engine {
   }
 
   env(fn: FnIR, bindings: ReadonlyMap<string, Value>, depth: number): EvalEnv {
-    return { fn, facts: this.facts, summaries: this.summaries, bindings, depth, instantiate: (call, env) => this.valueOfCall(call, env) };
+    return { fn, facts: this.facts, summaries: this.summaries, bindings, depth, instantiate: (call, env) => this.valueOfCall(call, env), apply: (value, args, env) => this.valueOfApply(value, args, env), generators: this.generators };
+  }
+
+  /** The return value of a function value run with argument values (`promise.then(cb)`). */
+  valueOfApply(value: FnValue, args: readonly Value[], env: EvalEnv): Value | undefined {
+    const fn = this.index.fnById.get(value.fn);
+    if (!fn) return undefined;
+    const result = this.instantiateWith(fn, this.bindValues(fn, args), env, value.closure);
+    if (result.budget && result.returns === undefined) return { t: "unknown", why: BUDGET };
+    return result.returns === undefined ? { t: "unknown", why: "no return value" } : weaken(result.returns, "summary", { at: env.fn.at, symbol: implOf(fn), rule: "callback" });
+  }
+
+  /** The callee's parameters bound to argument values, by position. */
+  bindValues(callee: FnIR, args: readonly Value[]): Map<string, Value> {
+    const values = new Map<string, Value>();
+    const params = [...callee.params].sort((a, b) => a.index - b.index);
+    const self = this.implicitSelf(callee);
+    let rest = params;
+    if (self !== undefined) {
+      const value = this.selfValue(callee);
+      if (value) values.set(self, value);
+      rest = params.slice(1);
+    }
+    let next = 0;
+    for (const param of rest) {
+      if (param.variadic) {
+        values.set(param.name, param.keyword ? { t: "obj", entries: record<Value>(), open: true } : { t: "arr", items: args.slice(next), open: false });
+        next = args.length;
+        continue;
+      }
+      const value = args[next];
+      next += 1;
+      values.set(param.name, value ?? (param.default ? evaluate(param.default, this.env(callee, values, 1)) : absent()));
+    }
+    return values;
   }
 
   /** The instance a method's `self` or `cls` parameter stands for. */
@@ -350,13 +471,17 @@ class Engine {
   valueOfCall(call: CallExpr, env: EvalEnv): Value | undefined {
     const target = this.targetOf(call, env);
     if (!target) return undefined;
-    const result = this.instantiate(target.fn, call, env);
+    const result = this.instantiateTarget(target, call, env);
     if (result.budget && result.returns === undefined) return { t: "unknown", why: BUDGET };
     return result.returns === undefined ? { t: "unknown", why: "no return value" } : weaken(result.returns, "summary", { at: call.at, symbol: implOf(target.fn), rule: target.rule });
   }
 
-  /** The function a call reaches: a binding of the call graph's rules, or a function value in scope (a callback). */
-  targetOf(call: CallExpr, env: EvalEnv): { fn: FnIR; rule: string } | undefined {
+  /**
+   * The function a call reaches: a binding of the call graph's rules; a function value in scope (a callback,
+   * with the closure it was written in); `f.call(thisArg, ...args)` and `f.apply(thisArg, args)` of a function
+   * value; or the callee read as a value (a method of an object literal, a field that holds a lambda).
+   */
+  targetOf(call: CallExpr, env: EvalEnv): Target | undefined {
     const binding: CallBinding | undefined = this.resolve(env.fn, call);
     if (binding) {
       if (!("fn" in binding.target)) return undefined;
@@ -365,17 +490,47 @@ class Engine {
     }
     if (call.k !== "call") return undefined;
     const callee = call.callee;
-    if (callee.k !== "var" && callee.k !== "param") return undefined;
-    const bound = env.bindings.get(callee.name);
-    if (bound?.t !== "fn") return undefined;
-    const fn = this.index.fnById.get(bound.fn);
-    return fn ? { fn, rule: "callback" } : undefined;
+    if (callee.k === "var" || callee.k === "param") {
+      const bound = env.bindings.get(callee.name);
+      if (bound?.t !== "fn") return undefined;
+      const fn = this.index.fnById.get(bound.fn);
+      return fn ? { fn, rule: "callback", ...(bound.closure ? { closure: bound.closure } : {}) } : undefined;
+    }
+    if (callee.k !== "field") return undefined;
+    if (callee.name === "call" || callee.name === "apply") {
+      const value = evaluate(callee.obj, env);
+      if (value.t !== "fn") return undefined;
+      const fn = this.index.fnById.get(value.fn);
+      if (!fn) return undefined;
+      const closure = value.closure ? { closure: value.closure } : {};
+      if (callee.name === "call") return { fn, rule: "fn-call", args: call.args.slice(1), ...closure };
+      const list = call.args[1] ? evaluate(call.args[1].value, env) : absent();
+      return { fn, rule: "fn-call", values: list.t === "arr" ? list.items : [], ...closure };
+    }
+    // A callee read as a value: core.url.encodePathParam (an object literal's method), this.client (a field
+    // holding the package's default fetch wrapper). Only chains of names; a call result is never re-read.
+    if (dottedText(callee) === undefined) return undefined;
+    const value = evaluate(callee, env);
+    if (value.t !== "fn") return undefined;
+    const fn = this.index.fnById.get(value.fn);
+    return fn ? { fn, rule: "value", ...(value.closure ? { closure: value.closure } : {}) } : undefined;
+  }
+
+  /** A target's sends and return value: its arguments (or argument values) bound, its closure under them. */
+  instantiateTarget(target: Target, call: CallExpr, env: EvalEnv): BodyResult {
+    const bindings = target.values ? this.bindValues(target.fn, target.values) : this.bindArgs(target.fn, target.args ?? call.args, env);
+    return this.instantiateWith(target.fn, bindings, env, target.closure);
   }
 
   /** The callee's sends and return value with the call's arguments bound. */
   instantiate(callee: FnIR, call: CallExpr, env: EvalEnv): BodyResult {
+    return this.instantiateWith(callee, this.bindArgs(callee, call.args, env), env);
+  }
+
+  /** The callee's sends and return value with these bindings; a closure fills the names the parameters leave. */
+  instantiateWith(callee: FnIR, bindings: Map<string, Value>, env: EvalEnv, closure?: ReadonlyMap<string, Value>): BodyResult {
     if (env.depth + 1 > MAX_DEPTH) return { sends: [], unread: [], pending: [], complete: false, budget: true };
-    const bindings = this.bindArgs(callee, call.args, env);
+    if (closure) for (const [name, value] of closure) if (!bindings.has(name)) bindings.set(name, value);
     const inComponent = this.componentOf.get(callee.id) === this.current;
     if (inComponent || this.stack.has(callee.id)) {
       // Inside the component being iterated (or a cycle): the member's current summary, arguments substituted.
@@ -441,10 +596,11 @@ class Engine {
   }
 
   private sinkSends(row: SinkRow, call: CallExpr, env: EvalEnv, at: SourceRef): { sends: SummarySend[]; pending?: UnreadSite } {
+    if (row.forwardsRead) return { sends: [] };
     const method = call.k === "call" && call.callee.k === "field" ? call.callee.name : call.k === "call" && call.callee.k === "var" ? call.callee.name : "";
     const verbValue = this.source(row.verb, call, env, method) ?? absent();
     const url = this.source(row.url, call, env, method) ?? absent();
-    const path = toStr(url);
+    const path = cutQueries(toStr(url));
     const query = this.source(row.query, call, env, method);
     const body = this.source(row.body, call, env, method);
     let verbs = verbsOf(verbValue);
@@ -492,12 +648,14 @@ class Engine {
     const pending: UnreadSite[] = [];
     let complete = true;
     let budget = false;
-    type Event = { line: number; order: number; call?: FnIR["calls"][number]; assign?: FnIR["assigns"][number] };
+    type Event = { line: number; order: number; seq?: number; call?: FnIR["calls"][number]; assign?: FnIR["assigns"][number] };
     const events: Event[] = [];
-    fn.calls.forEach((call, order) => events.push({ line: call.at.line, order, call }));
-    fn.assigns.forEach((assign, order) => events.push({ line: assign.at.line, order: order + fn.calls.length, assign }));
-    // Source order; on one line the calls first, so `const x = call()` binds x after the call is read.
-    events.sort((a, b) => a.line - b.line || Number(Boolean(a.assign)) - Number(Boolean(b.assign)) || a.order - b.order);
+    fn.calls.forEach((call, order) => events.push({ line: call.at.line, order, ...(call.seq !== undefined ? { seq: call.seq } : {}), call }));
+    fn.assigns.forEach((assign, order) => events.push({ line: assign.at.line, order: order + fn.calls.length, ...(assign.seq !== undefined ? { seq: assign.seq } : {}), assign }));
+    // The frontend's own order when it gave one; else source order, on one line the calls first, so
+    // `const x = call()` binds x after the call is read.
+    const sequenced = events.every((event) => event.seq !== undefined);
+    events.sort((a, b) => (sequenced ? a.seq! - b.seq! : a.line - b.line || Number(Boolean(a.assign)) - Number(Boolean(b.assign)) || a.order - b.order));
     const env = (): EvalEnv => this.env(fn, state, depth);
 
     for (const event of events) {
@@ -554,20 +712,33 @@ class Engine {
         continue;
       }
       const target = this.targetOf(expr, here);
+      const runs: Array<{ target: Target; result: BodyResult }> = [];
       if (target) {
-        const result = this.instantiate(target.fn, expr, here);
+        if (!this.isQuiet(target.fn) || this.handsFunction(expr, here)) runs.push({ target, result: this.instantiateTarget(target, expr, here) });
+      } else {
+        // Functions handed to a call the reader cannot follow (new Promise(executor), list.forEach(cb),
+        // promise.then(cb)) run as part of this function, with the closure they were written in.
+        for (const callback of this.callbacksOf(expr, here)) {
+          if (this.isQuiet(callback.fn)) continue;
+          runs.push({ target: callback, result: this.instantiateWith(callback.fn, this.bindValues(callback.fn, this.callbackArgs(expr, here, callback.fn)), here, callback.closure) });
+        }
+      }
+      for (const run of runs) {
+        const result = run.result;
         if (!result.complete) complete = false;
         if (result.budget) {
           budget = true;
           if (keepUnread) unread.push(this.unreadAt(fn, expr, at, "budget", here));
         }
-        for (const send of result.sends) sends.push({ ...weakenSend(send, "summary"), via: [{ at, symbol: implOf(target.fn), rule: target.rule }, ...send.via] });
+        for (const send of result.sends) sends.push({ ...weakenSend(send, "summary"), via: [{ at, symbol: implOf(run.target.fn), rule: run.target.rule }, ...send.via] });
         for (const site of result.pending) pending.push(site);
-        continue;
       }
-      if (looksLikeTransport(expr, fn)) {
+      if (target) continue;
+      const unbound = this.unboundSite(fn, expr, at, here);
+      if (unbound) {
         complete = false;
-        if (keepUnread) unread.push(this.unreadAt(fn, expr, at, "unresolved-callee", here));
+        if (unbound.pending) pending.push(unbound.pending);
+        else if (keepUnread) unread.push(this.unreadAt(fn, expr, at, "unresolved-callee", here));
       }
     }
     const final = env();
@@ -575,8 +746,125 @@ class Engine {
     if (returns?.t === "unknown" && returns.why === BUDGET) budget = true;
     // A sink this body cannot read (no verb) is an unread site of the function that emits, never of a wrapper
     // its callers already account for.
-    if (keepUnread && this.emits(fn)) for (const site of pending) unread.push({ ...site, impl: implOf(fn) });
-    return { sends: mergeSends(sends), ...(returns ? { returns } : {}), unread, pending, complete, budget };
+    let passThrough = false;
+    if (keepUnread && this.emits(fn)) {
+      for (const site of pending) {
+        // The caller's URL handed to a call the reader cannot bind: the callers report it with the path they
+        // pass, and a public one is generic-client evidence, like a pass-through wrapper.
+        if (this.bareSites.has(site)) passThrough = true;
+        else unread.push({ ...site, impl: implOf(fn) });
+      }
+    }
+    return { sends: mergeSends(sends), ...(returns ? { returns } : {}), unread, pending, complete, budget, ...(passThrough ? { passThrough } : {}) };
+  }
+
+  /**
+   * A call that binds to nothing but looks like it sends: a verb-named method of an unknown receiver
+   * (`this.inner.get(url)`, `this.resend.post("/emails")`; only the name speaks for the verb, reason
+   * name-guess-only) or a transport-like call (`this.http.request("GET", "/x")`, reason unresolved-callee).
+   * When an argument reads as a path, or the path is the caller's parameter, the site is pending: an unread
+   * site of whichever function emits, with the path that function's call passed. While the path is still a
+   * bare parameter of this function its callers report it. Otherwise (`fetchWithAuth.call(this, url, req)`)
+   * it stays an unread site of this function alone. A receiver that holds data (a cache, a Map, options) or
+   * a router is no transport. No request fact ever comes from here.
+   */
+  unboundSite(fn: FnIR, call: CallExpr, at: SourceRef, env: EvalEnv): { pending?: UnreadSite; own?: true } | undefined {
+    if (call.k !== "call") return undefined;
+    const callee = call.callee;
+    const verbNamed = (callee.k === "field" || callee.k === "var") && isBareVerb(callee.name) && !(callee.k === "field" && this.holdsData(callee.obj, fn));
+    if (!verbNamed && !looksLikeTransport(call, fn)) return undefined;
+    const positional = call.args.filter((arg) => !arg.spread && arg.name === undefined);
+    const candidates = verbNamed ? positional.slice(0, 1) : positional;
+    let path: StrVal | undefined;
+    for (const arg of candidates) {
+      const raw = evaluate(arg.value, env);
+      // An object, a list, a function or nothing is no path (observers.delete(body), cache.get(key, opts)).
+      if (raw.t === "obj" || raw.t === "arr" || raw.t === "instance" || raw.t === "fn" || (raw.t === "unknown" && (raw.why === "absent" || raw.why === "null"))) continue;
+      const value = cutQueries(toStr(raw));
+      if (value.alts.some((alt) => isKnownAlt(alt) && alt.some((part) => "lit" in part && part.lit.includes("/")))) {
+        path = value;
+        break;
+      }
+      // The caller's parameter: still a parameter here, or whatever the caller passed that the reader cannot see.
+      const bare = value.alts.some((alt) => isKnownAlt(alt) && isBareParamAlt(alt));
+      // Whatever a caller passed that the reader cannot see: only a transport-like call reads it as a path.
+      const opaque = !verbNamed && value.alts.every((alt) => !isKnownAlt(alt));
+      if (bare || (opaque && arg.value.k === "param")) path ??= value;
+    }
+    if (!path) return verbNamed ? undefined : { own: true };
+    const shown = path;
+    const prefix = staticPrefix(shown);
+    const site: UnreadSite = {
+      site: at,
+      callee: exprTextOfCallee(call),
+      impl: implOf(fn),
+      reason: verbNamed ? "name-guess-only" : "unresolved-callee",
+      snippet: snippetOf(verbNamed ? `${exprTextOfCallee(call)}(${shown.alts[0] ? renderAlt(shown.alts[0]) : "?"}): the verb is only the method's name` : exprText(call)),
+      language: this.facts.language,
+      region: regionOf(prefix ?? "", at),
+      ...(prefix ? { pathPrefix: prefix } : {}),
+    };
+    const known = shown.alts.filter(isKnownAlt);
+    if (known.length > 0 && known.every(isBareParamAlt)) this.bareSites.add(site);
+    return { pending: site };
+  }
+
+  /** A receiver that holds data, never a transport: a data word, a router, a local library collection. */
+  holdsData(receiver: Expr, fn: FnIR): boolean {
+    const last = lastName(receiver);
+    return isDataReceiver(last) || isServerReceiver(dottedText(receiver) ?? last) || this.holdsCollection(receiver, fn);
+  }
+
+  /**
+   * A library collection (Map, Set, URLSearchParams): a local built with new, a parameter declared as one,
+   * or a field declared or built as one (this.trackPublications: Map<string, TrackPublication>).
+   */
+  holdsCollection(receiver: Expr, fn: FnIR): boolean {
+    const collection = (value: Expr | undefined, type: string | undefined): boolean => {
+      const named = typeName(type);
+      if (named !== undefined && COLLECTIONS.has(named)) return true;
+      return value?.k === "new" && COLLECTIONS.has(typeName(value.type) ?? "");
+    };
+    if (receiver.k === "var" || receiver.k === "param") {
+      const param = fn.params.find((item) => item.name === receiver.name);
+      if (param) return collection(undefined, param.type);
+      const assigns = fn.assigns.filter((assign) => assign.target === receiver.name);
+      return assigns.length > 0 && assigns.every((assign) => collection(assign.value, undefined));
+    }
+    if (receiver.k !== "field") return false;
+    const owner = isSelfExpr(receiver.obj, fn) ? this.index.classOf(fn) : undefined;
+    const field = owner ? this.index.fieldOf(owner, receiver.name) : undefined;
+    return field !== undefined && collection(field.field.value, field.field.type);
+  }
+
+  /** True when the function's settled summary is quiet and it is not in the component being iterated. */
+  isQuiet(fn: FnIR): boolean {
+    return this.quiet.has(fn.id) && this.componentOf.get(fn.id) !== this.current;
+  }
+
+  /** True when a call hands the callee a function (a lambda, a method, a function value): the callee may run it. */
+  handsFunction(call: CallExpr, env: EvalEnv): boolean {
+    return call.args.some((arg) => arg.value.k === "lambda" || ((arg.value.k === "var" || arg.value.k === "param" || arg.value.k === "field") && evaluate(arg.value, env).t === "fn"));
+  }
+
+  /** Lambdas written inline as arguments of a call that binds to nothing: they run where the call is. */
+  callbacksOf(call: CallExpr, env: EvalEnv): Target[] {
+    const out: Target[] = [];
+    for (const arg of call.args) {
+      if (arg.value.k !== "lambda") continue;
+      const fn = this.index.fnById.get(arg.value.fn);
+      if (!fn || fn.id === env.fn.id) continue;
+      const value = evaluate(arg.value, env);
+      out.push({ fn, rule: "callback", ...(value.t === "fn" && value.closure ? { closure: value.closure } : {}) });
+    }
+    return out;
+  }
+
+  /** What a library hands its callback: the promise's value for `p.then(cb)`, values the reader cannot see otherwise. */
+  callbackArgs(call: CallExpr, env: EvalEnv, callback: FnIR): Value[] {
+    const values: Value[] = callback.params.map(() => ({ t: "unknown", why: "callback argument" }));
+    if (call.k === "call" && call.callee.k === "field" && call.callee.name === "then" && values.length) values[0] = evaluate(call.callee.obj, env);
+    return values;
   }
 
   unreadAt(fn: FnIR, call: CallExpr, at: SourceRef, reason: UnreadReason, env: EvalEnv): UnreadSite {
@@ -611,9 +899,11 @@ class Engine {
         let changed = false;
         for (const fn of fns) {
           const result = this.body(fn, this.symbolicBindings(fn), 0, true);
-          const summary: Summary = { fn: fn.id, sends: result.sends, ...(result.returns ? { returns: result.returns } : {}), complete: result.complete && !result.budget, unread: result.unread };
+          const summary: Summary = { fn: fn.id, sends: result.sends, ...(result.returns ? { returns: result.returns } : {}), complete: result.complete && !result.budget, unread: result.unread, ...(result.passThrough ? { passThrough: true } : {}) };
           if (summaryKey(summary) !== summaryKey(this.summaries.get(fn.id)!)) changed = true;
           this.summaries.set(fn.id, summary);
+          if (result.sends.length === 0 && result.pending.length === 0 && result.complete && !result.budget) this.quiet.add(fn.id);
+          else this.quiet.delete(fn.id);
         }
         if (!changed || single) {
           stable = true;
@@ -728,8 +1018,13 @@ interface Template {
   segments: Segment[];
 }
 
+/** `{protocol}//{host}/x`, an origin built from a URL's parts, read as a URL so cleanPath drops the host. */
+function originAsUrl(text: string): string {
+  return text.replace(/^\{[^}]*\}\/\//, "https://");
+}
+
 function templateOf(alt: readonly Part[]): Template | undefined {
-  const cleaned = cleanPath(unifyHoles(renderAlt(alt)));
+  const cleaned = cleanPath(unifyHoles(originAsUrl(renderAlt(alt))));
   if (!cleaned) return undefined;
   const holeParts = alt.filter((part): part is { hole: string; param?: ParamRef } => "hole" in part);
   const used = new Set<number>();
@@ -770,7 +1065,9 @@ function keysOf(value: Value | undefined): { keys: string[]; open: boolean } {
  * The request facts (one per path alternative with no unknown part) or the unread site one send of a
  * function gives. Exported so the client graph can tie its methods to the same fact ids.
  */
-export function emitSend(facts: ProgramFacts, fn: FnIR, send: SummarySend): { requests: RequestFact[]; unread?: UnreadSite; passThrough: boolean } {
+export function emitSend(facts: ProgramFacts, fn: FnIR, input: SummarySend): { requests: RequestFact[]; unread?: UnreadSite; passThrough: boolean } {
+  const cut = cutQueries(input.path);
+  const send = cut === input.path ? input : { ...input, path: cut };
   const impl = implOf(fn);
   const sink = send.via[send.via.length - 1];
   const callee = sink?.symbol ?? impl;
@@ -788,7 +1085,8 @@ export function emitSend(facts: ProgramFacts, fn: FnIR, send: SummarySend): { re
     };
   };
   const knownAlts = send.path.alts.filter(isKnownAlt);
-  if (knownAlts.length > 0 && knownAlts.every(isBareParamAlt) && knownAlts.length === send.path.alts.length) return { requests: [], passThrough: true };
+  // The caller's URL, possibly rewritten by a hook the reader cannot see (req = await hook(req)): a pass-through.
+  if (knownAlts.length > 0 && knownAlts.every(isBareParamAlt)) return { requests: [], passThrough: true };
   let verb: HttpVerb;
   let verbFrom: Provenance;
   if ("value" in send.verb) {
@@ -798,6 +1096,8 @@ export function emitSend(facts: ProgramFacts, fn: FnIR, send: SummarySend): { re
     verb = send.verb.default;
     verbFrom = "constant";
   } else {
+    // The verb and the path are both the caller's (`fetch(base + "/" + path, { method })`): a pass-through.
+    if (knownAlts.length > 0 && knownAlts.every((alt) => isBareParamAlt(alt) || callerSegment(alt))) return { requests: [], passThrough: true };
     return { requests: [], unread: unreadSite("verb-unknown"), passThrough: false };
   }
   const templates: Template[] = [];
@@ -881,19 +1181,24 @@ export function sendsOf(facts: ProgramFacts, summaries: ReadonlyMap<string, Summ
       if (out.unread) addUnread(out.unread);
       for (const fact of out.requests) candidates.push(fact);
     }
-    if (wrapper && fn.visibility === "public") passThrough.push(fn.at);
+    if ((wrapper || summary.passThrough) && fn.visibility === "public") passThrough.push(fn.at);
   }
-  const kept = new Map<string, RequestFact>();
+  // Two public methods that reach one request: the outer one goes through the inner one (its via names the
+  // inner impl), and only the inner one, nearest the sink, keeps the fact. Two sibling methods that send the
+  // same request through a shared helper (retrieve and retrieveCurrent both GET /v1/account) each keep theirs.
+  const groups = new Map<string, RequestFact[]>();
   for (const fact of candidates) {
     const key = `${fact.site.file}:${fact.site.line}|${fact.shape}`;
-    const prior = kept.get(key);
-    if (!prior || fact.via.length < prior.via.length) kept.set(key, fact);
+    const group = groups.get(key);
+    if (group) group.push(fact);
+    else groups.set(key, [fact]);
   }
   const ids = new Set<string>();
   const requests: RequestFact[] = [];
   for (const fact of candidates) {
-    const winner = kept.get(`${fact.site.file}:${fact.site.line}|${fact.shape}`);
-    if (winner !== fact || ids.has(fact.id)) continue;
+    const group = groups.get(`${fact.site.file}:${fact.site.line}|${fact.shape}`)!;
+    const outer = group.some((other) => other !== fact && other.impl !== fact.impl && fact.via.some((step) => step.symbol === other.impl));
+    if (outer || ids.has(fact.id)) continue;
     ids.add(fact.id);
     requests.push(fact);
   }

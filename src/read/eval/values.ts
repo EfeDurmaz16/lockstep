@@ -7,6 +7,7 @@
 import type { Arg, ClassIR, EnumIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { weakestProvenance, type ParamRef, type Provenance, type ViaStep } from "../model.js";
 import { dottedText, isClassSelfExpr, isSelfExpr, isSuperExpr, programIndex } from "./program.js";
+import { fieldClass } from "./callgraph.js";
 import type { Summary } from "./summaries.js";
 
 export type Part = { lit: string } | { hole: string; param?: ParamRef } | { unknown: string };
@@ -35,10 +36,15 @@ export type Value =
   | { t: "param"; ref: ParamRef }
   /** ClassIR.id: an instance, or the class itself when a static member is read through it. */
   | { t: "instance"; cls: string }
-  | { t: "fn"; fn: string }
+  /**
+   * A function value. `closure` holds the values its body reads from the function it was written in (the
+   * names it uses that were bound where the lambda was evaluated), so a callback run later still sees them.
+   */
+  | { t: "fn"; fn: string; closure?: ReadonlyMap<string, Value> }
   | { t: "unknown"; why: string };
 
 export type CallExpr = Extract<Expr, { k: "call" | "new" }>;
+export type FnValue = Extract<Value, { t: "fn" }>;
 
 export interface EvalEnv {
   fn: FnIR;
@@ -52,6 +58,13 @@ export interface EvalEnv {
    * the evaluator then folds a pure string builtin or reads the object a lambda argument returns.
    */
   instantiate?: (call: CallExpr, env: EvalEnv) => Value | undefined;
+  /**
+   * How a function value is run with argument values (summaries.ts passes it): `promise.then(cb)` runs cb
+   * with the promise's value. Undefined without an engine; the evaluator then reads the object a lambda returns.
+   */
+  apply?: (fn: FnValue, args: readonly Value[], env: EvalEnv) => Value | undefined;
+  /** Generators whose runtime rows apply to this program (from the sink rows in use); gates RUNTIME_HELPERS. */
+  generators?: ReadonlySet<string>;
 }
 
 /** Why a value is unknown because a cap was reached. */
@@ -279,6 +292,7 @@ export function navigate(value: Value, keyPath: readonly string[] | undefined): 
     if (at.t === "obj") at = own(at.entries, key) ?? (at.open ? unknown(`open object without ${key}`) : absent());
     else if (at.t === "param") at = { t: "param", ref: { ...at.ref, keyPath: [...(at.ref.keyPath ?? []), key] } };
     else if (isAbsent(at)) return at;
+    else if (URL_PARTS.has(key) && (at.t === "str" || at.t === "unknown")) at = strValue(makeStr([[{ hole: key }]], false, "literal"));
     else return unknown(`no key ${key}`);
   }
   return at;
@@ -370,10 +384,93 @@ export function valueKey(value: Value | undefined): string {
     case "instance":
       return `i${value.cls}`;
     case "fn":
-      return `f${value.fn}`;
+      return value.closure?.size ? `f${value.fn}(${[...value.closure].map(([name, bound]) => `${name}=${valueKey(bound)}`).join(",")})` : `f${value.fn}`;
     case "unknown":
       return `u${value.why}`;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Closures
+
+const freeNameCache = new WeakMap<ProgramFacts, Map<string, ReadonlySet<string>>>();
+
+/**
+ * The names a function's body (and every lambda written inside it) reads as plain variables. A closure keeps
+ * only these, so two evaluations of one lambda compare equal when what it reads is equal.
+ */
+function freeNames(facts: ProgramFacts, fnId: string): ReadonlySet<string> {
+  let byFn = freeNameCache.get(facts);
+  if (!byFn) {
+    byFn = new Map();
+    freeNameCache.set(facts, byFn);
+  }
+  const known = byFn.get(fnId);
+  if (known) return known;
+  const index = programIndex(facts);
+  const names = new Set<string>();
+  const seenFns = new Set<string>();
+  const fnQueue = [fnId];
+  while (fnQueue.length && seenFns.size < 64) {
+    const fn = index.fnById.get(fnQueue.pop()!);
+    if (!fn || seenFns.has(fn.id)) continue;
+    seenFns.add(fn.id);
+    const stack: Expr[] = [...fn.assigns.map((assign) => assign.value), ...fn.calls.map((call) => call.expr), ...fn.returns];
+    for (const param of fn.params) if (param.default) stack.push(param.default);
+    for (let steps = 0; stack.length && steps < 20_000; steps += 1) {
+      const expr = stack.pop()!;
+      switch (expr.k) {
+        case "var":
+          names.add(expr.name);
+          break;
+        case "lambda":
+          fnQueue.push(expr.fn);
+          break;
+        case "concat":
+          stack.push(...expr.parts);
+          break;
+        case "fmt":
+          stack.push(expr.template, ...expr.args.map((arg) => arg.value));
+          break;
+        case "field":
+          stack.push(expr.obj);
+          break;
+        case "call":
+          stack.push(expr.callee, ...expr.args.map((arg) => arg.value));
+          break;
+        case "new":
+          stack.push(...expr.args.map((arg) => arg.value));
+          break;
+        case "cond":
+          stack.push(...expr.branches);
+          break;
+        case "obj":
+          stack.push(...expr.entries.map((entry) => entry.value), ...expr.spreads);
+          break;
+        case "arr":
+          stack.push(...expr.items);
+          break;
+        case "loopJoin":
+          stack.push(expr.seed, expr.each, expr.over);
+          break;
+        default:
+          break;
+      }
+    }
+  }
+  byFn.set(fnId, names);
+  return names;
+}
+
+/** The value of a lambda expression: the function and the bindings of the names it reads. */
+function lambdaValue(fnId: string, env: EvalEnv): FnValue {
+  if (env.bindings.size === 0) return { t: "fn", fn: fnId };
+  const closure = new Map<string, Value>();
+  for (const name of freeNames(env.facts, fnId)) {
+    const bound = env.bindings.get(name);
+    if (bound !== undefined) closure.set(name, bound);
+  }
+  return closure.size ? { t: "fn", fn: fnId, closure } : { t: "fn", fn: fnId };
 }
 
 // ---------------------------------------------------------------------------
@@ -470,7 +567,11 @@ function fmtPieces(style: "printf" | "brace" | "percent" | "template", text: str
   return pieces;
 }
 
-function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv): Value {
+/**
+ * A format string's value. `slotHoles`: a template slot whose argument is no known string is a hole named
+ * after the slot (a generator's path helper encodes whatever the caller passes into that one segment).
+ */
+function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv, slotHoles = false): Value {
   const template = toStr(evaluate(expr.template, env));
   const { positional, named } = splitArgs(expr.args, env);
   const alts: Part[][] = [];
@@ -489,6 +590,7 @@ function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv): Value {
       if ("lit" in piece) return litStr(piece.lit);
       if ("slot" in piece) {
         const byName = named.get(piece.slot);
+        if (byName && slotHoles && !toStr(byName).alts.every(isKnownAlt)) return makeStr([[{ hole: piece.slot || "param" }]], false, "literal");
         if (byName) return toStr(byName);
         const byOrder = positional[slot];
         slot += 1;
@@ -533,10 +635,33 @@ function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; n
 // ---------------------------------------------------------------------------
 // Pure string builtins
 
-type Builtin = "identity" | "upper" | "lower" | "trim" | "printf" | "brace" | "path-join" | "url-join" | "concat" | "join-go" | "join-php" | "replace-go";
+type Builtin =
+  | "identity"
+  | "value"
+  | "second"
+  | "upper"
+  | "lower"
+  | "trim"
+  | "printf"
+  | "brace"
+  | "path-join"
+  | "url-join"
+  | "concat"
+  | "join-go"
+  | "join-php"
+  | "replace-go";
 
 /** Module functions, matched on the last two (or one) segments of the dotted callee. */
 const MODULE_BUILTINS = new Map<string, Builtin>([
+  // Promise.resolve(x) is x for a reader: an awaited value and a plain one send the same request.
+  ["Promise.resolve", "value"],
+  // JSON.stringify(body) sends body's keys: the body value itself, so its keys are read.
+  ["JSON.stringify", "value"],
+  // Go: url.Parse(s) is the URL s; url.JoinPath(base, elems...) joins with slashes.
+  ["url.Parse", "identity"],
+  ["url.JoinPath", "path-join"],
+  // Python: typing.cast(T, x) is x (resend-python request dispatch).
+  ["typing.cast", "second"],
   ["strings.ToUpper", "upper"],
   ["strings.ToLower", "lower"],
   ["strings.TrimSpace", "trim"],
@@ -583,6 +708,22 @@ const FREE_BUILTINS = new Map<string, Builtin>([
   ["trim", "trim"],
   ["implode", "join-php"],
   ["urljoin", "url-join"],
+  ["cast", "second"],
+]);
+
+/**
+ * Runtime helpers of known generators, folded before the call is followed into the package's own body,
+ * which builds the same string with machinery a reader cannot follow (regular expressions, percent-encoding
+ * tables). Each applies only when its generator's sink rows are in use (EvalEnv.generators).
+ * - Stainless Python: path_template("/files/{file_id}", file_id=file_id) is a brace format.
+ * - Speakeasy TypeScript: pathToFunc("/accounts/{id}/transfers")(pathParams) fills each {name} from the
+ *   params object, and encodeSimple("id", payload.id, opts) is the value it encodes.
+ */
+type RuntimeHelper = { generator: string; kind: "brace" | "curried-template" | "second" };
+const RUNTIME_HELPERS = new Map<string, RuntimeHelper>([
+  ["path_template", { generator: "stainless", kind: "brace" }],
+  ["pathToFunc", { generator: "speakeasy", kind: "curried-template" }],
+  ["encodeSimple", { generator: "speakeasy", kind: "second" }],
 ]);
 
 /** Methods on a string (or array) value. */
@@ -610,6 +751,15 @@ const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join
   ["sub", "replace"],
   ["gsub", "replace"],
   ["concat", "concat-method"],
+  // Go: u.String() on a URL value is its text.
+  ["String", "receiver"],
+]);
+
+/** Methods whose receiver must be a value in scope (a local, a parameter, a field), never a module name. */
+const VALUE_METHOD_BUILTINS = new Map<string, "url-join">([
+  // Go: base.Parse(ref) and base.ResolveReference(ref) resolve ref against the base URL.
+  ["Parse", "url-join"],
+  ["ResolveReference", "url-join"],
 ]);
 
 function mapLits(value: StrVal, fn: (text: string) => string): StrVal {
@@ -702,11 +852,55 @@ function replaceStr(receiver: StrVal, search: string, replacement: StrVal): StrV
   return makeStr(alts, open, weakestProvenance([receiver.from, replacement.from]), [...receiver.chain, ...replacement.chain]);
 }
 
+/** The source and flags of a regular expression value (`/\/$/` lowers to new RegExp("\\/$", "")). */
+function regexOf(value: Value): RegExp | undefined {
+  if (value.t !== "obj" || singleLiteral(own(value.entries, "$type") ?? absent()) !== "RegExp") return undefined;
+  const source = singleLiteral(own(value.entries, "$0") ?? absent());
+  const flags = singleLiteral(own(value.entries, "$1") ?? strValue(litStr(""))) ?? "";
+  if (source === undefined || source.length > 200) return undefined;
+  try {
+    return new RegExp(source, flags.replace(/[^gimsuy]/g, ""));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A regular expression replace on the literal parts of each alternative. A pattern anchored at the start
+ * (or end) applies to the first (or last) part only, and only when that part is a literal; a hole is left
+ * as it is (`(base || "https://x").replace(/\/$/, "")` keeps the hole). A part the pattern matches and the
+ * replacement is not a literal becomes unknown.
+ */
+function regexReplace(receiver: StrVal, re: RegExp, replacement: Value): StrVal {
+  const text = singleLiteral(replacement);
+  const startAnchor = re.source.startsWith("^");
+  const endAnchor = /(^|[^\\])\$$/.test(re.source);
+  const alts = receiver.alts.map((alt) => {
+    let replacedOnce = false;
+    return alt.map((part, at): Part => {
+      if (!("lit" in part)) return part;
+      if (startAnchor && at !== 0) return part;
+      if (endAnchor && at !== alt.length - 1) return part;
+      if (!re.global && replacedOnce) return part;
+      re.lastIndex = 0;
+      if (!re.test(part.lit)) return part;
+      replacedOnce = true;
+      re.lastIndex = 0;
+      return text === undefined ? { unknown: "replace with a function or a computed value" } : { lit: part.lit.replace(re, text) };
+    });
+  });
+  return makeStr(alts, receiver.open, receiver.from, receiver.chain);
+}
+
 function applyBuiltin(kind: Builtin, args: readonly Value[], call: CallExpr, env: EvalEnv): Value {
   const first = args[0] ?? absent();
   switch (kind) {
     case "identity":
       return isAbsent(first) ? first : strValue(toStr(first));
+    case "value":
+      return first;
+    case "second":
+      return args[1] ?? absent();
     case "upper":
       return strValue(mapLits(toStr(first), (text) => text.toUpperCase()));
     case "lower":
@@ -774,6 +968,72 @@ function headIsValue(callee: Expr, env: EvalEnv): boolean {
   return env.bindings.has(at.name) || env.fn.params.some((param) => param.name === at.name) || isSelfExpr(at, env.fn);
 }
 
+/** Run a function value with argument values: through the engine when there is one, else the object a lambda returns. */
+export function applyFn(fn: FnValue, args: readonly Value[], env: EvalEnv): Value | undefined {
+  const viaEngine = env.apply?.(fn, args, env);
+  if (viaEngine) return viaEngine;
+  return lambdaObject(fn.fn, env, fn.closure, args);
+}
+
+/**
+ * Methods every promise and every function has: p.then(cb) is cb run with p's value, p.catch(cb) and
+ * p.finally(cb) are p's value, f.bind(x) is f, f.call(x, ...args) and f.apply(x, args) run f.
+ */
+function functionBuiltin(call: CallExpr, callee: Extract<Expr, { k: "field" }>, env: EvalEnv): Value | undefined {
+  switch (callee.name) {
+    case "then": {
+      const receiver = evaluate(callee.obj, env);
+      const first = call.args[0];
+      if (!first || first.spread) return receiver;
+      const cb = evaluate(first.value, env);
+      if (cb.t !== "fn") return isAbsent(cb) ? receiver : unknown("then with a callback the reader cannot see");
+      return applyFn(cb, [receiver], env) ?? unknown("then callback");
+    }
+    case "catch":
+    case "finally":
+      return call.args.length ? evaluate(callee.obj, env) : undefined;
+    case "bind": {
+      const target = evaluate(callee.obj, env);
+      return target.t === "fn" ? target : undefined;
+    }
+    case "call":
+    case "apply": {
+      const target = evaluate(callee.obj, env);
+      if (target.t !== "fn") return undefined;
+      const values = argValues(call, env).slice(1);
+      const args = callee.name === "apply" ? (values[0]?.t === "arr" ? values[0].items : []) : values;
+      return applyFn(target, args, env);
+    }
+    default:
+      return undefined;
+  }
+}
+
+function helperNamed(callee: Expr, env: EvalEnv): RuntimeHelper | undefined {
+  const name = callee.k === "var" ? callee.name : callee.k === "field" ? callee.name : undefined;
+  const helper = name === undefined ? undefined : RUNTIME_HELPERS.get(name);
+  return helper && env.generators?.has(helper.generator) ? helper : undefined;
+}
+
+/** A call of a known generator's runtime helper (path_template, pathToFunc(...)(params)), folded. */
+function runtimeHelper(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call") return undefined;
+  const first = call.args[0];
+  // pathToFunc(template, options)(params): the inner call names the helper, the outer one passes params.
+  if (call.callee.k === "call") {
+    const inner = call.callee;
+    const helper = helperNamed(inner.callee, env);
+    const template = inner.args[0];
+    if (helper?.kind !== "curried-template" || !template || template.spread) return undefined;
+    return evalFmt({ k: "fmt", style: "template", template: template.value, args: call.args }, env, true);
+  }
+  const helper = helperNamed(call.callee, env);
+  if (!helper || !first || first.spread || first.name !== undefined) return undefined;
+  if (helper.kind === "second") return call.args[1] && !call.args[1].spread ? strValue(toStr(evaluate(call.args[1].value, env))) : undefined;
+  if (helper.kind === "brace") return evalFmt({ k: "fmt", style: "brace", template: first.value, args: call.args.slice(1) }, env);
+  return undefined;
+}
+
 function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
   if (call.k !== "call") return undefined;
   const callee = call.callee;
@@ -788,6 +1048,13 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
     const segments = text.split(".");
     const kind = MODULE_BUILTINS.get(segments.slice(-2).join("."));
     if (kind) return applyBuiltin(kind, argValues(call, env), call, env);
+  }
+  const functionMethod = functionBuiltin(call, callee, env);
+  if (functionMethod) return functionMethod;
+  const valueMethod = VALUE_METHOD_BUILTINS.get(callee.name);
+  if (valueMethod && headIsValue(callee.obj, env)) {
+    const base = evaluate(callee.obj, env);
+    if (base.t === "str" || base.t === "param") return applyBuiltin(valueMethod, [base, ...argValues(call, env)], call, env);
   }
   const method = METHOD_BUILTINS.get(callee.name);
   if (!method) return undefined;
@@ -809,7 +1076,10 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
     }
     case "replace": {
       if (receiver.t === "arr") return undefined;
-      const search = singleLiteral(args[0] ?? absent());
+      const pattern = args[0] ?? absent();
+      const re = regexOf(pattern);
+      if (re) return strValue(regexReplace(toStr(receiver), re, args[1] ?? absent()));
+      const search = singleLiteral(pattern);
       if (search === undefined) return unknown("replace with a computed pattern");
       return strValue(replaceStr(toStr(receiver), search, toStr(args[1] ?? absent())));
     }
@@ -888,7 +1158,20 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
   const field = index.fieldOf(cls, name);
   if (field) {
     return memo(env.facts, `f:${field.cls.id}#${name}`, () => {
-      if (field.field.value) return settle(evaluate(field.field.value, staticEnv(env, field.cls.file, field.cls.name)), name);
+      if (field.field.value) {
+        const fieldEnv = staticEnv(env, field.cls.file, field.cls.name);
+        const value = evaluate(field.field.value, fieldEnv);
+        // this.client = options.fetch ?? ((input, init) => fetch(input, init)): the package's own function.
+        if (value.t === "unknown" && field.field.value.k === "cond") {
+          const fns = field.field.value.branches.map((branch) => evaluate(branch, fieldEnv)).filter((item): item is FnValue => item.t === "fn");
+          if (fns.length && fns.every((item) => item.fn === fns[0]!.fn)) return fns[0]!;
+        }
+        if (value.t === "instance" || value.t === "fn" || value.t === "obj") return value;
+        // this._client = client from the constructor: the class the package's `new` sites pass, or the declared one.
+        const held = fieldClass(cls, name, index);
+        if (held) return { t: "instance", cls: held.cls.id };
+        return settle(value, name);
+      }
       const typed = field.field.type ? index.classByName(field.field.type, field.cls.file) : undefined;
       return typed ? { t: "instance", cls: typed.id } : strValue(makeStr([[{ hole: name }]], false, "literal"));
     });
@@ -994,17 +1277,29 @@ function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
     case "param":
       return { t: "param", ref: { ...obj.ref, keyPath: [...(obj.ref.keyPath ?? []), expr.name] } };
     case "instance": {
+      // X.prototype.m is the method m of X (compiled code calls OpenAI.prototype.buildRequest.call(this, ...)).
+      if (expr.name === "prototype") return obj;
       const cls = index.classById.get(obj.cls);
       return cls ? memberOf(cls, expr.name, env, expr.at) : unknown("class");
     }
     case "str":
+      // url.href and url.toString() of a URL value are its text; its origin parts are holes named after them
+      // (`${u.protocol}//${u.host}/settings/regions` is a path under the host).
+      if (expr.name === "href") return obj;
+      if (URL_PARTS.has(expr.name)) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
       // A free name's member (`opts.path` where opts is not read): still a hole, named after the member.
       if (obj.v.alts.length === 1 && obj.v.alts[0]!.length === 1 && "hole" in obj.v.alts[0]![0]! && !obj.v.alts[0]![0]!.param) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
       return unknown(`member ${expr.name} of a string`);
     default:
-      return isAbsent(obj) ? obj : unknown(`member ${expr.name}`);
+      if (isAbsent(obj)) return obj;
+      // The origin parts of a URL the reader cannot see are still origin parts: never a path segment.
+      if (URL_PARTS.has(expr.name)) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
+      return unknown(`member ${expr.name}`);
   }
 }
+
+/** Members of a URL value that name its origin, never its path. */
+const URL_PARTS = new Set(["protocol", "host", "hostname", "origin", "port"]);
 
 function superOf(env: EvalEnv): Value {
   const index = programIndex(env.facts);
@@ -1016,13 +1311,17 @@ function superOf(env: EvalEnv): Value {
 // ---------------------------------------------------------------------------
 // Calls
 
-/** The object a lambda returns when its body is an object literal: `(o) => ({ method: 'post' })`. */
-export function lambdaObject(fnId: string, env: EvalEnv): Extract<Value, { t: "obj" }> | undefined {
+/**
+ * The object a lambda returns when its body is an object literal: `(o) => ({ method: 'post' })`. Its
+ * parameters are the argument values when given, else unknown; its free names read the closure when given.
+ */
+export function lambdaObject(fnId: string, env: EvalEnv, closure?: ReadonlyMap<string, Value>, args?: readonly Value[]): Extract<Value, { t: "obj" }> | undefined {
   const index = programIndex(env.facts);
   const fn = index.fnById.get(fnId);
   if (!fn) return undefined;
-  const bindings = new Map(env.bindings);
-  for (const param of fn.params) bindings.set(param.name, unknown("lambda parameter"));
+  const bindings = new Map(closure ?? env.bindings);
+  const params = [...fn.params].sort((a, b) => a.index - b.index);
+  params.forEach((param, at) => bindings.set(param.name, args?.[at] ?? unknown("lambda parameter")));
   const inner: EvalEnv = { ...env, fn, bindings, depth: env.depth + 1 };
   const objects = fn.returns.filter((expr) => expr.k === "obj").map((expr) => evaluate(expr, inner)).filter((value): value is Extract<Value, { t: "obj" }> => value.t === "obj");
   if (!objects.length) return undefined;
@@ -1030,10 +1329,24 @@ export function lambdaObject(fnId: string, env: EvalEnv): Extract<Value, { t: "o
   return joined.t === "obj" ? joined : undefined;
 }
 
+/** new URL(path) is the path; new URL(path, base) resolves path against base. */
+function urlValue(expr: Extract<Expr, { k: "new" }>, env: EvalEnv): Value | undefined {
+  const name = expr.type.split(".").pop();
+  if (name !== "URL" || programIndex(env.facts).classByName(expr.type, env.fn.file)) return undefined;
+  if (expr.args.some((arg) => arg.spread || arg.name !== undefined)) return undefined;
+  const [path, base] = expr.args.map((arg) => evaluate(arg.value, env));
+  if (!path) return undefined;
+  return base && !isAbsent(base) ? applyBuiltin("url-join", [base, path], expr, env) : strValue(toStr(path));
+}
+
 function evalCall(expr: CallExpr, env: EvalEnv): Value {
+  const helper = runtimeHelper(expr, env);
+  if (helper) return helper;
   const instantiated = env.instantiate?.(expr, env);
   if (instantiated) return instantiated;
   if (expr.k === "new") {
+    const url = urlValue(expr, env);
+    if (url) return url;
     // A record literal with named fields (Go &Request{Method: "GET", Path: p}): the fields are the value.
     if (expr.args.some((arg) => arg.name !== undefined && !arg.spread)) {
       const fields = record<Value>();
@@ -1074,6 +1387,40 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
     return { t: "obj", entries, open: true };
   }
   return unknown(`call ${dottedText(expr.callee) ?? expr.callee.k}`);
+}
+
+/** What a value is as a condition: known truthy, known falsy (null, undefined, ""), or not known. */
+function truthOf(value: Value): "truthy" | "falsy" | "unknown" {
+  if (isAbsent(value)) return "falsy";
+  if (value.t === "obj" || value.t === "arr" || value.t === "fn" || value.t === "instance") return "truthy";
+  if (value.t !== "str" || value.v.open || value.v.alts.length === 0) return "unknown";
+  const texts = value.v.alts.map(litText);
+  if (texts.every((text) => text !== undefined && text !== "" && text !== "false" && text !== "0")) return "truthy";
+  if (texts.every((text) => text === "")) return "falsy";
+  return "unknown";
+}
+
+/**
+ * a ? b : c with a known test is one branch; a || b and a ?? b stop at the first operand known to be truthy
+ * (or present). Anything not known keeps every branch it could be as an alternative.
+ */
+function evalCond(expr: Extract<Expr, { k: "cond" }>, env: EvalEnv): Value {
+  if (expr.test && expr.branches.length === 2) {
+    const truth = truthOf(evaluate(expr.test, env));
+    if (truth === "truthy") return evaluate(expr.branches[0]!, env);
+    if (truth === "falsy") return evaluate(expr.branches[1]!, env);
+    return joinValues(expr.branches.map((branch) => evaluate(branch, env)));
+  }
+  if (!expr.short) return joinValues(expr.branches.map((branch) => evaluate(branch, env)));
+  const seen: Value[] = [];
+  for (const branch of expr.branches) {
+    const value = evaluate(branch, env);
+    const truth = truthOf(value);
+    if (truth === "falsy" && (expr.short === "or" || isAbsent(value))) continue;
+    seen.push(value);
+    if (truth === "truthy" || (expr.short === "nullish" && truth === "falsy")) break;
+  }
+  return seen.length ? joinValues(seen) : absent();
 }
 
 /** Bind the loop variable of a loopJoin: the first name in `each` that is not already bound. */
@@ -1171,7 +1518,7 @@ export function evaluate(expr: Expr, env: EvalEnv): Value {
     case "new":
       return evalCall(expr, env);
     case "cond":
-      return joinValues(expr.branches.map((branch) => evaluate(branch, env)));
+      return evalCond(expr, env);
     case "obj":
       return evalObj(expr, env);
     case "arr":
@@ -1179,7 +1526,7 @@ export function evaluate(expr: Expr, env: EvalEnv): Value {
     case "loopJoin":
       return evalLoopJoin(expr, env);
     case "lambda":
-      return { t: "fn", fn: expr.fn };
+      return lambdaValue(expr.fn, env);
     case "unknown":
       return unknown(expr.text);
   }

@@ -1,0 +1,39 @@
+// File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
+// Trimmed from openai/openai-node 015ddc917420df528d19866c135634cd7e5f8e3a (Apache-2.0):
+// src/resources/files.ts (the options helper, list) and src/resources/admin/organization/certificates.ts
+// (activate). The verb of getAPIList sits in the options a callback returns, through Promise.resolve().then().
+import { APIResource } from '../core/resource';
+
+function resolveResourceRequestOptions(
+  options: RequestOptions | undefined,
+  buildOptions: (options: RequestOptions | undefined) => RequestOptions | Promise<RequestOptions>,
+): Promise<RequestOptions> {
+  return Promise.resolve(options).then(buildOptions);
+}
+
+export class Certificates extends APIResource {
+  list(query: CertificateListParams | null | undefined = {}, options?: RequestOptions) {
+    return this._client.getAPIList(
+      '/organization/certificates',
+      ConversationCursorPage<Certificate>,
+      resolveResourceRequestOptions(options, (options) => ({
+        query,
+        ...options,
+        __security: { adminAPIKeyAuth: true },
+      })),
+    );
+  }
+
+  activate(body: CertificateActivateParams, options?: RequestOptions) {
+    return this._client.getAPIList(
+      '/organization/certificates/activate',
+      Page<CertificateActivateResponse>,
+      resolveResourceRequestOptions(options, (options) => ({
+        body,
+        method: 'post',
+        ...options,
+        __security: { adminAPIKeyAuth: true },
+      })),
+    );
+  }
+}

@@ -1,8 +1,14 @@
+import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAX_ALTS, MAX_DEPTH, evaluate, toStr, type EvalEnv, type Value } from "../src/read/eval/values.js";
-import { hasNameGuess, requestId, type RequestFact } from "../src/read/model.js";
+import type { Expr } from "../src/read/facts.js";
+import { readSdk } from "../src/read/index.js";
+import { hasNameGuess, judgedRequests, requestId, type RequestFact, type SdkModel } from "../src/read/model.js";
 import { TS_SINKS } from "../src/read/sinks/ts.js";
-import { arr, classWith, concat, cond, fmt, fn, imp, lambda, loopJoin, named, obj, on, param, program, readFacts, ret } from "./fixtures/read/eval/build.js";
+import { arr, classWith, concat, cond, fmt, fn, imp, lambda, loopJoin, named, nul, obj, on, param, program, readFacts, ret } from "./fixtures/read/eval/build.js";
+import { readSnippetModel } from "./helpers/read.js";
 import {
   GO_TEST_SINKS,
   baseUrlField,
@@ -287,6 +293,195 @@ describe("TypeScript sink rows", () => {
     });
     const { out } = read(facts);
     expect(out.requests.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.provenance.verb}`)).toEqual(["POST /files/search literal"]);
+  });
+});
+
+describe("TypeScript idioms of pinned public SDKs, read end to end with the old extractors off", () => {
+  const REAL = resolve("test/fixtures/read/ts/real");
+  /** A fixture folder copied to a temp dir, `.ts.txt` files written as `.ts` (the repository typecheck skips them). */
+  const readDir = async (dir: string): Promise<SdkModel> => {
+    const copy = mkdtempSync(join(tmpdir(), "lockstep-eval-fixture-"));
+    try {
+      cpSync(dir, copy, { recursive: true });
+      for (const entry of readdirSync(copy, { recursive: true, encoding: "utf8" })) if (entry.endsWith(".ts.txt")) renameSync(join(copy, entry), join(copy, entry.slice(0, -4)));
+      const { model } = await readSdk(copy, { legacy: "off" });
+      seen.push(...model.requests);
+      return model;
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+  };
+  const rows = (model: SdkModel): string[] => judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl} ${fact.provenance.verb}`);
+
+  it("reads getAPIList's verb from the options a callback returns through Promise.resolve().then(), and a helper's typed client (openai-node)", async () => {
+    const model = await readDir(join(REAL, "openai-node"));
+    expect(rows(model).sort()).toEqual([
+      "GET /organization/certificates Certificates.list constant",
+      "POST /embeddings createEmbedding constant",
+      "POST /organization/certificates/activate Certificates.activate summary",
+    ]);
+    expect(model.generator?.name).toBe("castiron");
+    expect(model.unread).toEqual([]);
+  });
+
+  it("reads an enum verb in a namespace through two helpers and a fetch wrapper set in an init method (postmark.js)", async () => {
+    const model = await readDir(join(REAL, "postmark"));
+    expect(rows(model).sort()).toEqual(["GET /bounces ServerClient.getBounces summary", "PUT /bounces/{id}/activate ServerClient.activateBounce summary"]);
+    expect(judgedRequests(model)[0]!.via.map((step) => step.rule)).toEqual(["self-call", "self-call", "field-ctor", "value", "ts/fetch"]);
+    // The public transport takes its verb and path from the caller: a pass-through, not an unread site.
+    expect(model.unread).toEqual([]);
+  });
+
+  it("follows a Promise executor with the locals it closes over to the runtime's own sink (stripe-node)", async () => {
+    const model = await readDir(join(REAL, "stripe-node"));
+    expect(rows(model).sort()).toEqual(["DELETE /v1/customers/{id} CustomerResource.del summary", "GET /v1/customers CustomerResource.list summary", "GET /v1/customers/{id} CustomerResource.retrieve summary"]);
+    expect(judgedRequests(model)[0]!.via.map((step) => step.rule)).toEqual(["self-call", "callback", "ts/stripe-node.RequestSender._request"]);
+    // RequestSender._request is what the row stands for: its own body reports nothing.
+    expect(model.unread).toEqual([]);
+  });
+
+  it("reads Speakeasy's _createRequest options, pathToFunc and a #fragment, and stops at _do (dwolla-typescript)", async () => {
+    const model = await readDir(join(REAL, "dwolla"));
+    expect(model.generator?.name).toBe("speakeasy");
+    expect(rows(model)).toEqual(["POST /funding-sources/{id}/micro-deposits fundingSourcesMicroDepositsInitiate summary"]);
+    expect(model.unread).toEqual([]);
+  });
+
+  it("reads the request package inside a Promise executor inside a then() callback (segmentio, openapi-generator typescript-node)", async () => {
+    const model = await readDir(join(REAL, "segmentio"));
+    expect(rows(model)).toEqual(["GET /catalog/destinations/{destinationMetadataId} CatalogApi.getDestinationMetadata summary"]);
+    expect(judgedRequests(model)[0]!.via.at(-1)?.rule).toBe("ts/request.call");
+  });
+
+  it("cuts a query string a helper builds off the path (resend-node broadcasts recipients)", async () => {
+    expect(rows(await readDir(join(REAL, "resend-node")))).toEqual(["GET /broadcasts/{id}/recipients Broadcasts.recipients summary"]);
+  });
+
+  it("reads a path after an origin rebuilt from a URL's protocol and host (livekit client-sdk-js)", async () => {
+    expect(rows(await readDir(join(REAL, "livekit")))).toEqual(["GET /settings/regions RegionUrlProvider.fetchRegionSettings summary"]);
+  });
+
+  it("types a field set from a constructor parameter by the package's new sites, reads a ternary verb, new URL, a regex replace and JSON.stringify", async () => {
+    const model = await readDir(resolve("test/fixtures/read/ts/written/ctor-arg"));
+    expect(rows(model)).toEqual(["GET /v1/customers Customers.list summary", "GET /v1/customers/{id} Customers.retrieve summary", "POST /v1/customers Customers.create summary", "GET /v1/orders Orders.list summary"]);
+    expect(judgedRequests(model).find((fact) => fact.impl === "Customers.create")!.body).toEqual(["email", "name"]);
+    expect(judgedRequests(model).find((fact) => fact.impl === "Orders.list")!.via[0]!.rule).toBe("ctor-arg");
+    expect(model.unread).toEqual([]);
+  });
+
+  it("reads the transports of generated SDKs with no unread site of their own (adapt-v2 stainless-js and fern-js)", async () => {
+    const stainless = await readDir(resolve("test/fixtures/adapt-v2/stainless-js"));
+    expect(rows(stainless).sort()).toEqual(["GET /models/{model} Models.retrieve summary", "POST /chat/completions Completions.create summary", "POST /completions Completions.create summary"]);
+    expect(stainless.unread).toEqual([]);
+    expect(stainless.abstain).toBeUndefined();
+    const fern = await readDir(resolve("test/fixtures/adapt-v2/fern-js"));
+    expect(rows(fern).sort()).toEqual(["GET /fees FeesClient.list summary", "GET /users/{id} UsersClient.retrieve summary", "GET /users/{userId}/fees FeesClient.list summary"]);
+    expect(fern.unread).toEqual([]);
+  });
+
+  it("turns a package wrapper whose verb and path do not reduce into dynamic-path sites, never drops them (bench harbor-partial)", async () => {
+    const model = await readDir(resolve("bench/criteria/published-audit/fixtures/hand/partial/harbor-partial"));
+    expect(rows(model)).toEqual(["GET /v1/health Harbor.health summary"]);
+    const sites = model.unread.filter((site) => site.impl !== "Harbor.op");
+    expect(sites.map((site) => site.reason)).toEqual(Array(9).fill("dynamic-path"));
+    expect(sites.map((site) => site.impl).sort()).toEqual(["Harbor.createCustomer", "Harbor.createOrder", "Harbor.createShipment", "Harbor.getCustomer", "Harbor.getOrder", "Harbor.getShipment", "Harbor.listCustomers", "Harbor.listOrders", "Harbor.updateCustomer"]);
+  });
+
+  it("reports a verb-named call of an unknown receiver as name-guess-only at the method that passes the path, never as a fact", async () => {
+    const model = await readSnippetModel("ts", {
+      "client.ts": "export class Client {\n  constructor(private inner: any) {}\n  get(url: string) {\n    return this.inner.get(url);\n  }\n}\n",
+      "users.ts": 'import { Client } from "./client";\nexport class Users {\n  constructor(private client: Client) {}\n  list() {\n    return this.client.get("/users");\n  }\n}\n',
+    });
+    expect(judgedRequests(model)).toEqual([]);
+    expect(model.unread.map((site) => `${site.reason} ${site.pathPrefix} ${site.impl}`)).toEqual(["name-guess-only /users Users.list"]);
+  });
+
+  it("reads this.fetch as fetch only where the class defines no fetch of its own", async () => {
+    const model = await readSnippetModel("js", {
+      "x.js": "class Notes {\n  constructor(fetchImpl) { this.fetch = fetchImpl; }\n  list() { return this.fetch('/notes', { method: 'GET' }); }\n}\nclass Orders {\n  fetch(id) { return this.get(`/orders/${id}`); }\n  one(id) { return this.fetch(id); }\n}\n",
+    });
+    expect(rows(model)).toEqual(["GET /notes Notes.list literal"]);
+  });
+});
+
+describe("cross-language builtins", () => {
+  const x = on("src/x.ts");
+  const env = (): EvalEnv => envFor();
+
+  it("folds Go url.Parse, (*url.URL).Parse, .String() and url.JoinPath as URL values", () => {
+    const facts = program("go", {
+      fns: [
+        fn("x.go", "f", {
+          params: ["c", "id"],
+          body: [
+            { assign: "base", value: x.call(x.path("url.Parse"), [x.lit("https://api.example.com/v2/")], 2), line: 2 },
+            { assign: "u", value: x.call(x.f(x.v("base", 3), "Parse"), [concat(x.lit("users/", 3), param(1, "id"))], 3), line: 3 },
+          ],
+        }),
+      ],
+    });
+    const fnIR = facts.fns[0]!;
+    const local = (name: string): Value => evaluate(x.v(name, 4), { fn: fnIR, facts, summaries: new Map(), bindings: new Map([["base", evaluate(x.call(x.path("url.Parse"), [x.lit("https://api.example.com/v2/")], 2), { fn: fnIR, facts, summaries: new Map(), bindings: new Map(), depth: 0 })]]), depth: 0 });
+    expect(texts(local("base"))).toEqual(["https://api.example.com/v2/"]);
+    const bindings = new Map<string, Value>([["base", local("base")]]);
+    const goEnv: EvalEnv = { fn: fnIR, facts, summaries: new Map(), bindings, depth: 0 };
+    expect(texts(evaluate(x.call(x.f(x.v("base"), "Parse"), [concat(x.lit("users/"), param(1, "id"))], 3), goEnv))).toEqual(["https://api.example.com/v2/users/{id}"]);
+    expect(texts(evaluate(x.call(x.f(x.v("base"), "Parse"), [x.lit("/v3/teams")], 3), goEnv))).toEqual(["/v3/teams"]);
+    expect(texts(evaluate(x.call(x.f(x.call(x.f(x.v("base"), "Parse"), [x.lit("a")], 3), "String"), [], 3), goEnv))).toEqual(["https://api.example.com/v2/a"]);
+    expect(texts(evaluate(x.call(x.path("url.JoinPath"), [x.lit("https://h/v1"), x.lit("teams"), param(1, "id")], 3), goEnv))).toEqual(["https://h/v1/teams/{id}"]);
+    // A module named like the method is no URL value: json.Parse is not folded.
+    expect(evaluate(x.call(x.path("json.Parse"), [x.lit("/x")], 3), goEnv).t).toBe("unknown");
+  });
+
+  it("folds Python typing.cast(T, x) to x and Stainless path_template(template, **params) as a brace format, the latter only with the Stainless rows in use", () => {
+    expect(texts(evaluate(x.call(x.path("typing.cast"), [x.v("Dict"), x.lit("/emails")], 2), env()))).toEqual(["/emails"]);
+    expect(texts(evaluate(x.call(x.v("cast"), [x.v("Dict"), concat(x.lit("/emails/"), param(0, "id"))], 2), env()))).toEqual(["/emails/{id}"]);
+    const template = x.call(x.v("path_template"), [x.lit("/files/{file_id}/content"), named("file_id", param(0, "file_id"))], 2);
+    expect(texts(evaluate(template, { ...env(), generators: new Set(["stainless"]) }))).toEqual(["/files/{file_id}/content"]);
+    expect(evaluate(template, env()).t).toBe("unknown");
+  });
+
+  it("folds promise and function methods: Promise.resolve(x).then(cb), p.catch(cb), f.bind(x), f.call(thisArg, ...args)", () => {
+    const lambdaId = "src/x.ts#<lambda>@2";
+    const facts = program("ts", { fns: [fn("src/x.ts", "f", { params: ["options"] }), fn("src/x.ts", "<lambda>", { id: lambdaId, visibility: "private", line: 2, params: ["o"], body: [ret(obj({ method: x.lit("post", 2) }, param(0, "o")))] })] });
+    const base: EvalEnv = { fn: facts.fns[0]!, facts, summaries: new Map(), bindings: new Map(), depth: 0 };
+    const resolved = x.call(x.path("Promise.resolve"), [param(0, "options")], 2);
+    const then = evaluate(x.call(x.f(resolved, "then"), [lambda(lambdaId)], 2), base);
+    expect(then.t === "obj" && texts(then.entries.method!)).toEqual(["post"]);
+    expect(evaluate(x.call(x.f(x.lit("/a"), "catch"), [lambda(lambdaId)], 2), base)).toEqual(evaluate(x.lit("/a"), base));
+    expect(evaluate(x.call(x.f(lambda(lambdaId), "bind"), [x.self()], 2), base)).toMatchObject({ t: "fn", fn: lambdaId });
+    const called = evaluate(x.call(x.f(lambda(lambdaId), "call"), [x.self(), obj({})], 2), base);
+    expect(called.t === "obj" && texts(called.entries.method!)).toEqual(["post"]);
+  });
+
+  it("applies a regular expression replace to literal parts, anchors to the ends only, and leaves a hole alone", () => {
+    const regex = (source: string, flags = ""): Expr => x.neu("RegExp", [x.lit(source), x.lit(flags)], 1);
+    const strip = (value: Expr): string[] => texts(evaluate(x.call(x.f(value, "replace"), [regex("\\/$"), x.lit("")], 1), env()));
+    expect(strip(x.lit("https://api.example.com/"))).toEqual(["https://api.example.com"]);
+    expect(strip(concat(x.lit("https://api.example.com/v1/"), param(0, "path")))).toEqual(["https://api.example.com/v1/{path}"]);
+    expect(strip(cond(x.v("baseUrl"), x.lit("https://h/")))).toEqual(["https://h", "{baseUrl}"]);
+    // A replacement the reader cannot see makes the matched part unknown.
+    expect(texts(evaluate(x.call(x.f(x.lit("/a/{id}"), "replace"), [regex("\\{(\\w+)\\}", "g"), x.v("fill")], 1), env()))).toEqual(["?replace with a function or a computed value"]);
+  });
+
+  it("reads new URL(path) and new URL(path, base) as the URL text, unless the package defines its own URL class", () => {
+    expect(texts(evaluate(x.neu("URL", [concat(x.lit("https://h/v1"), param(0, "path"))], 1), env()))).toEqual(["https://h/v1{path}"]);
+    expect(texts(evaluate(x.neu("URL", [x.lit("teams"), x.lit("https://h/v1")], 1), env()))).toEqual(["https://h/v1/teams"]);
+    expect(texts(evaluate(x.neu("URL", [x.lit("/teams"), x.lit("https://h/v1")], 1), env()))).toEqual(["/teams"]);
+  });
+
+  it("picks the branch a known test selects, stops a || b and a ?? b at a known operand, and keeps every branch otherwise", () => {
+    const ternary = (test: Expr): Expr => ({ k: "cond", branches: [x.lit("POST"), x.lit("GET")], test });
+    expect(texts(evaluate(ternary(x.lit("post")), env()))).toEqual(["POST"]);
+    expect(texts(evaluate(ternary(nul()), env()))).toEqual(["GET"]);
+    expect(texts(evaluate(ternary(param(0, "m")), env()))).toEqual(["GET", "POST"]);
+    const or = (...branches: Expr[]): Expr => ({ k: "cond", branches, short: "or" });
+    const nullish = (...branches: Expr[]): Expr => ({ k: "cond", branches, short: "nullish" });
+    expect(texts(evaluate(or(x.lit("post"), x.lit("GET")), env()))).toEqual(["post"]);
+    expect(texts(evaluate(or(x.lit(""), x.lit("GET")), env()))).toEqual(["GET"]);
+    expect(texts(evaluate(nullish(x.lit(""), x.lit("GET")), env()))).toEqual([""]);
+    expect(texts(evaluate(nullish(nul(), x.lit("GET")), env()))).toEqual(["GET"]);
+    expect(texts(evaluate(nullish(param(0, "m"), x.lit("GET")), env()))).toEqual(["GET", "{m}"]);
   });
 });
 

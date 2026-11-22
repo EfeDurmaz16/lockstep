@@ -24,8 +24,12 @@ export type Expr =
   | { k: "field"; obj: Expr; name: string; at: SourceRef }
   | { k: "call"; callee: Expr; args: Arg[]; at: SourceRef }
   | { k: "new"; type: string; args: Arg[]; at: SourceRef }
-  /** a ? b : c, a || b, a ?? b, if/elif assignments */
-  | { k: "cond"; branches: Expr[] }
+  /**
+   * a ? b : c, a || b, a ?? b, if/elif assignments. Optional, for a frontend that records them: `test` is the
+   * condition of `test ? branches[0] : branches[1]`; `short` marks `a || b` ("or") and `a ?? b` ("nullish"),
+   * whose first branch wins when it is known to be truthy or present. Without them every branch is an alternative.
+   */
+  | { k: "cond"; branches: Expr[]; test?: Expr; short?: "or" | "nullish" }
   | { k: "obj"; entries: Array<{ key: string; value: Expr }>; spreads: Expr[] }
   | { k: "arr"; items: Expr[] }
   /** for s in segs: path += "/" + s */
@@ -71,13 +75,17 @@ export interface FnIR {
    * Each arm starts from the value the name had before the conditional. When only one arm assigns a name,
    * that earlier value stays an alternative (an `if` with no `else`, a loop body that may not run).
    */
-  assigns: Array<{ target: string; value: Expr; at: SourceRef; branch?: number; append?: boolean; arm?: number }>;
+  assigns: Array<{ target: string; value: Expr; at: SourceRef; branch?: number; append?: boolean; arm?: number; seq?: number }>;
   /**
    * The name the body uses for its own instance when it is not this, self or $this (a Go method receiver
    * such as `c` in `func (c *Client) Get()`). Optional; this, self and $this are the instance in any method.
    */
   selfName?: string;
-  calls: Array<{ expr: Extract<Expr, { k: "call" | "new" }>; at: SourceRef }>;
+  /**
+   * `seq` (optional, on calls and assigns alike): the order the frontend recorded them in, which is the
+   * order they run in. Two events on one line (`const url = a; send(url)`) are ordered by it when both have one.
+   */
+  calls: Array<{ expr: Extract<Expr, { k: "call" | "new" }>; at: SourceRef; seq?: number }>;
   returns: Expr[];
   /** @GET("x"), [HttpGet("x")], #[Route] */
   annotations: Array<{ name: string; args: Arg[]; at: SourceRef }>;
@@ -118,6 +126,11 @@ export interface ImportIR {
    */
   from: string;
   imported: string;
+  /**
+   * A re-export (`export { X } from "./x"`, `export * from "./x"`): the file hands the name on without
+   * binding it locally. A star re-export has local "*" and imported "*". Optional; absent is an import.
+   */
+  reexport?: boolean;
 }
 
 /** Export name to a class, function or enum id, a constant key "<rel file>#NAME", or "<rel file>#*" for `export * as ns`. */

@@ -1,19 +1,40 @@
-// Which function or sink row each call of a package binds to. Seven cheap rules, tried in a fixed order;
-// the first that binds wins and is recorded on the call, so every request fact can say how each step of
-// its via chain was bound. A call with a receiver is never bound by a unique name (postmark-gem's
+// Which function or sink row each call of a package binds to. The seven cheap rules of design 4.6 and
+// three class rules added for TypeScript sources (a typed parameter, a local built with new, a field a
+// constructor parameter fills), tried in a fixed order; the first that binds wins and is recorded on the
+// call, so every request fact can say how each step of its via chain was bound. A sink row marked fallback
+// is tried last. A lambda handed to a call gets a `callback` edge: it runs as part of the caller. A call with a receiver is never bound by a unique name (postmark-gem's
 // `options.delete(:inbound)` must not become HttpClient#delete). Calls that bind to nothing and look like
 // a transport are listed; the old transport word lists are used for that flag only, never for a verb.
 // Tarjan's algorithm over the function-to-function edges gives the strongly connected components,
 // callees first, the order summaries are computed in.
 import type { LanguageId } from "../../lang.js";
 import { isBareVerb, isDataReceiver, isRequestName, isServerReceiver, isTransportName, isTransportReceiver } from "../../routes/normalize.js";
-import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
+import type { Arg, ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import type { SourceRef } from "../model.js";
 import type { SinkRow } from "../sinks/types.js";
 import { dottedText, exprText, fromMatches, isClassSelfExpr, isSelfExpr, isSuperExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
 import type { CallExpr } from "./values.js";
 
-export type ResolutionRule = "self-call" | "same-class" | "field-ctor" | "field-declared-type" | "import" | "unique-receiverless" | "sink-row";
+/**
+ * The seven rules of design 4.6, plus four this stage added: a receiver that is a parameter with a declared
+ * type (`client: OpenAI`), a local built from `new T()`, a field set from a constructor parameter whose
+ * class every `new` site of the package agrees on (`new Widgets(this.http)`), and `callback`, the edge
+ * from a function to a lambda it hands to another call (the lambda runs as part of it and emits nothing alone).
+ */
+export type ResolutionRule =
+  | "self-call"
+  | "same-class"
+  | "field-ctor"
+  | "field-declared-type"
+  | "param-declared-type"
+  | "local-ctor"
+  | "ctor-arg"
+  | "import"
+  | "unique-receiverless"
+  | "sink-row"
+  | "callback";
+
+type ClassRule = "field-ctor" | "field-declared-type" | "param-declared-type" | "local-ctor" | "ctor-arg";
 
 export interface ResolvedCall {
   caller: string;
@@ -87,19 +108,60 @@ function ctorClass(value: Expr | undefined, file: string, index: ProgramIndex): 
   return undefined;
 }
 
-/** The class of a receiver chain such as this.client or this.api.http, and the rule its last hop used. */
-function receiverClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth = 0): { cls: ClassIR; rule: "field-ctor" | "field-declared-type" } | undefined {
-  if (expr.k !== "field" || depth > 6) return undefined;
+const MAX_CLASS_HOPS = 6;
+
+/**
+ * The class of a receiver such as this.client, this.api.http, a typed parameter or a local built with new,
+ * and the rule its last hop used. Never by a name alone: every hop is a constructor, a declared type or the
+ * classes the package's own `new` sites pass.
+ */
+function receiverClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth = 0): { cls: ClassIR; rule: ClassRule } | undefined {
+  if (depth > MAX_CLASS_HOPS) return undefined;
+  if (expr.k === "param" || expr.k === "var") {
+    if (isSelfExpr(expr, fn) || isSuperExpr(expr) || isClassSelfExpr(expr, fn)) return undefined;
+    const param = fn.params.find((item) => item.name === expr.name);
+    if (param) {
+      const declared = param.type ? index.classByName(param.type, fn.file) : undefined;
+      if (declared) return { cls: declared, rule: "param-declared-type" };
+      // A constructor's own parameter (constructor(http) { http.request(...) }): the class its sites pass.
+      const owner = fn.owner !== undefined && CTOR_NAMES.has(fn.name) ? index.classOf(fn) : undefined;
+      const position = owner ? callerParams(fn).findIndex((item) => item.name === expr.name) : -1;
+      const passed = owner && position >= 0 ? passedAt(owner, position, index, depth + 1) : undefined;
+      return passed ? { cls: passed, rule: "ctor-arg" } : undefined;
+    }
+    if (expr.k !== "var") return undefined;
+    // A local: every assignment builds the same class (const client = new Core(o)) or reads a receiver of it.
+    const assigns = fn.assigns.filter((assign) => assign.target === expr.name);
+    if (!assigns.length) return undefined;
+    let found: ClassIR | undefined;
+    for (const assign of assigns) {
+      if (assign.value.k === "var" && assign.value.name === expr.name) continue; // T = T in an arm that leaves it
+      const cls = ctorClass(assign.value, fn.file, index) ?? (assign.value.k === "field" || assign.value.k === "param" || assign.value.k === "var" ? receiverClass(assign.value, fn, index, depth + 1)?.cls : undefined);
+      if (!cls || (found && found.id !== cls.id)) return undefined;
+      found = cls;
+    }
+    return found ? { cls: found, rule: "local-ctor" } : undefined;
+  }
+  if (expr.k !== "field") return undefined;
   const owner = isSelfExpr(expr.obj, fn) ? index.classOf(fn) : receiverClass(expr.obj, fn, index, depth + 1)?.cls;
-  if (!owner) return undefined;
-  const field = index.fieldOf(owner, expr.name);
+  return owner ? fieldClass(owner, expr.name, index, depth) : undefined;
+}
+
+/**
+ * The class a field of `owner` holds: built in the class (this.f = new T), declared (f: T), or passed to the
+ * constructor by every `new` site of the package. Also how the evaluator reads `this.f` as an instance.
+ */
+export function fieldClass(owner: ClassIR, name: string, index: ProgramIndex, depth = 0): { cls: ClassIR; rule: ClassRule } | undefined {
+  const field = index.fieldOf(owner, name);
   if (field) {
     const built = ctorClass(field.field.value, field.cls.file, index);
     if (built) return { cls: built, rule: "field-ctor" };
     const declared = field.field.type ? index.classByName(field.field.type, field.cls.file) : undefined;
     if (declared) return { cls: declared, rule: "field-declared-type" };
+    const passed = ctorParamClass(field.cls, field.field.value, index, depth + 1);
+    if (passed) return { cls: passed, rule: "ctor-arg" };
   }
-  const getter = index.getterOf(owner, expr.name);
+  const getter = index.getterOf(owner, name);
   if (getter) {
     for (const value of getter.getter.returns) {
       const built = ctorClass(value, getter.cls.file, index);
@@ -109,11 +171,155 @@ function receiverClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth = 0): { 
   return undefined;
 }
 
+// ---------------------------------------------------------------------------
+// Constructor arguments: the class a field set from a constructor parameter holds
+
+interface NewSite {
+  fn: FnIR;
+  args: readonly Arg[];
+}
+
+interface ClassTables {
+  /** Class id to the `new` (or Python constructor call) sites of the package that build it. */
+  sites: Map<string, NewSite[]>;
+  /** Class id to its subclasses, at any depth. */
+  descendants: Map<string, ClassIR[]>;
+  /** `${class id}#${position}` to the class every site passes there; null when none or they disagree. */
+  passed: Map<string, ClassIR | null>;
+}
+
+const classTables = new WeakMap<ProgramFacts, ClassTables>();
+
+function tablesOf(index: ProgramIndex): ClassTables {
+  let tables = classTables.get(index.facts);
+  if (tables) return tables;
+  const sites = new Map<string, NewSite[]>();
+  for (const fn of index.facts.fns) {
+    for (const { expr } of fn.calls) {
+      const cls = ctorClass(expr, fn.file, index);
+      if (!cls) continue;
+      const list = sites.get(cls.id);
+      if (list) list.push({ fn, args: expr.args });
+      else sites.set(cls.id, [{ fn, args: expr.args }]);
+    }
+  }
+  const descendants = new Map<string, ClassIR[]>();
+  for (const cls of index.facts.classes) {
+    for (const base of index.basesOf(cls)) {
+      const list = descendants.get(base.id);
+      if (list) list.push(cls);
+      else descendants.set(base.id, [cls]);
+    }
+  }
+  tables = { sites, descendants, passed: new Map() };
+  classTables.set(index.facts, tables);
+  return tables;
+}
+
+const CTOR_NAMES = new Set(["constructor", "__init__", "initialize", "__construct"]);
+
+/** The class's own constructor, if it declares one. */
+function ownCtor(cls: ClassIR, index: ProgramIndex): FnIR | undefined {
+  for (const id of cls.methods) {
+    const fn = index.fnById.get(id);
+    if (fn && CTOR_NAMES.has(fn.name)) return fn;
+  }
+  return index.facts.fns.find((fn) => fn.owner === cls.name && fn.file === cls.file && CTOR_NAMES.has(fn.name));
+}
+
+/** Parameters a caller fills, in order: a Python self or cls is left out. */
+function callerParams(fn: FnIR): FnIR["params"] {
+  const params = [...fn.params].sort((a, b) => a.index - b.index);
+  return fn.owner !== undefined && params[0] && (params[0].name === "self" || params[0].name === "cls") ? params.slice(1) : params;
+}
+
+/** The class a field holds when the constructor sets it from one of its parameters (this.http = http). */
+function ctorParamClass(cls: ClassIR, value: Expr | undefined, index: ProgramIndex, depth: number): ClassIR | undefined {
+  if (!value || (value.k !== "param" && value.k !== "var")) return undefined;
+  const ctor = ownCtor(cls, index);
+  if (!ctor) return undefined;
+  const position = callerParams(ctor).findIndex((param) => param.name === value.name);
+  return position < 0 ? undefined : passedAt(cls, position, index, depth);
+}
+
+/** The class of an argument expression at a `new` site, inside the function that holds the site. */
+function argClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth: number): ClassIR | undefined {
+  if (isSelfExpr(expr, fn)) return index.classOf(fn);
+  const built = ctorClass(expr, fn.file, index);
+  if (built) return built;
+  const typed = receiverClass(expr, fn, index, depth);
+  if (typed) return typed.cls;
+  // A constructor handing its own parameter on (new Widgets(http) inside Client(http)): that class's sites.
+  if ((expr.k === "param" || expr.k === "var") && fn.owner !== undefined && CTOR_NAMES.has(fn.name)) {
+    const position = callerParams(fn).findIndex((param) => param.name === expr.name);
+    const owner = index.classOf(fn);
+    if (position >= 0 && owner) return passedAt(owner, position, index, depth + 1);
+  }
+  return undefined;
+}
+
+/**
+ * The one class every `new` site of the package passes at a constructor position of `cls`: sites of the
+ * class itself and of subclasses that keep its constructor, or that hand the parameter on through super(...).
+ * Sites the reader cannot type are left out; two sites that disagree give nothing.
+ */
+function passedAt(cls: ClassIR, position: number, index: ProgramIndex, depth: number): ClassIR | undefined {
+  if (depth > MAX_CLASS_HOPS) return undefined;
+  const tables = tablesOf(index);
+  const key = `${cls.id}#${position}`;
+  if (tables.passed.has(key)) return tables.passed.get(key) ?? undefined;
+  tables.passed.set(key, null); // a cycle ends here
+  let found: ClassIR | undefined;
+  let disagree = false;
+  const consider = (candidate: ClassIR | undefined): void => {
+    if (!candidate) return;
+    if (found && found.id !== candidate.id) disagree = true;
+    found ??= candidate;
+  };
+  const sitesOf = (target: ClassIR, at: number): void => {
+    for (const site of tables.sites.get(target.id) ?? []) {
+      let positional = 0;
+      for (const arg of site.args) {
+        if (arg.spread) break;
+        if (arg.name !== undefined) continue;
+        if (positional === at) consider(argClass(arg.value, site.fn, index, depth + 1));
+        positional += 1;
+      }
+    }
+  };
+  sitesOf(cls, position);
+  for (const sub of tables.descendants.get(cls.id) ?? []) {
+    // The nearest class with a constructor between sub and cls decides how sub's arguments reach cls.
+    const chain = [sub, ...index.basesOf(sub)];
+    const nearest = chain.find((item) => item.id === cls.id || ownCtor(item, index) !== undefined);
+    if (nearest?.id === cls.id) {
+      sitesOf(sub, position);
+      continue;
+    }
+    if (nearest?.id !== sub.id) continue; // an intermediate class's own sites are counted when it is visited
+    const subCtor = ownCtor(sub, index)!;
+    const superCall = subCtor.calls.find(({ expr }) => expr.k === "call" && ((expr.callee.k === "var" && expr.callee.name === "super") || (expr.callee.k === "field" && expr.callee.name === "__init__" && expr.callee.obj.k === "call")));
+    const handed = superCall?.expr.args.filter((arg) => !arg.spread && arg.name === undefined)[position]?.value;
+    if (!handed) continue;
+    const subPosition = handed.k === "param" || handed.k === "var" ? callerParams(subCtor).findIndex((param) => param.name === handed.name) : -1;
+    if (subPosition >= 0) consider(passedAt(sub, subPosition, index, depth + 1));
+    else consider(argClass(handed, subCtor, index, depth + 1));
+  }
+  const result = disagree ? undefined : found;
+  tables.passed.set(key, result ?? null);
+  return result;
+}
+
 /** Names a sink row's receiver pattern is tested against: the receiver's last name, its class or type, its module. */
 function receiverCandidates(expr: Expr, fn: FnIR, index: ProgramIndex): string[] {
   const out = new Set<string>();
   const last = lastName(expr);
   if (last !== undefined) out.add(last);
+  // this._request(...) inside the class a row names (RequestSender): the instance's own class.
+  if (isSelfExpr(expr, fn)) {
+    const own = index.classOf(fn);
+    if (own) out.add(own.name);
+  }
   if (expr.k === "var") {
     const imp = index.importOf(fn.file, expr.name);
     if (imp) {
@@ -192,6 +398,15 @@ function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionR
   return method ? { target: { fn: method.id }, rule } : undefined;
 }
 
+/**
+ * An abstract method the class calls on itself (`this.initHttpClient()` declared without a body) bound to
+ * the one subclass that defines it. Two subclasses that both define it leave the call unbound.
+ */
+function subclassMethod(cls: ClassIR, name: string, index: ProgramIndex): CallBinding | undefined {
+  const found = (tablesOf(index).descendants.get(cls.id) ?? []).map((sub) => (sub.methods.map((id) => index.fnById.get(id)).find((fn) => fn?.name === name))).filter((fn): fn is FnIR => fn !== undefined);
+  return found.length === 1 ? { target: { fn: found[0]!.id }, rule: "self-call" } : undefined;
+}
+
 /** A resolver shared by resolveCalls and the summaries: the same rules in the same order everywhere. */
 export function callResolver(facts: ProgramFacts, sinks: readonly SinkRow[]): CallResolver {
   const index = programIndex(facts);
@@ -215,15 +430,32 @@ export function callResolver(facts: ProgramFacts, sinks: readonly SinkRow[]): Ca
 }
 
 function resolverOf(facts: ProgramFacts, rows: readonly SinkRow[], index: ProgramIndex): CallResolver {
+  const first = rows.filter((row) => !row.fallback);
+  const last = rows.filter((row) => row.fallback);
+  const bound = byRules(facts, index);
   return (fn, call) => {
-    const row = matchSink(fn, call, rows, index);
+    const row = matchSink(fn, call, first, index);
     if (row) return { target: { sink: row.id }, rule: "sink-row" };
+    const binding = bound(fn, call);
+    if (binding) return binding;
+    // A row that only applies where no rule of the package binds the call (an injected this.fetch).
+    const fallback = last.length ? matchSink(fn, call, last, index) : undefined;
+    return fallback ? { target: { sink: fallback.id }, rule: "sink-row" } : undefined;
+  };
+}
+
+/** The resolution rules after the sink rows: self-call, same-class, the class rules, import, unique-receiverless. */
+function byRules(facts: ProgramFacts, index: ProgramIndex): CallResolver {
+  return (fn, call) => {
     if (call.k === "new") return undefined;
     const callee = call.callee;
     if (callee.k === "field") {
       const obj = callee.obj;
       const name = callee.name;
-      if (isSelfExpr(obj, fn)) return methodBinding(index.classOf(fn), name, "self-call", index);
+      if (isSelfExpr(obj, fn)) {
+        const cls = index.classOf(fn);
+        return methodBinding(cls, name, "self-call", index) ?? (cls ? subclassMethod(cls, name, index) : undefined);
+      }
       if (isSuperExpr(obj)) {
         const cls = index.classOf(fn);
         for (const base of cls ? index.basesOf(cls) : []) {
@@ -269,7 +501,22 @@ function resolverOf(facts: ProgramFacts, rows: readonly SinkRow[], index: Progra
  * (`request(...)`, `get(...)`), or a request word or verb on the instance or on a transport receiver.
  * A receiver whose last word holds data (options, params, cache) never looks like a transport.
  */
+const transportMemo = new WeakMap<CallExpr, Map<string, boolean>>();
+
 export function looksLikeTransport(call: CallExpr, fn: FnIR): boolean {
+  let byFn = transportMemo.get(call);
+  if (!byFn) {
+    byFn = new Map();
+    transportMemo.set(call, byFn);
+  }
+  const known = byFn.get(fn.id);
+  if (known !== undefined) return known;
+  const answer = transportLike(call, fn);
+  byFn.set(fn.id, answer);
+  return answer;
+}
+
+function transportLike(call: CallExpr, fn: FnIR): boolean {
   if (call.k !== "call") return false;
   const callee = call.callee;
   // A name whose last word holds data builds data (resolveRequestOptions, buildRequestBody): it sends nothing.
@@ -338,19 +585,41 @@ function tarjan(nodes: readonly string[], edges: ReadonlyMap<string, readonly st
 /** Bind every call of every function; list the unbound ones that look like a transport; order the components. */
 export function resolveCalls(facts: ProgramFacts, sinks: readonly SinkRow[]): CallGraph {
   const resolve = callResolver(facts, sinks);
+  // The package method a sink row stands in for (stripe-node RequestSender._request, Speakeasy ClientSDK._do):
+  // recorded as called, so the runtime's own body emits nothing of its own.
+  const shadowOf = resolverOf(facts, [], programIndex(facts));
   const calls: ResolvedCall[] = [];
   const unresolved: CallGraph["unresolved"] = [];
   const edges = new Map<string, string[]>();
   const known = new Set(facts.fns.map((fn) => fn.id));
   for (const fn of facts.fns) {
     const targets: string[] = [];
+    // Lambdas this function writes into a local and calls (const send = () => fetch(x); send()).
+    const localLambdas = new Map<string, string>();
+    for (const assign of fn.assigns) if (assign.value.k === "lambda") localLambdas.set(assign.target, assign.value.fn);
+    const edge = (target: string): void => {
+      if (known.has(target) && target !== fn.id && !targets.includes(target)) targets.push(target);
+    };
     for (const { expr, at } of fn.calls) {
       const binding = resolve(fn, expr);
       if (binding) {
         calls.push({ caller: fn.id, at, target: binding.target, rule: binding.rule });
-        if ("fn" in binding.target && known.has(binding.target.fn) && !targets.includes(binding.target.fn)) targets.push(binding.target.fn);
+        if ("fn" in binding.target) edge(binding.target.fn);
+        if ("sink" in binding.target) {
+          const shadow = shadowOf(fn, expr);
+          if (shadow && "fn" in shadow.target && known.has(shadow.target.fn)) calls.push({ caller: fn.id, at, target: shadow.target, rule: "sink-row" });
+        }
       } else if (looksLikeTransport(expr, fn)) {
         unresolved.push({ caller: fn.id, at, text: exprText(expr) });
+      }
+      // A lambda handed to a call runs as part of this function: an edge, so it is summarized first and
+      // emits nothing on its own.
+      const handed = expr.args.map((arg) => arg.value).filter((value): value is Extract<Expr, { k: "lambda" }> => value.k === "lambda").map((value) => value.fn);
+      if (expr.k === "call" && expr.callee.k === "var" && localLambdas.has(expr.callee.name)) handed.push(localLambdas.get(expr.callee.name)!);
+      for (const target of handed) {
+        if (!known.has(target) || target === fn.id) continue;
+        calls.push({ caller: fn.id, at, target: { fn: target }, rule: "callback" });
+        edge(target);
       }
     }
     edges.set(fn.id, targets);
