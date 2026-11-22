@@ -130,7 +130,7 @@ export function detailSentence(detail: FactDetail): string {
       return `${detail.surface} targets API version ${own?.apiVersion ?? "?"}${detail.scope ? ` of ${detail.scope}` : ""}, and ${list(holders)} ${holders.length === 1 ? "targets" : "target"} ${detail.newest}.`;
     }
     case "generator-input-lag":
-      return `The ${detail.generator} answer keys of ${counted(detail.values.length, "surface")} record different ${FIELD_NAMES[detail.field]}: ${list(detail.values.map((row) => `${row.surface} has ${detail.field === "specHash" ? row.value.slice(0, 12) : row.value}`))}.`;
+      return `The ${detail.generator} answer keys of ${counted(detail.values.length, "surface")} record different ${FIELD_NAMES[detail.field]}${detail.scope ? ` for ${detail.scope}` : ""}: ${list(detail.values.map((row) => `${row.surface} has ${detail.field === "specHash" ? row.value.slice(0, 12) : row.value}`))}.`;
     case "manifest-endpoint-gap": {
       const groups = detail.byPrefix.slice(0, 4).map((row) => `${row.count} under ${row.prefix}`);
       const more = detail.byPrefix.length > 4 ? ` and ${counted(detail.byPrefix.length - 4, "more prefix", "more prefixes")}` : "";
@@ -157,7 +157,8 @@ export function detailSentence(detail: FactDetail): string {
     case "surface-pins-old-sdk":
       return `${detail.surface} declares ${pkg(detail.sdk)} ${detail.range} in ${detail.manifest}; the lowest version that allows is ${detail.pinned}${detail.pinnedAt ? ` (published ${day(detail.pinnedAt)})` : ""}, and the default version of ${pkg(detail.sdk)} on ${REGISTRY_NAMES[detail.sdk.system]} is ${detail.latest}${detail.latestAt ? ` (published ${day(detail.latestAt)})` : ""}.`;
     case "endpoint-deprecated-live": {
-      const said = detail.signal === "body-text" ? `${SIGNAL_NAMES[detail.signal]} "${quoted(detail.text, "deprecated")}"` : `${SIGNAL_NAMES[detail.signal]}${detail.text ? ` (${quoted(detail.text, "")})` : ""}`;
+      const header = quoted(detail.text, "");
+      const said = detail.signal === "body-text" ? `${SIGNAL_NAMES[detail.signal]} "${quoted(detail.text, "deprecated")}"` : `${SIGNAL_NAMES[detail.signal]}${header ? ` (${header})` : ""}`;
       const replacement = detail.replacement ? ` The answer points to ${quoted(detail.replacement, "another endpoint")}.` : "";
       return `${detail.operationKey} sent without credentials to ${detail.url} answered ${detail.status} with ${said}.${replacement}`;
     }
@@ -184,7 +185,8 @@ const REASON_SENTENCES: Record<NotComparedReason, (row: NotCompared, who: string
   "single-surface": (_row, who) => `${who} is the only surface of its API, so no two surfaces were compared.`,
   "no-answer-key": (row, who, detail) => `${WHAT_NAMES[row.what]} of ${who} were not compared: ${detail}.`,
   "different-generators": (row, who, detail) => `${WHAT_NAMES[row.what]} of ${who} were not compared, because they are built with different generators (${detail}).`,
-  "different-scope": (row, who, detail) => `${WHAT_NAMES[row.what]} of ${who} were not compared, because they look like different parts of the API: ${detail}.`,
+  "different-scope": (row, who, detail) =>
+    row.what === "manifest-endpoint-gap" ? `${WHAT_NAMES[row.what]} of ${who} were not compared, because they look like different parts of the API: ${detail}.` : `${WHAT_NAMES[row.what]} of ${who} were not compared: ${detail}.`,
   "prefix-unresolved": (row, who, detail) => `${WHAT_NAMES[row.what]} of ${who} were not compared, because the paths sit under different prefixes: ${detail}.`,
   "manifest-unreadable": (_row, who, detail) => `An answer key of ${who} could not be read (${detail}).`,
   "package-unresolved": (_row, who, detail) => `No published package was matched for ${who} (${detail}), so its release was not compared.`,

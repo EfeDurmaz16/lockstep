@@ -2,6 +2,7 @@
  * The report as rows of text and links, in the section order of design-pr2.md 5.7. The HTML and the text
  * renderers both draw this one view, so they cannot list different facts or word them differently.
  */
+import { evidenceLink, isHttpsLink } from "../facts.js";
 import { repoLink } from "../repo-view.js";
 import { registryPageUrl } from "../registry.js";
 import type { OrgSurface } from "../types.js";
@@ -52,7 +53,7 @@ export interface ReportView {
 }
 
 function https(url: string | undefined): string | undefined {
-  return url && /^https:\/\//.test(url) ? url : undefined;
+  return isHttpsLink(url) ? url : undefined;
 }
 
 function viewCell(text: string, link?: string): Cell {
@@ -68,7 +69,7 @@ function surfaceRow(surface: OrgSurface): Cell[] {
   const page = pkg ? registryPageUrl({ system: pkg.system, name: pkg.name }, registry?.defaultVersion) : undefined;
   const marker = surface.generator.markers[0];
   const provenance = surface.because.find((row) => row.rule.startsWith("provenance:"));
-  const provenanceLink = provenance?.file ? (/^https:\/\//.test(provenance.file) ? provenance.file : repoLink(surface.repo, provenance.file, provenance.line)) : undefined;
+  const provenanceLink = provenance?.file ? evidenceLink(surface.repo, provenance.file, provenance.line) : undefined;
   return [
     viewCell(surface.id, `${repoUrl}${surface.dir ? `/tree/${surface.repo.sha || surface.repo.defaultBranch}/${surface.dir}` : ""}`),
     viewCell(surface.kind),
