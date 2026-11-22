@@ -6,12 +6,14 @@
 // (Stripe, GitHub, Cloudflare, DocuSign) are measured this way, since v1 alone needs about 1.1 GB on Stripe.
 import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { inspectModel } from "../src/commands/inspect.js";
+import { graphDigest } from "../src/graph/hash.js";
 import { indexGraph } from "../src/graph/index.js";
 import { toLegacyIr } from "../src/graph/legacy.js";
 import { lowerApi } from "../src/graph/lower.js";
 import { KEYWORD_NOT_CONSUMED } from "../src/graph/schema.js";
+import { graphLines, readGraph } from "../src/graph/serialize.js";
 import type { ApiGraph, OperationNode } from "../src/graph/types.js";
 import type { OperationKey } from "../src/match/key.js";
 import { loadApi } from "../src/source/load.js";
@@ -19,6 +21,9 @@ import { compareSpec, isQuiet, measuredDeltas, pathText, productListMismatches, 
 import { deltaCounts } from "./support/parse-v1/deltas.js";
 
 const LIST = process.env.LOCKSTEP_CORPUS_SPECS;
+// LOCKSTEP_GRAPH_SIZE_GATE=1 holds every listed spec to the AR-14 gate (graph.ndjson at most 1.5 times its
+// input bytes, the list's total at most 100 MB); without it the size table is measured and printed only.
+const SIZE_GATE = process.env.LOCKSTEP_GRAPH_SIZE_GATE === "1";
 const UPDATE = process.env.LOCKSTEP_UPDATE_GRAPH_DELTAS === "1";
 const MEASURE_ONLY = process.env.LOCKSTEP_CORPUS_MEASURE_ONLY === "1";
 
@@ -134,4 +139,55 @@ describe.runIf(Boolean(LIST))("graph on the corpus specs", () => {
       }));
     }, 600_000);
   }
+});
+
+interface SizeRow {
+  readonly id: string;
+  readonly input: number;
+  readonly graph: number;
+  readonly writeMs: number;
+  readonly readMs: number;
+}
+
+/** The size table: graph.ndjson bytes against input bytes per spec, then the list's total. */
+function sizeTable(rows: readonly SizeRow[]): string {
+  const ratio = (graph: number, input: number): string => (graph / input).toFixed(2);
+  const lines = ["spec | input bytes | graph bytes | ratio | write ms | read ms", "--- | ---: | ---: | ---: | ---: | ---:"];
+  for (const row of rows) lines.push(`${row.id} | ${row.input} | ${row.graph} | ${ratio(row.graph, row.input)} | ${row.writeMs} | ${row.readMs}`);
+  const input = rows.reduce((sum, row) => sum + row.input, 0);
+  const graph = rows.reduce((sum, row) => sum + row.graph, 0);
+  lines.push(`total (${rows.length} specs) | ${input} | ${graph} | ${ratio(graph, input)} | | `);
+  lines.push(`largest ratio: ${rows.reduce((worst, row) => (row.graph / row.input > worst.graph / worst.input ? row : worst), rows[0]!).id}`);
+  return lines.join("\n");
+}
+
+describe.runIf(Boolean(LIST))("graph.ndjson size on the corpus specs", () => {
+  const specs = LIST ? Object.entries(JSON.parse(readFileSync(LIST, "utf8")) as Record<string, string>) : [];
+  const rows: SizeRow[] = [];
+
+  for (const [id, file] of specs) {
+    it(`${id}: graph.ndjson bytes against input bytes, and the file reads back`, () => {
+      const graph = lowerApi(loadApi(file));
+      let start = performance.now();
+      const lines: string[] = [];
+      let bytes = 0;
+      for (const line of graphLines(graph)) {
+        lines.push(line);
+        bytes += Buffer.byteLength(line) + 1;
+      }
+      const writeMs = Math.round(performance.now() - start);
+      start = performance.now();
+      const back = readGraph(`${lines.join("\n")}\n`);
+      const readMs = Math.round(performance.now() - start);
+      expect(graphDigest(back)).toBe(graphDigest(graph));
+      rows.push({ id, input: graph.source.inputBytes, graph: bytes, writeMs, readMs });
+      if (SIZE_GATE) expect(bytes / graph.source.inputBytes, `${id} graph.ndjson against its input`).toBeLessThanOrEqual(1.5);
+    }, 600_000);
+  }
+
+  afterAll(() => {
+    if (!rows.length) return;
+    console.log(sizeTable(rows));
+    if (SIZE_GATE) expect(rows.reduce((sum, row) => sum + row.graph, 0)).toBeLessThanOrEqual(100_000_000);
+  });
 });
