@@ -7,7 +7,7 @@ import { pythonBrand } from "../py-sdk/brand.js";
 import { linkPythonSdk, relativeFrom, type PyBlock } from "../py-sdk/linker.js";
 import { pyModuleName } from "../py-sdk/names.js";
 import { baseClientModule, constantsModule, exceptionsModule, streamingModule, typesModule, utilsModule, versionModule, type PyRuntimeContext } from "../py-sdk/runtime.js";
-import type { Lockfile } from "../lockfile.js";
+import type { DocsLookup } from "./shared.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, schemaContainsBinary, uniqueIdent, lockDocsFor, pyWireArgs, pathSegments, hasStreamOps, seedArg, pyLiteral, sentAuthRequirements } from "./shared.js";
 import type { SurfaceOperationPlan, PythonSemanticFieldPlan } from "./plan.js";
@@ -474,7 +474,7 @@ export interface PySdkOutput {
   modules: Record<string, string>;
 }
 
-export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNames: LegacyNames, pythonFloor = "3.9", style?: GenerateStyle, lock?: Lockfile, emitted?: EmittedSymbols[]): PySdkOutput {
+export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNames: LegacyNames, pythonFloor = "3.9", style?: GenerateStyle, lock?: DocsLookup, emitted?: EmittedSymbols[]): PySdkOutput {
   const sanitize = kitNames.sanitize;
   const declaredAuthSchemes = api.authSchemes ?? {};
   const compatibilityScheme = authOf(api);

@@ -4,7 +4,8 @@ import { renderTs, tsPropertyKey, type TypeNode } from "../typenode.js";
 import { asObject, isAfterParam, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "../schema.js";
 import { type ExampleHints, tsLiteral } from "../example-synth.js";
 import { buildDocCall } from "../doc-calls.js";
-import type { LockDocs, Lockfile } from "../lockfile.js";
+import type { LockDocs } from "../lock/v2.js";
+import type { DocsLookup } from "./shared.js";
 import type { GenerateStyle } from "../kit/options.js";
 import { schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
 import { PAGER_PRIMARY, PAGER_DEPRECATED } from "./shared.js";
@@ -542,7 +543,7 @@ export function tsListAll(
   queryTypeName?: string,
   bodyTypeName?: string,
   generateStyle?: GenerateStyle,
-  lock?: Lockfile,
+  lock?: DocsLookup,
   hoist?: Hoist,
   exampleContext?: Omit<TsExampleContext, "resource">,
 ): string {

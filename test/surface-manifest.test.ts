@@ -71,6 +71,9 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
     });
 
     it("upgrades a v1 kit: ts, python, cli and docs filled the same way, go and mcp left out", () => {
+      // A v1 kit: surface-manifest.json and ir.json, no surface-manifest.v2.json (kits gained it with the client model).
+      rmSync(join(kit.dir, SURFACE_MANIFEST_V2_FILE), { force: true });
+      writeFileSync(join(kit.dir, "ir.json"), JSON.stringify(parseOpenApi(spec, readFileSync(resolve(spec), "utf8")), null, 2));
       const { manifest, source } = readSurfaceManifest(kit.dir);
       expect(source).toBe("v1-upgraded");
       expect(manifest.packages.go).toBeUndefined();

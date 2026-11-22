@@ -4,7 +4,7 @@ import { MCP_CLASSIC_MAX } from "../kit/options.js";
 import { schemaContainsBinary } from "./shared.js";
 import { authOf } from "./shared.js";
 import type { KitIdentity } from "../client/model.js";
-import { adapterClassicTool, legacyKeyOf, legacyMember, legacyNames, legacyPageable, legacyRawId, type LegacyNames } from "./adapter.js";
+import { adapterClassicTool, adapterMcpTool, legacyKeyOf, legacyMember, legacyNames, legacyPageable, legacyRawId, type LegacyNames } from "./adapter.js";
 import { exampleCall } from "./docs.js";
 
 function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): string[] {
@@ -510,6 +510,11 @@ export interface McpOperationSeed {
   target: string;
   binaryUpload: boolean;
   pageable: boolean;
+  /**
+   * The MCP server tool name the client model gives the operation (the kit's lock pins it), when the seeds come
+   * from a generation's own plan. Absent, the server spells it from the namespace and the verb.
+   */
+  tool?: string;
 }
 
 /** The security schemes operations require, by authored name, for the MCP server's env contract. */
@@ -517,8 +522,12 @@ export function mcpServerAuthSchemes(api: ApiIR): Array<{ name: string; kind: st
   return mcpRequiredAuth(api).entries.map(({ name, scheme }) => ({ name, kind: scheme.kind }));
 }
 
-/** `planned` defaults to the compat plan of the view, so a caller that threads none (mcp-eval) names the tools a default kit carries. */
-export function mcpOperationSeeds(api: ApiIR, planned: LegacyNames = legacyNames(api)): McpOperationSeed[] {
+/**
+ * `planned` defaults to the compat plan of the view, so a caller that threads none (mcp-eval) names the tools a
+ * default kit carries. A generation's own plan also hands each seed the model's tool name.
+ */
+export function mcpOperationSeeds(api: ApiIR, plan?: LegacyNames): McpOperationSeed[] {
+  const planned = plan ?? legacyNames(api);
   return api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
@@ -539,6 +548,7 @@ export function mcpOperationSeeds(api: ApiIR, planned: LegacyNames = legacyNames
         target: `client.${legacyRawId(planned, op, "ts")}`,
         binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
         pageable: legacyPageable(planned, op),
+        ...(plan ? { tool: adapterMcpTool(plan.model, legacyKeyOf(plan, op)) } : {}),
       };
     }),
   );

@@ -2,7 +2,7 @@ import { type ApiIR, type Operation, type Schema, IDEMPOTENCY_HEADER } from "../
 import { pyIdent } from "../ident.js";
 import { pyOptional, pyUnion } from "../python-floor.js";
 import { asObject, resolveSchema, UNRESOLVED_REF_TYPE } from "../schema.js";
-import type { LockDocs } from "../lockfile.js";
+import type { LockDocs } from "../lock/v2.js";
 import { pascalTypeName, type TypeRegistry, type Hoist, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, collectSchemaRefs, pathSegments } from "./shared.js";
 import type { PythonSemanticFieldPlan, PythonSemanticInputPlan } from "./plan.js";
 

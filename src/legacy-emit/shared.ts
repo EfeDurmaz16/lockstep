@@ -6,7 +6,7 @@ import type { GenerateOptions } from "./plan.js";
 import { typePascalOf } from "../client/names/collisions.js";
 import { asObject, declaredArg, dispatchParams, listItemsPath, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "../schema.js";
 import { seedId } from "../serve.js";
-import { lookupUnit, operationSourceHash, operationUnitKey, type LockDocs, type Lockfile } from "../lockfile.js";
+import type { LockDocs } from "../lock/v2.js";
 import type { GenerateStyle } from "../kit/options.js";
 
 /** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
@@ -259,13 +259,40 @@ export function wrapDocLines(text: string, indent: string): string[] {
   return lines;
 }
 
-export function lockDocsFor(op: Operation, lock?: Lockfile, style?: GenerateStyle): LockDocs | undefined {
-  if (!lock) return undefined;
-  const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
-  if (!unit?.docs) return undefined;
-  if (unit.polishVersion) return unit.docs;
+/**
+ * The docs an operation's comments print, from the kit's lock: the unit's docs when the lock carries them
+ * (polished prose, which travels only while the operation's contract is unchanged), else the default docs
+ * the spec gives (summary, description, parameter descriptions and the success description).
+ */
+export interface OperationDocs {
+  readonly docs: LockDocs;
+  /** Written by `lockstep polish`: shown even when the style turns full docs off. */
+  readonly polished: boolean;
+}
+
+/** One generation's docs per legacy operation (src/legacy-emit/kit.ts builds it from the written lock). */
+export type DocsLookup = (op: Operation) => OperationDocs | undefined;
+
+/** The default docs of an operation the lock carries none for: what v1's lock wrote into every fresh unit. */
+export function defaultOperationDocs(op: Operation): LockDocs {
+  return {
+    summary: op.summary ?? op.name,
+    description: op.description,
+    params: Object.fromEntries(
+      [...op.pathParams, ...op.queryParams]
+        .filter((param) => param.description)
+        .map((param) => [param.name, param.description!]),
+    ),
+    returns: op.successDescription ?? "The operation response.",
+  };
+}
+
+export function lockDocsFor(op: Operation, docs?: DocsLookup, style?: GenerateStyle): LockDocs | undefined {
+  const found = docs?.(op);
+  if (!found) return undefined;
+  if (found.polished) return found.docs;
   if (style?.fullDocs === false) return undefined;
-  return unit.docs;
+  return found.docs;
 }
 
 /** The wire constants that name an operation, spread over whatever the caller

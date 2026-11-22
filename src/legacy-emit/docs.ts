@@ -7,7 +7,8 @@ import { renderKitDocs } from "../kit-docs.js";
 import type { ExampleHints } from "../example-synth.js";
 import { viewExampleHints } from "../graph/legacy.js";
 import { buildDocCall } from "../doc-calls.js";
-import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
+import { renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
+import { parseChangelog, renderChangelog, withEntry, type ReleaseState } from "../kit/release.js";
 import { diffIr } from "../impact.js";
 import type { PublishConfig } from "../project.js";
 import { classicToolBase } from "../client/names/collisions.js";
@@ -606,6 +607,10 @@ export function kitDocFiles(
     names: PackageNames;
     version: string;
     pythonFloor: string;
+    /** The kit's release state: CHANGELOG.md is rendered from it. */
+    release: ReleaseState;
+    /** The spec the kit was generated from before (`--previous`), planned with this generation's settings. */
+    previous?: PreviousKit;
     options?: GenerateOptions;
   },
   emitted?: EmittedSymbols[],
@@ -613,7 +618,7 @@ export function kitDocFiles(
   const { planned } = ctx;
   const errorNames = ctx.options?.naming?.errors;
   const hints = ctx.options?.exampleHints ?? viewExampleHints(api, ctx.options?.specText);
-  const notes = releaseNotesFor(api, ctx.version, planned.surface, ctx.options, hints);
+  const notes = releaseNotesFor(api, ctx.version, planned.surface, hints, ctx.release, ctx.previous);
   // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
   // says which path ids are positional and what each parameter's flag is.
   const cliEnv = cliEnvOf(planned.model.identity);
@@ -700,27 +705,41 @@ function changeSide(api: ApiIR, version: string, plan: SurfacePlan, hints: Examp
   };
 }
 
+/** The kit `--previous` names: its view, its spec text, the version it shipped under, and its names. */
+export interface PreviousKit {
+  readonly api: ApiIR;
+  readonly specText?: string;
+  readonly version?: string;
+  readonly planned: LegacyNames;
+}
+
+/**
+ * CHANGELOG.md and MIGRATION.md. CHANGELOG.md is the release state rendered (src/kit/release.ts renderChangelog,
+ * the only writer): a kit that had a changelog keeps it, a kit with none gets the first-release entry, and a
+ * `--previous` spec puts its entry on top, replacing an earlier entry of the same version.
+ */
 function releaseNotesFor(
   api: ApiIR,
   version: string,
   plan: SurfacePlan,
-  options: GenerateOptions | undefined,
   hints: ExampleHints | undefined,
+  release: ReleaseState,
+  previous: PreviousKit | undefined,
 ): { changelog: string; migration?: string } {
-  // A CHANGELOG.md that lockstep bump (#81) wrote is history the IR cannot derive; it is
-  // carried like the kit's existing changelog (#95).
-  const history = options?.changelogHistory ?? options?.changelog;
-  const previous = options?.previous;
+  const top = (entryText: string): ReleaseState => {
+    const entry = parseChangelog(entryText).entries[0];
+    return entry ? withEntry(release, entry) : release;
+  };
   if (!previous) {
-    return { changelog: history?.trim() ? `${history.trimEnd()}\n` : mergeChangelog(renderInitialChangelogEntry(api, version)) };
+    const fresh = !release.entries.length && release.preamble === undefined;
+    return { changelog: renderChangelog(fresh ? top(renderInitialChangelogEntry(api, version)) : release, api.name) };
   }
-  const before = legacyNames(previous.api);
-  const previousVersion = previous.version ?? /^## \[([^\]]+)\]/m.exec(history ?? "")?.[1] ?? before.model.identity.version;
+  const previousVersion = previous.version ?? release.entries[0]?.version ?? previous.planned.model.identity.version;
   const input = {
-    before: changeSide(previous.api, previousVersion, before.surface, viewExampleHints(previous.api, previous.specText)),
+    before: changeSide(previous.api, previousVersion, previous.planned.surface, viewExampleHints(previous.api, previous.specText)),
     after: changeSide(api, version, plan, hints),
     report: diffIr(previous.api, api),
   };
   const migration = renderMigrationGuide(input);
-  return { changelog: mergeChangelog(renderChangelogEntry(input), history), ...(migration ? { migration } : {}) };
+  return { changelog: renderChangelog(top(renderChangelogEntry(input)), api.name), ...(migration ? { migration } : {}) };
 }
