@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { surfacePlanFromFiles } from "../src/generate.js";
 import { goMethodNames, goModulePath } from "../src/go/emit.js";
 import { goFormat } from "../src/go/format.js";
 import { runGoGate } from "../src/go/gate.js";
@@ -388,7 +387,7 @@ describe("check runs the Go SDK against HTTP", () => {
     if (!orders.includes("strconv.")) orders = orders.replace('\t"strconv"\n', "");
     expect(orders).not.toMatch(/\tLimit |p\.Limit/);
     files["go/orders.go"] = orders;
-    const plan = goPlanFor(ir, files, surfacePlanFromFiles(ir, files));
+    const plan = goPlanFor(ir, files);
     const row = plan.operations.find((item) => item.route === "GET /v1/orders")!;
     expect(row.params?.fields.some((field) => field.wire === "limit")).toBe(true);
     row.params!.fields = row.params!.fields.filter((field) => field.wire !== "limit");

@@ -24,7 +24,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
-import { clientClassName, isPageable, kitVersion, type SurfacePlan } from "../generate.js";
+import { legacyNames, type LegacyNames } from "../legacy-emit/adapter.js";
+import type { SurfacePlan } from "../legacy-emit/plan.js";
+import { parseLockfileV1 } from "../lock/v1-types.js";
 import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
@@ -58,13 +60,19 @@ interface GoResultRow {
   walkError?: string;
 }
 
-/** The Go plan for a generated kit, recomputed from the same inputs the emitter used. */
-export function goPlanFor(api: ApiIR, files: Record<string, string>, surfacePlan: SurfacePlan): GoKitPlan {
+/**
+ * The Go plan for a generated kit, recomputed from the same inputs the emitter used: the kit's model, planned
+ * from the view with the kit's own lockstep.lock pins (or `planned`, when the caller holds the kit's model).
+ */
+export function goPlanFor(api: ApiIR, files: Record<string, string>, planned?: LegacyNames | SurfacePlan): GoKitPlan {
+  const lockText = files["lockstep.lock"];
+  // A SurfacePlan (the old third argument) carries no Go names; the kit's model does.
+  const names = planned && "model" in planned ? planned : legacyNames(api, lockText ? { lockfile: parseLockfileV1(JSON.parse(lockText)) } : {});
+  const identity = names.model.identity;
   const plan = generateGoKit(api, {
-    surface: surfacePlan.operations,
-    version: kitVersion(api),
-    product: clientClassName(api).replace(/Client$/, "") || api.name,
-    isPageable: (op) => isPageable(op, api.schemas),
+    planned: names,
+    version: identity.version,
+    product: identity.clientClass.ts.replace(/Client$/, "") || api.name,
   }).plan;
   const module = /^module\s+(\S+)/m.exec(files["go/go.mod"] ?? "")?.[1];
   return module ? { ...plan, module } : plan;
@@ -677,7 +685,8 @@ function stepInput(api: ApiIR, op: Operation, row: GoOperationPlan, step: Step):
     .filter(([key, value]) => value !== undefined && !declaredQuery.has(key))
     .map(([key, value]) => [key, String(value)]);
   const headers = Object.fromEntries(Object.entries(step.headers ?? {}).filter(([key]) => !declaredHeaders.has(key.toLowerCase())));
-  const walk = step.walkPages && step.walkPages > 0 && op.method === "get" && isPageable(op, api.schemas)
+  // The emitter wrote an AutoPaging iterator exactly where the model pages the operation and Go can walk it.
+  const walk = step.walkPages && step.walkPages > 0 && op.method === "get" && row.pager !== undefined
     ? { pages: Math.min(step.walkPages, 5), empty: emptyPage(op) }
     : undefined;
   return {

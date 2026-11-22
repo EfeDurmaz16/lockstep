@@ -2,14 +2,15 @@ import { type ApiIR, type Operation, type Resource, type Schema, IDEMPOTENCY_HEA
 import { jsIdent } from "../ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "../typenode.js";
 import { asObject, isAfterParam, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "../schema.js";
-import { packageNames } from "../package-artifacts.js";
 import { type ExampleHints, tsLiteral } from "../example-synth.js";
 import { buildDocCall } from "../doc-calls.js";
 import type { PublishConfig } from "../project.js";
 import type { LockDocs, Lockfile } from "../lockfile.js";
 import type { GenerateStyle } from "../kit/options.js";
-import { TS_OPERATION_CONTROL_NAMES, schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
-import { PAGER_PRIMARY, PAGER_DEPRECATED, apiNameParts, methodId, uniqueParamNames, surfaceNs, pagerMethodId, isPageable, kitVersion } from "./plan.js";
+import { schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
+import { PAGER_PRIMARY, PAGER_DEPRECATED, apiNameParts } from "./plan.js";
+import type { KitIdentity } from "../client/model.js";
+import { legacyPageable, legacyPathParams, legacyRawId, legacyRawPager, type LegacyNames } from "./adapter.js";
 
 export function tsType(schema: Schema, aliases: Map<string, string>, expand = false, hoist?: Hoist, input?: InputTypeContext): string {
   if (!expand && !(input && schemaContainsBinary(schema, input.schemas))) {
@@ -183,13 +184,12 @@ export function tsProp(name: string): string {
 
 export function tsOpContract(
   op: Operation,
-  sanitize: boolean,
+  planned: LegacyNames,
   typeAliases: Map<string, string>,
   named?: { query?: string; body?: string; response?: string; hoist?: Hoist },
 ): { params: string; names: string[]; pathNames: string[]; pathNameMap: Map<string, string>; ret: string } {
-  const pathNames = sanitize
-    ? uniqueParamNames(op.pathParams, jsIdent, TS_OPERATION_CONTROL_NAMES)
-    : uniqueParamNames(op.pathParams, (name) => name, TS_OPERATION_CONTROL_NAMES);
+  const sanitize = planned.sanitize;
+  const pathNames = legacyPathParams(planned, op, "ts");
   const pathNameMap = new Map(op.pathParams.map((param, i) => [param.name, pathNames[i] ?? param.name]));
   const pathArgs = op.pathParams.map((param, i) => `${pathNames[i] ?? param.name}: ${tsType(param.schema, typeAliases)}`).join(", ");
   const extra: string[] = [];
@@ -467,7 +467,7 @@ export function tsSurfaceDoc(
     lines.push(`${indent} * @returns ${ret}`);
   }
   if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
-  const ns = surfaceNs(op, "js", undefined, resource.name) || resource.name;
+  const ns = docs?.names(resource, op).resource || resource.name;
   const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op, schemas, docs ? { ...docs, resource } : undefined);
   // A compiling example from #85 spans lines joined by " * "; docCommentLines adds the gutter itself.
   if (example) lines.push(`${indent} * @example`, ...docCommentLines(example.replace(/\n \* /g, "\n"), indent));
@@ -530,16 +530,15 @@ function tsRowsRead(path: string, item: string): string {
   return `${chain} ?? []`;
 }
 
-export function hasPaginatedOps(api: ApiIR): boolean {
-  return api.resources.some((resource) => resource.operations.some((op) => op.pagination && isPageable(op, api.schemas)));
+export function hasPaginatedOps(api: ApiIR, planned: LegacyNames): boolean {
+  return api.resources.some((resource) => resource.operations.some((op) => op.pagination && legacyPageable(planned, op)));
 }
 
 export function tsListAll(
   op: Operation,
   api: ApiIR,
-  sanitize: boolean,
+  planned: LegacyNames,
   aliases: Map<string, string>,
-  ids: Map<string, string>,
   resourceName: string,
   queryTypeName?: string,
   bodyTypeName?: string,
@@ -548,9 +547,12 @@ export function tsListAll(
   hoist?: Hoist,
   exampleContext?: Omit<TsExampleContext, "resource">,
 ): string {
-  const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
-  const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
-  const list = methodId(op, "js", sanitize, ids, resourceName);
+  const sanitize = planned.sanitize;
+  const pagers = legacyRawPager(planned, op, "ts");
+  if (!pagers) throw new Error(`tsListAll: ${op.method.toUpperCase()} ${op.path} is not paged`);
+  const id = pagers.primary;
+  const deprecatedId = pagers.deprecated;
+  const list = legacyRawId(planned, op, "ts");
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
@@ -919,10 +921,10 @@ export function tsEnvPrefix(api: ApiIR): string {
   return prefix || "API";
 }
 
-export function tsSdkBrand(api: ApiIR, publish?: PublishConfig): TsSdkBrand {
+export function tsSdkBrand(api: ApiIR, identity: KitIdentity, publish?: PublishConfig): TsSdkBrand {
   return {
-    packageName: packageNames(api, publish).npm,
-    version: kitVersion(api, publish?.version),
+    packageName: identity.packages.npm,
+    version: identity.version,
     envPrefix: publish?.envPrefix ?? tsEnvPrefix(api),
   };
 }

@@ -2,31 +2,28 @@ import type { ApiIR, Operation } from "../ir.js";
 import { jsIdent } from "../ident.js";
 import { asObject } from "../schema.js";
 import { exampleBody } from "../serve.js";
-import { packageNames } from "../package-artifacts.js";
 import { emitCli } from "../cli-kit/emit.js";
 import type { CliOperationInput } from "../cli-kit/model.js";
-import type { NamingOverlay } from "../client/names/overlay.js";
-import { schemaContainsBinary, uniqueIdent, seedArg } from "./shared.js";
-import { nsPagerName, clientClassName, methodIds, methodId, resourceAliasMaps, surfaceNs, groupSurfaceEntries, aliasName, isPageable, kitSourceName, kitVersion } from "./plan.js";
+import type { EmittedSymbols } from "../client/bind.js";
+import { schemaContainsBinary, seedArg } from "./shared.js";
+import { groupSurfaceEntries, kitSourceName } from "./plan.js";
+import { adapterCli, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, type LegacyNames } from "./adapter.js";
 
 /** Everything the CLI emitter needs per operation that the IR alone does not carry. */
-export function cliOperationInputs(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): CliOperationInput[] {
-  const ids = methodIds(api, "js", sanitize, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+export function cliOperationInputs(api: ApiIR, planned: LegacyNames): CliOperationInput[] {
   // Pager members mirror the TS SDK namespace members, so the CLI walks pages with the SDK's own pager.
   const pagers = new Map<Operation, { namespace: string; member: string }>();
   const streams = new Map<Operation, { namespace: string; member: string }>();
-  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
-    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
-    const used = new Set<string>();
-    for (const list of lists) {
-      const member = uniqueIdent(nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), lists.length === 1), used);
+  for (const [ns, rows] of groupSurfaceEntries(planned, api, "ts")) {
+    for (const list of rows.filter(({ op }) => legacyPageable(planned, op))) {
+      const member = legacyPager(planned, list.op, "ts");
+      if (!member) throw new Error(`surface plan has no namespace pager for ${list.op.method.toUpperCase()} ${list.op.path}`);
       pagers.set(list.op, { namespace: jsIdent(ns), member });
     }
     // Same names as the namespace's `iterate` members, so the CLI prints events as they arrive.
     const streamRows = rows.filter(({ op }) => op.stream);
     for (const row of streamRows) {
-      const alias = aliasName(aliasesMap, row.resource, row.op);
+      const alias = legacyMember(planned, row.op, "ts").method;
       streams.set(row.op, { namespace: jsIdent(ns), member: streamRows.length === 1 ? "iterate" : `${alias}Iterate` });
     }
   }
@@ -40,16 +37,19 @@ export function cliOperationInputs(api: ApiIR, sanitize: boolean, naming?: Namin
       } catch {
         example = undefined;
       }
+      const member = legacyMember(planned, op, "ts");
+      const cli = adapterCli(planned.model, legacyKeyOf(planned, op));
       return {
         op,
-        resource: surfaceNs(op, "js", naming, resource.name),
-        method: aliasName(aliasesMap, resource, op),
+        resource: member.namespace,
+        method: member.method,
+        cli: { group: cli.group, command: cli.command },
         singular: resource.singular,
         seeds: Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
         ...(example ? { exampleBody: example } : {}),
         pageable: Boolean(pager),
         binaryBody: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
-        sdkMethod: methodId(op, "js", sanitize, ids, resource.name),
+        sdkMethod: legacyRawId(planned, op, "ts"),
         ...(pager ? { pager } : {}),
         ...(stream ? { stream } : {}),
       };
@@ -57,14 +57,25 @@ export function cliOperationInputs(api: ApiIR, sanitize: boolean, naming?: Namin
   );
 }
 
-export function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, bin?: string, version?: string): { cliTs: string; reference: string } {
+export function generateCli(api: ApiIR, planned: LegacyNames, bin?: string, version?: string, collected?: EmittedSymbols[]): { cliTs: string; reference: string } {
+  const operations = cliOperationInputs(api, planned);
   const emitted = emitCli({
     api,
-    bin: bin ?? packageNames(api).npmBin,
-    version: version ?? kitVersion(api),
-    operations: cliOperationInputs(api, sanitize, naming),
-    className: clientClassName(api),
+    bin: bin ?? planned.model.identity.bins.cli,
+    version: version ?? planned.model.identity.version,
+    operations,
+    className: planned.model.identity.clientClass.ts,
     source: kitSourceName(api),
+  });
+  // The command table the binary dispatches on, for bind: one command per operation, `--all` beside a paged list.
+  const byCommand = new Map<string, (typeof operations)[number]>(operations.map((row) => [`${row.cli.group} ${row.cli.command}`, row] as const));
+  collected?.push({
+    target: "cli",
+    operations: emitted.model.commands.flatMap((command) => {
+      const row = byCommand.get(command.key);
+      if (!row) return [];
+      return [{ key: legacyKeyOf(planned, row.op), path: [command.resource, command.name], ...(command.pager ? { pager: [command.resource, command.name, "--all"] } : {}) }];
+    }),
   });
   return { cliTs: emitted.cliTs, reference: emitted.reference };
 }

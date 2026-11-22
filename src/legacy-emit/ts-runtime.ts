@@ -4,25 +4,33 @@ import { FORM_MARSHAL_TS } from "../formbody.js";
 import { jsIdent } from "../ident.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "../schema.js";
 import type { ExampleHints } from "../example-synth.js";
-import type { NamingOverlay } from "../client/names/overlay.js";
 import type { Lockfile } from "../lockfile.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { TS_UNSAFE_EXPR, IDEMPOTENCY_HEADER_JSON, logicalErrorDiscriminator, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, uniqueIdent, lockDocsFor, tsWireArgs, hasStreamOps, sentAuthRequirements } from "./shared.js";
-import { nsPagerName, PAGER_DEPRECATED, authOf, credentialNames, schemaAliases, clientClassName, methodIds, methodId, type SurfaceOperationPlan, type SurfaceNamespacePlan, buildSurfacePlan, resourceAliasMaps, gqlResourceOf, surfaceNs, groupSurfaceEntries, aliasName, pagerMethodId, isPageable } from "./plan.js";
+import { PAGER_DEPRECATED, authOf, credentialNames, type SurfaceOperationPlan, type SurfaceNamespacePlan, groupSurfaceEntries } from "./plan.js";
+import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
+import { legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
 import { tsType, emitTsTypes, tsListItemType, tsProp, tsOpContract, tsContractReturn, tsPagesWalker, type TsExampleContext, tsSurfaceDoc, hasPaginatedOps, tsListAll, tsQueryType, emitParamTypes, TS_MODULE_MARK, type TsSdkBrand, tsResponseKind, tsSseItemType } from "./ts.js";
 
-export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: NamingOverlay | undefined, style: GenerateStyle | undefined, lock: Lockfile | undefined, brand: TsSdkBrand, hints?: ExampleHints): string {
+export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: GenerateStyle | undefined, lock: Lockfile | undefined, brand: TsSdkBrand, hints?: ExampleHints, emitted?: EmittedSymbols[]): string {
   const resolved = resolveStyle(style);
-  const surfacePlan = buildSurfacePlan(api, sanitize, naming);
-  const className = clientClassName(api);
-  const typeAliases = schemaAliases(api);
-  const ids = methodIds(api, "js", sanitize, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
-  const planFor = (resource: Resource, op: Operation): SurfaceOperationPlan => {
-    const found = surfacePlan.operations.find((row) => row.sourceResource === resource.name && row.operationId === op.id && row.path === op.path && row.method === op.method.toUpperCase());
-    if (!found) throw new Error(`surface plan missing ${op.method.toUpperCase()} ${op.path}`);
+  const sanitize = planned.sanitize;
+  const surfacePlan = planned.surface;
+  const className = planned.model.identity.clientClass.ts;
+  const typeAliases = new Map(planned.types.ts);
+  const aliasOf = (op: Operation): string => legacyMember(planned, op, "ts").method;
+  const methodOf = (op: Operation): string => legacyRawId(planned, op, "ts");
+  const rawPagerOf = (op: Operation) => {
+    const found = legacyRawPager(planned, op, "ts");
+    if (!found) throw new Error(`surface plan has no pager for ${op.method.toUpperCase()} ${op.path}`);
     return found;
   };
+  const pagerOf = (op: Operation): string => {
+    const found = legacyPager(planned, op, "ts");
+    if (!found) throw new Error(`surface plan has no namespace pager for ${op.method.toUpperCase()} ${op.path}`);
+    return found;
+  };
+  const planFor = (_resource: Resource, op: Operation): SurfaceOperationPlan => legacyRow(planned, op);
   const stream = hasStreamOps(api);
   const declaredAuthSchemes = api.authSchemes ?? {};
   const fallbackAuthName = "$default";
@@ -31,13 +39,13 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
     : authOf(api).kind === "none"
       ? {}
       : { [fallbackAuthName]: authOf(api) };
-  const streamUsed = new Set(ids.values());
+  const streamUsed = new Set(planned.raw.ts.values());
   const streamIds = new Map<Operation, string>();
   const streamManagerIds = new Map<Operation, string>();
   for (const resource of api.resources) {
     for (const op of resource.operations) {
       if (!op.stream) continue;
-      const base = methodId(op, "js", sanitize, ids, resource.name);
+      const base = methodOf(op);
       streamManagerIds.set(op, uniqueIdent(`${base}Stream`, streamUsed));
       streamIds.set(op, uniqueIdent(`${base}Iterator`, streamUsed));
     }
@@ -62,7 +70,7 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
   // The surface namespace plus the method alias, because that pair is unique by construction
   // while the resource name is not. A stranger reading `client.transfers.create` reads the
   // same words back off `TransfersCreateBody`.
-  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "js", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
+  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(legacyMember(planned, op, "ts").namespace)}${pascalTypeName(alias)}`;
   const hoistFor = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${opRoot(op, alias)}${suffix}`, reg });
   const namedQuery = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.queryParams.length) return undefined;
@@ -151,20 +159,19 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
   const compat: Array<{ name: string; type: string; bind: string }> = [];
   /** Pagers and stream helpers under their flat names. On the client only, never under raw. */
   const helpers: Array<{ name: string; type: string; bind: string }> = [];
-  const surfaceGroups = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder);
+  const surfaceGroups = groupSurfaceEntries(planned, api, "ts", resolved.conventionalOrder);
   // The pager members each namespace exposes, named exactly as the resource modules
   // below name them, so a pager's TSDoc example calls a member that exists (#95).
   const pagerMembers = new Map<Operation, { primary: string; deprecated: string }>();
   for (const [ns, rows] of surfaceGroups) {
-    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
+    const lists = rows.filter(({ op }) => legacyPageable(planned, op));
     const single = lists.length === 1;
-    const used = new Set<string>();
     for (const list of lists) {
-      const primary = uniqueIdent(nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), single), used);
+      const primary = pagerOf(list.op);
       pagerMembers.set(list.op, {
         primary: `${jsIdent(ns)}.${primary}`,
         // Only a namespace with one list keeps the buffered form; otherwise it is the client method.
-        deprecated: single ? `${jsIdent(ns)}.${PAGER_DEPRECATED.js}` : pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated"),
+        deprecated: single ? `${jsIdent(ns)}.${PAGER_DEPRECATED.js}` : rawPagerOf(list.op).deprecated,
       });
     }
   }
@@ -195,25 +202,29 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
     resourceFiles.add(file);
     return file;
   };
+  // What this emitter wrote, for bind: each resource method and its pager, by the chain the client reaches it through.
+  const tsEmitted = new Map<Operation, EmittedSymbol>();
   const resourceModules: Array<{ ns: string; classId: string; file: string; source: string }> = surfaceGroups.map(([ns, rows]) => {
     const classId = planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass;
     const nsId = jsIdent(ns);
+    const chain = legacyChain(surfacePlan, nsId, "ts");
     const handle = `this.${nsId}`;
-    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
+    const lists = rows.filter(({ op }) => legacyPageable(planned, op));
     const single = lists.length === 1;
     const usedPagerNames = new Set<string>();
     const pagers = new Map<Operation, { primary: string; all: string; pages: string; args: string; names: string; item: string }>();
     // The page walker is a new member, so it may not take a name an operation already has.
-    const memberNames = new Set(rows.map((row) => aliasName(aliasesMap, row.resource, row.op)));
+    const memberNames = new Set(rows.map((row) => aliasOf(row.op)));
     for (const list of lists) {
-      const alias = aliasName(aliasesMap, list.resource, list.op);
+      const alias = aliasOf(list.op);
       const queryType = namedQuery(list.resource, list.op, alias);
       const bodyType = namedBody(list.resource, list.op, alias);
       const inBody = list.op.pagination?.location === "body";
       const bodyObject = inBody ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
       const queryRequired = list.op.queryParams.some((param) => param.required);
       const optional = inBody ? (bodyObject?.required.length || queryRequired ? "" : "?") : (queryRequired ? "" : "?");
-      const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagerNames);
+      const primary = pagerOf(list.op);
+      usedPagerNames.add(primary);
       const all = single ? PAGER_DEPRECATED.js : uniqueIdent(`${primary}All`, usedPagerNames);
       let pagesName = single ? "pages" : `${primary}Pages`;
       while (memberNames.has(pagesName) || usedPagerNames.has(pagesName)) pagesName = `${pagesName}_`;
@@ -232,9 +243,9 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
     const streams = rows.filter(({ op }) => op.stream);
     const members: string[] = [];
     for (const { resource, op } of rows) {
-      const id = methodId(op, "js", sanitize, ids, resource.name);
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+      const id = methodOf(op);
+      const alias = aliasOf(op);
+      const contract = tsOpContract(op, planned, typeAliases, namedFor(resource, op, alias));
       const kind = tsResponseKind(op);
       const pager = pagers.get(op);
       // A list call that takes headers or cookies cannot be replayed by the pager, which
@@ -260,14 +271,15 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
 ${body}
   }`);
       compat.push({ name: id, type: `${classId}[${JSON.stringify(alias)}]`, bind: `${handle}${memberAccess(alias)}.bind(${handle})` });
+      tsEmitted.set(op, { key: legacyKeyOf(planned, op), path: [...chain, alias] });
     }
     for (const list of lists) {
       const pager = pagers.get(list.op)!;
-      const alias = aliasName(aliasesMap, list.resource, list.op);
-      const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
-      const rawAll = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
-      const listId = methodId(list.op, "js", sanitize, ids, list.resource.name);
-      let text = tsListAll(list.op, api, sanitize, typeAliases, ids, list.resource.name, namedQuery(list.resource, list.op, alias), namedBody(list.resource, list.op, alias), resolved, lock, hoistFor(list.op, alias, "Response"), exampleContext)
+      const alias = aliasOf(list.op);
+      const rawPrimary = rawPagerOf(list.op).primary;
+      const rawAll = rawPagerOf(list.op).deprecated;
+      const listId = methodOf(list.op);
+      let text = tsListAll(list.op, api, planned, typeAliases, list.resource.name, namedQuery(list.resource, list.op, alias), namedBody(list.resource, list.op, alias), resolved, lock, hoistFor(list.op, alias, "Response"), exampleContext)
         .replace(new RegExp(`\\b${escapeRe(rawAll)}\\(`, "g"), `${pager.all}(`)
         .replace(new RegExp(`\\b${escapeRe(rawPrimary)}\\(`, "g"), `${pager.primary}(`)
         .replace(new RegExp(`this\\.${escapeRe(listId)}\\(`, "g"), `this${memberAccess(alias)}(`)
@@ -281,12 +293,14 @@ ${body}
       if (collector >= 0) text = text.slice(0, collector);
       members.push(tsPagesWalker(text, pager.primary, pager.pages, tsContractReturn(list.op, typeAliases, namedResponse(list.op, alias)), pager.item).replace(/\s+$/, ""));
       helpers.push({ name: rawPrimary, type: `${classId}[${JSON.stringify(pager.primary)}]`, bind: `${handle}${memberAccess(pager.primary)}.bind(${handle})` });
+      const entry = tsEmitted.get(list.op);
+      if (entry) tsEmitted.set(list.op, { ...entry, pager: [...chain, pager.primary] });
       if (single) helpers.push({ name: rawAll, type: `${classId}[${JSON.stringify(pager.all)}]`, bind: `${handle}${memberAccess(pager.all)}.bind(${handle})` });
     }
     for (const streamRow of streams) {
       const op = streamRow.op;
-      const alias = aliasName(aliasesMap, streamRow.resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(streamRow.resource, op, alias));
+      const alias = aliasOf(op);
+      const contract = tsOpContract(op, planned, typeAliases, namedFor(streamRow.resource, op, alias));
       const streamName = streams.length === 1 ? "stream" : `${alias}Stream`;
       const iterateName = streams.length === 1 ? "iterate" : `${alias}Iterate`;
       const item = tsSseItemType(op, typeAliases);
@@ -545,7 +559,7 @@ ${logicalReturn}`
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
 
-  const cursorHelper = hasPaginatedOps(api)
+  const cursorHelper = hasPaginatedOps(api, planned)
     ? `function looseNext(page: unknown): string | number | undefined {
   if (!page || typeof page !== "object") return undefined;
   const rec = page as Record<string, unknown>;
@@ -641,7 +655,7 @@ function hasMoreNext(page: unknown, rows: readonly unknown[], byLastId: boolean)
   // itemsFromPage fallback (LOOSE_ROW_KEYS), so both readers count one page the
   // same way. Emitted only when a pager actually reads "$".
   const rowsHelper = api.resources.some((resource) =>
-    resource.operations.some((op) => isPageable(op, api.schemas) && (op.pagination?.itemsPath ?? "$") === "$"))
+    resource.operations.some((op) => legacyPageable(planned, op) && (op.pagination?.itemsPath ?? "$") === "$"))
     ? `function looseRows(page: unknown, strict = false): unknown[] {
   if (Array.isArray(page)) return page;
   if (!page || typeof page !== "object") return [];
@@ -673,6 +687,7 @@ function hasMoreNext(page: unknown, rows: readonly unknown[], byLastId: boolean)
     : "";
 
   const mark = (module: string, source: string): string => source ? `${TS_MODULE_MARK}${module}\n${source}` : "";
+  emitted?.push({ target: "ts", operations: [...tsEmitted.values()] });
   return `${mark("types.ts", `${schemaTypes}${emitParamTypes(paramTypes)}`)}${mark("core/sse.ts", sseHelper)}${mark("core/form.ts", formHelper)}${mark("core/graphql.ts", gqlDocs)}${mark("core/pagination.ts", `${cursorHelper}${rowsHelper}`)}${mark("core/validation.ts", validationHelper ? `${validationHelper}/** Check one operation's decoded response against its schema. The full client installs this. */
 function validateOperationResponse(operationId: string, value: unknown): void {
   validateResponse(RESPONSE_SCHEMAS[operationId] ?? { kind: "any" }, value);

@@ -40,6 +40,7 @@ import {
   adapterRawPagers,
   adapterRawPathParams,
   adapterSurfacePlan,
+  legacyNamesOf,
 } from "../src/legacy-emit/adapter.js";
 import {
   aliasName,
@@ -60,11 +61,10 @@ import {
   uniqueParamNames,
   type SurfacePlan,
 } from "../src/legacy-emit/plan.js";
-import { goMethodNames } from "../src/legacy-emit/go.js";
 import { cliOperationInputs } from "../src/legacy-emit/cli.js";
 import { mcpOperationSeeds, mcpServerAuthSchemes } from "../src/legacy-emit/mcp-code.js";
 import { goPackageName } from "../src/go/names.js";
-import { goModulePath } from "../src/go/emit.js";
+import { generateGoKit, goModulePath } from "../src/go/emit.js";
 import { buildCliModel } from "../src/cli-kit/model.js";
 import { packageNames } from "../src/package-artifacts.js";
 import { kitBrand } from "../src/kit-brand.js";
@@ -292,16 +292,20 @@ function lookupDiffs(id: string, plan: Planned): string[] {
   // The MCP server's tools: buildMcpServerPlan rows are in seed order, one per operation.
   const version = kitVersion(legacy);
   const names = packageNames(legacy);
-  const server = buildMcpServerPlan(legacy, mcpOperationSeeds(legacy, true, naming), { version, authSchemes: mcpServerAuthSchemes(legacy), bin: mcpServerBinName(names.npmBin) });
+  // The emitters now read the model (m1-switch): their tables must carry the adapter's names.
+  const viewNames = legacyNamesOf(legacy, graph, model);
+  const server = buildMcpServerPlan(legacy, mcpOperationSeeds(legacy, viewNames), { version, authSchemes: mcpServerAuthSchemes(legacy), bin: mcpServerBinName(names.npmBin) });
   rows.forEach(({ key }, index) => note(key, "mcp.tool", adapterMcpTool(model, key), server.operations[index]?.tool));
   // goMethodNames: the names the generated Go module carries (goSymbolFor is measured apart: it guesses them).
-  const go = goMethodNames(legacy);
+  const goPlan = generateGoKit(legacy, { planned: viewNames, version, product: clientClassName(legacy).replace(/Client$/, "") || legacy.name }).plan;
+  const ops = legacy.resources.flatMap((resource) => resource.operations);
+  const go = new Map(goPlan.operations.flatMap((row) => (ops[row.index] ? [[ops[row.index]!, `${row.service}.${row.method}`] as const] : [])));
   for (const { op, key } of rows) {
     note(key, "go", adapterGoSymbol(model, key), go.get(op));
     if (go.has(op)) note(key, "go.service", adapterGo(model, key)?.service, go.get(op)!.split(".")[0]);
   }
   // cliNames and FlagNames: the command table the CLI ships.
-  const cli = buildCliModel({ api: legacy, bin: names.npmBin, version, operations: cliOperationInputs(legacy, true, naming) });
+  const cli = buildCliModel({ api: legacy, bin: names.npmBin, version, operations: cliOperationInputs(legacy, viewNames) });
   rows.forEach(({ key }, index) => {
     const command = cli.commands[index]!;
     const planned = adapterCli(model, key);

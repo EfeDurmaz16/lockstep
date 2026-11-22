@@ -1,10 +1,9 @@
 import { type ApiIR, type AuthScheme, type Operation, type Param, type Resource, type Schema, operationsOf } from "../ir.js";
 import { asObject } from "../schema.js";
-import type { NamingOverlay } from "../client/names/overlay.js";
-import { namingFromLock } from "../lockfile.js";
 import { MCP_CLASSIC_MAX } from "../kit/options.js";
 import { schemaContainsBinary, uniqueIdent } from "./shared.js";
-import { authOf, clientClassName, methodIds, methodId, lockForAliases, resourceAliasMaps, gqlResourceOf, surfaceNs, aliasName, isPageable, classicToolName } from "./plan.js";
+import { authOf } from "./plan.js";
+import { adapterClassicTool, legacyKeyOf, legacyMember, legacyNames, legacyPageable, legacyRawId, type LegacyNames } from "./adapter.js";
 import { exampleCall } from "./docs.js";
 
 function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): string[] {
@@ -13,17 +12,17 @@ function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): stri
   return object ? Object.keys(object.properties) : [];
 }
 
-function executeExample(api: ApiIR, naming?: NamingOverlay): string {
-  const example = exampleCall(api, naming);
+function executeExample(api: ApiIR, planned: LegacyNames): string {
+  const example = exampleCall(api, planned);
   if (!example?.runnable) return "async () => undefined";
   return `async () => ${example.tsExpr}`;
 }
 
-function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; description: string; inputSchema: object }[] {
-  const className = clientClassName(api);
-  const example = executeExample(api, naming);
+function mcpMetaTools(api: ApiIR, planned: LegacyNames): { name: string; description: string; inputSchema: object }[] {
+  const className = planned.model.identity.clientClass.ts;
+  const example = executeExample(api, planned);
   const auth = authOf(api).kind !== "none";
-  const canPage = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)));
+  const canPage = api.resources.some((resource) => resource.operations.some((op) => legacyPageable(planned, op)));
   const hasBinary = operationsOf(api).some((op) => op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas));
   return [
     {
@@ -51,8 +50,8 @@ function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; descr
   ];
 }
 
-export function mcpToolsListJson(api: ApiIR): string {
-  return JSON.stringify(mcpMetaTools(api));
+export function mcpToolsListJson(api: ApiIR, planned: LegacyNames = legacyNames(api)): string {
+  return JSON.stringify(mcpMetaTools(api, planned));
 }
 
 /**
@@ -163,26 +162,24 @@ function mcpWorkerSource(): string {
   ].join("\n");
 }
 
-export function generateMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
-  const className = clientClassName(api);
-  const ids = methodIds(api, "js", sanitize, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+export function generateMcp(api: ApiIR, planned: LegacyNames): string {
+  const className = planned.model.identity.clientClass.ts;
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
-      resource: surfaceNs(op, "js", naming, resource.name),
-      verb: aliasName(aliasesMap, resource, op),
-      operation: methodId(op, "js", sanitize, ids, resource.name),
+      resource: legacyMember(planned, op, "ts").namespace,
+      verb: legacyMember(planned, op, "ts").method,
+      operation: legacyRawId(planned, op, "ts"),
       operationId: op.id,
       method: op.method.toUpperCase(),
       path: op.path,
-      summary: op.summary ?? `${resource.name} ${aliasName(aliasesMap, resource, op)}`,
+      summary: op.summary ?? `${resource.name} ${legacyMember(planned, op, "ts").method}`,
       pathParams: op.pathParams.map((param) => param.name),
       queryParams: op.queryParams.map((param) => param.name),
       body: catalogBodyFields(op, api.schemas),
       binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
     })),
   );
-  const tools = mcpMetaTools(api, naming);
+  const tools = mcpMetaTools(api, planned);
   const requiredAuth = mcpRequiredAuth(api);
   const mcpAuthSchemes = Object.fromEntries(requiredAuth.entries.map(({ name, env, scheme }, index) => (
     [name, { ...scheme, marker: `__lockstep_ambient_credential_${index}__`, env }]
@@ -470,13 +467,9 @@ function classicToolSchema(op: Operation, schemas: Record<string, Schema>): { sc
   };
 }
 
-function classicRows(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): { tool: { name: string; description: string; inputSchema: object }; call: string; required: string[]; unsupported?: string }[] {
-  const ids = methodIds(api, "js", sanitize, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
-  const taken = new Set<string>();
+function classicRows(api: ApiIR, planned: LegacyNames): { tool: { name: string; description: string; inputSchema: object }; call: string; required: string[]; unsupported?: string }[] {
   return api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const verb = aliasName(aliasesMap, resource, op);
       const { schema, required } = classicToolSchema(op, api.schemas);
       const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
       const binaryUpload = Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas));
@@ -489,11 +482,11 @@ function classicRows(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): { t
       ].join(", ");
       return {
         tool: {
-          name: classicToolName(surfaceNs(op, "js", naming, gqlResourceOf(api, op)), verb, taken),
+          name: adapterClassicTool(planned.model, legacyKeyOf(planned, op)),
           description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${binaryUpload ? " Binary upload requires the direct TypeScript or Python SDK; classic JSON tools refuse it." : ""}${op.deprecated ? " Deprecated." : ""}`,
           inputSchema: schema,
         },
-        call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
+        call: `client.${legacyRawId(planned, op, "ts")}(${args})`,
         required,
         ...(binaryUpload ? { unsupported: "binary multipart uploads require the direct TypeScript or Python SDK" } : {}),
       };
@@ -522,12 +515,8 @@ export function mcpServerAuthSchemes(api: ApiIR): Array<{ name: string; kind: st
   return mcpRequiredAuth(api).entries.map(({ name, scheme }) => ({ name, kind: scheme.kind }));
 }
 
-export function mcpOperationSeeds(api: ApiIR, sanitize = true, namingInput?: NamingOverlay): McpOperationSeed[] {
-  // The naming engine's plan, as buildSurfacePlan takes it: a caller that threads no
-  // overlay (mcp-eval) must name the same tools the generated server carries.
-  const naming = namingInput?.plan ? namingInput : namingFromLock(api, lockForAliases.get(api), namingInput);
-  const ids = methodIds(api, "js", sanitize, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+/** `planned` defaults to the compat plan of the view, so a caller that threads none (mcp-eval) names the tools a default kit carries. */
+export function mcpOperationSeeds(api: ApiIR, planned: LegacyNames = legacyNames(api)): McpOperationSeed[] {
   return api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
@@ -542,20 +531,20 @@ export function mcpOperationSeeds(api: ApiIR, sanitize = true, namingInput?: Nam
       return {
         resource,
         op,
-        ns: surfaceNs(op, "js", naming, gqlResourceOf(api, op)),
-        verb: aliasName(aliasesMap, resource, op),
-        call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
-        target: `client.${methodId(op, "js", sanitize, ids, resource.name)}`,
+        ns: legacyMember(planned, op, "ts").namespace,
+        verb: legacyMember(planned, op, "ts").method,
+        call: `client.${legacyRawId(planned, op, "ts")}(${args})`,
+        target: `client.${legacyRawId(planned, op, "ts")}`,
         binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
-        pageable: isPageable(op, api.schemas),
+        pageable: legacyPageable(planned, op),
       };
     }),
   );
 }
 
-export function generateClassicMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
-  const className = clientClassName(api);
-  const rows = classicRows(api, sanitize, naming);
+export function generateClassicMcp(api: ApiIR, planned: LegacyNames): string {
+  const className = planned.model.identity.clientClass.ts;
+  const rows = classicRows(api, planned);
   const branches = rows.map(
     (row) => `  if (name === ${JSON.stringify(row.tool.name)}) {
 ${row.unsupported ? `    throw new Error(${JSON.stringify(row.unsupported)});\n` : ""}${row.required.length ? `    requireAll(args, ${JSON.stringify(row.required)});\n` : ""}    return () => ${row.call};

@@ -13,7 +13,6 @@ export {
 } from "./legacy-emit/plan.js";
 export { docCommentLines, type TsSdkBrand, tsEnvPrefix, tsSdkBrand } from "./legacy-emit/ts.js";
 export { type PySdkOutput } from "./legacy-emit/py.js";
-export { goMethodNames } from "./legacy-emit/go.js";
 export {
   mcpToolsListJson, type McpOperationSeed, mcpServerAuthSchemes, mcpOperationSeeds
 } from "./legacy-emit/mcp-code.js";

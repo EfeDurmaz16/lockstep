@@ -15,7 +15,7 @@ import { graphqlProjectName, mcpModeOf, mcpServerOf, parseApiSource, projectOf, 
 /** The v2 manifest of a kit generated from `api` (the files generateSurfaces returned, or read back from disk). */
 export function surfaceManifestFromKit(api: ApiIR, files: Record<string, string>, mcpMode: McpMode): SurfaceManifestV2 {
   const plan = surfacePlanFromFiles(api, files);
-  const go = files["go/go.mod"] ? goPlanFor(api, files, plan) : undefined;
+  const go = files["go/go.mod"] ? goPlanFor(api, files) : undefined;
   const cli = files["cli.ts"] ? readCliSpec(files["cli.ts"]) : undefined;
   const ops = operationsOf(api);
   const keys = surfaceOperationKeys(plan.operations);

@@ -1,7 +1,7 @@
 import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY_HEADER, operationForRef } from "../ir.js";
 import { asObject, declaredArg } from "../schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "../serve.js";
-import { packageNames } from "../package-artifacts.js";
+import { packageNamesOf, type PackageNames } from "../package-artifacts.js";
 import { buildCliModel, cliEnvNames, pathParamsInPathOrder } from "../cli-kit/model.js";
 import { renderKitDocs } from "../kit-docs.js";
 import { kitBrand } from "../kit-brand.js";
@@ -11,10 +11,12 @@ import { buildDocCall } from "../doc-calls.js";
 import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
 import { diffIr } from "../impact.js";
 import type { PublishConfig } from "../project.js";
-import type { NamingOverlay } from "../client/names/overlay.js";
+import { classicToolBase } from "../client/names/collisions.js";
 import { MCP_CLASSIC_MAX, type McpMode } from "../kit/options.js";
 import { seedArg, pyLiteral } from "./shared.js";
-import { PAGER_PRIMARY, nsPagerName, PAGER_DEPRECATED, authOf, type GenerateOptions, asyncClientClassName, clientClassName, methodIds, type SurfacePlan, buildSurfacePlan, resourceAliasMaps, groupSurfaceEntries, aliasName, isPageable, classicToolName, declaredRegistries, kitVersion } from "./plan.js";
+import { PAGER_PRIMARY, PAGER_DEPRECATED, authOf, type GenerateOptions, type SurfacePlan, groupSurfaceEntries, declaredRegistries } from "./plan.js";
+import { legacyMember, legacyNames, legacyPageable, legacyPager, type LegacyNames } from "./adapter.js";
+import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
 import { cliOperationInputs } from "./cli.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
@@ -28,14 +30,12 @@ function gqlOptionalBody(op: Operation): boolean {
 /** One line per namespace: the whole callable surface, cheap enough to sit in
  *  a model's context. This is what lets an agent find products.get without
  *  grepping half a megabyte of sdk source. */
-export function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string[] {
-  const ids = methodIds(api, "js", sanitize, naming);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+export function agentSurfaceLines(api: ApiIR, planned: LegacyNames): string[] {
   const lines: string[] = [];
-  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming, undefined)) {
+  for (const [ns, rows] of groupSurfaceEntries(planned, api, "ts", undefined)) {
     const members: string[] = [];
-    for (const { resource, op } of rows) {
-      const alias = aliasName(aliasesMap, resource, op);
+    for (const { op } of rows) {
+      const alias = legacyMember(planned, op, "ts").method;
       const args = [
         ...op.pathParams.map((param) => param.name),
         ...(op.body ? [op.bodyRequired ? "body" : "body?"] : []),
@@ -44,7 +44,7 @@ export function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: Naming
       ];
       members.push(`${alias}(${args.join(", ")})`);
     }
-    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
+    const lists = rows.filter(({ op }) => legacyPageable(planned, op));
     const pagerSig = (list: { resource: Resource; op: Operation }) => {
       const args: string[] = [];
       if (list.op.pagination?.location === "body") {
@@ -60,7 +60,7 @@ export function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: Naming
       members.push(`${PAGER_PRIMARY.js}${sig} [async iterator]`, `${PAGER_DEPRECATED.js}${sig} -> array (buffers every row)`);
     } else {
       for (const list of lists) {
-        members.push(`${nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), false)}${pagerSig(list)} [async iterator]`);
+        members.push(`${legacyPager(planned, list.op, "ts") ?? PAGER_PRIMARY.js}${pagerSig(list)} [async iterator]`);
       }
     }
     lines.push(`- ${ns}: ${members.join(", ")}`);
@@ -116,16 +116,16 @@ interface GeneratedExample {
   runnable: boolean;
 }
 
-export function exampleCall(api: ApiIR, naming?: NamingOverlay): GeneratedExample | undefined {
+export function exampleCall(api: ApiIR, planned: LegacyNames): GeneratedExample | undefined {
   // The quickstart should show a call the reader can actually run. When the
   // preferred pick cannot (a required filter with no declared value), any other
   // runnable operation documents better than a placeholder. When none can, the
   // first pick still ships as a labeled unrunnable example: dropping it would
   // take the install instructions out of the README with it.
-  const surfacePlan = buildSurfacePlan(api, true, naming);
+  const surfacePlan = planned.surface;
   let fallback: GeneratedExample | undefined;
   for (const candidate of rankedExampleCandidates(api)) {
-    const example = exampleFor(api, candidate.resource, candidate.op, naming, { surfacePlan });
+    const example = exampleFor(api, candidate.resource, candidate.op, { surfacePlan });
     if (!example) continue;
     fallback ??= example;
     if (example.runnable) return example;
@@ -137,16 +137,15 @@ function exampleFor(
   api: ApiIR,
   resource: Resource,
   op: Operation,
-  naming?: NamingOverlay,
-  options?: {
-    surfacePlan?: SurfacePlan;
+  options: {
+    surfacePlan: SurfacePlan;
     /** The caller passes Idempotency-Key itself (the idempotency section does), so
      *  its absence from the example does not make the example unrunnable. */
     keySupplied?: boolean;
   },
 ): GeneratedExample | undefined {
   if (op.method === "delete" || op.destructive) return undefined;
-  const surfacePlan = options?.surfacePlan ?? buildSurfacePlan(api, true, naming);
+  const surfacePlan = options.surfacePlan;
   const planned = surfacePlan.operations.find((row) =>
     row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
   );
@@ -211,7 +210,7 @@ function exampleFor(
   ] as const) {
     for (const param of params) {
       if (!param.required || values[param.name] !== undefined) continue;
-      if (options?.keySupplied && param.name.toLowerCase() === IDEMPOTENCY_HEADER) continue;
+      if (options.keySupplied && param.name.toLowerCase() === IDEMPOTENCY_HEADER) continue;
       const declared = declaredArg(param);
       if (declared === undefined) missingRequiredTransportParam = true;
       else values[param.name] = declared;
@@ -307,9 +306,8 @@ function toKitCall(
   api: ApiIR,
   resource: Resource,
   op: Operation,
-  naming?: NamingOverlay,
-  body?: Record<string, unknown>,
-  surfacePlan: SurfacePlan = buildSurfacePlan(api, true, naming),
+  body: Record<string, unknown> | undefined,
+  surfacePlan: SurfacePlan,
 ): KitCall {
   const planned = surfacePlan.operations.find((row) =>
     row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
@@ -341,7 +339,7 @@ function toKitCall(
     pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
     tsExpr: `client.${ns}.${verb}(${args})`,
     cliArgs: [planned.cli.resource, planned.cli.command, ...positionals, ...(body ? ["--data", JSON.stringify(body)] : []), "--json"],
-    toolName: classicToolName(ns, verb, new Set()),
+    toolName: classicToolBase(ns, verb),
     toolArgs: {
       ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
       ...(body ? { body } : {}),
@@ -356,26 +354,26 @@ function toKitCall(
  * check passes path arguments only, so it skips operations whose required
  * query or header inputs it would leave out.
  */
-export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan(api), canCall: (op: Operation) => boolean = () => true): KitCall[] {
+export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = legacyNames(api).surface, canCall: (op: Operation) => boolean = () => true): KitCall[] {
   const calls: KitCall[] = [];
   for (const resource of api.resources) {
     const get = resource.operations.find((op) => canCall(op) && op.kind === "get" && op.pathParams.length > 0 && !op.stream);
     if (get) {
-      calls.push(toKitCall(api, resource, get, undefined, undefined, surfacePlan));
+      calls.push(toKitCall(api, resource, get, undefined, surfacePlan));
       break;
     }
   }
   for (const resource of api.resources) {
     const list = resource.operations.find((op) => canCall(op) && op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (list) {
-      calls.push(toKitCall(api, resource, list, undefined, undefined, surfacePlan));
+      calls.push(toKitCall(api, resource, list, undefined, surfacePlan));
       break;
     }
   }
   if (!calls.length) {
     const picked = pickExample(api, canCall);
     if (picked && !picked.op.stream && !picked.op.body) {
-      calls.push(toKitCall(api, picked.resource, picked.op, undefined, undefined, surfacePlan));
+      calls.push(toKitCall(api, picked.resource, picked.op, undefined, surfacePlan));
     }
   }
   // A spec with no safe read still has verifiable surfaces: replay one JSON
@@ -392,7 +390,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
             (op.pathParams.length > 0) === withPathParams,
         );
         if (write) {
-          return [toKitCall(api, resource, write, undefined, exampleBody(write, api.schemas), surfacePlan)];
+          return [toKitCall(api, resource, write, exampleBody(write, api.schemas), surfacePlan)];
         }
       }
     }
@@ -400,12 +398,12 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
   return calls;
 }
 
-export function generateQuickstarts(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): Record<string, string> {
+export function generateQuickstarts(api: ApiIR, _publish: PublishConfig | undefined, planned: LegacyNames): Record<string, string> {
   const brand = kitBrand(api);
-  const names = packageNames(api, publish);
-  const className = clientClassName(api);
-  const asyncClass = asyncClientClassName(api);
-  const example = exampleCall(api, naming);
+  const names = packageNamesOf(planned.model.identity);
+  const className = planned.model.identity.clientClass.ts;
+  const asyncClass = planned.model.identity.clientClass.pythonAsync;
+  const example = exampleCall(api, planned);
   const auth = authOf(api).kind !== "none";
   const runnableTs = example?.runnable
     ? example.ts
@@ -634,40 +632,41 @@ asyncio.run(main())
 export function kitDocFiles(
   api: ApiIR,
   ctx: {
-    surfacePlan: SurfacePlan;
-    sanitize: boolean;
-    naming: NamingOverlay;
+    planned: LegacyNames;
     mode: McpMode;
-    names: ReturnType<typeof packageNames>;
+    names: PackageNames;
     version: string;
     pythonFloor: string;
     options?: GenerateOptions;
   },
+  emitted?: EmittedSymbols[],
 ): Record<string, string> {
+  const { planned } = ctx;
+  const errorNames = ctx.options?.naming?.errors;
   const hints = ctx.options?.exampleHints ?? viewExampleHints(api, ctx.options?.specText);
-  const notes = releaseNotesFor(api, ctx.version, ctx.surfacePlan, ctx.options, hints);
+  const notes = releaseNotesFor(api, ctx.version, planned.surface, ctx.options, hints);
   // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
   // says which path ids are positional and what each parameter's flag is.
-  const cliModel = buildCliModel({ api, bin: ctx.names.npmBin, version: ctx.version, operations: cliOperationInputs(api, ctx.sanitize, ctx.naming) });
+  const cliModel = buildCliModel({ api, bin: ctx.names.npmBin, version: ctx.version, operations: cliOperationInputs(api, planned) });
   const cliCommands = new Map(cliModel.commands.map((command) => [`${command.resource} ${command.name}`, command]));
   const cliEnv = cliEnvNames(ctx.names.npmBin);
-  return renderKitDocs({
+  const files = renderKitDocs({
     api,
-    plan: ctx.surfacePlan,
+    plan: planned.surface,
     names: ctx.names,
     // Only an explicit registry name counts; a title-derived name may be someone else's package.
     registries: declaredRegistries(ctx.options),
-    className: clientClassName(api),
-    asyncClassName: asyncClientClassName(api),
+    className: planned.model.identity.clientClass.ts,
+    asyncClassName: planned.model.identity.clientClass.pythonAsync,
     version: ctx.version,
     pythonFloor: ctx.pythonFloor,
     nodeFloor: "22",
     mode: ctx.mode,
     mcpCap: MCP_CLASSIC_MAX,
     ...(hints ? { hints } : {}),
-    ...(ctx.naming.errors ? { errorNames: ctx.naming.errors } : {}),
-    agentSurface: agentSurfaceLines(api, ctx.sanitize, ctx.naming),
-    isPageable: (op) => isPageable(op, api.schemas),
+    ...(errorNames ? { errorNames } : {}),
+    agentSurface: agentSurfaceLines(api, planned),
+    isPageable: (op) => legacyPageable(planned, op),
     pagerName: { js: PAGER_PRIMARY.js, py: PAGER_PRIMARY.py, jsDeprecated: PAGER_DEPRECATED.js },
     changelog: notes.changelog,
     ...(notes.migration ? { migration: notes.migration } : {}),
@@ -681,6 +680,28 @@ export function kitDocFiles(
     },
     cliEnv: { apiKey: cliEnv.apiKey, baseUrl: cliEnv.baseUrl },
   }, SKILL_PER_RESOURCE_MAX).files;
+  emitted?.push({ target: "docs", operations: referenceHeadings(planned, files) });
+  return files;
+}
+
+/**
+ * The docs' account for bind: an operation's anchor is its `## <method>` heading on the reference page whose
+ * title is its namespace (`# <namespace>`). Read from the pages just rendered, so a method the reference leaves
+ * out is missing.
+ */
+function referenceHeadings(planned: LegacyNames, files: Record<string, string>): EmittedSymbol[] {
+  const written = new Set<string>();
+  for (const [path, text] of Object.entries(files)) {
+    if (!path.startsWith("reference/") || !path.endsWith(".md")) continue;
+    const namespace = /^# (\S+)\n/.exec(text)?.[1];
+    if (!namespace) continue;
+    for (const match of text.matchAll(/^## (\S+)$/gm)) written.add(`${namespace}\0${match[1]}`);
+  }
+  return [...planned.model.operations.keys()].flatMap((key) => {
+    const row = planned.rows.get(key);
+    if (!row || !written.has(`${row.semantic.ts.resource}\0${row.semantic.ts.method}`)) return [];
+    return [{ key, path: [row.semantic.ts.resource, row.semantic.ts.method] }];
+  });
 }
 
 function changeSide(api: ApiIR, version: string, plan: SurfacePlan, hints: ExampleHints | undefined): ChangeSide {
@@ -723,9 +744,10 @@ function releaseNotesFor(
   if (!previous) {
     return { changelog: history?.trim() ? `${history.trimEnd()}\n` : mergeChangelog(renderInitialChangelogEntry(api, version)) };
   }
-  const previousVersion = previous.version ?? /^## \[([^\]]+)\]/m.exec(history ?? "")?.[1] ?? kitVersion(previous.api);
+  const before = legacyNames(previous.api);
+  const previousVersion = previous.version ?? /^## \[([^\]]+)\]/m.exec(history ?? "")?.[1] ?? before.model.identity.version;
   const input = {
-    before: changeSide(previous.api, previousVersion, buildSurfacePlan(previous.api, true), viewExampleHints(previous.api, previous.specText)),
+    before: changeSide(previous.api, previousVersion, before.surface, viewExampleHints(previous.api, previous.specText)),
     after: changeSide(api, version, plan, hints),
     report: diffIr(previous.api, api),
   };

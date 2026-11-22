@@ -1,14 +1,15 @@
 /**
  * `lockstep names`: every operation, the name it got, the rule that chose it
  * and the alternatives that lost. The TypeScript, Python, CLI, MCP and Go
- * columns are read back from the same surface plan the emitters use, so the
- * report cannot say a name the kit does not ship.
+ * columns are the client model's names, the ones every emitter looks up and
+ * bind checks, so the report cannot say a name the kit does not ship.
  */
-import type { ApiIR, Operation } from "../../ir.js";
-import { buildSurfacePlan, goMethodNames, setLockForAliases, type SurfaceNamespacePlan, type SurfacePlan } from "../../generate.js";
-import { namingFromLock, type Lockfile } from "../../lockfile.js";
-import type { NamingOverlay } from "./overlay.js";
-import { operationKey, type NameAlternative, type NamePlan, type NameRule } from "./solve.js";
+import type { ApiIR } from "../../ir.js";
+import { graphOfView } from "../../graph/legacy.js";
+import { migrateLockV1 } from "../../lock/v2.js";
+import type { LockfileV1 } from "../../lock/v1-types.js";
+import { generationClientConfig, planClientNames, type GenerationSettings } from "../plan.js";
+import type { NameAlternative, NameRule } from "./solve.js";
 
 export interface NamesReportRow {
   operationId: string;
@@ -21,14 +22,14 @@ export interface NamesReportRow {
   alternatives: readonly NameAlternative[];
   /** What each generated surface calls this operation. */
   emitted: { ts: string; python: string; cli: string; mcp: string; go: string };
-  /** The engine's spelling for surfaces that do not consume it yet. */
+  /** Kept for readers of the report format: every surface now emits the model's names, so this equals `emitted`. */
   proposed: { cli: string; mcp: string; go: string };
 }
 
 export interface NamesReport {
   api: string;
   version: string;
-  style: NamePlan["style"];
+  style: { readonly ids: "scoped" | "plain"; readonly authority: "path" | "operationId" | "owner-hint"; readonly nesting: "flat" | "nested"; readonly maxDepth: number };
   summary: {
     operations: number;
     resources: number;
@@ -54,70 +55,55 @@ export function isFallbackName(member: string, lang: "ts" | "python"): boolean {
   return HTTP_VERBS.has(member);
 }
 
-function chain(namespaces: readonly SurfaceNamespacePlan[] | undefined, resource: string, lang: "ts" | "py"): string {
-  const row = namespaces?.find((item) => item[lang].resource === resource);
-  if (!row || row.path.length < 2) return resource;
-  const parts: string[] = [];
-  for (let depth = 1; depth <= row.path.length; depth += 1) {
-    const node = namespaces?.find((item) => item.path.length === depth && item.path.every((part, index) => part === row.path[index]));
-    if (!node) return resource;
-    parts.push(depth === 1 ? node[lang].resource : node[lang].accessor);
-  }
-  return parts.join(".");
-}
-
-export function buildNamesReport(api: ApiIR, options: { naming?: NamingOverlay; lockfile?: Lockfile } = {}): NamesReport {
-  const naming = namingFromLock(api, options.lockfile, options.naming);
-  const plan = naming.plan!;
-  let surface: SurfacePlan;
-  setLockForAliases(api, options.lockfile);
-  try {
-    surface = buildSurfacePlan(api, true, naming);
-  } finally {
-    setLockForAliases(api, undefined);
-  }
-  const go = goMethodNames(api, surface);
-  const ops: Operation[] = api.resources.flatMap((resource) => resource.operations);
+/**
+ * The report of the kit a legacy view generates: the client model planned from the view's graph with the
+ * generation's settings and the kit's lock pins (a format 1 lock is migrated in memory), and the canonical
+ * plan its names were spelled from. Every column is a name the model gives that target.
+ */
+export function buildNamesReport(api: ApiIR, options: GenerationSettings & { lockfile?: LockfileV1 } = {}): NamesReport {
+  const graph = graphOfView(api);
+  const config = generationClientConfig(options);
+  const lock = options.lockfile ? migrateLockV1(options.lockfile, graph, config).lock : undefined;
+  const { model, canonical } = planClientNames(graph, config, lock);
   const byRule: Record<string, number> = {};
   const adjusted: Record<string, number> = {};
   const fallbacks: string[] = [];
-  const rows = ops.map((op, index): NamesReportRow => {
-    const planned = plan.byKey.get(operationKey(op))!;
-    const emitted = surface.operations[index]!;
+  const rows = [...model.operations.values()].map((contract): NamesReportRow => {
+    const planned = canonical.names.get(contract.key)!;
     byRule[planned.rules.method] = (byRule[planned.rules.method] ?? 0) + 1;
     for (const rule of planned.rules.adjusted) adjusted[rule] = (adjusted[rule] ?? 0) + 1;
-    const ts = `${chain(surface.namespaces, emitted.semantic.ts.resource, "ts")}.${emitted.semantic.ts.method}`;
-    const python = `${chain(surface.namespaces, emitted.semantic.py.resource, "py")}.${emitted.semantic.py.method}`;
+    const tsSymbol = contract.names.ts;
+    const pySymbol = contract.names.python;
+    const ts = tsSymbol ? tsSymbol.path.join(".") : "";
+    const python = pySymbol ? pySymbol.path.join(".") : "";
+    const tsMethod = tsSymbol?.name ?? "";
+    const cli = contract.names.cli ? contract.names.cli.path.join(" ") : "";
+    const mcp = tsSymbol ? `${tsSymbol.namespace ?? tsSymbol.path[0] ?? ""}_${tsMethod}` : "";
+    const go = contract.names.go ? `${contract.names.go.path[0] ?? ""}.${contract.names.go.name}` : "";
     // A name the author or the route spelled out is never a fallback, whatever it looks like.
     const inferred = planned.rules.method === "crud" || planned.rules.adjusted.includes("collision");
     const tsNamespace = ts.split(".").slice(0, -1).some((part) => /_/.test(part));
     // The engine says when its collision ladder ran out of meaningful words; the
     // spelling checks below catch what an emitter's own alias ladder adds after it.
     const ladder = planned.rules.adjusted.includes("collision.fallback");
-    if (ladder || tsNamespace || (inferred && isFallbackName(emitted.semantic.ts.method, "ts"))) fallbacks.push(`ts ${ts}`);
-    if (!ladder && inferred && isFallbackName(emitted.semantic.py.method, "python")) fallbacks.push(`python ${python}`);
+    if (ladder || tsNamespace || (inferred && isFallbackName(tsMethod, "ts"))) fallbacks.push(`ts ${ts}`);
+    if (!ladder && inferred && isFallbackName(pySymbol?.name ?? "", "python")) fallbacks.push(`python ${python}`);
     return {
-      operationId: op.id,
-      httpMethod: planned.httpMethod,
-      path: op.path,
-      name: planned.name,
+      operationId: contract.operationId ?? planned.operationId,
+      httpMethod: contract.route.method.toUpperCase(),
+      path: contract.route.path,
+      name: planned.full,
       rule: { resource: planned.rules.resource, method: planned.rules.method, adjusted: planned.rules.adjusted },
       why: planned.why,
       alternatives: planned.alternatives,
-      emitted: {
-        ts,
-        python,
-        cli: `${emitted.cli.resource} ${emitted.cli.command}`,
-        mcp: `${emitted.mcp.resource}_${emitted.mcp.verb}`,
-        go: go.get(op) ?? "",
-      },
-      proposed: { cli: planned.surfaces.cli, mcp: planned.surfaces.mcp, go: planned.surfaces.go },
+      emitted: { ts, python, cli, mcp, go },
+      proposed: { cli, mcp, go },
     };
   });
   return {
     api: api.name,
     version: api.version,
-    style: plan.style,
+    style: { ids: canonical.style.ids, authority: canonical.style.authority, nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth },
     summary: {
       operations: rows.length,
       resources: new Set(rows.map((row) => row.name.split(".").slice(0, -1).join("."))).size,

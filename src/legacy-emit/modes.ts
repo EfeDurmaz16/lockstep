@@ -20,7 +20,6 @@ export const LEGACY_MODES = {
   "ts-runtime": "resolved",
   py: "resolved",
   "py-types": "resolved",
-  go: "resolved",
   cli: "resolved",
   "mcp-code": "resolved",
   docs: "resolved",

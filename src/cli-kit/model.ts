@@ -110,6 +110,8 @@ export interface CliOperationInput {
   resource: string;
   /** The semantic TypeScript method (`list`, `listItems`, `delete_`). */
   method: string;
+  /** The command group and command the client model names (`orders`, `list-items`). */
+  cli: { group: string; command: string };
   /** Singular noun for prose (`order`). */
   singular: string;
   /** Seed value per path param that the reference server knows. */
@@ -511,13 +513,13 @@ export function pathParamsInPathOrder(op: Pick<Operation, "path" | "pathParams">
 /** Build the command table. Deterministic: the same IR always gives the same table. */
 export function buildCliModel(input: CliModelInput): CliModel {
   const { api, bin } = input;
-  const spelled = cliNames(input.operations);
-  const resourceNames = new Map(input.operations.map((row, index) => [row.resource, spelled[index]!.resource]));
+  // Group and command names are the client model's (src/client/names/collisions.ts); this table only arranges them.
+  const resourceNames = new Map(input.operations.map((row) => [row.resource, row.cli.group]));
   const commands: CliCommand[] = [];
-  for (const [index, row] of input.operations.entries()) {
+  for (const row of input.operations) {
     const { op } = row;
-    const resource = spelled[index]!.resource;
-    const name = spelled[index]!.command;
+    const resource = row.cli.group;
+    const name = row.cli.command;
     const pageable = row.pageable;
     const write = !["GET", "QUERY"].includes(op.method.toUpperCase());
     const declaresKey = op.headerParams.some((param) => param.name.toLowerCase() === IDEMPOTENCY_HEADER);

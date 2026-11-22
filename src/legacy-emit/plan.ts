@@ -7,7 +7,7 @@ import { asObject, listItemsPath, resolveSchema, unionArraySchema } from "../sch
 import { parseLockstepActionPin, renderReleaseWorkflow } from "../ci-workflow.js";
 import { generatorIdentity } from "../generator-identity.js";
 import { renderCanonicalNpmScript } from "../canonical-npm.js";
-import { packageArtifactFiles, packageNames } from "../package-artifacts.js";
+import { packageArtifactFiles, packageNamesOf } from "../package-artifacts.js";
 import { cliNames } from "../cli-kit/model.js";
 import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "../mcp-server.js";
 import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
@@ -28,6 +28,9 @@ import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
 import { generateQuickstarts, kitDocFiles } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
+import { bind, type EmittedSymbols } from "../client/bind.js";
+import type { PlannerSettings } from "../client/plan.js";
+import { legacyMember, legacyNames, type LegacyNames } from "./adapter.js";
 
 /** Handwritten auto-pager name from C1 pins. Semantic pairs have none. */
 export const PAGER_PRIMARY = { js: "paginate", py: "paginate" } as const;
@@ -99,6 +102,11 @@ export interface GenerateOptions {
   lockstepAction?: string;
   /** Full CHANGELOG.md text. A changelog is history, which the IR cannot derive; `lockstep bump` writes it and generate carries it. */
   changelog?: string;
+  /**
+   * Planner settings beyond the compat defaults (flat names, owner hints off). The generate command sets the
+   * product defaults here: nested resources and owner hints (design-pr3 decision 2 and 4).
+   */
+  client?: PlannerSettings;
 }
 
 export function orderOperations(ops: Operation[], conventional?: boolean): Operation[] {
@@ -679,16 +687,17 @@ export function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverl
   return nsIdentOf(resource, lang);
 }
 
+/** The operations of each namespace an SDK emits, in resource order (the model's namespaces). */
 export function groupSurfaceEntries(
+  planned: LegacyNames,
   api: ApiIR,
-  lang: "js" | "py",
-  naming?: NamingOverlay,
+  target: "ts" | "python",
   conventional?: boolean,
 ): Array<[string, Array<{ resource: Resource; op: Operation }>]> {
   const groups = new Map<string, Array<{ resource: Resource; op: Operation }>>();
   for (const resource of api.resources) {
     for (const op of orderOperations(resource.operations, conventional)) {
-      const ns = surfaceNs(op, lang, naming, resource.name);
+      const ns = legacyMember(planned, op, target).namespace;
       const rows = groups.get(ns) ?? [];
       rows.push({ resource, op });
       groups.set(ns, rows);
@@ -963,76 +972,81 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       `classic MCP mode refuses ${api.source.operationCount} operations: the cap is ${MCP_CLASSIC_MAX} tools. Use code mode, which is the default, for an API this size.`,
     );
   }
-  const sanitize = options?.sanitizeIds !== false;
   const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
-  const naming = namingFromLock(api, options?.lockfile, options?.naming);
-  setLockForAliases(api, options?.lockfile);
+  // Planned once: every emitter below looks its names, identity and page strategy up in this model.
+  const planned = legacyNames(api, options);
+  const identity = planned.model.identity;
+  const emitted: EmittedSymbols[] = [];
   const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
-  // The written lock pins the surfaces' final aliases; computing the maps here
-  // is deterministic and identical to what the emitters below derive.
-  {
-    const jsAliases = resourceAliasMaps(api, "js", sanitize, methodIds(api, "js", sanitize, naming), naming);
-    const pyAliases = resourceAliasMaps(api, "py", sanitize, methodIds(api, "py", sanitize, naming), naming);
-    recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
-  }
-  const surfacePlan = buildSurfacePlan(api, sanitize, naming);
+  // The written lock pins the surfaces' final aliases, read from the model.
+  recordAliases(lock, api, (_resource, op, lang) => legacyMember(planned, op, lang === "js" ? "ts" : "python").method);
+  const surfacePlan = planned.surface;
+  const errorNames = options?.naming?.errors;
   // Read once: the TSDoc examples and the docs share these hints (the projection of the view's graph).
   const hints = options?.exampleHints ?? viewExampleHints(api, options?.specText);
-  let sdkMarked = generateTsSdkMarked(api, sanitize, naming, options?.style, lock, tsSdkBrand(api, options?.publish), hints);
-  const pyNames = packageNames(api, options?.publish);
-  const pyOut = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock, {
-    distribution: pyNames.pythonDistribution,
-    importName: pyNames.pythonImport,
-    version: kitVersion(api, options?.publish?.version),
+  let sdkMarked = generateTsSdkMarked(api, planned, options?.style, lock, tsSdkBrand(api, identity, options?.publish), hints, emitted);
+  const pyOut = generatePySdk(api, options?.pythonLie, planned, pythonFloor, options?.style, lock, {
+    distribution: identity.packages.pypi,
+    importName: identity.packages.pyImport,
+    version: identity.version,
     tokenEnv: options?.tokenEnv,
-  });
+  }, emitted);
   let sdkPy = pyOut.singleFile;
   let pyModules = pyOut.modules;
-  if (naming.errors) {
-    const errors = naming.errors;
-    sdkMarked = applyErrorNames(sdkMarked, errors);
-    sdkPy = applyErrorNames(sdkPy, errors);
-    pyModules = Object.fromEntries(Object.entries(pyModules).map(([file, text]) => [file, applyErrorNames(text, errors)]));
+  if (errorNames) {
+    sdkMarked = applyErrorNames(sdkMarked, errorNames);
+    sdkPy = applyErrorNames(sdkPy, errorNames);
+    pyModules = Object.fromEntries(Object.entries(pyModules).map(([file, text]) => [file, applyErrorNames(text, errorNames)]));
   }
   // One emitter, two layouts: sdk.ts is the modules joined, sdk/ is the modules apart.
   const sdkTs = stripTsModuleMarks(sdkMarked);
   const sdkModules = tsSdkModuleFiles(sdkMarked, TS_MODULE_MARK);
-  const cli = generateCli(api, sanitize, naming, packageNames(api, options?.publish).npmBin, kitVersion(api, options?.publish?.version));
+  const version = identity.version;
+  const resolvedNames = packageNamesOf(identity);
+  const cli = generateCli(api, planned, resolvedNames.npmBin, version, emitted);
   const cliTs = cli.cliTs;
-  const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
-  const mcpPlan = buildMcpServerPlan(api, mcpOperationSeeds(api, sanitize, naming), {
+  const mcpTs = mode === "classic" ? generateClassicMcp(api, planned) : generateMcp(api, planned);
+  const mcpPlan = buildMcpServerPlan(api, mcpOperationSeeds(api, planned), {
     config: options?.mcpServer,
-    version: kitVersion(api, options?.publish?.version),
+    version,
     authSchemes: mcpServerAuthSchemes(api),
-    bin: mcpServerBinName(packageNames(api, options?.publish).npmBin),
+    bin: mcpServerBinName(resolvedNames.npmBin),
   });
-  const mcpServerTs = generateMcpServer(mcpPlan, clientClassName(api));
-  const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;
-  const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
+  // The MCP server's tool table, for bind: one tool per operation.
+  emitted.push({
+    target: "mcp",
+    operations: mcpPlan.operations.flatMap((row) => {
+      const key = planned.routes.get(`${row.method.toUpperCase()} ${row.path} ${row.operationId}`);
+      return key ? [{ key, path: [row.tool] }] : [];
+    }),
+  });
+  const mcpServerTs = generateMcpServer(mcpPlan, identity.clientClass.ts);
+  const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api, planned) : undefined;
+  const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, planned, pythonFloor) : undefined;
   const artifacts = packageArtifactFiles(
     api,
     { sdkTs, sdkPy, pyModules, cliTs, mcpTs, mcpServerTs, sdkModules, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
     {
       publish: options?.publish,
-      version: kitVersion(api, options?.publish?.version),
+      names: resolvedNames,
+      version,
       pythonRequires: pythonRequires(parsePythonFloor(pythonFloor)),
       description: packageDescription(api),
     },
   );
-  const resolvedNames = packageNames(api, options?.publish);
-  const version = kitVersion(api, options?.publish?.version);
+  const goKit = generateGoKit(api, {
+    planned,
+    version,
+    product: identity.clientClass.ts.replace(/Client$/, "") || api.name,
+    repository: options?.publish?.repository,
+  });
+  emitted.push(goKit.emitted);
   const files: Record<string, string> = {
     "sdk.ts": sdkTs,
     ...sdkModules,
     "sdk.py": sdkPy,
     "tsconfig.json": generateTsConfig(),
-    ...generateGoKit(api, {
-      surface: surfacePlan.operations,
-      version,
-      product: clientClassName(api).replace(/Client$/, "") || api.name,
-      repository: options?.publish?.repository,
-      isPageable: (op) => isPageable(op, api.schemas),
-    }).files,
+    ...goKit.files,
     "cli.ts": cliTs,
     "CLI.md": cli.reference,
     "mcp.ts": mcpTs,
@@ -1044,7 +1058,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       : {}),
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
-    ...generateQuickstarts(api, options?.publish, naming),
+    ...generateQuickstarts(api, options?.publish, planned),
     ...artifacts,
     "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
     "ci/lockstep.yml": renderReleaseWorkflow({
@@ -1073,7 +1087,10 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   } catch (error) {
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
-  Object.assign(files, kitDocFiles(api, { surfacePlan, sanitize, naming, mode, names: resolvedNames, version, pythonFloor, options: hints ? { ...options, exampleHints: hints } : options }));
+  Object.assign(files, kitDocFiles(api, { planned, mode, names: resolvedNames, version, pythonFloor, options: hints ? { ...options, exampleHints: hints } : options }, emitted));
+  // Every emitter's own account of what it wrote, against the model: a missing or different name fails here,
+  // before any file leaves this function (design-pr3 4.16).
+  bind(planned.model, emitted);
   // The release manifest binds exact archive paths. The artifact manifest then
   // binds every generated byte except itself, avoiding a recursive hash.
   files["artifact-manifest.json"] = "";

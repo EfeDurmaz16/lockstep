@@ -2,7 +2,7 @@ import type { ApiIR, WebhookAlgorithm } from "../ir.js";
 import { pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "../ident.js";
 import { parsePythonFloor, pyOptional, pyUnion, usesPep604 } from "../python-floor.js";
 import { schemaTypeName, pascalTypeName, collectSchemaRefs, uniqueIdent, docText } from "./shared.js";
-import { schemaAliases, pySchemaAliases } from "./plan.js";
+import type { LegacyNames } from "./adapter.js";
 import { tsType } from "./ts.js";
 import { pyType } from "./py-types.js";
 
@@ -27,10 +27,10 @@ function webhookSchemaImports(api: ApiIR): string[] {
   return [...refs].filter((name) => api.schemas[name]).sort();
 }
 
-export function generateWebhooksTs(api: ApiIR): string {
+export function generateWebhooksTs(api: ApiIR, planned: LegacyNames): string {
   const webhooks = api.webhooks;
   if (!webhooks?.events.length) return "";
-  const aliases = schemaAliases(api);
+  const aliases = new Map(planned.types.ts);
   const imported = webhookSchemaImports(api).map((name) => aliases.get(name) ?? schemaTypeName(name));
   const eventNames = webhookEventNames(api, schemaTypeName, new Set([...imported, ...TS_TYPE_RESERVED, "WebhookEvent"]));
   const payloads = webhooks.events.map((event) => {
@@ -144,11 +144,11 @@ export function verifyWebhook(
 `;
 }
 
-export function generateWebhooksPy(api: ApiIR, pythonFloor: string): string {
+export function generateWebhooksPy(api: ApiIR, planned: LegacyNames, pythonFloor: string): string {
   const webhooks = api.webhooks;
   if (!webhooks?.events.length) return "";
   const pep604 = usesPep604(parsePythonFloor(pythonFloor));
-  const aliases = pySchemaAliases(api);
+  const aliases = new Map(planned.types.python);
   const imported = webhookSchemaImports(api).map((name) => aliases.get(name) ?? pyIdent(name));
   const eventNames = webhookEventNames(api, pyIdent, new Set([...imported, ...PY_TYPE_RESERVED, "WebhookEvent"]));
   const payloads = webhooks.events.map((event) => {
