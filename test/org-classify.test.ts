@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyRepo, type Classification } from "../src/org/classify.js";
+import { classifyRepo, deprecationPhrase, type Classification } from "../src/org/classify.js";
 import type { RegistryFact } from "../src/org/registry.js";
 import { localRepoView } from "../src/org/repo-view.js";
 import type { RepoListing } from "../src/org/types.js";
@@ -168,5 +168,27 @@ describe("org classify: provenance, first match wins", () => {
     expect(openapi.provenance).toBe("first-party");
     expect(openapi.because).toContainEqual({ rule: "provenance:first-party", text: "under the company's login, built with openapi-generator" });
     expect((await classify("markers/castiron", listing("acme-node"))).provenance).toBe("first-party");
+  });
+});
+
+// README lines read from the org snapshots of 2026-11-22. The first five deprecate something other than the SDK (a
+// Ruby or Python version, an API key, one event type) and were read as the SDK's own deprecation: the hand check
+// labeled those facts false, and G2-06 counted checkout, hashicorp, hubspot, dropbox and newrelic as contradicted.
+describe("a README deprecation line names the SDK itself", () => {
+  it("does not read a line about a runtime version, an API key or an event type as the SDK's deprecation", () => {
+    for (const line of [
+      "> **Note**: Ruby 2.6 reached end-of-life in March 2022 and is no longer supported. Please upgrade to Ruby 2.7 or later for security and compatibility.",
+      "> Please note that as of Vault Ruby version 0.19.0, the minimum required Ruby version is 3.1. All EOL Ruby versions are no longer supported.",
+      "Please, note that hapikey is no longer supported after v13.1.0. You can get more info about hapikey sunset [here](https://developers.hubspot.com/changelog/upcoming-api-key-sunset).",
+      "of life and are no longer maintained upstream.",
+      "> **Note:** The `PageAction` event type is officially deprecated and is no longer maintained.",
+    ]) expect(deprecationPhrase(line), line).toBeUndefined();
+  });
+
+  it("reads a line whose subject is the SDK, the project or the library, and quotes that part", () => {
+    expect(deprecationPhrase("> The Asana Ruby SDK is no longer supported. While it remains available on [RubyGems](https://rubygems.org/gems/asana), it will not receive bug fixes")).toBe("The Asana Ruby SDK is no longer supported");
+    expect(deprecationPhrase("> This project is deprecated. Use [Asana's Command MCP server](https://developers.asana.com) instead.")).toBe("This project is deprecated");
+    expect(deprecationPhrase("> **Deprecated.** This gem is no longer maintained; please use acme-ruby-v2 instead.")).toBe("Deprecated");
+    expect(deprecationPhrase("This library has been superseded by acme-node.")).toBe("This library has been superseded");
   });
 });

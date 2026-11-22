@@ -42,14 +42,31 @@ const MCP_CONFIG_FILES = /(^|\/)(\.mcp\.json|gemini-extension\.json|server\.json
 const SPEC_EXT = /\.(ya?ml|json|graphql|gql)$/i;
 const DOCS_ROOT_FILES = /^(docs\.json|mint\.json|docusaurus\.config\.(js|ts|mjs|cjs)|mkdocs\.ya?ml|fern\/docs\.yml)$/;
 const README = /^readme(\.(md|markdown|rst|txt))?$/i;
-const DESCRIPTION_DEPRECATED = /\b(deprecated|no longer (actively )?(maintained|supported)|unmaintained|superseded by|end[- ]of[- ]life)\b/i;
+export const DESCRIPTION_DEPRECATED = /\b(deprecated|no longer (actively )?(maintained|supported)|unmaintained|superseded by|end[- ]of[- ]life)\b/i;
+/**
+ * A README line that says the repository itself is deprecated. The subject must be the SDK, library or project
+ * ("This SDK is deprecated", "The Asana Ruby SDK is no longer supported"), or the line is a deprecation heading. A
+ * line about something else is not enough: "Python 3.10 ... no longer maintained upstream" (dropbox-sdk-python) is
+ * about Python, and "The PageAction event type is deprecated" (video-core-js) is about one event type.
+ */
+const README_SUBJECT = String.raw`\b(this|the|our)\s+(?:[\w.@/+#-]+\s+){0,4}?(sdk|library|package|repository|repo|project|client|module|gem|cli|plugin|integration|wrapper|bindings)\b`;
+const README_STATE = String.raw`\b(is|has been|was|are|have been)\s+(now\s+|officially\s+|being\s+)?(deprecated|archived|retired|unmaintained|superseded|sunset|discontinued|no longer (actively )?(maintained|supported|developed|updated))\b`;
 const README_DEPRECATED: readonly RegExp[] = [
   /^[\s#>*_!:[\]-]*(⚠️\s*)?(deprecated|deprecation notice)\b/i,
-  /\b(this|the)\s+(sdk|library|package|repository|repo|project|client|module|gem|cli|plugin|integration)\b.{0,60}\b(is|has been|was)\s+(now\s+|officially\s+)?(deprecated|archived|retired|unmaintained|superseded|sunset)\b/i,
-  /\bno longer (actively )?(maintained|supported|developed)\b/i,
-  /\bsuperseded by\b/i,
-  /\bplease use\b.{0,80}\binstead\b/i,
+  new RegExp(`${README_SUBJECT}.{0,60}?${README_STATE}`, "i"),
 ];
+
+/**
+ * The part of a deprecation line that says it, for a quote: the subject and its state ("The Asana Ruby SDK is no
+ * longer supported"), or the heading word. undefined when the line is not a deprecation line.
+ */
+export function deprecationPhrase(line: string): string | undefined {
+  for (const pattern of README_DEPRECATED) {
+    const match = pattern.exec(line);
+    if (match) return match[0].replace(/^[\s#>*_!:[\]-]+/, "").trim();
+  }
+  return undefined;
+}
 const SYSTEM_LANGUAGE: Record<PackageSystem, string> = { npm: "javascript", pypi: "python", go: "go", maven: "java", rubygems: "ruby", nuget: "csharp", packagist: "php" };
 
 function regexEscape(text: string): string {
