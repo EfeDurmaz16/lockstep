@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { parseYaml } from "./source/yaml.js";
+import { parseSpecText } from "./source/document.js";
 import { customerTemplateDir } from "./project.js";
 import { discoverSpec, isEmptySpec, relativeSpecPath, SPEC_DIRS, type SpecCandidate, type SpecDiscovery } from "./spec-discovery.js";
 import { unsupportedFormatMessage } from "./spec-format.js";
@@ -40,7 +40,7 @@ function specHints(specPath: string): { title?: string; server?: string; authReq
   if (!existsSync(specPath)) return { authRequired: false };
   try {
     const text = readFileSync(specPath, "utf8");
-    const raw = specPath.endsWith(".json") || text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    const raw = parseSpecText(text);
     if (!isRecord(raw)) return { authRequired: false };
     const info = isRecord(raw.info) ? raw.info : {};
     const title = typeof info.title === "string" && info.title.trim() ? info.title.trim() : undefined;
