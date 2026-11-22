@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { resolveDelegation, packageKey } from "../src/read/delegate.js";
+import { companyDependencies, resolveDelegation, packageKey } from "../src/read/delegate.js";
+import { readSnippetModel } from "./helpers/read.js";
 import { dependenciesOf, listSourceFiles } from "../src/read/files.js";
 import { requestId, type MethodNode, type Provenance, type RequestFact, type SdkModel } from "../src/read/model.js";
 import { detectPackage } from "../src/routes/extract.js";
@@ -175,5 +176,67 @@ describe("delegation through a sibling the reader read", () => {
     expect(model.methods.find((method) => method.callPath === "mercury cards get")).toMatchObject({ requests: [], unread: 1 });
     expect(model.unread).toContainEqual(expect.objectContaining({ site: { file: "pkg/cmd/account.go", line: 49 }, callee: "client.Cards.Get", reason: "unresolved-callee" }));
     expect(model.notes).toContain("delegates to github.com/MercuryTechnologies/mercury-go; 1 call(s) on it unresolved");
+  });
+});
+
+describe("a call into the company's own SDK that no sibling read", () => {
+  // XeroAPI/xero-mcp-server@fb4a4bb8 sends its requests through xero-node; read without --sibling it was judged
+  // on its two direct requests and every real operation came out a proven absence. The snippet keeps that shape:
+  // a client built from either of two subclasses in one module, called through a namespace in another.
+  const files = {
+    "package.json": JSON.stringify({ name: "@acme/acme-mcp-server", dependencies: { "acme-node": "1.0.0", zod: "3.0.0" } }),
+    "src/client.ts": [
+      'import { AcmeClient } from "acme-node";',
+      'import { z } from "zod";',
+      "class TokenClient extends AcmeClient {",
+      "  async refresh() {",
+      '    return fetch("https://identity.acme.test/connect/token", { method: "POST" });',
+      "  }",
+      "}",
+      "class BearerClient extends AcmeClient {}",
+      "export const client = process.env.TOKEN ? new BearerClient({}) : new TokenClient({});",
+      "export const schema = z.object({ id: z.string() });",
+      "",
+    ].join("\n"),
+    "src/tools/widgets.ts": [
+      'import { client } from "../client.js";',
+      'import type { Widget } from "acme-node";',
+      "export async function listWidgets(widgets: Widget[]) {",
+      "  await client.refresh();",
+      "  const page = await client.widgetsApi.getWidgets(client.tenantId);",
+      "  return widgets.map((widget) => widget.id).concat(page.body.widgets.map((widget) => widget.id));",
+      "}",
+      "",
+    ].join("\n"),
+  };
+
+  const server = {
+    ...files,
+    "src/index.ts": ['import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";', 'import { listWidgets } from "./tools/widgets.js";', 'const server = new McpServer({ name: "acme", version: "1" });', 'server.tool("list_widgets", "List widgets", {}, async () => listWidgets([]));', ""].join("\n"),
+  };
+
+  it("counts each call through the SDK client as an unread site and proves no absence, read as an MCP server or as a package with MCP tools", async () => {
+    for (const [kind, source] of [["mcp", files], ["sdk", server]] as const) {
+      const model = await readSnippetModel("ts", source, { kind });
+      expect(model.unread.filter((site) => site.callee === "client.widgetsApi.getWidgets").map((site) => `${site.reason} ${site.site.file}:${site.site.line}`)).toEqual(["unresolved-callee src/tools/widgets.ts:5"]);
+      // client.refresh is the source's own method, widgets.map a list method, z.object another company's package.
+      expect(model.unread.map((site) => site.callee)).not.toEqual(expect.arrayContaining(["client.refresh"]));
+      expect(model.unread.some((site) => /map|z\.object|z\.string/.test(site.callee))).toBe(false);
+      expect(model.abstain).toBeDefined();
+      expect(model.notes).toEqual(expect.arrayContaining([expect.stringMatching(/^calls acme-node, the company's own SDK, 1 time\(s\); it was not read/)]));
+    }
+  });
+
+  it("leaves a plain SDK that imports its company's package alone: it is read where it sends", async () => {
+    const model = await readSnippetModel("ts", files, { kind: "sdk" });
+    expect(model.unread.some((site) => site.snippet.includes("which was not read"))).toBe(false);
+  });
+
+  it("names a company dependency by a shared name part, never by a host, a generic word or the source itself", () => {
+    expect(companyDependencies(["xero-node", "axios", "@modelcontextprotocol/sdk"], ["@xeroapi/xero-mcp-server", "XeroAPI__xero-mcp-server@fb4a4bb88e7095e99830314a517adae6bc58ffc2"])).toEqual(["xero-node"]);
+    expect(companyDependencies(["github.com/google/go-github/v74", "github.com/mark3labs/mcp-go", "github.com/github/github-mcp-server"], ["github.com/github/github-mcp-server"])).toEqual(["github.com/google/go-github/v74"]);
+    expect(companyDependencies(["@types/node", "typescript", "commander"], ["acme-cli"])).toEqual([]);
+    // grafana-openapi-client-go is no company of go-openapi's.
+    expect(companyDependencies(["github.com/go-openapi/runtime"], ["github.com/grafana/grafana-openapi-client-go"])).toEqual([]);
   });
 });

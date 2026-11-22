@@ -104,9 +104,13 @@ describe("lockstep read --sibling", () => {
     const text = await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli", siblings: [join(DELEGATE, "mercury-go")], json: false }));
     expect(text.stdout).toMatch(/^GET\s+\/account\/\{accountID\}\s+literal\/literal\s+pkg\/cmd\/account\.go:43 handleAccountsGet$/m);
     expect(text.stdout).toContain("note: delegates to github.com/MercuryTechnologies/mercury-go; 1 call(s) on it unresolved");
-    // Without the sibling the same CLI sends nothing it can name: delegation needs the SDK's model.
-    const alone = JSON.parse((await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli" }))).stdout) as { model: { requests: unknown[]; producers: string[] } };
-    expect(alone.model.producers).not.toContain("delegate");
+    // Without the sibling the same CLI sends nothing it can name: delegation needs the SDK's model. Its calls on
+    // the company's own SDK are unread sites, so nothing is judged or proven absent from what was not read.
+    const alone = JSON.parse((await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli" }))).stdout) as { model: { requests: unknown[]; unread: Array<{ callee: string; reason: string }>; abstain?: unknown; notes: string[] } };
+    expect(alone.model.requests).toEqual([]);
+    expect(alone.model.unread.map((site) => `${site.reason} ${site.callee}`)).toEqual(["unresolved-callee client.Accounts.List", "unresolved-callee client.Accounts.Get", "unresolved-callee client.Cards.Get"]);
+    expect(alone.model.abstain).toBeDefined();
+    expect(alone.model.notes).toContain("calls github.com/MercuryTechnologies/mercury-go, the company's own SDK, 3 time(s); it was not read, so those calls are unread sites (pass --sibling to read through it)");
   });
 
   it("refuses a sibling for an SDK read, and exits 2 for a sibling that cannot be resolved", async () => {

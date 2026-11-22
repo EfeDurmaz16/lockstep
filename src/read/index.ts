@@ -255,11 +255,19 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const rules = packs.some((pack) => pack.id === "go-swagger") ? TABLE_RULES.filter((rule) => rule.id !== "go-swagger-operation") : TABLE_RULES;
   outputs.push(readTables(files, rules));
 
-  // 3. SDK delegation for a CLI or an MCP server.
-  if (kind === "cli" || kind === "mcp") {
-    const delegated = resolveDelegation(files, dependenciesOf(absolute), options.siblings ?? []);
+  // 3. SDK delegation: a CLI or an MCP server through the siblings it was handed, and any source through its own
+  // company's SDK packages that no sibling read (their calls are unread sites, never silence).
+  const pkg = detectPackage(absolute);
+  {
+    const ownNames = [options.label, pkg?.name, basename(absolute)].filter((name): name is string => name !== undefined);
+    const readLines = new Set(outputs.flatMap((output) => output.requests.flatMap((fact) => [fact.site, ...fact.via.map((step) => step.at)].map((at) => `${at.file}:${at.line}`))));
+    const cliOrMcp = kind === "cli" || kind === "mcp";
+    const delegated = resolveDelegation(files, dependenciesOf(absolute), cliOrMcp ? (options.siblings ?? []) : [], { ownNames, onlyWithCommands: !cliOrMcp, readLines });
     outputs.push(delegated);
-    if (delegated.sibling !== undefined) notes.push(`delegates to ${delegated.sibling}; ${delegated.unresolved.length} call(s) on it unresolved`);
+    if (delegated.sibling !== undefined) notes.push(`delegates to ${delegated.sibling}; ${delegated.unresolved.filter((call) => call.sibling === delegated.sibling).length} call(s) on it unresolved`);
+    for (const dependency of delegated.unreadDependencies ?? []) {
+      notes.push(`calls ${dependency.package}, the company's own SDK, ${dependency.calls} time(s); it was not read, so those calls are unread sites${kind === "cli" || kind === "mcp" ? " (pass --sibling to read through it)" : ""}`);
+    }
   }
 
   // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file.
@@ -308,7 +316,6 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   // A producer is listed in the model only when it read something: a fact, an unread site or a method.
   const contributed = outputs.filter((output) => output === legacyOutput || output.requests.length > 0 || output.unread.length > 0 || (output.methods?.length ?? 0) > 0);
 
-  const pkg = detectPackage(absolute);
   const identity: Parameters<typeof assemble>[0] = {
     source: root,
     label: options.label ?? pkg?.name ?? basename(absolute),

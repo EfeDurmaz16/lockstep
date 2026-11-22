@@ -19,6 +19,11 @@ export interface DelegationResult extends ProducerOutput {
   unresolved: Array<{ at: SourceRef; callPath: string; sibling: string }>;
   /** Label of the SDK this source delegates to. */
   sibling?: string;
+  /**
+   * The company's own SDK packages the source depends on and calls, that no sibling read: each call on such a
+   * client is an unread site, since what it sends was not read. Optional; absent when there is none.
+   */
+  unreadDependencies?: Array<{ package: string; calls: number }>;
 }
 
 /** The ViaStep rule of a delegated fact: "delegate:<sibling label>". Steps after it are in the sibling's tree. */
@@ -53,6 +58,8 @@ interface ScannedFile {
   links: Array<[string, string]>;
   /** Identifiers this file imports from the sibling's package. */
   imports: string[];
+  /** Names of the functions and methods this file defines. */
+  defines: string[];
 }
 
 const SELF = new Set(["this", "self", "$this", "cls"]);
@@ -201,12 +208,14 @@ function scanFile(file: SourceFile, packages: readonly string[]): ScannedFile | 
   const links: Array<[string, string]> = [];
   for (const match of code.matchAll(/(?:^|[^\w$.])(?:(?:this|self)\.)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w$.<>[\]]+\s*)?(?::=|=)(?!=)\s*(?:await\s+)?(?:new\s+)?&?([A-Za-z_$][\w$]*)/g)) links.push([match[1]!, match[2]!]);
   for (const match of code.matchAll(/\bclass\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*(?:extends\s+|\(\s*)([A-Za-z_$][\w$]*)/g)) links.push([match[1]!, match[2]!]);
+  // `client = token ? new BearerClient(...) : new OAuthClient(...)`: the name holds either class.
+  for (const match of code.matchAll(/(?:^|[^\w$.])([A-Za-z_$][\w$]*)\s*=(?!=)\s*[^;=?]{1,200}\?\s*new\s+([A-Za-z_$][\w$]*)[^;]{0,400}?:\s*new\s+([A-Za-z_$][\w$]*)/g)) links.push([match[1]!, match[2]!], [match[1]!, match[3]!]);
   // Typed parameters and fields: (client: Stripe), private readonly sdk: acme.Client, Go client *stripe.Client.
   for (const match of code.matchAll(/\b([A-Za-z_$][\w$]*)\??\s*:\s*([A-Za-z_$][\w$]*)(?:\.[A-Za-z_$][\w$]*)*\s*[,)=;\n]/g)) links.push([match[1]!, match[2]!]);
   if (file.language === "go") for (const match of code.matchAll(/\b([A-Za-z_]\w*)\s+\*?([A-Za-z_]\w*)\.[A-Z]\w*/g)) links.push([match[1]!, match[2]!]);
   const binder = BINDERS[file.language];
   const imports = binder ? binder(text, specifierMatcher(packages, file.language)) : [];
-  return { file, calls, links, imports };
+  return { file, calls, links, imports, defines: headers.map((header) => header.name) };
 }
 
 interface MethodIndex {
@@ -379,6 +388,71 @@ function resolveAgainst(scanned: readonly ScannedFile[], sibling: SdkModel): Del
   return { producer: "delegate", requests, unread, unresolved, sibling: sibling.label };
 }
 
+/** Name parts that say nothing about whose package it is. */
+const GENERIC_NAME_PARTS = new Set([
+  "api", "apis", "sdk", "sdks", "node", "nodejs", "js", "ts", "typescript", "javascript", "go", "golang", "python", "py", "ruby", "php",
+  "java", "net", "dotnet", "csharp", "client", "clients", "server", "servers", "mcp", "cli", "lib", "libs", "library", "core", "common",
+  "util", "utils", "types", "type", "official", "http", "https", "rest", "the", "app", "com", "org", "dev", "tool", "tools", "plugin",
+  "plugins", "kit", "src", "pkg", "internal", "main", "master", "latest", "model", "models", "protocol", "context", "modelcontextprotocol",
+  "openapi", "swagger", "graphql", "grpc", "proto", "json", "yaml", "web", "test", "tests", "testing", "mock", "mocks", "modules", "module",
+]);
+
+/** The parts of a package or source name that can name a company: lower case, no host, no version, no hash. */
+export function nameParts(name: string): Set<string> {
+  // A Go module path or a URL: its host says where the code lives, not whose it is.
+  const path = name.toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^[a-z0-9-]+(\.[a-z0-9-]+)+\//, "");
+  const out = new Set<string>();
+  for (const part of path.split(/[^a-z0-9]+/)) {
+    if (part.length < 3 || GENERIC_NAME_PARTS.has(part) || /^v\d+$/.test(part) || /^[0-9a-f]{7,}$/.test(part) || /^\d+$/.test(part)) continue;
+    out.add(part);
+  }
+  return out;
+}
+
+/**
+ * The dependencies that are the source's own company's packages by name: a name part shared with one of the
+ * source's own names (xero-node next to XeroAPI/xero-mcp-server, go-github next to github-mcp-server). The
+ * source's own package is never its dependency.
+ */
+export function companyDependencies(dependencies: readonly string[], ownNames: readonly string[]): string[] {
+  const own = new Set(ownNames.flatMap((name) => [...nameParts(name)]));
+  const self = new Set(ownNames.map(packageKey));
+  return dependencies.filter((dependency) => !self.has(packageKey(dependency)) && [...nameParts(dependency)].some((part) => own.has(part)));
+}
+
+/**
+ * One method straight on a bound name that is no call into the API: client plumbing (close, on, setApiKey), or
+ * a list or text method on a value whose type the SDK declares (contacts.map, items.forEach).
+ */
+const NOT_AN_API_CALL = /^(close|open|on|off|once|emit|then|catch|finally|toString|toJSON|valueOf|use|init|initialize|configure|connect|disconnect|end|destroy|dispose|bind|call|apply|set[A-Z_].*|with[A-Z_].*|map|filter|forEach|find|findIndex|reduce|some|every|push|slice|splice|concat|join|includes|indexOf|keys|values|entries|sort|flat|flatMap|trim|split|replace|toLowerCase|toUpperCase|startsWith|endsWith|has|append|extend|items|copy|format|lower|upper|strip|String|Error)$/;
+
+/**
+ * Calls on the client of a dependency no sibling read (client.accountingApi.getContacts, client.Issues.Get,
+ * client.send_email): each is an unread site with no path prefix, so the graph share counts it and every region
+ * without a read fact stays open. Nothing is guessed about what it sends.
+ */
+function unreadAgainst(scanned: readonly ScannedFile[], dependency: string): UnreadSite[] {
+  const empty = { exact: new Map(), loose: new Map(), facts: new Map() } satisfies MethodIndex;
+  const bound = bindingsFor(scanned, empty, { methods: [] } as unknown as SdkModel);
+  // A method the source defines itself (a subclass's authenticate) is read by the source's own reader.
+  const defined = new Set(scanned.flatMap((file) => file.defines));
+  const out: UnreadSite[] = [];
+  for (const file of scanned) {
+    for (const call of file.calls) {
+      const chain = receiverOf(call.segments);
+      const root = boundPrefix(chain, bound.paths);
+      if (root === 0) continue;
+      const rest = chain.slice(root);
+      const last = rest[rest.length - 1]!;
+      if (NOT_AN_API_CALL.test(last) || (rest.length === 1 && defined.has(last))) continue;
+      // A constructor: mercury.NewClient(...), xero.XeroClient(...) outside Go (a Go package's exported Get is a call).
+      if (rest.length === 1 && (/^New[A-Z_]\w*$/.test(last) || (call.language !== "go" && /^[A-Z][A-Za-z0-9]*$/.test(last)))) continue;
+      out.push({ site: call.at, callee: call.text, impl: call.impl, reason: "unresolved-callee", snippet: `${call.text}(...): calls ${dependency}, which was not read`.slice(0, SNIPPET_MAX), language: call.language, region: `file:${call.at.file}` });
+    }
+  }
+  return out;
+}
+
 /**
  * A CLI or MCP source that depends on its company's own SDK package (package.json, go.mod, pyproject,
  * requirements, Gemfile, pom.xml): each call path on the SDK client found in the source is looked up in
@@ -386,7 +460,20 @@ function resolveAgainst(scanned: readonly ScannedFile[], sibling: SdkModel): Del
  * site; the provenance stays the sibling's. When several siblings are depended on, the one that resolves
  * the most calls is used. Facts keep the sibling's via steps after the first, in the sibling's own tree.
  */
-export function resolveDelegation(files: readonly SourceFile[], dependencies: readonly string[], siblings: readonly SdkModel[]): DelegationResult {
+export interface DelegationOptions {
+  /** The source's own names (label, package name, folder): a dependency sharing a name part is its company's own package. */
+  ownNames?: readonly string[];
+  /**
+   * Look for calls into an unread company package only when the source has CLI commands or MCP tools of its own
+   * (commandIndex). An SDK that imports its company's types, protocol or core package is read where it sends.
+   */
+  onlyWithCommands?: boolean;
+  /** "file:line" of every request fact other producers read: a call there was read, never an unread site too. */
+  readLines?: ReadonlySet<string>;
+}
+
+export function resolveDelegation(files: readonly SourceFile[], dependencies: readonly string[], siblings: readonly SdkModel[], options: DelegationOptions = {}): DelegationResult {
+  const ownNames = options.ownNames ?? [];
   const wanted = new Set(dependencies.map(packageKey));
   const candidates = siblings.filter((sibling) => [sibling.package?.name, sibling.label].some((name) => name !== undefined && wanted.has(packageKey(name))));
   let best: DelegationResult = { producer: "delegate", requests: [], unread: [], unresolved: [] };
@@ -396,6 +483,21 @@ export function resolveDelegation(files: readonly SourceFile[], dependencies: re
     const result = resolveAgainst(scanned, sibling);
     if (best.sibling === undefined || result.requests.length > best.requests.length) best = result;
   }
+  // The company's own SDK packages no sibling read: calls into them were not read, and say so.
+  const read = new Set(candidates.flatMap((sibling) => [sibling.package?.name, sibling.label].filter((name): name is string => name !== undefined).map(packageKey)));
+  const unreadDependencies: NonNullable<DelegationResult["unreadDependencies"]> = [];
+  const company = companyDependencies(dependencies, ownNames).filter((dependency) => !read.has(packageKey(dependency)));
+  const looked = company.length > 0 && (!options.onlyWithCommands || commandIndex(files).length > 0) ? company : [];
+  for (const dependency of looked) {
+    if (read.has(packageKey(dependency))) continue;
+    // Every file is scanned, since the client is often built in one module and called in others.
+    const scanned = files.map((file) => scanFile(file, [dependency])).filter((file): file is ScannedFile => file !== undefined);
+    const sites = (scanned.some((file) => file.imports.length > 0) ? unreadAgainst(scanned, dependency) : []).filter((site) => !options.readLines?.has(`${site.site.file}:${site.site.line}`));
+    if (!sites.length) continue;
+    best = { ...best, unread: [...best.unread, ...sites], unresolved: [...best.unresolved, ...sites.map((site) => ({ at: site.site, callPath: site.callee, sibling: dependency }))] };
+    unreadDependencies.push({ package: dependency, calls: sites.length });
+  }
+  if (unreadDependencies.length) best.unreadDependencies = unreadDependencies;
   if (best.requests.length || best.unread.length) {
     const methods = commandMethods(commandIndex(files), best);
     if (methods.length) best.methods = methods;
