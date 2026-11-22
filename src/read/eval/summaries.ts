@@ -88,6 +88,12 @@ export interface Summary {
   /** Every call in the body was resolved or is known not to send. */
   complete: boolean;
   unread: UnreadSite[];
+  /**
+   * Sinks below this function read with no verb or path, not yet an unread site of anyone (BodyResult.pending).
+   * Kept so a call inside the same component of the call graph (fetch_retry handing itself to a promise
+   * callback) still sees them: without them such a function read as quiet and its sends were never followed.
+   */
+  pending?: UnreadSite[];
   /** The function hands its caller's URL to a verb-named call the reader cannot bind. Optional. */
   passThrough?: boolean;
 }
@@ -312,8 +318,9 @@ function requestKey(send: SummarySend): string {
   return [verb, valueKey(plain({ t: "str", v: send.path })), valueKey(plain(send.query)), valueKey(plain(send.body)), `${send.site.file}:${send.site.line}`, guardKey(send.guard)].join("|");
 }
 
-function summaryKey(summary: Pick<Summary, "sends" | "returns" | "complete" | "unread">): string {
-  return JSON.stringify([summary.sends.map(sendKey).sort(), valueKey(summary.returns), summary.complete, summary.unread.map((site) => `${site.site.file}:${site.site.line}:${site.reason}`).sort()]);
+function summaryKey(summary: Pick<Summary, "sends" | "returns" | "complete" | "unread" | "pending">): string {
+  const sites = (list: readonly UnreadSite[] | undefined): string[] => (list ?? []).map((site) => `${site.site.file}:${site.site.line}:${site.reason}`).sort();
+  return JSON.stringify([summary.sends.map(sendKey).sort(), valueKey(summary.returns), summary.complete, sites(summary.unread), sites(summary.pending)]);
 }
 
 /**
@@ -614,7 +621,7 @@ class Engine {
       if (!summary) return { sends: [], unread: [], pending: [], complete: false, budget: false };
       const bind = (ref: ParamRef): Value | undefined => bindings.get(ref.name);
       const sends = summary.sends.flatMap((send) => substituteSend(send, bind));
-      return { sends, ...(summary.returns ? { returns: substitute(summary.returns, bind) } : {}), unread: [], pending: [], complete: summary.complete, budget: !summary.complete && summary.unread.some((site) => site.reason === "budget") };
+      return { sends, ...(summary.returns ? { returns: substitute(summary.returns, bind) } : {}), unread: [], pending: inComponent ? [...(summary.pending ?? [])] : [], complete: summary.complete, budget: !summary.complete && summary.unread.some((site) => site.reason === "budget") };
     }
     const key = `${callee.id}|${[...bindings].map(([name, value]) => `${name}=${valueKey(value)}`).join(",")}`;
     const cached = key.length <= 4000 ? this.memo.get(key) : undefined;
@@ -863,7 +870,7 @@ class Engine {
         else unread.push({ ...site, impl: implOf(fn) });
       }
     }
-    return { sends: mergeSends(sends), ...(returns ? { returns } : {}), unread, pending, complete, budget, ...(passThrough ? { passThrough } : {}) };
+    return { sends: mergeSends(sends), ...(returns ? { returns } : {}), unread, pending: uniqueSites(pending), complete, budget, ...(passThrough ? { passThrough } : {}) };
   }
 
   /**
@@ -1028,7 +1035,7 @@ class Engine {
         let changed = false;
         for (const fn of fns) {
           const result = this.body(fn, this.symbolicBindings(fn), 0, true);
-          const summary: Summary = { fn: fn.id, sends: result.sends, ...(result.returns ? { returns: result.returns } : {}), complete: result.complete && !result.budget, unread: result.unread, ...(result.passThrough ? { passThrough: true } : {}) };
+          const summary: Summary = { fn: fn.id, sends: result.sends, ...(result.returns ? { returns: result.returns } : {}), complete: result.complete && !result.budget, unread: result.unread, ...(result.pending.length ? { pending: result.pending } : {}), ...(result.passThrough ? { passThrough: true } : {}) };
           if (summaryKey(summary) !== summaryKey(this.summaries.get(fn.id)!)) changed = true;
           this.summaries.set(fn.id, summary);
           if (result.sends.length === 0 && result.pending.length === 0 && result.complete && !result.budget) this.quiet.add(fn.id);
@@ -1087,6 +1094,22 @@ function argOf(call: CallExpr, which: number | string, env: EvalEnv): Value {
  * The same request reached twice (through a cycle, or two calls of one helper) is one send, the shortest
  * via kept. Then sends at one site through one via chain become one send whose path holds every alternative.
  */
+/**
+ * Each pending site once, by where it is and why: a cycle in the call graph hands a function's pending sites
+ * back to it, and repeated copies would keep its summary changing until the fixpoint cap (reason budget).
+ */
+function uniqueSites(sites: readonly UnreadSite[]): UnreadSite[] {
+  const seen = new Set<string>();
+  const out: UnreadSite[] = [];
+  for (const site of sites) {
+    const key = `${site.site.file}:${site.site.line}:${site.reason}:${site.callee}:${site.pathPrefix ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(site);
+  }
+  return out;
+}
+
 function mergeSends(input: readonly SummarySend[]): SummarySend[] {
   const unique = new Map<string, SummarySend>();
   for (const send of input) {

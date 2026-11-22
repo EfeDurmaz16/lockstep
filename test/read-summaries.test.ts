@@ -328,3 +328,30 @@ describe("paths a caller cannot see in full, and what is no request", () => {
     expect(model.unread.map((site) => [site.reason, site.snippet.length, site.snippet.endsWith("x...")])).toEqual([["verb-unknown", 160, true]]);
   });
 });
+
+describe("a transport that retries by handing itself to a promise callback", () => {
+  // PagerDuty/pdjs@a10d3f18 src/common.ts:47: fetch_retry calls fetch inside new Promise((resolve, reject) => ...)
+  // and calls itself again from a .then callback. The function and its callbacks are one component of the call
+  // graph; their pending sites were not kept in the summaries, so fetch_retry read as sending nothing (quiet),
+  // its callers never followed it, and the source ended no-http-sites with 0 requests and 0 unread sites.
+  const files = (body: string): Record<string, string> => ({ "package.json": JSON.stringify({ name: "pd", main: "index.ts" }), "index.ts": body });
+  const retry = [
+    "function fetchRetry(url: string, retries: number, options: RequestInit): Promise<Response> {",
+    "  return new Promise((resolve, reject) => {",
+    "    fetch(url, options).then((response) => {",
+    "      if (retries === 0) return resolve(response);",
+    "      fetchRetry(url, retries - 1, options).then(resolve).catch(reject);",
+    "    }).catch(reject);",
+    "  });",
+    "}",
+    "export function enqueue(server = 'events.example.test') { return fetchRetry(`https://${server}/v2/enqueue`, 3, { method: 'POST' }); }",
+    "",
+  ].join("\n");
+
+  it("reads the request the public function sends, with no budget site from the cycle", async () => {
+    const model = await readSnippetModel("ts", files(retry));
+    expect(model.requests.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`)).toEqual(["POST /v2/enqueue enqueue"]);
+    expect(model.unread).toEqual([]);
+    expect(model.abstain).toBeUndefined();
+  });
+});
