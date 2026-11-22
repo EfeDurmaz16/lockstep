@@ -125,3 +125,30 @@ describe("a folder that is itself the Python package", () => {
     ]);
   });
 });
+
+describe("base URLs joined to a relative path", () => {
+  it("joins an absolute base and a path word with the slash the code relies on, and reads False as false", async () => {
+    // together-python: "%s%s" % (self.api_base, options.url) with api_base "https://api.example.test/v1" and
+    // url "models"; `options.url if absolute else ...` with absolute=False never takes the first branch.
+    const facts = await readSnippet("python", {
+      "client.py": `import requests
+
+BASE_URL = "https://api.example.test/v1"
+
+class Requestor:
+    def _url(self, url, absolute=False):
+        return url if absolute else "%s%s" % (BASE_URL, url)
+
+    def send(self, verb, url):
+        return requests.request(verb, self._url(url))
+
+    def list_models(self):
+        return self.send("GET", "models")
+
+    def get_model(self, model_id):
+        return self.send("GET", "models/" + model_id)
+`,
+    });
+    expect(shapes(facts)).toEqual(["GET /v1/models", "GET /v1/models/{model_id}"]);
+  });
+});

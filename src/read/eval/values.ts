@@ -86,6 +86,8 @@ export const BUDGET = "budget";
 /** A value that is not there: a missing argument, null, undefined, None. Dropped from alternatives. */
 const ABSENT = "absent";
 const NULL = "null";
+/** Why the boolean false is unknown as text: it is a value, and a falsy one (truthOf). */
+const FALSE = "false";
 const MAX_CHAIN = 8;
 
 /** An own entry of a record, never one inherited from Object.prototype (`constructor`, `toString`). */
@@ -159,6 +161,24 @@ function strValue(v: StrVal): Value {
 }
 
 /** Cross product of two strings, cut at MAX_ALTS (open true when cut). */
+/**
+ * True when `left` ends in an absolute URL literal with no closing slash and `right` starts with a path word:
+ * "https://api.together.xyz/v1" + "models" would send /v1models, so the code joins them with a slash the reader
+ * did not see (the URL it really uses is normalized with a trailing slash somewhere the reader cannot follow).
+ */
+function needsSlash(left: readonly Part[], right: readonly Part[]): boolean {
+  const last = left[left.length - 1];
+  const first = right[0];
+  if (!last || !first || !("lit" in last) || !("lit" in first)) return false;
+  const scheme = last.lit.indexOf("://");
+  return scheme > 0 && !/[/?#]$/.test(last.lit) && !/[?#]/.test(last.lit.slice(scheme + 3)) && /^[A-Za-z0-9_~-]/.test(first.lit);
+}
+
+/** Two parts lists joined, with the slash needsSlash says the code relies on. */
+function glue(left: readonly Part[], right: readonly Part[]): Part[] {
+  return needsSlash(left, right) ? [...left, { lit: "/" }, ...right] : [...left, ...right];
+}
+
 export function concatStr(a: StrVal, b: StrVal): StrVal {
   const alts: Part[][] = [];
   let open = a.open || b.open;
@@ -168,7 +188,7 @@ export function concatStr(a: StrVal, b: StrVal): StrVal {
         open = true;
         break outer;
       }
-      alts.push([...left, ...right]);
+      alts.push(glue(left, right));
     }
   }
   return makeStr(alts, open, weakestProvenance([a.from, b.from]), [...a.chain, ...b.chain]);
@@ -407,11 +427,11 @@ export function substitute(value: Value, bind: (ref: ParamRef) => Value | undefi
             froms.push(asStr.from);
             if (asStr.open) open = true;
             const next: Part[][] = [];
-            for (const head of partial) for (const tail of asStr.alts) if (next.length < MAX_ALTS) next.push([...head, ...tail]);
+            for (const head of partial) for (const tail of asStr.alts) if (next.length < MAX_ALTS) next.push(glue(head, tail));
             if (partial.length * asStr.alts.length > MAX_ALTS) open = true;
             partial = next;
           } else {
-            partial = partial.map((head) => [...head, part]);
+            partial = partial.map((head) => glue(head, [part]));
           }
         }
         alts = alts.concat(partial);
@@ -1660,7 +1680,7 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
 
 /** What a value is as a condition: known truthy, known falsy (null, undefined, ""), or not known. */
 function truthOf(value: Value): "truthy" | "falsy" | "unknown" {
-  if (isAbsent(value)) return "falsy";
+  if (isAbsent(value) || (value.t === "unknown" && value.why === FALSE)) return "falsy";
   if (value.t === "obj" || value.t === "arr" || value.t === "fn" || value.t === "instance") return "truthy";
   if (value.t !== "str" || value.v.open || value.v.alts.length === 0) return "unknown";
   const texts = value.v.alts.map(litText);
@@ -1782,7 +1802,9 @@ export function evaluate(expr: Expr, env: EvalEnv): Value {
     case "num":
       return strValue(litStr(String(expr.v)));
     case "bool":
-      return strValue(litStr(String(expr.v)));
+      // false is a value of its own, never the text "false" (which is truthy): `x if absolute else y` with
+      // absolute=False reads y alone.
+      return expr.v ? strValue(litStr("true")) : { t: "unknown", why: FALSE };
     case "null":
       return { t: "unknown", why: NULL };
     case "concat":
