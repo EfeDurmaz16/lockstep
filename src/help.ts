@@ -383,10 +383,15 @@ See docs/cli.md.
 
 Read every HTTP call site out of SDK source: verb, path template, query and
 body parameter names, file and line, and the SDK method that makes the call.
-TypeScript and JavaScript are read with the TypeScript compiler, Python with
-ast under python3 -I, Go, PHP, Ruby and Java with a tokenizer. Nothing is
-installed, imported or executed. Call sites that look like HTTP calls but
-could not be read are listed as unparsed, never guessed.
+TypeScript and JavaScript are read with the TypeScript compiler, Python and Go
+with tree-sitter (the old python3 -I and tokenizer readers still run next to
+them), PHP, Ruby and Java with a tokenizer, each followed through locals,
+constants and helpers by one evaluator. Nothing is installed, imported or
+executed. Call sites that look like HTTP calls but could not be read are listed
+as unparsed, never guessed; a verb guessed from a name is never a call site.
+The source is judged when 80% of its call sites were read (or its own answer
+key at 90%); otherwise it is "not judged" with a typed reason (generic-client,
+call-style-unread, timeout, ...), which says nothing about what it sends.
 Exit 0 when call sites were found, 2 when none were (cannot judge).
 See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
