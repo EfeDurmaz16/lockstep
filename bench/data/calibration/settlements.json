@@ -313,6 +313,38 @@
       "bench": "partial",
       "ruling": "open",
       "why": "the regrade fails GitHub's quickstart because the API declares no authentication and a token passed to the client is sent as null (grade-docs.md:101); DOC1 judges the install line and strict-compiles the first block, so it does not see that the quickstart cannot authenticate (owner PR 9)"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "Harbor new",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "criterion-stricter",
+      "why": "the README has 10 of the rule's 12 canonical sections: no Logging and no Contributing heading (checked in the kit README at this head), and it does not state the Go floor the manifest declares (1.24); the regrade passed it without counting sections"
+    },
+    {
+      "row": "docs/DOC2",
+      "subject": "GitHub new",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "criterion-stricter",
+      "why": "the README has 10 of the rule's 12 canonical sections: no Logging and no Contributing heading (checked in the kit README at this head), and it does not state the Go floor the manifest declares (1.24); the regrade passed it without counting sections"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "Harbor new",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "criterion-stricter",
+      "why": "12 of 17 exported error classes are documented with when they happen; AuthProviderError, GraphqlError, LogicalError, RequestAbortedError and ResponseDecodeError appear nowhere in the README (checked); the regrade read the status table only"
+    },
+    {
+      "row": "docs/DOC5",
+      "subject": "GitHub new",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "criterion-stricter",
+      "why": "12 of 17 exported error classes are documented with when they happen; AuthProviderError, GraphqlError, LogicalError, RequestAbortedError and ResponseDecodeError appear nowhere in the README (checked); the regrade read the status table only"
     }
   ],
   "exemplars": [
