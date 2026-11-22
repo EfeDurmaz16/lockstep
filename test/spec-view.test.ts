@@ -83,7 +83,7 @@ describe("specView", () => {
     // "/{tenant}/api" with an empty default is "//api", which is "/api"; "/{unset}/api" has no value and gives no prefix.
     expect([...view.basePaths].sort()).toEqual(["/api", "/v1", "/v2"]);
     const get = view.operations.find((op) => op.key === "GET /orders/{id}");
-    expect(view.match("GET", "/v1/orders/ord_42")).toEqual({ kind: "match", value: get, template: "/orders/{id}", params: { id: "ord_42" } });
+    expect(view.match("GET", "/v1/orders/ord_42")).toEqual({ kind: "match", value: get, template: "/orders/{id}", params: { id: "ord_42" }, path: "/orders/ord_42" });
     expect(view.match("GET", "/v2/orders")).toMatchObject({ kind: "match", template: "/orders" });
     expect(view.match("GET", "/orders")).toMatchObject({ kind: "match", template: "/orders" });
     expect(view.match("GET", "/v9/orders")).toEqual({ kind: "none" });
@@ -92,7 +92,7 @@ describe("specView", () => {
   it("matches a real request path through matchRoute: full URL, query, literal before hole, wrong method", () => {
     expect(view.match("GET", "https://api.example.com/v1/orders/latest?expand=items")).toMatchObject({ kind: "match", template: "/orders/latest" });
     expect(view.match("delete", "/v1/orders/ord%2042")).toMatchObject({ kind: "match", value: { key: "DELETE /orders/{id}", deprecated: true }, params: { id: "ord 42" } });
-    expect(view.match("POST", "/v1/orders/ord_42")).toEqual({ kind: "wrong-method", template: "/orders/{id}", allowed: ["DELETE", "GET"] });
+    expect(view.match("POST", "/v1/orders/ord_42")).toEqual({ kind: "wrong-method", template: "/orders/{id}", allowed: ["DELETE", "GET"], path: "/orders/ord_42" });
   });
 
   it("joins a two-file API into one table, each operation keeping its file's digest", () => {
