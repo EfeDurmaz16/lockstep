@@ -3,12 +3,6 @@
   "note": "Rubric rows with no criterion yet. Every row has requiredBy owner; a requiredBy 1 row may never appear here (bench/test/criteria-coverage.test.ts).",
   "rows": [
     {
-      "id": "cli/VER-1",
-      "owner": 8,
-      "mode": "machine",
-      "reason": "judging a rename needs the previous CLI surface; bench keeps no CLI surface history and help --all --json lists no aliases"
-    },
-    {
       "id": "mcp/L1",
       "owner": 7,
       "mode": "machine",

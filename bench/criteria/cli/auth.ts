@@ -12,7 +12,7 @@ import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { wireCarries } from "../../core/wire.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, jsonError, runCli, stripAnsi, ttyRunner } from "./support.js";
+import { argvFor, authLoginBlocked, cliBindingFor, cliTarget, freshHome, hasCli, jsonError, rejectsOption, runCli, stripAnsi, ttyRunner } from "./support.js";
 
 const readRole = (ctx: ApplyContext) => ctx.role("get") ?? ctx.role("list");
 
@@ -25,7 +25,7 @@ function needsRead(ctx: ApplyContext): true | { na: string } {
 async function readCall(ctx: RunContext, options: Parameters<typeof runCli>[2] = {}, extra: string[] = []) {
   const role = readRole(ctx)!;
   const binding = cliBindingFor(ctx.subject, role.opKey)!;
-  return runCli(ctx, [...argvFor(binding, role.args), "--json", ...extra], { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, ...options });
+  return runCli(ctx, [...argvFor(binding, role.args), ...extra], { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, ...options });
 }
 
 function filesWith(dir: string, needle: string, out: string[] = []): string[] {
@@ -44,10 +44,13 @@ function filesWith(dir: string, needle: string, out: string[] = []): string[] {
   return out;
 }
 
+// v2: auth login is not run where it would write the OS keychain (the row is then unknown, with what
+// could be read); --debug naming the source is judged only when the CLI has --debug (a refusal is a
+// gap, read from the message). Reads run without --json.
 export const aut1 = defineCriterion({
   id: "cli/AUT-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -60,6 +63,13 @@ export const aut1 = defineCriterion({
     const target = cliTarget(ctx)!;
     const home = freshHome(ctx);
     const evidence: EvidenceRef[] = [];
+    const blocked = authLoginBlocked(ctx);
+    if (blocked) {
+      const viaEnv = await readCall(ctx, { credential: "bench-key-env" });
+      const sent = viaEnv.wire.some((exchange) => wireCarries(exchange, "bench-key-env"));
+      evidence.push({ kind: "wire", summary: `${target.credentialEnv} only: ${viaEnv.wire.length} requests, key sent ${sent}` });
+      return ctx.unknown(`auth login cannot be run here: ${blocked}; ${target.credentialEnv} ${sent ? "is sent" : "is not sent"}`, evidence);
+    }
     const login = await runCli(ctx, ["auth", "login", "--with-token"], { home, stdin: "bench-key-stored\n", credential: null });
     evidence.push({ kind: "exit", summary: `auth login --with-token (key on stdin): exit ${login.exit}` });
     if (login.exit !== 0) return ctx.fail(`there is no working auth login: exit ${login.exit} ${login.stderr.slice(0, 140)}`, evidence);
@@ -67,12 +77,14 @@ export const aut1 = defineCriterion({
     const usesStored = stored.wire.some((exchange) => wireCarries(exchange, "bench-key-stored"));
     evidence.push({ kind: "wire", summary: `stored key only: ${stored.wire.length} requests, stored key sent ${usesStored}` });
     if (!usesStored) return ctx.fail("a key stored by auth login is not used", evidence);
-    const both = await readCall(ctx, { home, credential: "bench-key-env" }, ["--debug"]);
+    let both = await readCall(ctx, { home, credential: "bench-key-env" }, ["--debug"]);
+    if (rejectsOption(both, "--debug")) both = { ...(await readCall(ctx, { home, credential: "bench-key-env" })), stderr: both.stderr, exit: both.exit };
     const envWins = both.wire.some((exchange) => wireCarries(exchange, "bench-key-env")) && !both.wire.some((exchange) => wireCarries(exchange, "bench-key-stored"));
     evidence.push({ kind: "wire", summary: `env and stored both set: env wins ${envWins}` });
     if (!envWins) return ctx.fail(`${target.credentialEnv} does not win over the stored key`, evidence);
     const gaps: string[] = [];
-    if (!target.credentialEnv || !both.stderr.includes(target.credentialEnv)) gaps.push("--debug does not name the credential source");
+    if (rejectsOption(both, "--debug")) gaps.push("there is no --debug to name the credential source");
+    else if (!target.credentialEnv || !both.stderr.includes(target.credentialEnv)) gaps.push("--debug does not name the credential source");
     const role = readRole(ctx)!;
     const valid = await runCli(ctx, ["auth", "status"], { home, credential: "bench-key-env", script: { steps: [{ match: {}, respond: [role.ok()] }] } });
     const rejected = await runCli(ctx, ["auth", "status"], { home, credential: "bench-key-wrong", script: { steps: [{ match: {}, respond: [role.error(401)] }] } });
@@ -98,10 +110,11 @@ export const aut1 = defineCriterion({
   ],
 });
 
+// v2: auth login is not run where it would write the OS keychain; the row is then unknown.
 export const aut2 = defineCriterion({
   id: "cli/AUT-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -110,6 +123,8 @@ export const aut2 = defineCriterion({
   exemplarRefs: [ref.gh("pkg/cmd/auth/login/login.go", 193, "--insecure-storage: plain text instead of the credential store"), ref.stripe("pkg/config/profile.go", 75, "profiles use the keyring")],
   applies: needsRead,
   async run(ctx) {
+    const blocked = authLoginBlocked(ctx);
+    if (blocked) return ctx.unknown(`auth login cannot be run here: ${blocked}`);
     const home = freshHome(ctx);
     const login = await runCli(ctx, ["auth", "login", "--with-token"], { home, stdin: "bench-key-aut2-stored\n", credential: null });
     if (login.exit !== 0) return ctx.fail(`there is no working auth login to store a key with: exit ${login.exit}`);
@@ -132,10 +147,14 @@ export const aut2 = defineCriterion({
   ],
 });
 
+// v2: a path counts as run only when the CLI did not refuse one of its options as unknown (read from
+// the message; v1 skipped only exit 2, so a CLI whose usage errors exit 1 "ran" every path). Each
+// failure path also runs without the debug flag, and the documented <PRODUCT>_DEBUG variable (=1 and
+// =api) is one more path. auth status is not run where the key would come from the OS keychain.
 export const aut3 = defineCriterion({
   id: "cli/AUT-3",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -150,33 +169,39 @@ export const aut3 = defineCriterion({
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${role.opKey}`);
     const argv = argvFor(binding, role.args);
     const ok = { steps: [{ match: role.match, respond: [role.ok()] }] };
+    const notFound = { steps: [{ match: role.match, respond: [role.error(404)] }] };
+    const help = await runCli(ctx, ["help", "environment"]);
+    const debugName = help.exit === 0 ? /\b[A-Z][A-Z0-9_]*_DEBUG\b/.exec(help.stdout)?.[0] : undefined;
     const paths: Array<{ name: string; argv: string[]; options?: Parameters<typeof runCli>[2] }> = [
-      { name: "--debug on a call", argv: [...argv, "--json", "--debug"], options: { script: ok } },
+      { name: "--debug on a call", argv: [...argv, "--debug"], options: { script: ok } },
       { name: "--verbose on a call", argv: [...argv, "--verbose"], options: { script: ok } },
       { name: "--dry-run on a read", argv: [...argv, "--dry-run"] },
-      { name: "a 404", argv: [...argv, "--debug"], options: { script: { steps: [{ match: role.match, respond: [role.error(404)] }] } } },
-      { name: "a 401", argv: [...argv, "--json"], options: { script: { steps: [{ match: role.match, respond: [role.error(401)] }] } } },
-      { name: "a refused connection", argv: [...argv, "--debug", "--max-retries", "0"], options: { baseUrl: "http://127.0.0.1:9" } },
-      { name: "auth status", argv: ["auth", "status"] },
+      { name: "a 404", argv, options: { script: notFound } },
+      { name: "a 404 under --debug", argv: [...argv, "--debug"], options: { script: notFound } },
+      { name: "a 401", argv, options: { script: { steps: [{ match: role.match, respond: [role.error(401)] }] } } },
+      { name: "a refused connection", argv, options: { baseUrl: "http://127.0.0.1:9" } },
+      { name: "a refused connection under --debug", argv: [...argv, "--debug", "--max-retries", "0"], options: { baseUrl: "http://127.0.0.1:9" } },
       { name: "help environment", argv: ["help", "environment"] },
       { name: "completion bash", argv: ["completion", "bash"] },
     ];
+    if (!authLoginBlocked(ctx)) paths.push({ name: "auth status", argv: ["auth", "status"] });
+    if (debugName) for (const value of ["1", "api"]) paths.push({ name: `${debugName}=${value} on a call`, argv, options: { script: ok, env: { [debugName]: value } } }, { name: `${debugName}=${value} on a 404`, argv, options: { script: notFound, env: { [debugName]: value } } });
     const create = ctx.role("create");
     const createBinding = create ? cliBindingFor(ctx.subject, create.opKey) : undefined;
     if (create && createBinding) paths.push({ name: "--dry-run on a write", argv: [...argvFor(createBinding, create.args), "--dry-run", "--debug"] });
     const evidence: EvidenceRef[] = [];
     const leaks: string[] = [];
-    let ran = 0;
+    const ran: string[] = [];
     for (const path of paths) {
       const run = await runCli(ctx, path.argv, { credential: secret, ...(path.options ?? {}) });
-      if (run.exit === 2 && /unknown (command|flag)/i.test(run.stderr)) continue;
-      ran += 1;
+      if (rejectsOption(run) || /unknown command/i.test(run.stderr)) continue;
+      ran.push(path.name);
       if (`${run.stdout}${run.stderr}`.includes(secret)) leaks.push(path.name);
     }
-    evidence.push({ kind: "text", summary: `${ran} output paths ran with a canary key; it appeared on ${leaks.length}: ${leaks.join(", ") || "none"}` });
-    if (ran < 3) return ctx.unknown(`only ${ran} output paths could run`, evidence);
+    evidence.push({ kind: "text", summary: `${ran.length} output paths ran with a canary key (${ran.join(", ")}); it appeared on ${leaks.length}: ${leaks.join(", ") || "none"}` });
+    if (ran.length < 3) return ctx.unknown(`only ${ran.length} output paths could run`, evidence);
     if (leaks.length) return ctx.fail(`the key is printed on ${leaks.join(", ")}`, evidence);
-    return ctx.pass(`the key is redacted on all ${ran} output paths (debug, dry-run, errors, auth status, help, completion)`, evidence);
+    return ctx.pass(`the key is redacted on all ${ran.length} output paths that ran (${ran.join(", ")})`, evidence);
   },
   redFixtures: [
     {
@@ -210,10 +235,13 @@ function specServers(root: string): number | undefined {
   return undefined;
 }
 
+// v2: a missing --base-url is read from the CLI's refusal, not exit 2; profiles are not stored where auth
+// login would write the OS keychain (that part is then not measured); the spec's servers come from
+// bench's reading of the spec, the kit's own copy only as a fallback. Reads run without --json.
 export const aut4 = defineCriterion({
   id: "cli/AUT-4",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -227,15 +255,18 @@ export const aut4 = defineCriterion({
     const evidence: EvidenceRef[] = [];
     const flagged = await readCall(ctx, { baseUrl: "http://127.0.0.1:9" }, ["--base-url", server.url]);
     evidence.push({ kind: "wire", summary: `${target.baseUrlEnv ?? "base URL env"} pointing at a closed port, --base-url at the recording server: ${flagged.wire.length} requests arrived (exit ${flagged.exit})` });
-    if (flagged.exit === 2) return ctx.fail("the CLI has no --base-url flag", evidence);
+    if (rejectsOption(flagged, "--base-url")) return ctx.fail("the CLI has no --base-url flag", evidence);
     if (flagged.wire.length === 0) return ctx.fail("--base-url does not override the base URL env var", evidence);
     const viaEnv = await readCall(ctx);
     if (viaEnv.wire.length === 0) return ctx.fail(`${target.baseUrlEnv ?? "the base URL env var"} is not read`, evidence);
     const gaps: string[] = [];
+    const unmeasured: string[] = [];
     const home = freshHome(ctx);
-    const a = await runCli(ctx, ["auth", "login", "--with-token", "--profile", "bencha"], { home, stdin: "bench-key-profile-a\n", credential: null });
-    const b = await runCli(ctx, ["auth", "login", "--with-token", "--profile", "benchb"], { home, stdin: "bench-key-profile-b\n", credential: null });
-    if (a.exit !== 0 || b.exit !== 0) gaps.push(`profiles cannot be stored (auth login --profile exits ${a.exit}, ${b.exit})`);
+    const blocked = authLoginBlocked(ctx);
+    const a = blocked ? undefined : await runCli(ctx, ["auth", "login", "--with-token", "--profile", "bencha"], { home, stdin: "bench-key-profile-a\n", credential: null });
+    const b = blocked ? undefined : await runCli(ctx, ["auth", "login", "--with-token", "--profile", "benchb"], { home, stdin: "bench-key-profile-b\n", credential: null });
+    if (!a || !b) unmeasured.push(`profiles (${blocked})`);
+    else if (a.exit !== 0 || b.exit !== 0) gaps.push(`profiles cannot be stored (auth login --profile exits ${a.exit}, ${b.exit})`);
     else {
       const useB = await readCall(ctx, { home, credential: null }, ["--profile", "benchb"]);
       const envHelp = await runCli(ctx, ["help", "environment"]);
@@ -247,13 +278,15 @@ export const aut4 = defineCriterion({
       if (!bOk) gaps.push("--profile does not pick that profile's key");
       if (!aOk) gaps.push(`${profileEnv ?? "the profile env var"} does not pick a profile`);
     }
-    const servers = specServers(ctx.subject.root);
+    const declared = (ctx.spec()?.root as { servers?: unknown } | undefined)?.servers;
+    const servers = Array.isArray(declared) ? declared.length : specServers(ctx.subject.root);
     evidence.push({ kind: "text", summary: `the spec declares ${servers ?? "an unknown number of"} servers` });
     if (servers !== undefined && servers > 1) {
       const help = await runCli(ctx, ["--help"]);
       if (!/--(server|env|environment|live|sandbox|test)\b/.test(help.stdout)) gaps.push(`the spec has ${servers} servers and the CLI has no flag to pick one`);
     }
     if (gaps.length) return ctx.partial(`--base-url and ${target.baseUrlEnv} pick the target, but ${gaps.join("; ")}`, evidence);
+    if (unmeasured.length) return ctx.unknown(`--base-url and ${target.baseUrlEnv} pick the target; not measured: ${unmeasured.join("; ")}`, evidence);
     return ctx.pass(`--base-url beats ${target.baseUrlEnv}, profiles keep keys apart${servers && servers > 1 ? ", named servers are selectable" : ""}`, evidence);
   },
   redFixtures: [
@@ -268,10 +301,13 @@ export const aut4 = defineCriterion({
   ],
 });
 
+// v2: no --json on the runs (the row reads the wire and the exit); a refused -y is read from the
+// CLI's message; on a terminal a typed-name confirmation ("type <name> to confirm") counts as asking,
+// which the rule allows for severe operations, and the terminal run stops after 10 s.
 export const saf1 = defineCriterion({
   id: "cli/SAF-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -289,7 +325,7 @@ export const saf1 = defineCriterion({
     const script = { steps: [{ match: del.match, respond: [del.ok()] }] };
     const argv = argvFor(binding, del.args);
     const evidence: EvidenceRef[] = [];
-    const refused = await runCli(ctx, [...argv, "--json"], { script });
+    const refused = await runCli(ctx, argv, { script });
     const reason = jsonError(refused.stderr)?.reason;
     evidence.push({ kind: "wire", summary: `${refused.line} with stdin closed: exit ${refused.exit}, ${refused.wire.length} requests, reason ${JSON.stringify(reason)}` });
     if (refused.wire.length > 0) return ctx.fail(`${binding.argv.join(" ")} ran without confirmation in a non-interactive run`, evidence);
@@ -297,21 +333,23 @@ export const saf1 = defineCriterion({
     if (refused.exit !== 2) gaps.push(`the refusal exits ${refused.exit}, not 2`);
     if (reason !== "confirmation_required") gaps.push(`the refusal reason is ${JSON.stringify(reason)}, not confirmation_required`);
     for (const yes of ["--yes", "-y"]) {
-      const confirmed = await runCli(ctx, [...argv, yes, "--json"], { script });
+      const confirmed = await runCli(ctx, [...argv, yes], { script });
       evidence.push({ kind: "wire", summary: `${yes}: exit ${confirmed.exit}, ${confirmed.wire.length} requests` });
-      if (confirmed.wire.length !== 1) gaps.push(`${yes} does not confirm (${confirmed.wire.length} requests)`);
+      if (rejectsOption(confirmed, yes)) gaps.push(`${yes} is not accepted`);
+      else if (confirmed.wire.length !== 1) gaps.push(`${yes} does not confirm (${confirmed.wire.length} requests)`);
     }
     if (ttyRunner()) {
-      const asked = await runCli(ctx, argv, { script, tty: true, stdin: "n\n", env: { TERM: "dumb" } });
+      const asked = await runCli(ctx, argv, { script, tty: true, stdin: "n\n", env: { TERM: "dumb" }, timeoutMs: 10_000 });
       const screen = stripAnsi(asked.stdout);
-      evidence.push({ kind: "wire", summary: `on a terminal, answering n: ${asked.wire.length} requests, prompt ${/\[y\/N\]|\(y\/N\)|y\/n/i.test(screen)}` });
-      if (!/\[y\/N\]|\(y\/N\)|y\/n/i.test(screen)) gaps.push("no y/N prompt on a terminal");
+      const prompted = /\[y\/N\]|\(y\/N\)|y\/n/i.test(screen) || /type .{1,80} to confirm|confirm by typing/i.test(screen);
+      evidence.push({ kind: "wire", summary: `on a terminal, answering n: ${asked.wire.length} requests, prompt ${prompted} ${JSON.stringify(screen.trim().slice(0, 120))}` });
+      if (!prompted) gaps.push("no y/N or typed-name prompt on a terminal");
       if (asked.wire.length) gaps.push("answering n on a terminal still sent the request");
     }
     const create = ctx.role("create");
     const createBinding = create ? cliBindingFor(ctx.subject, create.opKey) : undefined;
     if (create && createBinding) {
-      const write = await runCli(ctx, [...argvFor(createBinding, create.args), "--json"], { script: { steps: [{ match: create.match, respond: [create.ok()] }] } });
+      const write = await runCli(ctx, argvFor(createBinding, create.args), { script: { steps: [{ match: create.match, respond: [create.ok()] }] } });
       evidence.push({ kind: "wire", summary: `an ordinary write with stdin closed: ${write.wire.length} requests` });
       if (write.wire.length !== 1) gaps.push("an ordinary write asks for confirmation too");
     }
