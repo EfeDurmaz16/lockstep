@@ -30,7 +30,7 @@ export function errorRole(ctx: { role(name: "get" | "list"): RoleBinding | undef
 export const e1 = defineCriterion({
   id: "go-sdk/E1",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -65,20 +65,24 @@ export const e1 = defineCriterion({
     if (result.ok || !result.err) return ctx.fail("a 404 returned no error", evidence);
     const err = result.err;
     evidence.push({ kind: "result", summary: `error ${err.type}: ${err.error.slice(0, 160)}; errors.As matched ${err.asTypes.join(", ") || "nothing"}` });
-    if (err.asTypes.length === 0) return ctx.fail(`a 404 is ${err.type}; errors.As finds no exported error type with a StatusCode`, evidence);
+    if (err.asTypes.length === 0) return ctx.fail(`a 404 is ${err.type}; errors.As finds no exported error type of the package`, evidence);
+    // Fields by name, one level into struct pointers ("Response.StatusCode"): the status may sit on the
+    // error itself (StatusCode, HTTPStatusCode) or on the *http.Response it carries.
     const fields = err.fields;
     const values = Object.values(fields);
-    evidence.push({ kind: "result", summary: `fields: ${Object.entries(fields).map(([name, value]) => `${name}=${value.slice(0, 40)}`).join(", ")}` });
-    if (fields.StatusCode !== "404") return ctx.fail(`errors.As finds ${err.asTypes[0]} but its StatusCode is ${fields.StatusCode ?? "absent"}, not 404`, evidence);
+    evidence.push({ kind: "result", summary: `fields: ${Object.entries(fields).filter(([name]) => !name.includes(".")).map(([name, value]) => `${name}=${value.slice(0, 40)}`).join(", ")}` });
+    const status = Object.entries(fields).find(([name, value]) => /status/i.test(name.split(".").pop() ?? "") && value === "404");
+    if (!status) return ctx.fail(`errors.As finds ${err.asTypes[0]} but no status field of it (or of the response it carries) holds 404`, evidence);
     const gaps: string[] = [];
     const raw = body === undefined ? undefined : JSON.stringify(body);
     if (raw && !values.some((value) => value.replace(/\s+/g, "") === raw.replace(/\s+/g, ""))) gaps.push("no field holds the raw body");
-    if (!values.includes(REQUEST_ID)) gaps.push("the request ID header is not on the error");
+    // The request ID counts when the error reaches it: a field, or the response headers it carries.
+    if (!values.some((value) => value.includes(REQUEST_ID))) gaps.push("the request ID header is not reachable from the error");
     const code = bodyCode(body);
     if (code && !values.includes(code)) gaps.push(`the body's code ${code} is not on the error`);
     if (raw?.includes("bench error 404") && !values.some((value) => value.includes("bench error 404") && !value.includes("{"))) gaps.push("no field holds the body's message");
     if (gaps.length) return ctx.partial(`${err.asTypes[0]} with StatusCode 404 is found by errors.As, but ${gaps.join("; ")}`, evidence);
-    const checked = ["StatusCode 404", "the raw body", "the request ID", ...(code ? ["the code"] : []), ...(raw?.includes("bench error 404") ? ["the message"] : [])];
+    const checked = [`${status[0]} 404`, "the raw body", "the request ID", ...(code ? ["the code"] : []), ...(raw?.includes("bench error 404") ? ["the message"] : [])];
     return ctx.pass(`errors.As finds ${err.asTypes[0]} with ${checked.join(", ")}`, evidence);
   },
   redFixtures: [
@@ -165,10 +169,14 @@ const CLASSES: Array<[number, RegExp]> = [
   [500, /ServerError|Internal|Server/],
 ];
 
+// v2: the 429 also carries the rate-limit headers real APIs send with it (X-RateLimit-Remaining: 0 and a
+// reset time, as GitHub does), so an SDK that classes a 429 by those headers (go-github's RateLimitError)
+// is read the way its API would answer. The bar is unchanged: a helper or a type per status class, and a
+// typed Retry-After on the 429.
 export const e3 = defineCriterion({
   id: "go-sdk/E3",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -189,7 +197,9 @@ export const e3 = defineCriterion({
     const missing: string[] = [];
     let retryAfter: string | undefined;
     for (const [status, name] of CLASSES) {
-      const result = await probeOnce(ctx, ready, role, binding, [role.error(status, status === 429 ? { retryAfterS: 7 } : {})]);
+      const respond = role.error(status, status === 429 ? { retryAfterS: 7 } : {});
+      const limited: Respond = status === 429 ? { ...respond, headers: { ...(respond.headers ?? {}), "x-ratelimit-limit": "5000", "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) + 7) } } : respond;
+      const result = await probeOnce(ctx, ready, role, binding, [limited]);
       if ("error" in result) return ctx.unknown(result.error);
       if (result.setup) return ctx.unknown(result.setup);
       const err = result.err;
@@ -224,7 +234,7 @@ export const e3 = defineCriterion({
 export const e4 = defineCriterion({
   id: "go-sdk/E4",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -243,8 +253,10 @@ export const e4 = defineCriterion({
     if (!binding) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
     const refused = await probeOnce(ctx, ready, role, binding, [role.ok()], { baseUrl: "http://127.0.0.1:9" });
     if ("error" in refused) return ctx.unknown(refused.error);
+    if (refused.setup) return ctx.unknown(`the probe could not build the client: ${refused.setup}`);
     const cancelled = await probeOnce(ctx, ready, role, binding, [role.ok()], { cancelAfterMs: 200 }, 3_000);
     if ("error" in cancelled) return ctx.unknown(cancelled.error);
+    if (cancelled.setup) return ctx.unknown(`the probe could not build the client: ${cancelled.setup}`);
     const evidence: EvidenceRef[] = [
       { kind: "result", summary: `refused connection: ${refused.err ? `${refused.err.type}, chain ${refused.err.chain.join(" < ")}, errors.As API types ${refused.err.asTypes.join(", ") || "none"}` : "no error"}` },
       { kind: "result", summary: `cancel 200 ms into a 3 s stall: after ${cancelled.elapsedMs} ms, ${cancelled.err ? `errors.Is(context.Canceled) ${cancelled.err.isCanceled}` : "no error"}` },

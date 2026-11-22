@@ -3,18 +3,6 @@
   "note": "Rubric rows with no criterion yet. Every row has requiredBy owner; a requiredBy 1 row may never appear here (bench/test/criteria-coverage.test.ts).",
   "rows": [
     {
-      "id": "go-sdk/S2",
-      "owner": 6,
-      "mode": "machine",
-      "reason": "binary upload and download need the binary role, which kitRoles does not fill yet"
-    },
-    {
-      "id": "go-sdk/V4",
-      "owner": 8,
-      "mode": "machine",
-      "reason": "breaking-change detection for Go needs a spec pair and the subject's own break gate, which is change-impact data owned by PR 8"
-    },
-    {
       "id": "cli/VER-1",
       "owner": 8,
       "mode": "machine",
