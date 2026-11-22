@@ -750,13 +750,15 @@ const booleanOperator: ExprRule = {
   kids: (node) => [node.childForFieldName("left"), node.childForFieldName("right")],
   build(node, kids, cx) {
     const operator = cx.text(node.childForFieldName("operator") ?? node);
-    return operator === "or" ? { k: "cond", branches: [kids[0]!, kids[1]!] } : cx.unknown(node);
+    // `method or "GET"`: the left operand wins when it is known to be truthy, so a caller's "DELETE" is not also GET.
+    return operator === "or" ? { k: "cond", branches: [kids[0]!, kids[1]!], short: "or" } : cx.unknown(node);
   },
 };
 
+/** `a if test else b`: the children are a, test, b; a known test picks its branch. */
 const conditional: ExprRule = {
   kids: (node) => node.namedChildren.filter((child) => child !== null && child.type !== "comment"),
-  build: (node, kids, cx) => (kids.length >= 3 ? { k: "cond", branches: [kids[0]!, kids[2]!] } : cx.unknown(node)),
+  build: (node, kids, cx) => (kids.length >= 3 ? { k: "cond", branches: [kids[0]!, kids[2]!], test: kids[1]! } : cx.unknown(node)),
 };
 
 const passThrough: ExprRule = {

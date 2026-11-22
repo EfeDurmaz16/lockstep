@@ -264,8 +264,32 @@ describe("Python frontend: shapes (synthetic)", () => {
       [false, 1],
     ]);
     expect(paths[1]!.branch).toBe(paths[2]!.branch);
-    expect(plain(assigned(chosen, "name")[0]!.value)).toEqual({ k: "cond", branches: [param(0, "kind"), { k: "lit", v: "none" }] });
-    expect(plain(assigned(chosen, "size")[0]!.value)).toEqual({ k: "cond", branches: [{ k: "num", v: 1 }, { k: "num", v: 2 }] });
+    // `kind or "none"` stops at a known truthy operand; `1 if kind else 2` keeps its test.
+    expect(plain(assigned(chosen, "name")[0]!.value)).toEqual({ k: "cond", branches: [param(0, "kind"), { k: "lit", v: "none" }], short: "or" });
+    expect(plain(assigned(chosen, "size")[0]!.value)).toEqual({ k: "cond", branches: [{ k: "num", v: 1 }, { k: "num", v: 2 }], test: param(0, "kind") });
+  });
+
+  it("reads a caller's verb through `method or \"GET\"`, and a ternary whose test the caller fixes, as one request", async () => {
+    // Synthetic. Without the operator, DELETE and GET were both alternatives and the verb was unknown.
+    const facts = await readSnippetModel("python", {
+      "acme/client.py": [
+        "import requests",
+        "",
+        "class Client:",
+        "    def _send(self, path, method=None, versioned=True):",
+        '        base = "https://api.acme.test/v2" if versioned else "https://api.acme.test/v1"',
+        '        return requests.request(method or "GET", base + path)',
+        "",
+        "    def list_items(self):",
+        '        return self._send("/items")',
+        "",
+        "    def remove_item(self, item_id):",
+        '        return self._send("/items/" + item_id, "DELETE")',
+        "",
+      ].join("\n"),
+    });
+    expect(facts.requests.map((fact) => `${fact.impl} ${fact.shape} ${fact.alternatives}`).sort()).toEqual(["Client.list_items GET /v2/items 1", "Client.remove_item DELETE /v2/items/{} 1"]);
+    expect(facts.unread).toEqual([]);
   });
 
   it("reads async functions, a walrus, a nested function and a lambda", () => {
