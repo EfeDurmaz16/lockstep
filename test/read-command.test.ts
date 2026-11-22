@@ -8,6 +8,8 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { findCommand } from "../src/commands/registry.js";
 import { parseReadArgs, run, runRead, type ReadArgs } from "../src/commands/read.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
+import { startRecordingServer } from "../src/wirekit/index.js";
+import { tarGz } from "./helpers/runtime-archives.js";
 
 const DIR = resolve("test/fixtures/read/claims/fleet");
 const scratch: string[] = [];
@@ -113,6 +115,36 @@ describe("the read command module", () => {
     } finally {
       write.mockRestore();
       errors.mockRestore();
+    }
+  });
+
+  it("fetches an npm: source through the runtime the CLI hands it, not through an ambient registry", async () => {
+    const registry = await startRecordingServer();
+    const cache = mkdtempSync(join(tmpdir(), "lockstep-read-runtime-"));
+    scratch.push(cache);
+    const tarball = tarGz([
+      { name: "package/package.json", data: Buffer.from('{"name":"readpkg","version":"1.0.0","main":"index.js"}') },
+      { name: "package/index.js", data: Buffer.from('export async function listItems() { return fetch("https://api.example.test/v1/items"); }\n') },
+    ]);
+    registry.load({
+      steps: [
+        { match: { path: "/readpkg" }, respond: [{ status: 200, body: { json: { "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": { dist: { tarball: `${registry.url}/readpkg/-/readpkg-1.0.0.tgz` } } } } } }] },
+        { match: { path: "/readpkg/-/readpkg-1.0.0.tgz" }, respond: [{ status: 200, headers: { "content-type": "application/octet-stream" }, body: { base64: tarball.toString("base64") } }] },
+      ],
+    });
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const errors = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const runtime = createRuntimeContext({ cwd: cache, processEnv: { PATH: process.env.PATH, HOME: cache }, cacheDir: join(cache, "cache"), endpoints: { npm: registry.url } });
+      const code = await run({ command: "read", argv: ["npm:readpkg", "--json"], stdout: process.stdout, stderr: process.stderr, runtime });
+      const doc = JSON.parse(String(write.mock.calls.at(-1)![0])) as { model: { requests: Array<{ verb: string; pathTemplate: string }> } };
+      expect(code).toBe(0);
+      expect(doc.model.requests.map((request) => `${request.verb} ${request.pathTemplate}`)).toEqual(["GET /v1/items"]);
+      expect(registry.exchanges().map((exchange) => exchange.request.path)).toEqual(["/readpkg", "/readpkg/-/readpkg-1.0.0.tgz"]);
+    } finally {
+      write.mockRestore();
+      errors.mockRestore();
+      await registry.close();
     }
   });
 });

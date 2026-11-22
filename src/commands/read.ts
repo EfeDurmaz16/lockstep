@@ -15,6 +15,7 @@ import { loadSpecView } from "../read/spec-view.js";
 import { extractDocs } from "../routes/docs.js";
 import type { FetchLike } from "../routes/registry.js";
 import { SourceError } from "../routes/source.js";
+import type { RuntimeContext } from "../runtime/context.js";
 import type { CommandContext } from "./registry.js";
 
 export interface ReadArgs {
@@ -29,6 +30,8 @@ export interface ReadArgs {
   json: boolean;
   out?: string;
   fetch?: FetchLike;
+  /** Fetched sources go through its workspace (quota, caps, cache). */
+  runtime?: RuntimeContext;
 }
 
 export interface ReadOutput {
@@ -133,6 +136,7 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
         ...(deadline !== undefined ? { deadlineMs: Math.round(deadline * 1000) } : {}),
         ...(reference ? { reference } : {}),
         ...(args.fetch ? { fetch: args.fetch } : {}),
+        ...(args.runtime ? { runtime: args.runtime } : {}),
       },
       // Claims and their excerpts are built while a fetched source is still on disk.
       (root, sourceRead) => {
@@ -201,9 +205,9 @@ export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: stri
   };
 }
 
-export async function run({ argv }: CommandContext): Promise<number> {
+export async function run({ argv, runtime }: CommandContext): Promise<number> {
   const parsed = parseReadArgs(argv);
-  const result = "error" in parsed ? usageError(parsed.error) : await runRead(parsed);
+  const result = "error" in parsed ? usageError(parsed.error) : await runRead({ ...parsed, runtime });
   process.stderr.write(result.stderr);
   process.stdout.write(result.stdout);
   return result.exitCode;
