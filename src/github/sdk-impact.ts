@@ -4,6 +4,7 @@ import type { ApiIR, Operation } from "../ir.js";
 import type { ProjectConfig } from "../project.js";
 import { decideBump, type BumpDecision } from "./bump.js";
 import { generateKit, surfaceOfFile, surfacePlanOf, type KitSurface } from "./kit.js";
+import { legacyGoSymbols, legacyNames } from "../legacy-emit/adapter.js";
 import { findOperationRefs, type OperationNeedle, type ScannedFile, type SourceRef } from "./scan.js";
 
 /**
@@ -71,11 +72,11 @@ function goName(change: Change | undefined, operationId: string): string {
   return hit?.name ?? `${operationId.charAt(0).toUpperCase()}${operationId.slice(1)}`;
 }
 
-function methodName(surface: KitSurface, row: SurfaceOperationPlan, change?: Change): string {
+function methodName(surface: KitSurface, row: SurfaceOperationPlan, change?: Change, go?: ReadonlyMap<string, string>): string {
   switch (surface) {
     case "typescript": return `client.${row.semantic.ts.resource}.${row.semantic.ts.method}`;
     case "python": return `client.${row.semantic.py.resource}.${row.semantic.py.method}`;
-    case "go": return goName(change, row.operationId);
+    case "go": return go?.get(row.operationId) ?? goName(change, row.operationId);
     case "cli": return `${row.cli.resource} ${row.cli.command}`;
     case "mcp": return `${row.mcp.resource}.${row.mcp.verb}`;
     default: return row.operationId;
@@ -164,6 +165,9 @@ export function computeSdkImpact(inputs: SdkImpactInputs): SdkImpact {
   const afterFiles = inputs.afterFiles ?? generateKit(after, { project, ...(inputs.currentVersion ? { version: inputs.currentVersion } : {}) });
   const beforeRows = surfacePlanOf(before, project);
   const afterRows = surfacePlanOf(after, project);
+  // The Go method each side's kit carries, from its client model, by operation id.
+  const beforeGo = legacyGoSymbols(legacyNames(before, project?.naming ? { naming: project.naming } : {}));
+  const afterGo = legacyGoSymbols(legacyNames(after, project?.naming ? { naming: project.naming } : {}));
   const beforeIds = new Set(operationsOf(before).map((op) => op.id));
   const afterIds = new Set(operationsOf(after).map((op) => op.id));
 
@@ -191,7 +195,7 @@ export function computeSdkImpact(inputs: SdkImpactInputs): SdkImpact {
         if (!row) continue;
         methods.push({
           operationId: id,
-          name: methodName(surface, row, changes[0]),
+          name: methodName(surface, row, changes[0], removed ? beforeGo : afterGo),
           status: added ? "added" : removed ? "removed" : "changed",
           breaking: changes.some((change) => change.kind === "breaking"),
           changeIds: changes.map((change) => change.id),
