@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { orderOperations } from "../src/generate.js";
+import { orderOperations } from "../src/legacy-emit/shared.js";
 import { measureDocCompleteness } from "../bench/lab/richness.js";
 
 const spec = `

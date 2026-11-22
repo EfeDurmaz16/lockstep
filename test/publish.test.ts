@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { kitVersion } from "../src/generate.js";
+import { kitVersion } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { publishGate, runPublish } from "../src/publish.js";
 import { API, materializationRunner } from "./helpers/artifact-proof-fixture.js";

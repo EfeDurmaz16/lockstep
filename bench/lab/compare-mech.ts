@@ -25,7 +25,7 @@ import {
   type CompareOpponentId,
 } from "./compare-spec.js";
 import { generateSurfaces, parseOpenApi } from "./compat.js";
-import { clientClassName, generatedMethodPaths } from "../../src/generate.js";
+import { clientClassName, generatedMethodPaths } from "../../src/legacy-emit/plan.js";
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
 import { packageRoot } from "../../src/project.js";
 import { startReferenceServer, type ServeHandle } from "../../src/serve.js";

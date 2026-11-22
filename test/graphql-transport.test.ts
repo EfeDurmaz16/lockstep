@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces } from "./helpers/compat.js";
-import { asyncClientClassName, clientClassName } from "../src/generate.js";
+import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
 import { parseGraphql } from "../src/graphql.js";
 import { compare, runHttp, runPython, runTs } from "../src/harness.js";
 import { executeScenario } from "../src/scenario.js";

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { captureValue, executeScenario, getPath, parseScenarioDoc, substitute } from "../src/scenario.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";

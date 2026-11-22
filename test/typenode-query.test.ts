@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 
 // Three distinct wire params that a sanitizer collapses to one identifier.

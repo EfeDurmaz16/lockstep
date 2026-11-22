@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { kitCalls } from "../src/generate.js";
+import { kitCalls } from "../src/legacy-emit/docs.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 import { cliEnvOfFiles, cliProcessEnv, type CliEnvNames } from "../src/cli-kit/model.js";
 import { startReferenceServer } from "../src/serve.js";

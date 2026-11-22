@@ -5,7 +5,7 @@ import { introspectNpm, mapOpsToExports } from "../../src/adapt.js";
 import { loadK10Slice } from "./compare-b.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
 import { generateSurfaces, parseOpenApi } from "./compat.js";
-import { generatedMethodPaths } from "../../src/generate.js";
+import { generatedMethodPaths } from "../../src/legacy-emit/plan.js";
 import { jsIdent } from "../../src/ident.js";
 import type { ApiIR } from "../../src/ir.js";
 import { sliceIr, SLICE_MAX_OPS } from "./kit-benchmark.js";

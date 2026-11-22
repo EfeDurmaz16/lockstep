@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/generate.js";
+import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/legacy-emit/plan.js";
 import { operationRef } from "../src/ir.js";
 import { runPython } from "../src/harness.js";
 import { pythonPackageDrift } from "../src/publish.js";

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { startWidgetServer } from "../examples/widget/server.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { operationForRef, operationRef } from "../src/ir.js";

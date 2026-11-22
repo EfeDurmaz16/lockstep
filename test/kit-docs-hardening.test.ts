@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { tsDocExamples, tsDocExamplesModule, VERBATIM_END, VERBATIM_START } from "../src/docs-run.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";

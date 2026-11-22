@@ -10,7 +10,7 @@ import { compareWalks, cursorFromPage, duplicateIds, itemsFromPage, walkGetPages
 import { carriesIdentity, listItemsPath } from "../src/schema.js";
 import type { Schema } from "../src/ir.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";

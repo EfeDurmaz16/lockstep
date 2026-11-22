@@ -7,7 +7,7 @@ import ts from "typescript";
 import { spawnPython } from "../src/python-floor.js";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 
 // The Blocking repro: declared securitySchemes, NO security block.

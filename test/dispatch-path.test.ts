@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { kitCalls } from "../src/generate.js";
+import { kitCalls } from "../src/legacy-emit/docs.js";
 import { runLocalCheck } from "../src/check.js";
 
 // apis.guru AWS class: colliding ops keyed as /#Action=Name or /#X-Amz-Target=Svc.Op.

@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runTs, type Step } from "../src/harness.js";
 import { MultipartUpload } from "../src/formbody.js";
 import { pythonArgv } from "../src/python-floor.js";

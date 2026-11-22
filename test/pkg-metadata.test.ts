@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { irSha256Of } from "../src/release-artifacts.js";
 import { strictTypeErrors } from "../src/typecheck.js";

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
-import { validateValue } from "../src/generate.js";
+import { validateValue } from "../src/legacy-emit/shared.js";
 import { parseOpenApi } from "./helpers/compat.js";
 import { listItemsPath } from "../src/schema.js";
 import { startReferenceServer } from "../src/serve.js";

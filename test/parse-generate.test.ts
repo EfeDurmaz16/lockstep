@@ -4,7 +4,8 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName, validateValue } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
+import { validateValue } from "../src/legacy-emit/shared.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");

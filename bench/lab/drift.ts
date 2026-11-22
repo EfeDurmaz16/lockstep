@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseOpenApi, generateSurfaces } from "./compat.js";
-import { clientClassName } from "../../src/generate.js";
+import { clientClassName } from "../../src/legacy-emit/plan.js";
 import { writeGenerated } from "../../src/write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "../../src/harness.js";
 import { startWidgetServer } from "../../examples/widget/server.js";

@@ -12,7 +12,7 @@ import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
 import { cursorFromPage } from "../../src/paginate.js";
 import { generateSurfaces, parseOpenApi } from "./compat.js";
-import { clientClassName } from "../../src/generate.js";
+import { clientClassName } from "../../src/legacy-emit/plan.js";
 import type { ApiIR } from "../../src/ir.js";
 import { BENCHMARK_PAIRS, sliceIr } from "./kit-benchmark.js";
 import { packageRoot } from "../../src/project.js";

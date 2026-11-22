@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { proposeScenarios, scenarioInputGaps } from "../src/propose.js";
 import { spawnPython } from "../src/python-floor.js";

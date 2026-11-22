@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { kitIdentity } from "../src/client/identity.js";
-import { asyncClientClassName, clientClassName, kitVersion } from "../src/generate.js";
+import { asyncClientClassName, clientClassName, kitVersion } from "../src/legacy-emit/plan.js";
 import { packageNames } from "../src/package-artifacts.js";
 import { goPackageName } from "../src/go/names.js";
 import { goModulePath } from "../src/go/emit.js";

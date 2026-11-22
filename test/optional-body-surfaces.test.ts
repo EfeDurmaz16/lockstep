@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { buildSurfacePlan } from "./helpers/compat.js";
 import { spawnPython } from "../src/python-floor.js";
 import { strictTypeErrors } from "../src/typecheck.js";

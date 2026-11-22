@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { kitCalls } from "../src/generate.js";
+import { kitCalls } from "../src/legacy-emit/docs.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";

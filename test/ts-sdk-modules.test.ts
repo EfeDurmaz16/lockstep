@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { compileTsSdkModules, linkTsSdkModules, splitMarkedTsSdk } from "../src/ts-sdk-modules.js";
 import { strictTypeErrors } from "../src/typecheck.js";

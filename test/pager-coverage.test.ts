@@ -7,7 +7,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runTs, type Step } from "../src/harness.js";
 import { proposeScenarios } from "../src/propose.js";
 import { spawnPython } from "../src/python-floor.js";

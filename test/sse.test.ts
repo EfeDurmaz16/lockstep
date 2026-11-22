@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { compare, runHttp, runPython, runTs, type Observation, type Step } from "../src/harness.js";
 import { compareEvents, parseSseEvents, REFERENCE_STREAM_EVENTS } from "../src/sse.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { pythonEntryPath } from "../src/py-sdk/entry.js";
 import { startReferenceServer } from "../src/serve.js";
