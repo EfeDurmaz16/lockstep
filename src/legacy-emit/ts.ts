@@ -239,9 +239,13 @@ export function tsContractReturn(op: Operation, typeAliases: Map<string, string>
  * page. The row pager then reads rows off the walker, so both see the same requests.
  */
 export function tsPagesWalker(text: string, primary: string, pages: string, pageType: string, item: string): string {
-  const head = new RegExp(`^  async \\*${primary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\((.*)\\): AsyncGenerator<.*> \\{$`, "m").exec(text);
+  // The row type may span lines (an inline object with doc comments), so the head ends at the first `> {` that
+  // closes a line, not at the end of the line it starts on.
+  const head = new RegExp(`^  async \\*${primary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\((.*)\\): AsyncGenerator<`, "m").exec(text);
   if (!head) return text;
-  const bodyStart = head.index + head[0].length;
+  const close = text.indexOf("> {\n", head.index + head[0].length);
+  if (close < 0) return text;
+  const bodyStart = close + "> {".length;
   const bodyEnd = text.indexOf("\n  }\n", bodyStart);
   const body = text.slice(bodyStart, bodyEnd);
   const rowLoop = "for (const row of rows) yield row;";
