@@ -5,7 +5,7 @@ import { programIndex } from "../src/read/eval/program.js";
 import { readSdk } from "../src/read/index.js";
 import { judgedRequests, type SdkModel } from "../src/read/model.js";
 import { fn, program } from "./fixtures/read/eval/build.js";
-import { withFixtureCopy } from "./helpers/read.js";
+import { readSnippetModel, withFixtureCopy } from "./helpers/read.js";
 
 // The client graph on Python: from the client class the package exports, through constructed fields,
 // typed field declarations and string-keyed service tables read by __getattr__, to the request facts.
@@ -60,5 +60,40 @@ describe("client graph: stripe-python StripeClient (17.0.0 excerpt)", () => {
     expect(model.graphShare).toBeLessThan(0.8);
     expect(model.abstain?.code).toBe("call-style-unread");
     expect(model.abstain?.detail).toMatch(/self\._client\.raw_request \(4\)$/);
+  });
+});
+
+// Resend's shape (resend-node): every resource keeps the client in a constructor parameter property, and the
+// client holds an alias (this.audiences = this.segments). The alias walk once followed audiences.resend back
+// into the client and re-expanded it under every prefix, so resend-node listed 50,000 call paths
+// (audiences.resend.contacts.resend.segments...) and `read --json` printed 79 MB.
+describe("client graph: a resource that holds its client", () => {
+  const RESEND_SHAPE = {
+    "package.json": '{ "name": "resend-shape", "version": "1.0.0", "main": "index.ts" }\n',
+    "index.ts": [
+      "class Segments {",
+      "  constructor(private readonly resend: Resend) {}",
+      "  create(name: string) { return this.resend.post(\"/segments\", { name }); }",
+      "}",
+      "class Contacts {",
+      "  constructor(private readonly resend: Resend) {}",
+      "  create(email: string) { return this.resend.post(\"/contacts\", { email }); }",
+      "}",
+      "export class Resend {",
+      "  readonly segments = new Segments(this);",
+      "  readonly audiences = this.segments;",
+      "  readonly contacts = new Contacts(this);",
+      "  constructor(readonly key: string) {}",
+      "  async post(path: string, body: unknown) { return fetch(`https://api.resend.test${path}`, { method: \"POST\", body: JSON.stringify(body) }); }",
+      "}",
+      "",
+    ].join("\n"),
+  };
+
+  it("walks an alias once and never back into a class already on the path", async () => {
+    const model = await readSnippetModel("ts", RESEND_SHAPE);
+    expect(model.methods.map((method) => method.callPath).sort()).toEqual(["audiences.create", "contacts.create", "post", "segments.create"]);
+    expect(model.methods.find((method) => method.callPath === "audiences.create")?.aliasOf).toBe("segments.create");
+    expect(reach(model)["audiences.create"]).toEqual(["POST /segments"]);
   });
 });

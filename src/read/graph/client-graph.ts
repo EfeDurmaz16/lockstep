@@ -214,7 +214,8 @@ class Walk {
   readonly methodFns: FnIR[] = [];
   private readonly expanded = new Set<string>();
   private readonly paths = new Set<string>();
-  private readonly queue: Array<{ cls: ClassIR; prefix: string; statics: boolean; aliasOf?: string }> = [];
+  /** `chain`: the classes from the entry down to this one, so a walk never re-enters a class on its own path. */
+  private readonly queue: Array<{ cls: ClassIR; prefix: string; statics: boolean; aliasOf?: string; chain: readonly string[] }> = [];
   private readonly emittedBySite = new Map<string, RequestFact>();
   private readonly emittedIds: Set<string> | undefined;
 
@@ -275,10 +276,15 @@ class Walk {
     return names.map((name) => this.classNamed(name.split(".").pop() ?? name, fromFile)).find((found) => found !== undefined);
   }
 
-  enqueue(cls: ClassIR | undefined, prefix: string, statics: boolean, aliasOf?: string): void {
+  /**
+   * A class to expand at a prefix. A class already on the path that leads here is a back reference (a resource
+   * that keeps its client: `constructor(private readonly resend: Resend)`), never a resource: walking it again
+   * under an alias re-expanded the whole client below every prefix (audiences.resend.segments.resend...).
+   */
+  enqueue(cls: ClassIR | undefined, prefix: string, statics: boolean, aliasOf?: string, chain: readonly string[] = []): void {
     if (!cls || this.expanded.size >= MAX_CLASSES) return;
-    if (prefix.split(".").length > MAX_PATH_SEGMENTS) return;
-    this.queue.push({ cls, prefix, statics, ...(aliasOf !== undefined ? { aliasOf } : {}) });
+    if (prefix.split(".").length > MAX_PATH_SEGMENTS || chain.includes(cls.id)) return;
+    this.queue.push({ cls, prefix, statics, ...(aliasOf !== undefined ? { aliasOf } : {}), chain });
   }
 
   /** A class and its bases, nearest first. */
@@ -373,28 +379,29 @@ class Walk {
   }
 
   /** One class at one prefix: its methods, then the resources it holds. Under an alias every path names the original's. */
-  expand(cls: ClassIR, prefix: string, statics: boolean, aliasOf?: string): void {
+  expand(cls: ClassIR, prefix: string, statics: boolean, aliasOf: string | undefined, chain: readonly string[]): void {
     for (const fn of this.callable(cls, statics)) this.addMethod(join(prefix, fn.name), fn, aliasOf !== undefined ? join(aliasOf, fn.name) : undefined);
     if (statics) return;
+    const below = [...chain, cls.id];
     for (const one of this.hierarchy(cls)) {
       for (const field of one.fields) {
         if (!isPublicName(field.name)) continue;
         const built = field.value ? this.classBuiltBy(field.value, one.file) : undefined;
         const typed = !built && field.type ? this.classNamed(field.type, one.file) : undefined;
         const resource = built ?? typed;
-        this.enqueue(resource, join(prefix, field.name), false, aliasOf !== undefined ? join(aliasOf, field.name) : undefined);
+        this.enqueue(resource, join(prefix, field.name), false, aliasOf !== undefined ? join(aliasOf, field.name) : undefined, below);
         // Resend sets this.audiences = this.segments: the same resource under a second name, walked again as an alias.
         const target = resource ? undefined : this.aliasTarget(one, field);
         const original = target ? one.fields.find((other) => other.name === target) : undefined;
         const aliased = original?.value ? this.classBuiltBy(original.value, one.file) : original?.type ? this.classNamed(original.type, one.file) : undefined;
-        if (target && aliased) this.enqueue(aliased, join(prefix, field.name), false, join(aliasOf ?? prefix, target));
+        if (target && aliased) this.enqueue(aliased, join(prefix, field.name), false, join(aliasOf ?? prefix, target), below);
       }
       for (const getter of one.getters) {
         if (!isPublicName(getter.name)) continue;
         for (const value of getter.returns) {
           const built = this.classBuiltBy(value, one.file);
           if (built) {
-            this.enqueue(built, join(prefix, getter.name), false, aliasOf !== undefined ? join(aliasOf, getter.name) : undefined);
+            this.enqueue(built, join(prefix, getter.name), false, aliasOf !== undefined ? join(aliasOf, getter.name) : undefined, below);
             break;
           }
         }
@@ -404,7 +411,7 @@ class Walk {
       if (table?.k === "obj") {
         for (const entry of table.entries) {
           if (!isPublicName(entry.key)) continue;
-          this.enqueue(this.lazyTarget(literalsOf(entry.value), one.file), join(prefix, entry.key), false, aliasOf !== undefined ? join(aliasOf, entry.key) : undefined);
+          this.enqueue(this.lazyTarget(literalsOf(entry.value), one.file), join(prefix, entry.key), false, aliasOf !== undefined ? join(aliasOf, entry.key) : undefined, below);
         }
       }
     }
@@ -417,7 +424,7 @@ class Walk {
       const key = next.aliasOf !== undefined ? `${next.cls.id}|${next.statics}|alias:${next.prefix}` : `${next.cls.id}|${next.statics}`;
       if (this.expanded.has(key)) continue;
       this.expanded.add(key);
-      this.expand(next.cls, next.prefix, next.statics, next.aliasOf);
+      this.expand(next.cls, next.prefix, next.statics, next.aliasOf, next.chain);
     }
   }
 
