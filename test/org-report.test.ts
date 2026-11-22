@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isFinding } from "../src/findings/index.js";
 import { deriveFacts, FACT_KINDS, type NotComparedReason, type OrgFact } from "../src/org/facts.js";
 import { groupFamilies, familyStem, orgTokensOf } from "../src/org/family.js";
 import { buildFactsReport, toJson } from "../src/org/report/facts.js";
@@ -205,6 +206,8 @@ describe("org fact rules", () => {
     expect(new Set(facts.map((fact) => fact.kind))).toEqual(new Set(FACT_KINDS));
     for (const fact of facts) {
       expect(fact.finding).toMatchObject({ tool: "org", severity: "info", kind: fact.kind });
+      // The kernel's own check: "org" must be in TOOLS, not only in the Tool type.
+      expect(isFinding(fact.finding), fact.kind).toBe(true);
       expect(fact.finding.code).toMatch(/^LS-ORG-/);
       expect(fact.finding.claim).toBe(factSentence(fact));
       if (fact.shown) expect(fact.finding.evidence.filter((row) => row.file?.startsWith("https://")).length).toBeGreaterThanOrEqual(2);
