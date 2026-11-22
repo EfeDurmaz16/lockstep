@@ -548,3 +548,27 @@ describe("resource words that split oddly", () => {
     expect(mapSurface(spec, surface)[0]).toMatchObject({ target: "OAuthGrants.list", confidence: "high" });
   });
 });
+
+describe("namespaces that only group other resources", () => {
+  // openai's admin and beta hold no method of their own: admin.organization.users.list sending GET
+  // /organization/users names no other resource, and responses.create, not beta.responses.create, is the
+  // method for POST /responses when both send it.
+  const route = (verb: "GET" | "POST", path: string) => ({ verb, path, shape: `${verb} ${path}`, file: "x.ts", line: 1, binding: { holes: [] }, via: [] });
+  const method = (path: string, verb: "GET" | "POST", url: string) => ({ path, impl: path, params: [], routes: [route(verb, url)], unread: [] });
+  it("reads their words as no stranger, and prefers the method outside them on a tie", () => {
+    const ir = loadOpenApi(join(FIX, "cross.yaml"));
+    const op = ir.resources.flatMap((resource) => resource.operations).find((entry) => entry.id === "listEmails")!;
+    const spec = { ...ir, resources: [{ ...ir.resources[0]!, operations: [
+      { ...op, id: "listUsers", method: "get" as const, path: "/organization/users" },
+      { ...op, id: "createResponse", method: "post" as const, path: "/responses" },
+    ] }] };
+    const surface: SdkSurface = {
+      language: "ts", ecosystem: "local", package: "x", root: ".", importPath: "x", entry: { kind: "module" },
+      methods: [method("admin.organization.users.list", "GET", "/organization/users"), method("beta.responses.create", "POST", "/responses"), method("responses.create", "POST", "/responses"), method("responses.retrieve", "GET", "/responses/{id}")],
+      extraction: { callSites: 4, unparsed: 0, ratio: 1 }, notes: [],
+    };
+    const rows = mapSurface(spec, surface);
+    expect(rows.find((row) => row.operationId === "listUsers")).toMatchObject({ target: "admin.organization.users.list", confidence: "high" });
+    expect(rows.find((row) => row.operationId === "createResponse")).toMatchObject({ target: "responses.create", confidence: "high" });
+  });
+});

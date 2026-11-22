@@ -862,10 +862,14 @@ const FREE_BUILTINS = new Map<string, Builtin>([
  * - Stainless Python: path_template("/files/{file_id}", file_id=file_id) is a brace format.
  * - Speakeasy TypeScript: pathToFunc("/accounts/{id}/transfers")(pathParams) fills each {name} from the
  *   params object, and encodeSimple("id", payload.id, opts) is the value it encodes.
+ * - Stainless TypeScript: multipartFormRequestOptions({ body, ...options }, client) and its maybe- form send
+ *   the same options with the body as multipart form fields under the same keys: the options object itself.
  */
-type RuntimeHelper = { generator: string; kind: "brace" | "curried-template" | "second" };
+type RuntimeHelper = { generator: string; kind: "brace" | "curried-template" | "second" | "first" };
 const RUNTIME_HELPERS = new Map<string, RuntimeHelper>([
   ["path_template", { generator: "stainless", kind: "brace" }],
+  ["multipartFormRequestOptions", { generator: "stainless", kind: "first" }],
+  ["maybeMultipartFormRequestOptions", { generator: "stainless", kind: "first" }],
   ["pathToFunc", { generator: "speakeasy", kind: "curried-template" }],
   ["encodeSimple", { generator: "speakeasy", kind: "second" }],
 ]);
@@ -1232,6 +1236,7 @@ function runtimeHelper(call: CallExpr, env: EvalEnv): Value | undefined {
   const helper = helperNamed(call.callee, env);
   if (!helper || !first || first.spread || first.name !== undefined) return undefined;
   if (helper.kind === "second") return call.args[1] && !call.args[1].spread ? strValue(toStr(evaluate(call.args[1].value, env))) : undefined;
+  if (helper.kind === "first") return evaluate(first.value, env);
   if (helper.kind === "brace") return evalFmt({ k: "fmt", style: "brace", template: first.value, args: call.args.slice(1) }, env);
   return undefined;
 }

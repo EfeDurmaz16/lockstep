@@ -59,10 +59,12 @@ export function pathWords(path: string): Set<string> {
 }
 
 /** Resource words of a method path: contacts.segments.add gives contact, segment; listNotes gives note. */
-export function methodWords(path: string): string[] {
+export function methodWords(path: string, groupings?: ReadonlySet<string>): string[] {
   const parts = path.split(".").filter(Boolean);
   const words: string[] = [];
   parts.forEach((part, index) => {
+    // A namespace that only groups others (groupingsOf) names no resource.
+    if (groupings && index < parts.length - 1 && groupings.has(parts.slice(0, index + 1).join("."))) return;
     const split = identWords(part);
     const keep = index === parts.length - 1 ? split.filter((word) => !VERB_WORDS.has(word)) : split;
     words.push(...keep.map(stem));
@@ -134,20 +136,41 @@ interface Fit {
   matchedBy: "exact" | "base-path";
 }
 
-function fitOf(op: Operation, method: SdkMethod, route: SdkRoute, matchedBy: Fit["matchedBy"]): Fit {
+/**
+ * Namespaces of the surface that hold no method of their own, only other namespaces: openai's `admin` and
+ * `beta` (admin.organization.users.list, beta.assistants.create). They group resources and name none, so
+ * their words are no stranger to a path. A namespace with a method of its own (emails, with emails.send)
+ * names a resource, and `emails.attachments.list` sending GET /emails still names another one.
+ */
+function groupingsOf(surface: SdkSurface): ReadonlySet<string> {
+  const parents = new Set<string>();
+  const prefixes = new Set<string>();
+  for (const method of surface.methods) {
+    const parts = method.path.split(".").filter(Boolean);
+    parents.add(parts.slice(0, -1).join("."));
+    for (let end = 1; end < parts.length; end += 1) prefixes.add(parts.slice(0, end).join("."));
+  }
+  return new Set([...prefixes].filter((prefix) => !parents.has(prefix)));
+}
+
+function fitOf(op: Operation, method: SdkMethod, route: SdkRoute, matchedBy: Fit["matchedBy"], groupings: ReadonlySet<string> = new Set()): Fit {
   const path = pathWords(op.path);
   const words = methodWords(method.path);
+  const naming = groupings.size ? new Set(methodWords(method.path, groupings)) : undefined;
   const corroborated = words.some((word) => path.has(word));
   // A joined word (inboxthreademail from InboxThreadEmails) is no stranger when each of its words is in the path.
   const joined = new Map(method.path.split(".").slice(0, -1).map((part) => identWords(part)).filter((split) => split.length > 1).map((split) => [stem(split.join("")), split.map(stem)] as const));
   // OAuthGrants splits into o, auth, grants: "auth" is part of the path word oauth, not another resource.
   const inPathWord = (word: string): boolean => word.length >= 4 && [...path].some((entry) => entry.length > word.length && (entry.startsWith(word) || entry.endsWith(word)));
-  const strangers = words.filter((word) => !path.has(word) && !inPathWord(word) && !(joined.get(word)?.every((part) => path.has(part) || inPathWord(part)) ?? false));
+  const strangers = words.filter((word) => (naming === undefined || naming.has(word)) && !path.has(word) && !inPathWord(word) && !(joined.get(word)?.every((part) => path.has(part) || inPathWord(part)) ?? false));
   let score = 0;
   if (route.via.length === 0) score += 4;
   if (!method.aliasOf) score += 2;
   if (corroborated) score += 3;
   score -= 2 * strangers.length;
+  // A grouping namespace's words are no stranger, but a method without them is the plainer one
+  // (responses.create over beta.responses.create when both send POST /responses).
+  if (naming) score -= words.filter((word) => !naming.has(word) && !path.has(word)).length;
   if (!method.isAsync || method.path.endsWith("_async") === false) score += 0;
   if (/_async$|Async$/.test(method.path)) score -= 1;
   if (leafVerbAgrees(op, method)) score += 1;
@@ -243,7 +266,7 @@ function baseOf(op: Operation): Base {
 }
 
 /** Pass 1: the method that sends this operation's route, if any. */
-function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof indexRoutes>, prefix: string): { row: OperationMapping; method: SdkMethod } | undefined {
+function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof indexRoutes>, prefix: string, groupings: ReadonlySet<string> = new Set()): { row: OperationMapping; method: SdkMethod } | undefined {
   const hits = index.get(routeKey(op.method, op.path)) ?? [];
   if (!hits.length) return undefined;
   const exact = hits.filter((hit) => hit.matchedBy === "exact");
@@ -251,7 +274,7 @@ function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof
   // Last, between two alternatives of one method's send (`/contacts/${o.email ? o.email : o.id}`): the one whose holes the spec names.
   const named = (fit: Fit): number => Number(holeNames(fit.route.path) === holeNames(op.path));
   const fits = pool
-    .map((hit) => fitOf(op, hit.method, hit.route, hit.matchedBy))
+    .map((hit) => fitOf(op, hit.method, hit.route, hit.matchedBy, groupings))
     .sort((a, b) => b.score - a.score || a.method.path.length - b.method.path.length || a.method.path.localeCompare(b.method.path) || named(b) - named(a));
   const best = fits[0]!;
   // The same implementation reached by a second path (InboxThreadEmails.list and
@@ -312,12 +335,13 @@ function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof
 export function mapSurface(ir: ApiIR, surface: SdkSurface): OperationMapping[] {
   const prefix = serverPrefix(ir);
   const index = indexRoutes(surface, prefix);
+  const groupings = groupingsOf(surface);
   const ops = opsOf(ir);
   const rows = new Map<string, OperationMapping>();
   /** Methods that serve an operation by the route they send. They are that operation's, and nothing else's drift. */
   const claimed = new Set<SdkMethod>();
   for (const op of ops) {
-    const found = byRouteRow(op, surface, index, prefix);
+    const found = byRouteRow(op, surface, index, prefix, groupings);
     if (!found) continue;
     rows.set(op.id, found.row);
     claimed.add(found.method);
