@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ProducerOutput } from "../src/read/assemble.js";
 import { listSourceFiles } from "../src/read/files.js";
@@ -122,6 +124,17 @@ describe("readTables", () => {
       ["ENDPOINTS.options", "verb-unknown", "record-method-path"],
     ]);
     expect(routes(out)).not.toContain("PUT /not/a/row");
+  });
+
+  it("names a row nothing names by its file stem and line", () => {
+    const dir = mkdtempSync(join(tmpdir(), "read-tables-"));
+    try {
+      writeFileSync(join(dir, "routes.ts"), '// Synthetic.\nexport default [\n  "GET /notes",\n  "POST /notes",\n  "GET /notes/{id}",\n  "PATCH /notes/{id}",\n  "DELETE /notes/{id}",\n];\n');
+      const out = readTables(listSourceFiles(dir).files);
+      expect(out.requests.map((fact) => `${fact.impl} ${fact.verb} ${fact.pathTemplate}`)).toEqual(["routes:3 GET /notes", "routes:4 POST /notes", "routes:5 GET /notes/{id}", "routes:6 PATCH /notes/{id}", "routes:7 DELETE /notes/{id}"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

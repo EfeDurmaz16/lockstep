@@ -321,4 +321,10 @@ describe("paths a caller cannot see in full, and what is no request", () => {
       "GET /teams/{team}/members Api.list callback>self-call>ts/fetch",
     ]);
   });
+
+  it("cuts a long unread site's snippet to 160 characters, ending in ...", async () => {
+    const long = "x".repeat(300);
+    const model = await readSnippetModel("js", { "client.js": `// Synthetic.\nclass A {\n  go(p) { return fetch("https://api.example.test/${long}/" + p.id, { method: p.verb }); }\n}\nmodule.exports = { A };\n` });
+    expect(model.unread.map((site) => [site.reason, site.snippet.length, site.snippet.endsWith("x...")])).toEqual([["verb-unknown", 160, true]]);
+  });
 });
