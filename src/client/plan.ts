@@ -218,13 +218,13 @@ function engineKey(input: NameInput): string {
 
 /** Path parameters in the order the route names them; one the route does not name keeps its declared place after. */
 function pathOrder(node: OperationNode): ParamDecl[] {
-  const at = (param: ParamDecl): number => {
+  const routeOffset = (param: ParamDecl): number => {
     const found = node.route.path.indexOf(`{${param.wire}}`);
     return found < 0 ? Number.MAX_SAFE_INTEGER : found;
   };
   return node.params
     .filter((param) => param.in === "path")
-    .map((param, declared) => ({ param, declared, at: at(param) }))
+    .map((param, declared) => ({ param, declared, at: routeOffset(param) }))
     .sort((left, right) => left.at - right.at || left.declared - right.declared)
     .map((row) => row.param);
 }

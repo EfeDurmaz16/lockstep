@@ -693,20 +693,20 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
   const put = (field: Omit<WireField, "symbols">, name: string): void => {
     out.set(field.id, symbol(name, [name], "path", false));
   };
-  const at = (location: WireField["in"]): Omit<WireField, "symbols">[] => fields.filter((field) => field.in === location);
+  const fieldsAtLocation = (location: WireField["in"]): Omit<WireField, "symbols">[] => fields.filter((field) => field.in === location);
   const id = scope === "command" ? "cli" : profile.id;
   switch (id) {
     case "ts": {
       const used = new Set<string>(TS_OPERATION_CONTROL_NAMES);
-      for (const field of at("path")) put(field, takeCounted(jsIdent(field.wire), used));
+      for (const field of fieldsAtLocation("path")) put(field, takeCounted(jsIdent(field.wire), used));
       for (const field of fields) if (field.in !== "path") put(field, field.wire);
       return out;
     }
     case "python": {
       const used = new Set<string>(PY_OPERATION_CONTROL_NAMES);
-      for (const field of at("path")) put(field, takeCounted(memberAlias(field.wire, "python"), used));
+      for (const field of fieldsAtLocation("path")) put(field, takeCounted(memberAlias(field.wire, "python"), used));
       for (const location of ["body", "query", "header", "cookie"] as const) {
-        for (const field of at(location)) {
+        for (const field of fieldsAtLocation(location)) {
           if (field.id === "body") continue;
           if (location === "header" && field.wire.toLowerCase() === IDEMPOTENCY_HEADER) continue;
           put(field, takeCounted(memberAlias(field.wire, "python"), used));
@@ -716,7 +716,7 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
     }
     case "go": {
       const locals = new Set<string>();
-      for (const field of at("path")) {
+      for (const field of fieldsAtLocation("path")) {
         let local = profile.spell(words(field.wire), "param");
         while (locals.has(local)) local = `${local}2`;
         locals.add(local);
@@ -744,9 +744,9 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
         flags.add(candidate);
         return candidate;
       };
-      for (const field of at("path")) put(field, take(field.wire, "path"));
-      for (const field of at("query")) put(field, owned?.limitWire !== undefined && field.wire === owned.limitWire ? take("page-size", "query") : take(field.wire, "query"));
-      for (const field of at("header")) {
+      for (const field of fieldsAtLocation("path")) put(field, take(field.wire, "path"));
+      for (const field of fieldsAtLocation("query")) put(field, owned?.limitWire !== undefined && field.wire === owned.limitWire ? take("page-size", "query") : take(field.wire, "query"));
+      for (const field of fieldsAtLocation("header")) {
         if (field.wire.toLowerCase() === IDEMPOTENCY_HEADER) {
           flags.add("idempotency-key");
           put(field, "idempotency-key");
@@ -754,8 +754,8 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
           put(field, take(field.wire, "header"));
         }
       }
-      for (const field of at("cookie")) put(field, take(field.wire, "cookie"));
-      if (!owned?.binaryBody) for (const field of at("body")) if (field.id !== "body") put(field, take(field.wire, "body"));
+      for (const field of fieldsAtLocation("cookie")) put(field, take(field.wire, "cookie"));
+      if (!owned?.binaryBody) for (const field of fieldsAtLocation("body")) if (field.id !== "body") put(field, take(field.wire, "body"));
       return out;
     }
     case "mcp": {

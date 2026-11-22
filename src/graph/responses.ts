@@ -93,9 +93,9 @@ export interface MediaChoice {
  */
 export function successMedia(content: readonly MediaChoice[], dialect: Dialect): { index: number; mediaType?: string } | undefined {
   if (dialect === "swagger2") return content.length && content[0]!.schema ? { index: 0 } : undefined;
-  const at = (key: string): number => content.findIndex((entry) => entry.mediaType === key);
-  const plain = at("application/json");
-  const json = plain >= 0 ? plain : at("application/json; charset=utf-8");
+  const mediaIndexOf = (key: string): number => content.findIndex((entry) => entry.mediaType === key);
+  const plain = mediaIndexOf("application/json");
+  const json = plain >= 0 ? plain : mediaIndexOf("application/json; charset=utf-8");
   if (json >= 0 && content[json]!.schema) return { index: json };
   const versioned = content
     .map((entry, index) => ({ entry, index }))
@@ -108,7 +108,7 @@ export function successMedia(content: readonly MediaChoice[], dialect: Dialect):
     const newest = versioned.slice().sort((a, b) => dateOf(b.entry.mediaType).localeCompare(dateOf(a.entry.mediaType)))[0]!;
     return { index: newest.index, mediaType: newest.entry.mediaType };
   }
-  const sse = at("text/event-stream");
+  const sse = mediaIndexOf("text/event-stream");
   if (sse >= 0 && content[sse]!.schema) return { index: sse };
   const nonJson = content.findIndex((entry) => {
     const base = (entry.mediaType.split(";")[0] ?? "").trim().toLowerCase();
