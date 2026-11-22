@@ -323,14 +323,22 @@ export const t3 = defineCriterion({
 export const t4 = defineCriterion({
   id: "mcp/T4",
   area: "mcp",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
   subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.cloudflare("src/tools/search.ts", 24, "types and examples in the catalog"), ref.spec("docs/docs/2026-07-28/develop/clients/client-best-practices.mdx", 177, "typed API from schemas")],
-  applies: noServer,
+  applies(ctx) {
+    if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
+    // v3: the row's rule starts "In code mode". An exemplar whose bindings declare a server with one
+    // tool per operation and no code mode has no such surface (rule 7): not-applicable, where v2 said
+    // unknown. A kit always has the surface, and an exemplar bound as code mode is run.
+    const mode = ctx.subject.manifest?.packages.mcp?.mode as string | undefined;
+    if (ctx.subject.kind === "exemplar" && mode !== undefined && mode !== "code") return { na: `the server has no code mode (its bindings declare mode ${mode}: one tool per operation); T4 covers code mode only` };
+    return true;
+  },
   async run(ctx) {
     const evidence: EvidenceRef[] = [];
     // v2: when the default surface is granular, the code or search surface the server documents is the one judged.
