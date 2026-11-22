@@ -19,6 +19,18 @@ import { runProcess } from "../../core/proc.js";
 export const MODERN = "2026-07-28";
 export const LEGACY = "2025-11-25";
 export const CANARY = "bench-mcp-canary-7f3a";
+/**
+ * Every server runs behind a dead proxy for any host but the loopback (the exemplar hosts' rule):
+ * a server that ignores the base URL, or phones home with its own telemetry, fails locally instead of
+ * reaching the network. The recording servers listen on 127.0.0.1, which NO_PROXY lets through.
+ */
+export const NO_EGRESS: Record<string, string> = {
+  HTTP_PROXY: "http://127.0.0.1:9",
+  HTTPS_PROXY: "http://127.0.0.1:9",
+  ALL_PROXY: "http://127.0.0.1:9",
+  NO_PROXY: "127.0.0.1,localhost,::1",
+  NODE_USE_ENV_PROXY: "1",
+};
 
 export interface McpTool {
   name: string;
@@ -79,7 +91,7 @@ export interface McpSession {
   send(method: string, params?: Record<string, unknown>): { id: number; reply: Promise<RpcReply | undefined> };
   notify(method: string, params?: Record<string, unknown>): void;
   /** tools/call with a script on the recording server, collecting the requests the call caused. */
-  call(name: string, args: Record<string, unknown>, options?: { script?: Script; timeoutMs?: number; waitMs?: number }): Promise<CallOutcome>;
+  call(name: string, args: Record<string, unknown>, options?: { script?: Script; timeoutMs?: number; waitMs?: number; meta?: Record<string, unknown> }): Promise<CallOutcome>;
   stdoutLines: string[];
   /** Requests and notifications the server sent to this client. */
   serverRequests: Array<{ id?: number | string; method: string; params?: Record<string, unknown> }>;
@@ -127,6 +139,7 @@ async function serverEnv(ctx: RunContext, info: LaunchInfo, launch: McpLaunch): 
   mkdirSync(home, { recursive: true });
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(safeHostEnv())) if (value !== undefined) env[name] = value;
+  Object.assign(env, NO_EGRESS);
   env.HOME = home;
   env.XDG_CONFIG_HOME = join(home, ".config");
   const baseUrl = launch.baseUrl ?? (await ctx.server()).url;
@@ -271,7 +284,7 @@ export async function openMcp(ctx: RunContext, launch: McpLaunch = {}): Promise<
       const window = `mcp-${sessionSeq}-${callSeq}-${Math.random().toString(16).slice(2, 6)}`;
       server.openWindow(window);
       const started = performance.now();
-      const reply = await request("tools/call", { name, arguments: args }, options.timeoutMs ?? 30_000);
+      const reply = await request("tools/call", { name, arguments: args, ...(options.meta ? { _meta: options.meta } : {}) }, options.timeoutMs ?? 30_000);
       // closeWindow waits for in-flight requests; a hung request is cut off after waitMs.
       const wire = await server.closeWindow({ maxWaitMs: options.waitMs ?? 3_000 });
       const ms = Math.round(performance.now() - started);
@@ -307,13 +320,33 @@ export async function withMcp<T>(ctx: RunContext, launch: McpLaunch, fn: (sessio
   }
 }
 
-/** The server's --help text (stdout and stderr), or "" when it has none. */
+/**
+ * The command that starts the server, when the bin is a command set whose top-level --help lists
+ * it ("mcp   Start a local Sentry MCP server"): its flags are documented under `<bin> <command> --help`.
+ */
+export function serverCommand(help: string): string | undefined {
+  for (const line of help.split("\n")) {
+    const match = /^\s{2,}([a-z][a-z0-9-]*)\s{2,}(.*)$/.exec(line);
+    if (match && /\b(start|run|serve)s?\b/i.test(match[2]!) && /\bMCP\b/i.test(match[2]!) && /\bserver\b|\bover stdio\b/i.test(match[2]!)) return match[1];
+  }
+  return undefined;
+}
+
+/**
+ * The server's --help text (stdout and stderr), or "" when it has none. When the top-level help
+ * names a command that starts the server, that command's --help is appended: the flags and env
+ * names an operator configures the server with live there.
+ */
 export async function helpText(ctx: RunContext, root?: string): Promise<string> {
   const info = launchInfo(ctx, root);
   if (!info) return "";
   const env = await serverEnv(ctx, info, { credential: null });
   const result = await runProcess(info.command, [...info.argv, "--help"], { env, cwd: ctx.scratch, timeoutMs: 15_000 });
-  return `${result.stdout}\n${result.stderr}`;
+  const top = `${result.stdout}\n${result.stderr}`;
+  const command = serverCommand(top);
+  if (!command) return top;
+  const sub = await runProcess(info.command, [...info.argv, command, "--help"], { env, cwd: ctx.scratch, timeoutMs: 15_000 });
+  return `${top}\n${sub.stdout}\n${sub.stderr}`;
 }
 
 /** Whether --help documents a flag (exact token). */
@@ -342,6 +375,20 @@ export function granularOption(help: string): string[] | undefined {
     if (bare) return [bare[1]!];
   }
   return undefined;
+}
+
+/**
+ * The documented option that switches to a smaller search, meta or code surface, as arguments: a
+ * choice of a valued option ("--mode <tools|search>"), or a flag named for it ("--dynamic-toolsets").
+ */
+export function searchOption(help: string): string[] | undefined {
+  for (const line of help.split("\n")) {
+    const option = /(--[a-z][a-z0-9-]*)\s+<([^>]+)>/i.exec(line);
+    const choice = option?.[2]!.split("|").map((value) => value.trim()).find((value) => /^(search|code|codemode|code-mode|meta)$/i.test(value));
+    if (option && choice) return [option[1]!, choice];
+  }
+  const flag = /^\s*\[?(--(?:search|meta|code-?mode|dynamic-toolsets|search-mode))\b(?!-)/im.exec(help);
+  return flag ? [flag[1]!] : undefined;
 }
 
 /** The text content of a tool result, joined. */

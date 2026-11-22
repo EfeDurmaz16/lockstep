@@ -8,7 +8,7 @@ import { replaceInFiles } from "../../core/mutation.js";
 import { readIr } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { declarationFiles, examplesOf, importPath, tscCheck, tsPackage } from "./support.js";
+import { clientImport, declarationFiles, examplesOf, importPath, tscCheck, tsPackage } from "./support.js";
 
 function describedParams(root: string): string[] {
   const ir = readIr(root);
@@ -26,7 +26,10 @@ function describedParams(root: string): string[] {
 export const d2 = defineCriterion({
   id: "ts-sdk/D2",
   area: "ts-sdk",
-  version: 1,
+  // v2: the harness imports the client as its declarations export it (clientImport) and declares it
+  // under every receiver name the examples call it by (client, or the lower-cased client name such as
+  // stripe); v1 imported it by name and stopped on stripe-node with TS2693.
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -48,10 +51,15 @@ export const d2 = defineCriterion({
     const rows = (ctx.subject.manifest?.operations ?? []).filter((row) => row.ts);
     const uncovered = rows.filter((row) => !unique.some((example) => example.code.includes(`.${row.ts!.path.join(".")}(`))).map((row) => row.key);
 
+    const imported = await clientImport(ctx.scratch, ctx.subject, pkg.clientExport);
+    if (!imported) return ctx.unknown(`the client class ${pkg.clientExport} cannot be imported from the declarations`);
+    const receivers = new Set(["client"]);
+    const lower = pkg.clientExport.charAt(0).toLowerCase() + pkg.clientExport.slice(1);
+    for (const name of [lower, pkg.clientExport.toLowerCase()]) if (unique.some((example) => new RegExp(`\\b${name}\\.[A-Za-z_$]`).test(example.code) && !new RegExp(`\\b(const|let|var)\\s+${name}\\b`).test(example.code))) receivers.add(name);
     const lines = [
       `import * as sdk from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};`,
-      `import { ${pkg.clientExport} } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};`,
-      `declare const client: InstanceType<typeof ${pkg.clientExport}>;`,
+      imported.line,
+      ...[...receivers].map((name) => `declare const ${name}: InstanceType<typeof ${pkg.clientExport}>;`),
       "void sdk;",
     ];
     const ranges: Array<{ from: number; to: number; index: number }> = [];

@@ -14,19 +14,19 @@ import { requestHeader } from "../../core/wire.js";
 import { opsScript } from "../go-sdk/support.js";
 import { shellWords } from "./help.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, runCli } from "./support.js";
+import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, rejectsOption, runCli } from "./support.js";
 
 function rows(subject: { manifest?: { operations: Array<{ key: string; cli?: { argv: string[] } }> } }) {
   return (subject.manifest?.operations ?? []).flatMap((row) => (row.cli ? [{ key: row.key, argv: row.cli.argv }] : []));
 }
 
-function walk(dir: string, out: string[] = [], depth = 0): string[] {
-  if (depth > 3 || !existsSync(dir)) return out;
+function walk(dir: string, out: string[] = [], depth = 0, maxDepth = 3): string[] {
+  if (depth > maxDepth || !existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
     if (name === "node_modules" || name.startsWith(".")) continue;
     const path = join(dir, name);
     try {
-      if (readdirSync(path)) walk(path, out, depth + 1);
+      if (readdirSync(path)) walk(path, out, depth + 1, maxDepth);
     } catch {
       out.push(path);
     }
@@ -173,10 +173,12 @@ export const doc1 = defineCriterion({
   ],
 });
 
+// v2: reference files are looked for six levels down, not three: a release archive keeps its man pages
+// under <dist>/share/man/man1 (gh), which v1 never reached.
 export const doc2 = defineCriterion({
   id: "cli/DOC-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -188,7 +190,7 @@ export const doc2 = defineCriterion({
   },
   async run(ctx) {
     const target = cliTarget(ctx)!;
-    const docFiles = walk(ctx.subject.root).filter((path) => /\.(md|1|man)$/.test(path) && /cli|man|commands?/i.test(path.slice(ctx.subject.root.length)));
+    const docFiles = walk(ctx.subject.root, [], 0, 6).filter((path) => /\.(md|1|man)$/.test(path) && /cli|man|commands?/i.test(path.slice(ctx.subject.root.length)));
     const text = docFiles.map((path) => readFileSync(path, "utf8")).join("\n");
     const all = rows(ctx.subject);
     const documented = all.filter((row) => text.includes(`${target.bin} ${row.argv.join(" ")}`));
@@ -214,47 +216,61 @@ export const doc2 = defineCriterion({
   ],
 });
 
+/** A request header that carries an API version (X-GitHub-Api-Version, Stripe-Version, OpenAI-Version). */
+function versionHeader(headers: Array<[string, string]>): [string, string] | undefined {
+  return headers.find(([name, value]) => /(^|-)(api-)?version$/i.test(name) && value.trim().length > 0);
+}
+
+// v2: runs on exemplars too. The pinned version is the kit's model version when it has one, else the
+// spec's info.version, else the version header the CLI sends on a read (an exemplar with no pinned
+// spec); with none of these the row is unknown on an exemplar. A version header seen on the wire
+// counts as pinning; a missing --api-version is read from the CLI's refusal, not exit 2.
 export const ver2 = defineCriterion({
   id: "cli/VER-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.stripe("pkg/requests/base.go", 231, "--stripe-version override")],
   applies(ctx) {
     if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
+    if (ctx.subject.kind !== "kit") return ctx.role("get") ?? ctx.role("list") ? true : { na: "the API has no get or list operation" };
     return (readIr(ctx.subject.root) as unknown as { version?: string } | undefined)?.version ? true : { na: "the API description states no version" };
   },
   async run(ctx) {
-    const version = (readIr(ctx.subject.root) as unknown as { version: string }).version;
+    const role = ctx.role("get") ?? ctx.role("list");
+    const binding = role ? cliBindingFor(ctx.subject, role.opKey) : undefined;
     const evidence: EvidenceRef[] = [];
+    const call = role && binding ? await runCli(ctx, argvFor(binding, role.args), { script: { steps: [{ match: role.match, respond: [role.ok()] }] } }) : undefined;
+    const ir = readIr(ctx.subject.root) as unknown as { version?: string; resources: Array<{ operations: Array<{ headerParams: Array<{ name: string }> }> }> } | undefined;
+    const declared = ir?.resources.flatMap((resource) => resource.operations).flatMap((op) => op.headerParams).find((param) => /version/i.test(param.name))?.name;
+    const seen = call?.wire[0] ? versionHeader(call.wire[0].request.headers) : undefined;
+    const specVersion = (ctx.spec()?.root as { info?: { version?: unknown } } | undefined)?.info?.version;
+    const version = ir?.version ?? (typeof specVersion === "string" ? specVersion : undefined) ?? seen?.[1];
+    evidence.push({ kind: "wire", summary: `API version ${version ?? "unknown"}; version header on a read: ${seen ? `${seen[0]}: ${seen[1]}` : "none"}` });
+    if (!version) return ctx.unknown("no spec is pinned for this subject and its requests carry no API version header, so the version it was built against is unknown", evidence);
     const shown = await runCli(ctx, ["--version"]);
     const help = await runCli(ctx, ["--help"]);
     const inVersion = shown.stdout.includes(version);
     const inHelp = help.stdout.includes(version);
     evidence.push({ kind: "text", summary: `API version ${version}: in --version ${inVersion}, in root help ${inHelp}` });
-    if (!inVersion && !inHelp) return ctx.fail(`the CLI shows the API version ${version} nowhere`, evidence);
+    if (!inVersion && !inHelp && !seen) return ctx.fail(`the CLI shows the API version ${version} nowhere and sends no version header`, evidence);
     const problems: string[] = [];
     if (!inVersion) problems.push("--version does not show the API version");
-    const role = ctx.role("get") ?? ctx.role("list");
-    const binding = role ? cliBindingFor(ctx.subject, role.opKey) : undefined;
-    const ir = readIr(ctx.subject.root) as unknown as { resources: Array<{ operations: Array<{ headerParams: Array<{ name: string }> }> }> };
-    const header = ir.resources.flatMap((resource) => resource.operations).flatMap((op) => op.headerParams).find((param) => /version/i.test(param.name))?.name;
     if (role && binding) {
-      if (header) {
-        const run = await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
-        const sent = run.wire[0] ? requestHeader(run.wire[0], header.toLowerCase()) : undefined;
-        evidence.push({ kind: "wire", summary: `${header}: ${sent ?? "not sent"}` });
-        if (!sent) problems.push(`${header} is not sent by default`);
+      if (declared) {
+        const sent = call?.wire[0] ? requestHeader(call.wire[0], declared.toLowerCase()) : undefined;
+        evidence.push({ kind: "wire", summary: `${declared}: ${sent ?? "not sent"}` });
+        if (!sent) problems.push(`${declared} is not sent by default`);
       }
-      const override = await runCli(ctx, [...argvFor(binding, role.args), "--json", "--api-version", version], { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
-      if (override.exit === 2) problems.push("no --api-version override");
+      const override = await runCli(ctx, [...argvFor(binding, role.args), "--api-version", version], { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
+      if (rejectsOption(override, "--api-version")) problems.push("no --api-version override");
     }
     if (problems.length) return ctx.partial(problems.join("; "), evidence);
-    return ctx.pass(`the CLI shows API version ${version}${header ? `, sends ${header}` : ""} and takes --api-version`, evidence);
+    return ctx.pass(`the CLI shows API version ${version}${declared ? `, sends ${declared}` : seen ? `, sends ${seen[0]}` : ""} and takes --api-version`, evidence);
   },
   redFixtures: [
     {
@@ -268,21 +284,49 @@ export const ver2 = defineCriterion({
   ],
 });
 
+/** A native executable (Mach-O, ELF or PE), read from the file's first bytes. */
+function nativeExecutable(path: string): string | undefined {
+  try {
+    const head = readFileSync(path).subarray(0, 4);
+    const hex = head.toString("hex");
+    if (["cffaedfe", "cefaedfe", "feedfacf", "feedface", "cafebabe"].includes(hex)) return "Mach-O";
+    if (hex === "7f454c46") return "ELF";
+    if (hex.startsWith("4d5a")) return "PE";
+  } catch {
+    /* unreadable */
+  }
+  return undefined;
+}
+
+// v2: runs on exemplars too. A subject that is a release archive with no package.json is judged as
+// the single-file binary it is: the binary part and startup are read; checksums, a Homebrew formula
+// and the CI matrix are facts of the release, not of this one artifact, so the row is then unknown.
 export const ver3 = defineCriterion({
   id: "cli/VER-3",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.gh(".goreleaser.yml", 27, "signed release binaries"), ref.clig("content/_index.md", 1193, "distribute as a single binary")],
   applies(ctx) {
-    return hasCli(ctx.subject) && existsSync(join(ctx.subject.root, "package.json")) ? true : { na: "the subject has no npm-packaged CLI" };
+    return hasCli(ctx.subject) ? true : { na: "the subject has no CLI" };
   },
   async run(ctx) {
     const target = cliTarget(ctx)!;
+    if (!existsSync(join(ctx.subject.root, "package.json"))) {
+      const kind = nativeExecutable(target.command);
+      if (!kind) return ctx.fail(`there is no npm package and ${target.bin} is not a single-file binary`);
+      const runs = [];
+      for (let index = 0; index < 3; index += 1) runs.push(await runCli(ctx, ["--version"]));
+      const fastest = Math.min(...runs.map((run) => run.ms));
+      const evidence: EvidenceRef[] = [{ kind: "file", summary: `${target.bin} is a ${kind} single-file binary; --version exit ${runs[0]!.exit}, fastest of 3 runs ${Math.round(fastest)} ms` }];
+      if (runs[0]!.exit !== 0) return ctx.fail(`the binary's --version exits ${runs[0]!.exit}`, evidence);
+      if (fastest > 200) return ctx.partial(`${target.bin} is a ${kind} single-file binary, but it starts in ${Math.round(fastest)} ms (over 200 ms)`, evidence);
+      return ctx.unknown(`${target.bin} is a ${kind} single-file binary that starts in ${Math.round(fastest)} ms; signed checksums, a Homebrew formula and CI on three OSes are facts of the release, which this one artifact does not carry`, evidence);
+    }
     const pkg = JSON.parse(readFileSync(join(ctx.subject.root, "package.json"), "utf8")) as { bin?: string | Record<string, string>; engines?: { node?: string } };
     const bins = typeof pkg.bin === "string" ? { [target.bin]: pkg.bin } : (pkg.bin ?? {});
     const binPath = bins[target.bin];

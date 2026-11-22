@@ -7,7 +7,7 @@ import { defineCriterion, type ApplyContext, type RunContext } from "../../core/
 import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, hasCli, jsonDocuments, jsonError, rowsOf, runCli, stripAnsi, ttyRunner } from "./support.js";
+import { argvFor, cliBindingFor, cliTarget, hasCli, jsonArgs, jsonDocuments, jsonError, pageSteps, rejectsOption, rowsOf, runCli, stripAnsi, ttyRunner } from "./support.js";
 
 const PAGES = 3;
 const PER_PAGE = 2;
@@ -21,8 +21,9 @@ function base(ctx: RunContext): string[] {
   const list = ctx.role("list")!;
   const binding = cliBindingFor(ctx.subject, list.opKey)!;
   const limitWire = list.pagination?.limitParam;
-  // The API's page size goes through its own flag (when the CLI maps one) so each page holds PER_PAGE rows.
-  const pageSize = limitWire && binding.flags[limitWire] ? [binding.flags[limitWire]!, String(PER_PAGE)] : [];
+  // The API's page size goes through its own flag (when the CLI maps one) so each page holds PER_PAGE
+  // rows; not when that flag is --limit itself (gh), which the row sets as the total.
+  const pageSize = limitWire && binding.flags[limitWire] && binding.flags[limitWire] !== "--limit" ? [binding.flags[limitWire]!, String(PER_PAGE)] : [];
   return [...argvFor(binding, { ...list.args, query: Object.fromEntries(Object.entries(list.args.query).filter(([key]) => key !== limitWire)) }), ...pageSize];
 }
 
@@ -34,10 +35,13 @@ function nextOf(doc: unknown): unknown {
   return pagination?.next ?? undefined;
 }
 
+// v2: pages come in the API's own paging (Link headers for GitHub-style lists, ids in their own type);
+// --json is the command's own JSON form; the page-size flag is not doubled when it is --limit itself;
+// a missing --all is read from the CLI's refusal.
 export const pag1 = defineCriterion({
   id: "cli/PAG-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -48,21 +52,24 @@ export const pag1 = defineCriterion({
   async run(ctx) {
     const list = ctx.role("list")!;
     if (!cliBindingFor(ctx.subject, list.opKey)) return ctx.unknown(`the manifest has no CLI binding for ${list.opKey}`);
-    const script = () => ({ steps: list.pagesScript!(PAGES, PER_PAGE) });
+    const serverUrl = (await ctx.server()).url;
+    const script = () => ({ steps: pageSteps(list, PAGES, PER_PAGE, serverUrl) ?? [] });
     const evidence: EvidenceRef[] = [];
-    const limited = await runCli(ctx, [...base(ctx), "--limit", "5", "--json"], { script: script() });
+    const json = (await jsonArgs(ctx, base(ctx), script())).args;
+    const limited = await runCli(ctx, [...base(ctx), "--limit", "5", ...json], { script: script() });
     const limitedDoc = jsonDocuments(limited.stdout)[0];
     const limitedRows = rowsOf(limitedDoc)?.length ?? 0;
     evidence.push({ kind: "wire", summary: `--limit 5: exit ${limited.exit}, ${limitedRows} rows over ${limited.wire.length} requests` });
     if (limited.exit !== 0) return ctx.fail(`--limit 5 exits ${limited.exit}: ${limited.stderr.slice(0, 160)}`, evidence);
     if (limitedRows !== 5) return ctx.fail(`--limit 5 returned ${limitedRows} rows over ${limited.wire.length} requests; the CLI does not page to a total`, evidence);
-    const all = await runCli(ctx, [...base(ctx), "--all", "--json"], { script: script() });
+    const all = await runCli(ctx, [...base(ctx), "--all", ...json], { script: script() });
     const allRows = rowsOf(jsonDocuments(all.stdout)[0])?.length ?? 0;
     evidence.push({ kind: "wire", summary: `--all: exit ${all.exit}, ${allRows} rows over ${all.wire.length} requests` });
+    if (rejectsOption(all, "--all")) return ctx.fail(`--limit 5 gives 5 rows over ${limited.wire.length} requests, but there is no --all`, evidence);
     if (all.exit !== 0 || allRows !== PAGES * PER_PAGE) return ctx.fail(`--all returned ${allRows} of ${PAGES * PER_PAGE} rows (exit ${all.exit})`, evidence);
     const gaps: string[] = [];
     if (limited.wire.length > Math.ceil(5 / PER_PAGE)) gaps.push(`--limit 5 over-fetched (${limited.wire.length} requests)`);
-    const short = await runCli(ctx, [...base(ctx), "--limit", "3", "--json"], { script: script() });
+    const short = await runCli(ctx, [...base(ctx), "--limit", "3", ...json], { script: script() });
     const shortDoc = jsonDocuments(short.stdout)[0];
     evidence.push({ kind: "text", summary: `--limit 3 with more rows left: ${JSON.stringify(short.stdout.slice(0, 160))}` });
     if (nextOf(shortDoc) === undefined) gaps.push("when more rows exist the JSON carries no next token");
@@ -89,10 +96,13 @@ export const pag1 = defineCriterion({
   ],
 });
 
+// v2: pages in the API's own paging (as PAG-1 v2); the walk is --all, or --limit <every row> for a
+// CLI with no --all (gh), so a failed page two is measured on any CLI that pages; --json is the
+// command's own JSON form; a refused --next is read from the CLI's message.
 export const pag2 = defineCriterion({
   id: "cli/PAG-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -104,11 +114,17 @@ export const pag2 = defineCriterion({
     const list = ctx.role("list")!;
     const binding = cliBindingFor(ctx.subject, list.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${list.opKey}`);
-    const steps = list.pagesScript!(PAGES, PER_PAGE);
+    const serverUrl = (await ctx.server()).url;
+    const steps = pageSteps(list, PAGES, PER_PAGE, serverUrl) ?? [];
     // Page two (the step that matches its continuation) fails on every attempt.
     const failing = steps.map((step) => (step.id === "page-1" ? { ...step, respond: [list.error(500, { requestId: "req_bench_pag2" })] } : step));
     const evidence: EvidenceRef[] = [];
-    const run = await runCli(ctx, [...base(ctx), "--all", "--json"], { script: { steps: failing } });
+    const json = (await jsonArgs(ctx, base(ctx), { steps })).args;
+    let run = await runCli(ctx, [...base(ctx), "--all", ...json], { script: { steps: failing } });
+    if (rejectsOption(run, "--all")) {
+      evidence.push({ kind: "text", summary: `no --all: the walk is --limit ${PAGES * PER_PAGE}` });
+      run = await runCli(ctx, [...base(ctx), "--limit", String(PAGES * PER_PAGE), ...json], { script: { steps: failing } });
+    }
     const error = jsonError(run.stderr);
     const fetched = error?.rows_fetched ?? error?.rowsFetched ?? (error?.data as Record<string, unknown> | undefined)?.rowsFetched;
     const stdoutDoc = jsonDocuments(run.stdout)[0] as Record<string, unknown> | undefined;
@@ -118,12 +134,12 @@ export const pag2 = defineCriterion({
     const gaps: string[] = [];
     if (fetched !== PER_PAGE) gaps.push(`the error does not report the ${PER_PAGE} rows fetched (got ${JSON.stringify(fetched)})`);
     // A continuation token must be bound to the filters it was made with.
-    const short = await runCli(ctx, [...base(ctx), "--limit", "1", "--json"], { script: { steps } });
+    const short = await runCli(ctx, [...base(ctx), "--limit", "1", ...json], { script: { steps } });
     const token = nextOf(jsonDocuments(short.stdout)[0]);
     const filter = Object.entries(binding.flags).find(([wire]) => wire !== list.pagination?.param && wire !== list.pagination?.limitParam);
     if (token === undefined) gaps.push("there is no opaque continuation token to bind to the filters");
     else if (filter) {
-      const conflicting = await runCli(ctx, [...base(ctx), "--next", String(token), filter[1], "bench-other-value", "--json"], { script: { steps } });
+      const conflicting = await runCli(ctx, [...base(ctx), "--next", String(token), filter[1], "bench-other-value", ...json], { script: { steps } });
       evidence.push({ kind: "wire", summary: `--next with a changed ${filter[1]}: exit ${conflicting.exit}, ${conflicting.wire.length} requests` });
       if (conflicting.exit !== 2 || conflicting.wire.length) gaps.push(`--next with a changed ${filter[1]} is not refused as a usage error`);
     }

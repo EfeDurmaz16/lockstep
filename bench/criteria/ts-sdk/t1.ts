@@ -6,7 +6,7 @@ import { replaceInFiles } from "../../core/mutation.js";
 import { readIr } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { importPath, tscCheck, tsPackage } from "./support.js";
+import { clientImport, tscCheck, tsPackage } from "./support.js";
 
 /** Keys of operations whose success schema is typed, from the kit's model; undefined when there is none (an exemplar). */
 function typedKeys(root: string): Set<string> | undefined {
@@ -22,7 +22,9 @@ const access = (path: readonly string[]): string => path.map((part) => `[${JSON.
 export const t1 = defineCriterion({
   id: "ts-sdk/T1",
   area: "ts-sdk",
-  version: 1,
+  // v2: the consumer imports the client the way its declarations export it (clientImport: a named
+  // export, or the default of a CommonJS export =); v1 imported it by name and stopped on stripe-node.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -39,8 +41,10 @@ export const t1 = defineCriterion({
     const typed = typedKeys(ctx.subject.root);
     const rows = (ctx.subject.manifest?.operations ?? []).filter((row) => row.ts && (!typed || typed.has(row.key.split("#")[0]!)));
     if (rows.length === 0) return ctx.unknown("no operation with a typed success schema");
+    const imported = await clientImport(ctx.scratch, ctx.subject);
+    if (!imported) return ctx.unknown(`the client class ${pkg.clientExport} cannot be imported from the declarations, by name or as the default export`);
     const lines = [
-      `import { ${pkg.clientExport} as Client } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};`,
+      imported.line,
       "type IsAny<T> = 0 extends 1 & T ? true : false;",
       "type Loose<T> = IsAny<T> extends true ? true : unknown extends T ? true : false;",
       "type Bad<T> = Loose<T> extends true ? true : T extends readonly (infer E)[] ? Loose<E> : false;",

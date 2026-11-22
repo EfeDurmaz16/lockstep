@@ -10,14 +10,16 @@ import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { shellWords } from "./help.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, jsonError, runCli } from "./support.js";
+import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, jsonArgs, jsonError, pageSteps, rejectsOption, runCli, runWithOptional } from "./support.js";
 
 const AGENT_ENV = { CLAUDECODE: "1" };
 
+// v2: commands run without --json for the hang check (the row is about prompts and hangs), and the
+// missing-input run asks for JSON in the command's own form (jsonArgs: --json, or --json <fields>).
 export const agt1 = defineCriterion({
   id: "cli/AGT-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -36,13 +38,15 @@ export const agt1 = defineCriterion({
       const role = ctx.role(name);
       const binding = role ? cliBindingFor(ctx.subject, role.opKey) : undefined;
       if (!role || !binding) continue;
-      const run = await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, env: AGENT_ENV, timeoutMs: 10_000 });
+      const run = await runCli(ctx, argvFor(binding, role.args), { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, env: AGENT_ENV, timeoutMs: 10_000 });
       if (run.timedOut) hung.push(binding.argv.join(" "));
     }
     const get = ctx.role("get")!;
     const binding = cliBindingFor(ctx.subject, get.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${get.opKey}`);
-    const missing = await runCli(ctx, [...binding.argv, "--json"], { script: { steps: [{ match: get.match, respond: [get.ok()] }] }, env: AGENT_ENV, timeoutMs: 10_000 });
+    const getScript = { steps: [{ match: get.match, respond: [get.ok()] }] };
+    const json = await jsonArgs(ctx, argvFor(binding, get.args), getScript);
+    const missing = await runCli(ctx, [...binding.argv, ...json.args], { script: getScript, env: AGENT_ENV, timeoutMs: 10_000 });
     const error = jsonError(missing.stderr);
     evidence.push({ kind: "exit", summary: `missing <${binding.positionals[0]}> under an agent: exit ${missing.exit}, ${missing.wire.length} requests, reason ${JSON.stringify(error?.reason)}, next ${JSON.stringify(error?.next)}` });
     if (hung.length) return ctx.fail(`commands hang with stdin closed under an agent: ${hung.join(", ")}`, evidence);
@@ -127,10 +131,13 @@ export const agt2 = defineCriterion({
   ],
 });
 
+// v2: field selection is --fields <f>, or --json <f> for a CLI whose --json takes the field list (gh,
+// the rubric's own exemplar for this row); the full output is the command's whole JSON form; a missing
+// --jq is read from the CLI's refusal; list pages keep the API's id type.
 export const agt3 = defineCriterion({
   id: "cli/AGT-3",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -147,29 +154,33 @@ export const agt3 = defineCriterion({
     const list = ctx.role("list")!;
     const binding = cliBindingFor(ctx.subject, list.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${list.opKey}`);
-    const script = { steps: list.pagesScript ? list.pagesScript(1, 10) : [{ match: list.match, respond: [list.ok()] }] };
-    const fieldCount = Object.keys(list.item!() as object).length;
-    const field = Object.keys(list.item!() as object)[0]!;
+    const serverUrl = (await ctx.server()).url;
+    const script = { steps: list.pagesScript ? (pageSteps(list, 1, 10, serverUrl) ?? []) : [{ match: list.match, respond: [list.ok()] }] };
+    const argv = argvFor(binding, list.args);
+    const json = await jsonArgs(ctx, argv, script);
+    const keys = json.fields ?? Object.keys(list.item!() as object);
+    const fieldCount = keys.length;
+    const field = keys.includes("id") && json.fields ? "id" : keys[0]!;
     // The rubric's bar is 20% on a 10-field schema; one field of N weighs about 1/N, so scale the bar.
     const bar = Math.max(0.2, 1.5 / fieldCount);
-    const argv = argvFor(binding, list.args);
-    const full = await runCli(ctx, [...argv, "--json"], { script });
-    const cut = await runCli(ctx, [...argv, "--json", "--fields", field], { script });
+    const pick = json.fields ? ["--json", field] : ["--json", "--fields", field];
+    const full = await runCli(ctx, [...argv, ...json.args], { script });
+    const cut = await runCli(ctx, [...argv, ...pick], { script });
     const ratio = full.stdout.length ? cut.stdout.length / full.stdout.length : 1;
-    const evidence: EvidenceRef[] = [{ kind: "text", summary: `--json ${full.stdout.length} bytes, --fields ${field} ${cut.stdout.length} bytes (${Math.round(ratio * 100)}%)` }];
-    if (cut.exit !== 0 || ratio >= 0.5) return ctx.fail(`--fields ${field} does not cut the output (${Math.round(ratio * 100)}% of the full list, exit ${cut.exit})`, evidence);
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${json.args.join(" ").slice(0, 60)} ${full.stdout.length} bytes, ${pick.join(" ")} ${cut.stdout.length} bytes (${Math.round(ratio * 100)}%)` }];
+    if (cut.exit !== 0 || ratio >= 0.5) return ctx.fail(`${pick.join(" ")} does not cut the output (${Math.round(ratio * 100)}% of the full list, exit ${cut.exit})`, evidence);
     const problems: string[] = [];
-    if (ratio >= bar) problems.push(`--fields leaves ${Math.round(ratio * 100)}% of the bytes (bar ${Math.round(bar * 100)}% for ${fieldCount} fields)`);
+    if (ratio >= bar) problems.push(`field selection leaves ${Math.round(ratio * 100)}% of the bytes (bar ${Math.round(bar * 100)}% for ${fieldCount} fields)`);
     if (full.stdout.trim().split("\n").length > 1) problems.push("--json output is pretty-printed, not compact");
-    const jq = await runCli(ctx, [...argv, "--json", "--jq", ".[0]"], { script });
-    if (jq.exit === 2) problems.push("no --jq");
+    const jq = await runCli(ctx, [...argv, ...json.args, "--jq", ".[0]"], { script });
+    if (rejectsOption(jq, "--jq")) problems.push("no --jq");
     const limitWire = list.pagination?.limitParam;
-    const plain = await runCli(ctx, [...argv, "--json"], { script });
+    const plain = await runCli(ctx, [...argv, ...json.args], { script });
     const sentLimit = limitWire && plain.wire[0] ? new URLSearchParams(plain.wire[0].request.query).get(limitWire) : null;
     evidence.push({ kind: "wire", summary: `default list request page size (${limitWire ?? "none declared"}): ${sentLimit ?? "not sent"}` });
     if (limitWire && (sentLimit === null || Number(sentLimit) > 100)) problems.push("lists send no modest default page size");
-    if (problems.length) return ctx.partial(`--fields cuts the output to ${Math.round(ratio * 100)}%, but ${problems.join("; ")}`, evidence);
-    return ctx.pass(`--fields cuts the output to ${Math.round(ratio * 100)}%, JSON is compact, --jq works, and lists ask for a modest page`, evidence);
+    if (problems.length) return ctx.partial(`field selection cuts the output to ${Math.round(ratio * 100)}%, but ${problems.join("; ")}`, evidence);
+    return ctx.pass(`field selection cuts the output to ${Math.round(ratio * 100)}%, JSON is compact, --jq works, and lists ask for a modest page`, evidence);
   },
   redFixtures: [
     {
@@ -183,10 +194,12 @@ export const agt3 = defineCriterion({
   ],
 });
 
+// v2: the reads use the command's own JSON form (jsonArgs); --max-retries 0 on the failed read is
+// dropped when the CLI has no such flag; list pages keep the API's id type.
 export const agt4 = defineCriterion({
   id: "cli/AGT-4",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -201,13 +214,14 @@ export const agt4 = defineCriterion({
     const role = (ctx.role("list") ?? ctx.role("get"))!;
     const binding = cliBindingFor(ctx.subject, role.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${role.opKey}`);
-    const script = { steps: role.pagesScript ? role.pagesScript(1, 3) : [{ match: role.match, respond: [role.ok()] }] };
-    const argv = [...argvFor(binding, role.args), "--json"];
+    const serverUrl = (await ctx.server()).url;
+    const script = { steps: role.pagesScript ? (pageSteps(role, 1, 3, serverUrl) ?? []) : [{ match: role.match, respond: [role.ok()] }] };
+    const argv = [...argvFor(binding, role.args), ...(await jsonArgs(ctx, argvFor(binding, role.args), script)).args];
     const first = await runCli(ctx, argv, { script });
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     const second = await runCli(ctx, argv, { script });
     const same = first.stdout === second.stdout && first.stdout.length > 0;
-    const failed = await runCli(ctx, [...argv, "--max-retries", "0"], { script: { steps: [{ match: role.match, respond: [role.error(503)] }] } });
+    const failed = await runWithOptional(ctx, argv, ["--max-retries", "0"], { script: { steps: [{ match: role.match, respond: [role.error(503)] }] } });
     const error = jsonError(failed.stderr);
     const evidence: EvidenceRef[] = [
       { kind: "text", summary: `two identical reads a second apart: identical bytes ${same} (${first.stdout.length} bytes)` },

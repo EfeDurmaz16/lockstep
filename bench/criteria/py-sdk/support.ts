@@ -120,11 +120,46 @@ export type PyProbe =
       waitS?: number;
       /** Report the client's public non-callable state after the call (captured requests and the like). */
       state?: boolean;
+      /** Keywords passed as they are, beside the binding's (an omitted-field probe passes None, a resume probe its id). */
+      extraKwargs?: Record<string, unknown>;
+      /** Report to_dict(), to_json(), model_fields_set and repr() of the result. */
+      serialize?: boolean;
+      /** Report the attribute docstrings of the model classes the call returns (classes of this package only). */
+      fieldDocs?: { package: string };
+      /** On an error: for each [path, value] leaf of the error body, the attribute chain that reaches it. */
+      leaves?: Array<[string, string | number | boolean]>;
+      /** On an error: attributes whose plain value equals one of these JSON shapes. */
+      bodyShapes?: unknown[];
+      /** Record warnings raised during the call. */
+      warnings?: boolean;
     }
+  /** Find the binding's stream (the method itself, else a sibling named for streams), read it with timestamps. */
+  | {
+      kind: "stream";
+      binding: PyBinding;
+      /** Look at sibling methods whose name holds stream or iter when the method itself returns no stream. Default true. */
+      siblings?: boolean;
+      read?: number;
+      /** Stop and close after this many items. */
+      closeAfter?: number;
+      extraKwargs?: Record<string, unknown>;
+      /** Attributes to read off the first item. */
+      itemAttrs?: string[];
+      /** Report where this value shows on the stream or the client (the last event id). */
+      lastIdValue?: string;
+    }
+  /** Enter client.with_streaming_response.<path>(...) and report the response it yields. */
+  | { kind: "streamingResponse"; binding: PyBinding }
+  /** A request to a path the API does not declare, through client.get(path, cast_to=object) or client.request("GET", path). */
+  | { kind: "generic"; path: string }
+  /** Docstring, parameters and deprecation marker of each callable path on the client. */
+  | { kind: "docs"; paths: string[][] }
   | { kind: "introspect"; module: string; schemas?: string[] }
   | { kind: "exec"; code: string; env?: Record<string, string | null> }
   | { kind: "pyright"; node: string; script: string; cwd: string; argv: string[]; pythonPath: string }
   | { kind: "importtime"; module: string; importRoot: string; runs: number }
+  /** Run a file with this environment's interpreter in a fresh process (cwd, args, env on top of the host's). */
+  | { kind: "script"; file: string; args?: string[]; cwd: string; pythonPath: string; env?: Record<string, string | null>; timeoutS?: number }
   | { kind: "members"; module: string }
   /** The parameters and docstring of a callable on the client. */
   | { kind: "signature"; path: string[] }
@@ -148,7 +183,7 @@ export interface PyReport {
   attrs?: Record<string, unknown>;
   cause?: string;
   value?: unknown;
-  access?: Array<{ path: Array<string | number>; ok: boolean; type?: string; error?: string }>;
+  access?: Array<{ path: Array<string | number>; ok: boolean; type?: string; error?: string; value?: unknown }>;
   iterable?: boolean;
   notIterable?: string;
   items?: unknown[];
@@ -188,6 +223,7 @@ export interface PyAdapterConfig {
 }
 
 const ADAPTER_SOURCE = String.raw`# bench py-sdk probe adapter (written by bench/criteria/py-sdk/support.ts)
+import ast
 import asyncio
 import builtins
 import collections.abc
@@ -196,10 +232,14 @@ import inspect
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
+import textwrap
 import threading
 import time
+import typing
+import warnings
 
 CONFIG = json.loads(__CONFIG__)
 PROBES = CONFIG.get("probes", {})
@@ -252,6 +292,26 @@ def _count_request(request):
     USER_HTTP["events"] += 1
 
 
+_HTTP_LIBRARIES = ("httpx2", "httpx")
+
+
+def _http_library(module):
+    """The httpx-family module the SDK itself imports (openai-python 3.54 imports httpx2, a Lockstep kit httpx)."""
+    top = module.__name__.split(".")[0]
+    for name, mod in list(sys.modules.items()):
+        if mod is None or not (name == top or name.startswith(top + ".")):
+            continue
+        try:
+            values = list(vars(mod).values())
+        except Exception:
+            continue
+        for value in values:
+            if inspect.ismodule(value) and value.__name__.split(".")[0] in _HTTP_LIBRARIES:
+                return sys.modules[value.__name__.split(".")[0]]
+    import httpx
+    return httpx
+
+
 if CONFIG.get("construct"):
     def construct(module, base_url, credentials, options):
         spec = CONFIG["construct"]
@@ -263,7 +323,8 @@ if CONFIG.get("construct"):
         if spec.get("callableKwarg"):
             kwargs[spec["callableKwarg"]] = _next_token
         if spec.get("httpxTimeout") or spec.get("userHttpClient"):
-            import httpx
+            httpx = _http_library(module)
+            USER_HTTP["lib"] = httpx.__name__
             if spec.get("httpxTimeout"):
                 kwargs["timeout"] = httpx.Timeout(**spec["httpxTimeout"])
             if spec.get("userHttpClient"):
@@ -366,9 +427,12 @@ def _kwargs(binding, args, query_arg=None):
 
 
 _OPTION_NAMES = {"idempotencyKey": "idempotency_key", "maxRetries": "max_retries", "timeoutMs": "timeout", "headers": "extra_headers"}
+# Settings an SDK may take per request through a derived client (openai-python documents
+# client.with_options(max_retries=...).<resource>.<method>(...) as its per-request form).
+_DERIVABLE = ("max_retries", "timeout")
 
 
-def _options(fn, kwargs, options):
+def _options(fn, kwargs, options, missing_values=None):
     missing = []
     try:
         params = inspect.signature(fn).parameters
@@ -379,11 +443,32 @@ def _options(fn, kwargs, options):
         name = _OPTION_NAMES.get(key)
         if name is None:
             continue
+        converted = value / 1000.0 if key == "timeoutMs" else value
         if name in params or open_kwargs:
-            kwargs[name] = value / 1000.0 if key == "timeoutMs" else value
+            kwargs[name] = converted
         else:
             missing.append(name)
+            if missing_values is not None:
+                missing_values[name] = converted
     return missing
+
+
+def _derived_call(client, path, kwargs, options):
+    """The method and the options it could not take, trying the client's with_options for those that are derivable."""
+    fn = _walk(client, path)
+    values = {}
+    missing = _options(fn, kwargs, options, values)
+    derivable = {name: values[name] for name in missing if name in _DERIVABLE}
+    derive = getattr(client, "with_options", None)
+    if derivable and callable(derive):
+        try:
+            derived = derive(**derivable)
+        except Exception:
+            derived = None
+        target = _walk(derived, path) if derived is not None else None
+        if callable(target):
+            return target, [name for name in missing if name not in derivable], "with_options"
+    return fn, missing, None
 
 
 def _class_report(cls):
@@ -483,7 +568,12 @@ async def _call(probe, client, args, options, is_async):
         kwargs = _kwargs(binding, args, probe.get("queryArg"))
     except LookupError as error:
         return {"ok": False, "hostArg": str(error)}
-    report = {"missingOptions": _options(fn, kwargs, options)}
+    for name, value in (probe.get("extraKwargs") or {}).items():
+        kwargs[name] = value
+    fn, missing, via = _derived_call(client, path, kwargs, options)
+    report = {"missingOptions": missing}
+    if via:
+        report["optionsVia"] = via
     first = len(SLEEPS)
     capture = None
     root = logging.getLogger()
@@ -493,6 +583,12 @@ async def _call(probe, client, args, options, is_async):
         root.addHandler(capture)
         if not probe.get("logsKeepLevel"):
             root.setLevel(logging.DEBUG)
+    caught = None
+    recorded = []
+    if probe.get("warnings"):
+        caught = warnings.catch_warnings(record=True)
+        recorded = caught.__enter__()
+        warnings.simplefilter("always")
     started = time.monotonic()
     try:
         if probe.get("waitS") and not is_async:
@@ -527,6 +623,8 @@ async def _call(probe, client, args, options, is_async):
                 for part in attr_path:
                     current = current[part] if isinstance(part, int) else getattr(current, part)
                 entry.update({"ok": True, "type": type(current).__name__})
+                if current is None or isinstance(current, (bool, int, float, str)):
+                    entry["value"] = current if not isinstance(current, str) else current[:500]
             except Exception as error:
                 entry.update({"ok": False, "error": type(error).__name__ + ": " + _text(str, error)[:200]})
             report.setdefault("access", []).append(entry)
@@ -541,6 +639,10 @@ async def _call(probe, client, args, options, is_async):
                 report.setdefault("valueTypes", {})[".".join(str(p) for p in type_path)] = type(current).__module__ + "." + type(current).__name__
             except Exception as error:
                 report.setdefault("valueTypes", {})[".".join(str(p) for p in type_path)] = "<" + type(error).__name__ + ">"
+        if probe.get("serialize"):
+            report["serialize"] = _serialize(value)
+        if probe.get("fieldDocs"):
+            report["fieldDocs"] = _field_docs(value, fn, probe["fieldDocs"])
         if probe.get("pageApi"):
             report["pageApi"] = {name: hasattr(value, name) for name in _PAGE_MEMBERS}
         if probe.get("iterate"):
@@ -553,7 +655,13 @@ async def _call(probe, client, args, options, is_async):
         if isinstance(error, (KeyboardInterrupt, SystemExit)):
             raise
         report.update(_describe_error(error))
+        if probe.get("leaves"):
+            report["leafHits"] = _leaf_search(error, probe["leaves"])
+            report["bodyHolders"] = _body_holders(error, probe.get("bodyShapes") or [])
     finally:
+        if caught is not None:
+            caught.__exit__(None, None, None)
+            report["warnings"] = [w.category.__name__ + ": " + str(w.message)[:300] for w in recorded]
         report["ms"] = int((time.monotonic() - started) * 1000)
         report["sleeps"] = SLEEPS[first:]
         if capture is not None:
@@ -684,7 +792,39 @@ def _pyright(probe):
         done = subprocess.run(argv, cwd=probe["cwd"], env=env, capture_output=True, text=True, timeout=240)
     except Exception as error:
         return {"ok": False, "error": type(error).__name__ + ": " + str(error)}
-    return {"ok": True, "exit": done.returncode, "stdout": done.stdout[-4000000:], "stderr": done.stderr[-4000:], "python": sys.version.split()[0]}
+    stdout = done.stdout
+    # --verifytypes lists every symbol; on a large package that is many MB. Keep the counts and the
+    # diagnostics, drop the per-symbol list, so the report is whole JSON (a tail of it is not).
+    try:
+        parsed = json.loads(stdout)
+        completeness = parsed.get("typeCompleteness") if isinstance(parsed, dict) else None
+        if isinstance(completeness, dict) and isinstance(completeness.get("symbols"), list):
+            completeness["symbolCount"] = len(completeness["symbols"])
+            completeness["unknownSymbols"] = [s.get("name") for s in completeness["symbols"] if isinstance(s, dict) and s.get("isExported") and s.get("category") != "module" and s.get("isTypeKnown") is False][:50]
+            del completeness["symbols"]
+        if isinstance(parsed, dict) and isinstance(parsed.get("generalDiagnostics"), list):
+            parsed["generalDiagnostics"] = parsed["generalDiagnostics"][:2000]
+        stdout = json.dumps(parsed)
+    except Exception:
+        stdout = stdout[-4000000:]
+    return {"ok": True, "exit": done.returncode, "stdout": stdout, "stderr": done.stderr[-4000:], "python": sys.version.split()[0]}
+
+
+def _script(probe):
+    """Run a project file in a fresh interpreter of this environment, the way a CI step runs it."""
+    env = dict(os.environ)
+    env["PYTHONPATH"] = probe["pythonPath"]
+    for key, value in (probe.get("env") or {}).items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = value
+    started = time.monotonic()
+    try:
+        done = subprocess.run([sys.executable, probe["file"]] + list(probe.get("args") or []), cwd=probe["cwd"], env=env, capture_output=True, text=True, timeout=float(probe.get("timeoutS", 60)))
+    except Exception as error:
+        return {"ok": True, "exit": None, "error": type(error).__name__ + ": " + str(error)[:300]}
+    return {"ok": True, "exit": done.returncode, "stderr": done.stderr[-1500:], "ms": int((time.monotonic() - started) * 1000)}
 
 
 def _importtime(probe):
@@ -702,6 +842,455 @@ def _importtime(probe):
     return {"ok": True, "runs": runs}
 
 
+_SCALARS = (bool, int, float, str)
+
+
+def _public_attrs(node, cap=120):
+    try:
+        names = [name for name in dir(node) if not name.startswith("_")]
+    except Exception:
+        return []
+    return names[:cap]
+
+
+def _same_scalar(value, wanted):
+    return isinstance(value, _SCALARS) and type(value) is type(wanted) and value == wanted
+
+
+def _leaf_search(root, leaves, depth=3):
+    """For each [path, value]: an attribute chain from root (no mapping subscripts) whose value equals it."""
+    hits = []
+    for path, wanted in leaves:
+        found = None
+        frontier = [((), root)]
+        seen = set()
+        for _level in range(depth):
+            following = []
+            for chain, node in frontier:
+                if id(node) in seen:
+                    continue
+                seen.add(id(node))
+                for name in _public_attrs(node):
+                    try:
+                        value = getattr(node, name)
+                    except Exception:
+                        continue
+                    if _same_scalar(value, wanted):
+                        found = chain + (name,)
+                        break
+                    if value is None or isinstance(value, _SCALARS) or isinstance(value, (bytes, bytearray, collections.abc.Mapping, list, tuple, set, frozenset)):
+                        continue
+                    if callable(value) or isinstance(value, type) or inspect.ismodule(value):
+                        continue
+                    following.append((chain + (name,), value))
+                if found:
+                    break
+            if found:
+                break
+            frontier = following[:200]
+        hits.append({"path": path, "via": ".".join(found) if found else None})
+    return hits
+
+
+def _body_holders(root, shapes):
+    """Attributes of root whose plain value equals one of the given JSON shapes (the body, or an object in it)."""
+    out = []
+    for name in _public_attrs(root):
+        try:
+            value = getattr(root, name)
+        except Exception:
+            continue
+        if callable(value) or value is None or isinstance(value, _SCALARS):
+            continue
+        plain = _plain(value)
+        for index, shape in enumerate(shapes):
+            if plain == shape:
+                out.append({"attr": name, "shape": index, "mapping": isinstance(value, collections.abc.Mapping)})
+    return out
+
+
+def _public_path(cls):
+    """The shortest public module attribute (no underscore segment) that holds cls, among the modules loaded."""
+    module = getattr(cls, "__module__", "") or ""
+    top = module.split(".")[0]
+    found = []
+    for key, mod in list(sys.modules.items()):
+        if mod is None or not (key == top or key.startswith(top + ".")):
+            continue
+        if any(part.startswith("_") for part in key.split(".")):
+            continue
+        try:
+            items = list(vars(mod).items())
+        except Exception:
+            continue
+        for attr, value in items:
+            if value is cls and not attr.startswith("_"):
+                found.append(key + "." + attr)
+    return min(found, key=lambda path: (path.count("."), len(path))) if found else None
+
+
+def _class_info(cls):
+    return {"name": cls.__name__, "module": getattr(cls, "__module__", ""), "publicPath": _public_path(cls)}
+
+
+def _serialize(value):
+    out = {"type": type(value).__name__}
+    for name in ("to_dict", "to_json"):
+        fn = getattr(value, name, None)
+        if not callable(fn):
+            out[name] = None
+            continue
+        try:
+            produced = fn()
+        except Exception as error:
+            out[name] = {"error": type(error).__name__ + ": " + str(error)[:200]}
+            continue
+        if name == "to_json":
+            try:
+                out[name] = {"type": type(produced).__name__, "parsed": json.loads(produced)}
+            except Exception:
+                out[name] = {"type": type(produced).__name__, "parsed": None}
+        else:
+            out[name] = {"type": type(produced).__name__, "plain": _plain(produced), "isDict": isinstance(produced, dict)}
+    fields_set = getattr(value, "model_fields_set", None)
+    out["model_fields_set"] = sorted(str(item) for item in fields_set) if isinstance(fields_set, (set, frozenset)) else None
+    try:
+        full = repr(value)
+    except Exception:
+        full = ""
+    out["repr"] = full[:3000]
+    out["reprLen"] = len(full)
+    return out
+
+
+def _flatten_types(hint, depth=0):
+    if hint is None or depth > 5:
+        return []
+    if isinstance(hint, type):
+        return [hint]
+    out = []
+    for arg in getattr(hint, "__args__", None) or ():
+        out.extend(_flatten_types(arg, depth + 1))
+    return out
+
+
+def _class_field_docs(cls):
+    try:
+        source = textwrap.dedent(inspect.getsource(cls))
+        tree = ast.parse(source)
+    except Exception as error:
+        return {"name": cls.__name__, "module": cls.__module__, "error": type(error).__name__}
+    node = next((item for item in tree.body if isinstance(item, ast.ClassDef)), None)
+    if node is None:
+        return {"name": cls.__name__, "module": cls.__module__, "error": "no class body"}
+    fields = []
+    documented = []
+    body = node.body
+    for index, stmt in enumerate(body):
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+            annotation = ast.unparse(stmt.annotation) if hasattr(ast, "unparse") else ""
+            if annotation.startswith("ClassVar") or annotation.startswith("typing.ClassVar"):
+                continue
+            fields.append(stmt.target.id)
+            following = body[index + 1] if index + 1 < len(body) else None
+            if isinstance(following, ast.Expr) and isinstance(getattr(following, "value", None), ast.Constant) and isinstance(following.value.value, str) and following.value.value.strip():
+                documented.append(stmt.target.id)
+    return {"name": cls.__name__, "module": cls.__module__, "fields": fields, "documented": documented}
+
+
+def _field_docs(value, fn, spec):
+    top = spec.get("package") or ""
+    classes = []
+
+    def add(cls):
+        if isinstance(cls, type) and cls not in classes and (getattr(cls, "__module__", "") or "").split(".")[0] == top:
+            classes.append(cls)
+
+    if value is not None and not isinstance(value, (dict, list, tuple, str, int, float, bool)):
+        add(type(value))
+    try:
+        returned = typing.get_type_hints(fn).get("return")
+    except Exception:
+        returned = None
+    for cls in _flatten_types(returned):
+        add(cls)
+    for cls in list(classes):
+        try:
+            hints = typing.get_type_hints(cls)
+        except Exception:
+            hints = getattr(cls, "__annotations__", {}) or {}
+        for hint in hints.values():
+            for inner in _flatten_types(hint):
+                add(inner)
+    return [_class_field_docs(cls) for cls in classes[:30]]
+
+
+def _doc_of(func):
+    """The docstring an editor shows: the function's own, else its first @overload's (an overloaded method
+    such as openai-python's chat.completions.create documents its overloads, not the implementation)."""
+    doc = inspect.getdoc(func) or ""
+    if doc:
+        return doc
+    for name in ("typing_extensions", "typing"):
+        try:
+            module = importlib.import_module(name)
+        except Exception:
+            continue
+        getter = getattr(module, "get_overloads", None)
+        if not callable(getter):
+            continue
+        try:
+            overloads = getter(func)
+        except Exception:
+            overloads = []
+        for overload in overloads:
+            found = inspect.getdoc(overload) or ""
+            if found:
+                return found
+    return ""
+
+
+def _docs(probe, client):
+    methods = []
+    for path in probe.get("paths") or []:
+        fn = _walk(client, path)
+        if not callable(fn):
+            methods.append({"path": path, "ok": False})
+            continue
+        try:
+            params = inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            params = {}
+        func = getattr(fn, "__func__", fn)
+        methods.append({
+            "path": path,
+            "ok": True,
+            "doc": _doc_of(func),
+            "params": [{"name": p.name, "kind": str(p.kind), "default": p.default is not inspect.Parameter.empty} for p in params.values()],
+            "deprecated": getattr(func, "__deprecated__", None) is not None,
+        })
+    return {"ok": True, "methods": methods}
+
+
+def _streamlike(value):
+    if value is None or isinstance(value, (str, bytes, bytearray, collections.abc.Mapping, list, tuple, set, frozenset)):
+        return False
+    if _is_model_iter(value):
+        return False
+    return hasattr(value, "__aiter__") or hasattr(value, "__next__") or hasattr(value, "__iter__")
+
+
+def _find_value(holders, wanted):
+    for label, node in holders:
+        for name in _public_attrs(node):
+            try:
+                value = getattr(node, name)
+            except Exception:
+                continue
+            if _same_scalar(value, wanted):
+                return label + "." + name
+    return None
+
+
+async def _consume(probe, client, stream, path, started, tried):
+    out = {
+        "ok": True,
+        "streamFound": True,
+        "entry": path,
+        "tried": tried,
+        "streamClass": _class_info(type(stream)),
+        "hasClose": callable(getattr(stream, "close", None)) or callable(getattr(stream, "aclose", None)),
+        "hasEnter": hasattr(stream, "__enter__") and hasattr(stream, "__exit__"),
+        "hasAsyncEnter": hasattr(stream, "__aenter__") and hasattr(stream, "__aexit__"),
+        "returnedMs": int((time.monotonic() - started) * 1000),
+    }
+    times = []
+    items = []
+    cap = int(probe.get("read") or 10)
+    close_after = probe.get("closeAfter")
+    # The documented use is "with stream as events: for event in events"; a stream that is also a
+    # context manager is entered first (a Lockstep _SseStream opens its response on enter).
+    entered = None
+    source = stream
+    try:
+        if out["hasAsyncEnter"] and hasattr(stream, "__aiter__"):
+            source = await stream.__aenter__()
+            entered = "async"
+        elif out["hasEnter"]:
+            source = stream.__enter__()
+            entered = "sync"
+    except BaseException as error:
+        if isinstance(error, (KeyboardInterrupt, SystemExit)):
+            raise
+        out["enterError"] = _describe_error(error)
+    if source is None:
+        source = stream
+    try:
+        if hasattr(source, "__aiter__"):
+            iterator = source.__aiter__()
+            while len(items) < cap:
+                try:
+                    item = await iterator.__anext__()
+                except StopAsyncIteration:
+                    break
+                times.append(int((time.monotonic() - started) * 1000))
+                items.append(item)
+                if close_after and len(items) >= close_after:
+                    break
+        else:
+            iterator = iter(source)
+            while len(items) < cap:
+                try:
+                    item = next(iterator)
+                except StopIteration:
+                    break
+                times.append(int((time.monotonic() - started) * 1000))
+                items.append(item)
+                if close_after and len(items) >= close_after:
+                    break
+    except BaseException as error:
+        if isinstance(error, (KeyboardInterrupt, SystemExit)):
+            raise
+        out["error"] = _describe_error(error)
+    closing = time.monotonic()
+    closer = getattr(source, "aclose", None) if hasattr(source, "__aiter__") and callable(getattr(source, "aclose", None)) else getattr(source, "close", None)
+    if callable(closer):
+        try:
+            produced = closer()
+            if inspect.isawaitable(produced):
+                await produced
+            out["closed"] = True
+        except Exception as error:
+            out["closeError"] = type(error).__name__ + ": " + str(error)[:200]
+    out["closeMs"] = int((time.monotonic() - closing) * 1000)
+    try:
+        if entered == "async":
+            await stream.__aexit__(None, None, None)
+        elif entered == "sync":
+            stream.__exit__(None, None, None)
+    except Exception as error:
+        out["exitError"] = type(error).__name__ + ": " + str(error)[:200]
+    out["times"] = times
+    out["items"] = [_plain(item) for item in items]
+    out["itemClasses"] = [_class_info(type(item)) for item in items[:3]]
+    access = []
+    for attr in probe.get("itemAttrs") or []:
+        if not items:
+            break
+        try:
+            got = getattr(items[0], attr)
+            access.append({"attr": attr, "ok": True, "type": type(got).__name__})
+        except Exception as error:
+            access.append({"attr": attr, "ok": False, "error": type(error).__name__})
+    out["itemAccess"] = access
+    wanted = probe.get("lastIdValue")
+    if wanted:
+        out["lastIdOn"] = _find_value([("stream", stream), ("client", client)], wanted)
+    return out
+
+
+async def _stream(probe, client, args, options, is_async):
+    binding = probe["binding"]
+    base = list((binding.get("asyncPath") or binding["path"]) if is_async else binding["path"])
+    resource = _walk(client, base[:-1]) if len(base) > 1 else client
+    siblings = []
+    if probe.get("siblings", True) and resource is not None:
+        names = [name for name in _public_attrs(resource) if name != base[-1] and re.search("stream|iter", name)]
+        names.sort(key=lambda name: (0 if "stream" in name else 1, name))
+        siblings = [base[:-1] + [name] for name in names]
+    try:
+        kwargs = _kwargs(binding, args)
+    except LookupError as error:
+        return {"ok": False, "hostArg": str(error)}
+    for name, value in (probe.get("extraKwargs") or {}).items():
+        kwargs[name] = value
+    tried = []
+    for path in [base] + siblings:
+        fn = _walk(client, path)
+        if not callable(fn):
+            continue
+        call_kwargs = dict(kwargs)
+        _options(fn, call_kwargs, options)
+        try:
+            params = inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            params = {}
+        resume = [name for name in params if re.search("last.?event.?id|resume", name, re.I)]
+        started = time.monotonic()
+        try:
+            value = fn(**call_kwargs)
+            if inspect.isawaitable(value):
+                value = await value
+        except BaseException as error:
+            if isinstance(error, (KeyboardInterrupt, SystemExit)):
+                raise
+            tried.append({"path": path, "raised": type(error).__name__ + ": " + str(error)[:200]})
+            continue
+        if not _streamlike(value):
+            tried.append({"path": path, "returned": type(value).__name__, "ms": int((time.monotonic() - started) * 1000)})
+            continue
+        out = await _consume(probe, client, value, path, started, tried)
+        out["resumeKwargs"] = resume
+        return out
+    return {"ok": True, "streamFound": False, "tried": tried}
+
+
+async def _streaming_response(probe, client, args, is_async):
+    binding = probe["binding"]
+    path = list((binding.get("asyncPath") or binding["path"]) if is_async else binding["path"])
+    root = getattr(client, "with_streaming_response", None)
+    fn = _walk(root, path) if root is not None else None
+    if not callable(fn):
+        return {"ok": True, "present": False}
+    try:
+        kwargs = _kwargs(binding, args)
+    except LookupError as error:
+        return {"ok": False, "hostArg": str(error)}
+    try:
+        manager = fn(**kwargs)
+        if inspect.isawaitable(manager) and not hasattr(manager, "__aenter__"):
+            manager = await manager
+        if hasattr(manager, "__aenter__"):
+            async with manager as response:
+                status = getattr(response, "status_code", None)
+                kind = type(response).__name__
+        else:
+            with manager as response:
+                status = getattr(response, "status_code", None)
+                kind = type(response).__name__
+        return {"ok": True, "present": True, "status": status if isinstance(status, int) else None, "type": kind}
+    except BaseException as error:
+        if isinstance(error, (KeyboardInterrupt, SystemExit)):
+            raise
+        report = _describe_error(error)
+        report["present"] = True
+        return report
+
+
+def _generic(probe, client):
+    path = probe["path"]
+    attempts = []
+    for name in ("get", "request"):
+        fn = getattr(client, name, None)
+        if not callable(fn):
+            continue
+        try:
+            params = inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            params = {}
+        try:
+            if name == "get":
+                value = fn(path, cast_to=object) if "cast_to" in params else fn(path)
+            else:
+                value = fn("GET", path)
+            return {"ok": True, "via": name, "type": type(value).__name__}
+        except BaseException as error:
+            if isinstance(error, (KeyboardInterrupt, SystemExit)):
+                raise
+            attempts.append(name + ": " + type(error).__name__ + ": " + str(error)[:160])
+    return {"ok": True, "via": None, "attempts": attempts}
+
+
 async def _dispatch(client, key, args, options, is_async):
     probe = PROBES.get(key)
     if probe is None:
@@ -709,6 +1298,14 @@ async def _dispatch(client, key, args, options, is_async):
     kind = probe["kind"]
     if kind == "call":
         return await _call(probe, client, args, options, is_async)
+    if kind == "stream":
+        return await _stream(probe, client, args, options, is_async)
+    if kind == "streamingResponse":
+        return await _streaming_response(probe, client, args, is_async)
+    if kind == "generic":
+        return _generic(probe, client)
+    if kind == "docs":
+        return _docs(probe, client)
     if kind == "introspect":
         return _introspect(probe)
     if kind == "members":
@@ -719,6 +1316,8 @@ async def _dispatch(client, key, args, options, is_async):
         return _pyright(probe)
     if kind == "importtime":
         return _importtime(probe)
+    if kind == "script":
+        return _script(probe)
     if kind == "lifecycle":
         user = USER_HTTP["client"]
         out = {"ok": True, "hasEnter": hasattr(client, "__enter__") and hasattr(client, "__exit__"), "hasAsyncEnter": hasattr(client, "__aenter__")}
@@ -730,6 +1329,7 @@ async def _dispatch(client, key, args, options, is_async):
                 out["exitError"] = type(error).__name__ + ": " + str(error)[:200]
         out["userClosed"] = bool(getattr(user, "is_closed", False)) if user is not None else None
         out["events"] = USER_HTTP["events"]
+        out["lib"] = USER_HTTP.get("lib")
         return out
     if kind == "derive":
         out = {"ok": True}
@@ -977,3 +1577,198 @@ def _bench_plain_dicts():
                         setattr(_cls, _m, _wrap(_f))
 _bench_plain_dicts()
 `;
+
+/**
+ * The unpacked wheel a published exemplar is (its import root holds `<dist>-<version>.dist-info`): the
+ * METADATA headers, the long description PyPI renders (the README), and the RECORD entries (the wheel's
+ * files). Undefined for a source tree such as a Lockstep kit, which has a pyproject.toml instead.
+ */
+export interface WheelInfo {
+  distInfo: string;
+  headers: Record<string, string[]>;
+  description: string;
+  entries: string[];
+}
+
+export function wheelOf(pkg: PyPackage): WheelInfo | undefined {
+  if (!existsSync(pkg.importRoot)) return undefined;
+  const top = pkg.module.split(".")[0]!.toLowerCase();
+  const infos = readdirSync(pkg.importRoot).filter((name) => name.endsWith(".dist-info"));
+  const normal = (name: string) => name.toLowerCase().replace(/[-_.]+/g, "_");
+  const distInfo = infos.find((name) => normal(name).startsWith(`${normal(top)}_`)) ?? (infos.length === 1 ? infos[0] : undefined);
+  if (!distInfo) return undefined;
+  const metadata = readText(join(pkg.importRoot, distInfo, "METADATA"));
+  if (!metadata) return undefined;
+  const split = metadata.search(/\r?\n\r?\n/);
+  const head = split >= 0 ? metadata.slice(0, split) : metadata;
+  const headers: Record<string, string[]> = {};
+  for (const line of head.split(/\r?\n/)) {
+    const match = /^([A-Za-z][A-Za-z0-9-]*):\s?(.*)$/.exec(line);
+    if (match) (headers[match[1]!] ??= []).push(match[2]!);
+  }
+  const description = split >= 0 ? metadata.slice(split).replace(/^\s+/, "") : "";
+  const record = readText(join(pkg.importRoot, distInfo, "RECORD")) ?? "";
+  const entries = record.split(/\r?\n/).map((line) => line.split(",")[0]!).filter(Boolean);
+  return { distInfo, headers, description, entries };
+}
+
+/** The one header value of a wheel's METADATA, or undefined. */
+export function wheelHeader(wheel: WheelInfo, name: string): string | undefined {
+  return wheel.headers[name]?.[0];
+}
+
+/** The note for a row whose rule lives in the SDK's source repo, on a subject that is only its published wheel. */
+export const WHEEL_ONLY = "the subject is the published wheel; the SDK's tests, CI files, samples and CHANGELOG live in its source repository, which the exemplar lock does not pin (pin the sdist or the repo commit)";
+
+type Json = Record<string, unknown>;
+const isJson = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/** Follow local $refs in the spec document. */
+export function specDeref(root: unknown, node: unknown): unknown {
+  let current = node;
+  for (let hop = 0; hop < 16 && isJson(current) && typeof current.$ref === "string"; hop += 1) {
+    const ref = current.$ref as string;
+    if (!ref.startsWith("#/")) return undefined;
+    let next: unknown = root;
+    for (const raw of ref.slice(2).split("/")) next = isJson(next) ? next[raw.replace(/~1/g, "/").replace(/~0/g, "~")] : undefined;
+    current = next;
+  }
+  return current;
+}
+
+/** The raw operation object of the spec for a role (bench's own reading of the spec file), or undefined. */
+export function rawSpecOperation(ctx: Pick<RunContext, "spec">, role: RoleBinding | undefined): Json | undefined {
+  const model = ctx.spec();
+  const op = role?.spec;
+  if (!model || !op || !isJson(model.root)) return undefined;
+  const paths = model.root.paths;
+  const item = isJson(paths) ? specDeref(model.root, paths[op.path]) : undefined;
+  const raw = isJson(item) ? specDeref(model.root, item[op.method.toLowerCase()]) : undefined;
+  return isJson(raw) ? raw : undefined;
+}
+
+/** Every raw operation of the spec with its key ("GET /v1/x"), for rows that look for a property across the API. */
+export function rawSpecOperations(ctx: Pick<RunContext, "spec">): Array<{ key: string; method: string; path: string; op: Json; pathItem: Json }> {
+  const model = ctx.spec();
+  if (!model || !isJson(model.root) || !isJson(model.root.paths)) return [];
+  const out: Array<{ key: string; method: string; path: string; op: Json; pathItem: Json }> = [];
+  for (const [path, rawItem] of Object.entries(model.root.paths)) {
+    const item = specDeref(model.root, rawItem);
+    if (!isJson(item)) continue;
+    for (const method of ["get", "put", "post", "delete", "patch"]) {
+      const op = specDeref(model.root, item[method]);
+      if (isJson(op)) out.push({ key: `${method.toUpperCase()} ${path}`, method: method.toUpperCase(), path, op, pathItem: item });
+    }
+  }
+  return out;
+}
+
+/** The error statuses (4xx and 5xx, not default) an operation documents. */
+export function documentedErrorStatuses(op: Json | undefined): number[] {
+  const responses = op && isJson(op.responses) ? op.responses : {};
+  return Object.keys(responses).filter((code) => /^[45]\d\d$/.test(code)).map(Number).sort((a, b) => a - b);
+}
+
+/** The parameters of an operation (path-item level and operation level), refs resolved. */
+export function rawParams(root: unknown, pathItem: Json | undefined, op: Json): Json[] {
+  const list = [...(Array.isArray(pathItem?.parameters) ? pathItem!.parameters : []), ...(Array.isArray(op.parameters) ? op.parameters : [])];
+  return list.map((entry) => specDeref(root, entry)).filter(isJson);
+}
+
+/** A schema's properties, refs and allOf members resolved one level. */
+export function schemaProperties(root: unknown, schema: unknown): { properties: Record<string, Json>; required: string[] } {
+  const node = specDeref(root, schema);
+  const out: { properties: Record<string, Json>; required: string[] } = { properties: {}, required: [] };
+  if (!isJson(node)) return out;
+  for (const member of Array.isArray(node.allOf) ? node.allOf : []) {
+    const inner = schemaProperties(root, member);
+    Object.assign(out.properties, inner.properties);
+    out.required.push(...inner.required);
+  }
+  if (isJson(node.properties)) for (const [name, value] of Object.entries(node.properties)) {
+    const resolved = specDeref(root, value);
+    if (isJson(resolved)) out.properties[name] = resolved;
+  }
+  if (Array.isArray(node.required)) out.required.push(...node.required.filter((name): name is string => typeof name === "string"));
+  return out;
+}
+
+/** The first JSON request body schema of an operation. */
+export function rawBodySchema(root: unknown, op: Json): unknown {
+  const body = specDeref(root, op.requestBody);
+  const content = isJson(body) && isJson(body.content) ? body.content : undefined;
+  const type = content ? Object.keys(content).find((name) => /json/i.test(name)) : undefined;
+  const media = type && content ? content[type] : undefined;
+  return isJson(media) ? media.schema : undefined;
+}
+
+/** The schema of the first 2xx JSON response. */
+export function rawSuccessSchema(root: unknown, op: Json): unknown {
+  const responses = isJson(op.responses) ? op.responses : {};
+  const code = Object.keys(responses).filter((key) => /^2\d\d$/.test(key)).sort()[0];
+  const response = code ? specDeref(root, responses[code]) : undefined;
+  const content = isJson(response) && isJson(response.content) ? response.content : undefined;
+  const type = content ? Object.keys(content).find((name) => /json/i.test(name)) : undefined;
+  const media = type && content ? content[type] : undefined;
+  return isJson(media) ? media.schema : undefined;
+}
+
+/** The Python methods the manifest binds, one per operation key, with the binding. */
+export function boundMethods(subject: Subject): Array<{ key: string; binding: PyBinding }> {
+  const out: Array<{ key: string; binding: PyBinding }> = [];
+  for (const row of subject.manifest?.operations ?? []) if (row.python?.kind === "python") out.push({ key: row.key, binding: row.python });
+  return out;
+}
+
+/** What the docs probe reports for one method. */
+export interface PyMethodDoc {
+  path: string[];
+  ok: boolean;
+  doc?: string;
+  params?: Array<{ name: string; kind: string; default: boolean }>;
+  deprecated?: boolean;
+}
+
+/** Docstrings and parameters of the bound methods, read on the loaded client. */
+export async function methodDocs(ctx: RunContext, paths: string[][]): Promise<{ methods?: PyMethodDoc[]; failure?: string }> {
+  const worker = await pyWorker(ctx, { probes: { "probe:docs": { kind: "docs", paths } } }, { env: NO_EGRESS_LOCAL, manifestBindings: false });
+  const { report, failure } = await runProbe(worker, "probe:docs", NO_ARGS);
+  if (!report?.ok) return { failure: failure ?? String(report?.hostArg ?? "the docs probe did not run") };
+  return { methods: report.methods as PyMethodDoc[] };
+}
+
+/** The same refusing proxies as auth.ts NO_EGRESS (kept here so support.ts does not import a criterion file). */
+export const NO_EGRESS_LOCAL: Record<string, string> = {
+  HTTP_PROXY: "http://127.0.0.1:9",
+  HTTPS_PROXY: "http://127.0.0.1:9",
+  ALL_PROXY: "http://127.0.0.1:9",
+  http_proxy: "http://127.0.0.1:9",
+  https_proxy: "http://127.0.0.1:9",
+  NO_PROXY: "127.0.0.1,localhost",
+  no_proxy: "127.0.0.1,localhost",
+};
+
+/** The section of a Google or NumPy style docstring that starts with one of these headings, up to the next heading. */
+export function docSection(doc: string, names: RegExp): string | undefined {
+  const lines = doc.split("\n");
+  const heading = (line: string) => /^\s*([A-Z][A-Za-z ]{1,30}):\s*(\S.*)?$/.exec(line) ?? /^\s*([A-Z][A-Za-z ]{1,30})\s*$/.exec(line);
+  const start = lines.findIndex((line) => {
+    const match = heading(line);
+    return Boolean(match && names.test(match[1]!.trim()));
+  });
+  if (start < 0) return undefined;
+  const out: string[] = [lines[start]!.replace(/^\s*[A-Za-z ]+:\s*/, "")];
+  for (const line of lines.slice(start + 1)) {
+    const match = heading(line);
+    if (match && /^(Args|Arguments|Parameters|Params|Returns|Return|Yields|Raises|Exceptions|Example|Examples|Notes?|Attributes|See Also|Warning|Deprecated)$/i.test(match[1]!.trim()) && !/^\s{4,}/.test(line)) break;
+    if (/^-{3,}\s*$/.test(line)) continue;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+/** The JSON body of a Respond, or undefined. */
+export function respondJson(respond: { body?: unknown }): unknown {
+  const body = respond.body as { json?: unknown } | undefined;
+  return body && typeof body === "object" && "json" in body ? body.json : undefined;
+}

@@ -11,9 +11,9 @@ import { runProcess } from "../../core/proc.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { credentialCandidates } from "../../facts/credential-env.js";
-import { installDocs } from "./describe.js";
 import { getOrList } from "./errors.js";
 import { ref } from "./refs.js";
+import { serverDocs } from "./scope.js";
 import { noServer } from "./shape.js";
 import { CANARY, documents, helpText, isMetaTool, launchInfo, modelVisible, operationSurface, resultText, routeFor, startHttp, withMcp, type McpTool } from "./support.js";
 
@@ -26,7 +26,7 @@ function brandPrefixes(ctx: RunContext): string[] {
 export const a1 = defineCriterion({
   id: "mcp/A1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -77,7 +77,8 @@ export const a1 = defineCriterion({
         await http.close();
       }
     } else evidence.push({ kind: "result", summary: http === "no-option" ? "no HTTP transport documented" : http.failed });
-    const docs = [help, ...installDocs(ctx.subject.root).map((doc) => doc.text)].join("\n");
+    // v2: the docs of the package that ships the server, not only the subject root (a published package unpacks under its own folder).
+    const docs = [help, ...serverDocs(ctx).map((doc) => doc.text)].join("\n");
     const warns = /restricted key|least[- ]privilege|scoped key|over-?broad|full[- ]access key|read-only key/i.test(docs);
     evidence.push({ kind: "text", summary: `over-broad key guidance in --help or the install docs: ${warns ? "yes" : "no"}` });
     const gaps = [...(reached.length > 1 ? [`${reached.length} env names all work (${reached.join(", ")})`] : []), ...(oauth ? [] : ["no OAuth protected resource metadata on the default HTTP transport"]), ...(warns ? [] : ["no warning about over-broad keys"])];

@@ -8,11 +8,11 @@ import { WirekitError } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
-import type { EvidenceRef } from "../../core/types.js";
+import type { EvidenceRef, Subject } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { credentialCandidates } from "../../facts/credential-env.js";
 import { ref } from "./refs.js";
-import { tsPackage } from "./support.js";
+import { constructPrelude, tsPackage } from "./support.js";
 
 /** The first word of the API name, upper case: "Ledgerline API" gives LEDGERLINE. */
 function brandPrefix(ctx: RunContext): string | undefined {
@@ -21,18 +21,18 @@ function brandPrefix(ctx: RunContext): string | undefined {
   return word?.toUpperCase();
 }
 
-function browserAdapter(scratch: string, clientExport: string): string {
+function browserAdapter(scratch: string, subject: Subject): string {
   const path = join(scratch, "browser-adapter.mjs");
   writeFileSync(
     path,
     `// bench: construct the client with browser globals present (window, document), then remove them.
+${constructPrelude(subject)}
 export function construct(ctx) {
-  const Client = ctx.module[${JSON.stringify(clientExport)}];
   const hadWindow = "window" in globalThis;
   globalThis.window = globalThis.window ?? { document: {} };
   globalThis.document = globalThis.document ?? {};
   try {
-    return new Client({ baseUrl: ctx.baseUrl, ...ctx.credentials });
+    return benchConstruct(ctx);
   } finally {
     if (!hadWindow) { delete globalThis.window; delete globalThis.document; }
   }
@@ -45,7 +45,9 @@ export function construct(ctx) {
 export const a1 = defineCriterion({
   id: "ts-sdk/A1",
   area: "ts-sdk",
-  version: 1,
+  // v2: the browser-globals adapter constructs as the subject is built (constructPrelude), not with
+  // new Client({ baseUrl }), so an exemplar with its own construct adapter is judged on its own client.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -116,7 +118,7 @@ export const a1 = defineCriterion({
     let guarded: boolean | undefined;
     if (pkg) {
       try {
-        await worker.load(owned.loadSpec("ts", { credentials: { apiKey: "bench-canary-a1-browser" }, adapter: browserAdapter(ctx.scratch, pkg.clientExport) }));
+        await worker.load(owned.loadSpec("ts", { credentials: { apiKey: "bench-canary-a1-browser" }, adapter: browserAdapter(ctx.scratch, ctx.subject) }));
         guarded = false;
       } catch {
         guarded = true;

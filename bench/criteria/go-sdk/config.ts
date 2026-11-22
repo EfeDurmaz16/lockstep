@@ -7,9 +7,7 @@ import { requestHeader } from "../../core/wire.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { errorRole } from "./errors.js";
 import { ref } from "./refs.js";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { bindingMethod, goBindingFor, goBindings, goModule, goProbe, goReady, probeArgs, serviceFields, typeDecl } from "./support.js";
+import { bindingMethod, goBindingFor, goBindings, goModule, goProbe, goReady, probeArgs, serviceFields, typeDecl, type ScanDecl } from "./support.js";
 
 const STALL_MS = 3_000;
 const DEADLINE_MS = 200;
@@ -17,7 +15,7 @@ const DEADLINE_MS = 200;
 export const c1 = defineCriterion({
   id: "go-sdk/C1",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -53,7 +51,7 @@ export const c1 = defineCriterion({
     const probed = await goProbe(ctx, ready.mod, ready.scan, [{ id: "deadline", service: binding.service, method: binding.method, args: probeArgs(binding, role.args.path), baseUrl: server.url, apiKey: "bench-canary-c1", ctxTimeoutMs: DEADLINE_MS }]);
     if (!probed.results) return ctx.unknown(probed.error ?? "the probe did not run", evidence);
     const result = probed.results[0]!;
-    if (result.setup) return ctx.fail(`the deadline probe could not call the method: ${result.setup}`, evidence);
+    if (result.setup) return /context\.Context/.test(result.setup) ? ctx.fail(`the deadline probe could not call the method: ${result.setup}`, evidence) : ctx.unknown(`the probe could not build the client: ${result.setup}`, evidence);
     evidence.push({ kind: "timing", summary: `ctx deadline ${DEADLINE_MS} ms against a ${STALL_MS} ms stall: returned after ${result.elapsedMs} ms, ${result.ok ? "no error" : `${result.err?.type}, errors.Is(DeadlineExceeded) ${result.err?.isDeadline}`}` });
     if (result.ok || result.elapsedMs > STALL_MS - 500) return ctx.fail(`a ${DEADLINE_MS} ms context deadline did not abort the call (returned after ${result.elapsedMs} ms)`, evidence);
     if (without.length) return ctx.partial(`the deadline aborts the call, but ${without.length} methods take no context: ${without.slice(0, 3).join(", ")}`, evidence);
@@ -72,10 +70,12 @@ export const c1 = defineCriterion({
   ],
 });
 
+const RACE_CALLS = 50;
+
 export const c4 = defineCriterion({
   id: "go-sdk/C4",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -91,13 +91,42 @@ export const c4 = defineCriterion({
     const client = typeDecl(ready.scan, ready.clientType);
     const services = new Set(serviceFields(ready.scan, ready.clientType).map((service) => service.field));
     const mutable = (client?.fields ?? []).filter((field) => field.exported && !services.has(field.name));
-    const source = readdirSync(ready.mod.dir).filter((name) => name.endsWith(".go") && !name.endsWith("_test.go")).map((name) => readFileSync(join(ready.mod.dir, name), "utf8")).join("\n");
-    const goroutines = (source.match(/^\s*go (func\b|\w+[.(])/gm) ?? []).length;
-    const channels = (source.match(/make\(chan\b/g) ?? []).length;
-    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${ready.clientType} exported fields beyond service handles: ${mutable.map((field) => `${field.name} ${field.type}`).join(", ") || "none"}; go statements ${goroutines}, channels ${channels}` }];
+    // Goroutines and channels count only on a call's path: the bound operation methods and every func
+    // or method of the package they reach by name (an interface call reaches every method of that
+    // name). A buffer made once by the constructor is not inside a call.
+    const byName = new Map<string, ScanDecl[]>();
+    for (const decl of ready.scan.decls) if (decl.kind === "func" || decl.kind === "method") byName.set(decl.name, [...(byName.get(decl.name) ?? []), decl]);
+    const queue = goBindings(ctx.subject).map(({ binding }) => bindingMethod(ready.scan, ready.clientType, binding)).filter((decl): decl is ScanDecl => Boolean(decl));
+    const reached = new Set<ScanDecl>(queue);
+    while (queue.length) {
+      const decl = queue.shift()!;
+      for (const name of decl.calls ?? []) for (const next of byName.get(name) ?? []) if (!reached.has(next)) (reached.add(next), queue.push(next));
+    }
+    const spawning = [...reached].filter((decl) => (decl.goStmts ?? 0) + (decl.chans ?? 0) > 0);
+    const goroutines = spawning.reduce((sum, decl) => sum + (decl.goStmts ?? 0), 0);
+    const channels = spawning.reduce((sum, decl) => sum + (decl.chans ?? 0), 0);
+    const evidence: EvidenceRef[] = [
+      { kind: "text", summary: `${ready.clientType} exported fields beyond service handles: ${mutable.map((field) => `${field.name} ${field.type}`).join(", ") || "none"}` },
+      { kind: "text", summary: `${reached.size} funcs on the operations' call paths: ${goroutines} go statements, ${channels} make(chan)${spawning.length ? ` in ${spawning.slice(0, 4).map((decl) => `${decl.recv ? `${decl.recv}.` : ""}${decl.name}`).join(", ")}` : ""}` },
+    ];
     if (mutable.length) return ctx.fail(`${ready.clientType} exports mutable fields: ${mutable.map((field) => field.name).join(", ")}`, evidence);
-    if (goroutines || channels) return ctx.partial(`no exported mutable fields, but calls start ${goroutines} goroutines and make ${channels} channels`, evidence);
-    return ctx.unknown("no exported mutable fields and no goroutines or channels; the 50-goroutine race run is not built yet", evidence);
+    // One client, ${RACE_CALLS} calls at once, in a consumer built with the race detector.
+    const role = errorRole(ctx);
+    const binding = role ? goBindingFor(ctx.subject, role.opKey) : undefined;
+    if (!role || !binding) return ctx.unknown("no get or list binding to run the concurrent calls on", evidence);
+    const server = await ctx.server();
+    server.load({ steps: [{ match: role.match, respond: [role.ok()] }] });
+    const probed = await goProbe(ctx, ready.mod, ready.scan, [{ id: "race", service: binding.service, method: binding.method, args: probeArgs(binding, role.args.path), baseUrl: server.url, apiKey: "bench-canary-c4", maxRetries: 0, concurrency: RACE_CALLS }], { race: true });
+    if (!probed.results?.[0]) return ctx.unknown(probed.error ?? "the race probe did not run", evidence);
+    const result = probed.results[0];
+    if (result.setup) return ctx.unknown(`the probe could not build the client: ${result.setup}`, evidence);
+    const races = (probed.stderr?.match(/WARNING: DATA RACE/g) ?? []).length;
+    const first = /WARNING: DATA RACE[\s\S]*?\n {2}([^\n]+)\n/.exec(probed.stderr ?? "")?.[1]?.trim();
+    evidence.push({ kind: "result", summary: `${RACE_CALLS} concurrent calls under -race: ${result.concurrent?.errors ?? "?"} errors${result.concurrent?.firstError ? ` (${result.concurrent.firstError.slice(0, 80)})` : ""}, ${races} data races${first ? `, first in ${first}` : ""}` });
+    if (races) return ctx.fail(`${RACE_CALLS} concurrent calls on one client race (${races} reports${first ? `, first in ${first}` : ""})`, evidence);
+    if (result.concurrent && result.concurrent.errors > 0) return ctx.unknown(`${result.concurrent.errors} of ${RACE_CALLS} concurrent calls failed, so the race run does not show a clean concurrent workload: ${result.concurrent.firstError?.slice(0, 120)}`, evidence);
+    if (goroutines || channels) return ctx.partial(`race-free under ${RACE_CALLS} concurrent calls and no exported mutable fields, but the call path starts ${goroutines} goroutines and makes ${channels} channels`, evidence);
+    return ctx.pass(`race-free under ${RACE_CALLS} concurrent calls on one client, no exported mutable fields, and no goroutine or channel on a call's path`, evidence);
   },
   redFixtures: [
     {

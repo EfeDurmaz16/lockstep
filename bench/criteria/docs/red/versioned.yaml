@@ -1,0 +1,59 @@
+# Red-fixture spec for docs/V4: an API that versions by a request header (Stripe and Anthropic style).
+# Every operation declares an optional Api-Version header with the version the SDK is built for as its
+# default, so a generator can pin it, send it on every call and let the caller override it.
+openapi: 3.0.3
+info:
+  title: Datum
+  version: "2026-03-01"
+servers:
+  - url: https://api.datum.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  parameters:
+    ApiVersion:
+      name: Api-Version
+      in: header
+      required: false
+      description: The API version this request is written for.
+      schema: { type: string, default: "2026-03-01", example: "2026-03-01" }
+  schemas:
+    Record:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    RecordList:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Record" } }
+paths:
+  /records:
+    get:
+      operationId: listRecords
+      summary: List records
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordList" }
+  /records/{id}:
+    get:
+      operationId: getRecord
+      summary: Get a record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/ApiVersion"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Record" }

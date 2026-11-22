@@ -10,7 +10,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { errorRole, probeOnce } from "./errors.js";
 import { ref } from "./refs.js";
-import { GENERATOR_NAMES, goBindingFor, goMissing, goModule, goReady, productWord } from "./support.js";
+import { GENERATOR_NAMES, goBindingFor, goModule, goReady, productWord } from "./support.js";
 
 function applies(ctx: ApplyContext): true | { na: string } {
   if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
@@ -20,7 +20,7 @@ function applies(ctx: ApplyContext): true | { na: string } {
 export const tl1 = defineCriterion({
   id: "go-sdk/TL1",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -29,13 +29,20 @@ export const tl1 = defineCriterion({
   exemplarRefs: [ref.openai("internal/requestconfig/requestconfig.go", 38, '"User-Agent": fmt.Sprintf("OpenAI/Go %s", internal.PackageVersion)'), ref.github("github/github.go", 49, 'defaultUserAgent = "go-github" + "/" + Version')],
   applies: (ctx) => applies(ctx),
   async run(ctx) {
-    const missing = goMissing();
-    if (missing) return ctx.unknown(missing);
+    // A consumer program built against the package sends one call; the User-Agent is read off the wire.
+    const ready = await goReady(ctx);
+    if ("unknown" in ready) return ctx.unknown(ready.unknown);
     const role = errorRole(ctx)!;
-    if (!goBindingFor(ctx.subject, role.opKey)) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
-    const worker = await ctx.worker("go");
-    const result = await worker.call(role.opKey, role.args, "call", { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, options: { maxRetries: 0 } });
-    const ua = result.wire[0] ? requestHeader(result.wire[0], "user-agent") : undefined;
+    const binding = goBindingFor(ctx.subject, role.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
+    const server = await ctx.server();
+    const before = server.exchanges().length;
+    const result = await probeOnce(ctx, ready, role, binding, [role.ok()]);
+    if ("error" in result) return ctx.unknown(result.error);
+    if (result.setup) return ctx.unknown(`the probe could not build the client: ${result.setup}`);
+    const sent = server.exchanges().slice(before)[0];
+    if (!sent) return ctx.unknown("the call reached no server");
+    const ua = requestHeader(sent, "user-agent");
     const evidence: EvidenceRef[] = [{ kind: "wire", summary: `User-Agent: ${ua ?? "none"}` }];
     if (!ua) return ctx.fail("no User-Agent header is sent", evidence);
     const lower = ua.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -119,7 +126,7 @@ const LOG_SECRET = "bench-canary-SECRET-tl3";
 export const tl3 = defineCriterion({
   id: "go-sdk/TL3",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -135,16 +142,19 @@ export const tl3 = defineCriterion({
     if (!binding) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
     const result = await probeOnce(ctx, ready, role, binding, [role.error(503, { requestId: "req_bench_tl3" }), role.ok()], { logger: true, apiKey: LOG_SECRET, maxRetries: 1 });
     if ("error" in result) return ctx.unknown(result.error);
-    if (result.setup) return ctx.fail(`there is no opt-in logger: ${result.setup}`);
+    if (result.setup) return /logger/.test(result.setup) ? ctx.fail(`there is no opt-in logger: ${result.setup}`) : ctx.unknown(`the probe could not build the client: ${result.setup}`);
     const log = result.log ?? "";
     const evidence: EvidenceRef[] = [{ kind: "text", summary: `log: ${log.split("\n").filter(Boolean).slice(0, 2).join(" | ").slice(0, 300)}` }];
     if (!log.trim()) return ctx.fail("the logger option logs nothing for a call with a retry", evidence);
     if (log.includes(LOG_SECRET)) return ctx.fail("the log carries the credential", evidence);
+    // What the log says, not how it spells it: slog key=value, JSON or printf lines all count.
+    const method = (role.match.method ?? "").toUpperCase();
+    const path = (role.opKey.split(" ")[1] ?? "").split("{")[0]!.replace(/\/$/, "");
     const problems: string[] = [];
-    if (!/method=|"method"/.test(log)) problems.push("no method");
-    if (!/route=|"route"|path=/.test(log)) problems.push("no route");
-    if (!/status=|"status"/.test(log)) problems.push("no status");
-    if (!/attempt=|"attempt"/.test(log)) problems.push("no attempt number");
+    if (method && !new RegExp(`\\b${method}\\b`).test(log)) problems.push("no method");
+    if (path && !log.includes(path)) problems.push("no route");
+    if (!/\b503\b/.test(log)) problems.push("no status");
+    if (!/attempt|retr/i.test(log)) problems.push("no attempt number");
     if (problems.length) return ctx.partial(`the logger logs, but with ${problems.join(", ")}`, evidence);
     return ctx.pass("an opt-in slog logger records method, route, status and attempt, and never the credential", evidence);
   },

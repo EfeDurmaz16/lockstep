@@ -12,12 +12,12 @@ import { readIr } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { parseOperationKey } from "../../../src/match/key.js";
 import { ref } from "./refs.js";
-import { bindingMethod, buildGoProgram, consumerGoMod, goBindings, goMissing, goModule, goReady, goScan, opsScript, serviceFields } from "./support.js";
+import { bindingMethod, buildGoProgram, docWithDirectives, namesRoute, consumerGoMod, goBindings, goMissing, goModule, goReady, goScan, offlineGap, opsScript, provisionGoDeps, serviceFields } from "./support.js";
 
 export const d1 = defineCriterion({
   id: "go-sdk/D1",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -49,7 +49,7 @@ export const d1 = defineCriterion({
       if (!decl) continue;
       operations += 1;
       const parsed = parseOperationKey(key.split("#")[0]!);
-      if (parsed && decl.doc.includes(parsed.path)) routed += 1;
+      if (parsed && namesRoute(docWithDirectives(decl), parsed.method, parsed.path)) routed += 1;
       const op = ops.find((candidate) => candidate.method.toUpperCase() === parsed?.method && candidate.path === parsed?.path) as { deprecated?: boolean } | undefined;
       if (op?.deprecated && !/^Deprecated:/m.test(decl.doc)) deprecatedMissing.push(`${binding.service}.${binding.method}`);
     }
@@ -103,7 +103,7 @@ function goReadme(subject: { root: string }, moduleDir: string): { path: string;
 export const d2 = defineCriterion({
   id: "go-sdk/D2",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -124,8 +124,14 @@ export const d2 = defineCriterion({
     const program = fences.find((fence) => /^package main\b/m.test(fence) && /func main\(\)/.test(fence));
     if (!program) return ctx.fail(`none of ${fences.length} Go blocks is a runnable program (package main with func main)`, evidence);
     if (!mod.module) return ctx.fail("the Go SDK has no go.mod, so the quickstart cannot import it", evidence);
+    const deps = await provisionGoDeps(ctx.cacheDir, mod.dir);
+    if (deps.error) return ctx.unknown(deps.error, evidence);
     const built = await buildGoProgram(ctx.cacheDir, "quickstart", { "go.mod": consumerGoMod("benchquickstart", mod.module, mod.dir, mod.goDirective ?? "1.22"), "main.go": program }, mod.dir, ctx.scratch);
     evidence.push({ kind: "exit", summary: built.binary ? "the quickstart compiles" : `the quickstart does not compile: ${built.error?.slice(0, 200)}` });
+    // A quickstart that imports a module outside the SDK's own pinned dependencies (an OAuth helper the
+    // README tells the reader to go get) cannot be built offline: that is unknown, not a broken example.
+    const gap = built.binary ? undefined : offlineGap(built.error ?? "");
+    if (gap) return ctx.unknown(`the README quickstart could not be built: ${gap}`, evidence);
     if (!built.binary) return ctx.fail(`the README quickstart does not compile: ${built.error?.slice(0, 160)}`, evidence);
     const server = await ctx.server();
     server.load({ steps: opsScript(ctx.subject), fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } });
@@ -155,7 +161,7 @@ export const d2 = defineCriterion({
 export const d3 = defineCriterion({
   id: "go-sdk/D3",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -169,7 +175,7 @@ export const d3 = defineCriterion({
   async run(ctx) {
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
-    const withTests = await goScan(ctx.cacheDir, ready.mod.dir, { tests: true });
+    const withTests = await goScan(ctx.cacheDir, ready.mod.pkgDir, { tests: true });
     const examples = (withTests.scan?.decls ?? []).filter((decl) => decl.kind === "func" && /^Example/.test(decl.name)).map((decl) => decl.name);
     const services = serviceFields(ready.scan, ready.clientType);
     const exampled = services.filter((service) => examples.some((name) => name.startsWith(`Example${service.type}`) || name.startsWith(`Example${service.field}`)));

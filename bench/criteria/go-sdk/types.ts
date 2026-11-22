@@ -10,7 +10,11 @@ import { queryParams } from "../../core/wire.js";
 import { parseOperationKey } from "../../../src/match/key.js";
 import { tail } from "../../core/proc.js";
 import { ref } from "./refs.js";
-import { bareType, bindingMethod, goBindingFor, goBindings, goMissing, goModule, goReady, opsScript, runGo, typeDecl } from "./support.js";
+import { bareType, bindingMethod, goBindingFor, goBindings, goMissing, goModule, goProbe, goReady, opsScript, probeArgs, runGo, typeDecl } from "./support.js";
+import { probeOnce } from "./errors.js";
+
+/** Why a row that reads the API's own model says unknown on a subject that pins none (exemplars today). */
+const NO_SPEC = "the subject pins no API spec or model, so the spec's parameters, nullable fields, enums and dates cannot be listed (pin the exemplar's spec to measure this row)";
 
 const UNTYPED = /(^|[^.\w])(any|interface\{\})(\W|$)|map\[string\](any|interface\{\})|json\.RawMessage/;
 
@@ -23,7 +27,7 @@ function opOf(ops: IrOperation[], key: string): IrOperation | undefined {
 export const t1 = defineCriterion({
   id: "go-sdk/T1",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -37,8 +41,10 @@ export const t1 = defineCriterion({
   async run(ctx) {
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
-    const build = await runGo(["build", "./..."], ready.mod.dir);
+    const build = await runGo(["build", "./..."], ready.mod.dir, { cacheDir: ctx.cacheDir });
     const evidence: EvidenceRef[] = [{ kind: "exit", summary: `go build ./... exit ${build.exit}` }];
+    // goReady fetched every module the go.mod pins; a build that still needs another module imports a
+    // package its own go.mod does not require, which is the module's defect.
     if (build.exit !== 0) return ctx.fail(`the Go module does not build: ${tail(build.stderr, 3).replace(/\n/g, "; ")}`, evidence);
     const untyped: string[] = [];
     let methods = 0;
@@ -80,17 +86,19 @@ export const t1 = defineCriterion({
 export const t2 = defineCriterion({
   id: "go-sdk/T2",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.github("github/repos.go", 294, "List(ctx, user string, opts *RepositoryListOptions)"), ref.azure("sdk/azcore/policy/policy.go", undefined, "introduction.md:229 required params after ctx, :233 an options struct for the rest")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
     const ir = readIr(ctx.subject.root);
-    if (!ir) return { na: "the subject carries no API model to list the parameters from" };
+    // A kit without a model has nothing to read; an exemplar's parameters are its API spec's, which
+    // bench does not pin yet, so the row runs and says unknown instead of not-applicable.
+    if (!ir) return ctx.subject.kind === "exemplar" ? true : { na: "the subject carries no API model to list the parameters from" };
     const ops = ir.resources.flatMap((resource) => resource.operations);
     const any = goBindings(ctx.subject).some(({ key }) => {
       const op = opOf(ops, key);
@@ -101,7 +109,8 @@ export const t2 = defineCriterion({
   async run(ctx) {
     const missing = goMissing();
     if (missing) return ctx.unknown(missing);
-    const ir = readIr(ctx.subject.root)!;
+    const ir = readIr(ctx.subject.root);
+    if (!ir) return ctx.unknown(NO_SPEC);
     const ops = ir.resources.flatMap((resource) => resource.operations);
     const worker = await ctx.worker("go");
     const steps = opsScript(ctx.subject);
@@ -159,22 +168,26 @@ export const t2 = defineCriterion({
 export const t3 = defineCriterion({
   id: "go-sdk/T3",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.anthropic("packages/param/option.go", 10, "Opt[T] with omitted, null and included"), ref.openai("README.md", 691, "omitzero, api:\"required\", param.Null[T]()")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
+    if (!readIr(ctx.subject.root) && ctx.subject.kind === "exemplar") return ctx.role("create") || ctx.role("update") ? true : { na: "the API has no create or update operation" };
     const target = nullableTarget(ctx);
     return target ? true : { na: "no write operation has a nullable body field" };
   },
   async run(ctx) {
     const missing = goMissing();
     if (missing) return ctx.unknown(missing);
-    const { role, field } = nullableTarget(ctx)!;
+    if (!readIr(ctx.subject.root)) return ctx.unknown(NO_SPEC);
+    const target = nullableTarget(ctx);
+    if (!target) return ctx.unknown("no write operation has a nullable body field");
+    const { role, field } = target;
     const worker = await ctx.worker("go");
     const script = { steps: [{ match: role.match, respond: [role.ok()] }] };
     const base = { ...(role.args.body as Record<string, unknown>) };
@@ -293,56 +306,75 @@ const BIG = "9007199254740993";
 export const t5 = defineCriterion({
   id: "go-sdk/T5",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.stripe("paymentintent.go", 10651, "Amount int64")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
-    return readIr(ctx.subject.root) ? true : { na: "the subject carries no API model to read integer fields from" };
+    return readIr(ctx.subject.root) || ctx.role("get") ? true : { na: "the subject carries no API model and no get operation to read integer fields from" };
   },
   async run(ctx) {
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
-    const ir = readIr(ctx.subject.root)!;
+    const ir = readIr(ctx.subject.root);
     let integers = 0;
     const floats: string[] = [];
-    for (const [name, schema] of Object.entries(ir.schemas)) {
-      if (schema.kind !== "object") continue;
-      const goType = typeDecl(ready.scan, name.replace(/[^A-Za-z0-9]/g, "").replace(/^./, (char) => char.toUpperCase()));
-      if (!goType?.fields) continue;
-      for (const [prop, inner] of Object.entries(schema.properties)) {
-        if (inner.kind !== "integer") continue;
-        const field = goType.fields.find((candidate) => new RegExp(`json:"${prop}[,"]`).test(candidate.tag ?? ""));
-        if (!field) continue;
-        integers += 1;
-        if (/float/.test(field.type)) floats.push(`${goType.name}.${field.name} ${field.type}`);
-      }
-    }
-    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${integers} integer fields found in Go models; ${floats.length} are floats${floats.length ? `: ${floats.slice(0, 4).join(", ")}` : ""}` }];
-    // A large integer through the real decoder: the get role's first integer field, 2^53 + 1.
     const get = ctx.role("get");
-    const getOp = get ? opOf(ir.resources.flatMap((resource) => resource.operations), get.opKey) : undefined;
-    let success = getOp?.success;
-    if (success?.kind === "ref") success = ir.schemas[success.name];
-    const intField = success?.kind === "object" ? Object.entries(success.properties).find(([, inner]) => inner.kind === "integer")?.[0] : undefined;
-    if (get && intField && goBindings(ctx.subject).some((entry) => entry.key === get.opKey)) {
-      const ok = get.ok();
-      const json = JSON.stringify((ok.body as { json: unknown }).json).replace(new RegExp(`"${intField}":-?\\d+(\\.\\d+)?`), `"${intField}":${BIG}`);
-      const worker = await ctx.worker("go");
-      const raw = await worker.call(get.opKey, get.args, "call", { script: { steps: [{ match: get.match, respond: [{ status: ok.status, headers: { "content-type": "application/json" }, body: { text: json } }] }] }, options: { maxRetries: 0 } });
-      const text = raw.outcome.kind === "value" ? JSON.stringify(raw.outcome.value) : "";
-      // The host returns the value as JSON, and JavaScript cannot hold 2^53 + 1 exactly, so this checks
-      // that the big integer decodes; exactness is read from the field types above.
-      evidence.push({ kind: "result", summary: `${intField} = 2^53 + 1 on the wire: ${raw.outcome.kind === "error" ? raw.outcome.error.message.slice(0, 100) : `decoded ${text.match(new RegExp(`"${intField}":[^,}]+`))?.[0] ?? "?"}`}` });
-      if (raw.outcome.kind === "error") floats.push(`${intField} did not decode as an integer`);
+    const getBinding = get ? goBindingFor(ctx.subject, get.opKey) : undefined;
+    const okBody = get ? (get.ok().body as { json?: unknown } | undefined)?.json : undefined;
+    if (ir) {
+      // The model's integer properties, matched to the Go struct of the same schema by JSON tag.
+      for (const [name, schema] of Object.entries(ir.schemas)) {
+        if (schema.kind !== "object") continue;
+        const goType = typeDecl(ready.scan, name.replace(/[^A-Za-z0-9]/g, "").replace(/^./, (char) => char.toUpperCase()));
+        if (!goType?.fields) continue;
+        for (const [prop, inner] of Object.entries(schema.properties)) {
+          if (inner.kind !== "integer") continue;
+          const field = goType.fields.find((candidate) => new RegExp(`json:"${prop}[,"]`).test(candidate.tag ?? ""));
+          if (!field) continue;
+          integers += 1;
+          if (/float/.test(field.type)) floats.push(`${goType.name}.${field.name} ${field.type}`);
+        }
+      }
+    } else if (getBinding && okBody && typeof okBody === "object") {
+      // No model: the integer members of the get operation's own sample response, matched by JSON tag
+      // to the struct its Go method returns (and the structs of its object members, one level down).
+      const decl = bindingMethod(ready.scan, ready.clientType, getBinding);
+      const walk = (value: unknown, typeName: string | undefined, depth: number): void => {
+        const goType = typeName ? typeDecl(ready.scan, typeName) : undefined;
+        if (!goType?.fields || !value || typeof value !== "object" || Array.isArray(value) || depth > 2) return;
+        for (const [key, member] of Object.entries(value as Record<string, unknown>)) {
+          const field = goType.fields.find((candidate) => new RegExp(`json:"${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[,"]`).test(candidate.tag ?? ""));
+          if (!field) continue;
+          if (typeof member === "number" && Number.isInteger(member)) {
+            integers += 1;
+            if (/float/.test(field.type)) floats.push(`${goType.name}.${field.name} ${field.type}`);
+          } else if (member && typeof member === "object" && !Array.isArray(member)) walk(member, bareType(field.type), depth + 1);
+        }
+      };
+      walk(okBody, decl?.results?.[0] ? bareType(decl.results[0]) : undefined, 0);
+    }
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${integers} integer fields found in Go models (${ir ? "from the model" : "from the get operation's sample response"}); ${floats.length} are floats${floats.length ? `: ${floats.slice(0, 4).join(", ")}` : ""}` }];
+    // 2^53 + 1 in the get response's first integer member, decoded by the SDK in a Go consumer and
+    // encoded back by encoding/json (which keeps int64 exact): the value must come back unchanged.
+    const intField = okBody && typeof okBody === "object" && !Array.isArray(okBody) ? Object.entries(okBody as Record<string, unknown>).find(([, value]) => typeof value === "number" && Number.isInteger(value))?.[0] : undefined;
+    if (get && getBinding && intField) {
+      const json = JSON.stringify(okBody).replace(new RegExp(`"${intField}":-?\\d+(\\.\\d+)?`), `"${intField}":${BIG}`);
+      const result = await probeOnce(ctx, ready, get, getBinding, [{ status: get.ok().status, headers: { "content-type": "application/json" }, body: { text: json } }]);
+      if ("error" in result) return ctx.unknown(result.error, evidence);
+      if (result.setup) return ctx.unknown(`the probe could not call ${getBinding.service}.${getBinding.method}: ${result.setup}`, evidence);
+      const back = result.value ? new RegExp(`"${intField}":(-?[0-9.e+]+)`).exec(result.value)?.[1] : undefined;
+      evidence.push({ kind: "result", summary: `${intField} = 2^53 + 1 on the wire: ${result.err ? `${result.err.type}: ${result.err.error.slice(0, 100)}` : `decoded and re-encoded as ${back ?? "(not found in the result)"}`}` });
+      if (result.err) floats.push(`${intField} = 2^53 + 1 did not decode (${result.err.error.slice(0, 60)})`);
+      else if (back !== undefined && back !== BIG) floats.push(`${intField} = 2^53 + 1 came back as ${back}`);
     }
     if (integers === 0) return ctx.unknown("no integer field could be matched to a Go model field", evidence);
-    if (floats.length) return ctx.fail(`${floats.length} integer fields are floats: ${floats.slice(0, 3).join(", ")}`, evidence);
-    return ctx.pass(`all ${integers} integer fields matched to Go models are integer types, and 2^53 + 1 decodes`, evidence);
+    if (floats.length) return ctx.fail(`${floats.length} integer fields are not exact: ${floats.slice(0, 3).join(", ")}`, evidence);
+    return ctx.pass(`all ${integers} integer fields matched to Go models are integer types${intField ? ", and 2^53 + 1 round-trips exactly" : ""}`, evidence);
   },
   redFixtures: [
     {
@@ -359,7 +391,7 @@ export const t5 = defineCriterion({
 export const t7 = defineCriterion({
   id: "go-sdk/T7",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -372,19 +404,28 @@ export const t7 = defineCriterion({
     return get && Object.keys(get.args.path).length ? true : { na: "the API has no get operation with a path parameter" };
   },
   async run(ctx) {
-    const missing = goMissing();
-    if (missing) return ctx.unknown(missing);
+    // A consumer program built against the package calls the get operation with each path value; the
+    // recording server answers every request 404 and keeps the path the SDK sent.
+    const ready = await goReady(ctx);
+    if ("unknown" in ready) return ctx.unknown(ready.unknown);
     const get = ctx.role("get")!;
-    if (!goBindingFor(ctx.subject, get.opKey)) return ctx.unknown(`the manifest has no Go binding for ${get.opKey}`);
+    const binding = goBindingFor(ctx.subject, get.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no Go binding for ${get.opKey}`);
     const name = Object.keys(get.args.path)[0]!;
-    const worker = await ctx.worker("go");
-    const fallback = { status: 404, headers: { "content-type": "application/json" }, body: { json: {} } };
-    const call = (value: string) => worker.call(get.opKey, { ...get.args, path: { ...get.args.path, [name]: value } }, "call", { script: { steps: [], fallback }, options: { maxRetries: 0 } });
+    const server = await ctx.server();
+    server.load({ steps: [], fallback: { status: 404, headers: { "content-type": "application/json" }, body: { json: {} } } });
+    const call = async (value: string) => {
+      const before = server.exchanges().length;
+      const probed = await goProbe(ctx, ready.mod, ready.scan, [{ id: "t7", service: binding.service, method: binding.method, args: probeArgs(binding, { ...get.args.path, [name]: value }), baseUrl: server.url, apiKey: "bench-canary-t7", maxRetries: 0 }]);
+      return { probed, result: probed.results?.[0], wire: server.exchanges().slice(before) };
+    };
     const evidence: EvidenceRef[] = [];
     const problems: string[] = [];
     const empty = await call("");
-    evidence.push({ kind: "wire", summary: `${name}="": ${empty.wire.length} requests, ${empty.outcome.kind === "error" ? empty.outcome.error.message.slice(0, 80) : "no error"}` });
-    if (empty.wire.length || empty.outcome.kind !== "error") problems.push(`an empty ${name} is sent (${empty.wire.map((exchange) => exchange.request.path).join(", ")}) instead of failing before any I/O`);
+    if (!empty.result) return ctx.unknown(empty.probed.error ?? "the probe did not run");
+    if (empty.result.setup) return ctx.unknown(`the probe could not build the client: ${empty.result.setup}`);
+    evidence.push({ kind: "wire", summary: `${name}="": ${empty.wire.length} requests, ${empty.result.err ? empty.result.err.error.slice(0, 80) : "no error"}` });
+    if (empty.wire.length || !empty.result.err) problems.push(`an empty ${name} is sent (${empty.wire.map((exchange) => exchange.request.path).join(", ")}) instead of failing before any I/O`);
     for (const [value, expect] of [["..", /%2E%2E/i], [".", /%2E(?![0-9A-F])/i], ["a/b", /a%2Fb/i], ["c?x=1", /c%3Fx(%3D|=)1/i]] as const) {
       const result = await call(value);
       const path = result.wire[0]?.request.path ?? "";
@@ -411,21 +452,22 @@ export const t7 = defineCriterion({
 export const t6 = defineCriterion({
   id: "go-sdk/T6",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.stripe("customer.go", 45, "type CustomerTaxExempt string with prefixed constants"), ref.anthropic("message.go", 11617, "union AsAny() returns nil for an unknown type")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
-    return readIr(ctx.subject.root) ? true : { na: "the subject carries no API model to read enums and dates from" };
+    return readIr(ctx.subject.root) || ctx.subject.kind === "exemplar" ? true : { na: "the subject carries no API model to read enums and dates from" };
   },
   async run(ctx) {
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
-    const ir = readIr(ctx.subject.root)!;
+    const ir = readIr(ctx.subject.root);
+    if (!ir) return ctx.unknown(NO_SPEC);
     let enums = 0;
     let dates = 0;
     const untypedEnums: string[] = [];

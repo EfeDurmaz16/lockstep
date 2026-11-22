@@ -241,7 +241,7 @@ async function callWith(session: McpSession, route: Route, role: RoleBinding, re
 export const e4 = defineCriterion({
   id: "mcp/E4",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -253,18 +253,29 @@ export const e4 = defineCriterion({
     const role = (ctx.role("get") ?? ctx.role("list"))!;
     const envName = ctx.subject.manifest?.env.mcp?.credential;
     const evidence: EvidenceRef[] = [];
+    // v2: a server may refuse to start without a credential instead of failing each call. Its start
+    // message is then the no-credential message the operator reads, and it is judged the same way.
+    let refusedAtStart = false;
     const missing = await withMcp(ctx, { credential: null }, async (session) => {
       const route = await routeFor(ctx, session, role.opKey);
       return route ? callWith(session, route, role, role.ok()) : undefined;
+    }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/exited at start|initialize failed/.test(message)) throw error;
+      refusedAtStart = true;
+      return message.replace(/^.*?(exited at start|initialize failed):?\s*/, "");
     });
     const scope = await withMcp(ctx, {}, async (session) => {
       const route = await routeFor(ctx, session, role.opKey);
       return route ? callWith(session, route, role, errorRespond(role, 403, "insufficient scope", undefined, { "www-authenticate": 'Bearer error="insufficient_scope", scope="bench:write"' })) : undefined;
     });
     if (missing === undefined || scope === undefined) return ctx.unknown(`no tool runs ${role.opKey}`);
-    evidence.push({ kind: "text", summary: `no credential: ${missing.replace(/\s+/g, " ").slice(0, 200)}` });
+    evidence.push({ kind: "text", summary: `no credential${refusedAtStart ? " (the server refused to start)" : ""}: ${missing.replace(/\s+/g, " ").slice(0, 200)}` });
     evidence.push({ kind: "text", summary: `403 insufficient_scope: ${scope.replace(/\s+/g, " ").slice(0, 200)}` });
-    const namesEnv = envName ? missing.includes(envName) : /[A-Z][A-Z0-9]+_[A-Z0-9_]+/.test(missing);
+    // v2: the repair is the env name, or the login command of a server whose credential is a stored login
+    // (an env-only credential is one way to hold a credential, not the rule).
+    const login = /\b(run|use)\b[^.\n]{0,40}[`'"][a-z][a-z0-9 -]*\b(login|log in|sign in)[`'"]/i.test(missing);
+    const namesEnv = (envName ? missing.includes(envName) : /[A-Z][A-Z0-9]+_[A-Z0-9_]+/.test(missing)) || login;
     const namesScope = scope.includes("bench:write");
     const distinct = missing.slice(0, 200) !== scope.slice(0, 200);
     // Over HTTP, an upstream insufficient_scope should come back as a step-up challenge.
@@ -286,9 +297,9 @@ export const e4 = defineCriterion({
         await http.close();
       }
     }
-    if (!namesEnv && !namesScope) return ctx.fail("auth failures name neither the credential variable nor the missing scope", evidence);
+    if (!namesEnv && !namesScope) return ctx.fail("auth failures name neither the credential variable (or a login command) nor the missing scope", evidence);
     const gaps = [
-      ...(namesEnv ? [] : ["the no-credential message does not name the env var"]),
+      ...(namesEnv ? [] : ["the no-credential message names neither the env var nor a login command"]),
       ...(namesScope ? [] : ["the 403 message does not name the missing scope"]),
       ...(distinct ? [] : ["the two failures read the same"]),
       ...(challenge === "no" ? ["over HTTP an insufficient scope is not a WWW-Authenticate step-up challenge"] : []),

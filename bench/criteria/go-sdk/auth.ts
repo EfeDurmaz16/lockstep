@@ -96,23 +96,25 @@ interface IrAuth {
 export const a2 = defineCriterion({
   id: "go-sdk/A2",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.azure("sdk/azcore/runtime/policy_bearer_token.go", undefined, "Azure introduction.md:464 MUST support all authentication techniques the service supports")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
     const ir = readIr(ctx.subject.root) as unknown as IrAuth | undefined;
-    if (!ir) return { na: "the subject carries no API model to read the security schemes from" };
+    // An exemplar's schemes are its spec's, which bench does not pin yet: run and say unknown.
+    if (!ir) return ctx.subject.kind === "exemplar" ? true : { na: "the subject carries no API model to read the security schemes from" };
     if (!ir.authSchemes || Object.keys(ir.authSchemes).length === 0) return { na: "the spec declares no security scheme (A1 scores the credential that is then sent)" };
     return true;
   },
   async run(ctx) {
     const missing = goMissing();
     if (missing) return ctx.unknown(missing);
+    if (!readIr(ctx.subject.root)) return ctx.unknown("the subject pins no API spec or model, so its security schemes and per-operation requirements cannot be listed (pin the exemplar's spec to measure this row)");
     const ir = readIr(ctx.subject.root) as unknown as IrAuth;
     const full = readIr(ctx.subject.root)!;
     const schemes = ir.authSchemes!;
@@ -177,7 +179,7 @@ export const a2 = defineCriterion({
 export const a3 = defineCriterion({
   id: "go-sdk/A3",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -200,7 +202,8 @@ export const a3 = defineCriterion({
     const probed = await goProbe(ctx, ready.mod, ready.scan, [{ id: "rotate", service: binding.service, method: binding.method, args: probeArgs(binding, role.args.path), baseUrl: server.url, keyFunc: ["bench-rotated-1", "bench-rotated-2", "bench-rotated-3"] }]);
     if (!probed.results) return ctx.unknown(probed.error ?? "the probe did not run");
     const result = probed.results[0]!;
-    if (result.setup) return ctx.fail(`there is no pluggable credential source: ${result.setup}`);
+    // Only a missing credential-func option is the subject's gap; any other setup problem is bench's.
+    if (result.setup) return /credential func/.test(result.setup) ? ctx.fail(`there is no pluggable credential source: ${result.setup}`) : ctx.unknown(`the probe could not build the client: ${result.setup}`);
     const wire = server.exchanges().slice(before);
     const tokens = wire.map((exchange) => ["bench-rotated-1", "bench-rotated-2", "bench-rotated-3"].find((token) => wireCarries(exchange, token)) ?? "none");
     const evidence: EvidenceRef[] = [{ kind: "wire", summary: `credential func, 503 then success: ${wire.length} attempts carrying ${tokens.join(", ")}` }];

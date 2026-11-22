@@ -28,7 +28,7 @@ function waits(report: PyReport | undefined, wire: Exchange[]): number[] {
 export const r1 = defineCriterion({
   id: "py-sdk/R1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -76,7 +76,10 @@ export const r1 = defineCriterion({
 
     const count = async (label: string, script: Script, options: Record<string, number> = {}, client = worker): Promise<number> => {
       const result = await runProbe(client, "probe:call", role.args, { script, options });
-      evidence.push({ kind: "wire", summary: `${label}: ${result.wire.length} requests` });
+      // v2: a per-call setting the method takes no keyword for is applied the SDK's documented per-request
+      // way, client.with_options(...).<method>(...) (openai-python); the evidence says which way was used.
+      const via = result.report?.optionsVia ? ` (per call through ${String(result.report.optionsVia)})` : "";
+      evidence.push({ kind: "wire", summary: `${label}: ${result.wire.length} requests${via}` });
       return result.wire.length;
     };
     if ((await count("400", statusScript(role.error(400)))) !== 1) gapsFound.push("a 400 is retried");

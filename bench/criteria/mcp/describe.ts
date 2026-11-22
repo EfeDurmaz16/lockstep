@@ -12,6 +12,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { camelWords } from "./naming.js";
 import { kitSpec } from "./regen.js";
 import { ref } from "./refs.js";
+import { packageInfo, serverDocs } from "./scope.js";
 import { noServer } from "./shape.js";
 import { operationSurface, withMcp, type JsonSchema, type McpTool } from "./support.js";
 
@@ -289,7 +290,7 @@ function decodeDeeplinkConfig(link: string): unknown {
 export const d4 = defineCriterion({
   id: "mcp/D4",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -298,23 +299,26 @@ export const d4 = defineCriterion({
   exemplarRefs: [ref.github("README.md", undefined, "install per client"), ref.vercel("README.md", undefined, "npx add-mcp")],
   applies: noServer,
   async run(ctx) {
-    const docs = installDocs(ctx.subject.root);
+    // v2: the docs of the package that ships the server (a published artifact unpacks under its own
+    // folder), a generic config block in any client's shape, and the server named by bin or package.
+    const docs = serverDocs(ctx);
     if (!docs.length) return ctx.fail("no README or MCP doc at the package root");
     const all = docs.map((doc) => doc.text).join("\n");
     const bin = ctx.subject.manifest?.packages.mcp?.bin;
+    const pkgName = packageInfo(ctx)?.name;
     const clients: Record<string, boolean> = {
       "Claude Code": /claude mcp add\b/.test(all),
       Codex: /codex mcp add\b/.test(all),
       "Cursor deeplink": /cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install|cursor\.com\/install-mcp/.test(all),
       "VS Code deeplink": /vscode:mcp\/install|vscode-insiders:mcp\/install|vscode\.dev\/redirect\/mcp\/install/.test(all),
       "connector (Claude or ChatGPT)": /claude\.ai\/(settings\/)?connectors|chatgpt\.com\/.*connector|custom connector/i.test(all),
-      "generic config block": /"mcpServers"\s*:/.test(all),
+      "generic config block": /"(mcpServers|servers|mcp_servers)"\s*:/.test(all) || /\{\s*"command"\s*:\s*"[^"]+"\s*,\s*"args"\s*:/.test(all) || /\{\s*"type"\s*:\s*"(http|streamable-http)"\s*,\s*"url"\s*:/.test(all),
     };
     const links = [...all.matchAll(/(cursor:\/\/[^\s)"'`]+|vscode(?:-insiders)?:mcp\/install\?[^\s)"'`]+|https:\/\/[^\s)"'`]*vscode\.dev\/redirect\/mcp\/install\?[^\s)"'`]+)/g)].map((match) => match[1]!);
     const badLinks = links.filter((link) => decodeDeeplinkConfig(link) === undefined);
-    const namesServer = bin ? all.includes(bin) : true;
-    const readmeLinks = docs.find((doc) => /^readme/i.test(doc.file));
-    const readmeMentions = readmeLinks ? /claude mcp add|mcpServers|MCP\.md/i.test(readmeLinks.text) || (bin ? readmeLinks.text.includes(bin) : false) : false;
+    const namesServer = bin || pkgName ? Boolean((bin && all.includes(bin)) || (pkgName && all.includes(pkgName))) : true;
+    const readmeLinks = docs.find((doc) => /(^|\/)readme/i.test(doc.file));
+    const readmeMentions = readmeLinks ? /claude mcp add|mcpServers|MCP\.md|"command"\s*:/i.test(readmeLinks.text) || Boolean(bin && readmeLinks.text.includes(bin)) || Boolean(pkgName && readmeLinks.text.includes(pkgName)) : false;
     const missing = Object.entries(clients).filter(([, present]) => !present).map(([name]) => name);
     const evidence: EvidenceRef[] = [
       { kind: "file", summary: `read ${docs.map((doc) => doc.file).join(", ")}; present: ${Object.entries(clients).filter(([, p]) => p).map(([n]) => n).join(", ") || "none"}` },

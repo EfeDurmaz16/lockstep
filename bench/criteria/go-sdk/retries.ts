@@ -214,7 +214,7 @@ export const r3 = defineCriterion({
 export const r4 = defineCriterion({
   id: "go-sdk/R4",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -245,7 +245,8 @@ export const r4 = defineCriterion({
     const clientOff = server.exchanges().length - before;
     evidence.push({ kind: "wire", summary: `client-level max retries 0 on 503: ${clientOff} attempts${probed.error ? ` (${probed.error})` : ""}` });
     if (!probed.results) return ctx.unknown(probed.error ?? "the probe did not run", evidence);
-    if (probed.results[0]?.setup) problems.push(`no client-level retry setting: ${probed.results[0].setup}`);
+    if (probed.results[0]?.setup) return ctx.unknown(`the probe could not build the client: ${probed.results[0].setup}`, evidence);
+    if (probed.results[0]?.notes?.some((note) => /max-retries/.test(note))) problems.push("no client-level retry setting");
     else if (clientOff !== 1) problems.push(`client-level max retries 0 still made ${clientOff} attempts`);
     server.load({ steps: [{ match: role.match, respond: [role.error(503, { retryAfterS: 4 }), role.ok()] }] });
     const cancel = await goProbe(ctx, ready.mod, ready.scan, [{ id: "cancel", service: binding.service, method: binding.method, args: probeArgs(binding, role.args.path), baseUrl: server.url, apiKey: "bench-canary-r4", cancelAfterMs: 300 }]);

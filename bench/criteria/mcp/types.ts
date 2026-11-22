@@ -9,7 +9,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { kitSpec } from "./regen.js";
 import { ref } from "./refs.js";
 import { noServer } from "./shape.js";
-import { argsWithExtra, isMetaTool, modelVisible, operationSurface, resultJson, resultText, routeFor, schemaProblems, valueKeys, withMcp, type JsonSchema, type McpTool } from "./support.js";
+import { argsWithExtra, helpText, isMetaTool, searchOption, modelVisible, operationSurface, resultJson, resultText, routeFor, schemaProblems, valueKeys, withMcp, type JsonSchema, type McpTool } from "./support.js";
 
 const CONSTRAINTS = ["enum", "format", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern", "default", "minItems", "maxItems"] as const;
 
@@ -284,7 +284,7 @@ export const t3 = defineCriterion({
 export const t4 = defineCriterion({
   id: "mcp/T4",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -294,11 +294,19 @@ export const t4 = defineCriterion({
   applies: noServer,
   async run(ctx) {
     const evidence: EvidenceRef[] = [];
-    return withMcp(ctx, {}, async (session) => {
+    // v2: when the default surface is granular, the code or search surface the server documents is the one judged.
+    const surfaceTools = (tools: McpTool[]) => ({
+      code: tools.find((tool) => tool.inputSchema?.properties && "code" in tool.inputSchema.properties),
+      describe: tools.find((tool) => tool.inputSchema?.properties && "operation" in tool.inputSchema.properties && !isMetaTool(tool) && tool.annotations?.readOnlyHint === true),
+    });
+    const first = surfaceTools(await withMcp(ctx, {}, (session) => session.tools()));
+    const option = first.code || first.describe ? [] : searchOption(await helpText(ctx));
+    if (!option) return ctx.unknown("the server has no code or search surface, by default or behind a documented option; T4 covers code mode only", evidence);
+    if (option.length) evidence.push({ kind: "result", summary: `judged under ${option.join(" ")}` });
+    return withMcp(ctx, { args: option }, async (session) => {
       const tools = await session.tools();
-      const code = tools.find((tool) => tool.inputSchema?.properties && "code" in tool.inputSchema.properties);
-      const describe = tools.find((tool) => tool.inputSchema?.properties && "operation" in tool.inputSchema.properties && !isMetaTool(tool) && tool.annotations?.readOnlyHint === true);
-      if (!code && !describe) return ctx.unknown("the default surface has no code tool and no operation catalog tool; T4 covers code mode only", evidence);
+      const { code, describe } = surfaceTools(tools);
+      if (!code && !describe) return ctx.fail(`${option.join(" ")} lists no code tool and no operation catalog tool`, evidence);
       const write = ctx.subject.manifest?.operations.find((row) => !row.safe && row.key === (ctx.role("create")?.opKey ?? ""));
       const list = ctx.role("list");
       const gaps: string[] = [];

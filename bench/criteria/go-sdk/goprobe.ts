@@ -1,23 +1,23 @@
 // A consumer program for the Go SDK criteria that the wirekit Go host cannot answer: a call under a
 // context deadline or a cancel, the base URL read from the environment, a rotating credential func,
-// and what the returned error looks like to a caller (errors.As, errors.Is, Error(), %+v, %#v, slog,
-// the package's own Is* predicates). It imports the kit module like a customer would and reaches the
-// operation by reflection from a manifest binding, so it never names an operation itself.
+// what the returned error looks like to a caller (errors.As, errors.Is, Error(), %+v, %#v, slog, the
+// package's own Is* predicates), a binary upload from an io.Reader and a binary download, and one
+// client called from many goroutines at once (built with -race). It imports the client package like a
+// customer would, builds the client the way construct.ts read off the package's shape, and reaches the
+// operation by reflection from a manifest binding, so it never names an operation or a subject itself.
+import type { ConstructPlan } from "./construct.js";
 
 export interface GoProbeShape {
+  /** Import path of the client package. */
   module: string;
   /** Client constructor, default NewClient. */
   constructorName: string;
-  /** Exported With* option funcs the module declares (names only). */
-  options: readonly string[];
+  /** How construct() builds the client (construct.ts). */
+  construct: ConstructPlan;
   /** Exported funcs `func IsX(err error) bool`. */
   predicates: readonly string[];
-  /** Exported struct types that implement error with a pointer receiver and carry a StatusCode field. */
+  /** Exported struct types with an Error() string method (pointer or value receiver). */
   errorTypes: readonly string[];
-  /** A With* option whose one parameter is a credential func, and the func's shape. */
-  keyFunc?: { name: string; withContext: boolean };
-  /** A With* option that takes a *slog.Logger. */
-  logger?: string;
 }
 
 export interface GoProbeCall {
@@ -27,7 +27,7 @@ export interface GoProbeCall {
   /** Positional args after ctx, in order (path params). Strings, or numbers for integer params. */
   args?: Array<string | number>;
   baseUrl?: string;
-  /** Do not pass WithBaseURL (the SDK must find the base URL itself, for example from its env var). */
+  /** Do not point the SDK at a base URL (it must find one itself, for example from its env var). */
   noBaseUrl?: boolean;
   apiKey?: string;
   /** Values the credential func returns, one per call to it (the last repeats). */
@@ -37,10 +37,19 @@ export interface GoProbeCall {
   cancelAfterMs?: number;
   /** Set (string) or unset (null) before construction. */
   env?: Record<string, string | null>;
-  /** Construct with a debug-level slog logger; its text output comes back in log. */
+  /** Construct with a debug-level logger; its text output comes back in log. */
   logger?: boolean;
-  /** Client-level default headers (WithHeader). */
+  /** Client-level default headers. */
   headers?: Record<string, string>;
+  /**
+   * upload: the body struct's io.Reader field (or []byte or string field) gets `size` deterministic bytes
+   * from a reader that also answers Name(), Filename() and ContentType(); name and content-type fields get
+   * filename and contentType. download: the result is read in full and hashed. Both report the bytes
+   * the process allocated during the call (before the download is read).
+   */
+  binary?: { mode: "upload" | "download"; size: number; filename: string; contentType: string };
+  /** Call the method this many times at once on one client (the race probe). */
+  concurrency?: number;
 }
 
 export interface GoProbeError {
@@ -54,7 +63,7 @@ export interface GoProbeError {
   chain: string[];
   /** Exported error types errors.As matched. */
   asTypes: string[];
-  /** Exported fields of the first matched error type, rendered as text. */
+  /** Exported fields of the first matched error type (one level into struct pointers: "Response.StatusCode"), as text. */
   fields: Record<string, string>;
   predicates: Record<string, boolean>;
   methods: Record<string, unknown>;
@@ -69,6 +78,20 @@ export interface GoProbeResult {
   panic?: string;
   err?: GoProbeError;
   log?: string;
+  /** How the client was built, when it differs from what the call asked (no retries setting). */
+  notes?: string[];
+  /** The first result, JSON-encoded by encoding/json (int64 stays exact), at most 4000 chars. */
+  value?: string;
+  /** The Go type of the first result. */
+  valueType?: string;
+  upload?: { field: string; fieldType: string; filenameField?: string; contentTypeField?: string; allocBytes: number };
+  download?: { type: string; bytes: number; sha256: string; allocBytes: number };
+  concurrent?: { calls: number; errors: number; firstError?: string };
+}
+
+/** The deterministic payload byte at index i, shared with the criteria. */
+export function payloadByte(index: number): number {
+  return (index * 31 + 7) % 251;
 }
 
 function q(value: string): string {
@@ -76,22 +99,17 @@ function q(value: string): string {
 }
 
 export function goProbeSource(shape: GoProbeShape): string {
-  const has = new Set(shape.options);
-  const opt = (name: string, call: string, fallback = "nil"): string => (has.has(name) ? call : fallback);
-  const keyFunc = shape.keyFunc
-    ? shape.keyFunc.withContext
-      ? `sdk.${shape.keyFunc.name}(func(ctx context.Context) (string, error) { return pick(values, n), nil })`
-      : `sdk.${shape.keyFunc.name}(func() (string, error) { return pick(values, n), nil })`
-    : "nil";
   const asBlocks = shape.errorTypes
     .map(
       (name) => `	{
 		var target *sdk.${name}
 		if errors.As(err, &target) && target != nil {
-			out.AsTypes = append(out.AsTypes, ${q(name)})
-			if out.Fields == nil {
-				out.Fields = fieldsOf(reflect.ValueOf(target).Elem())
-				out.Methods = methodsOf(reflect.ValueOf(target))
+			matched(${q(name)}, reflect.ValueOf(target))
+		}
+		if reflect.TypeOf((*sdk.${name})(nil)).Elem().Implements(errorType) {
+			holder := reflect.New(reflect.TypeOf((*sdk.${name})(nil)).Elem())
+			if errors.As(err, holder.Interface()) {
+				matched(${q(name)}, holder)
 			}
 		}
 	}`,
@@ -106,13 +124,21 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
+	"net/url"
 	"os"
 	"reflect"
+	"runtime"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	sdk ${q(shape.module)}
@@ -120,6 +146,12 @@ import (
 
 var _ = strconv.Itoa
 var _ = time.Second
+var _ = url.Parse
+var _ = strings.TrimSuffix
+var _ = fmt.Sprint
+var _ = http.MethodGet
+
+var errorType = reflect.TypeOf((*error)(nil)).Elem()
 
 type call struct {
 	ID            string             \`json:"id"\`
@@ -136,6 +168,15 @@ type call struct {
 	Env           map[string]*string \`json:"env"\`
 	Logger        bool               \`json:"logger"\`
 	Headers       map[string]string  \`json:"headers"\`
+	Binary        *binarySpec        \`json:"binary"\`
+	Concurrency   int                \`json:"concurrency"\`
+}
+
+type binarySpec struct {
+	Mode        string \`json:"mode"\`
+	Size        int    \`json:"size"\`
+	Filename    string \`json:"filename"\`
+	ContentType string \`json:"contentType"\`
 }
 
 type errorOut struct {
@@ -153,14 +194,56 @@ type errorOut struct {
 	Methods    map[string]any    \`json:"methods"\`
 }
 
+type uploadOut struct {
+	Field            string \`json:"field"\`
+	FieldType        string \`json:"fieldType"\`
+	FilenameField    string \`json:"filenameField,omitempty"\`
+	ContentTypeField string \`json:"contentTypeField,omitempty"\`
+	AllocBytes       uint64 \`json:"allocBytes"\`
+}
+
+type downloadOut struct {
+	Type       string \`json:"type"\`
+	Bytes      int    \`json:"bytes"\`
+	Sha256     string \`json:"sha256"\`
+	AllocBytes uint64 \`json:"allocBytes"\`
+}
+
+type concurrentOut struct {
+	Calls      int    \`json:"calls"\`
+	Errors     int    \`json:"errors"\`
+	FirstError string \`json:"firstError,omitempty"\`
+}
+
 type result struct {
-	ID        string    \`json:"id"\`
-	ElapsedMs float64   \`json:"elapsedMs"\`
-	OK        bool      \`json:"ok"\`
-	Setup     string    \`json:"setup,omitempty"\`
-	Panic     string    \`json:"panic,omitempty"\`
-	Err       *errorOut \`json:"err,omitempty"\`
-	Log       string    \`json:"log,omitempty"\`
+	ID         string         \`json:"id"\`
+	ElapsedMs  float64        \`json:"elapsedMs"\`
+	OK         bool           \`json:"ok"\`
+	Setup      string         \`json:"setup,omitempty"\`
+	Panic      string         \`json:"panic,omitempty"\`
+	Err        *errorOut      \`json:"err,omitempty"\`
+	Log        string         \`json:"log,omitempty"\`
+	Notes      []string       \`json:"notes,omitempty"\`
+	Value      string         \`json:"value,omitempty"\`
+	ValueType  string         \`json:"valueType,omitempty"\`
+	Upload     *uploadOut     \`json:"upload,omitempty"\`
+	Download   *downloadOut   \`json:"download,omitempty"\`
+	Concurrent *concurrentOut \`json:"concurrent,omitempty"\`
+}
+
+// rewrite sends every request to the base URL's scheme and host, keeping the path the SDK built.
+type rewrite struct{ base *url.URL }
+
+func (r *rewrite) RoundTrip(req *http.Request) (*http.Response, error) {
+	out := req.Clone(req.Context())
+	out.URL.Scheme = r.base.Scheme
+	out.URL.Host = r.base.Host
+	out.Host = r.base.Host
+	if prefix := strings.TrimSuffix(r.base.Path, "/"); prefix != "" {
+		out.URL.Path = prefix + out.URL.Path
+		out.URL.RawPath = ""
+	}
+	return http.DefaultTransport.RoundTrip(out)
 }
 
 func pick(values []string, n *int) string {
@@ -172,34 +255,74 @@ func pick(values []string, n *int) string {
 	return values[i]
 }
 
-func keyFuncOption(values []string, n *int) sdk.Option {
-	if len(values) == 0 {
-		return nil
+${shape.construct.decls}
+func construct(c call, logBuf *bytes.Buffer, keyCalls *int) (reflect.Value, string, []string) {
+${shape.construct.body}}
+
+func render(fv reflect.Value) string {
+	if !fv.IsValid() {
+		return ""
 	}
-	return ${keyFunc}
+	switch {
+	case fv.Kind() == reflect.Slice && fv.Type().Elem().Kind() == reflect.Uint8:
+		return string(fv.Bytes())
+	case fv.Type().String() == "time.Duration":
+		return strconv.FormatInt(int64(fv.Interface().(time.Duration)/time.Millisecond), 10) + "ms"
+	case fv.Kind() == reflect.Pointer && fv.Type().Elem().Kind() == reflect.Slice && fv.Type().Elem().Elem().Kind() == reflect.Uint8:
+		if fv.IsNil() {
+			return ""
+		}
+		return string(fv.Elem().Bytes())
+	}
+	if !fv.CanInterface() {
+		return ""
+	}
+	text := fmt.Sprintf("%v", fv.Interface())
+	if fv.Kind() == reflect.Pointer && !fv.IsNil() && fv.Elem().Kind() != reflect.Struct {
+		text = fmt.Sprintf("%v", fv.Elem().Interface())
+	}
+	if len(text) > 4000 {
+		text = text[:4000]
+	}
+	return text
 }
 
+// fieldsOf renders the exported fields of an error struct, and of the structs it holds (an embedded
+// resource, the *http.Response it carries), three levels deep, as "Outer.Inner.Field" names.
 func fieldsOf(v reflect.Value) map[string]string {
 	out := map[string]string{}
+	collect(out, "", v, 1)
+	return out
+}
+
+func collect(out map[string]string, prefix string, v reflect.Value, depth int) {
 	if v.Kind() != reflect.Struct {
-		return out
+		return
 	}
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Type().Field(i)
-		if !f.IsExported() {
+		if !f.IsExported() || len(out) > 400 {
 			continue
 		}
 		fv := v.Field(i)
-		switch {
-		case fv.Kind() == reflect.Slice && fv.Type().Elem().Kind() == reflect.Uint8:
-			out[f.Name] = string(fv.Bytes())
-		case fv.Type().String() == "time.Duration":
-			out[f.Name] = strconv.FormatInt(int64(fv.Interface().(time.Duration)/time.Millisecond), 10) + "ms"
-		default:
-			out[f.Name] = fmt.Sprintf("%v", fv.Interface())
+		name := prefix + f.Name
+		out[name] = render(fv)
+		if depth >= 3 {
+			continue
 		}
+		inner := fv
+		for (inner.Kind() == reflect.Pointer || inner.Kind() == reflect.Interface) && !inner.IsNil() {
+			inner = inner.Elem()
+		}
+		if inner.Kind() != reflect.Struct {
+			continue
+		}
+		switch t := inner.Type().String(); {
+		case t == "time.Time", t == "http.Request", strings.HasPrefix(t, "tls."), strings.HasPrefix(t, "url."):
+			continue
+		}
+		collect(out, name+".", inner, depth+1)
 	}
-	return out
 }
 
 func methodsOf(v reflect.Value) map[string]any {
@@ -226,6 +349,23 @@ func describe(err error) *errorOut {
 			break
 		}
 	}
+	matched := func(name string, target reflect.Value) {
+		for _, seen := range out.AsTypes {
+			if seen == name {
+				return
+			}
+		}
+		out.AsTypes = append(out.AsTypes, name)
+		if out.Fields == nil {
+			value := target
+			for value.Kind() == reflect.Pointer && !value.IsNil() {
+				value = value.Elem()
+			}
+			out.Fields = fieldsOf(value)
+			out.Methods = methodsOf(target)
+		}
+	}
+	_ = matched
 ${asBlocks}
 ${predicateLines}
 	return out
@@ -245,6 +385,126 @@ func argValue(raw json.RawMessage, target reflect.Type) (reflect.Value, error) {
 	return reflect.Value{}, fmt.Errorf("cannot use %s as %s", string(raw), target)
 }
 
+// payload is a reader of size deterministic bytes that never holds them all; it also answers the
+// interfaces SDKs read a file name and a content type from.
+type payload struct {
+	size, off   int
+	name, ctype string
+}
+
+func (p *payload) Read(b []byte) (int, error) {
+	if p.off >= p.size {
+		return 0, io.EOF
+	}
+	n := 0
+	for n < len(b) && p.off < p.size {
+		b[n] = byte((p.off*31 + 7) % 251)
+		n++
+		p.off++
+	}
+	return n, nil
+}
+func (p *payload) Name() string        { return p.name }
+func (p *payload) Filename() string    { return p.name }
+func (p *payload) ContentType() string { return p.ctype }
+func (p *payload) Close() error        { return nil }
+
+var readerType = reflect.TypeOf((*io.Reader)(nil)).Elem()
+
+func allocated() uint64 {
+	var m runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&m)
+	return m.TotalAlloc
+}
+
+// fillUpload sets the body struct's file field, name and content type for an upload.
+func fillUpload(target reflect.Type, spec *binarySpec) (reflect.Value, *uploadOut, string) {
+	elem := target
+	if target.Kind() == reflect.Pointer {
+		elem = target.Elem()
+	}
+	if elem.Kind() != reflect.Struct {
+		return reflect.Value{}, nil, "the upload body is " + target.String() + ", not a struct"
+	}
+	holder := reflect.New(elem)
+	out := &uploadOut{}
+	for i := 0; i < elem.NumField(); i++ {
+		f := elem.Field(i)
+		if !f.IsExported() {
+			continue
+		}
+		fv := holder.Elem().Field(i)
+		lower := strings.ToLower(f.Name)
+		switch {
+		case out.Field == "" && f.Type.Kind() == reflect.Interface && f.Type.Implements(readerType) && reflect.TypeOf(&payload{}).Implements(f.Type):
+			fv.Set(reflect.ValueOf(&payload{size: spec.Size, name: spec.Filename, ctype: spec.ContentType}))
+			out.Field, out.FieldType = f.Name, f.Type.String()
+		case out.Field == "" && f.Type.Kind() == reflect.Interface && reflect.TypeOf(&payload{}).Implements(f.Type) && strings.Contains(lower, "file"):
+			fv.Set(reflect.ValueOf(&payload{size: spec.Size, name: spec.Filename, ctype: spec.ContentType}))
+			out.Field, out.FieldType = f.Name, f.Type.String()
+		case out.Field == "" && f.Type.Kind() == reflect.Slice && f.Type.Elem().Kind() == reflect.Uint8 && (strings.Contains(lower, "file") || strings.Contains(lower, "data") || strings.Contains(lower, "content")):
+			data, _ := io.ReadAll(&payload{size: spec.Size})
+			fv.SetBytes(data)
+			out.Field, out.FieldType = f.Name, f.Type.String()
+		case out.Field == "" && f.Type.Kind() == reflect.String && (lower == "file" || lower == "data" || lower == "content" || lower == "image" || lower == "video" || lower == "audio"):
+			data, _ := io.ReadAll(&payload{size: spec.Size})
+			fv.SetString(string(data))
+			out.Field, out.FieldType = f.Name, f.Type.String()
+		case (strings.Contains(lower, "filename") || lower == "name") && (f.Type.Kind() == reflect.String || f.Type.Kind() == reflect.Pointer && f.Type.Elem().Kind() == reflect.String):
+			if f.Type.Kind() == reflect.String {
+				fv.SetString(spec.Filename)
+			} else {
+				name := spec.Filename
+				fv.Set(reflect.ValueOf(&name))
+			}
+			out.FilenameField = f.Name
+		case (strings.Contains(lower, "contenttype") || strings.Contains(lower, "mime")) && (f.Type.Kind() == reflect.String || f.Type.Kind() == reflect.Pointer && f.Type.Elem().Kind() == reflect.String):
+			if f.Type.Kind() == reflect.String {
+				fv.SetString(spec.ContentType)
+			} else {
+				ctype := spec.ContentType
+				fv.Set(reflect.ValueOf(&ctype))
+			}
+			out.ContentTypeField = f.Name
+		}
+	}
+	if out.Field == "" {
+		return reflect.Value{}, nil, "the upload body " + elem.String() + " has no io.Reader, []byte or file string field"
+	}
+	if target.Kind() == reflect.Pointer {
+		return holder, out, ""
+	}
+	return holder.Elem(), out, ""
+}
+
+func readDownload(value reflect.Value) *downloadOut {
+	out := &downloadOut{Type: value.Type().String()}
+	var data []byte
+	switch {
+	case value.Type().Implements(readerType):
+		if value.Kind() == reflect.Pointer && value.IsNil() || value.Kind() == reflect.Interface && value.IsNil() {
+			return out
+		}
+		reader := value.Interface().(io.Reader)
+		data, _ = io.ReadAll(reader)
+		if closer, ok := reader.(io.Closer); ok {
+			closer.Close()
+		}
+	case value.Kind() == reflect.Slice && value.Type().Elem().Kind() == reflect.Uint8:
+		data = value.Bytes()
+	case value.Kind() == reflect.String:
+		data = []byte(value.String())
+	case value.Kind() == reflect.Pointer && !value.IsNil() && value.Elem().Kind() == reflect.Slice && value.Elem().Type().Elem().Kind() == reflect.Uint8:
+		data = value.Elem().Bytes()
+	default:
+		return out
+	}
+	sum := sha256.Sum256(data)
+	out.Bytes, out.Sha256 = len(data), hex.EncodeToString(sum[:])
+	return out
+}
+
 func run(c call) (res result) {
 	res.ID = c.ID
 	for name, value := range c.Env {
@@ -254,34 +514,25 @@ func run(c call) (res result) {
 			_ = os.Setenv(name, *value)
 		}
 	}
-	opts := []sdk.Option{}
-	if !c.NoBaseURL {
-		${has.has("WithBaseURL") ? "opts = append(opts, sdk.WithBaseURL(c.BaseURL))" : 'res.Setup = "the SDK declares no WithBaseURL"\n\t\treturn res'}
-	}
-	if c.APIKey != nil {
-		${has.has("WithAPIKey") ? "opts = append(opts, sdk.WithAPIKey(*c.APIKey))" : 'res.Setup = "the SDK declares no WithAPIKey"\n\t\treturn res'}
-	}
-	calls := 0
-	if len(c.KeyFunc) > 0 {
-		o := keyFuncOption(c.KeyFunc, &calls)
-		if o == nil {
-			res.Setup = "the SDK declares no credential func option"
-			return res
-		}
-		opts = append(opts, o)
-	}
-	if c.MaxRetries != nil {
-		${opt("WithMaxRetries", "opts = append(opts, sdk.WithMaxRetries(*c.MaxRetries))", 'res.Setup = "the SDK declares no WithMaxRetries"\n\t\treturn res')}
-	}
 	var logBuf bytes.Buffer
-	if c.Logger {
-		${shape.logger ? `opts = append(opts, sdk.${shape.logger}(slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))))` : 'res.Setup = "the SDK declares no logger option"\n\t\treturn res'}
-	}
-	for name, value := range c.Headers {
-		${has.has("WithHeader") ? "opts = append(opts, sdk.WithHeader(name, value))" : '_ = value\n\t\tres.Setup = "the SDK declares no WithHeader " + name\n\t\treturn res'}
-	}
+	calls := 0
 	defer func() { res.Log = logBuf.String() }()
-	client := reflect.ValueOf(sdk.${shape.constructorName}(opts...))
+	var client reflect.Value
+	func() {
+		defer func() {
+			if p := recover(); p != nil {
+				res.Setup = fmt.Sprint("the constructor panicked: ", p)
+			}
+		}()
+		var setup string
+		client, setup, res.Notes = construct(c, &logBuf, &calls)
+		if setup != "" {
+			res.Setup = setup
+		}
+	}()
+	if res.Setup != "" {
+		return res
+	}
 	holder := client
 	if holder.Kind() == reflect.Pointer {
 		holder = holder.Elem()
@@ -292,8 +543,118 @@ func run(c call) (res result) {
 		return res
 	}
 	method := svc.MethodByName(c.Method)
+	if !method.IsValid() && svc.CanAddr() {
+		method = svc.Addr().MethodByName(c.Method)
+	}
 	if !method.IsValid() {
 		res.Setup = c.Service + " has no method " + c.Method
+		return res
+	}
+	t := method.Type()
+	if t.NumIn() == 0 || t.In(0).String() != "context.Context" {
+		res.Setup = c.Service + "." + c.Method + " does not take a context.Context first"
+		return res
+	}
+	build := func(ctx context.Context) ([]reflect.Value, string) {
+		in := []reflect.Value{reflect.ValueOf(ctx)}
+		next := 0
+		fixed := t.NumIn()
+		if t.IsVariadic() {
+			fixed--
+		}
+		uploaded := false
+		for i := 1; i < fixed; i++ {
+			target := t.In(i)
+			if (target.Kind() == reflect.String || target.Kind() == reflect.Int || target.Kind() == reflect.Int64 || target.Kind() == reflect.Int32) && next < len(c.Args) {
+				value, err := argValue(c.Args[next], target)
+				if err != nil {
+					return nil, err.Error()
+				}
+				in = append(in, value)
+				next++
+				continue
+			}
+			if c.Binary != nil && c.Binary.Mode == "upload" && !uploaded {
+				if target == readerType || target.Kind() == reflect.Interface && reflect.TypeOf(&payload{}).Implements(target) {
+					in = append(in, reflect.ValueOf(&payload{size: c.Binary.Size, name: c.Binary.Filename, ctype: c.Binary.ContentType}))
+					res.Upload = &uploadOut{Field: "(argument)", FieldType: target.String()}
+					uploaded = true
+					continue
+				}
+				elem := target
+				if elem.Kind() == reflect.Pointer {
+					elem = elem.Elem()
+				}
+				if elem.Kind() == reflect.Struct {
+					value, out, problem := fillUpload(target, c.Binary)
+					if problem == "" {
+						in = append(in, value)
+						res.Upload = out
+						uploaded = true
+						continue
+					}
+				}
+			}
+			in = append(in, reflect.Zero(target))
+		}
+		if c.Binary != nil && c.Binary.Mode == "upload" && !uploaded {
+			return nil, c.Service + "." + c.Method + " takes no io.Reader, []byte or file field to upload from"
+		}
+		return in, ""
+	}
+	invoke := func(in []reflect.Value) (outs []reflect.Value, panicked string) {
+		defer func() {
+			if p := recover(); p != nil {
+				panicked = fmt.Sprint(p)
+			}
+		}()
+		return method.Call(in), ""
+	}
+	errorOf := func(outs []reflect.Value) error {
+		if len(outs) == 0 {
+			return nil
+		}
+		last := outs[len(outs)-1]
+		if last.Type().Implements(errorType) && !last.IsNil() {
+			return last.Interface().(error)
+		}
+		return nil
+	}
+	if c.Concurrency > 0 {
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		out := &concurrentOut{Calls: c.Concurrency}
+		start := time.Now()
+		for i := 0; i < c.Concurrency; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				in, problem := build(context.Background())
+				var err error
+				if problem != "" {
+					err = errors.New(problem)
+				} else {
+					outs, panicked := invoke(in)
+					if panicked != "" {
+						err = errors.New("panic: " + panicked)
+					} else {
+						err = errorOf(outs)
+					}
+				}
+				if err != nil {
+					mu.Lock()
+					out.Errors++
+					if out.FirstError == "" {
+						out.FirstError = err.Error()
+					}
+					mu.Unlock()
+				}
+			}()
+		}
+		wg.Wait()
+		res.ElapsedMs = float64(time.Since(start).Microseconds()) / 1000
+		res.Concurrent = out
+		res.OK = out.Errors == 0
 		return res
 	}
 	ctx := context.Background()
@@ -306,52 +667,49 @@ func run(c call) (res result) {
 		defer timer.Stop()
 	}
 	defer cancel()
-	t := method.Type()
-	if t.NumIn() == 0 || t.In(0).String() != "context.Context" {
-		res.Setup = c.Service + "." + c.Method + " does not take a context.Context first"
+	in, problem := build(ctx)
+	if problem != "" {
+		res.Setup = problem
 		return res
 	}
-	in := []reflect.Value{reflect.ValueOf(ctx)}
-	next := 0
-	fixed := t.NumIn()
-	if t.IsVariadic() {
-		fixed--
-	}
-	for i := 1; i < fixed; i++ {
-		target := t.In(i)
-		if (target.Kind() == reflect.String || target.Kind() == reflect.Int || target.Kind() == reflect.Int64 || target.Kind() == reflect.Int32) && next < len(c.Args) {
-			value, err := argValue(c.Args[next], target)
-			if err != nil {
-				res.Setup = err.Error()
-				return res
-			}
-			in = append(in, value)
-			next++
-			continue
-		}
-		in = append(in, reflect.Zero(target))
+	before := uint64(0)
+	if c.Binary != nil {
+		before = allocated()
 	}
 	start := time.Now()
-	var outs []reflect.Value
-	func() {
-		defer func() {
-			if p := recover(); p != nil {
-				res.Panic = fmt.Sprint(p)
-			}
-		}()
-		outs = method.Call(in)
-	}()
+	outs, panicked := invoke(in)
 	res.ElapsedMs = float64(time.Since(start).Microseconds()) / 1000
-	if res.Panic != "" || len(outs) == 0 {
+	if c.Binary != nil {
+		spent := allocated() - before
+		if res.Upload != nil {
+			res.Upload.AllocBytes = spent
+		}
+		if c.Binary.Mode == "download" && panicked == "" && len(outs) > 1 {
+			res.Download = readDownload(outs[0])
+			res.Download.AllocBytes = spent
+		}
+	}
+	if panicked != "" {
+		res.Panic = panicked
 		return res
 	}
-	last := outs[len(outs)-1]
-	if last.Type().String() == "error" || last.Type().Implements(reflect.TypeOf((*error)(nil)).Elem()) {
-		if last.IsNil() {
-			res.OK = true
-			return res
+	if len(outs) == 0 {
+		return res
+	}
+	if first := outs[0]; len(outs) > 1 && first.IsValid() && c.Binary == nil {
+		res.ValueType = first.Type().String()
+		if first.CanInterface() {
+			if data, err := json.Marshal(first.Interface()); err == nil {
+				text := string(data)
+				if len(text) > 4000 {
+					text = text[:4000]
+				}
+				res.Value = text
+			}
 		}
-		res.Err = describe(last.Interface().(error))
+	}
+	if err := errorOf(outs); err != nil {
+		res.Err = describe(err)
 		return res
 	}
 	res.OK = true
