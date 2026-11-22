@@ -29,6 +29,7 @@ import { generateQuickstarts, kitDocFiles } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
 import { bind, type EmittedSymbols } from "../client/bind.js";
 import type { PlannerSettings } from "../client/plan.js";
+import type { LedgerRow } from "../client/ledger.js";
 import { legacyMember, legacyNames, legacyNamesOfKit } from "./adapter.js";
 
 export interface GenerateOptions {
@@ -161,6 +162,8 @@ export interface GenerateResult {
   files: Record<string, string>;
   /** Things the operator should know about the generated kit, printed by `generate`. */
   notices?: string[];
+  /** The model's capability ledger: what each target keeps, degrades or omits (design-pr3 4.15). */
+  ledger?: readonly LedgerRow[];
 }
 
 function applyErrorNames(source: string, errors: Record<string, string>): string {
@@ -419,7 +422,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   files["release-manifest.json"] = "";
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
   files["artifact-manifest.json"] = renderArtifactManifest(api, files, generatorIdentity(parseLockstepActionPin(files["ci/lockstep.yml"] ?? "")));
-  return { files, ...(mcpPlan.notices.length ? { notices: mcpPlan.notices } : {}) };
+  return { files, ...(mcpPlan.notices.length ? { notices: mcpPlan.notices } : {}), ledger: planned.model.ledger };
 }
 
 /** V8's longest string (String::kMaxLength on 64-bit): JSON.stringify throws "Invalid string length" past it. */

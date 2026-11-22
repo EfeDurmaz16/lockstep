@@ -403,3 +403,18 @@ export function buildLedger(graph: ApiGraph, operations: Iterable<OperationContr
 export function strictFailures(ledger: readonly LedgerRow[]): LedgerRow[] {
   return TARGETS.flatMap((target) => ledger.filter((row) => row.status === "omitted" && row.target === target));
 }
+
+/** One line per target with rows: `ts 412 kept, 3 degraded, 1 omitted`. What `generate` prints. */
+export function ledgerCounts(ledger: readonly LedgerRow[]): string[] {
+  return TARGETS.flatMap((target) => {
+    const rows = ledger.filter((row) => row.target === target);
+    if (!rows.length) return [];
+    const count = (status: LedgerStatus): number => rows.filter((row) => row.status === status).length;
+    return [`${target} ${count("kept")} kept, ${count("degraded")} degraded, ${count("omitted")} omitted`];
+  });
+}
+
+/** An omitted row as `generate --strict` lists it: target, construct, subject and why. */
+export function ledgerRowLine(row: LedgerRow): string {
+  return `${row.target} ${row.construct} ${row.subject}${row.why ? `: ${row.why}` : ""}`;
+}
