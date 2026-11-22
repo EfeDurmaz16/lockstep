@@ -129,8 +129,13 @@ export function claimsFor(read: ReadResult, reference: ReferenceModel, options: 
     if (!covers || fact.prefixUnknown) return;
     if (once(`undocumented|${fact.shape}`)) claims.push({ kind: "undocumented", surface, fact });
   };
-  for (const { fact, best } of placed) {
-    if (sending(best)) continue;
+  for (const { fact, best: loose } of placed) {
+    if (sending(loose)) continue;
+    // A drift pairs a fact with one reference operation, so its segments must line up: a hole only against a
+    // hole, a literal only against the same literal (one may differ for a near path). Matching a hole for a
+    // literal is fine for "sends" but pairs unrelated operations here: POST /v1/voices/collections/{}/voice/{}
+    // is not a verb drift of GET /v1/voices/{voice_id}/samples/{sample_id}/audio.
+    const best = loose?.kind === "wrong-verb" || loose?.kind === "near" ? matchTemplate(table, fact.verb, fact.pathTemplate, { ...matchOptions, holeForLiteral: false })[0] : loose;
     if (best?.kind === "wrong-verb") {
       const verbs = best.allowed.map((verb) => asVerb(verb)).filter((verb): verb is HttpVerb => verb !== undefined);
       // The same method sends the reference verb on another branch: alternatives, not a disagreement.

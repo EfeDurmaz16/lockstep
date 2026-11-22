@@ -221,6 +221,17 @@ describe("claims that differ, and undocumented routes", () => {
     expect(kinds(extra, "undocumented")).toEqual(["DELETE /v1/charges/{}"]);
   });
 
+  it("pairs a verb drift only with an operation whose segments line up, hole with hole and literal with literal", () => {
+    // DELETE /v1/{kind}/search reaches GET /charges/{id} only by a hole for "charges" and "search" for a hole:
+    // that is another route, so it is undocumented, and GET /charges/{id} is not spoken for by it.
+    // OLD: verbDiffers on GET /charges/{id}.
+    const read = readOf([fact("GET", "/v1/charges"), fact("POST", "/v1/charges"), fact("DELETE", "/v1/{kind}/search", { impl: "Search.remove" })]);
+    const set = claimsFor(read, reference);
+    expect(kinds(set, "verbDiffers")).toEqual([]);
+    expect(kinds(set, "undocumented")).toEqual(["DELETE /v1/{}/search"]);
+    expect([...set.unproven.map((row): string => row.operationKey), ...kinds(set, "absent")]).toContain("GET /charges/{id}");
+  });
+
   it("calls a nearby path drift only when the reference operation has no sending fact", () => {
     const set = claimsFor(readOf([fact("GET", "/v1/charges"), fact("POST", "/v1/charges"), fact("GET", "/v1/charges/{id}"), fact("GET", "/v1/api/refunds")]), reference);
     expect(only(set, "pathDiffers")).toMatchObject({ operationKey: "GET /refunds", differs: "prefix" });
