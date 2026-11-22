@@ -107,12 +107,14 @@ describe("resend-go: a helper the reader does not follow, and two true absences"
   });
 });
 
-describe("openai npm: list methods whose verb is only a name guess", async () => {
+describe("openai npm: list methods the reader cannot follow", async () => {
   const read = await readSdk(resolve(DIR, "openai-js"));
   const set = claimsFor(read, spec("openai.yaml"));
 
-  it("never makes a claim from a name-guessed fact, and never calls its operation absent", () => {
-    expect(read.model.requests.filter((fact) => fact.provenance.verb === "name-guess").map((fact) => fact.shape).sort()).toEqual(["GET /batches", "GET /files", "GET /models"]);
+  it("never makes a claim from a call it could not follow, and never calls its operation absent", () => {
+    // getAPIList is not defined by the client class: each list call is an unread site with its path, never a fact.
+    expect(read.model.requests.filter((fact) => fact.provenance.verb === "name-guess" || fact.provenance.path === "name-guess")).toEqual([]);
+    expect(read.model.unread.filter((site) => site.callee.endsWith("getAPIList")).map((site) => `${site.reason} ${site.pathPrefix}`).sort()).toEqual(["unresolved-callee /batches", "unresolved-callee /files", "unresolved-callee /models"]);
     expect(set.unproven.map((row) => `${row.operationKey} ${row.proof.failed}`).sort()).toEqual(["GET /batches region-open", "GET /files region-open", "GET /models region-open"]);
     expect(kinds(set, "verbDiffers")).toEqual([]);
     expect(kinds(set, "undocumented")).toEqual([]);

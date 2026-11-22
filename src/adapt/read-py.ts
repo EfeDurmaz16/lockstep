@@ -5,10 +5,25 @@ import { existsSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { extractLegacy, sourceFiles } from "../routes/extract.js";
 import { PYTHON_READER_TIMEOUT_MS } from "../routes/extract-python.js";
-import { pathShape } from "../match/route.js";
+import { cleanPath, pathShape } from "../match/route.js";
 import type { RouteExtraction } from "../routes/types.js";
 import type { BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
-import { holesFromPieces } from "./read-js.js";
+
+type Piece = string | { ref?: ParamRef };
+
+/** Render pieces with numbered holes, clean them like the route reader, and return refs in path order. */
+function holesFromPieces(pieces: Piece[], expectedShape: string): (ParamRef | undefined)[] | undefined {
+  const refs: (ParamRef | undefined)[] = [];
+  const raw = pieces.map((piece) => {
+    if (typeof piece === "string") return piece;
+    refs.push(piece.ref);
+    return `{h${refs.length - 1}}`;
+  }).join("");
+  const cleaned = cleanPath(raw);
+  if (!cleaned) return undefined;
+  if (pathShape(cleaned.path) !== expectedShape) return undefined;
+  return [...cleaned.path.matchAll(/\{h(\d+)\}/g)].map((match) => refs[Number(match[1])]);
+}
 
 const READER = String.raw`
 import ast, json, sys

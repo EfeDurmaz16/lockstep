@@ -10,11 +10,18 @@ import { recover } from "../src/recover/build.js";
 import { recoverFrom, runRecover } from "../src/recover/command.js";
 import type { Exchange, Provenance } from "../src/recover/types.js";
 import { routesFromSource } from "../src/routes/command.js";
+import { typedFleetFixtures } from "./helpers/read.js";
 
-const F = resolve("test/fixtures/fleet");
+// The fleet fixtures with the node client's transport typed as jotform-api-nodejs types it (AxiosInstance): with
+// the fixture's `inner: any` every node verb is only a method name, which the reader never takes for a request.
+const TYPED = typedFleetFixtures();
+const F = TYPED.dir;
 const SDKS = ["node", "python", "go", "php", "ruby", "java"].map((name) => `${name}=${join(F, name)}`);
 const scratch = mkdtempSync(join(tmpdir(), "lockstep-recover-engine-"));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(scratch, { recursive: true, force: true });
+  TYPED.remove();
+});
 
 type Doc = { paths: Record<string, Record<string, Record<string, unknown>>>; components: { schemas: Record<string, unknown> } };
 

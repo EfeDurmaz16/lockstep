@@ -9,12 +9,17 @@ import { findCommand } from "../src/commands/registry.js";
 import { parseReadArgs, READ_VALUE_FLAGS, run, runRead, type ReadArgs } from "../src/commands/read.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
 import { startRecordingServer } from "../src/wirekit/index.js";
+import { typedClaimsFleetFixtures } from "./helpers/read.js";
 import { tarGz } from "./helpers/runtime-archives.js";
 
-const DIR = resolve("test/fixtures/read/claims/fleet");
+// The claims fleet fixtures with notes-js and witnessed-js keeping a typed transport (axios.create()): an untyped
+// `this.http.get("/notes")` only names its verb, so those two SDKs as committed are not judged.
+const TYPED = typedClaimsFleetFixtures();
+const DIR = TYPED.dir;
 const scratch: string[] = [];
 afterAll(() => {
   for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+  TYPED.remove();
 });
 const args = (source: string, extra: Partial<ReadArgs> = {}): ReadArgs => ({ source, specs: [], claims: false, json: true, ...extra });
 

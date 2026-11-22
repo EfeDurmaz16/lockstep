@@ -155,6 +155,11 @@ function fitOf(op: Operation, method: SdkMethod, route: SdkRoute, matchedBy: Fit
   return { method, route, score, corroborated, strangers, words, matchedBy };
 }
 
+/** The hole names of a path template in order: /contacts/{id}/topics gives "id". */
+function holeNames(path: string): string {
+  return [...path.matchAll(/\{([^}]*)\}/g)].map((match) => match[1]).join(",");
+}
+
 /** Path prefix the spec's server URL carries: https://api.x.test/v1 gives /v1. */
 function serverPrefix(ir: ApiIR): string {
   try {
@@ -178,7 +183,8 @@ function indexRoutes(surface: SdkSurface, prefix: string): Map<string, { method:
   const index = new Map<string, { method: SdkMethod; route: SdkRoute; matchedBy: Fit["matchedBy"] }[]>();
   const add = (key: string, entry: { method: SdkMethod; route: SdkRoute; matchedBy: Fit["matchedBy"] }): void => {
     const list = index.get(key) ?? [];
-    if (!list.some((row) => row.method === entry.method && row.route.shape === entry.route.shape && row.matchedBy === entry.matchedBy)) list.push(entry);
+    // One entry per method and shape, except two alternatives of one send with other hole names (byRouteRow picks).
+    if (!list.some((row) => row.method === entry.method && row.route.shape === entry.route.shape && row.matchedBy === entry.matchedBy && holeNames(row.route.path) === holeNames(entry.route.path))) list.push(entry);
     index.set(key, list);
   };
   for (const method of surface.methods) {
@@ -242,7 +248,11 @@ function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof
   if (!hits.length) return undefined;
   const exact = hits.filter((hit) => hit.matchedBy === "exact");
   const pool = exact.length ? exact : hits;
-  const fits = pool.map((hit) => fitOf(op, hit.method, hit.route, hit.matchedBy)).sort((a, b) => b.score - a.score || a.method.path.length - b.method.path.length || a.method.path.localeCompare(b.method.path));
+  // Last, between two alternatives of one method's send (`/contacts/${o.email ? o.email : o.id}`): the one whose holes the spec names.
+  const named = (fit: Fit): number => Number(holeNames(fit.route.path) === holeNames(op.path));
+  const fits = pool
+    .map((hit) => fitOf(op, hit.method, hit.route, hit.matchedBy))
+    .sort((a, b) => b.score - a.score || a.method.path.length - b.method.path.length || a.method.path.localeCompare(b.method.path) || named(b) - named(a));
   const best = fits[0]!;
   // The same implementation reached by a second path (InboxThreadEmails.list and
   // InboxThreads.Emails.list) is one method, not a competing one.
@@ -275,7 +285,8 @@ function byRouteRow(op: Operation, surface: SdkSurface, index: ReturnType<typeof
   }
   // The route is right, but the adapter cannot promise every body field reaches the wire in the
   // SDK's spelling: audit may then report a field the SDK did send under another key as dropped.
-  const opaque = opaqueFields(best.route.binding.body);
+  // Only an operation that sends a body can lose body keys (plan.ts places a body on the same terms).
+  const opaque = Boolean(op.body) && op.method !== "get" ? opaqueFields(best.route.binding.body) : [];
   if (opaque.length) {
     confidence = "medium";
     reasons.push(`body keys sent as given, not renamed: ${opaque.join("; ")}`);

@@ -4,17 +4,23 @@
 // test/fleet.test.ts keeps the behavior without the hooks.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CONSENSUS_NOTE, fleetReport, formatFleetText, runFleet } from "../src/routes/command.js";
 import { buildFleet, type FleetReaderHooks, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
+import { typedClaimsFleetFixtures } from "./helpers/read.js";
 
-const DIR = resolve("test/fixtures/read/claims/fleet");
 const NOW = new Date("2026-11-18T00:00:00Z");
 const scratch: string[] = [];
 afterAll(() => {
   for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
 });
+
+// The claims fleet fixtures with notes-js and witnessed-js keeping a typed transport (axios.create()): an untyped
+// `this.http.get("/notes")` only names its verb, so those two SDKs as committed are not judged.
+const TYPED = typedClaimsFleetFixtures();
+afterAll(() => TYPED.remove());
+const DIR = TYPED.dir;
 
 function route(verb: SurfaceRoute["verb"], path: string): SurfaceRoute {
   return { verb, path, query: [], body: [], paramsKnown: false, file: "src.x", line: 1 };

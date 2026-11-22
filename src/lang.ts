@@ -17,13 +17,18 @@ export interface LanguageInfo {
    * The old extractors still read a language that has a syntax frontend, next to it, until the frontend
    * reads at least as much on the labeled sets and the old reader is deleted (design 5.4, 5.5). The facts of
    * both are merged by assemble. Always true for "legacy-lexical".
+   *
+   * TypeScript and JavaScript are off: the frontend reads every request the old extractor read on the
+   * pinned TypeScript and JavaScript clones, and src/routes/extract-js.ts is gone (DECISIONS.md, 2026-11-22). Python
+   * and Go stay on: with the old extractors off the frontend still misses requests they read
+   * (resend-python, jotform-api-python and stripe-go read nothing), so both producers run and merge.
    */
   legacy: boolean;
 }
 
 export const LANGUAGES: readonly LanguageInfo[] = [
-  { id: "ts", name: "TypeScript", extensions: [".ts", ".tsx", ".mts", ".cts"], frontend: "ts-compiler", legacy: true },
-  { id: "js", name: "JavaScript", extensions: [".js", ".jsx", ".mjs", ".cjs"], frontend: "ts-compiler", legacy: true },
+  { id: "ts", name: "TypeScript", extensions: [".ts", ".tsx", ".mts", ".cts"], frontend: "ts-compiler", legacy: false },
+  { id: "js", name: "JavaScript", extensions: [".js", ".jsx", ".mjs", ".cjs"], frontend: "ts-compiler", legacy: false },
   { id: "python", name: "Python", extensions: [".py"], frontend: "tree-sitter", legacy: true },
   { id: "go", name: "Go", extensions: [".go"], frontend: "tree-sitter", legacy: true },
   { id: "java", name: "Java", extensions: [".java"], frontend: "legacy-lexical", legacy: true },

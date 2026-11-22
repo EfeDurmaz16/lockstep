@@ -6,11 +6,13 @@
 // over the tokens of each call's arguments. Anything the expression reader does
 // not understand comes back as "not a template", which the shared rules turn
 // into an unparsed report instead of a guess.
+import type { LanguageId } from "../lang.js";
 import { asVerb } from "../match/route.js";
 import { holeFromChain } from "./normalize.js";
 import type { Candidate, FileExtraction, MethodDecl, ParamEvidence } from "./types.js";
 
-export type LexLanguage = "go" | "php" | "ruby" | "java";
+/** The languages this tokenizer reads: a name for a subset of LanguageId, which stays the one exported id type (AR-08). */
+type LexLanguage = Extract<LanguageId, "go" | "php" | "ruby" | "java">;
 
 /** A PHP string literal holding a namespaced class name ('\Foo\Bar', 'Foo\Bar', "\\Foo\\Bar", '\Foo\Bar[]'): no path has a backslash. */
 const PHP_CLASS_STRING = /^(['"])(?:\\{1,2}[A-Za-z_]\w*(?:\\{1,2}[A-Za-z_]\w*)*|[A-Za-z_]\w*(?:\\{1,2}[A-Za-z_]\w*)+)(?:\[\])?\1$/;

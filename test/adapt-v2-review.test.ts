@@ -9,13 +9,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { routesFromIr } from "../src/adapter.js";
 import { configuredAuditSurfaceLag, loadAuditConfig } from "../src/audit.js";
-import { adaptSurface, adaptTargets, type Installer, runAdapt } from "../src/adapt/command.js";
+import { adaptSurface, adaptTargets, type Installer, readLocalSurface, runAdapt } from "../src/adapt/command.js";
 import { runRestore } from "../src/adapt/restore.js";
 import { loadReviewedRegistry } from "../src/adapt/registry.js";
 import { readPySurface } from "../src/adapt/read-py.js";
 import { runTrust } from "../src/trust.js";
 import { mapSurface } from "../src/adapt/map.js";
-import { readJsSurface } from "../src/adapt/read-js.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
 import { prepareSandbox, SANDBOX_MARKER, SandboxRefusedError, sealSandbox } from "../src/adapt/sandbox.js";
 import { parseOpenApi } from "../src/parse.js";
@@ -45,20 +44,13 @@ function runProcess(command: string, args: string[]): Promise<{ stdout: string; 
 function loadOpenApi(path: string) {
   return parseOpenApi(path, readFileSync(path, "utf8"));
 }
-function jsSurface(dir: string, pkg: string): SdkSurface {
-  const read = readJsSurface(dir);
-  return {
-    language: "ts",
-    ecosystem: "local",
-    package: pkg,
-    root: dir,
-    importPath: join(dir, "index.js"),
-    entry: read.entry,
-    methods: read.methods,
-    extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
-    notes: read.notes,
-  };
+// The surface `adapt --from-dir` reads: the reader's model through the adapt view.
+async function jsSurface(dir: string, pkg: string): Promise<SdkSurface> {
+  const { surface } = await readLocalSurface(dir, { package: pkg, language: "ts" });
+  return { ...surface, importPath: join(dir, "index.js") };
 }
+const CROSS_JS_SURFACE = await jsSurface(join(FIX, "cross-js"), "cross-js");
+const NOTES_JS_SURFACE = await jsSurface(join(FIX, "notes-js"), "notes-sdk-js");
 
 describe("--sandbox never deletes a folder lockstep did not write", () => {
   it("refuses a non-empty --sandbox before installing, and keeps its files", async () => {
@@ -155,7 +147,7 @@ describe("an SDK the reader cannot see into is never reported as missing", () =>
 // verb it contradicts, and a method that already serves one operation is not another's drift.
 describe("mapping rules on cross-resource and name-only traps", () => {
   const ir = loadOpenApi(join(FIX, "cross.yaml"));
-  const surface = jsSurface(join(FIX, "cross-js"), "cross-js");
+  const surface = CROSS_JS_SURFACE;
   const rows = mapSurface(ir, surface);
   const row = (id: string): OperationMapping => rows.find((mapping) => mapping.operationId === id)!;
 
@@ -298,11 +290,10 @@ describe("reviewed mappings reach audit and trust", () => {
 // Generator-built SDKs, the style most target customers ship. v2 found zero client methods on
 // openai (Stainless) and @whop/sdk (Fern), npm and PyPI, and exited 2. The fixtures reproduce
 // the shapes that broke it; the PR body has the same check on the published packages.
-// Behavior changed on purpose (PR 4 S1, D6): adapt exits 2 when the reader does not judge the
-// package. The S1 reader counts the Stainless transport's own this.request calls and Fern's
-// core.fetcher calls as unread sites (3 of 5 and 3 of 6 sites read), so those two fixtures are not
-// judged yet and exit 2 with nothing called missing, where they exited 0; the mappings are unchanged.
-// A dialect pack (S2) or the TypeScript evaluator (S4a) reads those sites and brings them back to 0.
+// PR 4 S1 (D6) made adapt exit 2 when the reader does not judge the package, and the S1 reader counted
+// the Stainless transport's own this.request calls and Fern's core.fetcher calls as unread sites, so these
+// two TypeScript fixtures exited 2. The TypeScript evaluator (S4a) reads those sites: both are judged again
+// and exit 0, as before S1, with nothing called missing; the mappings are unchanged.
 describe("generator-built SDKs", () => {
   const rowsOf = async (dir: string, spec: string) => {
     const result = await runAdapt({ ir: loadOpenApi(join(FIX, spec)), positionals: [], fromDir: join(FIX, dir), projectRoot: tempDir("lockstep-adapt-gen-") });
@@ -313,8 +304,8 @@ describe("generator-built SDKs", () => {
 
   it("reads a Stainless TypeScript client: namespace-built fields, two classes named Completions, path`` tags", async () => {
     const { result, run, row } = await rowsOf("stainless-js", "stainless.yaml");
-    expect(result.exitCode).toBe(2);
-    expect(run.coverage).toMatchObject({ missing: [], judgment: { judged: false, code: "call-style-unread" } });
+    expect(result.exitCode).toBe(0);
+    expect(run.coverage).toMatchObject({ missing: [], judgment: { judged: true } });
     expect(run.surface.entry).toEqual({ kind: "class", exportName: "Acme", args: [{ kind: "options", keys: { token: "apiKey", baseUrl: "baseURL" } }] });
     expect(row("createCompletion")).toMatchObject({ target: "completions.create", confidence: "high" });
     expect(row("createChatCompletion")).toMatchObject({ target: "chat.completions.create", confidence: "high" });
@@ -325,8 +316,8 @@ describe("generator-built SDKs", () => {
 
   it("reads a Fern client: lazy getters, private __methods in __awaiter, and same-named classes kept apart", async () => {
     const { result, run, row } = await rowsOf("fern-js", "fern.yaml");
-    expect(result.exitCode).toBe(2);
-    expect(run.coverage).toMatchObject({ missing: [], judgment: { judged: false, code: "call-style-unread" } });
+    expect(result.exitCode).toBe(0);
+    expect(run.coverage).toMatchObject({ missing: [], judgment: { judged: true } });
     expect(run.surface.entry).toMatchObject({ kind: "class", exportName: "AcmeClient", args: [{ kind: "options", keys: { token: "token", baseUrl: "baseUrl" } }] });
     expect(row("listFees")).toMatchObject({ target: "fees.list", confidence: "high" });
     expect(row("listUserFees")).toMatchObject({ target: "users.fees.list", confidence: "high" });
@@ -535,7 +526,7 @@ describe("lockstep.yaml edits", () => {
       "",
     ].join("\n"));
     const ir = loadOpenApi(join(FIX, "notes.yaml"));
-    const surface = jsSurface(join(FIX, "notes-js"), "notes-sdk-js");
+    const surface = NOTES_JS_SURFACE;
     adaptSurface({ ir, projectRoot: project, configPath: config }, surface, true);
     adaptSurface({ ir, projectRoot: project, configPath: config }, surface, true);
     const text = readFileSync(config, "utf8");

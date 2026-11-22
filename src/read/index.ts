@@ -1,8 +1,11 @@
 // The one reader of a source (an SDK, a CLI or an MCP server): which requests it sends, read by every
 // producer design section 4.7 names (dialect packs, route tables, SDK delegation, the syntax frontends
 // with the evaluator and the client graph, and the old extractors while they last), assembled into one
-// SdkModel and judged by one rule. Pure: no network, no write outside the OS temp dir. The old
-// extractors still behind it run python3 for Python until the tree-sitter frontend replaces them (design 5.5).
+// SdkModel and judged by one rule. Pure: no network, no write outside the OS temp dir. TypeScript and
+// JavaScript are read by the compiler frontend alone. The old extractors still read Python (they run
+// python3) and Go next to the tree-sitter frontend, and Java, PHP and Ruby alone (design 5.5, 5.6).
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
@@ -41,10 +44,10 @@ export interface ReadOptions {
   /** Default 64 MiB; larger files are listed in `skipped`, never dropped in silence. */
   maxFileBytes?: number;
   /**
-   * TEMPORARY measurement lever (stage g1-base; g3-cutover flips the default, the integrator removes it).
-   * "dual" (default): the old extractors read every language whose LANGUAGES row says legacy, next to the
-   * syntax frontends. "off": they no longer read a language that has a syntax frontend (ts, js, python, go);
-   * java, php and ruby still go through them.
+   * TEMPORARY measurement lever (removed once no language with a syntax frontend stays on the
+   * old extractors). "dual" (default): the old extractors read every language whose LANGUAGES row says
+   * legacy (python and go), next to the syntax frontends. "off": they read no language that has a syntax
+   * frontend; java, php and ruby still go through them. TypeScript and JavaScript are off in both modes.
    */
   legacy?: "dual" | "off";
 }
@@ -85,6 +88,39 @@ function hasSyntaxFrontend(language: LanguageId): boolean {
 /** True when the old extractors read the language in this run. */
 function legacyReads(language: LanguageId, mode: NonNullable<ReadOptions["legacy"]>): boolean {
   return languageInfo(language).legacy && !(mode === "off" && hasSyntaxFrontend(language));
+}
+
+/**
+ * Files a syntax frontend reads alone (no old extractor reads their language in this run) whose content repeats
+ * another file's byte for byte: one module shipped twice (a vendored copy, a second bundle the folder rules
+ * miss). The first by path counts; the requests whose public method sits in a later copy are not counted and
+ * the copies are named in a note. The copies are still read, because other files may import them. The old
+ * extractors keep their own rule (the same calls in the same order) for the languages they still read.
+ */
+function repeatedFiles(files: readonly SourceFile[], frontendOnly: (language: LanguageId) => boolean): Set<SourceFile> {
+  const bySize = new Map<number, SourceFile[]>();
+  for (const file of files) {
+    if (!frontendOnly(file.language) || file.bytes === 0) continue;
+    const same = bySize.get(file.bytes) ?? [];
+    same.push(file);
+    bySize.set(file.bytes, same);
+  }
+  const dropped = new Set<SourceFile>();
+  for (const group of bySize.values()) {
+    if (group.length < 2) continue;
+    const seen = new Set<string>();
+    for (const file of [...group].sort((a, b) => a.rel.localeCompare(b.rel))) {
+      let digest: string;
+      try {
+        digest = createHash("sha256").update(readFileSync(file.path)).digest("hex");
+      } catch {
+        continue;
+      }
+      if (seen.has(digest)) dropped.add(file);
+      else seen.add(digest);
+    }
+  }
+  return dropped;
 }
 
 /** One program the syntax frontends read: TypeScript and JavaScript together (imports cross them), else one language. */
@@ -189,15 +225,21 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const started = performance.now();
   const absolute = resolve(root);
   const listed = listSourceFiles(absolute, { ...(options.languages ? { languages: options.languages } : {}), ...(options.maxFileBytes !== undefined ? { maxFileBytes: options.maxFileBytes } : {}) });
-  const { files, otherLanguages, artifacts } = listed;
+  const { otherLanguages, artifacts } = listed;
   const skipped = [...listed.skipped];
-  const { witness, signals } = scanSources(files);
+  const legacyMode = options.legacy ?? "dual";
+  const notes: string[] = [];
+  const files = listed.files;
+  const repeated = new Set([...repeatedFiles(files, (language) => hasSyntaxFrontend(language) && !legacyReads(language, legacyMode))].map((file) => file.rel));
+  if (repeated.size) {
+    const names = [...repeated].sort();
+    notes.push(`${names.length} file(s) repeat another file's content exactly (a second copy of the same module) and were not counted: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ", ..." : ""}.`);
+  }
+  const { witness, signals } = scanSources(repeated.size ? files.filter((file) => !repeated.has(file.rel)) : files);
   const { generator, answerKeys } = await inputsOf(absolute);
   const present = [...new Set(files.map((file) => file.language))].sort();
   const kind = options.kind ?? "sdk";
-  const legacyMode = options.legacy ?? "dual";
   const outputs: ProducerOutput[] = [];
-  const notes: string[] = [];
   const passThrough: SourceRef[] = [];
   const dispatchRead = new Set<string>();
   const unreached = new Set<string>();
@@ -253,6 +295,12 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     }
   }
   if (legacyOutput) outputs.push(legacyOutput);
+  if (repeated.size) {
+    for (const output of outputs) {
+      output.requests = output.requests.filter((fact) => !repeated.has(fact.via[0]?.at.file ?? fact.site.file));
+      output.unread = output.unread.filter((site) => !repeated.has(site.site.file));
+    }
+  }
   // A producer is listed in the model only when it read something: a fact, an unread site or a method.
   const contributed = outputs.filter((output) => output === legacyOutput || output.requests.length > 0 || output.unread.length > 0 || (output.methods?.length ?? 0) > 0);
 

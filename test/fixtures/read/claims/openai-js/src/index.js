@@ -1,5 +1,6 @@
-// Synthetic fixture (no third-party code): an openai-node-like client. The list methods send
-// through getAPIList, whose verb is only a guess from its name until the options object is read.
+// Synthetic fixture (no third-party code): an openai-node-like client. Its transport is read; the list
+// methods send through getAPIList, which the client class does not define (in openai-node it comes from the
+// runtime the reader does not see), so their requests are unread sites, never a guessed verb.
 class APIResource {
   constructor(client) {
     this._client = client;
@@ -91,6 +92,18 @@ class OpenAILike {
     this.moderations = new Moderations(this);
     this.images = new Images(this);
     this.speech = new Speech(this);
+  }
+  get(path, options) {
+    return this.request("GET", path, options);
+  }
+  post(path, options) {
+    return this.request("POST", path, options);
+  }
+  delete(path, options) {
+    return this.request("DELETE", path, options);
+  }
+  request(method, path, options) {
+    return fetch(`https://api.openai-like.test/v1${path}`, { method, ...options });
   }
 }
 

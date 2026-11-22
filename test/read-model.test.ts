@@ -9,6 +9,7 @@ import { toRouteExtraction } from "../src/read/legacy/routes-view.js";
 import { referenceBasePaths, referenceFromConsensus, referenceFromDocs, referenceFromSpec, referenceOperations, referenceTable } from "../src/read/reference.js";
 import { loadSpecView } from "../src/read/spec-view.js";
 import { isJudged, judgedRequests, PROVENANCE_ORDER, requestId, weakestProvenance, type RequestFact, type UnreadSite } from "../src/read/model.js";
+import { readSnippetModel } from "./helpers/read.js";
 
 const DIR = resolve("test/fixtures/read/core/model");
 
@@ -38,11 +39,18 @@ describe("model helpers", () => {
 });
 
 describe("readSdk", () => {
+  // A name-guessed fact comes only from the old extractors (finalize.ts verbFrom "name"), which still read Ruby, PHP
+  // and Java. The JavaScript fixture these cases used is read by the TypeScript frontend now (last case).
+  const LEDGER = {
+    "ledger.gemspec": 'Gem::Specification.new do |s|\n  s.name = "ledger-model"\n  s.version = "1.2.0"\nend\n',
+    "lib/orders.rb": 'class Orders\n  def list\n    @client.get("/v1/orders")\n  end\n  def create(body)\n    @client.post("/v1/orders", body)\n  end\nend\n',
+    "lib/users.rb": 'class Users\n  def list\n    @client.get("/v1/users")\n  end\n  def history\n    @client.get_api_list("/v1/users/history")\n  end\n  def raw(path)\n    @client.get(path.call)\n  end\nend\n',
+  };
+
   it("keeps a name-guessed request in the model, marked, and counts it as unread", async () => {
-    const { model } = await readSdk(DIR);
+    const model = await readSnippetModel("ruby", LEDGER);
     expect(model.schema).toBe("lockstep.sdk-model/v1");
-    // The evaluator runs next to the old extractors and is listed because its client graph found the public methods.
-    expect(model).toMatchObject({ label: "ledger-model", kind: "sdk", languages: ["js"], producers: ["evaluator", "legacy-extractor"], package: { registry: "npm", name: "ledger-model" } });
+    expect(model).toMatchObject({ label: "ledger-model", kind: "sdk", languages: ["ruby"], producers: ["legacy-extractor"], package: { registry: "rubygems", name: "ledger-model" } });
     expect(model.requests.map((fact) => `${fact.shape} ${fact.impl} ${fact.provenance.verb}/${fact.provenance.path}`)).toEqual([
       "GET /v1/orders Orders.list literal/literal",
       "POST /v1/orders Orders.create literal/literal",
@@ -51,11 +59,11 @@ describe("readSdk", () => {
     ]);
     expect(judgedRequests(model).map((fact) => fact.shape)).toEqual(["GET /v1/orders", "POST /v1/orders", "GET /v1/users"]);
     expect(model.unread.map((site) => `${site.site.file}:${site.site.line} ${site.reason} ${site.region} ${site.pathPrefix ?? "-"}`)).toEqual([
-      "src/users.js:4 name-guess-only users /v1/users/history",
-      "src/users.js:5 dynamic-path file:src/users.js -",
+      "lib/users.rb:6 name-guess-only users /v1/users/history",
+      "lib/users.rb:9 dynamic-path file:lib/users.rb -",
     ]);
     expect(model.regions).toEqual([
-      { region: "file:src/users.js", facts: 0, unread: 1, unknownPathUnread: 1, closed: false },
+      { region: "file:lib/users.rb", facts: 0, unread: 1, unknownPathUnread: 1, closed: false },
       { region: "orders", facts: 2, unread: 0, unknownPathUnread: 0, closed: true },
       { region: "users", facts: 1, unread: 1, unknownPathUnread: 0, closed: false },
     ]);
@@ -63,16 +71,28 @@ describe("readSdk", () => {
     expect(model.graphShare).toBe(0.6);
     expect(isJudged(model)).toBe(false);
     expect(model.abstain?.code).toBe("call-style-unread");
-    expect(model.requests[0]!.via).toEqual([{ at: { file: "src/orders.js", line: 3 }, symbol: "client.get", rule: "legacy-extractor:high" }]);
+    expect(model.requests[0]!.via).toEqual([{ at: { file: "lib/orders.rb", line: 3 }, symbol: "client.get", rule: "legacy-extractor:high" }]);
   });
 
   it("shows only judged requests as call sites in the routes view, and a guess as an unread site", async () => {
-    const view = toRouteExtraction((await readSdk(DIR)).model);
+    const view = toRouteExtraction(await readSnippetModel("ruby", LEDGER));
     expect(view.callSites.map((site) => `${site.shape} ${site.method}`)).toEqual(["GET /v1/orders Orders.list", "POST /v1/orders Orders.create", "GET /v1/users Users.list"]);
     expect(view.unparsed.map((site) => `${site.method} ${site.reason}`)).toEqual(["Users.history verb-unknown", "Users.raw dynamic-path"]);
     expect(view.confidence).toMatchObject({ level: "low", extracted: 3, unparsed: 2, ratio: 0.6 });
     expect(view.confidence.methodRatio).toBeUndefined();
     expect(view.confidence.basis).toMatch(/^Not judged \(call-style-unread\): 3 of 5 sites read/);
+  });
+
+  it("OLD the JavaScript fixture gave the same four facts through the old extractor; NEW the TypeScript frontend makes no fact of a verb-named call on an untyped this.client", async () => {
+    const { model } = await readSdk(DIR);
+    expect(model).toMatchObject({ label: "ledger-model", languages: ["js"], producers: ["evaluator"] });
+    expect(model.requests).toEqual([]);
+    expect(model.unread.map((site) => `${site.site.file}:${site.site.line} ${site.reason} ${site.impl}`)).toEqual([
+      "src/orders.js:3 name-guess-only Orders.list",
+      "src/orders.js:4 name-guess-only Orders.create",
+      "src/users.js:3 name-guess-only Users.list",
+    ]);
+    expect(model.abstain?.code).toBe("call-style-unread");
   });
 });
 

@@ -47,7 +47,8 @@ describe("readSdk runs the evaluator next to the old extractors", () => {
       ].join("\n"),
     });
     const { model } = await readSdk(dir);
-    expect(model.producers).toEqual(["evaluator", "legacy-extractor"]);
+    // TypeScript is read by the compiler frontend alone (OLD: the old extractor ran next to it and was listed).
+    expect(model.producers).toEqual(["evaluator"]);
     expect(judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl} ${fact.provenance.verb}`)).toEqual(["GET /widgets Widgets.list summary"]);
     const method = model.methods.find((node) => node.callPath === "widgets.list");
     expect(method?.requests).toEqual([judgedRequests(model)[0]!.id]);
@@ -55,21 +56,52 @@ describe("readSdk runs the evaluator next to the old extractors", () => {
   });
 
   it("does not count the evaluator's unread sites where the old extractors read the language, and does where they saw nothing", async () => {
-    // A URL built from a route table loaded at run time: the old extractors drop the call, the evaluator lists it.
-    const opaque = 'class Notes {\n  constructor(o) { this.o = o; }\n  list() { const r = ROUTES.list; return fetch(this.o.host + r.p, { method: r.m }); }\n';
-    const seen = tree({
-      "package.json": JSON.stringify({ name: "seen", main: "client.js" }),
-      "routes.json": JSON.stringify({ list: { m: "GET", p: "/notes" } }),
-      "client.js": `// Synthetic.\nconst ROUTES = require("./routes.json");\n${opaque}  tags() { return this.http.get("/tags"); }\n}\nmodule.exports = { Notes };\n`,
-    });
+    // Go still runs the old tokenizer next to the frontend (dual): it lists List's request built from a route table
+    // as a request-object site, and the evaluator's own unread site for the same call is not counted.
+    const go = {
+      "go.mod": "module example.test/notes\n\ngo 1.22\n",
+      "client.go": [
+        "// Synthetic.",
+        "package notes",
+        "",
+        'import "net/http"',
+        "",
+        "type Route struct {",
+        "\tM string",
+        "\tP string",
+        "}",
+        "",
+        "var routes = loadRoutes()",
+        "",
+        "type Client struct {",
+        "\thost string",
+        "\thttp *http.Client",
+        "}",
+        "",
+        "func (c *Client) List() (*http.Response, error) {",
+        '\tr := routes["list"]',
+        "\treq, _ := http.NewRequest(r.M, c.host+r.P, nil)",
+        "\treturn c.http.Do(req)",
+        "}",
+        "",
+        "func (c *Client) Tags() (*http.Response, error) {",
+        '\treq, _ := http.NewRequest("GET", c.host+"/tags", nil)',
+        "\treturn c.http.Do(req)",
+        "}",
+      ].join("\n"),
+    };
+    const dual = await readSnippetModel("go", go, { legacy: "dual" });
+    expect(dual.unread.map((site) => `${site.site.file}:${site.site.line} ${site.reason} ${site.impl}`)).toEqual(["client.go:20 request-object Client.List"]);
+    expect(dual.notes.join(" ")).toMatch(/go: \d+ unread site\(s\) of the evaluator not counted while the old extractors read the language/);
+    const off = await readSnippetModel("go", go);
+    expect(off.unread.map((site) => `${site.site.file}:${site.site.line} ${site.reason} ${site.impl}`)).toEqual(["client.go:20 dynamic-path Client.List"]);
+    // JavaScript has no old extractor any more: a URL built from a route table loaded at run time is the
+    // evaluator's unread site, counted in the default mode.
     const blind = tree({
       "package.json": JSON.stringify({ name: "blind", main: "client.js" }),
       "routes.json": JSON.stringify({ list: { m: "GET", p: "/notes" } }),
-      "client.js": `// Synthetic.\nconst ROUTES = require("./routes.json");\n${opaque}}\nmodule.exports = { Notes };\n`,
+      "client.js": '// Synthetic.\nconst ROUTES = require("./routes.json");\nclass Notes {\n  constructor(o) { this.o = o; }\n  list() { const r = ROUTES.list; return fetch(this.o.host + r.p, { method: r.m }); }\n}\nmodule.exports = { Notes };\n',
     });
-    const read = (await readSdk(seen)).model;
-    expect(read.unread.filter((site) => site.callee === "fetch")).toEqual([]);
-    expect(read.notes.join(" ")).toMatch(/js: \d+ unread site\(s\) of the evaluator not counted while the old extractors read the language/);
     const unread = (await readSdk(blind)).model;
     expect(unread.unread.map((site) => `${site.callee} ${site.reason}`)).toEqual(["fetch verb-unknown"]);
     expect(unread.abstain?.code).toBe("call-style-unread");
@@ -117,10 +149,16 @@ describe("readSnippet reads with the old extractors off", () => {
     ).toEqual(["DELETE /v1/notes/1"]);
   });
 
-  it("lists no old extractor among the producers with legacy off, and keeps it in dual mode", async () => {
-    const files = { "client.ts": '// Synthetic.\nexport async function listNotes() {\n  return fetch("https://api.example.test/v1/notes");\n}\n' };
-    expect((await readSnippetModel("ts", files)).producers).not.toContain("legacy-extractor");
-    expect((await readSnippetModel("ts", files, { legacy: "dual" })).producers).toContain("legacy-extractor");
+  it("lists no old extractor among the producers with legacy off, and keeps it in dual mode for Go, never for TypeScript", async () => {
+    const go = {
+      "go.mod": "module example.test/notes\n\ngo 1.22\n",
+      "client.go": '// Synthetic.\npackage notes\n\nimport "net/http"\n\nfunc DeleteNote() (*http.Request, error) {\n\treturn http.NewRequest("DELETE", "https://api.example.test/v1/notes/1", nil)\n}\n',
+    };
+    expect((await readSnippetModel("go", go)).producers).not.toContain("legacy-extractor");
+    expect((await readSnippetModel("go", go, { legacy: "dual" })).producers).toContain("legacy-extractor");
+    // OLD the old TypeScript extractor ran in dual mode; it is gone, so dual reads TypeScript the same as off.
+    const ts = { "client.ts": '// Synthetic.\nexport async function listNotes() {\n  return fetch("https://api.example.test/v1/notes");\n}\n' };
+    expect((await readSnippetModel("ts", ts, { legacy: "dual" })).producers).toEqual(["evaluator"]);
   });
 
   it("keeps a URL's text when a field of it is set (url.search = q), instead of turning it into an object", async () => {

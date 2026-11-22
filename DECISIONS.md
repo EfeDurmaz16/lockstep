@@ -1346,3 +1346,36 @@ Thirteenth, the legacy bridge. About 45 files written before the runtime still r
 Fourteenth, the kernel additions: `Tool` gains `"org"`, and `CommandContext` gains `runtime`; `dispatch(argv, { runtime })` builds one from the process when it is not handed one, so library callers and old tests keep working. What would flip it: a second runtime per process, which nothing needs.
 
 Not done here: legacy children get the scrubbed environment but no timeout or output cap; `adapt` installs still run through `spawnSync` with five names (moving them to the async spawner reaches `src/adapt/command.ts` and `restore.ts`, which other PRs own); `src/env.ts` stays only because `bench/cli.ts` imports `loadEnv`.
+
+## TypeScript and JavaScript are read by the compiler frontend alone (2026-11-22)
+
+`src/routes/extract-js.ts` (594 lines) and `src/adapt/read-js.ts` (1,212 lines) are deleted. The
+`LANGUAGES` rows for `ts` and `js` say `legacy: false`, so the old extractors no longer read them;
+`lockstep routes`, `fleet`, `read` and `adapt` read TypeScript and JavaScript through
+`src/read/frontends/ts.ts`, the evaluator and the client graph. `adapt` maps the client graph's
+methods through `src/read/legacy/adapt-view.ts`, and its surface and its judgment come from one read.
+
+Measured in process on the 71 pinned, non-held-out clones: the frontend reads every verb and path
+shape the old extractor read on each TypeScript and JavaScript clone, except three old-extractor
+phantoms (livekit `GET /regions`, stripe-node `GET /path/123` and `POST /api.stripe.com`) and
+together-ts `GET /v3/whoami`, which is now an unresolved-callee unread site. The judged count stayed
+47 of 71, and 0 of 43 operations shown missing on six sources with a reference are labeled false,
+before and after.
+
+Once the client graph exists for a program read by the frontend alone (TypeScript and JavaScript
+today), the graph share counts only the facts a public method reaches (design 4.1). A fact only an
+example, a script or an unused helper sends stays in `requests` and is named in a note. It counts
+only when the graph's entry reaches at least one request, and a fact another producer also read
+still counts.
+
+Python and Go stay dual: with the old extractors off, resend-python and jotform-api-python read
+nothing and stripe-go reads 0 of 222 shapes. `src/routes/extract-python.ts` and
+`src/adapt/read-py.ts` stay until they do, and `ReadOptions.legacy` stays as the measurement lever.
+
+Cost. Query and body names the old extractor read from TypeScript interface types are not read yet
+(those lists come back open, so no false param drift follows; the fleet param-drift line no longer
+names `direction` for the node fixture). `adapt` on the npm tarballs of openai 7.57.0 and stripe
+23.1.0 maps nothing: the openai read passes the 60 s deadline and no generator is detected on the
+tarball, and stripe's compiled JavaScript sends through an untyped `this._stripe._requestSender`.
+PA-04 recall, measured in process, fell from passing to 138 of 1,076 until those are read. What would flip it: none
+expected for the deletion; the gaps are reader work, not a reason to keep a second TypeScript reader.

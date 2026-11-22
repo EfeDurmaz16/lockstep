@@ -1,19 +1,22 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
-import type { LanguageId } from "../lang.js";
+import { LANGUAGES, type LanguageId } from "../lang.js";
 import { isSkippedDir, listSourceFiles, type SourceFile } from "../read/files.js";
 import { readSdkIsolated } from "../read/isolate.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
-import { collectTypeIndex, extractJsFile } from "./extract-js.js";
-import { extractLexicalFile, type LexLanguage } from "./extract-lexical.js";
+import { extractLexicalFile } from "./extract-lexical.js";
 import { extractPythonFiles } from "./extract-python.js";
 import { computeCoverage, legacyConfidence } from "./coverage.js";
 import { finalizeCandidates, groupOperations } from "./finalize.js";
 import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, UnparsedSite } from "./types.js";
 
-/** The languages the old extractors read. */
-const LEGACY_LANGUAGES = new Set<LanguageId>(["ts", "js", "python", "go", "php", "ruby", "java"]);
+/**
+ * The languages the old extractors still read: the rows of LANGUAGES that say legacy. TypeScript and
+ * JavaScript are read by the TypeScript compiler frontend only (src/read/frontends/ts.ts); asking for them
+ * here reads nothing.
+ */
+const LEGACY_LANGUAGES = new Set<LanguageId>(LANGUAGES.filter((info) => info.legacy).map((info) => info.id));
 
 export interface ScanOptions {
   /** Restrict the scan to these languages. */
@@ -195,9 +198,10 @@ export async function extractRoutes(root: string, options: ScanOptions & { deadl
 }
 
 /**
- * The old extractors: the TypeScript compiler walk, the python3 reader and the tokenizer for Go, PHP,
- * Ruby and Java. Read by src/read/legacy/from-extraction.ts, and by adapt until its readers move onto
- * the SdkModel. `files` is the listing the reader already made; without it the root is listed here.
+ * The old extractors that are left: the python3 reader and the tokenizer for Go, PHP, Ruby and Java, for
+ * the languages whose LANGUAGES row still says legacy. Read by src/read/legacy/from-extraction.ts, and by
+ * adapt until its readers move onto the SdkModel. `files` is the listing the reader already made; without it
+ * the root is listed here.
  */
 export function extractLegacy(root: string, options: ScanOptions & { files?: readonly SourceFile[] } = {}): LegacyExtraction {
   const absolute = resolve(root);
@@ -219,17 +223,9 @@ export function extractLegacy(root: string, options: ScanOptions & { files?: rea
     if (dropped) notes.push(`Go: read the ${newest}/ module only; ${dropped} file(s) of older major versions were skipped.`);
   }
 
-  const scripts = files.filter((file) => file.language === "ts" || file.language === "js").map((file) => ({ ...file, text: readFileSync(file.path, "utf8") }));
-  const types = collectTypeIndex(scripts.map((file) => ({ file: file.rel, text: file.text })));
   const push = <T>(into: T[], items: readonly T[]): void => {
     for (const item of items) into.push(item);
   };
-  for (const file of scripts) {
-    const result = extractJsFile(file.rel, file.text, file.language, types);
-    push(candidates, result.candidates);
-    push(errors, result.errors);
-    push(methods, result.methods ?? []);
-  }
 
   const python = files.filter((file) => file.language === "python");
   if (python.length) {
@@ -246,7 +242,7 @@ export function extractLegacy(root: string, options: ScanOptions & { files?: rea
 
   for (const file of files) {
     if (file.language !== "go" && file.language !== "php" && file.language !== "ruby" && file.language !== "java") continue;
-    const result = extractLexicalFile(file.rel, readFileSync(file.path, "utf8"), file.language as LexLanguage);
+    const result = extractLexicalFile(file.rel, readFileSync(file.path, "utf8"), file.language);
     push(candidates, result.candidates);
     push(errors, result.errors);
     push(methods, result.methods ?? []);

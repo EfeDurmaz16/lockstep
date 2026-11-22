@@ -5,7 +5,7 @@ import { readSdk } from "../src/read/index.js";
 import { readSdkIsolated } from "../src/read/isolate.js";
 import { ANSWER_KEY_HIGH, GRAPH_SHARE_MIN, judge } from "../src/read/judge.js";
 import type { AbstainCode, SdkModel } from "../src/read/model.js";
-import { readSnippetModel } from "./helpers/read.js";
+import { editedFixture, readSnippetModel } from "./helpers/read.js";
 
 const DIR = resolve("test/fixtures/read/core/judge");
 
@@ -19,7 +19,10 @@ describe("judge: every source ends judged or with a typed reason", () => {
     ["dynamic-dispatch", /^routes are built at run time \(client\.rb:3, client\.rb:7\)$/],
     ["build-time-generated", /^build\.gradle:2 generates the code at build time/],
     ["unsupported-language", /^written in Swift \(1 file\); Lockstep has no reader for it$/],
-    ["call-style-unread", /^1 of 4 sites read, under the 0\.8 bar; most unread calls go through client\.get \(2\) and client\.post \(1\)$/],
+    // OLD "1 of 4 sites read ... client.get (2) and client.post (1)" from the old extractor. NEW the fixture's
+    // this.client is untyped, so /ping is a name-guess-only site and the three calls whose path comes from a module
+    // the reader does not have leave no site (the typed variant below keeps the four sites).
+    ["call-style-unread", /^0 of 1 sites read, under the 0\.8 bar; most unread calls go through this\.client\.get \(1\)$/],
     ["no-http-sites", /^1 file read and nothing that sends a request was found$/],
   ];
   for (const [code, detail] of cases) {
@@ -29,6 +32,17 @@ describe("judge: every source ends judged or with a typed reason", () => {
       expect(model.abstain?.detail).toMatch(detail);
     });
   }
+
+  it("abstains with call-style-unread on the same calls through a typed transport, naming the unread callees", async () => {
+    const typed = editedFixture(join(DIR, "call-style-unread"), { "api.js": (text) => `const axios = require("axios");\n${text.replaceAll("this.client.", "axios.")}` });
+    try {
+      const { model } = await readSdk(typed.dir);
+      expect(model.abstain?.code).toBe("call-style-unread");
+      expect(model.abstain?.detail).toBe("1 of 4 sites read, under the 0.8 bar; most unread calls go through axios.get (2) and axios.post (1)");
+    } finally {
+      typed.remove();
+    }
+  });
 
   it("abstains with reader-failed when the reader throws", async () => {
     const { model } = await readSdkIsolated(join(tmpdir(), "lockstep-judge-missing-source"));

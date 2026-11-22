@@ -6,13 +6,11 @@ import { afterAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { loadAuditConfig, runAudit } from "../src/audit.js";
 import { loadRegistry } from "../src/adapt.js";
-import { adaptSurface, adaptTargets, AdaptUsageError, parseAdaptLanguage, runAdapt } from "../src/adapt/command.js";
+import { adaptSurface, adaptTargets, AdaptUsageError, parseAdaptLanguage, readLocalSurface, runAdapt } from "../src/adapt/command.js";
 import { adapterCapabilities, emitPythonAdapter, emitTypescriptAdapter } from "../src/adapt/emit.js";
 import { mapSurface } from "../src/adapt/map.js";
-import { readJsSurface } from "../src/adapt/read-js.js";
 import { readPySurface } from "../src/adapt/read-py.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
-import { declarationPathsForPackage } from "../src/read/graph/entry.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 
@@ -32,19 +30,11 @@ function tempDir(prefix: string): string {
   return dir;
 }
 
-function jsSurface(dir: string, pkg: string, declared?: string[]): SdkSurface {
-  const read = readJsSurface(dir, declared ? { declared: new Set(declared) } : {});
-  return {
-    language: "ts",
-    ecosystem: "local",
-    package: pkg,
-    root: dir,
-    importPath: join(dir, "index.js"),
-    entry: read.entry,
-    methods: read.methods,
-    extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
-    notes: read.notes,
-  };
+// The surface `adapt --from-dir` reads: the reader's model through the adapt view (the package's own
+// type declarations decide which bundled methods are left out, as before).
+async function jsSurface(dir: string, pkg: string): Promise<SdkSurface> {
+  const { surface } = await readLocalSurface(dir, { package: pkg, language: "ts" });
+  return { ...surface, importPath: join(dir, "index.js") };
 }
 
 function pySurface(dir: string, pkg: string): SdkSurface {
@@ -69,12 +59,15 @@ function byRoute(rows: OperationMapping[], route: string): OperationMapping {
   return found;
 }
 
+const RESEND_SURFACE = await jsSurface(RESEND_DIR, "resend");
+const NOTES_JS_SURFACE = await jsSurface(join(FIX, "notes-js"), "notes-sdk-js");
+const MISC_JS_SURFACE = await jsSurface(join(FIX, "misc-js"), "misc");
+
 // Resend npm 6.38.1, the SDK both 2026-11-17 audits graded. v1 adapt called 35 present
 // operations missing and pointed 20 high-confidence rows at another resource.
 describe("adapt v2 on resend npm 6.38.1", () => {
   const ir = loadOpenApi(join(FIX, "resend-trimmed.yaml"));
-  const declared = declarationPathsForPackage(RESEND_DIR);
-  const surface = jsSurface(RESEND_DIR, "resend", declared);
+  const surface = RESEND_SURFACE;
   const rows = mapSurface(ir, surface);
   const truth = JSON.parse(readFileSync(resolve("experiments/adapt-v2/resend-npm-6.38.1.truth.json"), "utf8")) as {
     methods: Record<string, [string, string][]>;
@@ -102,10 +95,11 @@ describe("adapt v2 on resend npm 6.38.1", () => {
 
   it("points no high-confidence row at a method that sends another route", () => {
     const high = rows.filter((row) => row.confidence === "high" && row.evidence === "route");
-    // 138 route rows; two are medium because part of their body goes through code the reader does
-    // not follow (automations steps[].config, the contact import form data), so not every field is promised.
-    expect(high.length).toBe(136);
-    expect(rows.filter((row) => row.confidence === "medium").map((row) => `${row.method} ${row.path}`).sort()).toEqual(["POST /automations", "POST /contacts/imports"]);
+    // 138 route rows; three are medium because part of their body goes through code the reader does
+    // not follow (automations steps[].config on create and on update, the contact import form data), so
+    // not every field is promised. update maps payload.steps through parseStepConfig as create does.
+    expect(high.length).toBe(135);
+    expect(rows.filter((row) => row.confidence === "medium").map((row) => `${row.method} ${row.path}`).sort()).toEqual(["PATCH /automations/{automation_id}", "POST /automations", "POST /contacts/imports"]);
     expect(high.filter((row) => !sends(row.target, row.method, row.path)).map((row) => `${row.method} ${row.path} -> ${row.target}`)).toEqual([]);
   });
 
@@ -160,9 +154,9 @@ describe("adapt v2 on resend npm 6.38.1", () => {
   });
 
   it("writes what the adapter promises into the adapter as data: capabilities", () => {
-    // Two bodies go through code the reader could not follow (renameFields), so the bodies are not complete.
+    // Three bodies go through code the reader could not follow (renameFields, the form data), so the bodies are not complete.
     const opaque = rows.filter((row) => row.reasons.some((reason) => reason.startsWith("body keys sent as given"))).map((row) => row.operationId).sort();
-    expect(opaque).toEqual(["automations/create", "contacts/create-import"]);
+    expect(opaque).toEqual(["automations/create", "automations/update", "contacts/create-import"]);
     const capabilities = adapterCapabilities(ir, surface, rows);
     expect(capabilities).toEqual({ pager: "first-page", responseMap: "unknown", bodyComplete: false });
     // A drifting call (audiences.create sends POST /segments for POST /audiences) is not a complete body either.
@@ -180,8 +174,7 @@ describe("adapt v2 on resend npm 6.38.1", () => {
 describe("adapt v2 on SDK shapes v1 refused", () => {
   it("accepts a plain JavaScript SDK and reports PUT where the spec says PATCH", () => {
     const ir = loadOpenApi(join(FIX, "notes.yaml"));
-    const surface = jsSurface(join(FIX, "notes-js"), "notes-sdk-js");
-    const rows = mapSurface(ir, surface);
+    const rows = mapSurface(ir, NOTES_JS_SURFACE);
     expect(rows.filter((row) => row.evidence === "route").map((row) => `${row.operationId}=${row.target}`)).toEqual([
       "listNotes=listNotes",
       "createNote=createNote",
@@ -244,7 +237,7 @@ describe("adapt v2 on SDK shapes v1 refused", () => {
 
 describe("adapt v2 confidence rules", () => {
   const ir = loadOpenApi(join(FIX, "misc.yaml"));
-  const rows = mapSurface(ir, jsSurface(join(FIX, "misc-js"), "misc"));
+  const rows = mapSurface(ir, MISC_JS_SURFACE);
 
   it("keeps a route match whose resource words disagree with the path below high", () => {
     const row = byRoute(rows, "GET /gadgets");
@@ -357,7 +350,7 @@ describe("adapt v2 adapters run with zero hand edits", () => {
   it("writes a TypeScript adapter that type-checks under strict", () => {
     const project = tempDir("lockstep-adapt-strict-");
     const ir = loadOpenApi(join(FIX, "resend-trimmed.yaml"));
-    const surface = { ...jsSurface(RESEND_DIR, "resend", declarationPathsForPackage(RESEND_DIR)), importPath: join(RESEND_DIR, "dist", "index.mjs") };
+    const surface = { ...RESEND_SURFACE, importPath: join(RESEND_DIR, "dist", "index.mjs") };
     const { wrote } = adaptSurface({ ir, projectRoot: project }, surface, true);
     const adapter = wrote[0]!;
     writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "ES2022", module: "ES2022", moduleResolution: "bundler", skipLibCheck: true }, files: [adapter] }));

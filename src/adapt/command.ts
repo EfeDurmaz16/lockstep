@@ -1,6 +1,7 @@
 // `lockstep adapt`: map published SDKs to the spec by the routes they send, write runnable
 // adapters, and record the result in the project. src/cli.ts only parses flags and calls this.
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { installPublished, installedPackageVersion, refuseRemotePackage } from "../adapt.js";
@@ -8,11 +9,11 @@ import { declarationPathsForPackage } from "../read/graph/entry.js";
 import type { ApiIR } from "../ir.js";
 import { mapSurface } from "./map.js";
 import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkInstallDir, upsertClientEntry, writeAdapter, writeRegistryEntry, writeReport } from "./project.js";
-import { readJsSurface } from "./read-js.js";
 import { readPySurface } from "./read-py.js";
 import { prepareSandbox, SandboxRefusedError, sealSandbox } from "./sandbox.js";
-import { readSdkIsolated } from "../read/index.js";
+import { readSdkIsolated, type ReadResult } from "../read/index.js";
 import { answerKeysOf, generatorOf } from "../read/inputs.js";
+import { toSdkSurface } from "../read/legacy/adapt-view.js";
 import { coverageOf, formatCoverageMarkdown, formatCoverageText, judgmentText, type CoverageInput } from "./report.js";
 import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
 import type { AdaptEcosystem, AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
@@ -135,29 +136,6 @@ export function jsEntryFile(dir: string): string | undefined {
   return undefined;
 }
 
-/** Names the package entry exports: export { OpenAI }, export class X, exports.X = ..., module.exports = { X }. */
-export function entryExportNames(file: string): Set<string> {
-  const out = new Set<string>();
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return out;
-  }
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, /\.[cm]?ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS);
-  for (const statement of source.statements) {
-    if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
-      for (const element of statement.exportClause.elements) out.add((element.propertyName ?? element.name).text).add(element.name.text);
-    }
-    if (ts.isClassDeclaration(statement) && statement.name && (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) out.add(statement.name.text);
-  }
-  for (const match of text.matchAll(/exports\.(\w+)\s*=/g)) out.add(match[1]!);
-  for (const match of text.matchAll(/module\.exports\s*=\s*\{([^}]*)\}/g)) for (const name of match[1]!.split(",")) out.add((name.split(":").pop() ?? "").trim());
-  out.delete("default");
-  out.delete("");
-  return out;
-}
-
 /** A single TypeScript file cannot be imported by node as is; compile it next to the SDK install. */
 function compiledLocalTs(projectRoot: string, id: string, file: string): string {
   const out = join(projectRoot, ".lockstep", "sdks", "local", id, `${basename(file, extname(file))}.mjs`);
@@ -206,49 +184,55 @@ function installInto(target: AdaptTarget, projectRoot: string, sandboxFlag: stri
 
 interface Located {
   surface: SdkSurface;
+  /** The reader's model of the same root: the surface and the judgment come from one read. */
+  read: ReadResult;
 }
 
-function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer }): Located {
-  let installDir: string | undefined;
+/** The file of the class the model's entry names, as the client graph recorded it. */
+function entryFileOf(read: ReadResult): string | undefined {
+  return read.model.entry?.file;
+}
+
+/** The folder the reader reads, its version, and where it was installed. */
+function resolveRoot(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; install?: Installer }): { dir: string; version?: string; installDir?: string } {
   if (target.language === "ts") {
-    let dir: string;
-    let version: string | undefined;
     if (target.fromDir) {
-      dir = resolve(target.fromDir);
+      const dir = resolve(target.fromDir);
       const meta = statSync(dir).isDirectory() ? packageJson(dir) : undefined;
-      version = typeof meta?.version === "string" ? meta.version : undefined;
-    } else {
-      const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
-      installDir = sandbox;
-      dir = join(sandbox, "node_modules", ...target.package.split("/"));
-      version = installedPackageVersion(sandbox, target.package, "ts");
-      if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}@${target.version}, the registry installed ${version}`);
+      return { dir, ...(typeof meta?.version === "string" ? { version: meta.version } : {}) };
     }
-    let declared: Set<string> | undefined;
+    const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
+    const version = installedPackageVersion(sandbox, target.package, "ts");
+    if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}@${target.version}, the registry installed ${version}`);
+    return { dir: join(sandbox, "node_modules", ...target.package.split("/")), installDir: sandbox, ...(version ? { version } : {}) };
+  }
+  if (target.fromDir) return { dir: resolve(target.fromDir) };
+  const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
+  const version = installedPackageVersion(sandbox, target.package, "py");
+  if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}==${target.version}, the registry installed ${version}`);
+  const found = pythonPackageDir(sandbox, target.package);
+  if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
+  return { dir: found, installDir: sandbox, ...(version ? { version } : {}) };
+}
+
+async function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer }): Promise<Located> {
+  const { dir, version, installDir } = resolveRoot(target, projectRoot, options);
+  const read = await readSdkIsolated(dir, { label: target.package, kind: "sdk", languages: target.language === "ts" ? ["ts", "js"] : ["python"] });
+  if (target.language === "ts") {
+    let declared: string[] = [];
     try {
-      declared = statSync(dir).isDirectory() ? new Set(declarationPathsForPackage(dir, target.fromDir ? undefined : dirname(dirname(dir)))) : undefined;
+      declared = statSync(dir).isDirectory() ? declarationPathsForPackage(dir, target.fromDir ? undefined : dirname(dirname(dir))) : [];
     } catch {
-      declared = undefined;
+      declared = [];
     }
-    const rootEntry = statSync(dir).isDirectory() ? jsEntryFile(dir) : undefined;
-    const rootExports = rootEntry ? entryExportNames(rootEntry) : undefined;
-    const read = readJsSurface(dir, { ...(options.exportName ? { exportName: options.exportName } : {}), ...(declared ? { declared } : {}), ...(rootExports?.size ? { rootExports } : {}) });
-    // No client graph from source, but the package declares its surface: fall back to names, the way
-    // v1 did, and say so on every row. These methods have no readable route, so each mapping is low,
-    // labelled as a name match, and the run reports the SDK unreadable.
-    if (read.methods.length === 0 && declared && declared.size > 0) {
-      read.methods = [...declared].sort().map((path) => ({
-        path,
-        impl: path,
-        params: [{ name: "arg0", optional: true }, { name: "arg1", optional: true }, { name: "arg2", optional: true }],
-        routes: [],
-        unread: [{ file: "(type declarations)", line: 0, reason: "no-client-graph", snippet: path }],
-      }));
-      read.notes.push(`No client graph could be read from source, so ${declared.size} declared method(s) were matched by name only (v1 matcher): every row is low and unverified.`);
+    const notes: string[] = [];
+    const entry = read.model.entry;
+    if (options.exportName && !(entry?.kind === "class" && entry.exportName === options.exportName)) {
+      notes.push(`--ctor ${options.exportName} is not applied to TypeScript: the reader roots the client graph at the entry it picks (${entry?.kind === "class" ? entry.exportName : entry?.kind ?? "none"}).`);
     }
     // A package's declared entry; for a loose folder, the file that declares the client class.
-    const entryFile = statSync(dir).isFile() ? dir : jsEntryFile(dir) ?? (read.classFile ? join(dir, read.classFile) : undefined);
-    const notes = [...read.notes];
+    const classFile = entryFileOf(read);
+    const entryFile = statSync(dir).isFile() ? dir : jsEntryFile(dir) ?? (classFile ? join(dir, classFile) : undefined);
     let importPath = entryFile ?? join(dir, "index.js");
     if (!entryFile) notes.push("No entry file was found; the adapter imports index.js.");
     if (/\.(ts|mts|cts)$/.test(importPath)) {
@@ -258,52 +242,61 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
         notes.push("The entry is TypeScript spread over several files; build the package and point --from-dir at it so the adapter can import JavaScript.");
       }
     }
-    return {
-      surface: {
-        language: "ts",
-        ecosystem: target.ecosystem,
-        package: target.fromDir ? (packageJson(dir)?.name as string | undefined) ?? target.package : target.package,
-        ...(version ? { version } : {}),
-        root: dir,
-        importPath,
-        ...(installDir ? { installDir } : {}),
-        entry: read.entry,
-        methods: read.methods,
-        extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
-        notes,
-      },
-    };
-  }
-  let dir: string;
-  let version: string | undefined;
-  if (target.fromDir) {
-    dir = resolve(target.fromDir);
-  } else {
-    const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
-    installDir = sandbox;
-    version = installedPackageVersion(sandbox, target.package, "py");
-    if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}==${target.version}, the registry installed ${version}`);
-    const found = pythonPackageDir(sandbox, target.package);
-    if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
-    dir = found;
-  }
-  const read = readPySurface(dir, options.exportName ? { exportName: options.exportName } : {});
-  return {
-    surface: {
-      language: "py",
+    const surface = toSdkSurface(read.model, {
       ecosystem: target.ecosystem,
-      package: target.package,
+      package: target.fromDir ? (packageJson(dir)?.name as string | undefined) ?? target.package : target.package,
       ...(version ? { version } : {}),
       root: dir,
-      importPath: read.module,
-      pythonPath: read.pythonPath,
+      importPath,
       ...(installDir ? { installDir } : {}),
-      entry: read.entry,
-      methods: read.methods,
-      extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
-      notes: read.notes,
-    },
+      declared,
+    });
+    surface.notes.push(...notes);
+    // No client graph from source, but the package declares its surface: fall back to names, the way
+    // v1 did, and say so on every row. These methods have no readable route, so each mapping is low,
+    // labelled as a name match, and the run reports the SDK unreadable.
+    if (surface.methods.length === 0 && declared.length > 0) {
+      surface.methods = [...new Set(declared)].sort().map((path) => ({
+        path,
+        impl: path,
+        params: [{ name: "arg0", optional: true }, { name: "arg1", optional: true }, { name: "arg2", optional: true }],
+        routes: [],
+        unread: [{ file: "(type declarations)", line: 0, reason: "no-client-graph", snippet: path }],
+      }));
+      surface.notes.push(`No client graph could be read from source, so ${new Set(declared).size} declared method(s) were matched by name only (v1 matcher): every row is low and unverified.`);
+    }
+    return { surface, read };
+  }
+  // Python still maps through the old reader (read-py.ts) until the evaluator reads the request styles its
+  // fixtures send through (urllib Request objects, Request(...).perform()): see the stage report. The judgment
+  // is the model's, as for TypeScript.
+  const old = readPySurface(dir, options.exportName ? { exportName: options.exportName } : {});
+  const surface: SdkSurface = {
+    language: "py",
+    ecosystem: target.ecosystem,
+    package: target.package,
+    ...(version ? { version } : {}),
+    root: dir,
+    importPath: old.module,
+    pythonPath: old.pythonPath,
+    ...(installDir ? { installDir } : {}),
+    entry: old.entry,
+    methods: old.methods,
+    extraction: { callSites: old.extraction.callSites.length, unparsed: old.extraction.unparsed.length, ratio: old.extraction.confidence.ratio },
+    notes: old.notes,
   };
+  return { surface, read };
+}
+
+/**
+ * A local folder's surface and the reader's model of it, read exactly as `adapt --from-dir` reads them.
+ * Tests map fixtures through it. `projectRoot` is where a single TypeScript entry file would be compiled.
+ */
+export async function readLocalSurface(dir: string, options: { package: string; language?: AdaptLanguage; projectRoot?: string }): Promise<{ surface: SdkSurface; read: ReadResult }> {
+  const language = options.language ?? detectLocalLanguage(dir);
+  if (!language) throw new AdaptUsageError(`${dir}: no TypeScript, JavaScript or Python source found. Pass --language.`);
+  const located = await locate({ language, ecosystem: "local", package: options.package, fromDir: dir }, options.projectRoot ?? tmpdir(), {});
+  return { surface: { ...located.surface, package: options.package }, read: located.read };
 }
 
 export interface AdaptArgs {
@@ -349,11 +342,12 @@ function realPathOf(path: string): string {
 /**
  * The reader's model of the folder the surface was read from: its judgment decides whether anything may be
  * called missing. Read in a worker, so a reader that throws or hangs becomes "not judged", never a crash.
+ * `read` is the model the surface came from, when the caller has it; otherwise the root is read here.
  */
-export async function readModelOf(surface: Pick<SdkSurface, "root" | "language" | "package">): Promise<CoverageInput> {
-  const read = await readSdkIsolated(surface.root, { label: surface.package, languages: surface.language === "ts" ? ["ts", "js"] : ["python"] });
-  const answerKeys = read.model.answerKey ? await answerKeysOf(surface.root, await generatorOf(surface.root)) : undefined;
-  return { read, ...(answerKeys ? { answerKeys } : {}) };
+export async function readModelOf(surface: Pick<SdkSurface, "root" | "language" | "package">, read?: ReadResult): Promise<CoverageInput> {
+  const model = read ?? (await readSdkIsolated(surface.root, { label: surface.package, kind: "sdk", languages: surface.language === "ts" ? ["ts", "js"] : ["python"] }));
+  const answerKeys = model.model.answerKey ? await answerKeysOf(surface.root, await generatorOf(surface.root)) : undefined;
+  return { read: model, ...(answerKeys ? { answerKeys } : {}) };
 }
 
 /**
@@ -409,7 +403,7 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   for (const target of targets) {
     let located: Located;
     try {
-      located = locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}), ...(args.install ? { install: args.install } : {}) });
+      located = await locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}), ...(args.install ? { install: args.install } : {}) });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // `adapt resend` asks both registries; a package that is only on one is not an error.
@@ -429,7 +423,7 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
       errors.push(`adapt ${target.package} (${target.ecosystem}): no client methods with HTTP calls were found. ${located.surface.notes.join(" ")}`.trim());
       continue;
     }
-    const { run, wrote } = adaptSurface(args, located.surface, single, await readModelOf(located.surface));
+    const { run, wrote } = adaptSurface(args, located.surface, single, await readModelOf(located.surface, located.read));
     runs.push(run);
     out.push(formatCoverageText(run.coverage, run.mappings, wrote).trimEnd());
     if (!run.coverage.judgment.judged) {

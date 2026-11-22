@@ -25,8 +25,25 @@ function siteConfidence(fact: RequestFact): Confidence {
   return level === "medium" || level === "low" ? level : "high";
 }
 
+/**
+ * The names of the query and body lists, by how they were read. A fact whose names an evaluator summary
+ * carried down to the sink, with no params provenance of its own, read them through a helper.
+ */
+function paramsEvidence(fact: RequestFact): CallSite["paramsEvidence"] {
+  const evidence = paramsEvidenceOf(fact.provenance.params);
+  return evidence === "none" && fact.provenance.params === undefined && fact.query.length + fact.body.length > 0 && !fact.via[0]?.rule.startsWith(`${LEGACY_RULE}:`) ? "helper" : evidence;
+}
+
+/**
+ * A call site is where the SDK method calls the request (CallSite.file, line and callee): the outermost
+ * step of the fact's via chain, which sits in the public method, not the sink a shared transport holds
+ * (lib/user.ts:20 `this.client.postForm(...)`, not the axios call in lib/client.ts every method reaches).
+ * A fact read where it is sent has one step, the site itself.
+ */
 function callSiteOf(fact: RequestFact): CallSite {
   const sink = fact.via[fact.via.length - 1];
+  const call = fact.via[0];
+  const at = call?.at ?? fact.site;
   return {
     verb: fact.verb,
     verbFrom: fact.provenance.verb === "summary" ? "wrapper" : "literal",
@@ -35,13 +52,13 @@ function callSiteOf(fact: RequestFact): CallSite {
     pathParams: pathParams(fact.pathTemplate),
     query: [...fact.query],
     body: [...fact.body],
-    paramsEvidence: paramsEvidenceOf(fact.provenance.params),
+    paramsEvidence: paramsEvidence(fact),
     paramsOpen: fact.paramsOpen,
     ...(fact.encoding ? { encoding: fact.encoding } : {}),
-    file: fact.site.file,
-    line: fact.site.line,
+    file: at.file,
+    line: at.line,
     method: fact.impl,
-    callee: sink?.symbol ?? sink?.rule ?? "",
+    callee: call?.symbol ?? sink?.symbol ?? sink?.rule ?? "",
     confidence: siteConfidence(fact),
     language: fact.language,
   };
