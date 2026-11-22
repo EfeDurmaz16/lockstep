@@ -1144,6 +1144,36 @@ function collisionCandidates(draft: Draft, winner: Draft | undefined): Collision
   return [...out.map((list) => ({ words: list })), ...lastResort.map((list) => ({ words: list, fallback: true }))];
 }
 
+/**
+ * One chain per flat namespace. A resource class is emitted under its flat identifier, so `chatCompletions`
+ * and `chat.completions` are one class, and the SDKs reach it through one chain. When two drafts spell one
+ * flat identifier with different chains (OpenAI: the declared stream POST /chat/completions keeps its route
+ * as one namespace, its siblings nest as chat.completions), every draft takes the deepest chain, the first
+ * one written on a tie. Without this the plan names `chatCompletions.create` while the emitters write it
+ * under `chat.completions`, and bind refuses the kit.
+ */
+function unifyChains(drafts: Draft[]): void {
+  const chainOf = new Map<string, Draft>();
+  for (const draft of drafts) {
+    if (draft.op.graphqlField !== undefined) continue;
+    const idents = draftResourceIdents(draft);
+    const key = flatIdent(idents);
+    const known = chainOf.get(key);
+    if (!known || draftResourceIdents(known).length < idents.length) chainOf.set(key, draft);
+  }
+  for (const draft of drafts) {
+    if (draft.op.graphqlField !== undefined) continue;
+    const idents = draftResourceIdents(draft);
+    const canon = chainOf.get(flatIdent(idents))!;
+    const want = draftResourceIdents(canon);
+    if (canon === draft || want.join("\0") === idents.join("\0")) continue;
+    draft.resourceIdents = [...want];
+    draft.resource = canon.resource.map((segment) => [...segment]);
+    draft.itemized = [...canon.itemized];
+    draft.why.push(`resource: ${want.join(".")} is the chain its siblings already use for this namespace`);
+  }
+}
+
 function resolveCollisions(drafts: Draft[]): void {
   // Keyed by the flat identifier, because that is what a resource class is
   // emitted under: `a.bC` and `a.b.c` share one class and so one namespace.
@@ -1331,6 +1361,7 @@ function solve(ops: readonly EngineOp[], options: PlanOptions, defaultNesting: "
       `lockstep.yaml ${unmatched.map((key) => `names.operations "${key}"`).join(", ")} ${unmatched.length === 1 ? "matches" : "match"} no operation. A key is an operationId or "METHOD /path" as the spec writes it.`,
     );
   }
+  unifyChains(drafts);
   resolveCollisions(drafts);
   return { drafts, style, nesting, maxDepth, problems };
 }
