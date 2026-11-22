@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "baf114a1d20004d1392b1882ab4938ee2048b404fe0064cae7cff7de4552e219",
+  "corpusHash": "d39f34319738fbedd95c57ac948a7728e524b5082d6b23d886780eb161b3df5d",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -228,7 +228,7 @@
     "wire/reader/answer-keys/togethercomputer__together-py.json": "bfefb2b9d31e71627497d2ec9d16a81ab8ce7b40b0ccb571610cba3cecbf66e5",
     "wire/reader/answer-keys/togethercomputer__together-typescript.json": "77f8160ab832e3042f360e30b38112f9331be35796b3e3e6a092dbfef2c91f50",
     "wire/reader/answer-keys/vercel__sdk.json": "45c3dea8cd7d92110e4f4c08435e4a17b33d524fef1b82d2985efe47820edf07",
-    "wire/reader/cli-mcp.json": "8007cca2c88f9acd17dd41a1665f3673eef7b5e0880ed2a8dfaf6bb468bbdfb0",
+    "wire/reader/cli-mcp.json": "31a6626eb223b04c22d9c055d01175d401dc62ad9c1b6c78430d2eeb729ce4d9",
     "wire/reader/handwritten/buyer/ably-pubsub-go.json": "ccb8132fc89539c4a3965c8098b37d907ef962994d555c9628ade2acd9a40d30",
     "wire/reader/handwritten/buyer/ably-pubsub-js.json": "7a946c71364ef6257c9a4ed5b9a9696674c8a71dff3685bb6259f11092a7768f",
     "wire/reader/handwritten/buyer/flagsmith-go-client.json": "32e4191bc5fd20fbe64eaa0be8ca47b5ccd6e66bbad19d4920c2abfc832929f9",
