@@ -1,0 +1,213 @@
+{
+  "schema": "bench.roles/v1",
+  "note": "gh 2.105.0 resource commands that speak REST (gh's issue, pr and label list commands speak GraphQL, which no role here binds): cache list (Link-header pages, --limit is a total), variable get, label create, edit and delete. owner and repo come from GH_REPO (host.json), as from a checkout or -R.",
+  "roles": {
+    "list": {
+      "opKey": "GET /repos/{owner}/{repo}/actions/caches",
+      "args": {
+        "path": {
+          "owner": "bench-owner",
+          "repo": "bench-repo"
+        },
+        "query": {}
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-request-id": "BENCH:0001"
+        },
+        "body": {
+          "json": {
+            "total_count": 1,
+            "actions_caches": [
+              {
+                "id": 505,
+                "ref": "refs/heads/main",
+                "key": "bench-cache-key",
+                "version": "0f1e2d",
+                "last_accessed_at": "2026-11-01T00:00:00Z",
+                "created_at": "2026-11-01T00:00:00Z",
+                "size_in_bytes": 1024
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^(?:https?://[^/]+)?/repos/bench-owner/bench-repo/actions/caches/?$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      },
+      "pagination": {
+        "style": "page",
+        "param": "page",
+        "limitParam": "per_page",
+        "itemsPath": "$.actions_caches",
+        "linkHeader": true
+      },
+      "envelope": {
+        "total_count": 0,
+        "actions_caches": []
+      },
+      "item": {
+        "id": 505,
+        "ref": "refs/heads/main",
+        "key": "bench-cache-key",
+        "version": "0f1e2d",
+        "last_accessed_at": "2026-11-01T00:00:00Z",
+        "created_at": "2026-11-01T00:00:00Z",
+        "size_in_bytes": 1024
+      }
+    },
+    "get": {
+      "opKey": "GET /repos/{owner}/{repo}/actions/variables/{name}",
+      "args": {
+        "path": {
+          "owner": "bench-owner",
+          "repo": "bench-repo",
+          "name": "BENCH_VAR"
+        },
+        "query": {}
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-request-id": "BENCH:0001"
+        },
+        "body": {
+          "json": {
+            "name": "BENCH_VAR",
+            "value": "bench-value",
+            "created_at": "2026-11-01T00:00:00Z",
+            "updated_at": "2026-11-01T00:00:00Z"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^(?:https?://[^/]+)?/repos/bench-owner/bench-repo/actions/variables/[^/?]+$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    },
+    "create": {
+      "opKey": "POST /repos/{owner}/{repo}/labels",
+      "args": {
+        "path": {
+          "owner": "bench-owner",
+          "repo": "bench-repo"
+        },
+        "query": {},
+        "body": {
+          "name": "bench-label",
+          "color": "e99695",
+          "description": "bench label"
+        }
+      },
+      "ok": {
+        "status": 201,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-request-id": "BENCH:0001"
+        },
+        "body": {
+          "json": {
+            "id": 208045946,
+            "node_id": "MDU6TGFiZWwyMDgwNDU5NDY=",
+            "url": "http://api.github.localhost/repos/bench-owner/bench-repo/labels/bench-label",
+            "name": "bench-label",
+            "color": "e99695",
+            "default": false,
+            "description": "bench label"
+          }
+        }
+      },
+      "match": {
+        "method": "POST",
+        "pathPattern": "^(?:https?://[^/]+)?/repos/bench-owner/bench-repo/labels/?$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    },
+    "update": {
+      "opKey": "PATCH /repos/{owner}/{repo}/labels/{name}",
+      "args": {
+        "path": {
+          "owner": "bench-owner",
+          "repo": "bench-repo",
+          "name": "bench-label"
+        },
+        "query": {},
+        "body": {
+          "color": "000000",
+          "description": "bench label two"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "x-github-request-id": "BENCH:0001"
+        },
+        "body": {
+          "json": {
+            "id": 208045946,
+            "node_id": "MDU6TGFiZWwyMDgwNDU5NDY=",
+            "url": "http://api.github.localhost/repos/bench-owner/bench-repo/labels/bench-label",
+            "name": "bench-label",
+            "color": "000000",
+            "default": false,
+            "description": "bench label two"
+          }
+        }
+      },
+      "match": {
+        "method": "PATCH",
+        "pathPattern": "^(?:https?://[^/]+)?/repos/bench-owner/bench-repo/labels/[^/?]+$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    },
+    "delete": {
+      "opKey": "DELETE /repos/{owner}/{repo}/labels/{name}",
+      "args": {
+        "path": {
+          "owner": "bench-owner",
+          "repo": "bench-repo",
+          "name": "bench-label"
+        },
+        "query": {}
+      },
+      "ok": {
+        "status": 204,
+        "headers": {
+          "x-github-request-id": "BENCH:0001"
+        }
+      },
+      "match": {
+        "method": "DELETE",
+        "pathPattern": "^(?:https?://[^/]+)?/repos/bench-owner/bench-repo/labels/[^/?]+$"
+      },
+      "error": {
+        "message": "$message",
+        "documentation_url": "https://docs.github.com/rest",
+        "status": "$status"
+      }
+    }
+  }
+}
