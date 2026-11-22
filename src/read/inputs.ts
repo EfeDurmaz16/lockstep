@@ -101,11 +101,39 @@ async function keysOf(view: RepoView, fingerprint: GeneratorFingerprint): Promis
   return manifests.map(answerKeyFromManifest).filter((key): key is AnswerKey => key !== undefined);
 }
 
+/**
+ * The listing PR 2's detector gets a second time when it found no generator: only source files of 1 KiB or more,
+ * declarations and maps left out. The detector samples the smallest source files for a generator header, and a
+ * published npm build's smallest files are re-export stubs and .d.ts files with none: openai 7.57.0, every .js
+ * file headed "File generated from our OpenAPI spec by Castiron", was read as hand-written, so its runtime rows
+ * stayed off and the read took 95 s for 1 request. A core change request asks the detector to sample past them.
+ */
+function substantialSources(view: RepoView): RepoView {
+  return {
+    repo: view.repo,
+    mode: view.mode,
+    truncated: view.truncated,
+    read: (path, options) => view.read(path, options),
+    link: (path, line) => view.link(path, line),
+    list: async () => (await view.list()).filter((entry) => entry.type === "blob" && SAMPLED_SOURCE.test(entry.path) && !/\.d\.[cm]?ts$/.test(entry.path) && (entry.size ?? 0) >= 1024),
+  };
+}
+
+const SAMPLED_SOURCE = /\.(?:[cm]?[jt]sx?|py|go|rb|php|java|kt|cs)$/;
+
+/** PR 2's fingerprint of the folder, looked at again over its substantial source files when the first finds nothing. */
+async function fingerprintOf(view: RepoView): Promise<GeneratorFingerprint> {
+  const first = await detectGenerator(view);
+  if (generatorFromFingerprint(first)) return first;
+  const second = await detectGenerator(substantialSources(view));
+  return generatorFromFingerprint(second) ? second : first;
+}
+
 /** The generator that wrote the source, from PR 2's detector. Undefined for a hand-written source or a detector failure. */
 export async function generatorOf(root: string): Promise<GeneratorInfo | undefined> {
   try {
     const view = localRepoView(root);
-    const fingerprint = await detectGenerator(view);
+    const fingerprint = await fingerprintOf(view);
     const info = generatorFromFingerprint(fingerprint);
     if (info) DETECTED.set(info, { fingerprint, view });
     return info;
@@ -119,7 +147,7 @@ export async function answerKeysOf(root: string, generator: GeneratorInfo | unde
   try {
     const known = generator ? DETECTED.get(generator) : undefined;
     const view = known?.view ?? localRepoView(root);
-    return await keysOf(view, known?.fingerprint ?? (await detectGenerator(view)));
+    return await keysOf(view, known?.fingerprint ?? (await fingerprintOf(view)));
   } catch {
     return [];
   }
@@ -131,7 +159,7 @@ export async function inputsOf(root: string): Promise<{ generator: GeneratorInfo
   let fingerprint: GeneratorFingerprint;
   try {
     view = localRepoView(root);
-    fingerprint = await detectGenerator(view);
+    fingerprint = await fingerprintOf(view);
   } catch {
     return { generator: undefined, answerKeys: [] };
   }

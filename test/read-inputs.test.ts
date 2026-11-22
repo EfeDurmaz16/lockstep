@@ -90,6 +90,26 @@ describe("the adapters on a local folder, through PR 2's detector and manifest r
   const dir = mkdtempSync(join(tmpdir(), "lockstep-inputs-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
+  it("finds a generator header in a published build whose smallest files are re-export stubs and declarations", async () => {
+    // openai 7.57.0 on npm: no .stats.yml, and every substantial .js file starts with the Castiron header, but the
+    // files a header sample takes first (the smallest) are one-line re-exports and .d.ts files with no header.
+    const build = mkdtempSync(join(tmpdir(), "lockstep-inputs-npm-"));
+    try {
+      writeFileSync(join(build, "package.json"), JSON.stringify({ name: "acme", main: "index.js" }));
+      const header = '"use strict";\n// File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.\n';
+      for (const name of ["files", "models", "batches", "uploads"]) {
+        writeFileSync(join(build, `${name}.js`), `${header}${"class X { list() { return this._client.getAPIList('/x'); } }\n".repeat(40)}`);
+        writeFileSync(join(build, `${name}.d.ts`), "export declare class X {}\n");
+        writeFileSync(join(build, `${name}-stub.js`), `export * from "./${name}.js";\n`);
+      }
+      const generator = await generatorOf(build);
+      expect(generator?.name).toBe("castiron");
+      expect((await inputsOf(build)).generator?.name).toBe("castiron");
+    } finally {
+      rmSync(build, { recursive: true, force: true });
+    }
+  });
+
   it("reads a Stainless .stats.yml as a count and api.md as rows", async () => {
     const generator = await generatorOf(join(FIX, "stainless"));
     expect(generator).toEqual({ name: "stainless", evidence: [{ file: ".stats.yml", line: 1 }] });
