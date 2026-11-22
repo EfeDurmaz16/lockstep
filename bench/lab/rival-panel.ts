@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { generateSurfaces } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
 import {
   decodeK14Handwritten,
   decodeK14Ship,
@@ -15,7 +15,6 @@ import {
   writeK14Prompt,
   type K14PanelScore,
 } from "./kit-panel.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { handwrittenShare, PARITY_FAMILY3_VENDORS, PARITY_REVIEWERS, type ParityPanelPair } from "./parity-panel.js";
 import { ensureVercelSdk, vercelVendorRoot } from "./parity-diff.js";
 import { packageRoot } from "../../src/project.js";

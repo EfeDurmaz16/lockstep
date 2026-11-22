@@ -2,8 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor, pythonArgv, spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 

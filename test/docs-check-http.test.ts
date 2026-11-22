@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { checkHttpCall } from "../src/docs-check/check-http.js";
 import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
 import { docsCheckExitCode, formatDocsCheck } from "../src/docs-check/report.js";

@@ -12,7 +12,7 @@ import type { RouteConstraints, SpecConstraints } from "../src/graph/values.js";
 import type { ExampleHints } from "../src/example-synth.js";
 import type { ClientModel } from "../src/client/model.js";
 import { loadApi } from "../src/source/load.js";
-import { TRANSPORT_HEADER_NAMES } from "../src/omissions.js";
+import { TRANSPORT_HEADER_NAMES } from "../src/source/keywords.js";
 import { LEGACY_MODES } from "../src/legacy-emit/modes.js";
 import { comparable, deepDiff, fixtureSpecs, pathText } from "./support/graph-diff.js";
 import { specConstraintsV1 } from "./support/parse-v1/index.js";

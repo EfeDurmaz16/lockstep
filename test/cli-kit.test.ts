@@ -4,10 +4,10 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces, kitCalls } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { kitCalls } from "../src/generate.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 import { cliEnvNames, cliProcessEnv } from "../src/cli-kit/model.js";
-import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 

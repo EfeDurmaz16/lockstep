@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { operationsOf } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { fetchRemoteRefs } from "../src/remote-refs.js";
 
 const text = readFileSync(new URL("./fixtures/parse-fidelity/remote-ref.yaml", import.meta.url), "utf8");

@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { loadScenarios } from "../src/audit.js";
 import {
   diffIr,
@@ -14,7 +14,6 @@ import {
   valueHasField,
   valueHasPath,
 } from "../src/impact.js";
-import { generateSurfaces } from "../src/generate.js";
 
 const RATE_BEFORE = `openapi: 3.0.3
 info: { title: Rate, version: "1" }

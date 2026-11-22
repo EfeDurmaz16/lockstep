@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { generateSurfaces } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { bundleExternalRefs } from "../../src/source/bundle.js";
 import { HTTP_METHODS } from "../../src/ir.js";
 import { loadCorpus, type CorpusEntry } from "./generation-lab.js";
-import { parseOpenApi, bundleExternalRefs } from "../../src/parse.js";
 
 const SCORED_IDS = [
   "widget",

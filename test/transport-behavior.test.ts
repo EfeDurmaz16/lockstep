@@ -5,9 +5,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { buildSurfacePlan, clientClassName } from "../src/generate.js";
 import { runHttp } from "../src/harness.js";
-import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };

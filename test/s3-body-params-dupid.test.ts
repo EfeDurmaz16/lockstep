@@ -3,8 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/check.js";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
 
 // Body properties and header params whose wire names differ only by a character

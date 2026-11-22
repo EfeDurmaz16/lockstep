@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 function tsErrors(source: string): string[] {
   const file = ts.createSourceFile("sdk.ts", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);

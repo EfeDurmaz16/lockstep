@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatInspect, invoke, routesFromIr } from "../src/adapter.js";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
 describe("published client adapter", () => {

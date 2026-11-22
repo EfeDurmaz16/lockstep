@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { claimsEligible, compareLab, firstFailingClaim, formatLabSummary, inventorySpec, labResultsName, loadCorpus, type LabSummary } from "../../lab/generation-lab.js";
-import { parseOpenApi } from "../../../src/parse.js";
-import { generateSurfaces } from "../../../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
 import { groupingKind } from "../../../src/shape.js";
 
 describe("generation lab inventory", () => {

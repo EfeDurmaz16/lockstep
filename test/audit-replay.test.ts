@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startHarborServer } from "../examples/harbor/server.js";
 import { loadAuditConfig, runAudit, type AuditConfig } from "../src/audit.js";
 import { auditNormalizationRows, renderExplain } from "../src/audit-explain.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { executeScenario, type ClientTarget } from "../src/scenario.js";
 import { loadScenarios } from "../src/audit.js";
 import { startReferenceServer } from "../src/serve.js";

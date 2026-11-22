@@ -7,7 +7,7 @@ import { arg, argsAll, positionals, rejectUnknownFlags } from "../../src/command
 import { fetchRemoteDocsFor, loadOpenApi, loadProjectApi, mcpServerOf, prefetchSpecs, projectOf, specFrom, userFile } from "../../src/commands/shared.js";
 import { canonicalJson } from "../../src/corpus-registry.js";
 import { polarToken } from "../../src/env.js";
-import { parseOpenApi } from "../../src/parse.js";
+import { parseOpenApi } from "./compat.js";
 import { LAB_HELP } from "./help.js";
 
 export interface LabCommand {

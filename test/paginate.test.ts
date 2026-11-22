@@ -9,8 +9,8 @@ import { compare, runHttp, runPython, runTs, type Observation, type Step } from 
 import { compareWalks, cursorFromPage, duplicateIds, itemsFromPage, walkGetPages, walkLastIdAfter, walkPagesFrom } from "../src/paginate.js";
 import { carriesIdentity, listItemsPath } from "../src/schema.js";
 import type { Schema } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { clientClassName } from "../src/generate.js";
 import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -1619,8 +1619,8 @@ print(json.dumps({
 });
 
 // The name finally tells the truth: listAll collects what paginate streams.
-import { generateSurfaces as _gs } from "../src/generate.js";
-import { parseOpenApi as _po } from "../src/parse.js";
+import { generateSurfaces as _gs } from "./helpers/compat.js";
+import { parseOpenApi as _po } from "./helpers/compat.js";
 import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 describe("listAll returns an array", () => {

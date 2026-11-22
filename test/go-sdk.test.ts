@@ -3,14 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
-import { generateSurfaces, surfacePlanFromFiles } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { surfacePlanFromFiles } from "../src/generate.js";
 import { goMethodNames, goModulePath } from "../src/go/emit.js";
 import { goFormat } from "../src/go/format.js";
 import { runGoGate } from "../src/go/gate.js";
 import { goPlanFor, runGo } from "../src/go/harness.js";
 import { startReferenceServer } from "../src/serve.js";
 import { goExported, goPackageName, sanitizeDoc } from "../src/go/names.js";
-import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";

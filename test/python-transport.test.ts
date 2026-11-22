@@ -5,9 +5,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/generate.js";
 import { parseGraphql } from "../src/graphql.js";
-import { parseOpenApi } from "../src/parse.js";
 import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 

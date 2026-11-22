@@ -11,7 +11,7 @@ import {
   type AuditFinding,
   type AuditResult,
 } from "../src/audit.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { compare } from "../src/harness.js";
 import {
   captureRegressionInputs,

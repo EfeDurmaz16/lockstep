@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, provePyrightConsumer, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces } from "./helpers/compat.js";
 import type { ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
 import { API, materializationRunner } from "./helpers/artifact-proof-fixture.js";

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { parseLockfile } from "../src/lockfile.js";
 
 // Review F4: "established aliases never move" was an invariant the candidate

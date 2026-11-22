@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces, kitCalls } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { kitCalls } from "../src/generate.js";
 import { runLocalCheck } from "../src/check.js";
 import { startReferenceServer } from "../src/serve.js";
 import { compare, type Observation } from "../src/harness.js";

@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces, clientClassName } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { clientClassName } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 
 const MEDIA_TYPE = "application/vnd.example.2026-01-01+json";

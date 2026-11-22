@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces, validateValue } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { clientClassName, validateValue } from "../src/generate.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");

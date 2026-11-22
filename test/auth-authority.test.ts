@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { operationSourceHash } from "../src/lockfile.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 const fixture = readFileSync(resolve("test/fixtures/auth-authority.openapi.json"), "utf8");
 

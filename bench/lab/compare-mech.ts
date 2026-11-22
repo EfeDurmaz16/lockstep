@@ -24,9 +24,9 @@ import {
   type CompareFamily,
   type CompareOpponentId,
 } from "./compare-spec.js";
-import { clientClassName, generateSurfaces, generatedMethodPaths } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { clientClassName, generatedMethodPaths } from "../../src/generate.js";
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { packageRoot } from "../../src/project.js";
 import { startReferenceServer, type ServeHandle } from "../../src/serve.js";
 import { compareTypeToWire, parsePublishedTypes, type PublishedType, type TypeWireKind } from "./types-only.js";

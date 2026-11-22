@@ -9,7 +9,7 @@ import {
   type ArtifactCommandRunner,
   type ArtifactProofReport,
 } from "../src/artifact-proof.js";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces } from "./helpers/compat.js";
 import {
   SDK_QUALITY_CHECK_IDS,
   SDK_QUALITY_ARTIFACT_CHECK_IDS,

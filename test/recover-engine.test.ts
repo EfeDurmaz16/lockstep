@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { recover } from "../src/recover/build.js";
 import { recoverFrom, runRecover } from "../src/recover/command.js";
 import type { Exchange, Provenance } from "../src/recover/types.js";

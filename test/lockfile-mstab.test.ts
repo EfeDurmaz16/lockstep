@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { buildLockfile, methodSurvival, parseLockfile } from "../src/lockfile.js";
-import { parseOpenApi } from "../src/parse.js";
 
 const harborPath = resolve("examples/harbor/openapi.yaml");
 const bump = { methods: { "GET /v1/customers/{id}": "retrieve" } };

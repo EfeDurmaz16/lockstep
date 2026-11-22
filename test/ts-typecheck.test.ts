@@ -4,8 +4,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck, strictTypeErrors } from "../src/check.js";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
 
 const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];

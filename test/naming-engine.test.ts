@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { formatLockfile, operationSourceHash, operationUnitKey, parseLockfile } from "../src/lockfile.js";
 import { applyUpgrade } from "../src/upgrade.js";
 import { parseNamesConfig } from "../src/client/names/config.js";
 import { planNames, type NamesConfig } from "../src/client/names/solve.js";
 import { buildNamesReport, formatNamesReport } from "../src/client/names/report.js";
-import { parseOpenApi } from "../src/parse.js";
 
 type Route = { id?: string; summary?: string; name?: string };
 

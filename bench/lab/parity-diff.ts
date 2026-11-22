@@ -1,10 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, relative } from "node:path";
-import { generateSurfaces } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
 import { jsIdent } from "../../src/ident.js";
 import { firstResourceName, prepareK14Excerpt, sliceFirstResource, vendorRoot } from "./kit-panel.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { packageRoot } from "../../src/project.js";
 import { nameSurfaceOperation } from "../../src/client/names/overlay.js";
 import type { Resource } from "../../src/ir.js";

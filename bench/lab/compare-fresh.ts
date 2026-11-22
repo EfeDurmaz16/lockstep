@@ -3,9 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { COMPARE_OPPONENTS, parseCompareSpec, publishedInstall, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
-import { generateSurfaces } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
 import { writeCompareRaw } from "./compare-raw.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { packageRoot } from "../../src/project.js";
 
 export const FRESH_RULE =

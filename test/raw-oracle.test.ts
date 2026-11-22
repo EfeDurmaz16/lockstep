@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { describe, expect, it } from "vitest";
 import { compileRawOracle, loadRawSpec, multipartParts, OracleRecorder, type ObservedRequest } from "../src/raw-oracle.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
 
 const swagger = parseYaml(readFileSync(resolve("test/fixtures/swagger2-notes.yaml"), "utf8"));

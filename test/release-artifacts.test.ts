@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces } from "./helpers/compat.js";
 import { parseReleaseManifest, proveReleaseIrVersion } from "../src/artifact-proof.js";
 import { canonicalIrSha256, parseArtifactManifest, pythonArchiveVersion } from "../src/release-artifacts.js";
 import type { ApiIR } from "../src/ir.js";

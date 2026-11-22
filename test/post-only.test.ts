@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces, kitCalls } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { kitCalls } from "../src/generate.js";
 import { runLocalCheck } from "../src/check.js";
 
 // Adyen census class: a spec with no safe read at all. The comparable call

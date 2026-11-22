@@ -12,8 +12,7 @@ import {
   renderReleaseWorkflow,
 } from "../src/ci-workflow.js";
 import { auditWorkflowPlan, renderAuditProjectCi, renderAuditRegressionCi } from "../src/regression.js";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
 

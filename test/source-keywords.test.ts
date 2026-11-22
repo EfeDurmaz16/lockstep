@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIAGNOSTIC_CODES } from "../src/graph/diagnostics.js";
-import { ANNOTATION_KEYS, KNOWN_KEYS, UNMODELED } from "../src/omissions.js";
+import { DIAGNOSTIC_CODES, ANNOTATION_KEYS, KNOWN_KEYS, DIAGNOSTIC_CODE_TABLE as UNMODELED } from "../src/graph/diagnostics.js";
 import type { Dialect } from "../src/source/document.js";
 import { KEYWORDS, keywordRule, type KeywordContext } from "../src/source/keywords.js";
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { runLocalCheck } from "../src/check.js";
 
 // AWS census class: a comparable call that blows up at runtime (client builds a

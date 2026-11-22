@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
 import { validateValue } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { listItemsPath } from "../src/schema.js";
 import { startReferenceServer } from "../src/serve.js";
 import { specWireFindings } from "../src/spec-wire.js";

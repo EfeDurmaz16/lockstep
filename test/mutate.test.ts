@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { CLIENT_MUTATIONS, mutatePy, mutateTs } from "../src/mutate.js";
-import { parseOpenApi } from "../src/parse.js";
 
 describe("client mutations", () => {
   it("nulls email in TypeScript", () => {

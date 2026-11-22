@@ -3,8 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join, relative, resolve } from "node:path";
 import type { ApiIR, Resource } from "../../src/ir.js";
 import { jsIdent } from "../../src/ident.js";
-import { parseOpenApi } from "../../src/parse.js";
-import { generateSurfaces } from "../../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
 import { packageRoot } from "../../src/project.js";
 

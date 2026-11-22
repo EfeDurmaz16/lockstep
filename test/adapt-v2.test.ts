@@ -12,7 +12,7 @@ import { readJsSurface } from "../src/adapt/read-js.js";
 import { readPySurface } from "../src/adapt/read-py.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
 import { declarationPathsForPackage } from "../src/adapt-declarations.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
 
 function loadOpenApi(path: string) {

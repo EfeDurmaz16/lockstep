@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatAuditHeadline, renderExecutive, writeAuditFolder, type AuditFinding, type AuditResult } from "../src/audit.js";
 import { classifyFindingClass } from "../src/harness.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 const TOY_SPEC = readFileSync(resolve("test/fixtures/adapt/toy.yaml"), "utf8");
 
