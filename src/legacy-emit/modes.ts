@@ -14,7 +14,7 @@ import type { LegacyMode } from "../graph/legacy.js";
  * `schema.kind` check resolves a ref first.
  */
 export const LEGACY_MODES = {
-  /** generateSurfaces: the legacy entry point over generateKit, and the plan types. */
+  /** The plan types, the name lookups and the GenerateOptions to generation inputs step. */
   plan: "resolved",
   /** The emitter groups generateKit renders, and the files no other emitter owns. */
   kit: "resolved",

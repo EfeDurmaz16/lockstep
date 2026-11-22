@@ -1,6 +1,6 @@
 /**
  * The legacy emitters as the emitter groups generateKit renders (design-pr3
- * 4.18, M2.3): what generateSurfaces did in one function, cut into groups that
+ * 4.18, M2.3): what the legacy generateSurfaces did in one function, cut into groups that
  * each render when first reached (cut C5: lazy per group, not per file). The
  * groups come in the kit's fixed order: the source copy, the graph, the lock,
  * the TypeScript, Python and Go SDKs, the CLI, the MCP server, the packages,
@@ -9,8 +9,7 @@
  * group has rendered, before the manifests.
  *
  * Pure: every input is in the KitBuild. It reads no file and no environment.
- * It imports src/legacy-emit/plan.ts for types only, so plan.ts can wrap
- * generateKit without a cycle.
+ * It imports src/legacy-emit/plan.ts for types only.
  */
 import { generateGoKit, type GoKitPlan } from "../go/emit.js";
 import { generateAdapterPy, generateAdapterTs } from "../adapter.js";

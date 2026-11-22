@@ -12,7 +12,6 @@ import type { LockfileV1 } from "../lock/v1-types.js";
 import { contentDigest } from "../source/document.js";
 import { resolveStyle, type McpMode, type GenerateStyle } from "../kit/options.js";
 import type { GenerationInputs } from "../kit/inputs.js";
-import { generateKit, kitFiles } from "../kit/generate.js";
 import { parseChangelog, RELEASE_SCHEMA } from "../kit/release.js";
 import { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations } from "./shared.js";
 
@@ -168,25 +167,9 @@ export function kitVersion(api: ApiIR, override?: string): string {
 
 
 /**
- * The legacy entry point, kept for the test helpers (test/helpers/compat.ts) until PR 7: a thin wrapper over
- * generateKit. The options become generation inputs with the compat defaults (flat names, owner hints off), the
- * view is the one the emitters read, and the kit comes back in memory. Nothing is read or written.
- */
-export function generateSurfaces(api: ApiIR, options: GenerateOptions = {}): GenerateResult {
-  const graph = graphOfView(api);
-  const kit = generateKit(graph, generationInputsOf(api, options, graph), {
-    view: api,
-    ...(options.previous ? { previous: options.previous.api } : {}),
-  });
-  const files = kitFiles(kit);
-  const notices = kit.notices;
-  return { files, ...(notices.length ? { notices: [...notices] } : {}), ledger: kit.ledger };
-}
-
-/**
- * GenerateOptions as generation inputs, with no file read: what generateSurfaces' callers used to hand it, with the
- * compat defaults (flat names, owner hints off). For the legacy entry points and their tests only; every product
- * caller resolves its inputs with resolveInputs (src/kit/inputs.ts).
+ * GenerateOptions as generation inputs, with no file read: what the legacy entry point's callers handed it, with
+ * the compat defaults (flat names, owner hints off). For test/helpers/compat.ts generateSurfaces and polish's
+ * prose diff only; every product caller resolves its inputs with resolveInputs (src/kit/inputs.ts).
  */
 export function generationInputsOf(api: ApiIR, options: GenerateOptions = {}, graph = graphOfView(api)): GenerationInputs {
   const client = lockedClientConfig(generationClientConfig(options), options.lockfile);
