@@ -64,6 +64,32 @@ pnpm pack --pack-destination ..
 
 Pack outside the checkout (`--pack-destination`), or move the tarball, before you run the test suite.
 
+## A tarball from a tag, and the Docker image
+
+`release/pack.mjs` cuts the tarball from a git tag and takes the version from the tag: `v0.2.0` makes `lockstep-0.2.0.tgz`. `release/image.mjs` builds one local image from that tarball, for this machine's architecture, with Node, Python, uv, Go and git, and `lockstep` as its entrypoint. Neither one publishes or pushes anything. `release/README.md` has the details.
+
+```bash
+pnpm release:pack -- --tag v0.2.0 --out ..
+pnpm release:image -- --tarball ../lockstep-0.2.0.tgz
+```
+
+To try a tarball, copy it into an empty folder and run one of these lines there. They install that file, plus its dependencies from npm:
+
+<!-- release/smoke.sh: tarball -->
+```bash
+npx --yes --package ./lockstep-0.2.0.tgz lockstep --version
+npm install --global --ignore-scripts ./lockstep-0.2.0.tgz && lockstep --version
+```
+
+The image exists only on the machine that built it. It is not on any registry:
+
+<!-- release/smoke.sh: image -->
+```bash
+docker run --rm lockstep:0.2.0 --version
+```
+
+`release/smoke.sh` runs these three lines, with the version of the tarball it is given: the first two in clean `node:22` and `node:26-slim` containers that get a copy of the tarball and nothing of this repository, the third against the image.
+
 ## This repository
 
 ```bash

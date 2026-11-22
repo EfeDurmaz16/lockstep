@@ -64,6 +64,8 @@
     "prepublishOnly": "node scripts/release-guard.mjs",
     "product:sync": "pnpm build && node scripts/product-sync.mjs",
     "release:dry-run": "pnpm build && node scripts/release.mjs",
+    "release:pack": "node release/pack.mjs",
+    "release:image": "node release/image.mjs",
     "build": "tsc -p tsconfig.build.json",
     "build:bench": "tsc -p tsconfig.bench.json",
     "bench": "node dist/bench/cli.js",
