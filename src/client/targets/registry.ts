@@ -194,6 +194,35 @@ export const PYDANTIC_MODEL_RESERVED = new Set([
   "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
 ]);
 
+/**
+ * Type and class names the generated TypeScript and Python runtimes declare themselves, so no schema type and no
+ * resource class may take one. Copied from src/legacy-emit/shared.ts, which keeps its own definition until
+ * m1-switch makes it re-export these (test/targets-registry.test.ts holds the two copies equal until then).
+ */
+export const GENERATED_ERROR_TYPES = [
+  "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
+  "BadRequestError", "UnprocessableEntityError", "TimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
+  "InternalServerError", "ResponseDecodeError", "NotFoundError", "ConflictError",
+  "LogicalError", "GraphqlError", "ValidationError",
+];
+export const GENERATED_TS_RUNTIME_TYPES = [
+  "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
+  "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
+  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream", "PagePromise", "ListPage",
+  "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
+];
+export const GENERATED_PY_RUNTIME_TYPES = [
+  "ApiResponse", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential", "AuthProvider",
+  "AsyncAuthProvider", "AuthConfig", "AsyncAuthConfig", "RetryContext", "Backoff", "AsyncBackoff",
+  "Sleep", "AsyncSleep", "AuthProviderError", "UnprocessableEntityError",
+];
+/** Module-level names besides the runtime types that a TypeScript schema type may not take (schemaAliases). */
+export const TS_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["Upload", "UploadValue", "RequestOptions"]);
+/** Module-level names besides the runtime types that a Python schema type may not take (pySchemaAliases). */
+export const PY_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN", "JsonNull", "JSON_NULL"]);
+/** Module-level names a resource class may not take, beside the schema types and the runtime types (surfaceResourceClassNames). */
+export const RESOURCE_CLASS_MODULE_NAMES: readonly string[] = Object.freeze(["Upload", "UploadValue", "RequestOptions", "RawAPI", "AsyncRawAPI"]);
+
 /** Built-in command groups. An API resource with one of these names is renamed `<name>-api`. Moved from src/cli-kit/model.ts. */
 export const CLI_BUILTINS = ["help", "auth", "completion"] as const;
 

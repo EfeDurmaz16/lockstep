@@ -4,7 +4,8 @@
 // the Python pagers and keyword names, the Go services, methods and pagers, the CLI commands,
 // positionals and flags, the MCP server tool names, the docs names, and the classic MCP tool names
 // (classicToolName over the snapshot's TypeScript names, the rule classic mode's mcp.ts applies).
-// Graphs come from graphFromLegacyIr over the frozen v1 parser; no HTTP.
+// Two variants, no HTTP: graphs from graphFromLegacyIr over the frozen v1 parser, and graphs from
+// openApi (loadApi, lowerApi), the graphs the product path builds after the flip.
 //
 // Every difference is either fixed or listed in ACCEPTED below with its reason. A listed difference
 // that stops occurring fails the test too, so the list never goes stale.
@@ -14,6 +15,8 @@ import { describe, expect, it } from "vitest";
 import { classicToolName } from "../src/legacy-emit/plan.js";
 import { planClient, type ClientConfig } from "../src/client/plan.js";
 import type { ClientModel } from "../src/client/model.js";
+import { openApi } from "../src/graph/lower.js";
+import type { ApiGraph } from "../src/graph/types.js";
 import { legacyGraph } from "./fixtures/graph-infra/graphs.js";
 
 interface Kw { wire: string; name: string }
@@ -38,22 +41,48 @@ const INDEX = JSON.parse(readFileSync(resolve(DIR, "index.json"), "utf8")) as { 
 
 const CONFIG: ClientConfig = { identity: {}, mcpMode: "code", defaultNesting: "flat", readOwnerHints: false };
 
+const PATH_ORDER = "path fields in URL order; Python declares them in spec order";
+
 /**
- * Differences accepted on purpose, keyed "<spec id> <operation key> <field>". Empty: the planner gives
- * every name the snapshots hold. A class of difference found later goes here with its reason.
+ * Differences accepted on purpose, keyed "<spec id> <operation key> <field>", for both variants.
+ * Contract fields list path parameters in URL order (design-pr3 4.10), the order the CLI already takes
+ * them. The legacy Python SDK lists them in declared order. Names are equal; the adapter keeps Python's
+ * declared order (src/legacy-emit/adapter.ts), so no kit changes.
  */
 const ACCEPTED: Readonly<Record<string, string>> = {
-  // Contract fields list path parameters in URL order (design-pr3 4.10), the order the CLI already takes them.
-  // The legacy Python SDK lists them in declared order. Names are equal; m1-switch must keep Python's
-  // declared order through the adapter or accept the reorder as a kit change.
-  "cli-path-order GET /orgs/{org_id}/requests/{id} python.pathOrder": "path fields in URL order; Python declares them in spec order",
-  "cli-path-order DELETE /orgs/{org_id}/requests/{id} python.pathOrder": "path fields in URL order; Python declares them in spec order",
-  "square GET /v2/loyalty/programs/{program_id}/promotions/{promotion_id} python.pathOrder": "path fields in URL order; Python declares them in spec order",
-  "square POST /v2/loyalty/programs/{program_id}/promotions/{promotion_id}/cancel python.pathOrder": "path fields in URL order; Python declares them in spec order",
-  "pagerduty GET /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": "path fields in URL order; Python declares them in spec order",
-  "pagerduty PUT /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": "path fields in URL order; Python declares them in spec order",
-  "pagerduty DELETE /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": "path fields in URL order; Python declares them in spec order",
-  "pagerduty GET /standards/scores/{resource_type}/{id} python.pathOrder": "path fields in URL order; Python declares them in spec order",
+  "cli-path-order GET /orgs/{org_id}/requests/{id} python.pathOrder": PATH_ORDER,
+  "cli-path-order DELETE /orgs/{org_id}/requests/{id} python.pathOrder": PATH_ORDER,
+  "square GET /v2/loyalty/programs/{program_id}/promotions/{promotion_id} python.pathOrder": PATH_ORDER,
+  "square POST /v2/loyalty/programs/{program_id}/promotions/{promotion_id}/cancel python.pathOrder": PATH_ORDER,
+  "pagerduty GET /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": PATH_ORDER,
+  "pagerduty PUT /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": PATH_ORDER,
+  "pagerduty DELETE /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": PATH_ORDER,
+  "pagerduty GET /standards/scores/{resource_type}/{id} python.pathOrder": PATH_ORDER,
+};
+
+const ALLOF_BODY = "intended graph delta array-ref-followed and allof-merged-object (test/fixtures/graph-deltas/pagerduty.json): "
+  + "the body is allOf [$ref .../OrchestrationGlobal/allOf/0, object]; v1 never followed a ref into an array and read a union, "
+  + "the graph merges one object, so Python takes the body field by field; the legacy view carries the same object, so the flip makes this kit change";
+const RESPONSE_REF = "the success is a components/responses ref v1 read as body-less (intended graph delta response-ref-now-typed, "
+  + "test/fixtures/graph-deltas/ably.json); the graph reads the array and infers Link-header paging, so the planner names it a list. "
+  + "The legacy view keeps v1's reading, so this one is a kit change m1-switch makes, not the flip";
+
+/**
+ * Differences the lowered graphs add, each one caused by an intended delta of the graph against v1 (design-pr3 4.9).
+ * The legacy view carries the PagerDuty bodies too, so the flip makes that kit change; the Ably name follows the model.
+ */
+const ACCEPTED_LOWERED: Readonly<Record<string, string>> = {
+  ...ACCEPTED,
+  "pagerduty PUT /event_orchestrations/{id}/router python.kwargs": ALLOF_BODY,
+  "pagerduty PUT /event_orchestrations/{id}/unrouted python.kwargs": ALLOF_BODY,
+  "pagerduty PUT /event_orchestrations/services/{service_id} python.kwargs": ALLOF_BODY,
+  "ably GET /channels/{channel_id}/presence ts.path": RESPONSE_REF,
+  "ably GET /channels/{channel_id}/presence python.path": RESPONSE_REF,
+  "ably GET /channels/{channel_id}/presence go": RESPONSE_REF,
+  "ably GET /channels/{channel_id}/presence cli.argv": RESPONSE_REF,
+  "ably GET /channels/{channel_id}/presence mcp.tool": RESPONSE_REF,
+  "ably GET /channels/{channel_id}/presence mcp.classic": RESPONSE_REF,
+  "ably GET /channels/{channel_id}/presence docs": RESPONSE_REF,
 };
 
 /** Keyword names by wire name, sorted: names are compared here, the order of path keywords separately. */
@@ -140,42 +169,48 @@ function differences(id: string, model: ClientModel, snapshot: Snapshot): string
   return out;
 }
 
-function check(id: string, path: string): { diffs: string[]; operations: number } {
-  const { graph } = legacyGraph(path);
-  const model = planClient(graph, CONFIG);
+type GraphOf = (path: string) => ApiGraph;
+
+const VARIANTS: ReadonlyArray<{ name: string; graphOf: GraphOf; accepted: Readonly<Record<string, string>> }> = [
+  { name: "graphs from the legacy IR", graphOf: (path) => legacyGraph(path).graph, accepted: ACCEPTED },
+  { name: "graphs from openApi", graphOf: (path) => openApi(path, { readOwnerHints: false }).graph, accepted: ACCEPTED_LOWERED },
+];
+
+function check(id: string, path: string, graphOf: GraphOf): { diffs: string[]; operations: number } {
+  const model = planClient(graphOf(path), CONFIG);
   const snapshot = JSON.parse(readFileSync(resolve(DIR, `${id}.json`), "utf8")) as Snapshot;
   return { diffs: differences(id, model, snapshot), operations: snapshot.operations.length };
 }
 
-function unexplained(diffs: readonly string[]): string[] {
-  return diffs.filter((diff) => !(diff.slice(0, diff.indexOf(":")) in ACCEPTED));
-}
-
 const fixtures = Object.entries(INDEX.specs).filter(([, entry]) => entry.spec && entry.code);
 const corpus = Object.entries(INDEX.specs).filter(([, entry]) => entry.corpus && entry.code);
-const seen = new Set<string>();
 
-describe("name parity with today's emitters (M1.4)", () => {
-  it.each(fixtures.map(([id, entry]) => [id, entry.spec!] as const))("%s", (id, spec) => {
-    const { diffs } = check(id, resolve(spec));
-    for (const diff of diffs) seen.add(diff.slice(0, diff.indexOf(":")));
-    expect(unexplained(diffs)).toEqual([]);
+for (const variant of VARIANTS) {
+  const seen = new Set<string>();
+  const unexplained = (diffs: readonly string[]): string[] => diffs.filter((diff) => !(diff.slice(0, diff.indexOf(":")) in variant.accepted));
+
+  describe(`name parity with today's emitters (M1.4), ${variant.name}`, () => {
+    it.each(fixtures.map(([id, entry]) => [id, entry.spec!] as const))("%s", (id, spec) => {
+      const { diffs } = check(id, resolve(spec), variant.graphOf);
+      for (const diff of diffs) seen.add(diff.slice(0, diff.indexOf(":")));
+      expect(unexplained(diffs)).toEqual([]);
+    });
   });
-});
 
-describe.runIf(process.env.LOCKSTEP_CORPUS_SPECS)("name parity on the smoke corpus (M1.4)", () => {
-  const paths = process.env.LOCKSTEP_CORPUS_SPECS ? (JSON.parse(readFileSync(process.env.LOCKSTEP_CORPUS_SPECS, "utf8")) as Record<string, string>) : {};
-  it.each(corpus.filter(([id]) => paths[id]).map(([id]) => [id, paths[id]!] as const))("%s", (id, path) => {
-    const { diffs } = check(id, path);
-    for (const diff of diffs) seen.add(diff.slice(0, diff.indexOf(":")));
-    expect(unexplained(diffs)).toEqual([]);
-  }, 120_000);
-});
-
-describe("the accepted differences", () => {
-  it("every accepted difference still occurs, so the list stays short and true", () => {
-    const corpusIds = new Set(corpus.map(([id]) => id));
-    const checked = Object.keys(ACCEPTED).filter((entry) => process.env.LOCKSTEP_CORPUS_SPECS || !corpusIds.has(entry.split(" ")[0]!));
-    expect(checked.filter((entry) => !seen.has(entry))).toEqual([]);
+  describe.runIf(process.env.LOCKSTEP_CORPUS_SPECS)(`name parity on the smoke corpus (M1.4), ${variant.name}`, () => {
+    const paths = process.env.LOCKSTEP_CORPUS_SPECS ? (JSON.parse(readFileSync(process.env.LOCKSTEP_CORPUS_SPECS, "utf8")) as Record<string, string>) : {};
+    it.each(corpus.filter(([id]) => paths[id]).map(([id]) => [id, paths[id]!] as const))("%s", (id, path) => {
+      const { diffs } = check(id, path, variant.graphOf);
+      for (const diff of diffs) seen.add(diff.slice(0, diff.indexOf(":")));
+      expect(unexplained(diffs)).toEqual([]);
+    }, 120_000);
   });
-});
+
+  describe(`the accepted differences, ${variant.name}`, () => {
+    it("every accepted difference still occurs, so the list stays short and true", () => {
+      const corpusIds = new Set(corpus.map(([id]) => id));
+      const checked = Object.keys(variant.accepted).filter((entry) => process.env.LOCKSTEP_CORPUS_SPECS || !corpusIds.has(entry.split(" ")[0]!));
+      expect(checked.filter((entry) => !seen.has(entry))).toEqual([]);
+    });
+  });
+}

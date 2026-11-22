@@ -20,6 +20,7 @@ import { IDEMPOTENCY_HEADER, type BodyEncoding } from "../ir.js";
 import type { McpMode } from "../kit/options.js";
 import type { OperationKey } from "../match/key.js";
 import type { ProjectConfig } from "../project.js";
+import { groupResources } from "../shape.js";
 import { declEdges, indexGraph } from "../graph/index.js";
 import { arrayOf, bodyTypeOf, objectOf, sentMedia, successBodyOf, unknownUse } from "../graph/resolve.js";
 import { deepFreeze } from "../graph/schema.js";
@@ -41,7 +42,7 @@ import type { LockUnitV2, LockV2 } from "../lock/v2.js";
 import { exampleValues } from "./examples.js";
 import { goldenPath } from "./golden-path.js";
 import { kitIdentity, type IdentityConfig } from "./identity.js";
-import { buildLedger, targetsWithoutMethod } from "./ledger.js";
+import { binaryMultipartBody, buildLedger, targetsWithoutMethod } from "./ledger.js";
 import type {
   AuthPlan,
   ClientModel,
@@ -274,11 +275,35 @@ function paramField(param: ParamDecl, node: OperationNode, page: PaginationFact 
   };
 }
 
+/** Header names the auth plan sends for this operation: its API key headers, declared or inferred. Lower case. */
+function authHeadersOf(graph: ApiGraph, node: OperationNode): Set<string> {
+  const out = new Set<string>();
+  for (const requirement of node.auth.requirements) {
+    for (const { scheme } of requirement.schemes) {
+      const declared = graph.auth.schemes.get(scheme);
+      if ((declared?.kind === "apiKey" && declared.in === "header") || declared?.kind === "inferredHeaderKey") out.add(declared.name.toLowerCase());
+    }
+  }
+  return out;
+}
+
+/**
+ * A parameter no caller passes: a one-value constant the client sends on its own
+ * (`dispatch`), or a header the auth plan fills. The legacy view drops the same
+ * ones (src/graph/legacy.ts), so the SDKs, the CLI and the MCP tools never list them.
+ */
+function callerPasses(param: ParamDecl, node: OperationNode, authHeaders: ReadonlySet<string>): boolean {
+  if (param.in === "query") return !(param.wire in (node.dispatch?.query ?? {}));
+  if (param.in === "header") return !(param.wire in (node.dispatch?.headers ?? {})) && !authHeaders.has(param.wire.toLowerCase());
+  return true;
+}
+
 /** Path fields in URL order, then query, header, cookie, then body fields; the body mode with them. */
-function fieldsOf(node: OperationNode, index: GraphIndex, page: PaginationFact | undefined): { fields: Field[]; mode?: "fields" | "value"; body?: MediaBody } {
+function fieldsOf(graph: ApiGraph, node: OperationNode, index: GraphIndex, page: PaginationFact | undefined): { fields: Field[]; mode?: "fields" | "value"; body?: MediaBody } {
   const fields: Field[] = pathOrder(node).map((param) => paramField(param, node, page));
+  const authHeaders = authHeadersOf(graph, node);
   for (const location of ["query", "header", "cookie"] as const) {
-    for (const param of node.params) if (param.in === location) fields.push(paramField(param, node, page));
+    for (const param of node.params) if (param.in === location && callerPasses(param, node, authHeaders)) fields.push(paramField(param, node, page));
   }
   const body = sentMedia(node.body);
   if (!body) return { fields };
@@ -481,12 +506,53 @@ function lockPins(planned: readonly Planned[]): { names: Record<TargetId, Map<Op
   return { names, pagers };
 }
 
+/**
+ * The legacy resource each operation is grouped under, in graph order: the one
+ * the legacy IR recorded when the graph came from one (graphFromLegacyIr keeps
+ * it as a group hint with no vendor), else v1's grouping as toLegacyIr applies
+ * it (src/shape.ts groupResources over the method, the wire path, the tags and
+ * an authored operationId).
+ */
+export function legacyResources(graph: ApiGraph): string[] {
+  const nodes = [...graph.operations.values()];
+  const grouping = groupResources(nodes.map((node) => ({
+    method: node.route.method,
+    path: node.route.path,
+    tags: node.grouping.tags,
+    ...(node.operationId?.authored ? { operationId: node.operationId.value } : {}),
+  })));
+  return nodes.map((node, position) => {
+    const hints = node.grouping.hints;
+    return (hints && !hints.vendor ? hints.group?.value[0] : undefined) ?? grouping.names[position]!;
+  });
+}
+
+/**
+ * The order operations are planned and listed in: legacy resources by name,
+ * document order inside each, which is the order toLegacyIr lists them and
+ * every legacy emitter walks them (src/shape.ts groupResources). Collision steps
+ * that cross namespaces (Go service fields, CLI groups, MCP tools, docs anchors,
+ * raw method ids) then land where they land in the kits today. GraphQL graphs
+ * come from the SDL front end already in that order and keep it.
+ */
+function legacyWalkOrder(graph: ApiGraph): number[] {
+  const nodes = [...graph.operations.values()];
+  const positions = nodes.map((_node, position) => position);
+  if (nodes.some((node) => node.graphql)) return positions;
+  const resources = legacyResources(graph);
+  const rank = new Map([...new Set(resources)].sort((a, b) => a.localeCompare(b)).map((name, at) => [name, at] as const));
+  return positions.sort((left, right) => rank.get(resources[left]!)! - rank.get(resources[right]!)! || left - right);
+}
+
 export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2): ClientModel {
   const index = indexGraph(graph);
   const identity = kitIdentity(graph, config.identity);
-  const inputs = nameInputs(graph);
+  const graphInputs = nameInputs(graph);
+  const graphNodes = [...graph.operations.values()];
+  const walk = legacyWalkOrder(graph);
+  const inputs = walk.map((position) => graphInputs[position]!);
   const unitKeys = operationUnitKeys(graph);
-  const nodes = [...graph.operations.values()];
+  const nodes = walk.map((position) => graphNodes[position]!);
 
   const frozen = new Map<string, FrozenName>();
   const units = new Map<OperationKey, LockUnitV2>();
@@ -513,7 +579,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
 
   const planned: Planned[] = nodes.map((node, position) => {
     const page = pageOf(node, config);
-    const { fields, mode, body } = fieldsOf(node, index, page?.fact);
+    const { fields, mode, body } = fieldsOf(graph, node, index, page?.fact);
     const unit = units.get(node.key);
     return {
       node,
@@ -552,6 +618,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
       body: node.body !== undefined,
       write: node.route.method !== "get" && node.route.method !== "query",
       declaresKey: node.params.some((param) => param.in === "header" && param.wire.toLowerCase() === IDEMPOTENCY_HEADER),
+      binaryBody: binaryMultipartBody(graph, node),
       ...(entry.pageable && entry.page?.fact.limit ? { limitWire: entry.page.fact.limit.name } : {}),
     };
     const spelled = TARGETS.map((target) => [target, spellFields(entry.fields, PROFILES[target], target === "cli" ? "command" : "params", owned)] as const);
@@ -654,7 +721,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
     classes: { ts: identity.clientClass.ts, python: identity.clientClass.python, pythonAsync: identity.clientClass.pythonAsync, go: identity.clientClass.go },
   };
 
-  const reservedTypes = [identity.clientClass.ts, identity.clientClass.pythonAsync, "Client"];
+  const clientClasses = { sync: identity.clientClass.ts, async: identity.clientClass.pythonAsync };
   const typePins = (target: TargetId): Map<TypeId, string> => {
     const out = new Map<TypeId, string>();
     if (!lock) return out;
@@ -664,7 +731,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
     }
     return out;
   };
-  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), reservedTypes)])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
+  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), clientClasses)])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
   const usage = typeUsage(graph);
   const types = new Map<TypeId, TypeSymbol>();
   for (const decl of graph.types.values()) {

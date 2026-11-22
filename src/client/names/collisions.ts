@@ -34,10 +34,17 @@ import type { OperationContract, TargetSymbol, WireField } from "../model.js";
 import {
   CLI_BUILTINS,
   CLI_GLOBAL_FLAGS,
+  GENERATED_ERROR_TYPES,
+  GENERATED_PY_RUNTIME_TYPES,
+  GENERATED_TS_RUNTIME_TYPES,
   JS_CLIENT_MEMBERS,
   PY_CLIENT_MEMBERS,
+  PY_MODULE_TYPE_NAMES,
   PY_OPERATION_CONTROL_NAMES,
+  PY_TYPE_RESERVED,
+  TS_MODULE_TYPE_NAMES,
   TS_OPERATION_CONTROL_NAMES,
+  TS_TYPE_RESERVED,
   type TargetId,
   type TargetProfile,
 } from "../targets/registry.js";
@@ -82,14 +89,14 @@ const PAGER_OLD = { ts: "listAll", python: "list_all" } as const;
 /** MCP tool names: the protocol's limit. */
 const TOOL_MAX = 64;
 
-type MemberTarget = "ts" | "python";
+export type MemberTarget = "ts" | "python";
 
 /* ------------------------------------------------------------------------
  * Small identifier rules, copied from the files named above.
  * --------------------------------------------------------------------- */
 
 /** camelToSnake (src/legacy-emit/plan.ts). */
-function snakeOfCamel(raw: string): string {
+export function snakeOfCamel(raw: string): string {
   return raw
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
@@ -112,7 +119,7 @@ function memberAlias(raw: string, target: MemberTarget): string {
 }
 
 /** uniqueIdent (src/legacy-emit/shared.ts): `_2`, `_3` until free. Takes the name. */
-function takeCounted(base: string, used: Set<string>): string {
+export function takeCounted(base: string, used: Set<string>): string {
   let ident = base || "op";
   let n = 2;
   while (used.has(ident)) {
@@ -146,15 +153,15 @@ function pascalWord(raw: string): string {
   return `${camelled[0]?.toUpperCase() ?? ""}${camelled.slice(1)}`;
 }
 
-/** nsIdentOf: the client property a resource is stored under. */
-function namespaceOf(resource: string, target: MemberTarget): string {
+/** nsIdentOf: the client property a resource is stored under, and the flat namespace the SDKs key a resource class on. */
+export function namespaceOf(resource: string, target: MemberTarget): string {
   return target === "python"
     ? clearOfMembers(pyIdent(snakeOfCamel(resource)), PY_CLIENT_MEMBERS)
     : clearOfMembers(jsIdent(resource), JS_CLIENT_MEMBERS);
 }
 
 /** accessorIdent: the member a parent resource exposes for a child namespace. */
-function childAccessor(segment: string, target: MemberTarget): string {
+export function childAccessor(segment: string, target: MemberTarget): string {
   const ident = memberAlias(segment, target);
   return ident === (target === "python" ? "_client" : "client") ? `${ident}_` : ident;
 }
@@ -240,13 +247,14 @@ function takeCut(base: string, taken: Set<string>, max: number): string {
 
 const PINNED_RULES: ReadonlySet<NameRule> = new Set(["lockfile", "config", "config.legacy", "extension"]);
 
-function symbol(name: string, path: readonly string[], rule: NameRule, pinned: boolean, aliases?: readonly (readonly string[])[]): TargetSymbol {
+function symbol(name: string, path: readonly string[], rule: NameRule, pinned: boolean, aliases?: readonly (readonly string[])[], namespace?: string): TargetSymbol {
   return Object.freeze({
     name,
     path: Object.freeze([...path]),
     rule,
     pinned,
     ...(aliases && aliases.length ? { aliases: Object.freeze(aliases.map((alias) => Object.freeze([...alias]))) } : {}),
+    ...(namespace !== undefined ? { namespace } : {}),
   });
 }
 
@@ -377,7 +385,7 @@ function memberLadder(plan: CanonicalPlan, target: MemberTarget, pins: ReadonlyM
     const aliases = name.flat && !picked.pinned
       ? [[namespaceOf(name.flat.resource, target), memberAlias(name.flat.method, target)]]
       : undefined;
-    out.set(row.key, symbol(picked.name, [...chain, picked.name], picked.rule, picked.pinned || PINNED_RULES.has(picked.rule), aliases));
+    out.set(row.key, symbol(picked.name, [...chain, picked.name], picked.rule, picked.pinned || PINNED_RULES.has(picked.rule), aliases, ns));
   }
   return out;
 }
@@ -659,8 +667,11 @@ export function spellPagers(operations: readonly OperationContract[], profile: T
   return out;
 }
 
-/** CLI flags the command owns before any parameter is spelled (FlagNames in src/cli-kit/model.ts). */
-export interface CommandFlagsOwned { readonly pageable: boolean; readonly body: boolean; readonly write: boolean; readonly declaresKey: boolean; readonly limitWire?: string }
+/**
+ * CLI flags the command owns before any parameter is spelled (FlagNames in src/cli-kit/model.ts), and whether the
+ * body is a multipart one with a binary part, which the CLI refuses and offers no field flags for.
+ */
+export interface CommandFlagsOwned { readonly pageable: boolean; readonly body: boolean; readonly write: boolean; readonly declaresKey: boolean; readonly limitWire?: string; readonly binaryBody?: boolean }
 
 /**
  * Parameter, keyword, flag and tool property names for one operation on one
@@ -672,7 +683,8 @@ export interface CommandFlagsOwned { readonly pageable: boolean; readonly body: 
  *           and the control names; the declared Idempotency-Key header is the runtime's `idempotency_key` and gets none
  *   go      path parameters as locals (`2` on a repeat), the rest exported struct fields
  *   cli     path parameters, query (the page size moves to --page-size on a pageable list), headers (a declared
- *           Idempotency-Key keeps --idempotency-key), cookies, then body fields; a collision takes the location, then a counter
+ *           Idempotency-Key keeps --idempotency-key), cookies, then body fields (none for a binary multipart body);
+ *           a collision takes the location, then a counter
  *   mcp     the wire name; a repeat takes `<location>_<name>`
  *   docs    the wire name
  */
@@ -743,7 +755,7 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
         }
       }
       for (const field of at("cookie")) put(field, take(field.wire, "cookie"));
-      for (const field of at("body")) if (field.id !== "body") put(field, take(field.wire, "body"));
+      if (!owned?.binaryBody) for (const field of at("body")) if (field.id !== "body") put(field, take(field.wire, "body"));
       return out;
     }
     case "mcp": {
@@ -780,18 +792,46 @@ export function fieldIdOf(location: ParamLocation | "body", wire?: string): stri
   return wire === undefined ? "body" : `${location}:${wire}`;
 }
 
+/** pascalTypeName (src/legacy-emit/shared.ts): the identifier with each `_` word capitalized and the `_` dropped. */
+export function typePascalOf(raw: string): string {
+  return jsIdent(raw).replace(/(^|_)([A-Za-z0-9])/g, (_, __, ch: string) => ch.toUpperCase()).replace(/_/g, "") || "Op";
+}
+
+/** A component's file-name suffix, which a bundled multi-file spec leaves on its name, is not part of the type name. */
+function authoredStem(name: string): string {
+  return name.replace(/\.(ya?ml|json)$/i, "");
+}
+
 /**
- * Type names per target. Components keep their authored name through the
- * profile's type spelling (TypeScript and Go the authored name as an
- * identifier, Python with a `Type` suffix so a field never shadows its own type,
- * as pySchemaAliases does); a name a runtime owns takes `Schema`, then a
- * counter. An inline shape is named from its hint words, and a shape that is
- * `sameAs` another takes that one's name. The CLI, MCP and docs emit no types.
+ * The names a component type may not take on TypeScript and Python: the runtime's error, transport and module
+ * types, the language's own type names, and the client classes (schemaAliases and pySchemaAliases).
  */
-export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: ReadonlyMap<TypeId, string>, reserved: Iterable<string> = []): Map<TypeId, TargetSymbol> {
+function reservedTypeNames(target: MemberTarget, clientClasses: { readonly sync: string; readonly async: string }): Set<string> {
+  return target === "ts"
+    ? new Set([...GENERATED_ERROR_TYPES, ...GENERATED_TS_RUNTIME_TYPES, clientClasses.sync, ...TS_MODULE_TYPE_NAMES, ...TS_TYPE_RESERVED])
+    : new Set([...GENERATED_ERROR_TYPES, ...GENERATED_PY_RUNTIME_TYPES, clientClasses.sync, clientClasses.async, ...PY_MODULE_TYPE_NAMES, ...PY_TYPE_RESERVED]);
+}
+
+/**
+ * Type names per target.
+ *
+ * Components, as schemaAliases and pySchemaAliases name them today: in the
+ * code-unit order of their authored names, TypeScript the authored name as an
+ * identifier, Python the PascalCase name with a `Type` suffix (pydantic binds a
+ * field to its Field() value in the class body, so a field named after its own
+ * type would shadow it); a name the runtime owns takes `Schema`, then a counter
+ * (`Name2`). Go spells the authored words as an exported identifier.
+ *
+ * Inline shapes after the components, in id order, named from their title or
+ * hint words; a shape that is `sameAs` another takes that one's name. The CLI,
+ * MCP and docs emit no types. A pin wins its slot.
+ */
+export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: ReadonlyMap<TypeId, string>, clientClasses: { readonly sync: string; readonly async: string }): Map<TypeId, TargetSymbol> {
   const out = new Map<TypeId, TargetSymbol>();
   if (profile.id !== "ts" && profile.id !== "python" && profile.id !== "go") return out;
-  const used = new Set<string>([...reserved, ...(profile.runtimeNames.types ?? []), ...(profile.runtimeNames.model ?? [])]);
+  const used = profile.id === "go"
+    ? new Set<string>([clientClasses.sync, "Client", ...(profile.runtimeNames.types ?? [])])
+    : reservedTypeNames(profile.id, clientClasses);
   const decls = [...graph.types.values()];
   for (const decl of decls) {
     const pin = pins.get(decl.id);
@@ -800,15 +840,19 @@ export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: Readon
     out.set(decl.id, symbol(pin, [pin], "lockfile", true));
   }
   const spelled = (decl: TypeDecl): string => {
-    const raw = decl.hint.authored ?? decl.doc?.title;
-    const list = raw !== undefined ? words(raw.replace(/\.(ya?ml|json)$/i, "")) : [...decl.hint.words, decl.hint.role ?? "type"];
+    const authored = decl.origin === "component" ? decl.hint.authored : undefined;
+    if (authored !== undefined && profile.id === "ts") return jsIdent(authoredStem(authored));
+    if (authored !== undefined && profile.id === "python") return `${typePascalOf(authoredStem(authored))}Type`;
+    const raw = authored ?? decl.doc?.title;
+    const list = raw !== undefined ? words(authoredStem(raw)) : [...decl.hint.words, decl.hint.role ?? "type"];
     const base = profile.id === "go" ? profile.spell(list, "type") : pascal(list) || "Type";
     const safe = /^[A-Za-z_]/.test(base) ? base : `T${base}`;
     return profile.id === "python" ? `${safe}Type` : safe;
   };
-  // Components first, sorted by authored name like schemaAliases; inline shapes after, in id order.
-  const components = decls.filter((decl) => decl.origin === "component").sort((left, right) => (left.hint.authored ?? left.id).localeCompare(right.hint.authored ?? right.id));
-  const inline = decls.filter((decl) => decl.origin === "inline").sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+  // Components first, in the code-unit order of their authored names like schemaAliases; inline shapes after, in id order.
+  const byCodeUnits = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+  const components = decls.filter((decl) => decl.origin === "component").sort((left, right) => byCodeUnits(left.hint.authored ?? left.id, right.hint.authored ?? right.id));
+  const inline = decls.filter((decl) => decl.origin === "inline").sort((left, right) => byCodeUnits(left.id, right.id));
   for (const decl of [...components, ...inline]) {
     if (out.has(decl.id)) continue;
     if (decl.sameAs && out.has(decl.sameAs)) {

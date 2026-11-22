@@ -65,6 +65,11 @@ export interface TargetSymbol {
   readonly pinned: boolean;
   /** Older spellings that still resolve (deprecated accessors, hidden CLI aliases). */
   readonly aliases?: readonly (readonly string[])[];
+  /**
+   * TypeScript and Python operation symbols: the flat namespace identifier the SDK keys the resource class and
+   * its collision space on ("terminalReaders", "terminal_readers"), whatever the nesting. Equal to path[0] when flat.
+   */
+  readonly namespace?: string;
 }
 export type Symbols = Readonly<Record<TargetId, TargetSymbol>>;
 /** Per target, absent when the ledger says the target omits the construct. */

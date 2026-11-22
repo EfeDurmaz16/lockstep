@@ -2,6 +2,9 @@ import { describe, expect, test } from "vitest";
 import {
   CLI_BUILTINS,
   CLI_GLOBAL_FLAGS,
+  GENERATED_ERROR_TYPES,
+  GENERATED_PY_RUNTIME_TYPES,
+  GENERATED_TS_RUNTIME_TYPES,
   GO_KEYWORDS,
   JS_CLIENT_MEMBERS,
   LANGUAGES,
@@ -111,6 +114,13 @@ describe("target registry", () => {
     expect(goNames.goLocal("string")).toBe("stringValue");
     expect(goNames.goPackageName("Http API")).toBe("httpapi");
     expect(pyNames.pyModuleName("type")).toBe("type_");
+  });
+
+  test("the runtime's own type names are the ones src/legacy-emit/shared.ts holds, until it re-exports these", () => {
+    // The registry holds a copy (spellTypes and the resource class names read it; src/client may not import legacy-emit).
+    expect(GENERATED_ERROR_TYPES).toEqual(shared.GENERATED_ERROR_TYPES);
+    expect(GENERATED_TS_RUNTIME_TYPES).toEqual(shared.GENERATED_TS_RUNTIME_TYPES);
+    expect(GENERATED_PY_RUNTIME_TYPES).toEqual(shared.GENERATED_PY_RUNTIME_TYPES);
   });
 
   test("the profiles hold the moved data", () => {
