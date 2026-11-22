@@ -186,6 +186,32 @@ describe("routes: call styles of a second vendor per language", () => {
     expect(result.unparsed.map((site) => `${site.reason} ${site.callee}`)).toEqual(["verb-unknown this.request"]);
   });
 
+  it("does not take the response class name Swagger Codegen passes to callApi for the path (docusign-esign-php-client AccountsApi.php:2167)", () => {
+    const result = lex(
+      "php",
+      [
+        "<?php",
+        "class AccountsApi {",
+        "  public function createWithHttpInfo($body = null) {",
+        '    $resourcePath = "/v2.1/accounts";',
+        '    $resourcePath = str_replace("{format}", "json", $resourcePath);',
+        "    list($response, $statusCode, $httpHeader) = $this->apiClient->callApi(",
+        "      $resourcePath,",
+        "      'POST',",
+        "      $queryParams,",
+        "      $httpBody,",
+        "      $headerParams,",
+        "      '\\DocuSign\\eSign\\Model\\NewAccountSummary',",
+        "      '/v2.1/accounts'",
+        "    );",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+    // OLD the class name read as POST /DocuSigneSignModelNewAccountSummary, one of 274 PA-15 phantoms on DocuSign PHP.
+    expect(shapes(result)).toEqual(["POST /v2.1/accounts high"]);
+  });
+
   it("reports a request object handed to a transport (resend-php Email.php)", () => {
     const result = lex(
       "php",

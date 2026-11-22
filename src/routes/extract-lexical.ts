@@ -12,6 +12,9 @@ import type { Candidate, FileExtraction, MethodDecl, ParamEvidence } from "./typ
 
 export type LexLanguage = "go" | "php" | "ruby" | "java";
 
+/** A PHP string literal holding a namespaced class name ('\Foo\Bar', 'Foo\Bar', "\\Foo\\Bar", '\Foo\Bar[]'): no path has a backslash. */
+const PHP_CLASS_STRING = /^(['"])(?:\\{1,2}[A-Za-z_]\w*(?:\\{1,2}[A-Za-z_]\w*)*|[A-Za-z_]\w*(?:\\{1,2}[A-Za-z_]\w*)+)(?:\[\])?\1$/;
+
 type TokenKind = "id" | "str" | "sym" | "num" | "punct";
 
 interface Token {
@@ -604,6 +607,9 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     for (let index = 0; index < args.length; index += 1) {
       const [from, to] = args[index]!;
       if (isVerbArg(from, to)) continue;
+      // A PHP string naming a class ('\DocuSign\eSign\Model\NewAccountSummary', the response type Swagger Codegen
+      // passes to callApi after the path) is never the path, though it reads as one word once its backslashes go.
+      if (language === "php" && to - from === 1 && tokens[from]!.kind === "str" && PHP_CLASS_STRING.test(sourceOf(from, to))) continue;
       const resolved = template(from, to, fn, calleeIndex);
       if (resolved !== undefined) {
         rawPath = resolved;
