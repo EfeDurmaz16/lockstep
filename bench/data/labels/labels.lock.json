@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "7fb5093e94b151c561b96c2a942cbb2d0f49c2feca8eedf410034bedacc69838",
+  "corpusHash": "e73f1ca4f6b64814f90cd9e88a52007370a64f938cac39a781cfe8e0a8fc4555",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -228,6 +228,7 @@
     "wire/reader/answer-keys/togethercomputer__together-py.json": "bfefb2b9d31e71627497d2ec9d16a81ab8ce7b40b0ccb571610cba3cecbf66e5",
     "wire/reader/answer-keys/togethercomputer__together-typescript.json": "77f8160ab832e3042f360e30b38112f9331be35796b3e3e6a092dbfef2c91f50",
     "wire/reader/answer-keys/vercel__sdk.json": "45c3dea8cd7d92110e4f4c08435e4a17b33d524fef1b82d2985efe47820edf07",
+    "wire/reader/claims-checked.json": "ceb10ed51bcc2833b43371dd0d4ff83343890a66896bfdd2358d3b1debfbc148",
     "wire/reader/cli-mcp.json": "31a6626eb223b04c22d9c055d01175d401dc62ad9c1b6c78430d2eeb729ce4d9",
     "wire/reader/handwritten/buyer/ably-pubsub-go.json": "ccb8132fc89539c4a3965c8098b37d907ef962994d555c9628ade2acd9a40d30",
     "wire/reader/handwritten/buyer/ably-pubsub-js.json": "7a946c71364ef6257c9a4ed5b9a9696674c8a71dff3685bb6259f11092a7768f",
@@ -252,7 +253,7 @@
     "wire/reader/handwritten/well-known/salesforce-mobilesdk-android.json": "3ae1c569d54e8426e90ce9d37d6e472ea249049cdd78ecdcfd8a76f16f988715",
     "wire/reader/handwritten/well-known/salesforcepy.json": "a381af0f1fc00b36c8a863b5878e482cf6a25f12dc2e9d39b1ee0173511a46c4",
     "wire/reader/handwritten/well-known/selection.json": "5af45052548acc643dd1a915539a6c1ee5e7c9a43d10761701a560871d201067",
-    "wire/reader/missing.json": "312d67afdf94aee4a5634562b1ea5446eb696d2a3026fe5a6dade990d6ef8544",
+    "wire/reader/missing.json": "580f9efd0f0d8aeca956dc1af76add0c02f2dc6a2e039c1f8d58831e0892ac28",
     "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
   }
 }
