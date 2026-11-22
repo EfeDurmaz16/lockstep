@@ -480,7 +480,47 @@ function scopeOf(ctx: RunContext): { rows: SourceRow[]; scope: string } | { miss
   };
 }
 
-const silentZero = (model: ReadModel): boolean => (model.requests ?? []).length === 0 && (model.unread ?? []).length === 0 && !model.abstain;
+/**
+ * The bench's own witness that a source sends HTTP, independent of the reader: a transport call in a source
+ * file outside tests, examples and vendored code (fetch(, axios, requests.get, httpx., http.NewRequest,
+ * Net::HTTP, curl_init, HttpClient and the like). Lexical and cheap; at most 4000 files of at most 1 MB.
+ */
+const TRANSPORT_CALL =
+  /\bfetch\s*\(|\baxios\b|\bgot\s*\(|\bXMLHttpRequest\b|\bhttps?\.request\s*\(|\brequests\.(?:get|post|put|patch|delete|head|request|Session)\b|\bhttpx\.|\burllib\.request\b|\baiohttp\.|\bhttp\.(?:NewRequest|NewRequestWithContext|Get|Post|Head|PostForm)\s*\(|\bNet::HTTP\b|\bFaraday\b|\bHTTParty\b|\bRestClient\b|\bcurl_init\s*\(|\bGuzzleHttp\\|\bHttpClient\b|\bOkHttpClient\b|\bHttpURLConnection\b|\bRestTemplate\b/;
+const WITNESS_SOURCE = /\.(?:[cm]?[jt]sx?|py|go|rb|php|java|kt|cs)$/;
+const WITNESS_SKIP = /(^|\/)(?:vendor|dist|build|out|target|tests?|__tests__|spec|specs|examples?|samples?|docs?|fixtures|testdata|e2e|\.[^/]+)(\/|$)|(\.test|\.spec|_test)\.[a-z]+$|(^|\/)test_[^/]*\.py$|\.d\.ts$|\.min\.js$/;
+
+export function transportWitness(dir: string): string | undefined {
+  if (!existsSync(dir)) return undefined;
+  const files = listFiles(dir, (rel) => WITNESS_SKIP.test(rel)).filter((rel) => WITNESS_SOURCE.test(rel)).slice(0, 4000);
+  for (const rel of files) {
+    let text: string;
+    try {
+      text = readFileSync(join(dir, rel), "utf8");
+    } catch {
+      continue;
+    }
+    if (text.length > 1_000_000) continue;
+    const match = TRANSPORT_CALL.exec(text);
+    if (match) return `${rel}:${text.slice(0, match.index).split("\n").length} ${match[0].trim()}`;
+  }
+  return undefined;
+}
+
+/**
+ * A silent zero: nothing read and nothing unread, with no reason at all, or with no-http-sites ("nothing that
+ * sends a request was found") while the bench's own witness finds a transport call in the source. The second
+ * half is what lets the row go red: the reader always names a reason when it reads nothing, so a row that
+ * accepted any reason could never fail (PagerDuty/pdjs read no-http-sites over src/common.ts:47 fetch(url, options)).
+ */
+function silentZeroOf(outcome: ReadOutcome): string | undefined {
+  const model = outcome.model;
+  if (!model || (model.requests ?? []).length > 0 || (model.unread ?? []).length > 0) return undefined;
+  if (!model.abstain) return "no abstain";
+  if (String(model.abstain.code) !== "no-http-sites" || !outcome.arg) return undefined;
+  const witness = transportWitness(outcome.arg);
+  return witness ? `no-http-sites, but ${witness}` : undefined;
+}
 
 export const fr15 = defineCriterion({
   id: "fleet-report/FR-15",
@@ -500,13 +540,16 @@ export const fr15 = defineCriterion({
     if ("missing" in scope) return ctx.unknown(`${scope.missing} is not committed yet`, [probe.evidence]);
     const outcomes = await readRows(ctx, scope.rows);
     const read = outcomes.filter((outcome) => outcome.result);
-    const silent = read.filter((outcome) => outcome.model && silentZero(outcome.model));
+    const why = new Map(read.map((outcome) => [outcome, silentZeroOf(outcome)] as const));
+    const silent = read.filter((outcome) => why.get(outcome) !== undefined);
+    const nothing = read.filter((outcome) => outcome.model && String(outcome.model.abstain?.code) === "no-http-sites");
     const noModel = read.filter((outcome) => !outcome.model);
-    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${scope.scope}: ${read.length} of ${outcomes.length} read, ${silent.length} silent zero reads, ${noModel.length} without a model` }];
-    for (const [group, cell] of countBy(read, (outcome) => groupOf(outcome.row), (outcome) => Boolean(outcome.model && silentZero(outcome.model)))) evidence.push({ kind: "result", summary: `${group}: ${cell.ok} silent zero reads of ${cell.n} read` });
+    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${scope.scope}: ${read.length} of ${outcomes.length} read, ${silent.length} silent zero reads (${nothing.length} said no-http-sites, each checked for a transport call), ${noModel.length} without a model` }];
+    for (const [group, cell] of countBy(read, (outcome) => groupOf(outcome.row), (outcome) => why.get(outcome) !== undefined)) evidence.push({ kind: "result", summary: `${group}: ${cell.ok} silent zero reads of ${cell.n} read` });
+    for (const outcome of silent.slice(0, 5)) evidence.push({ kind: "text", summary: `${outcome.row.id}: ${why.get(outcome)}` });
     const stopped = stoppedLine(outcomes);
     if (stopped) evidence.push({ kind: "text", summary: stopped });
-    if (silent.length) return ctx.fail(`${silent.length} source(s) end with 0 requests, 0 unread sites and no abstain: ${silent.slice(0, 5).map((outcome) => outcome.row.id).join(", ")}`, evidence);
+    if (silent.length) return ctx.fail(`${silent.length} source(s) end with 0 requests and 0 unread sites while they send HTTP: ${silent.slice(0, 5).map((outcome) => `${outcome.row.id} (${why.get(outcome)})`).join(", ")}`, evidence);
     if (stopped) return ctx.unknown(`no silent zero read on the sources read; ${stopped}`, evidence);
     if (noModel.length) return ctx.unknown(`no silent zero read; ${noModel.length} source(s) gave no model (FR-16 judges those), for example ${noModel[0]!.row.id}`, evidence);
     return ctx.pass(`no silent zero read on ${scope.scope} (${read.length} sources)`, evidence);
@@ -516,6 +559,20 @@ export const fr15 = defineCriterion({
       id: "silent-zero",
       describe: "read gives a model with 0 requests, 0 unread sites and no abstain on a smoke source",
       build: (fx) => readFixture(fx, { "corpus/reader-smoke.json": smokeOf(2) }, readDoc({ requests: [], unread: [], graphShare: 0 }), 0),
+    },
+    {
+      id: "no-http-sites-over-fetch",
+      describe: "read says no-http-sites with 0 requests and 0 unread sites on a source whose src/common.ts calls fetch(url, options)",
+      build: (fx) =>
+        readFixture(
+          fx,
+          {
+            "corpus/reader-smoke.json": smokeOf(1),
+            [`clones/org0__sdk-node@${"0".repeat(40)}/src/common.ts`]: "export function request(url: string, options: RequestInit = {}) {\n  return new Promise((resolve) => {\n    fetch(url, options).then(resolve);\n  });\n}\n",
+          },
+          readDoc({ requests: [], unread: [], graphShare: 0, abstain: { code: "no-http-sites", detail: "1 file read and nothing that sends a request was found" } }),
+          0,
+        ),
     },
   ],
 });
@@ -544,8 +601,12 @@ export const fr16 = defineCriterion({
     const untyped = read.filter((outcome) => outcome.model?.abstain && !(ABSTAIN_CODES as readonly string[]).includes(String(outcome.model.abstain.code)));
     const bad = new Set([...crash, ...slow, ...noModel, ...untyped]);
     const slowest = [...read].sort((a, b) => b.result.ms - a.result.ms).slice(0, 3);
+    // A read that hit the reader's own deadline or memory cap ends in time with a typed abstain, which is what
+    // this row asks; how many could not be read at all is said next to it, since that number moves with load.
+    const cutOff = read.filter((outcome) => ["timeout", "reader-failed"].includes(String(outcome.model?.abstain?.code)));
     const evidence: EvidenceRef[] = [
-      { kind: "timing", summary: `${scope.scope}: ${read.length} of ${outcomes.length} read; ${crash.length} crash exits, ${slow.length} over 60 s, ${noModel.length} without a model, ${untyped.length} with an untyped abstain; slowest ${slowest.map((outcome) => `${outcome.row.id} ${(outcome.result.ms / 1000).toFixed(1)} s`).join(", ") || "none"}` },
+      { kind: "timing", summary: `${scope.scope}: ${read.length} of ${outcomes.length} read; ${crash.length} crash exits, ${slow.length} over ${ENDS_WITHIN_MS / 1000} s, ${noModel.length} without a model, ${untyped.length} with an untyped abstain; slowest ${slowest.map((outcome) => `${outcome.row.id} ${(outcome.result.ms / 1000).toFixed(1)} s`).join(", ") || "none"}` },
+      { kind: "result", summary: `${cutOff.length} read(s) stopped by the reader's deadline or memory cap (abstain timeout or reader-failed)${cutOff.length ? `: ${cutOff.slice(0, 5).map((outcome) => `${outcome.row.id} ${String(outcome.model?.abstain?.code)}`).join(", ")}` : ""}` },
     ];
     for (const [group, cell] of countBy(read, (outcome) => groupOf(outcome.row), (outcome) => !bad.has(outcome))) evidence.push({ kind: "result", summary: `${group}: ${cell.ok} of ${cell.n} end in time with a model or a typed abstain` });
     for (const outcome of crash.slice(0, 4)) evidence.push(exitLine(`read ${outcome.row.id}`, outcome.result));
@@ -553,13 +614,13 @@ export const fr16 = defineCriterion({
     if (stopped) evidence.push({ kind: "text", summary: stopped });
     const problems = [
       crash.length ? `${crash.length} crash exit(s) (${crash.slice(0, 3).map((outcome) => `${outcome.row.id} ${outcome.result.timedOut ? "killed after 90 s" : outcome.result.exit === null ? "signal" : `exit ${outcome.result.exit}`}`).join(", ")})` : "",
-      slow.length ? `${slow.length} over 60 s (${slow.slice(0, 3).map((outcome) => outcome.row.id).join(", ")})` : "",
+      slow.length ? `${slow.length} over ${ENDS_WITHIN_MS / 1000} s (${slow.slice(0, 3).map((outcome) => outcome.row.id).join(", ")})` : "",
       noModel.length ? `${noModel.length} ended with no model (${noModel.slice(0, 3).map((outcome) => outcome.row.id).join(", ")})` : "",
       untyped.length ? `${untyped.length} abstain with no AbstainCode (${untyped.slice(0, 3).map((outcome) => `${outcome.row.id}: ${String(outcome.model?.abstain?.code)}`).join(", ")})` : "",
     ].filter(Boolean);
     if (problems.length) return ctx.fail(problems.join("; "), evidence);
     if (stopped) return ctx.unknown(`every source read ends in time with a model or a typed abstain; ${stopped}`, evidence);
-    return ctx.pass(`all ${read.length} sources of ${scope.scope} end inside 60 s with a model or a typed abstain, 0 crash exits`, evidence);
+    return ctx.pass(`all ${read.length} sources of ${scope.scope} end inside ${ENDS_WITHIN_MS / 1000} s with a model or a typed abstain, 0 crash exits; ${cutOff.length} of them stopped by the reader's deadline or memory cap`, evidence);
   },
   redFixtures: [
     {
