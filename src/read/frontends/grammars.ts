@@ -1,25 +1,33 @@
 // The pinned tree-sitter grammars, loaded in process from their WebAssembly files: the runtime
-// (web-tree-sitter) and one grammar package per language. Each file's sha256 is checked against the
-// value pinned here before it is loaded, so a changed package is refused, not run. A grammar that is
-// missing, changed or of an ABI the runtime refuses is a typed result, never a throw: the files of
-// that language are listed as skipped (grammar-missing) and the language abstains unsupported-language.
-// Landing A pins Python and Go; landing B adds Java, PHP, Ruby and C# rows keyed by LanguageId.
+// (web-tree-sitter, an installed dependency) and one grammar file per language. The grammar files are
+// copied byte for byte from their npm packages into vendor/tree-sitter (with each package's license)
+// and ship inside Lockstep's own package: the grammar packages run a native build at install, which
+// pnpm 11 refuses in a consumer's project, and the reader only ever needed their .wasm file. Each
+// file's sha256 is checked against the value pinned here before it is loaded, so a changed file is
+// refused, not run. A grammar that is missing, changed or of an ABI the runtime refuses is a typed
+// result, never a throw: the files of that language are listed as skipped (grammar-missing) and the
+// language abstains unsupported-language. Landing A pins Python and Go; landing B adds Java, PHP,
+// Ruby and C# rows keyed by LanguageId. To update a grammar: install the new package version in a
+// scratch folder, copy its .wasm and LICENSE into vendor/tree-sitter, and change the row's version and sha256.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Language, Parser } from "web-tree-sitter";
 import { languageInfo, type LanguageId } from "../../lang.js";
+import { packageRoot } from "../../package-root.js";
 import type { SourceFile } from "../files.js";
 import type { SkippedFile } from "../model.js";
 
 export interface WasmPin {
-  /** npm package that ships the file, exact version as package.json pins it. */
+  /** npm package the file comes from, exact version: installed (the runtime) or copied into vendor/tree-sitter. */
   package: string;
   version: string;
-  /** File inside the package. */
+  /** File inside the package, or inside vendor/tree-sitter when vendored. */
   file: string;
   sha256: string;
+  /** The file ships in Lockstep's own package under vendor/tree-sitter instead of an installed package. */
+  vendored?: boolean;
 }
 
 /** The runtime every grammar runs on. */
@@ -27,9 +35,12 @@ export const RUNTIME_PIN: WasmPin = { package: "web-tree-sitter", version: "0.27
 
 /** One grammar per language the tree-sitter frontend reads. A language with no row has no grammar yet. */
 export const GRAMMAR_PINS: Readonly<Partial<Record<LanguageId, WasmPin>>> = {
-  python: { package: "tree-sitter-python", version: "0.25.0", file: "tree-sitter-python.wasm", sha256: "16108b50df4ee9a30168794252ab55e7c93bfc5765d7fa0aa3e335752c515f47" },
-  go: { package: "tree-sitter-go", version: "0.25.0", file: "tree-sitter-go.wasm", sha256: "9504573f352b20be7f2f1911754d710622aedc15afff16d5ed8fb5645681aee7" },
+  python: { package: "tree-sitter-python", version: "0.25.0", file: "tree-sitter-python.wasm", sha256: "16108b50df4ee9a30168794252ab55e7c93bfc5765d7fa0aa3e335752c515f47", vendored: true },
+  go: { package: "tree-sitter-go", version: "0.25.0", file: "tree-sitter-go.wasm", sha256: "9504573f352b20be7f2f1911754d710622aedc15afff16d5ed8fb5645681aee7", vendored: true },
 };
+
+/** The folder the vendored grammar files ship in, at the package root (listed in package.json files). */
+export const VENDOR_DIR = join(packageRoot(), "vendor", "tree-sitter");
 
 export type GrammarResult =
   | { ok: true; language: LanguageId; grammar: Language; parser: Parser }
@@ -52,14 +63,14 @@ function packageDir(name: string): string | undefined {
 
 /** The pinned file's bytes, or why they cannot be used. */
 function pinnedBytes(pin: WasmPin): { ok: true; bytes: Uint8Array } | { ok: false; detail: string } {
-  const dir = packageDir(pin.package);
+  const dir = pin.vendored ? VENDOR_DIR : packageDir(pin.package);
   if (!dir) return { ok: false, detail: `${pin.package}@${pin.version} is not installed` };
   const path = join(dir, pin.file);
   let bytes: Buffer;
   try {
     bytes = readFileSync(path);
   } catch {
-    return { ok: false, detail: `${pin.package}@${pin.version} has no ${pin.file}` };
+    return { ok: false, detail: pin.vendored ? `${pin.file} (${pin.package}@${pin.version}) is not in ${VENDOR_DIR}` : `${pin.package}@${pin.version} has no ${pin.file}` };
   }
   const digest = createHash("sha256").update(bytes).digest("hex");
   if (digest !== pin.sha256) return { ok: false, detail: `${pin.package}/${pin.file} has sha256 ${digest.slice(0, 12)}, not the pinned ${pin.sha256.slice(0, 12)}` };

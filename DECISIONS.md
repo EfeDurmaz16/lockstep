@@ -1256,26 +1256,38 @@ Added, exact-pinned in `dependencies`:
 | Package | Version | Unpacked | License | What is used |
 | --- | --- | --- | --- | --- |
 | `web-tree-sitter` | 0.27.2 | 4.7 MB | MIT | the runtime and `web-tree-sitter.wasm` |
-| `tree-sitter-python` | 0.25.0 | 7.5 MB | MIT | `tree-sitter-python.wasm` (458 KB) only |
-| `tree-sitter-go` | 0.25.0 | 3.8 MB | MIT | `tree-sitter-go.wasm` (217 KB) only |
 
-The two grammar packages also bring `node-addon-api` 8.9.2 (420 KB) and `node-gyp-build` 4.8.4
-(14 KB) for a native addon Lockstep never loads. Their install script is denied in
-`pnpm-workspace.yaml` (`allowBuilds: false`), so nothing is compiled at install time. Everything runs
-in process as WebAssembly: no child process, no native build, the same on every OS.
+Vendored, copied byte for byte from the npm packages into `vendor/tree-sitter/` with each package's
+license (amended 2026-11-22):
 
-`src/read/frontends/grammars.ts` reads each `.wasm` file from `node_modules`, checks its sha256
-against the value pinned in that file, and only then loads it; the runtime is handed the checked
-bytes and never locates its own file. A grammar that is not installed, whose file changed, or whose
-ABI the runtime refuses is a typed result, not a throw: the files of that language are listed as
-skipped with reason `grammar-missing` and the language abstains `unsupported-language`. Other
-languages are read as before. Raising a version means updating the pin and its sha256 in the same
-commit. Checked on Node 26.7.0 and Node 22.23.2 by `test/read-grammars.test.ts`.
+| From package | Version | License | File |
+| --- | --- | --- | --- |
+| `tree-sitter-python` | 0.25.0 | MIT | `tree-sitter-python.wasm` (458 KB) |
+| `tree-sitter-go` | 0.25.0 | MIT | `tree-sitter-go.wasm` (217 KB) |
+
+The first build installed the two grammar packages as dependencies. They declare a native install
+script (`node-gyp-build`, with `node-addon-api`) for an addon Lockstep never loads. This repository
+denied it in `pnpm-workspace.yaml`, but a consumer's project has no such row, and pnpm 11 stops the
+install with `ERR_PNPM_IGNORED_BUILDS`, so the packed tarball could not be installed
+(`test/install.test.ts`). The reader only ever needed the two `.wasm` files (675 KB of 11 MB of
+packages), so Lockstep ships them itself and both packages and their two dependencies are gone. The
+grammar bytes and their sha256 pins did not change. Everything runs in process as WebAssembly: no
+child process, no native build, the same on every OS.
+
+`src/read/frontends/grammars.ts` reads the runtime's `.wasm` from `node_modules` and each grammar's
+from `vendor/tree-sitter`, checks its sha256 against the value pinned in that file, and only then
+loads it; the runtime is handed the checked bytes and never locates its own file. A grammar that is
+missing, whose file changed, or whose ABI the runtime refuses is a typed result, not a throw: the
+files of that language are listed as skipped with reason `grammar-missing` and the language abstains
+`unsupported-language`. Other languages are read as before. Raising a grammar version means
+installing the new package in a scratch folder, copying its `.wasm` and license into
+`vendor/tree-sitter`, and updating the pin and its sha256 in the same commit. Checked on Node 26.7.0
+and Node 22.23.2 by `test/read-grammars.test.ts`.
 
 Considered: `@vscode/tree-sitter-wasm` 0.3.1 (22.1 MB, every grammar in one package). Not chosen:
-it is larger than the three packages above together, and one package means the grammars cannot be
-pinned or raised one at a time. What would flip it: an official grammar package that stops shipping
-its `.wasm` file.
+it is larger than the runtime and the grammar packages together, and one package means the grammars
+cannot be pinned or raised one at a time. What would flip vendoring: a grammar package that ships its
+`.wasm` file without an install script.
 
 ## The fleet report asks the reader, in one bounded seam (2026-11-18, founder default D4)
 

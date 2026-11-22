@@ -1,5 +1,7 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GRAMMAR_PINS, grammarSkipped, loadGrammar } from "../src/read/frontends/grammars.js";
+import { GRAMMAR_PINS, grammarSkipped, loadGrammar, VENDOR_DIR } from "../src/read/frontends/grammars.js";
 
 const PYTHON = [
   "class Emails:",
@@ -48,6 +50,22 @@ describe("tree-sitter grammars", () => {
     const changed = await loadGrammar("python", { python: { ...GRAMMAR_PINS.python!, sha256: "f".repeat(64) } });
     expect(changed).toMatchObject({ ok: false, reason: "grammar-missing" });
     expect(changed.ok ? "" : changed.detail).toMatch(/^tree-sitter-python\/tree-sitter-python\.wasm has sha256 16108b50df4e, not the pinned ffffffffffff$/);
+  });
+
+  it("loads the grammars from the vendored files, not from an installed grammar package", async () => {
+    // The grammar packages run a native build at install, which pnpm 11 refuses in a consumer's
+    // project; Lockstep ships their .wasm files itself, so neither package is a dependency.
+    const manifest = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { dependencies?: Record<string, string>; files?: string[] };
+    for (const pin of Object.values(GRAMMAR_PINS)) {
+      expect(pin!.vendored).toBe(true);
+      expect(manifest.dependencies?.[pin!.package]).toBeUndefined();
+      expect(existsSync(join(VENDOR_DIR, pin!.file))).toBe(true);
+      expect(existsSync(join(VENDOR_DIR, `LICENSE-${pin!.package}`))).toBe(true);
+    }
+    expect(manifest.files).toContain("vendor/tree-sitter");
+    const gone = await loadGrammar("go", { go: { ...GRAMMAR_PINS.go!, file: "not-there.wasm" } });
+    expect(gone).toMatchObject({ ok: false, reason: "grammar-missing" });
+    expect(gone.ok ? "" : gone.detail).toMatch(/^not-there\.wasm \(tree-sitter-go@0\.25\.0\) is not in /);
   });
 
   it("lists the files of a language with a missing grammar as skipped", async () => {
