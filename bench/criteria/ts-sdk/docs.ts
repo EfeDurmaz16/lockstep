@@ -9,13 +9,14 @@
 // (scope.ts). v1 failed openai-node for an AGENTS.md, an api.md and tests that live in its repository.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { defineCriterion } from "../../core/criterion.js";
+import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFiles, writeFile } from "../../core/mutation.js";
 import { listFiles } from "../../core/paths.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { kitSpec, regenerate } from "../mcp/regen.js";
 import { releaseNotes, removeResponseField, wordPattern } from "./changeflow.js";
 import { packageJson } from "./client.js";
+import { readDeclarations } from "./decl.js";
 import { ref } from "./refs.js";
 import { packageOnly, readRoots, repoScope } from "./scope.js";
 
@@ -98,6 +99,27 @@ function rootFiles(roots: string[], names: (root: string) => string[]): Array<{ 
 
 const RELEASE_HEADING = /^#{1,3}\s*\[?v?\d+\.\d+\.\d+/;
 
+/** Names in a declared return type that are not the type itself: promise, page and stream wrappers and platform types. */
+const TYPE_WRAPPERS = new Set(["Promise", "APIPromise", "PagePromise", "Array", "ReadonlyArray", "Record", "Response", "Stream", "Blob", "Uint8Array", "ArrayBuffer", "ReadableStream", "AsyncIterable", "AsyncIterableIterator", "Partial", "Omit", "Pick", "Date", "Buffer", "File", "Object", "Headers"]);
+
+/**
+ * The named response types of the subject's bound methods, read from its declarations: the identifiers
+ * of each method's declared return type, without wrappers, namespace qualifiers (Stripe.Customer is
+ * Customer) and generic heads. Undefined when the declarations cannot be read.
+ */
+async function responseTypeNames(ctx: RunContext): Promise<string[] | undefined> {
+  const rows = (ctx.subject.manifest?.operations ?? []).filter((row) => row.ts?.kind === "ts");
+  if (!rows.length) return undefined;
+  const answer = await readDeclarations(ctx, { signatures: rows.map((row) => ({ key: row.key, path: (row.ts as { path: string[] }).path })) });
+  if ("failed" in answer) return undefined;
+  const names = new Set<string>();
+  for (const read of Object.values(answer.signatures)) {
+    if ("error" in read) continue;
+    for (const signature of read) for (const match of signature.returns.matchAll(/\b([A-Z][A-Za-z0-9_]*)\b(?!\s*[.<])/g)) if (!TYPE_WRAPPERS.has(match[1]!)) names.add(match[1]!);
+  }
+  return [...names];
+}
+
 export const d3 = defineCriterion({
   id: "ts-sdk/D3",
   area: "ts-sdk",
@@ -109,11 +131,19 @@ export const d3 = defineCriterion({
   // removed (generate --previous, the documented change flow) and its CHANGELOG.md or MIGRATION.md must
   // name that field as breaking and give a migration note; an exemplar's CHANGELOG.md must have release
   // headings with entries under the latest, and migration notes when it announces a breaking change.
-  version: 2,
+  // v3: the types half reads the rule ("every method and type with links"): the response types of the
+  // bound methods, read from the declarations, must be named in the reference and at least one must be
+  // a link or have an entry of its own. v2 accepted any page with the word Type in it, so a parameter
+  // table's "Type" column counted as a types reference (the gap the regrade report names: "No types
+  // reference").
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
+  // A large kit is regenerated once and its declarations are read once (OpenAI: 388 methods; 91 s for
+  // the regeneration alone before v3), which does not fit the tier's default deadline on a busy machine.
+  timeoutMs: 420_000,
   subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.openai("api.md", undefined, "every method and type with links"), ref.sentry("develop-docs/sdk/getting-started/standards/api-architecture.mdx", 106, "BREAKING CHANGE changelog entries with migration notes")],
   applies(ctx) {
@@ -139,7 +169,23 @@ export const d3 = defineCriterion({
     const gaps: string[] = [];
     const unknowns: string[] = [];
     if (listed.length < methods.length) gaps.push(`${methods.length - listed.length} methods missing from the reference`);
-    if (!/\binterface\b|\btype\b|Types?\b/.test(text)) gaps.push("no types reference");
+    // "every method and type with links": the response types of the bound methods, read from the
+    // declarations, must be named in the reference, and at least one must be a link or have an entry
+    // (a heading) of its own. When the declarations cannot be read the half falls back to a word test.
+    const types = await responseTypeNames(ctx);
+    if (!types) {
+      if (!/\binterface\b|\btype\b|Types?\b/.test(text)) gaps.push("no types reference");
+    } else if (types.length) {
+      const raw = references.map((entry) => entry.text).join("\n");
+      const named = types.filter((name) => new RegExp(`\\b${name}\\b`).test(text));
+      const linked = named.filter((name) => new RegExp(`\\[[^\\]\\n]*\\b${name}\\b[^\\]\\n]*\\]\\(|<a\\b[^>]*>[^<]*\\b${name}\\b[^<]*</a>|^#{1,6}\\s.*\\b${name}\\b`, "m").test(raw));
+      evidence.push({ kind: "file", summary: `response types of the bound methods: ${types.length}; named in the reference: ${named.length}; linked or with an entry of their own: ${linked.length}` });
+      if (named.length === 0) gaps.push("no types reference");
+      else {
+        if (named.length < types.length) gaps.push(`${types.length - named.length} of ${types.length} response types are not in the reference (${types.filter((name) => !named.includes(name)).slice(0, 3).join(", ")})`);
+        if (linked.length === 0) gaps.push("the reference names the response types but gives none a link or an entry of its own");
+      }
+    }
     if (!references.some((entry) => /\]\([^)\s]+\)|<a\s[^>]*href=|https?:\/\//i.test(entry.text))) gaps.push("the reference has no links");
 
     // The changelog after a change: measured through the kit's own generator, read on an exemplar.
@@ -192,12 +238,18 @@ export const d3 = defineCriterion({
   ],
 });
 
+/** Folders a skill search does not enter: dependencies, build output and vendored sources. */
+const SKIP_FOR_SKILLS = (path: string): boolean => /(^|\/)(node_modules|dist|build|vendor|\.venv|\.git)(\/|$)/.test(path);
+
 export const ag1 = defineCriterion({
   id: "ts-sdk/Ag1",
   area: "ts-sdk",
   // v2: the rule is about "the repo and package": the package and the subject root are read, and on a
   // package-only exemplar a piece the package does not carry is unknown (scope.ts), not fail.
-  version: 2,
+  // v3: agent skills are found wherever the tree keeps them (any SKILL.md), not only under a top-level
+  // skills/ folder, which is the layout Lockstep writes; a repo that keeps them under .claude/skills/ or
+  // .agents/skills/ was read as having none.
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -213,7 +265,9 @@ export const ag1 = defineCriterion({
     const scope = repoScope(ctx);
     const has = (file: string) => roots.some((root) => existsSync(join(root, file)) && readFileSync(join(root, file), "utf8").trim().length >= 200);
     const agents = has("AGENTS.md");
-    const skills = roots.flatMap((root) => listFiles(join(root, "skills")).filter((file) => /SKILL\.md$/.test(file)));
+    // A skill is a SKILL.md wherever the repo or package keeps its skills (skills/, .claude/skills/,
+    // .agents/skills/, .github/skills/ ...), counted once per file.
+    const skills = [...new Set(roots.flatMap((root) => listFiles(root, SKIP_FOR_SKILLS).filter((file) => /(^|\/)SKILL\.md$/.test(file)).map((file) => resolve(root, file))))];
     const surface = ["api.md", "llms.txt", "llms-full.txt"].filter(has).concat(roots.some((root) => existsSync(join(root, "surface-manifest.json"))) ? ["surface-manifest.json"] : []);
     const evidence: EvidenceRef[] = [{ kind: "file", summary: `AGENTS.md ${agents ? "present" : "absent"}; ${skills.length} skills; machine-readable surface: ${surface.join(", ") || "none"}` }];
     if (!agents) return scope === "package" ? ctx.unknown(packageOnly("an AGENTS.md for coding agents"), evidence) : ctx.fail("no AGENTS.md for coding agents", evidence);

@@ -1,5 +1,5 @@
 # Red-fixture spec for ts-sdk/E4, S3, S4 and T5: a small file API with a multipart upload, a binary
-# download, an int64 size and declared 4xx error models. Every row it serves reads its operations by
+# download, an int64 size, a decimal cost and declared 4xx error models. Every row it serves reads its operations by
 # property (a binary body, a binary response, an int64 field, a 4xx schema), never by name.
 openapi: 3.0.3
 info:
@@ -20,6 +20,7 @@ components:
         id: { type: string }
         name: { type: string }
         size: { type: integer, format: int64, description: Size in bytes; can exceed 2^53 for archives. }
+        storage_cost: { type: string, format: decimal, description: Monthly storage cost as a decimal string; never a float. }
     MediaFileList:
       type: object
       required: [data]

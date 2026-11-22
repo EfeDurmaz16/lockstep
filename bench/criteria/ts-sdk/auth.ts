@@ -10,11 +10,13 @@ import { startRecordingServer, type OpBinding } from "../../../src/wirekit/index
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile, writeFile } from "../../core/mutation.js";
+import { roleWhere, type RoleBinding } from "../../core/roles.js";
 import { deref, specOperation, specWebhookEvents, type SpecModel } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { tsBinding, tsProbe, tsWorker } from "./probe.js";
 import { ref } from "./refs.js";
+import { namedRoleWhere } from "./specread.js";
 import { packageRootOf, tsPackage } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
@@ -54,6 +56,29 @@ function schemeOf(model: SpecModel, raw: unknown, name: string): { name: string;
   }
 }
 
+/** The scheme names an operation requires: its own security requirement, else the document's. */
+function requiredSchemes(model: SpecModel, opKey: string): string[] {
+  const root = isJson(model.root) ? model.root : {};
+  const op = specOperation(model, opKey.split("#")[0]!);
+  const raw = op && isJson(root.paths) && isJson(root.paths[op.path]) ? (root.paths[op.path] as Json)[op.method.toLowerCase()] : undefined;
+  const requirement = (isJson(raw) && Array.isArray(raw.security) ? raw.security : Array.isArray(root.security) ? root.security : []) as unknown[];
+  return requirement.flatMap((entry) => (isJson(entry) ? Object.keys(entry) : []));
+}
+
+/**
+ * A bound operation that requires the named scheme: on a kit a get or list found in its manifest
+ * (roleWhere); on an exemplar one of its usual roles, else the role its roles.json names for the scheme
+ * ("scheme:<name>", bench.roles/v1 keeps any role key). Undefined when no bound operation requires it.
+ */
+function roleRequiring(ctx: Pick<RunContext, "role" | "subject" | "spec">, model: SpecModel, name: string): RoleBinding | undefined {
+  const test = (opKey: string): boolean => requiredSchemes(model, opKey).includes(name);
+  for (const role of ["get", "list"] as const) {
+    const found = roleWhere(ctx, role, test);
+    if (found && test(found.opKey)) return found;
+  }
+  return namedRoleWhere<RoleBinding>(ctx, ["create", "delete", `scheme:${name}`], test);
+}
+
 /** Credential options and return shapes tried for a rotating credential, most common first. */
 const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
   { option: "apiKey", shape: "str" },
@@ -67,10 +92,14 @@ const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
 // placement half was never read. The default credential is placed right when it lands where any scheme
 // the operation's security requirement names puts it (OpenAPI lists alternatives: Stripe accepts basic
 // or bearer), not only the first declared one.
+// v3: every other declared scheme is exercised through a bound operation that requires it (roleRequiring).
+// v2 said partial whenever the API declared more schemes than the called operation accepts, which reported
+// a part that was never measured as a part that does not hold; a scheme that cannot be exercised is now
+// unknown, one that no operation requires is left out, and one that is exercised counts.
 export const a2 = defineCriterion({
   id: "ts-sdk/A2",
   area: "ts-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -99,6 +128,8 @@ export const a2 = defineCriterion({
 
     // The default credential lands where a scheme the operation's requirement names says.
     let placement: boolean | undefined;
+    const exercised: string[] = [];
+    const unmeasured: string[] = [];
     const candidates = schemes?.some((entry) => entry.required) ? schemes.filter((entry) => entry.required) : schemes?.slice(0, 1) ?? [];
     const scheme = candidates[0];
     if (scheme) {
@@ -117,6 +148,29 @@ export const a2 = defineCriterion({
       const hit = request ? candidates.find(placed) : undefined;
       if (request) placement = Boolean(hit);
       evidence.push({ kind: "wire", summary: `the operation accepts ${candidates.map((entry) => `${entry.name} (${entry.kind}${entry.in ? ` in ${entry.in}` : ""})`).join(" or ")}: ${hit ? `the credential is where ${hit.name} puts it` : "the credential is where none of them puts it"}` });
+      // Every other declared scheme: a bound operation that requires it is called with the subject's
+      // configured credentials, and a credential must land where that scheme puts it. A scheme no
+      // operation of the spec requires has nothing to exercise. One that no bound operation requires, or
+      // whose credential the subject's configuration does not carry, is not measured (unknown, not partial).
+      const model = ctx.spec()!;
+      for (const other of schemes!.filter((entry) => !candidates.includes(entry))) {
+        if (!model.operations.some((op) => requiredSchemes(model, op.key).includes(other.name))) {
+          evidence.push({ kind: "text", summary: `${other.name}: declared, required by no operation of the spec` });
+          continue;
+        }
+        const bound = roleRequiring(ctx, model, other.name);
+        if (!bound || !tsBinding(ctx.subject, bound.opKey)) {
+          unmeasured.push(`${other.name} (no bound operation requires it)`);
+          continue;
+        }
+        const call = await worker.call(bound.opKey, bound.args, "call", { script: { steps: [{ match: bound.match, respond: [bound.ok()] }] } });
+        const sentRequest = call.wire[0]?.request;
+        const header = (name: string) => sentRequest?.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
+        const there = Boolean(sentRequest) && (other.kind === "bearer" ? /^Bearer bench-canary/.test(header("authorization")) : other.kind === "basic" ? /^Basic /.test(header("authorization")) : other.in === "query" && other.wire ? (new URLSearchParams(sentRequest!.query).get(other.wire)?.startsWith("bench-canary") ?? false) : other.in === "cookie" && other.wire ? header("cookie").includes(`${other.wire}=bench-canary`) : other.wire ? header(other.wire).startsWith("bench-canary") : false);
+        evidence.push({ kind: "wire", summary: `${other.name} (${other.kind}${other.in ? ` in ${other.in}` : ""}) on ${bound.opKey}: ${there ? "a configured credential is where the scheme puts it" : sentRequest ? "no configured credential is where the scheme puts it" : "the call sent no request"}` });
+        if (there) exercised.push(other.name);
+        else unmeasured.push(`${other.name} (${bound.opKey} carried no configured credential where the scheme puts it; the subject's configuration names no option for it)`);
+      }
     }
 
     // A function credential is called again for every call and every attempt.
@@ -141,9 +195,9 @@ export const a2 = defineCriterion({
     const gaps: string[] = [];
     if (!rotation.attempts) gaps.push("a retry reuses the first attempt's credential");
     if (placement === undefined) gaps.push(schemes ? "the scheme placement could not be read (the call sent no request)" : "the scheme placement could not be read (no spec is pinned for this subject)");
-    if ((schemes?.length ?? 0) > candidates.length) gaps.push(`only the ${candidates.length} scheme${candidates.length === 1 ? "" : "s"} the called operation accepts of ${schemes!.length} declared ones ${candidates.length === 1 ? "was" : "were"} exercised`);
     if (gaps.length) return ctx.partial(`${rotation.form} refreshes per call; ${gaps.join("; ")}`, evidence);
-    return ctx.pass(`the declared scheme is placed as the spec says and ${rotation.form} is called per call and per attempt`, evidence);
+    if (unmeasured.length) return ctx.unknown(`${rotation.form} refreshes per call and per attempt and the called operation's scheme is placed as the spec says; not measured: ${unmeasured.join("; ")}`, evidence);
+    return ctx.pass(`${exercised.length ? `all ${candidates.length + exercised.length} declared schemes that operations require are placed as the spec says (${[...candidates.map((entry) => entry.name), ...exercised].join(", ")})` : "the declared scheme is placed as the spec says"} and ${rotation.form} is called per call and per attempt`, evidence);
   },
   redFixtures: [
     {
