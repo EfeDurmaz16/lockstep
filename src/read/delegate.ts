@@ -11,7 +11,7 @@ import { regionOf, type ProducerOutput } from "./assemble.js";
 import type { SourceFile } from "./files.js";
 import { hasNameGuess, requestId, type MethodNode, type RequestFact, type SdkModel, type SourceRef, type UnreadSite } from "./model.js";
 import { lexSource } from "./lex.js";
-import { commandIndex, type CliCommand } from "./tables.js";
+import { commandIndex, commandMethodTable, type CliCommand } from "./tables.js";
 
 export interface DelegationResult extends ProducerOutput {
   /** Calls into a sibling SDK that did not resolve to a method of its model. */
@@ -440,19 +440,9 @@ function commandsAt(commands: readonly CliCommand[], site: SourceRef, impl: stri
  * calls stayed unresolved keeps them as its unread count.
  */
 function commandMethods(commands: readonly CliCommand[], result: DelegationResult): MethodNode[] {
-  const byPath = new Map<string, MethodNode>();
-  const methodOf = (command: CliCommand): MethodNode => {
-    const callPath = command.path.join(" ");
-    let method = byPath.get(callPath);
-    if (!method) byPath.set(callPath, (method = { callPath, impl: command.handler ?? `${command.file}:${command.line}`, params: [], requests: [], unread: 0 }));
-    return method;
-  };
-  for (const fact of result.requests) {
-    for (const command of commandsAt(commands, fact.site, fact.impl)) {
-      const method = methodOf(command);
-      if (!method.requests.includes(fact.id)) method.requests.push(fact.id);
-    }
-  }
-  for (const site of result.unread) for (const command of commandsAt(commands, site.site, site.impl)) methodOf(command).unread += 1;
-  return [...byPath.values()];
+  const methods = commandMethodTable();
+  const implOf = (command: CliCommand): string => command.handler ?? `${command.file}:${command.line}`;
+  for (const fact of result.requests) for (const command of commandsAt(commands, fact.site, fact.impl)) methods.add(command.path, implOf(command), { request: fact.id });
+  for (const site of result.unread) for (const command of commandsAt(commands, site.site, site.impl)) methods.add(command.path, implOf(command), { unread: true });
+  return methods.nodes();
 }

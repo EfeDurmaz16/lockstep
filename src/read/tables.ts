@@ -1236,17 +1236,33 @@ function commandMethods(files: readonly SourceFile[], named: ReadonlyArray<{ row
     }
     for (const [id, list] of commandPaths(scan)) paths.set(id, list);
   }
-  const byPath = new Map<string, MethodNode>();
+  const methods = commandMethodTable();
   for (const { row, file, id, unreadSite } of named) {
     const command = row.command!;
     const candidates = command.kind === "word" ? (paths.get(nodeId(file.rel, row.container!)) ?? []).filter((path) => path.length >= 2) : [command.words];
-    for (const path of candidates) {
+    for (const path of candidates) methods.add(path, row.impl, { ...(id ? { request: id } : {}), unread: unreadSite });
+  }
+  return methods.nodes();
+}
+
+/**
+ * One MethodNode per command path (its words joined by spaces, as a user types them), collecting the
+ * request ids and unread sites given for it. The first impl given for a path names it. Shared by the
+ * table rows and the delegated calls (delegate.ts).
+ */
+export function commandMethodTable(): {
+  add(path: readonly string[], impl: string, entry: { request?: string; unread?: boolean }): void;
+  nodes(): MethodNode[];
+} {
+  const byPath = new Map<string, MethodNode>();
+  return {
+    add(path, impl, entry) {
       const callPath = path.join(" ");
       let method = byPath.get(callPath);
-      if (!method) byPath.set(callPath, (method = { callPath, impl: row.impl, params: [], requests: [], unread: 0 }));
-      if (id && !method.requests.includes(id)) method.requests.push(id);
-      if (unreadSite) method.unread += 1;
-    }
-  }
-  return [...byPath.values()];
+      if (!method) byPath.set(callPath, (method = { callPath, impl, params: [], requests: [], unread: 0 }));
+      if (entry.request !== undefined && !method.requests.includes(entry.request)) method.requests.push(entry.request);
+      if (entry.unread) method.unread += 1;
+    },
+    nodes: () => [...byPath.values()],
+  };
 }
