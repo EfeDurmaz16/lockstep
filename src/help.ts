@@ -93,9 +93,10 @@ function orgHelp(): string {
 Facts about what a company ships for developers: its SDKs, CLIs and MCP
 servers, found on GitHub and the package registries. Each fact names what two
 files or two answers state, with two links to check it; no judgment, no score.
-Nothing is cloned by default and nothing is sent to the company's API unless
---probe is given. Without a GitHub token GitHub allows about 60 REST calls an
-hour; one org takes about 15 to 45.
+No repository is cloned in full by default (a file tree the REST API does not
+give whole is listed through a blobless partial clone), and nothing is sent to
+the company's API unless --probe is given. Without a GitHub token GitHub allows
+about 60 REST calls an hour; one org takes about 15 to 45.
 
 Flags:
 ${flags.join("\n")}

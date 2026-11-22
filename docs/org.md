@@ -1,6 +1,6 @@
 # lockstep org
 
-`lockstep org` takes a company and returns facts about what it ships for developers: its SDKs, CLIs and MCP servers, found from public data, with two links behind every fact. It needs no spec, no account and no clone.
+`lockstep org` takes a company and returns facts about what it ships for developers: its SDKs, CLIs and MCP servers, found from public data, with two links behind every fact. It needs no spec, no account and no full clone.
 
 ```bash
 pnpm lockstep org jotform
