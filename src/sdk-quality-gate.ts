@@ -563,16 +563,20 @@ function boundProof(report: ArtifactProofReport, artifactManifestSha256: string)
 
 /**
  * The inputs `lockstep generate` resolves for a registry kit (src/kit/inputs.ts, the one options builder): its
- * project file, its spec text and its source lock, with the product planner defaults.
+ * project file, its spec text and its source lock. One setting differs: resources stay flat unless the project
+ * or the lock says otherwise. The public-surface check (sdk-quality-surface.ts) reads flat resource coordinates
+ * only. On a nested kit it counts the deprecated flat aliases as unplanned coordinates and reads a nested
+ * namespace (orders.items) as a path-fragment pseudo-resource, so it cannot grade nested names yet.
  */
 function generationInputs(project: ProjectConfig | undefined, input: string, specText: string, lockText: string | undefined): GenerationInputs {
-  return inputsOf(lockText !== undefined ? { lock: lockText } : {}, {
+  const inputs = inputsOf(lockText !== undefined ? { lock: lockText } : {}, {
     cwd: dirname(input),
     project: project ?? null,
     specOverride: input,
     specText,
     sanitizeIds: true,
   });
+  return { ...inputs, client: { defaultNesting: "flat", ...inputs.client } };
 }
 
 function failedCheck(id: SdkQualityCheckId, error: unknown): SdkQualityCheck {
