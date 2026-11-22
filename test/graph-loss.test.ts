@@ -7,10 +7,11 @@ import { graphOfDocument, lowerApi } from "../src/graph/lower.js";
 import type { ApiGraph } from "../src/graph/types.js";
 import { loadApi } from "../src/source/load.js";
 import { fixtureSpecs } from "./support/graph-diff.js";
-import { undiagnosedLoss, untypedSites } from "./support/graph-loss.js";
+import { typeDroppedSites, undiagnosedLoss, untypedSites } from "./support/graph-loss.js";
 
-function graphOf(file: string): ApiGraph {
-  return graphOfDocument(loadApi(file, { text: readFileSync(file, "utf8") }));
+function loaded(file: string): { graph: ApiGraph; root: unknown } {
+  const doc = loadApi(file, { text: readFileSync(file, "utf8") });
+  return { graph: graphOfDocument(doc), root: doc.root };
 }
 
 const UNTYPED = `
@@ -55,18 +56,41 @@ describe("every untyped operation is diagnosed", () => {
     ]);
   });
 
+  it("names a media the source types and the graph left untyped, which no row excuses", () => {
+    const doc = loadApi("untyped.yaml", { text: UNTYPED });
+    const graph = lowerApi(doc);
+    expect(typeDroppedSites(graph, doc.root)).toEqual([]);
+    // GET /notes/{id} declares an object; a graph that lost it is a dropped type, row or no row.
+    const typed = graph.operations.get("GET /notes/{id}" as never)!;
+    const response = graph.responses.byId.get(typed.success!.response)!;
+    const dropped = { ...graph, responses: { ...graph.responses, byId: new Map([...graph.responses.byId, [response.id, { ...response, content: response.content.map((media) => ({ ...media, type: undefined })) }]]) } };
+    expect(typeDroppedSites(dropped as ApiGraph, doc.root).map((site) => site.pointer)).toEqual(["#/paths/~1notes~1{id}/get/responses/200/content/application~1json"]);
+  });
+
+  let ran = 0;
   for (const spec of fixtureSpecs()) {
-    it(`${spec.id}: 0 undiagnosed`, () => {
-      expect(undiagnosedLoss(graphOf(spec.file))).toEqual([]);
+    it(`${spec.id}: 0 undiagnosed, 0 dropped`, () => {
+      const { graph, root } = loaded(spec.file);
+      expect(undiagnosedLoss(graph)).toEqual([]);
+      expect(typeDroppedSites(graph, root)).toEqual([]);
+      ran += 1;
     });
   }
+  it("ran on every fixture spec", () => {
+    expect(ran).toBe(fixtureSpecs().length);
+    expect(ran).toBeGreaterThan(50);
+    process.stdout.write(`graph-loss: ${ran} fixture specs\n`);
+  });
 
   const list = process.env.LOCKSTEP_CORPUS_SPECS;
   describe.runIf(list && existsSync(list))("the corpus list in LOCKSTEP_CORPUS_SPECS", () => {
     const specs = list && existsSync(list) ? (JSON.parse(readFileSync(list, "utf8")) as Record<string, string>) : {};
+    if (list && existsSync(list)) process.stdout.write(`graph-loss: ${Object.keys(specs).length} corpus specs from ${list}\n`);
     for (const [id, file] of Object.entries(specs)) {
-      it(`${id}: 0 undiagnosed`, () => {
-        expect(undiagnosedLoss(graphOf(file))).toEqual([]);
+      it(`${id}: 0 undiagnosed, 0 dropped`, () => {
+        const { graph, root } = loaded(file);
+        expect(undiagnosedLoss(graph)).toEqual([]);
+        expect(typeDroppedSites(graph, root)).toEqual([]);
       }, 120_000);
     }
   });
