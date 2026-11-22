@@ -32,6 +32,7 @@ import {
   litStr,
   makeStr,
   navigate,
+  objectBuiltBy,
   own,
   provenanceOf,
   record,
@@ -228,7 +229,7 @@ function plain(value: Value | undefined): Value | undefined {
   if (value.t === "obj") {
     const entries = record<Value>();
     for (const [key, entry] of Object.entries(value.entries)) entries[key] = plain(entry)!;
-    return { t: "obj", entries, open: value.open };
+    return { t: "obj", entries, open: value.open, ...(value.base ? { base: value.base } : {}) };
   }
   if (value.t === "arr") return { t: "arr", items: value.items.map((item) => plain(item)!), open: value.open };
   return value;
@@ -286,7 +287,10 @@ function weakenSend(send: SummarySend, from: Provenance): SummarySend {
 function extend(current: Value | undefined, add: Value): Value {
   if (current === undefined || (current.t === "unknown" && (current.why === "absent" || current.why === "null"))) return add;
   if (current.t === "arr") return { t: "arr", items: [...current.items, ...(add.t === "arr" ? add.items : [add])], open: current.open || (add.t === "arr" && add.open) };
-  if (current.t === "obj" && add.t === "obj") return { t: "obj", entries: { ...current.entries, ...add.entries }, open: current.open || add.open };
+  if (current.t === "obj" && add.t === "obj") {
+    const base = current.base ?? add.base;
+    return { t: "obj", entries: { ...current.entries, ...add.entries }, open: current.open || add.open, ...(base ? { base } : {}) };
+  }
   const left = toStr(current);
   const right = toStr(add);
   const alts: Part[][] = [];
@@ -589,9 +593,11 @@ class Engine {
     const value = navigate(holder, [source.option.key]);
     if (fallback === undefined) return value;
     if (value.t === "unknown" && (value.why === "absent" || value.why.startsWith("open object"))) return fallback;
-    // The options object is the caller's: it may hold the key or not, so the row's default is an alternative.
-    // An object literal that names the key (`{ method: verb }`) gets no default.
-    if (holder.t === "param") return joinValues([value, fallback]);
+    // The options object is the caller's (`options`, or `{ query, ...options }` without the key): it may hold the
+    // key or not, so the row's default is an alternative. An object literal that names the key (`{ method: verb }`)
+    // gets no default.
+    const fromCaller = holder.t === "param" || (holder.t === "obj" && holder.base !== undefined && own(holder.entries, source.option.key) === undefined);
+    if (fromCaller) return joinValues([value, fallback]);
     return value;
   }
 
@@ -662,15 +668,30 @@ class Engine {
       if (event.assign) {
         const assign = event.assign;
         const target = assign.target;
+        const computed = /^([A-Za-z_$][\w$]*)\[\]$/.exec(target);
+        if (computed) {
+          // result[fields[key]] = config[key] on a local object: keys the reader cannot name. An object built only
+          // so is not readable as keys at all (it names the function that built it); one with known keys is open.
+          const holder = state.get(computed[1]!);
+          if (holder?.t === "obj") state.set(computed[1]!, Object.keys(holder.entries).length === 0 ? objectBuiltBy(implOf(fn)) : { ...holder, open: true });
+          continue;
+        }
         const member = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(target);
         if (member && !["this", "self", "$this"].includes(member[1]!)) {
           // options.method = "POST": the local object gains the entry.
-          const value = capValue(weaken(evaluate(assign.value, env()), "local", { at: assign.at, symbol: target, rule: "local" }), this.facts, fn.file);
           const holder = state.get(member[1]!);
+          // A field set on a text value (Go `u.RawQuery = q`, JS `url.search = q` on a URL) leaves the text as it is.
+          if (holder?.t === "str") continue;
+          const key = member[2]!;
+          let value = capValue(weaken(evaluate(assign.value, env()), "local", { at: assign.at, symbol: target, rule: "local" }), this.facts, fn.file);
+          // `if (payload.react) body.html = render(...)`: inside a branch the key keeps the value it had, as one alternative.
+          if (assign.branch !== undefined && (holder?.t === "obj" || holder?.t === "param")) value = joinValues([navigate(holder, [key]), value]);
           const entries = record<Value>();
           if (holder?.t === "obj") Object.assign(entries, holder.entries);
-          entries[member[2]!] = value;
-          state.set(member[1]!, { t: "obj", entries, open: holder?.t === "obj" ? holder.open : true });
+          entries[key] = value;
+          // A parameter that gains a key (`payload.x = 1`) keeps its other keys: they are still the caller's.
+          const base = holder?.t === "obj" ? holder.base : holder?.t === "param" ? holder.ref : undefined;
+          state.set(member[1]!, { t: "obj", entries, open: holder?.t === "obj" ? holder.open : true, ...(base ? { base } : {}) });
           continue;
         }
         if (assign.branch === undefined) {
@@ -772,7 +793,8 @@ class Engine {
     if (call.k !== "call") return undefined;
     const callee = call.callee;
     const verbNamed = (callee.k === "field" || callee.k === "var") && isBareVerb(callee.name) && !(callee.k === "field" && this.holdsData(callee.obj, fn));
-    if (!verbNamed && !looksLikeTransport(call, fn)) return undefined;
+    const undefinedMember = !verbNamed && this.callsUndefinedMember(callee, env);
+    if (!verbNamed && !undefinedMember && !looksLikeTransport(call, fn)) return undefined;
     const positional = call.args.filter((arg) => !arg.spread && arg.name === undefined);
     const candidates = verbNamed ? positional.slice(0, 1) : positional;
     let path: StrVal | undefined;
@@ -791,7 +813,7 @@ class Engine {
       const opaque = !verbNamed && value.alts.every((alt) => !isKnownAlt(alt));
       if (bare || (opaque && arg.value.k === "param")) path ??= value;
     }
-    if (!path) return verbNamed ? undefined : { own: true };
+    if (!path) return verbNamed || undefinedMember ? undefined : { own: true };
     const shown = path;
     const prefix = staticPrefix(shown);
     const site: UnreadSite = {
@@ -807,6 +829,26 @@ class Engine {
     const known = shown.alts.filter(isKnownAlt);
     if (known.length > 0 && known.every(isBareParamAlt)) this.bareSites.add(site);
     return { pending: site };
+  }
+
+  /**
+   * A method call on an instance of a package class whose whole hierarchy is in the package, and that defines
+   * no member of that name (`this._client.getAPIList("/files", ...)` on a client class with no getAPIList):
+   * whatever answers it at run time (a mixin, a prototype patch from outside) was not read. With a path
+   * argument it is an unread site, never silence (FR-15). TypeScript and JavaScript only: a Python or Go
+   * class answers unknown names through __getattr__ or embedding, which the reader models elsewhere.
+   */
+  callsUndefinedMember(callee: Expr, env: EvalEnv): boolean {
+    if (callee.k !== "field" || (this.facts.language !== "ts" && this.facts.language !== "js")) return false;
+    const receiver = evaluate(callee.obj, env);
+    if (receiver.t !== "instance") return false;
+    const cls = this.index.classById.get(receiver.cls);
+    if (!cls) return false;
+    const chain = [cls, ...this.index.basesOf(cls)];
+    // A base the package does not define (EventEmitter, a library client) may supply the member.
+    if (chain.reduce((count, one) => count + one.bases.length, 0) !== chain.length - 1) return false;
+    const name = callee.name;
+    return !this.index.methodOf(cls, name) && !this.index.fieldOf(cls, name) && !this.index.getterOf(cls, name) && !this.index.constantOf(cls, name);
   }
 
   /** A receiver that holds data, never a transport: a data word, a router, a local library collection. */

@@ -159,9 +159,9 @@ describe("TypeScript frontend: idioms of step 4a.1", () => {
     expect(assigns(facts, "src/helpers.ts#withMethod")).toEqual(['options.method = "POST" [1]', "options.method = @options.method [2]"]);
   });
 
-  it("turns an append inside a for-of loop into a loop join", () => {
+  it("turns an append inside a for-of loop into a loop join, and binds the loop variable to each element", () => {
     const facts = load("idioms");
-    expect(assigns(facts, "src/helpers.ts#segments")).toEqual(['path = "/items"', 'path = loopJoin(path, id, @ids, "/")']);
+    expect(assigns(facts, "src/helpers.ts#segments")).toEqual(['path = "/items"', "id = @ids.[]", 'path = loopJoin(path, id, @ids, "/")']);
   });
 
   it("lowers classes: constructor fields, parameter properties, initializers, getters, statics, decorators, visibility", () => {

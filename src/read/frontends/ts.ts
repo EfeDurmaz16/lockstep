@@ -545,7 +545,13 @@ function lowerAssignment(cx: Cx, node: ts.BinaryExpression, depth: number): Expr
   const nested = cx.fn !== undefined && !cx.fn.isModule;
   const hint: Hint | undefined = leaf && isFnValue(right) ? (nested ? { name: leaf } : owner === undefined ? { name: leaf, role: "module" } : { name: leaf, owner, role: "method" }) : undefined;
   const value = hint ? lambdaOf(cx, right as ts.ArrowFunction | ts.FunctionExpression, hint) : lowerExpr(cx, node.right, depth + 1);
-  if (!target) return value;
+  if (!target) {
+    // result[fields[key]] = config[key]: a key computed at run time. Recorded as `result[]`, so the object is
+    // known to hold keys the reader cannot name instead of looking empty.
+    const holder = ts.isElementAccessExpression(left) ? dottedName(unwrap(left.expression)) : undefined;
+    if (holder && !holder.includes(".")) recordAssign(cx, `${holder}[]`, value, at, false, false);
+    return value;
+  }
   // OpenAI.Chat = Chat after the class: a static member of a class of this file.
   const staticOf = !nested && owner !== undefined && leaf !== undefined ? cx.f.classes.find((cls) => cls.name === owner) : undefined;
   if (staticOf && op === ts.SyntaxKind.EqualsToken) staticOf.constants[leaf!] = value;
@@ -1057,7 +1063,11 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
     const init = statement.initializer;
     const declared = ts.isVariableDeclarationList(init) && init.declarations.length === 1 && ts.isIdentifier(init.declarations[0]!.name) ? init.declarations[0]!.name.text : undefined;
     const saved = fn?.loop;
-    if (fn && declared && ts.isForOfStatement(statement)) fn.loop = { name: declared, over };
+    if (fn && declared && ts.isForOfStatement(statement)) {
+      fn.loop = { name: declared, over };
+      // for (const email of payload): the variable is each element, the field "[]" of the list (eval reads it so).
+      recordAssign(cx, declared, { k: "field", obj: over, name: "[]", at: refOf(cx.f, init) }, refOf(cx.f, init), false, true);
+    }
     lowerLoopBody(cx, statement.statement, statement, depth);
     if (fn) fn.loop = saved;
   } else if (ts.isForStatement(statement)) {

@@ -122,6 +122,11 @@ describe("readSnippet reads with the old extractors off", () => {
     expect((await readSnippetModel("ts", files)).producers).not.toContain("legacy-extractor");
     expect((await readSnippetModel("ts", files, { legacy: "dual" })).producers).toContain("legacy-extractor");
   });
+
+  it("keeps a URL's text when a field of it is set (url.search = q), instead of turning it into an object", async () => {
+    const client = '// Synthetic.\nexport async function search(q: string) {\n  const url = new URL("https://api.example.test/v1/things");\n  url.search = q;\n  return fetch(url, { method: "POST" });\n}\n';
+    expect((await readSnippet("ts", { "client.ts": client })).map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["POST /v1/things"]);
+  });
 });
 
 describe("the evaluator's values stay bounded", () => {

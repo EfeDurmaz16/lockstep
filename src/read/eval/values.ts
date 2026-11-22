@@ -31,7 +31,11 @@ export const MAX_VALUE_NODES = 256;
 
 export type Value =
   | { t: "str"; v: StrVal }
-  | { t: "obj"; entries: Record<string, Value>; open: boolean }
+  /**
+   * An object. `open`: it may hold keys not listed. `base`: the keys it does not list are read off this
+   * parameter (`{ ...payload }`, then `body.html = x`), so `body.replyTo` is still the caller's `payload.replyTo`.
+   */
+  | { t: "obj"; entries: Record<string, Value>; open: boolean; base?: ParamRef }
   | { t: "arr"; items: Value[]; open: boolean }
   | { t: "param"; ref: ParamRef }
   /** ClassIR.id: an instance, or the class itself when a static member is read through it. */
@@ -207,8 +211,33 @@ export function singleLiteral(value: Value): string | undefined {
   return litText(value.v.alts[0]!);
 }
 
-function isAbsent(value: Value): boolean {
+/** A value that is not there (a missing argument, null, undefined, None), as opposed to one the reader could not read. */
+export function isAbsent(value: Value): boolean {
   return value.t === "unknown" && (value.why === ABSENT || value.why === NULL);
+}
+
+function sameRef(a: ParamRef | undefined, b: ParamRef | undefined): boolean {
+  return a !== undefined && b !== undefined && a.index === b.index && a.name === b.name && (a.keyPath ?? []).join("\u0001") === (b.keyPath ?? []).join("\u0001");
+}
+
+const BUILT_BY = "object built by ";
+
+/**
+ * An object whose keys a function computed at run time (renameFields: `result[fields[key]] = config[key]`):
+ * no key of it can be named. Its why names the function, so a reviewer is told what was not followed.
+ */
+export function objectBuiltBy(fn: string): Value {
+  return unknown(`${BUILT_BY}${fn}`);
+}
+
+/** The function an objectBuiltBy value names, else undefined. */
+export function builtByOf(value: Value): string | undefined {
+  return value.t === "unknown" && value.why.startsWith(BUILT_BY) ? value.why.slice(BUILT_BY.length) : undefined;
+}
+
+/** An object value; `base` only when given. */
+function objValue(entries: Record<string, Value>, open: boolean, base?: ParamRef): Extract<Value, { t: "obj" }> {
+  return { t: "obj", entries, open, ...(base ? { base } : {}) };
 }
 
 export function absent(): Value {
@@ -227,7 +256,7 @@ export function weaken(value: Value, from: Provenance, step?: ViaStep): Value {
     case "obj": {
       const entries = record<Value>();
       for (const [key, entry] of Object.entries(value.entries)) entries[key] = weaken(entry, from, step);
-      return { t: "obj", entries, open: value.open };
+      return objValue(entries, value.open, value.base);
     }
     case "arr":
       return { t: "arr", items: value.items.map((item) => weaken(item, from, step)), open: value.open };
@@ -259,6 +288,10 @@ export function joinValues(values: readonly Value[]): Value {
   const present = values.filter((value) => !isAbsent(value));
   if (present.length === 0) return values[0] ?? absent();
   if (present.length === 1) return present[0]!;
+  // An object with computed keys in one branch is not readable in the join: as a string alternative next to a
+  // parameter, it would read as "the parameter as given" (step.config or renameFields(step.config, TABLE)).
+  const built = present.find((value) => builtByOf(value) !== undefined);
+  if (built) return built;
   if (present.every((value) => value.t === "str" || value.t === "param" || value.t === "unknown")) {
     const strs = present.map(toStr);
     return strValue(makeStr(strs.flatMap((item) => item.alts), strs.some((item) => item.open), weakestProvenance(strs.map((item) => item.from)), strs.flatMap((item) => item.chain)));
@@ -268,12 +301,31 @@ export function joinValues(values: readonly Value[]): Value {
     const keys = new Set(objs.flatMap((obj) => Object.keys(obj.entries)));
     const entries = record<Value>();
     let open = objs.some((obj) => obj.open);
+    // Every branch spreads the same parameter: a key one branch does not write is that parameter's key there.
+    const base = objs.every((obj) => sameRef(obj.base, objs[0]!.base)) ? objs[0]!.base : undefined;
     for (const key of keys) {
-      const branch = objs.map((obj) => own(obj.entries, key) ?? absent());
+      const branch = objs.map((obj) => own(obj.entries, key) ?? (base ? navigate(obj, [key]) : absent()));
       if (branch.some(isAbsent)) open = true;
       entries[key] = joinValues(branch);
     }
-    return { t: "obj", entries, open };
+    return objValue(entries, open, base);
+  }
+  if (present.every((value) => value.t === "arr")) {
+    const arrs = present as Array<Extract<Value, { t: "arr" }>>;
+    const first = arrs[0]!;
+    // Lists of one length join element by element; lists of different lengths (a list a loop may or may not
+    // have grown) hold any of the elements, so the join is open.
+    if (arrs.every((arr) => arr.items.length === first.items.length)) {
+      return { t: "arr", items: first.items.map((_, at) => joinValues(arrs.map((arr) => arr.items[at]!))), open: arrs.some((arr) => arr.open) };
+    }
+    const items: Value[] = [];
+    const seen = new Set<string>();
+    for (const item of arrs.flatMap((arr) => arr.items)) {
+      const key = valueKey(item);
+      if (!seen.has(key)) items.push(item);
+      seen.add(key);
+    }
+    return { t: "arr", items, open: true };
   }
   const params = present.filter((value) => value.t === "param");
   const rest = present.filter((value) => value.t !== "param");
@@ -289,8 +341,10 @@ export function joinValues(values: readonly Value[]): Value {
 export function navigate(value: Value, keyPath: readonly string[] | undefined): Value {
   let at = value;
   for (const key of keyPath ?? []) {
-    if (at.t === "obj") at = own(at.entries, key) ?? (at.open ? unknown(`open object without ${key}`) : absent());
+    if (at.t === "obj") at = own(at.entries, key) ?? (at.base ? { t: "param", ref: { ...at.base, keyPath: [...(at.base.keyPath ?? []), key] } } : at.open ? unknown(`open object without ${key}`) : absent());
     else if (at.t === "param") at = { t: "param", ref: { ...at.ref, keyPath: [...(at.ref.keyPath ?? []), key] } };
+    // "[]": each element of a list (a for-of variable); a known list's element is any of its items.
+    else if (at.t === "arr" && key === "[]") at = at.items.length ? joinValues(at.items) : unknown("element of an empty list");
     else if (isAbsent(at)) return at;
     else if (URL_PARTS.has(key) && (at.t === "str" || at.t === "unknown")) at = strValue(makeStr([[{ hole: key }]], false, "literal"));
     else return unknown(`no key ${key}`);
@@ -334,8 +388,11 @@ export function substitute(value: Value, bind: (ref: ParamRef) => Value | undefi
     }
     case "obj": {
       const entries = record<Value>();
+      // The spread parameter bound at the call: an object's keys come first, the object's own entries win.
+      const base = value.base ? substitute({ t: "param", ref: value.base }, bind) : undefined;
+      if (base?.t === "obj") Object.assign(entries, base.entries);
       for (const [key, entry] of Object.entries(value.entries)) entries[key] = substitute(entry, bind);
-      return { t: "obj", entries, open: value.open };
+      return objValue(entries, value.open, base?.t === "param" ? base.ref : base?.t === "obj" ? base.base : undefined);
     }
     case "arr":
       return { t: "arr", items: value.items.map((item) => substitute(item, bind)), open: value.open };
@@ -376,7 +433,7 @@ export function valueKey(value: Value | undefined): string {
       return `o{${Object.keys(value.entries)
         .sort()
         .map((key) => `${key}=${valueKey(own(value.entries, key))}`)
-        .join(",")}${value.open ? "+" : ""}}`;
+        .join(",")}${value.open ? "+" : ""}${value.base ? `...${valueKey({ t: "param", ref: value.base })}` : ""}}`;
     case "arr":
       return `a[${value.items.map(valueKey).join(",")}${value.open ? "+" : ""}]`;
     case "param":
@@ -1009,6 +1066,26 @@ function functionBuiltin(call: CallExpr, callee: Extract<Expr, { k: "field" }>, 
   }
 }
 
+/**
+ * `list.map(cb)` in TypeScript and JavaScript: cb run on each element. A list the caller passes is one element
+ * standing for all of them, the parameter with "[]" added to its key path (`attachments?.map((a) => ({
+ * content_type: a.contentType }))` reads content_type off every attachment), and the result is open.
+ */
+function arrayMap(call: CallExpr, callee: Extract<Expr, { k: "field" }>, env: EvalEnv): Value | undefined {
+  if (callee.name !== "map" || (env.facts.language !== "ts" && env.facts.language !== "js")) return undefined;
+  const first = call.args[0];
+  if (!first || first.spread || call.args.length > 2) return undefined;
+  const receiver = evaluate(callee.obj, env);
+  if (receiver.t !== "param" && receiver.t !== "arr") return undefined;
+  const cb = evaluate(first.value, env);
+  if (cb.t !== "fn") return undefined;
+  if (receiver.t === "param") {
+    const element: Value = { t: "param", ref: { ...receiver.ref, keyPath: [...(receiver.ref.keyPath ?? []), "[]"] } };
+    return { t: "arr", items: [applyFn(cb, [element], env) ?? unknown("map callback")], open: true };
+  }
+  return { t: "arr", items: receiver.items.map((item) => applyFn(cb, [item], env) ?? unknown("map callback")), open: receiver.open };
+}
+
 function helperNamed(callee: Expr, env: EvalEnv): RuntimeHelper | undefined {
   const name = callee.k === "var" ? callee.name : callee.k === "field" ? callee.name : undefined;
   const helper = name === undefined ? undefined : RUNTIME_HELPERS.get(name);
@@ -1051,6 +1128,8 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
   }
   const functionMethod = functionBuiltin(call, callee, env);
   if (functionMethod) return functionMethod;
+  const mapped = arrayMap(call, callee, env);
+  if (mapped) return mapped;
   const valueMethod = VALUE_METHOD_BUILTINS.get(callee.name);
   if (valueMethod && headIsValue(callee.obj, env)) {
     const base = evaluate(callee.obj, env);
@@ -1273,9 +1352,8 @@ function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
   const obj = isSuperExpr(expr.obj) ? superOf(env) : evaluate(expr.obj, env);
   switch (obj.t) {
     case "obj":
-      return own(obj.entries, expr.name) ?? (obj.open ? unknown(`open object without ${expr.name}`) : absent());
     case "param":
-      return { t: "param", ref: { ...obj.ref, keyPath: [...(obj.ref.keyPath ?? []), expr.name] } };
+      return navigate(obj, [expr.name]);
     case "instance": {
       // X.prototype.m is the method m of X (compiled code calls OpenAI.prototype.buildRequest.call(this, ...)).
       if (expr.name === "prototype") return obj;
@@ -1477,6 +1555,9 @@ function evalLoopJoin(expr: Extract<Expr, { k: "loopJoin" }>, env: EvalEnv): Val
 function evalObj(expr: Extract<Expr, { k: "obj" }>, env: EvalEnv): Value {
   const entries = record<Value>();
   let open = false;
+  // The one parameter spread into the object (`{ ...payload }`): the keys the object does not write are its keys.
+  let base: ParamRef | undefined;
+  let bases = 0;
   // Explicit entries win over spread ones: `{ ...options, method: 'post' }` and `{ method: 'post', ...options }`
   // both send post unless the caller overrides it, which a reader of the package cannot see.
   for (const spread of expr.spreads) {
@@ -1484,12 +1565,21 @@ function evalObj(expr: Extract<Expr, { k: "obj" }>, env: EvalEnv): Value {
     if (value.t === "obj") {
       Object.assign(entries, value.entries);
       if (value.open) open = true;
+      if (value.base) {
+        base = value.base;
+        bases += 1;
+      }
+    } else if (value.t === "param") {
+      open = true;
+      base = value.ref;
+      bases += 1;
     } else if (!isAbsent(value)) {
       open = true;
     }
   }
   for (const entry of expr.entries) entries[entry.key] = evaluate(entry.value, env);
-  return { t: "obj", entries, open };
+  // Two spread parameters: a key not written could come from either, so neither is the base.
+  return objValue(entries, open, bases === 1 ? base : undefined);
 }
 
 /** The value of an expression in the environment. Depth above MAX_DEPTH is unknown, reason budget. */
