@@ -12,11 +12,12 @@ import { asVerb, cleanPath, routeShape } from "../match/route.js";
 import type { GeneratorId } from "../read/dialects/fingerprint.js";
 import { baseName, type Manifest } from "../read/manifests/types.js";
 import { DEFAULT_ENDPOINTS } from "../runtime/index.js";
+import { DESCRIPTION_DEPRECATED, deprecationPhrase } from "./classify.js";
 import { githubRepoOf, nativeRegistryUrl, registryPageUrl } from "./registry.js";
 import { repoLink } from "./repo-view.js";
 import { detailSentence, networkLine } from "./report/wording.js";
 import type { ApiFamily, OrgInventory, OrgSurface, PackageRef, ProbeResult } from "./types.js";
-import { apiVersionForm, compareApiVersions, compareReleaseVersions, daysBetween, isPlaceholderVersion, isPrereleaseVersion, majorOf, rangeFloor } from "./versions.js";
+import { apiVersionForm, compareApiVersions, comparePep440, compareReleaseVersions, daysBetween, isPlaceholderVersion, isPrereleaseVersion, majorOf, rangeFloor } from "./versions.js";
 
 export type FactKind =
   | "api-version-lag"
@@ -45,10 +46,41 @@ export type FactDetail =
   | { kind: "api-version-lag"; family: string; scope?: string; surface: string; values: Array<{ surface: string; apiVersion: string; link: string }>; newest: string }
   | { kind: "generator-input-lag"; family: string; generator: GeneratorId; field: "specHash" | "endpointCount" | "specVersion"; scope?: string; values: Array<{ surface: string; value: string; link: string }> }
   | { kind: "manifest-endpoint-gap"; family: string; has: string; lacks: string; hasFile: string; lacksFile: string; count: number; total: number; operations: Array<{ key: string; link?: string }>; byPrefix: Array<{ prefix: string; count: number }> }
-  | { kind: "release-lag"; surface: string; package: PackageRef; version: string; publishedAt: string; ageDays: number; tag?: string; codeCommitsSince?: number; docOnlyCommitsSince?: number; oldestCodeCommitAt?: string; compareLink?: string; registryLink: string }
+  | {
+      kind: "release-lag";
+      surface: string;
+      package: PackageRef;
+      version: string;
+      publishedAt: string;
+      ageDays: number;
+      tag?: string;
+      codeCommitsSince?: number;
+      docOnlyCommitsSince?: number;
+      oldestCodeCommitAt?: string;
+      /** Set when the history after the tag is longer than one walk lists: the counts are of the newest this many commits. */
+      commitsListed?: number;
+      /** A version tag the repository holds that was not taken as this package's release (see ReleaseState.tagSkipped). */
+      tagSkipped?: string;
+      compareLink?: string;
+      registryLink: string;
+    }
   | { kind: "registry-vs-repo-mismatch"; surface: string; package: PackageRef; declared: string; published: string; direction: "repo-ahead" | "registry-ahead"; manifest: string; manifestLink: string; registryLink: string }
   | { kind: "dead-package-pointer"; surface: string; package: PackageRef; version: string; publishedAt?: string; pointsTo: string; status: number; registryLink: string }
-  | { kind: "deprecated-or-archived-still-installable"; surface: string; repo: string; state: "archived" | "deprecated"; stateText: string; stateLine?: number; stateFrom: "archive-flag" | "description" | "readme" | "registry"; package: PackageRef; version: string; stateLink: string; registryLink: string }
+  | {
+      kind: "deprecated-or-archived-still-installable";
+      surface: string;
+      repo: string;
+      state: "archived" | "deprecated";
+      stateText: string;
+      /** The part of a README or description line that says it is deprecated, quoted when the whole line cannot be. */
+      statePhrase?: string;
+      stateLine?: number;
+      stateFrom: "archive-flag" | "description" | "readme" | "registry";
+      package: PackageRef;
+      version: string;
+      stateLink: string;
+      registryLink: string;
+    }
   | { kind: "surface-pins-old-sdk"; surface: string; sdkSurface: string; sdk: PackageRef; range: string; pinned: string; latest: string; pinnedAt?: string; latestAt?: string; manifest: string; manifestLink: string; registryLink: string }
   | { kind: "endpoint-deprecated-live"; operationKey: string; url: string; status: number; signal: "deprecation-header" | "sunset-header" | "link-rel" | "body-text"; text: string; replacement?: string; calledBy: string[]; listedAt?: string };
 
@@ -505,8 +537,10 @@ function manifestEndpointGap(inventory: OrgInventory): Derived {
         if (!gap.length) continue;
         const operations = gap.slice(0, 25).map((shape) => has.stripped.get(shape)!);
         const prefixes = new Map<string, number>();
+        // Grouped by the first segment after the shared prefix, and named with that prefix, so the group is a path
+        // the file holds: launchdarkly's "/api/v2", not "/v2".
         for (const shape of gap) {
-          const first = `/${shape.split(" ")[1]!.split("/").filter(Boolean)[0] ?? ""}`;
+          const first = `${has.prefix}/${shape.split(" ")[1]!.split("/").filter(Boolean)[0] ?? ""}`;
           prefixes.set(first, (prefixes.get(first) ?? 0) + 1);
         }
         const byPrefix = [...prefixes.entries()].map(([prefix, count]) => ({ prefix, count })).sort((a, b) => b.count - a.count || (a.prefix < b.prefix ? -1 : 1));
@@ -553,6 +587,35 @@ function elsewhereLine(surface: OrgSurface): string {
   return `${name} names ${publishedElsewhere(surface)} as its source repository`;
 }
 
+/**
+ * Why the surface's package is not known to be its repository's, when the registry does not say so: it names no
+ * source repository, or one that is not on GitHub. A registry package that shares a manifest's name may be another
+ * project's (stagger and ssf on RubyGems and sprocket on PyPI are), so a fact that pairs the repository with the
+ * package is held back. A Go module path names its repository and needs no such pointer.
+ */
+function pairingDoubt(surface: OrgSurface): string | undefined {
+  const registry = surface.registry;
+  if (!surface.package || surface.package.system === "go" || !registry) return undefined;
+  const name = [surface.package.name, registry.defaultVersion].filter(Boolean).join(" ");
+  const url = registry.sourceRepo?.url;
+  if (!url) return `${name} names no source repository on the registry, so it is not known to be the package of ${surface.repo.owner}/${surface.repo.name}`;
+  if (!githubRepoOf(url)) return `${name} names ${url} as its source, not a GitHub repository`;
+  return undefined;
+}
+
+/** The fact rules about a surface's own package hold a fact back for either reason: published elsewhere, or not paired. */
+function packageDoubt(surface: OrgSurface): string | undefined {
+  return publishedElsewhere(surface) ? elsewhereLine(surface) : pairingDoubt(surface);
+}
+
+/** A version the registry published after its default version, by date: then the default is not the last release. */
+function newerThanDefault(surface: OrgSurface): { version: string; publishedAt: string } | undefined {
+  const registry = surface.registry;
+  const latest = registry?.latestAny;
+  if (!registry?.defaultVersion || !registry.defaultPublishedAt || !latest?.publishedAt || latest.version === registry.defaultVersion) return undefined;
+  return latest.publishedAt > registry.defaultPublishedAt ? { version: latest.version, publishedAt: latest.publishedAt } : undefined;
+}
+
 function allSurfaces(inventory: OrgInventory): Array<{ family: ApiFamily; surface: OrgSurface }> {
   return inventory.apis.flatMap((family) => [...family.surfaces].sort(byId).map((surface) => ({ family, surface })));
 }
@@ -578,7 +641,8 @@ function releaseLag(inventory: OrgInventory): Derived {
     const oldestAge = daysBetween(release?.oldestCodeCommitAt, inventory.scannedAt);
     const byAge = ageDays >= 365 && !surface.archived;
     const byCommits = code !== undefined && code >= 5 && oldestAge !== undefined && oldestAge >= 90;
-    const elsewhere = publishedElsewhere(surface);
+    const newer = newerThanDefault(surface);
+    const doubt = packageDoubt(surface) ?? (newer ? `${newer.version} was published on ${newer.publishedAt.slice(0, 10)}, after the default version ${registry.defaultVersion}, so the default is not the last release` : undefined);
     const ref: PackageRef = { system: surface.package.system, name: surface.package.name };
     const registryLink = registryPageUrl(ref, registry.defaultVersion);
     const secondLink = release?.compareLink ?? treeLink(surface);
@@ -596,6 +660,8 @@ function releaseLag(inventory: OrgInventory): Derived {
           ...(code !== undefined ? { codeCommitsSince: code } : {}),
           ...(release?.docOnlyCommitsSince !== undefined ? { docOnlyCommitsSince: release.docOnlyCommitsSince } : {}),
           ...(release?.oldestCodeCommitAt ? { oldestCodeCommitAt: release.oldestCodeCommitAt } : {}),
+          ...(release?.commitsListed !== undefined ? { commitsListed: release.commitsListed } : {}),
+          ...(release?.tagSkipped ? { tagSkipped: release.tagSkipped } : {}),
           ...(release?.compareLink ? { compareLink: release.compareLink } : {}),
           registryLink,
         },
@@ -604,13 +670,13 @@ function releaseLag(inventory: OrgInventory): Derived {
         evidenceClass: "registry-fact",
         sides: [
           { source: `registry:${ref.system}`, link: registryLink, excerpt: `${registry.defaultVersion} published ${registry.defaultPublishedAt.slice(0, 10)}` },
-          { source: factSubject(surface), link: secondLink, excerpt: code !== undefined ? `${code} code commits since ${release?.tag ?? "the release"}` : `default branch at ${surface.repo.sha.slice(0, 12)}` },
+          { source: factSubject(surface), link: secondLink, excerpt: code !== undefined ? `${release?.commitsListed !== undefined ? "at least " : ""}${code} code commits since ${release?.tag ?? "the release"}` : `default branch at ${surface.repo.sha.slice(0, 12)}` },
         ],
         anchors: [repoAnchor(surface), packageAnchor(ref)],
         curl: curlOf(ref),
-        shown: (byAge || byCommits) && !elsewhere,
-        ...(elsewhere
-          ? { hiddenBecause: elsewhereLine(surface) }
+        shown: (byAge || byCommits) && !doubt,
+        ...(doubt
+          ? { hiddenBecause: doubt }
           : byAge || byCommits
             ? {}
             : { hiddenBecause: surface.archived && ageDays >= 365 ? "the repository is archived" : "younger than a year, and fewer than 5 code commits since the release or the oldest of them is younger than 90 days" }),
@@ -634,20 +700,24 @@ function registryVsRepoMismatch(inventory: OrgInventory): Derived {
     // A registry whose default is a prerelease has no released number to compare (and two prereleases do not order
     // reliably: dev.13 against dev.3); two versions that do not both parse have no direction. Nothing is said.
     if (isPrereleaseVersion(published)) continue;
-    const order = compareReleaseVersions(declared, published);
+    const order = surface.package.system === "pypi" ? comparePep440(declared, published) : compareReleaseVersions(declared, published);
     if (order === undefined || order === 0) continue;
     const direction = order > 0 ? "repo-ahead" : "registry-ahead";
     const ref: PackageRef = { system: surface.package.system, name: surface.package.name };
-    const link = repoLink(surface.repo, surface.package.manifest);
+    // The file the version was read from: a Gradle build's version may live in gradle.properties.
+    const versionFile = surface.package.versionFile ?? surface.package.manifest;
+    const link = repoLink(surface.repo, versionFile);
     const registryLink = registryPageUrl(ref, published);
     const managed = surface.releaseManagedBy;
     // design-pr2.md 5.6: repo-ahead is shown only for a released number the repository does not hand to a release
     // tool. registry-ahead is shown, except for a 0.0.0 placeholder and for semantic-release, which never writes the
     // released number back to the repository: there the manifest is not meant to hold it.
-    const elsewhere = publishedElsewhere(surface);
-    const hiddenBecause = elsewhere
-      ? elsewhereLine(surface)
-      : direction === "repo-ahead" && isPlaceholderVersion(declared)
+    const latest = surface.registry?.latestAny;
+    const hiddenBecause = packageDoubt(surface)
+      ?? (direction === "repo-ahead" && latest && latest.version === declared
+        ? `${declared} is published on the registry${latest.publishedAt ? ` (${latest.publishedAt.slice(0, 10)})` : ""}; only the version the registry marks default is older`
+        : undefined)
+      ?? (direction === "repo-ahead" && isPlaceholderVersion(declared)
         ? `the manifest holds ${declared}, a prerelease or placeholder, not a released number`
         : direction === "repo-ahead" && managed
           ? `${managed.tool} owns the version in the manifest (${managed.file})`
@@ -655,11 +725,11 @@ function registryVsRepoMismatch(inventory: OrgInventory): Derived {
             ? `the manifest holds ${declared}, a placeholder that a release tool replaces`
             : direction === "registry-ahead" && managed?.tool === "semantic-release"
               ? `semantic-release does not write the released version back to the manifest (${managed.file})`
-              : undefined;
+              : undefined);
     out.facts.push(
       fact({
         kind: "registry-vs-repo-mismatch",
-        detail: { kind: "registry-vs-repo-mismatch", surface: surface.id, package: ref, declared, published, direction, manifest: surface.package.manifest, manifestLink: link, registryLink },
+        detail: { kind: "registry-vs-repo-mismatch", surface: surface.id, package: ref, declared, published, direction, manifest: versionFile, manifestLink: link, registryLink },
         blame: "sdk",
         subject: factSubject(surface),
         evidenceClass: "registry-fact",
@@ -731,7 +801,7 @@ function deprecatedStillInstallable(inventory: OrgInventory): Derived {
     const stateLink = evidence.file ? evidenceLink(surface.repo, evidence.file, evidence.line) : treeLink(surface);
     const ref: PackageRef = { system: surface.package.system, name: surface.package.name };
     const registryLink = registryPageUrl(ref, registry.defaultVersion);
-    const elsewhere = publishedElsewhere(surface);
+    const doubt = packageDoubt(surface);
     out.facts.push(
       fact({
         kind: "deprecated-or-archived-still-installable",
@@ -741,6 +811,8 @@ function deprecatedStillInstallable(inventory: OrgInventory): Derived {
           repo: `${surface.repo.owner}/${surface.repo.name}`,
           state,
           stateText: evidence.text ?? "",
+          ...(from === "readme" && evidence.text && deprecationPhrase(evidence.text) ? { statePhrase: deprecationPhrase(evidence.text) } : {}),
+          ...(from === "description" && evidence.text && DESCRIPTION_DEPRECATED.exec(evidence.text) ? { statePhrase: DESCRIPTION_DEPRECATED.exec(evidence.text)![0] } : {}),
           ...(evidence.line !== undefined ? { stateLine: evidence.line } : {}),
           stateFrom: from,
           package: ref,
@@ -758,8 +830,8 @@ function deprecatedStillInstallable(inventory: OrgInventory): Derived {
         anchors: [repoAnchor(surface), packageAnchor(ref), `state:${state}`],
         confidence: from === "readme" || from === "description" ? "high" : "certain",
         curl: curlOf(ref),
-        shown: !elsewhere,
-        ...(elsewhere ? { hiddenBecause: elsewhereLine(surface) } : {}),
+        shown: !doubt,
+        ...(doubt ? { hiddenBecause: doubt } : {}),
       }),
     );
   }

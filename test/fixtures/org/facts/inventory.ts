@@ -24,9 +24,14 @@ export const STAINLESS: OrgSurface["generator"] = { generator: "stainless", conf
 export const OPENAPI_GENERATOR: OrgSurface["generator"] = { generator: "openapi-generator", confidence: "certain", markers: [{ marker: ".openapi-generator/VERSION", path: ".openapi-generator/VERSION" }], also: [] };
 export const SPEAKEASY: OrgSurface["generator"] = { generator: "speakeasy", confidence: "certain", markers: [{ marker: ".speakeasy/gen.lock", path: ".speakeasy/gen.lock" }], also: [] };
 
+/**
+ * One surface. A registry answer given without a `sourceRepo` key names the surface's own repository, as a
+ * registry that points back does; pass `sourceRepo: undefined` for a package whose registry names none.
+ */
 export function surface(id: string, extra: Partial<OrgSurface>): OrgSurface {
   const [slug, dir = ""] = id.split("#") as [string, string?];
   const [owner, name] = slug.split("/") as [string, string];
+  if (extra.registry && !("sourceRepo" in extra.registry)) extra = { ...extra, registry: { ...extra.registry, sourceRepo: { url: `https://github.com/${owner}/${name}` } } };
   return {
     id,
     kind: "sdk",

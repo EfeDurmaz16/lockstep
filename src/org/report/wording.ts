@@ -21,9 +21,14 @@ export function forbiddenWordIn(text: string): string | undefined {
 
 /** Text from outside (an error message, a README line) only when it holds no judgment word; else a neutral pointer. */
 function quoted(text: string | undefined, fallback = "see the JSON report"): string {
-  if (!text) return fallback;
+  return cleanQuote(text) ?? fallback;
+}
+
+/** The text as it may be quoted, or undefined when it is empty or holds a judgment word. */
+function cleanQuote(text: string | undefined): string | undefined {
+  if (!text) return undefined;
   const clean = text.replace(/\s+/g, " ").trim().slice(0, 200);
-  return forbiddenWordIn(clean) ? fallback : clean;
+  return clean && !forbiddenWordIn(clean) ? clean : undefined;
 }
 
 /** What this report does not contain. Fixed sentences, shown in every report. */
@@ -138,7 +143,9 @@ export function detailSentence(detail: FactDetail): string {
     }
     case "release-lag": {
       const head = `${pkg(detail.package)} ${detail.version} on ${REGISTRY_NAMES[detail.package.system]} was published on ${day(detail.publishedAt)}, ${counted(detail.ageDays, "day")} before this scan`;
+      if (detail.tagSkipped) return `${head}. ${detail.surface} has the tag ${detail.tagSkipped}, but the repository publishes more than one package and the tag names only the version, so it was not taken as this release and commits since were not counted.`;
       if (detail.codeCommitsSince === undefined) return `${head}. No release tag for it was found in ${detail.surface}, so commits since were not counted.`;
+      if (detail.commitsListed !== undefined) return `${head}, and ${detail.surface} has at least ${counted(detail.codeCommitsSince, "commit")} that change code after tag ${detail.tag ?? detail.version} (counted among the newest ${detail.commitsListed} commits after it).`;
       return `${head}, and ${detail.surface} has ${counted(detail.codeCommitsSince, "commit")} that change code after tag ${detail.tag ?? detail.version}${detail.oldestCodeCommitAt ? `, the oldest from ${day(detail.oldestCodeCommitAt)}` : ""}.`;
     }
     case "registry-vs-repo-mismatch":
@@ -146,12 +153,17 @@ export function detailSentence(detail: FactDetail): string {
     case "dead-package-pointer":
       return `${pkg(detail.package)} ${detail.version} on ${REGISTRY_NAMES[detail.package.system]} names ${detail.pointsTo} as its source repository, and that page answers ${detail.status} to a reader who is not signed in.`;
     case "deprecated-or-archived-still-installable": {
+      // The quote is the line, or only the part that says it when the rest of the line holds a judgment word; a
+      // quote is never made up ("deprecated" is not quoted from a line that says "no longer supported").
+      const said = cleanQuote(detail.stateText) ?? cleanQuote(detail.statePhrase);
+      const where = detail.stateFrom === "description" ? `The GitHub description of ${detail.repo}` : `The README of ${detail.repo}`;
+      const line = detail.stateFrom === "readme" && detail.stateLine ? ` (line ${detail.stateLine})` : "";
       const state =
         detail.stateFrom === "archive-flag"
           ? `${detail.repo} is archived on GitHub`
-          : detail.stateFrom === "description"
-            ? `The GitHub description of ${detail.repo} says "${quoted(detail.stateText, "deprecated")}"`
-            : `The README of ${detail.repo} says "${quoted(detail.stateText, "deprecated")}"${detail.stateLine ? ` (line ${detail.stateLine})` : ""}`;
+          : said
+            ? `${where} says "${said}"${line}`
+            : `${where} has a deprecation notice${line}; its text is in the JSON report`;
       return `${state}, and ${pkg(detail.package)} ${detail.version} is the default version on ${REGISTRY_NAMES[detail.package.system]} with no deprecation mark.`;
     }
     case "surface-pins-old-sdk":

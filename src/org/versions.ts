@@ -101,3 +101,51 @@ export function daysBetween(from: string | undefined, to: string | undefined): n
   if (!Number.isFinite(start) || !Number.isFinite(end)) return undefined;
   return Math.floor((end - start) / 86_400_000);
 }
+
+interface Pep440Version {
+  release: number[];
+  /** a (0), b (1) or rc (2), with its number. */
+  pre?: [number, number];
+  post?: number;
+  dev?: number;
+}
+
+const PEP440 = /^v?(\d+(?:\.\d+)*)(?:[-_.]?(a|alpha|b|beta|c|rc|pre|preview)[-_.]?(\d*))?(?:-(\d+)|[-_.]?(?:post|rev|r)[-_.]?(\d*))?(?:[-_.]?dev[-_.]?(\d*))?(?:\+[a-z0-9.]+)?$/;
+
+/** A Python version in PEP 440's normal form, from the spellings PEP 440 accepts ("2.19.4-3" is "2.19.4.post3"). */
+function pep440(text: string): Pep440Version | undefined {
+  const match = PEP440.exec(text.trim().toLowerCase());
+  if (!match) return undefined;
+  const phase = match[2] ? (/^(a|alpha)$/.test(match[2]) ? 0 : /^(b|beta)$/.test(match[2]) ? 1 : 2) : undefined;
+  const post = match[4] ?? match[5];
+  return {
+    release: match[1]!.split(".").map(Number),
+    ...(phase !== undefined ? { pre: [phase, Number(match[3] || 0)] as [number, number] } : {}),
+    ...(post !== undefined ? { post: Number(post || 0) } : {}),
+    ...(match[6] !== undefined ? { dev: Number(match[6] || 0) } : {}),
+  };
+}
+
+/**
+ * -1, 0 or 1 between two Python versions by PEP 440 (dev < a < b < rc < release < post), so two spellings of one
+ * version compare equal. undefined when either is not a PEP 440 version.
+ */
+export function comparePep440(a: string, b: string): number | undefined {
+  const left = pep440(a);
+  const right = pep440(b);
+  if (!left || !right) return undefined;
+  const key = (version: Pep440Version): number[] => [
+    version.pre ? version.pre[0] : version.dev !== undefined && version.post === undefined ? -1 : 3,
+    version.pre ? version.pre[1] : 0,
+    version.post ?? -1,
+    version.dev ?? Number.MAX_SAFE_INTEGER,
+  ];
+  const length = Math.max(left.release.length, right.release.length);
+  for (let i = 0; i < length; i += 1) {
+    const diff = (left.release[i] ?? 0) - (right.release[i] ?? 0);
+    if (diff) return Math.sign(diff);
+  }
+  const [l, r] = [key(left), key(right)];
+  for (let i = 0; i < l.length; i += 1) if (l[i] !== r[i]) return Math.sign(l[i]! - r[i]!);
+  return 0;
+}

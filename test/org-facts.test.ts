@@ -236,7 +236,7 @@ describe("manifest-endpoint-gap", () => {
       ["acme/acme-node>acme/acme-python", true],
       ["acme/acme-python>acme/acme-node", false],
     ]);
-    expect(factSentence(byKind(facts, "manifest-endpoint-gap")[0]!)).toBe("acme/acme-node lists 1 operation in api.md that acme/acme-python does not list in api.md (1 under /d).");
+    expect(factSentence(byKind(facts, "manifest-endpoint-gap")[0]!)).toBe("acme/acme-node lists 1 operation in api.md that acme/acme-python does not list in api.md (1 under /v1/d).");
   });
 
   it("refuses different scopes, unresolved prefixes and different generators", () => {
@@ -480,5 +480,104 @@ describe("show rules", () => {
       ["2022-01-01", "2021-01-01"],
       ["^1.4.0", "^1.5.0"],
     ], { probe: PROBE });
+  });
+});
+
+// Each case below is one false fact of the 200-fact hand check (bench/data/labels/wire/org/facts.json, 2026-11-22),
+// rebuilt as the inventory the readers produced: the rule now holds that fact back, or states only what is true.
+describe("rules fixed after the 200-fact hand check", () => {
+  const ruby = (name: string, version: string, publishedAt: string, extra: Parameters<typeof registry>[4] = {}): Partial<OrgSurface> => ({
+    language: "ruby",
+    package: { system: "rubygems", name, version, manifest: `${name}-ruby.gemspec`, declaredVersion: "0.0.19" },
+    registry: registry("rubygems", name, version, publishedAt, extra),
+  });
+
+  it("holds back a package whose registry names no source repository: ssf on RubyGems is another project's gem (stripe/ssf-ruby)", () => {
+    const inventory = inventoryOf([surface("stripe/ssf-ruby", ruby("ssf", "8.0.0", "2023-06-12T07:23:34Z", { sourceRepo: undefined }))]);
+    const facts = deriveFacts(inventory).facts;
+    expect(byKind(facts, "release-lag")[0]).toMatchObject({ shown: false, hiddenBecause: "ssf 8.0.0 names no source repository on the registry, so it is not known to be the package of stripe/ssf-ruby" });
+    expect(byKind(facts, "registry-vs-repo-mismatch")[0]).toMatchObject({ shown: false });
+    // The same package with a back pointer is the repository's, and both facts are shown.
+    const paired = deriveFacts(inventoryOf([surface("stripe/ssf-ruby", ruby("ssf", "8.0.0", "2023-06-12T07:23:34Z"))])).facts;
+    expect(byKind(paired, "release-lag")[0]!.shown).toBe(true);
+    expect(byKind(paired, "registry-vs-repo-mismatch")[0]!.shown).toBe(true);
+  });
+
+  it("holds back the release lag of a default version when a later version was published (contentful experience-delivery)", () => {
+    const sdk = surface("contentful/contentful-experience-delivery.js", {
+      package: { system: "npm", name: "@contentful/experience-delivery", version: "1.0.0-dev.3", manifest: "package.json" },
+      registry: registry("npm", "@contentful/experience-delivery", "1.0.0-dev.3", "2026-06-02T13:05:49Z", { latestAny: { version: "1.0.0-dev.13", publishedAt: "2026-11-10T22:28:36Z" } }),
+      release: { state: "unreleased-code-changes", version: "1.0.0-dev.3", tag: "v1.0.0-dev.3", codeCommitsSince: 59, docOnlyCommitsSince: 0, oldestCodeCommitAt: "2026-06-03T00:00:00Z", why: "" },
+    });
+    expect(byKind(deriveFacts(inventoryOf([sdk])).facts, "release-lag")[0]).toMatchObject({
+      shown: false,
+      hiddenBecause: "1.0.0-dev.13 was published on 2026-11-10, after the default version 1.0.0-dev.3, so the default is not the last release",
+    });
+  });
+
+  it("states a commit count from a walk that stopped as a lower bound, with no oldest date (ory/hydra, 539 commits after the tag)", () => {
+    const sdk = surface("ory/hydra", {
+      language: "go",
+      package: { system: "go", name: "github.com/ory/hydra/v2", version: "v2.3.0", manifest: "go.mod" },
+      registry: registry("go", "github.com/ory/hydra/v2", "v2.3.0", "2025-01-17T00:00:00Z"),
+      release: { state: "unreleased-code-changes", version: "v2.3.0", tag: "v2.3.0", codeCommitsSince: 185, docOnlyCommitsSince: 15, oldestCodeCommitAt: "2025-12-04T00:00:00Z", commitsListed: 200, why: "" },
+    });
+    const [lag] = byKind(deriveFacts(inventoryOf([sdk])).facts, "release-lag");
+    expect(lag!.shown).toBe(true);
+    expect(factSentence(lag!)).toBe(
+      "github.com/ory/hydra/v2 v2.3.0 on the Go module proxy was published on 2025-01-17, 670 days before this scan, and ory/hydra has at least 185 commits that change code after tag v2.3.0 (counted among the newest 200 commits after it).",
+    );
+  });
+
+  it("names a version-only tag it did not take in a repository of several packages (Vonage/vonage-python-sdk#sms and v1.2.0)", () => {
+    const sms = surface("Vonage/vonage-python-sdk#sms", {
+      language: "python",
+      package: { system: "pypi", name: "vonage-sms", version: "1.2.0", manifest: "sms/pyproject.toml" },
+      registry: registry("pypi", "vonage-sms", "1.2.0", "2025-04-22T00:00:00Z", { sourceRepo: { url: "https://github.com/Vonage/vonage-python-sdk" } }),
+      release: { state: "unknown", version: "1.2.0", tagSkipped: "v1.2.0", why: "" },
+    });
+    const [lag] = byKind(deriveFacts(inventoryOf([sms])).facts, "release-lag");
+    expect(lag!.detail).not.toHaveProperty("codeCommitsSince");
+    expect(factSentence(lag!)).toContain("Vonage/vonage-python-sdk#sms has the tag v1.2.0, but the repository publishes more than one package and the tag names only the version, so it was not taken as this release and commits since were not counted.");
+  });
+
+  it("reads two spellings of one Python version as equal (cloudflare-cli4 2.19.4-3 and 2.19.4.post3)", () => {
+    const cli = (declared: string, published: string) =>
+      inventoryOf([surface("cloudflare/python-cloudflare-cli4", { kind: "cli", language: "python", package: { system: "pypi", name: "cloudflare-cli4", version: published, manifest: "pyproject.toml", declaredVersion: declared }, registry: registry("pypi", "cloudflare-cli4", published, "2024-01-01T00:00:00Z") })]);
+    expect(byKind(deriveFacts(cli("2.19.4-3", "2.19.4.post3")).facts, "registry-vs-repo-mismatch")).toHaveLength(0);
+    expect(byKind(deriveFacts(cli("2.19.4.post4", "2.19.4.post3")).facts, "registry-vs-repo-mismatch")).toHaveLength(1);
+    expect(byKind(deriveFacts(cli("2.19.4rc1", "2.19.4")).facts, "registry-vs-repo-mismatch")[0]!.detail).toMatchObject({ direction: "registry-ahead" });
+  });
+
+  it("holds back a repository ahead when the registry lists its version (kinde react-native-sdk-0-7x 2.3.1)", () => {
+    const sdk = surface("kinde-oss/kinde-react-native-sdk-0-7x", {
+      package: { system: "npm", name: "@kinde-oss/react-native-sdk-0-7x", version: "2.3.0", manifest: "package.json", declaredVersion: "2.3.1" },
+      registry: registry("npm", "@kinde-oss/react-native-sdk-0-7x", "2.3.0", "2026-06-17T11:41:41Z", { latestAny: { version: "2.3.1", publishedAt: "2026-08-17T05:14:02Z" } }),
+    });
+    expect(byKind(deriveFacts(inventoryOf([sdk])).facts, "registry-vs-repo-mismatch")[0]).toMatchObject({ shown: false, hiddenBecause: "2.3.1 is published on the registry (2026-08-17); only the version the registry marks default is older" });
+  });
+
+  it("names the file a Gradle version was read from (algolia gradle.properties, not build.gradle.kts)", () => {
+    const sdk = surface("algolia/algoliasearch-client-kotlin", {
+      language: "kotlin",
+      package: { system: "maven", name: "com.algolia:algoliasearch-client-kotlin", version: "3.54.0", manifest: "build.gradle.kts", declaredVersion: "3.55.0", versionFile: "gradle.properties" },
+      registry: registry("maven", "com.algolia:algoliasearch-client-kotlin", "3.54.0", "2026-10-01T00:00:00Z"),
+    });
+    const [mismatch] = byKind(deriveFacts(inventoryOf([sdk])).facts, "registry-vs-repo-mismatch");
+    expect(factSentence(mismatch!)).toBe("algolia/algoliasearch-client-kotlin declares version 3.55.0 in gradle.properties on its default branch, and the default version of com.algolia:algoliasearch-client-kotlin on Maven Central is 3.54.0.");
+    expect(mismatch!.finding.evidence[0]!.file).toBe(`https://github.com/algolia/algoliasearch-client-kotlin/blob/${SHA}/gradle.properties`);
+  });
+
+  it("quotes the part of a README line that says it, never a word the line does not hold (Asana/ruby-asana line 8)", () => {
+    const sdk = surface("Asana/ruby-asana", {
+      language: "ruby",
+      provenance: "deprecated",
+      generator: NO_GENERATOR,
+      because: [{ rule: "provenance:deprecated-readme", file: "README.md", line: 8, text: "The Asana Ruby SDK is no longer supported and will not receive bug fixes." }],
+      package: { system: "rubygems", name: "asana", version: "2.0.3", manifest: "asana.gemspec" },
+      registry: registry("rubygems", "asana", "2.0.3", "2024-01-01T00:00:00Z"),
+    });
+    const [fact] = byKind(deriveFacts(inventoryOf([sdk])).facts, "deprecated-or-archived-still-installable");
+    expect(factSentence(fact!)).toBe('The README of Asana/ruby-asana says "The Asana Ruby SDK is no longer supported" (line 8), and asana 2.0.3 is the default version on RubyGems with no deprecation mark.');
   });
 });

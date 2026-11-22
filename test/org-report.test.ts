@@ -101,8 +101,8 @@ describe("text from outside the report", () => {
   const inventory = fixture();
   const family = inventory.apis[0]!;
   family.surfaces.push(
-    { ...family.surfaces[4]!, id: "acme/acme-php", repo: { ...family.surfaces[4]!.repo, name: "acme-php" }, archived: false, provenance: "deprecated", because: [{ rule: "provenance:deprecated-readme", file: "README.md", line: 2, text: "This SDK is outdated and abandoned, use acme-node." }], package: { system: "packagist", name: "acme/acme-php", manifest: "composer.json" }, registry: { ...family.surfaces[4]!.registry!, ref: { system: "packagist", name: "acme/acme-php" } } },
-    { ...family.surfaces[4]!, id: "acme/acme-dart", repo: { ...family.surfaces[4]!.repo, name: "acme-dart" }, archived: false, provenance: "deprecated", because: [{ rule: "provenance:deprecated-description", file: "https://github.com/acme/acme-dart", text: "Deprecated: poor support, see acme-node" }], package: { system: "npm", name: "acme-dart", manifest: "package.json" }, registry: { ...family.surfaces[4]!.registry!, ref: { system: "npm", name: "acme-dart" } } },
+    { ...family.surfaces[4]!, id: "acme/acme-php", repo: { ...family.surfaces[4]!.repo, name: "acme-php" }, archived: false, provenance: "deprecated", because: [{ rule: "provenance:deprecated-readme", file: "README.md", line: 2, text: "This SDK is outdated and abandoned, use acme-node." }], package: { system: "packagist", name: "acme/acme-php", manifest: "composer.json" }, registry: { ...family.surfaces[4]!.registry!, ref: { system: "packagist", name: "acme/acme-php" }, sourceRepo: { url: "https://github.com/acme/acme-php" } } },
+    { ...family.surfaces[4]!, id: "acme/acme-dart", repo: { ...family.surfaces[4]!.repo, name: "acme-dart" }, archived: false, provenance: "deprecated", because: [{ rule: "provenance:deprecated-description", file: "https://github.com/acme/acme-dart", text: "Deprecated: poor support, see acme-node" }], package: { system: "npm", name: "acme-dart", manifest: "package.json" }, registry: { ...family.surfaces[4]!.registry!, ref: { system: "npm", name: "acme-dart" }, sourceRepo: { url: "https://github.com/acme/acme-dart" } } },
   );
   family.surfaces[2]!.manifestFailures = [{ kind: "stats", path: ".stats.yml", error: "read failed: broken pipe" }];
   family.surfaces[3]!.registry = { ...family.surfaces[3]!.registry!, status: "unknown", detail: "deps.dev answered 502 Bad Gateway" };
@@ -136,8 +136,10 @@ describe("text from outside the report", () => {
 
   it("still states the facts, with a neutral word where the outside text was", () => {
     const text = renderFactsText(report);
-    expect(text).toContain('The README of acme/acme-php says "deprecated" (line 2)');
-    expect(text).toContain('The GitHub description of acme/acme-dart says "deprecated"');
+    // A quote is the outside text or a part of it, never a word that is not there: the README line holds no
+    // deprecation phrase that can be quoted, and the description's "Deprecated" is quoted as it is written.
+    expect(text).toContain("The README of acme/acme-php has a deprecation notice (line 2); its text is in the JSON report");
+    expect(text).toContain('The GitHub description of acme/acme-dart says "Deprecated"');
     expect(text).toContain('answered 400 with a body that says "deprecated". The answer points to another endpoint.');
     expect(text).toContain("answered 200 with a Deprecation header.");
     expect(text).toContain("An answer key of acme/acme-node could not be read (see the JSON report).");
