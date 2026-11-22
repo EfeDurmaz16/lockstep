@@ -1,4 +1,5 @@
-import { rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { manifestsIn, pickPrimaryPackages, readTomlTables } from "../src/org/packages.js";
@@ -135,5 +136,50 @@ describe("org packages", () => {
     expect(tables.get("tool.poetry")).toEqual({ name: "acme" });
     expect(Object.keys(tables.get("tool.poetry.dependencies")!)).toEqual(["python", "acme-core"]);
     expect(tables.get("project")!.dependencies).toEqual(["a>=1", "b"]);
+  });
+});
+
+// From the 200-fact hand check (2026-11-22): auth0-java sets `version = getVersionFromFile()` and its gradle.properties
+// holds an old VERSION_NAME (3.0.0), which was read as the declared version; algolia's version lives in
+// gradle.properties and the sentence named build.gradle.kts. Dwolla's ExampleApp folder was read as a package.
+describe("org packages: where a version is read from", () => {
+  const scratchRepo = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-org-packages-"));
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    return { dir, view: localRepoView(dir, repo("acme-java")) };
+  };
+
+  it("leaves the version unread when the build file assigns it from an expression, and names gradle.properties when it is read there", async () => {
+    const expression = scratchRepo({ "build.gradle": "group = 'com.acme'\nversion = getVersionFromFile()\n", "gradle.properties": "POM_ARTIFACT_ID=acme\nVERSION_NAME=3.0.0\n" });
+    const fromFile = scratchRepo({ "build.gradle.kts": 'group = "com.acme"\n', "gradle.properties": "POM_ARTIFACT_ID=acme\nVERSION_NAME=3.55.0\n" });
+    const literal = scratchRepo({ "build.gradle": "group = 'com.acme'\nversion = '1.2.3'\n", "gradle.properties": "POM_ARTIFACT_ID=acme\nVERSION_NAME=9.9.9\n" });
+    try {
+      const [a] = await manifestsIn(expression.view);
+      expect(a).toMatchObject({ system: "maven", name: "com.acme:acme" });
+      expect(a).not.toHaveProperty("version");
+      expect((await manifestsIn(fromFile.view))[0]).toMatchObject({ name: "com.acme:acme", version: "3.55.0", versionFile: "gradle.properties" });
+      const [c] = await manifestsIn(literal.view);
+      expect(c).toMatchObject({ version: "1.2.3" });
+      expect(c).not.toHaveProperty("versionFile");
+    } finally {
+      for (const dir of [expression.dir, fromFile.dir, literal.dir]) rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads no manifest in a folder named as an example or a demo", async () => {
+    const tree = scratchRepo({
+      "Acme.Client/Acme.Client.csproj": "<Project><PropertyGroup><PackageId>Acme.Client</PackageId></PropertyGroup></Project>\n",
+      "ExampleApp/ExampleApp.csproj": "<Project><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup></Project>\n",
+      "examples-composer/composer.json": '{ "name": "acme/examples" }\n',
+      "demo/package.json": '{ "name": "acme-demo" }\n',
+    });
+    try {
+      expect((await manifestsIn(tree.view)).map((hit) => hit.path)).toEqual(["Acme.Client/Acme.Client.csproj"]);
+    } finally {
+      rmSync(tree.dir, { recursive: true, force: true });
+    }
   });
 });

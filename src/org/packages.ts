@@ -17,6 +17,8 @@ export interface ManifestHit {
   system: PackageSystem;
   name?: string;
   version?: string;
+  /** The file the version was read from, when it is not `path` (a Gradle build reads it from gradle.properties). */
+  versionFile?: string;
   private?: boolean;
   bin?: string[];
   dependencies: Array<{ system: PackageSystem; name: string; range: string }>;
@@ -50,9 +52,12 @@ function manifestFileKind(path: string): ManifestFile | undefined {
   return undefined;
 }
 
+/** A folder named as an example or a demo: "examples-composer", "ExampleApp", "sample_app", "demo". */
+const EXAMPLE_DIR = /(^|[-_.])(examples?|samples?|demos?)([-_.]|$)|^(example|sample|demo)apps?$/i;
+
 function manifestInScope(path: string): boolean {
   const dirs = path.split("/").slice(0, -1);
-  return dirs.length <= MAX_DEPTH && !dirs.some((segment) => SKIP_DIRS.has(segment.toLowerCase()));
+  return dirs.length <= MAX_DEPTH && !dirs.some((segment) => SKIP_DIRS.has(segment.toLowerCase()) || EXAMPLE_DIR.test(segment));
 }
 
 /** The name of a Python requirement: "httpx>=0.23,<1" -> "httpx". */
@@ -277,7 +282,13 @@ async function fromGradle(view: RepoView, path: string, text: string): Promise<M
   const assignsGroup = /^\s*(?:project\.)?group\s*(?:=|\s['"])/m.test(text);
   let group = coordinates?.[1] ?? gradleLiteral(text, "group") ?? (assignsGroup && !/^\s*(?:project\.)?group\s*=\s*(GROUP|group)\s*$/m.test(text) ? undefined : property("GROUP") ?? property("group"));
   let artifact = coordinates?.[2] ?? gradleLiteral(text, "artifactId") ?? property("POM_ARTIFACT_ID");
-  const version = coordinates?.[3] ?? gradleLiteral(text, "version") ?? property("VERSION_NAME") ?? property("version");
+  // The same for the version: `version = getVersionFromFile()` (auth0-java) wins over VERSION_NAME in gradle.properties.
+  const assignsVersion = /^\s*(?:project\.)?version\s*=/m.test(text) && !/^\s*(?:project\.)?version\s*=\s*(VERSION_NAME|version)\s*$/m.test(text);
+  const literal = coordinates?.[3] ?? gradleLiteral(text, "version");
+  const propertyFile = (name: string): string | undefined => (local.has(name) ? (dir ? `${dir}/gradle.properties` : "gradle.properties") : rootProps.has(name) ? "gradle.properties" : undefined);
+  const fromProperty = literal || assignsVersion ? undefined : property("VERSION_NAME") !== undefined ? "VERSION_NAME" : property("version") !== undefined ? "version" : undefined;
+  const version = literal ?? (fromProperty ? property(fromProperty) : undefined);
+  const versionFile = fromProperty ? propertyFile(fromProperty) : undefined;
   if (!artifact && !dir) {
     const settings = (await view.read("settings.gradle.kts")) ?? (await view.read("settings.gradle")) ?? "";
     artifact = /rootProject\.name\s*=\s*['"]([^'"$]+)['"]/.exec(settings)?.[1];
@@ -290,7 +301,7 @@ async function fromGradle(view: RepoView, path: string, text: string): Promise<M
     path,
     system: "maven",
     ...(name ? { name } : {}),
-    ...(version && !version.includes("$") ? { version } : {}),
+    ...(version && !version.includes("$") ? { version, ...(versionFile ? { versionFile } : {}) } : {}),
     dependencies,
     ...(!name ? { unresolved: `the Maven ${group ? "artifactId" : "group"} of ${path} is not a literal in the build files` } : {}),
   };
