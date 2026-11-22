@@ -106,8 +106,11 @@ describe("readTables", () => {
     expect(tablesOf("octokit", only(["src/*.ts", "lib/**"])).requests).toEqual([]);
   });
 
-  it("leaves request options handed to a call to the evaluator", () => {
-    expect(tablesOf("call-sites").requests).toEqual([]);
+  it("leaves request options handed to a call, and records whose verb is a variable, to the evaluator", () => {
+    const out = tablesOf("call-sites");
+    expect(out.requests).toEqual([]);
+    // { method: args.method, url } log metadata is no table row: not a verb-unknown unread site either.
+    expect(out.unread).toEqual([]);
   });
 
   it("reads a Python dict table, and lists the rows it cannot read as unread sites", () => {

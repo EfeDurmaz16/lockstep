@@ -449,6 +449,12 @@ function calleeOf(s: Structure, index: number): string | undefined {
   return token?.kind === "ident" && !NOT_A_TYPE.has(token.text) ? lastSegment(token.text) : undefined;
 }
 
+/** True when the identifier's last word is a verb or Go's Method<Verb>, even where verbOfIdent will not take it (a bare GET). */
+function namesVerb(text: string): boolean {
+  const last = lastSegment(text.replace(/^:/, ""));
+  return asVerb(last) !== undefined || /^Method(Get|Post|Put|Patch|Delete|Head)$/.test(last);
+}
+
 /** A verb written as a known constant: http.MethodPost, HttpMethod.GET, Method.Post, Ruby :get. A bare name is a variable. */
 function verbOfIdent(text: string): HttpVerb | undefined {
   const last = lastSegment(text.replace(/^:/, ""));
@@ -540,6 +546,9 @@ function recordRows(s: Structure, rules: readonly CompiledRule[], rel: string): 
       const pathEntry = entries.find((entry) => compiled.path!.test(entry.key));
       if (!pathEntry || (!verbEntry && !compiled.rule.verbDefault)) continue;
       if (verbEntry && verbEntry.value.kind !== "string" && verbEntry.value.kind !== "ident") continue;
+      // A verb held by a variable ({ method: args.method, url } log metadata in a fetcher) is the evaluator's to read,
+      // not a table row: a table names its verb (a literal, http.MethodGet, :get, HttpMethod.GET).
+      if (verbEntry?.value.kind === "ident" && !namesVerb(verbEntry.value.text)) continue;
       const required = compiled.require ? entries.find((entry) => compiled.require!.test(entry.key)) : undefined;
       if (compiled.require && !required) continue;
       if (compiled.rule.requireList && !(required?.value.kind === "array" && stringArray(s, required.value.container))) continue;
