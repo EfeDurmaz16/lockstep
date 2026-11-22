@@ -1,0 +1,373 @@
+/**
+ * The orchestrator for one org: resolve the input to GitHub logins, list and rank the repositories, then read each
+ * candidate (generator, package manifests, registry answers, classification, answer keys, release state) and group
+ * the surfaces into API families. Every read goes through the fact store, so a recorded run replays offline.
+ *
+ * Candidates are read six at a time. A rate limit, a spent budget or the wall clock stops the run: what was read is
+ * kept, the rest is listed as skipped for the budget, and RunLimits says the run is not complete. An offline miss is
+ * not a partial run and is thrown to the command.
+ */
+import { detectGenerator } from "../read/dialects/fingerprint.js";
+import { readManifests, type Manifest } from "../read/manifests/index.js";
+import { readSpecShape, EMBEDDED_SPEC_MAX_BYTES } from "../read/manifests/embedded-spec.js";
+import type { RuntimeContext } from "../runtime/index.js";
+import { classifyRepo, type Classification } from "./classify.js";
+import { discoverRepos, discoveryBudget, runLimits, type Candidate, type DiscoveryBudget } from "./discover.js";
+import { groupFamilies, orgTokensOf } from "./family.js";
+import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js";
+import { resolveLogins } from "./input.js";
+import { manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
+import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUrl, type RegistryClient, type RegistryFact } from "./registry.js";
+import { cloneUrl, publicPageStatus, readCapped, remoteRepoView, repoCommitsSince, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
+import { OfflineMiss, type FactStore } from "./store.js";
+import { rangeFloor } from "./versions.js";
+import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
+
+export interface OrgRunOptions {
+  /** Extra logins. */
+  also?: string[];
+  /** artifacts: shallow clones for the probe's SDK reading. The facts tier makes no clone. */
+  depth: "facts" | "artifacts";
+  budget?: Partial<DiscoveryBudget>;
+  githubCredential?: string;
+  probe?: { baseUrl?: string; budget?: Partial<ProbeBudget> };
+  /** Docs URL or folder, for probe routes. */
+  docs?: string;
+  store: FactStore;
+  /** Candidates read at the same time; default 6. */
+  concurrency?: number;
+  /** Test seam passed to resolveLogins: the origin a domain's pages are read from. Never reachable from argv or env. */
+  siteUrl?: (domain: string) => string;
+}
+
+/** Files a release tool owns the version of: the manifest version is then written at release time. */
+const RELEASE_TOOLS: ReadonlyArray<{ tool: string; re: RegExp }> = [
+  { tool: "release-please", re: /(^|\/)(\.release-please-manifest\.json|release-please-config\.json)$/ },
+  { tool: "semantic-release", re: /(^|\/)(\.releaserc(\.(json|ya?ml|js|cjs|mjs))?|release\.config\.(js|cjs|mjs))$/ },
+];
+/** Files whose change is not a code change for the release state (design-pr2.md 5.6). */
+const NOT_CODE = /\.md$|^docs\/|^\.github\/|^LICENSE|^CHANGELOG|^examples?\//i;
+const API_ORIGIN = /https:\/\/api\.[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?=[/"'`)\s>]|$)/gi;
+const README = /^readme(\.(md|markdown|rst|txt))?$/i;
+const MAX_SPEC_GETS = 100;
+
+interface StopState {
+  stoppedBy?: RunLimits["stoppedBy"];
+  detail?: string;
+}
+
+/** Everything one candidate gave, before families are formed. */
+interface Read {
+  surfaces: OrgSurface[];
+  /** Manifest hits by surface id, for the dependency pass. */
+  hits: Map<string, ManifestHit[]>;
+  spec?: SpecRef;
+  skipped?: Skipped;
+}
+
+async function readmeOrigins(view: RepoView, dir: string): Promise<string[]> {
+  const entries = await view.list();
+  const prefix = dir ? `${dir}/` : "";
+  const readme = entries.find((entry) => entry.type === "blob" && entry.path.startsWith(prefix) && !entry.path.slice(prefix.length).includes("/") && README.test(entry.path.slice(prefix.length)));
+  if (!readme) return [];
+  const text = await readCapped(view, readme.path, 256 * 1024);
+  if (!text) return [];
+  const origins = new Set<string>();
+  for (const match of text.matchAll(API_ORIGIN)) origins.add(match[0].toLowerCase());
+  return [...origins].sort().slice(0, 5);
+}
+
+/** A spec's first server URL: OpenAPI 3 servers[0].url, or Swagger 2 scheme, host and basePath. */
+function specServer(path: string, text: string): string | undefined {
+  if (/\.json$/i.test(path)) {
+    try {
+      const doc = recordOf(JSON.parse(text));
+      const servers = Array.isArray(doc.servers) ? doc.servers : [];
+      const first = stringOf(recordOf(servers[0]).url);
+      if (first) return first.replace(/\/+$/, "");
+      const host = stringOf(doc.host);
+      if (host) {
+        const schemes = Array.isArray(doc.schemes) ? doc.schemes : [];
+        return `${schemes.includes("https") || !schemes.length ? "https" : String(schemes[0])}://${host}${stringOf(doc.basePath)?.replace(/\/+$/, "") ?? ""}`;
+      }
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }
+  const server = /^servers:\s*\n\s*-\s*url:\s*['"]?([^'"\s#]+)/m.exec(text)?.[1];
+  if (server) return server.replace(/\/+$/, "");
+  const host = /^host:\s*['"]?([^'"\s#]+)/m.exec(text)?.[1];
+  if (!host) return undefined;
+  const basePath = /^basePath:\s*['"]?([^'"\s#]+)/m.exec(text)?.[1] ?? "";
+  return `https://${host}${basePath.replace(/\/+$/, "")}`;
+}
+
+async function specRefOf(view: RepoView, cls: Classification): Promise<SpecRef> {
+  const file = cls.because.find((row) => row.rule === "kind:spec-openapi")?.file;
+  const ref: SpecRef = { repo: view.repo, ...(file ? { path: file } : {}) };
+  if (!file) return ref;
+  const text = await readCapped(view, file, EMBEDDED_SPEC_MAX_BYTES);
+  if (!text) return ref;
+  let shape: ReturnType<typeof readSpecShape>;
+  try {
+    shape = readSpecShape(file, text);
+  } catch {
+    shape = undefined;
+  }
+  const server = specServer(file, text);
+  const gets = (shape?.operations ?? []).filter((operation) => operation.verb === "GET" && (operation.path.match(/\{[^}]*\}/g) ?? []).length <= 1).map((operation) => operation.path);
+  return {
+    ...ref,
+    ...(shape?.title ? { title: shape.title } : {}),
+    ...(shape?.version ? { version: shape.version.value } : {}),
+    ...(shape ? { operations: shape.operations.length } : {}),
+    ...(server ? { baseUrl: server } : {}),
+    ...(gets.length ? { getPaths: [...new Set(gets)].slice(0, MAX_SPEC_GETS) } : {}),
+  };
+}
+
+/** The git tag a published version was cut from: v1.2.3, 1.2.3, name@1.2.3, name/v1.2.3, dir/v1.2.3. */
+function tagFor(version: string, ref: PackageRef, dir: string, tags: ReadonlyArray<{ name: string }>): string | undefined {
+  const bare = version.replace(/^v/, "");
+  const short = ref.name.split("/").pop() ?? ref.name;
+  const names = [`v${bare}`, bare, `${ref.name}@${bare}`, `${ref.name}@v${bare}`, `${ref.name}/v${bare}`, `${short}-v${bare}`, `${short}@${bare}`, ...(dir ? [`${dir}/v${bare}`, `${dir}/${bare}`] : [])];
+  const known = new Set(tags.map((tag) => tag.name));
+  return names.find((name) => known.has(name));
+}
+
+async function releaseState(surface: OrgSurface, registry: RegistryFact | undefined, ctx: RuntimeContext, store: FactStore, meter: RunMeter): Promise<ReleaseState> {
+  if (!surface.package || !registry || registry.status !== "published" || !registry.defaultVersion) {
+    return { state: "unknown", why: registry?.status === "unknown" ? `the registry gave no answer for ${surface.package?.system}:${surface.package?.name}` : "no published version to compare" };
+  }
+  const base: ReleaseState = { state: "unknown", version: registry.defaultVersion, ...(registry.defaultPublishedAt ? { publishedAt: registry.defaultPublishedAt } : {}), why: "" };
+  const tags = await repoTags(surface.repo, ctx, store, meter);
+  const tag = tagFor(registry.defaultVersion, surface.package, surface.dir, tags);
+  if (!tag) return { ...base, why: `no tag for ${registry.defaultVersion} among ${tags.length} tags` };
+  const commits = await repoCommitsSince(surface.repo, tag, ctx, store, meter);
+  if (!commits) return { ...base, tag, why: `tag ${tag} could not be compared with ${surface.repo.sha.slice(0, 12)}` };
+  const prefix = surface.dir ? `${surface.dir}/` : "";
+  const inScope = commits.map((commit) => ({ ...commit, files: commit.files.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length)) })).filter((commit) => commit.files.length);
+  const code = inScope.filter((commit) => commit.files.some((file) => !NOT_CODE.test(file)));
+  const oldest = code.map((commit) => commit.date).filter(Boolean).sort()[0];
+  return {
+    ...base,
+    state: code.length ? "unreleased-code-changes" : "released-no-code-since",
+    tag,
+    codeCommitsSince: code.length,
+    docOnlyCommitsSince: inScope.length - code.length,
+    ...(oldest ? { oldestCodeCommitAt: oldest } : {}),
+    compareLink: `https://github.com/${surface.repo.owner}/${surface.repo.name}/compare/${encodeURIComponent(tag)}...${surface.repo.sha}`,
+    why: code.length ? `${code.length} code commits after ${tag}` : `no code commit after ${tag}`,
+  };
+}
+
+/** The repository each published version names, when it is a GitHub repository other than the surface's own. */
+async function packagePointers(surface: OrgSurface, registry: RegistryFact, client: RegistryClient, ctx: RuntimeContext, store: FactStore, meter: RunMeter): Promise<PackagePointer[]> {
+  if (!surface.package || registry.status !== "published") return [];
+  const ref: PackageRef = { system: surface.package.system, name: surface.package.name };
+  const versions = [registry.defaultVersion, registry.latestAny && isPrereleaseVersion(registry.latestAny.version) ? registry.latestAny.version : undefined].filter((version): version is string => Boolean(version));
+  const out: PackagePointer[] = [];
+  for (const version of [...new Set(versions)]) {
+    const fact = await client.lookupVersion(ref, version);
+    const url = fact?.sourceRepo?.url;
+    const repo = githubRepoOf(url);
+    if (!url || !repo) continue;
+    if (repo.owner === surface.repo.owner.toLowerCase() && repo.name === surface.repo.name.toLowerCase()) continue;
+    const page = `${ctx.endpoints.githubWeb.replace(/\/+$/, "")}/${repo.owner}/${repo.name}`;
+    let pageStatus = 0;
+    try {
+      pageStatus = await publicPageStatus(page, ctx, store);
+    } catch (error) {
+      if (error instanceof OfflineMiss) throw error;
+    }
+    meter.gitFetches += 1;
+    const resolves = Boolean(await ctx.workspace.resolveRef(cloneUrl(ctx, repo)).catch(() => undefined));
+    out.push({ package: ref, version, ...(fact?.publishedAt ? { publishedAt: fact.publishedAt } : {}), url, repo: `${repo.owner}/${repo.name}`, pageStatus, resolves, registryLink: registryPageUrl(ref, version) });
+  }
+  return out;
+}
+
+function releaseToolOf(entries: ReadonlyArray<{ path: string }>, dir: string): OrgSurface["releaseManagedBy"] {
+  for (const { tool, re } of RELEASE_TOOLS) {
+    const hit = entries.find((entry) => re.test(entry.path) && (parentDir(entry.path) === "" || parentDir(entry.path) === dir));
+    if (hit) return { tool, file: hit.path };
+  }
+  return undefined;
+}
+
+function packageFor(pick: PackagePick, dir: string, claimed: Set<string>): (PackagePick["primary"][number] & { claimedKey: string }) | undefined {
+  const keyOf = (entry: PackagePick["primary"][number]): string => `${entry.ref.system}:${entry.ref.name}`;
+  const exact = pick.primary.find((entry) => parentDir(entry.path) === dir && !claimed.has(keyOf(entry)));
+  const any = dir === "" ? pick.primary.find((entry) => !claimed.has(keyOf(entry))) : undefined;
+  const found = exact ?? any;
+  return found ? { ...found, claimedKey: keyOf(found) } : undefined;
+}
+
+/** One candidate repository, read through its RepoView. */
+async function readCandidate(candidate: Candidate, logins: readonly string[], orgTokens: readonly string[], deps: { ctx: RuntimeContext; store: FactStore; github: GitHubReader; registry: RegistryClient; meter: RunMeter }): Promise<Read> {
+  const { ctx, store, github, registry, meter } = deps;
+  const listing = candidate.listing;
+  const id = `${listing.owner}/${listing.name}`;
+  const ref = await resolveRepo(listing, ctx, store, meter);
+  if (!ref) return { surfaces: [], hits: new Map(), skipped: { repo: id, reason: "unreadable", detail: `git found no ${listing.defaultBranch} branch` } };
+  const view = await remoteRepoView(ref, github, ctx, store, { meter });
+  const generator = await detectGenerator(view);
+  const hits = await manifestsIn(view);
+  const pick = await pickPrimaryPackages(hits, ref, registry, orgTokens);
+  const cls = await classifyRepo(listing, view, generator, logins, { hits, score: candidate.score, registry: pick.facts, ...(pick.primary[0] ? { primary: pick.primary[0].ref } : {}), now: ctx.now() });
+  if (cls.kind === "spec") return { surfaces: [], hits: new Map(), spec: await specRefOf(view, cls) };
+  if (cls.kind === "docs" || cls.kind === "other") {
+    const why = cls.because.find((row) => row.rule.startsWith("kind:"));
+    return { surfaces: [], hits: new Map(), skipped: { repo: id, reason: "not-a-surface", detail: cls.kind === "docs" ? `the source of a docs site (${why?.file ?? "config"})` : (why?.text ?? "no surface rule matched") } };
+  }
+  const { manifests, failed } = await readManifests(view, generator);
+  const entries = await view.list();
+  const shapes: Array<{ kind: SurfaceKind; language: string; dir: string; because: Classification["because"] }> = [{ kind: cls.kind, language: cls.language, dir: "", because: cls.because }, ...cls.parts];
+  const partDirs = cls.parts.map((part) => part.dir).filter(Boolean);
+  const claimed = new Set<string>();
+  const surfaces: OrgSurface[] = [];
+  const byId = new Map<string, ManifestHit[]>();
+  // Parts first, so a part keeps the package in its own folder and the root takes what is left.
+  for (const shape of [...shapes.slice(1), shapes[0]!]) {
+    const surfaceId = shape.dir ? `${id}#${shape.dir}` : id;
+    const own = (path: string): boolean => (shape.dir ? path === shape.dir || path.startsWith(`${shape.dir}/`) : !partDirs.some((dir) => path === dir || path.startsWith(`${dir}/`)));
+    const primary = packageFor(pick, shape.dir, claimed);
+    if (primary) claimed.add(primary.claimedKey);
+    const fact = primary ? pick.facts.find((row) => row.ref.system === primary.ref.system && row.ref.name === primary.ref.name) : undefined;
+    const surface: OrgSurface = {
+      id: surfaceId,
+      kind: shape.kind,
+      language: shape.language,
+      repo: ref,
+      dir: shape.dir,
+      ...(primary
+        ? { package: { system: primary.ref.system, name: primary.ref.name, ...(fact?.defaultVersion ? { version: fact.defaultVersion } : {}), manifest: primary.path, ...(primary.version ? { declaredVersion: primary.version } : {}) } }
+        : {}),
+      otherPackages: shape.dir ? [] : [...pick.others],
+      generator,
+      provenance: cls.provenance,
+      because: shape.dir ? [...shape.because, ...cls.because.filter((row) => row.rule.startsWith("provenance:"))] : shape.because,
+      archived: listing.archived,
+      pushedAt: listing.pushedAt,
+      description: listing.description,
+      manifests: manifests.filter((manifest: Manifest) => own(manifest.file)),
+      ...(fact ? { registry: fact } : {}),
+    };
+    const ownFailures = failed.filter((row) => own(row.path));
+    if (ownFailures.length) surface.manifestFailures = ownFailures.map((row) => ({ kind: row.kind, path: row.path, error: row.error }));
+    const managed = releaseToolOf(entries, shape.dir);
+    if (managed) surface.releaseManagedBy = managed;
+    const origins = await readmeOrigins(view, shape.dir);
+    if (origins.length) surface.readmeApiOrigins = origins;
+    if (surface.package && fact) {
+      surface.release = await releaseState(surface, fact, ctx, store, meter);
+      const pointers = await packagePointers(surface, fact, registry, ctx, store, meter);
+      if (pointers.length) surface.pointers = pointers;
+    } else {
+      const missing = pick.notFound.find((hit) => parentDir(hit.path) === shape.dir);
+      const unresolved = pick.unresolved.find((hit) => parentDir(hit.path) === shape.dir);
+      surface.release = missing
+        ? { state: "not-published", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry: every source answered not found` }
+        : { state: "unknown", why: unresolved ? (unresolved.unresolved ?? `${unresolved.path} names no package`) : "no package manifest names a published package here" };
+    }
+    byId.set(surfaceId, hits.filter((hit) => own(hit.path)));
+    surfaces.push(surface);
+  }
+  return { surfaces, hits: byId };
+}
+
+/** Dependencies of cli and mcp surfaces on the org's own SDK packages, with the publish date of the lowest allowed version. */
+async function attachDependencies(surfaces: OrgSurface[], hits: Map<string, ManifestHit[]>, registry: RegistryClient): Promise<void> {
+  const sdkPackages = new Set(surfaces.filter((surface) => surface.kind === "sdk" && surface.package).map((surface) => `${surface.package!.system}:${surface.package!.name.toLowerCase()}`));
+  for (const surface of surfaces) {
+    if (surface.kind !== "cli" && surface.kind !== "mcp") continue;
+    const dependencies: SurfaceDependency[] = [];
+    for (const hit of hits.get(surface.id) ?? []) {
+      for (const dependency of hit.dependencies) {
+        if (!sdkPackages.has(`${dependency.system}:${dependency.name.toLowerCase()}`)) continue;
+        const floor = rangeFloor(dependency.range);
+        const version = floor ? await registry.lookupVersion({ system: dependency.system, name: dependency.name }, floor) : undefined;
+        dependencies.push({ system: dependency.system, name: dependency.name, range: dependency.range, manifest: hit.path, ...(version?.publishedAt ? { pinnedPublishedAt: version.publishedAt } : {}) });
+      }
+    }
+    if (dependencies.length) surface.dependencies = dependencies;
+  }
+}
+
+function stopOf(error: unknown): StopState | undefined {
+  if (error instanceof RateLimited) return { stoppedBy: "rate-limit", detail: `${error.message}${error.resetAt ? ` (resets ${error.resetAt})` : ""}` };
+  if (error instanceof BudgetSpent) return { stoppedBy: "budget", detail: error.message };
+  return undefined;
+}
+
+export async function buildInventory(input: OrgInput, ctx: RuntimeContext, options: OrgRunOptions): Promise<OrgInventory> {
+  const started = Date.now();
+  const store = options.store;
+  const scannedAt = ctx.now().toISOString();
+  const authenticated = options.githubCredential !== undefined;
+  const budget = discoveryBudget(authenticated, options.budget);
+  const github = createGitHubReader(ctx, store, { ...(options.githubCredential ? { credential: options.githubCredential } : {}), maxCalls: budget.maxRestCalls });
+  const meter = createRunMeter(budget.maxRawFetches);
+  const registry = createRegistryClient(ctx, store, { meter });
+  const resolution = await resolveLogins(input, ctx, options.also ?? [], { github, registry, store, ...(options.siteUrl ? { siteUrl: options.siteUrl } : {}) });
+  const logins = resolution.logins;
+  const orgTokens = orgTokensOf(logins, input.kind === "domain" ? [input.domain.split(".")[0]!] : input.kind === "org" ? [input.login] : []);
+  const discovery = await discoverRepos(logins, github, budget, { now: ctx.now() });
+  const stop: StopState = discovery.stoppedBy ? { stoppedBy: discovery.stoppedBy, detail: discovery.detail ?? "" } : {};
+  const skipped: Skipped[] = [...discovery.skipped];
+  const surfaces: OrgSurface[] = [];
+  const specs: SpecRef[] = [];
+  const hits = new Map<string, ManifestHit[]>();
+  const queue = [...discovery.candidates];
+  const deps = { ctx, store, github, registry, meter };
+  const worker = async (): Promise<void> => {
+    for (let candidate = queue.shift(); candidate; candidate = queue.shift()) {
+      const id = `${candidate.listing.owner}/${candidate.listing.name}`;
+      if (stop.stoppedBy) {
+        skipped.push({ repo: id, reason: "budget", detail: `not read: the run stopped (${stop.stoppedBy})` });
+        continue;
+      }
+      if (Date.now() - started > budget.wallMs) {
+        stop.stoppedBy = "budget";
+        stop.detail = `the ${budget.wallMs} ms wall budget ran out`;
+        skipped.push({ repo: id, reason: "budget", detail: `not read: ${stop.detail}` });
+        continue;
+      }
+      try {
+        const read = await readCandidate(candidate, logins, orgTokens, deps);
+        surfaces.push(...read.surfaces);
+        for (const [key, value] of read.hits) hits.set(key, value);
+        if (read.spec) specs.push(read.spec);
+        if (read.skipped) skipped.push(read.skipped);
+      } catch (error) {
+        if (error instanceof OfflineMiss) throw error;
+        const stopped = stopOf(error);
+        if (stopped) {
+          if (!stop.stoppedBy) Object.assign(stop, stopped);
+          skipped.push({ repo: id, reason: "budget", detail: `not read: ${stopped.detail}` });
+          continue;
+        }
+        // One repository the readers could not read: listed with the error; the run is not complete.
+        if (!stop.stoppedBy) stop.stoppedBy = "network";
+        skipped.push({ repo: id, reason: "unreadable", detail: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? 6) }, worker));
+  await attachDependencies(surfaces, hits, registry);
+  const apis = groupFamilies(surfaces, specs, orgTokens, { name: logins[0] ?? "" });
+  if (resolution.docsUrl) for (const family of apis) if (!family.docsUrl) family.docsUrl = resolution.docsUrl;
+  const limits = runLimits({ github, meter, offline: store.offline, wallMs: store.offline ? 0 : Date.now() - started, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}) });
+  return {
+    schema: "lockstep.inventory/v1",
+    org: logins[0] ?? "",
+    logins,
+    input,
+    via: resolution.via,
+    scannedAt,
+    apis,
+    skipped: skipped.sort((a, b) => (a.repo.toLowerCase() < b.repo.toLowerCase() ? -1 : a.repo.toLowerCase() > b.repo.toLowerCase() ? 1 : a.reason < b.reason ? -1 : 1)),
+    limits,
+  };
+}
