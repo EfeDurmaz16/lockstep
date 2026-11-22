@@ -1280,8 +1280,8 @@ Hold-back rules added on 2026-11-22, after replays of the first 19 org snapshots
 - generator inputs compare only inside one scope and only between values from one kind of file (a `gen.lock` checksum and a `workflow.lock` digest hash different things), and dates of a different number of parts (a month and a day) are different forms.
 
 Hold-back rules added on 2026-11-23, after the 200-fact hand check (bench/data/labels/wire/org/facts.json, 33 of 200 false). Each false fact was rebuilt as a test; the rule now holds it back, or states only what is true:
-- the registry names no source repository for the package, or one that is not on GitHub: release lag, version mismatch and archived-still-installable are held back, because a registry package that shares a manifest's name may be another project's (ssf, stagger, sprocket, liquid-spec, rest-api-description were);
-- a version was published after the registry's default version: release lag is held back, because the default is then not the last release;
+- the registry names no source repository for the package (deps.dev, then the registry's own metadata), or one that is not on GitHub: release lag, version mismatch and archived-still-installable are held back, because a registry package that shares a manifest's name may be another project's (ssf, stagger, sprocket, liquid-spec, rest-api-description were);
+- a version that orders above the registry's default version was published after it: release lag is held back, because the default is then not the last release (a Go pseudo-version or a lower canary is not such a version);
 - the repository is ahead of the default version, but the registry lists the repository's version: held back;
 - PyPI versions compare by PEP 440; a Gradle version set in code is not read from gradle.properties;
 - a README line counts as the SDK's deprecation only when the SDK, library or project is its subject, or it is a deprecation heading; a quote is the line or the part of it that says so, never a word that is not there;
