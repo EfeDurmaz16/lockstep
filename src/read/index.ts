@@ -326,7 +326,8 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   };
   const assembled = assemble(identity, contributed, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0, unreached });
   const dynamicDispatch = signals.dynamicDispatch.filter((at) => !dispatchRead.has(`${at.file}:${at.line}`));
-  const judgment = judge(assembled, { files, otherLanguages, artifacts, signals: { graphql: signals.graphql, dynamicDispatch, passThrough } });
+  const grammarMissing = skipped.filter((file) => file.reason === "grammar-missing").map((file) => file.file);
+  const judgment = judge(assembled, { files, otherLanguages, artifacts, ...(grammarMissing.length ? { grammarMissing } : {}), signals: { graphql: signals.graphql, dynamicDispatch, passThrough } });
   const model: SdkModel = {
     ...assembled,
     notes: [...notes, ...(legacy?.notes ?? []), ...assembled.notes],

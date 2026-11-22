@@ -29,6 +29,11 @@ export interface JudgeSignals {
 export interface JudgeContext {
   files: SourceFile[];
   otherLanguages: Record<string, number>;
+  /**
+   * Files of a language with a frontend that no producer could read because its grammar is missing
+   * (SkippedFile grammar-missing, design 4b.1): they count as files of a language Lockstep cannot read.
+   */
+  grammarMissing?: readonly string[];
   /** What the folder holds besides readable source (files.ts). */
   artifacts?: SourceArtifacts;
   signals?: JudgeSignals;
@@ -67,9 +72,11 @@ function abstain(code: AbstainReason["code"], detail: string, evidence: readonly
 /** Rule 2: no file in a language with a frontend. */
 function nothingReadable(context: JudgeContext): Judgment {
   const others = Object.entries(context.otherLanguages).filter(([, count]) => count > 0);
-  const unread = context.files.filter((file) => languageInfo(file.language).frontend === "none");
+  const missing = new Set(context.grammarMissing ?? []);
+  const unread = context.files.filter((file) => languageInfo(file.language).frontend === "none" || missing.has(file.rel));
   const byLanguage = new Map<string, number>();
-  for (const file of unread) byLanguage.set(languageInfo(file.language).name, (byLanguage.get(languageInfo(file.language).name) ?? 0) + 1);
+  const nameOf = (file: SourceFile): string => (missing.has(file.rel) ? `${languageInfo(file.language).name}, grammar missing` : languageInfo(file.language).name);
+  for (const file of unread) byLanguage.set(nameOf(file), (byLanguage.get(nameOf(file)) ?? 0) + 1);
   for (const [name, count] of others) byLanguage.set(name, (byLanguage.get(name) ?? 0) + count);
   const artifacts = context.artifacts;
   if (byLanguage.size > 0) {
@@ -113,7 +120,8 @@ function publicPassThrough(signals: JudgeSignals | undefined): SourceRef[] {
  */
 export function judge(model: Omit<SdkModel, "abstain">, context: JudgeContext): Judgment {
   const signals = context.signals;
-  const readable = context.files.filter((file) => languageInfo(file.language).frontend !== "none");
+  const missing = new Set(context.grammarMissing ?? []);
+  const readable = context.files.filter((file) => languageInfo(file.language).frontend !== "none" && !missing.has(file.rel));
   if (readable.length === 0) return nothingReadable(context);
   if (keyJudges(model)) return { judged: true, basis: judgedBasis(model) };
   const passThrough = publicPassThrough(signals);
