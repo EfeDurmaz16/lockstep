@@ -4,14 +4,14 @@
  * file only looks them up and arranges them, so no legacy emitter keeps a
  * decider of its own once stage m1-switch points it here.
  *
- *   adapterSurfacePlan      buildSurfacePlan (the SurfacePlan type stays as this output)
+ *   adapterSurfacePlan      the SurfacePlan the emitters and surface-manifest.json read
  *   adapterMember           resourceAliasMaps, surfaceNs, aliasName
  *   adapterMethodIds        methodIds, methodId
- *   adapterRawPagers        pagerMethodId and its pagerIdState WeakMap
+ *   adapterRawPagers        pagerMethodId
  *   adapterNamespacePager   nsPagerName (`paginate`, `paginate<Alias>`)
  *   adapterFieldNames       the semantic parameter, keyword, Go field, CLI flag and MCP property names
  *   adapterRawPathParams    uniqueParamNames on the raw methods' path parameters
- *   adapterGo               goMethodNames (src/legacy-emit/go.ts and src/go/emit.ts), goSymbolFor
+ *   adapterGo               the Go service and method generateGoKit writes, the name change impact prints
  *   adapterCli              cliNames and FlagNames
  *   adapterMcpTool          buildMcpServerPlan's tool names; adapterClassicTool: classicToolName
  *   adapterDocsAnchor       the docs anchor of an operation
@@ -36,7 +36,7 @@ import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { ApiGraph, GraphIndex, OperationNode } from "../graph/types.js";
 import { IDEMPOTENCY_HEADER, type ApiIR, type Operation } from "../ir.js";
 import { migrateLockV1 } from "../lock/v2.js";
-import type { LockfileV1 } from "../lock/v1-types.js";
+import { parseLockfileV1, type LockfileV1 } from "../lock/v1-types.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
 import { generationClientConfig, legacyResources, planClient, type GenerationSettings } from "../client/plan.js";
 import type { OperationKey } from "../match/key.js";
@@ -140,7 +140,7 @@ export function adapterFieldNames(model: ClientModel, key: OperationKey, target:
 
 export interface AdapterGo { readonly service: string; readonly method: string; readonly pager?: string }
 
-/** goMethodNames and goSymbolFor: the Go service field and method; absent for an operation Go emits no method for. */
+/** The Go service field and method; absent for an operation Go emits no method for. */
 export function adapterGo(model: ClientModel, key: OperationKey): AdapterGo | undefined {
   const symbol = symbolOf(model, key, "go");
   if (!symbol) return undefined;
@@ -348,7 +348,7 @@ function classOf(classes: ReadonlyMap<string, ResourceClassNames>, name: string,
 }
 
 /**
- * buildSurfacePlan, from the model: one row per operation in model order, the
+ * The SurfacePlan, from the model: one row per operation in model order, the
  * namespaces of the resource tree when any node nests. The graph supplies what
  * only the legacy Python SDK reads of a request body (whether it may be null,
  * whether extra keys are allowed) and the declared order of path parameters.
@@ -506,6 +506,15 @@ export function legacyNames(api: ApiIR, options: LegacyNamesOptions = {}): Legac
   return legacyNamesOf(api, graph, planClient(graph, config, lock), options.sanitizeIds !== false);
 }
 
+/**
+ * The plan of a kit already on disk or in memory: the view planned with the kit's own lockstep.lock pins, so a
+ * reader of the kit (the Go harness, the surface checks) names what the kit's emitters wrote.
+ */
+export function legacyNamesOfKit(api: ApiIR, files: Readonly<Record<string, string>>): LegacyNames {
+  const lockText = files["lockstep.lock"];
+  return legacyNames(api, lockText ? { lockfile: parseLockfileV1(JSON.parse(lockText)) } : {});
+}
+
 /** The graph key of a legacy operation of the view `names` was planned for. */
 export function legacyKeyOf(names: LegacyNames, op: Operation): OperationKey {
   const key = names.keys.get(op) ?? legacyOperationKey(op) ?? names.routes.get(routeText(op));
@@ -545,6 +554,11 @@ export function legacyRow(names: LegacyNames, op: Operation): SurfaceOperationPl
 /** The raw methods' path parameter names in declared order (uniqueParamNames). */
 export function legacyPathParams(names: LegacyNames, op: Operation, target: MemberTarget): string[] {
   return adapterRawPathParams(names.graph, legacyKeyOf(names, op), target, names.sanitize).map((param) => param.name);
+}
+
+/** `Service.Method`, the Go name a legacy operation gets; absent for an operation Go emits no method for. */
+export function legacyGoSymbol(names: LegacyNames, op: Operation): string | undefined {
+  return adapterGoSymbol(names.model, legacyKeyOf(names, op));
 }
 
 /** The namespace pager (nsPagerName under the namespace's collision step). */
