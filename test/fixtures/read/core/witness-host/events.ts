@@ -6,3 +6,6 @@ export function enqueue(options: { server?: string; type?: string; cdn?: string 
   const logo = `https://${cdn}.cdn.example.com/assets/logo`;
   return { url, logo };
 }
+
+// stripe-node ReportRuns.ts lists IANA time zones in a type: none of them is a route.
+export type Timezone = "Africa/Abidjan" | "America/Argentina/Buenos_Aires" | "Etc/GMT+1";

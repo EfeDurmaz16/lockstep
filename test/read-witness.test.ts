@@ -45,11 +45,12 @@ describe("buildWitness", () => {
     }
   });
 
-  it("calls a URL whose whole host is a hole path-like: the server comes from options (PagerDuty/pdjs events.ts:76)", () => {
+  it("calls a URL whose whole host is a hole path-like (PagerDuty/pdjs events.ts:76), and a time zone never", () => {
     const dir = resolve("test/fixtures/read/core/witness-host");
     const hits = buildWitness(listSourceFiles(dir).files).pathLike().map((hit) => hit.text);
     expect(hits).toEqual(expect.arrayContaining(["https://{server}/v2/enqueue", "https://{server}/v2/change/enqueue"]));
     expect(hits).not.toContain("https://{cdn}.cdn.example.com/assets/logo");
+    for (const zone of ["Africa/Abidjan", "America/Argentina/Buenos_Aires", "Etc/GMT+1"]) expect(hits).not.toContain(zone);
   });
 
   it("collects GraphQL and dynamic-dispatch signals in the same pass", () => {

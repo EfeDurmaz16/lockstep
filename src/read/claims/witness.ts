@@ -61,6 +61,7 @@ interface LiteralShape {
   pathLike: boolean;
 }
 
+const TIME_ZONE_AREA = new Set(["Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Brazil", "Canada", "Chile", "Europe", "Indian", "Mexico", "Pacific", "US", "Etc"]);
 const MIME_TOP = new Set(["application", "text", "image", "audio", "video", "multipart", "font", "model", "message", "example"]);
 const FILE_EXTENSION = /\.(js|mjs|cjs|ts|tsx|jsx|py|pyc|rb|php|java|go|cs|kt|swift|md|txt|html|htm|css|scss|png|jpe?g|gif|svg|ico|ya?ml|toml|lock|sh|bash|zip|gz|tgz|tar|pdf|csv|ini|cfg|env|log|map|wasm|so|dll|exe|jar|class|gem|whl|egg)$/i;
 const DATE_FORMAT = /^[%yYmMdDhHsSIpbBaAjZz]{1,4}(?:[/:-][%yYmMdDhHsSIpbBaAjZz]{1,4}){1,4}$/;
@@ -87,6 +88,9 @@ function shapeOf(text: string): LiteralShape {
   if (bare.startsWith("/")) return { statics, pathLike: true };
   if (parts.length < 2) return { statics, pathLike: false };
   if (parts.length === 2 && MIME_TOP.has(parts[0]!.toLowerCase())) return { statics, pathLike: false };
+  // An IANA time zone ("Africa/Abidjan", "America/Argentina/Buenos_Aires"): stripe-node's ReportRuns types list
+  // 530 of them, and as path literals with no request they kept the source under the graph share bar.
+  if (TIME_ZONE_AREA.has(parts[0]!) && parts.every((part) => /^[A-Z][A-Za-z0-9_+-]*$/.test(part))) return { statics, pathLike: false };
   // "N/A", "a/b": a relative path needs a real word in it.
   return { statics, pathLike: statics.some((segment) => /[a-z]{3,}/.test(segment)) };
 }
