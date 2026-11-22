@@ -1591,6 +1591,7 @@ export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "
     }
   }
   syntaxErrors(p, [...states.values()]);
+  namedDefaultImports(p.imports, p.classes, states);
   return {
     language,
     files: [...states.keys()],
@@ -1602,6 +1603,19 @@ export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "
     entry: entryExports(states, entryFile(p.fileSet, manifest)),
     errors: p.errors,
   };
+}
+
+/**
+ * `import Request from "./request"` where request.ts says `export default class CIORequest`: the import names
+ * the class it binds (imported "CIORequest"), so `this.request = new Request(...)` and `request: Request` are
+ * instances of CIORequest (customerio-node). Only a default export that is a class of that file.
+ */
+function namedDefaultImports(imports: ImportIR[], classes: readonly ClassIR[], states: ReadonlyMap<string, FileState>): void {
+  for (const imp of imports) {
+    if (imp.imported !== "default" || imp.reexport) continue;
+    const local = states.get(imp.from)?.exportsLocal.get("default");
+    if (local && local !== "default" && classes.some((cls) => cls.file === imp.from && cls.name === local)) imp.imported = local;
+  }
 }
 
 export const tsFrontend: Frontend = { language: "ts", lower: async (files) => lowerTypeScript(files, "ts") };
