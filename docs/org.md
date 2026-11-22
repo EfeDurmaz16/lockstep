@@ -119,7 +119,7 @@ Without a token GitHub allows 60 REST calls an hour from one address; one org ta
 Every answer goes into a fact store under the cache (`--cache-dir`, default `$XDG_CACHE_HOME/lockstep` or `~/.cache/lockstep`), in `facts/`. Answers that name a commit or a version never expire; listings, tags and pages live 24 hours, package answers 6 hours. A second run on the same day reads almost nothing from the network.
 
 - `--record <file.json.gz>` writes everything this run read as one snapshot.
-- `--store <file.json.gz>` replays a snapshot with no network and no git (it implies `--offline`); the report is dated when the snapshot was recorded, so two replays give the same bytes. The probe never runs offline.
+- `--store <file.json.gz>` replays a snapshot with no network and no git (it implies `--offline`); the report is dated when the snapshot was recorded, so two replays give the same bytes. The scan time (and every age in days) is the recorded run's start, as in the live report. The probe never runs offline.
 - `--store <dir>` uses another fact store folder; `--offline` reads only what it holds.
 - A replay finds the recorded run by the input, the `--also` logins and `--depth`, not by the token or the budget, so anyone can replay a snapshot with the same command.
 

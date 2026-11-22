@@ -206,6 +206,22 @@ describe("org inventory: a recorded run replays the way it ended", () => {
     expect(requestsSoFar()).toBe(before);
   }, 60_000);
 
+  // A replay was dated by the last value the run stored, so a release 364.99 days old at the start of the live run
+  // could be 365 days old in the replay (clerk, hashicorp: ageDays one higher than the live report).
+  it("states the recorded run's start as scannedAt, not the time of the last value it stored", async () => {
+    api.load(github(GOOD));
+    let tick = 0;
+    const moving = { ...context(), now: () => new Date(NOW.getTime() + 60_000 * tick++) };
+    const file = join(mkdtempSync(join(root, "snap-")), "clock.json.gz");
+    let live = "";
+    expect(await runOrg(["acme", "--json", "--record", file], moving, { out: (text) => (live += text), err: () => undefined })).toBe(0);
+    let replayed = "";
+    expect(await runOrg(["acme", "--json", "--store", file], context(), { out: (text) => (replayed += text), err: () => undefined })).toBe(0);
+    const scanned = (text: string): string => (JSON.parse(text) as { inventory: { scannedAt: string } }).inventory.scannedAt;
+    expect(tick).toBeGreaterThan(2);
+    expect(scanned(replayed)).toBe(scanned(live));
+  }, 60_000);
+
   it("replays a run GitHub's rate limit stopped", async () => {
     const limited = github(GOOD);
     limited.steps[1] = { match: { method: "GET", path: "/orgs/acme/repos" }, respond: [{ status: 403, headers: { "content-type": "application/json", "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795000000" }, body: { json: { message: "API rate limit exceeded" } } }] };

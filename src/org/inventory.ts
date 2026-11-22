@@ -363,6 +363,8 @@ interface RecordedRun {
   stoppedBy?: RunLimits["stoppedBy"];
   detail?: string;
   restResetAt?: string;
+  /** When the recorded run started. A replay states it as scannedAt, so ages in days match the live report. */
+  scannedAt?: string;
 }
 
 function recordedRun(store: FactStore, key: StoreKey): RecordedRun | undefined {
@@ -384,7 +386,7 @@ function stopOf(error: unknown): StopState | undefined {
 export async function buildInventory(input: OrgInput, ctx: RuntimeContext, options: OrgRunOptions): Promise<OrgInventory> {
   const started = Date.now();
   const store = options.store;
-  const scannedAt = ctx.now().toISOString();
+  const startedAt = ctx.now().toISOString();
   const authenticated = options.githubCredential !== undefined;
   const budget = discoveryBudget(authenticated, options.budget);
   const github = createGitHubReader(ctx, store, { ...(options.githubCredential ? { credential: options.githubCredential } : {}), maxCalls: budget.maxRestCalls });
@@ -397,6 +399,8 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   // The key names the org only, not the token or the budget: a replay reproduces the recorded run whoever replays it.
   const runKey: StoreKey = { kind: "run", run: canonicalJson({ input, also: options.also ?? [], depth: options.depth }) };
   const recorded = store.offline ? recordedRun(store, runKey) : undefined;
+  // A snapshot recorded before the run entry kept its start replays at the snapshot's own time, as before.
+  const scannedAt = recorded?.scannedAt ?? startedAt;
   const notRead = recorded ? new Map(recorded.notRead.map((row) => [row.skipped.repo, row])) : undefined;
   const discovery = recorded?.discovery ?? (await discoverRepos(logins, github, budget, { now: ctx.now() }));
   const stop: StopState = recorded ? { ...(recorded.stoppedBy ? { stoppedBy: recorded.stoppedBy } : {}), ...(recorded.detail ? { detail: recorded.detail } : {}) } : discovery.stoppedBy ? { stoppedBy: discovery.stoppedBy, detail: discovery.detail ?? "" } : {};
@@ -456,7 +460,7 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? 6) }, worker));
   const restResetAt = recorded ? recorded.restResetAt : github.limits().resetAt;
   if (!store.offline) {
-    const record: RecordedRun = { discovery, notRead: left, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}), ...(stop.detail ? { detail: stop.detail } : {}), ...(restResetAt ? { restResetAt } : {}) };
+    const record: RecordedRun = { discovery, notRead: left, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}), ...(stop.detail ? { detail: stop.detail } : {}), ...(restResetAt ? { restResetAt } : {}), scannedAt };
     store.put(runKey, record);
   }
   await attachDependencies(surfaces, hits, registry);
