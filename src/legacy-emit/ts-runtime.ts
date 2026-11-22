@@ -10,7 +10,7 @@ import { TS_UNSAFE_EXPR, IDEMPOTENCY_HEADER_JSON, logicalErrorDiscriminator, sta
 import type { SurfaceOperationPlan, SurfaceNamespacePlan } from "./plan.js";
 import { PAGER_DEPRECATED, authOf, credentialNames, groupSurfaceEntries } from "./shared.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
-import { legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
+import { legacyAliases, legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
 import { tsType, emitTsTypes, tsListItemType, tsProp, tsOpContract, tsContractReturn, tsPagesWalker, type TsExampleContext, tsSurfaceDoc, hasPaginatedOps, tsListAll, tsQueryType, emitParamTypes, TS_MODULE_MARK, type TsSdkBrand, tsResponseKind, tsSseItemType } from "./ts.js";
 
 export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: GenerateStyle | undefined, lock: Lockfile | undefined, brand: TsSdkBrand, hints?: ExampleHints, emitted?: EmittedSymbols[]): string {
@@ -205,6 +205,7 @@ export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: Gen
   };
   // What this emitter wrote, for bind: each resource method and its pager, by the chain the client reaches it through.
   const tsEmitted = new Map<Operation, EmittedSymbol>();
+  const tsAliases = legacyAliases(planned, "ts");
   const resourceModules: Array<{ ns: string; classId: string; file: string; source: string }> = surfaceGroups.map(([ns, rows]) => {
     const classId = planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass;
     const nsId = jsIdent(ns);
@@ -323,6 +324,20 @@ ${body}
   }`);
       helpers.push({ name: streamManagerIds.get(op)!, type: `${classId}[${JSON.stringify(streamName)}]`, bind: `${handle}${memberAccess(streamName)}.bind(${handle})` });
       helpers.push({ name: streamIds.get(op)!, type: `${classId}[${JSON.stringify(iterateName)}]`, bind: `${handle}${memberAccess(iterateName)}.bind(${handle})` });
+    }
+    // Deprecated flat aliases (design-pr3 decision 4): a member on this namespace that forwards to a nested
+    // operation below it, so code written against the flat names keeps working for one major.
+    const taken = new Set([...rows.map((row) => aliasOf(row.op)), ...usedPagerNames, "client", "_client"]);
+    for (const alias of tsAliases.get(nsId) ?? []) {
+      const below = legacyChain(surfacePlan, alias.target.namespace, "ts");
+      if (below.length <= chain.length || below.slice(0, chain.length).join("\0") !== chain.join("\0") || taken.has(alias.member)) continue;
+      taken.add(alias.member);
+      const targetClass = legacyRow(planned, alias.op).semantic.ts.resourceClass;
+      const method = JSON.stringify(alias.target.method);
+      members.push(`  /** @deprecated Use \`client.${[...below, alias.target.method].join(".")}\`. The flat name stays for one major. */
+  ${tsProp(alias.member)}(...args: Parameters<${targetClass}[${method}]>): ReturnType<${targetClass}[${method}]> {
+    return this${below.slice(chain.length).map(memberAccess).join("")}${memberAccess(alias.target.method)}(...args);
+  }`);
     }
     const childFields = tsChildFields(ns);
     return {

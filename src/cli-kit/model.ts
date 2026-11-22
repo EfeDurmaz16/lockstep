@@ -76,6 +76,8 @@ export interface CliCommand {
   /** Example argument lists, without the binary name. Each one parses against this table. */
   examples: string[];
   auth: boolean;
+  /** Set on a deprecated alias row: the key of the command it runs. */
+  aliasOf?: string;
 }
 
 export interface CliEnvNames {
@@ -112,6 +114,8 @@ export interface CliOperationInput {
   method: string;
   /** The command group and command the client model names (`orders`, `list-items`). */
   cli: { group: string; command: string };
+  /** Deprecated spellings that still dispatch to this command: the flat names of a nested one (design-pr3 decision 4). */
+  cliAliases?: ReadonlyArray<{ group: string; command: string }>;
   /** Singular noun for prose (`order`). */
   singular: string;
   /** Seed value per path param that the reference server knows. */
@@ -560,12 +564,24 @@ export function buildCliModel(input: CliModelInput): CliModel {
     command.examples = buildExamples(command, row, api.schemas);
     commands.push(command);
   }
+  // A deprecated flat alias is its own command row that runs the same call, marked deprecated, under its group.
+  const keys = new Set(commands.map((command) => command.key));
+  for (const [index, row] of input.operations.entries()) {
+    const original = commands[index]!;
+    for (const alias of row.cliAliases ?? []) {
+      const key = `${alias.group} ${alias.command}`;
+      if (keys.has(key)) continue;
+      keys.add(key);
+      commands.push({ ...original, key, resource: alias.group, name: alias.command, aliases: [], deprecated: true, aliasOf: original.key, summary: `${original.summary} (use ${original.key})` });
+      if (![...resourceNames.values()].includes(alias.group)) resourceNames.set(`\0${alias.group}`, alias.group);
+    }
+  }
   const shownNames = new Set(resourceNames.values());
   const resources = [...resourceNames.entries()].map(([source, name]) => {
     const row = input.operations.find((candidate) => candidate.resource === source);
     // A script written against the SDK's namespace (`productCatalog`) keeps working. The
     // spelling is never a built-in command or another resource's shown name.
-    const aliased = source !== name && !shownNames.has(source) && !(CLI_BUILTINS as readonly string[]).includes(source);
+    const aliased = !source.startsWith("\0") && source !== name && !shownNames.has(source) && !(CLI_BUILTINS as readonly string[]).includes(source);
     return { name, summary: row ? `${row.singular || name} records` : name, ...(aliased ? { aliases: [source] } : {}) };
   });
   return {

@@ -38,7 +38,7 @@ import { IDEMPOTENCY_HEADER, type ApiIR, type Operation, type Resource } from ".
 import { migrateLockV1 } from "../lock/v2.js";
 import { parseLockfileV1, type LockfileV1 } from "../lock/v1-types.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
-import { generationClientConfig, legacyResources, planClient, type GenerationSettings } from "../client/plan.js";
+import { generationClientConfig, legacyResources, planClient, type ClientConfig, type GenerationSettings } from "../client/plan.js";
 import type { OperationKey } from "../match/key.js";
 import type { ClientModel, ExampleValues, OperationContract, PageStrategy, TargetSymbol, WireField } from "../client/model.js";
 import { childAccessor, namespaceOf, type MemberTarget } from "../client/names/collisions.js";
@@ -505,7 +505,13 @@ export function legacyNamesOf(api: ApiIR, graph: ApiGraph, model: ClientModel, s
  */
 export function legacyNames(api: ApiIR, options: LegacyNamesOptions = {}): LegacyNames {
   const graph = graphOfView(api);
-  const config = generationClientConfig(options);
+  const planned = generationClientConfig(options);
+  // A kit with a lock keeps its style (design-pr3 decision 4): nested when the lock pins a nested name, else flat,
+  // so a new operation in an existing flat kit is named flat like its siblings.
+  const lockStyle: ClientConfig["defaultNesting"] = options.lockfile && !options.naming?.names?.nesting
+    ? (Object.values(options.lockfile.units).some((unit) => (unit.resourcePath?.length ?? 0) > 1) ? "nested" : "flat")
+    : undefined;
+  const config: ClientConfig = lockStyle ? { ...planned, defaultNesting: lockStyle } : planned;
   const lock = options.lockfile ? migrateLockV1(options.lockfile, graph, config).lock : undefined;
   return legacyNamesOf(api, graph, planClient(graph, config, lock), options.sanitizeIds !== false);
 }
@@ -571,6 +577,36 @@ export function legacyGoldenPath(names: LegacyNames): Array<{ resource: Resource
     const found = names.ops.get(key);
     return found ? [found] : [];
   });
+}
+
+/** One deprecated flat alias an SDK keeps for a nested name (design-pr3 decision 4): member `member` on the flat namespace `namespace`. */
+export interface LegacyAlias {
+  readonly namespace: string;
+  readonly member: string;
+  readonly op: Operation;
+  /** The operation's own flat namespace and method, where the alias forwards. */
+  readonly target: AdapterMember;
+}
+
+/**
+ * The flat aliases the model keeps on one SDK target, by the flat namespace that carries them. An alias that is the
+ * operation's own namespace and method already exists and is left out.
+ */
+export function legacyAliases(names: LegacyNames, target: MemberTarget): Map<string, LegacyAlias[]> {
+  const out = new Map<string, LegacyAlias[]>();
+  for (const [key, { op }] of names.ops) {
+    const symbol = names.model.operations.get(key)?.names[target];
+    if (!symbol?.aliases) continue;
+    const own = adapterMember(names.model, key, target);
+    for (const path of symbol.aliases) {
+      const namespace = path[0];
+      const member = path.at(-1);
+      if (!namespace || !member || path.length !== 2 || (namespace === own.namespace && member === own.method)) continue;
+      const rows = out.get(namespace) ?? out.set(namespace, []).get(namespace)!;
+      rows.push({ namespace, member, op, target: own });
+    }
+  }
+  return out;
 }
 
 /** The namespace pager (nsPagerName under the namespace's collision step). */

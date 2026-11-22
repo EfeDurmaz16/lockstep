@@ -52,11 +52,14 @@ export function cliOperationInputs(api: ApiIR, planned: LegacyNames): CliOperati
       }
       const member = legacyMember(planned, op, "ts");
       const cli = adapterCli(planned.model, legacyKeyOf(planned, op));
+      const cliAliases = (planned.model.operations.get(legacyKeyOf(planned, op))?.names.cli?.aliases ?? [])
+        .flatMap((path) => (path.length === 2 ? [{ group: path[0]!, command: path[1]! }] : []));
       return {
         op,
         resource: member.namespace,
         method: member.method,
         cli: { group: cli.group, command: cli.command },
+        ...(cliAliases.length ? { cliAliases } : {}),
         singular: resource.singular,
         seeds: Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
         ...(example ? { exampleBody: example } : {}),

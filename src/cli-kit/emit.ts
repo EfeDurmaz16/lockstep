@@ -48,13 +48,19 @@ function pagerArgs(row: CliOperationInput): string {
 function specLiteral(model: CliModel): string {
   const { commands, ...rest } = model;
   const head = JSON.stringify(rest, null, 2).replace(/\n}$/, "");
-  const rows = commands.map((command) => `    ${JSON.stringify(command)}`).join(",\n");
+  // aliasOf is the emitter's own bookkeeping (which call an alias row runs); the runtime's command type has no such field.
+  const rows = commands.map(({ aliasOf: _aliasOf, ...command }) => `    ${JSON.stringify(command)}`).join(",\n");
   return `${head},\n  "commands": [\n${rows}\n  ]\n}`;
 }
 
 export function emitCli(input: CliEmitInput): CliEmitResult {
   const model = buildCliModel(input);
-  const rows = input.operations.map((row, index) => ({ row, command: model.commands[index] as CliCommand }));
+  const own = input.operations.map((row, index) => ({ row, command: model.commands[index] as CliCommand }));
+  // A deprecated alias row runs the call of the command it names.
+  const rows = [...own, ...model.commands.flatMap((command) => {
+    const original = command.aliasOf ? own.find((entry) => entry.command.key === command.aliasOf) : undefined;
+    return original ? [{ row: original.row, command }] : [];
+  })];
   const calls = rows
     .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client.${row.sdkMethod}(${callArgs(row)}),`)
     .join("\n");

@@ -13,7 +13,7 @@ import { PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newType
 import type { SurfaceOperationPlan, PythonSemanticFieldPlan } from "./plan.js";
 import { PAGER_DEPRECATED, authOf, credentialNames, aliasIdent, opKey, groupSurfaceEntries, camelToSnake } from "./shared.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
-import { legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyPathParams, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
+import { legacyAliases, legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyPathParams, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
 import { pyType, emitPyTypes, pyListItemType, escapePyDoc, pyDoc, pyRaisesLines, pythonWireDocParameters, pythonSemanticDocParameters } from "./py-types.js";
 
 /** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */
@@ -1088,6 +1088,7 @@ ${members.join("\n\n")}`);
   // What this emitter wrote, for bind: each semantic method and its pager, by the chain the client reaches it through.
   const pyEmitted = new Map<Operation, EmittedSymbol>();
   const pyChainOf = (ns: string): string[] => legacyChain(kitNames.surface, pyIdent(ns), "python");
+  const pyAliases = legacyAliases(kitNames, "python");
   const resourceClass = (ns: string, rows: Array<{ resource: Resource; op: Operation }>, asyncMode: boolean): string => {
     const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
     const cls = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
@@ -1201,6 +1202,17 @@ ${setup}        return self._client.raw._${helper.stream}(${contract.callArgs.jo
       members.push(`    def iterate(${contract.args.join(", ")}) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
         """Iterate decoded events for this resource."""
 ${setup}        return self._client.raw._${helper.iterate}(${contract.callArgs.join(", ")})`);
+    }
+    // Deprecated flat aliases (design-pr3 decision 4): forward to the nested operation through the client, so code
+    // written against the flat names keeps working for one major.
+    const taken = new Set(rows.map(({ op }) => legacyRow(kitNames, op).semantic.py.method));
+    for (const alias of pyAliases.get(pyIdent(ns)) ?? []) {
+      if (taken.has(alias.member)) continue;
+      taken.add(alias.member);
+      const chain = [...legacyChain(kitNames.surface, alias.target.namespace, "python"), alias.target.method].join(".");
+      members.push(`    ${asyncMode ? "async " : ""}def ${alias.member}(self, *args: Any, **kwargs: Any) -> Any:
+        """Deprecated: use \`client.${chain}\`. The flat name stays for one major."""
+        return ${asyncMode ? "await " : ""}self._client.${alias.target.namespace}.${alias.target.method}(*args, **kwargs)`);
     }
     members.push(...pyChildProperties(ns, asyncMode));
     return pyShadowSafeClass(`class ${cls}:
