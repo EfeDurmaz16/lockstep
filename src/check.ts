@@ -10,7 +10,9 @@ import { operationRef, type ApiIR, type Operation, type Schema } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
 import { fidelityLines, fidelitySummary, type FidelitySummary } from "./fidelity.js";
-import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles, validateValue } from "./generate.js";
+import { asyncClientClassName, clientClassName, kitCalls, surfacePlanFromFiles, validateValue } from "./generate.js";
+import { viewKitFiles } from "./kit/generate.js";
+import { GRAPH_FILE } from "./graph/serialize.js";
 import { cliProcessEnv } from "./cli-kit/model.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
@@ -438,7 +440,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
   const threshold = parseOmissionThreshold(options.maxOmitted);
   const sweepEnabled = options.sweep !== false;
-  const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
+  const generated = options.files ?? viewKitFiles(ir);
   const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
   writeGenerated(dir, generated);
@@ -793,7 +795,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const summary = summaryLine({ summary: coverageSummary, oracle, scenarios: readyScenarios.length, proposed: proposed.length, sampled });
   const oracleRan = Boolean(recorder) || !options.requireOracle;
   const ok = claims.every((claim) => claim.ok) && violations.length === 0 && coverageSummary.withinThreshold && oracleRan;
-  const written = Object.keys(generated).filter((name) => !name.startsWith("skills/") && name !== "ir.json");
+  const written = Object.keys(generated).filter((name) => !name.startsWith("skills/") && name !== GRAPH_FILE);
   const lines = [
     "LOCKSTEP CHECK",
     "",
@@ -857,7 +859,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
 }
 
 export async function smokeGenerated(ir: ApiIR, baseUrl: string, token?: string): Promise<number> {
-  const files = generateSurfaces(ir, { sanitizeIds: true });
+  const files = { files: viewKitFiles(ir) };
   const dir = mkdtempSync(join(tmpdir(), "lockstep-smoke-"));
   writeGenerated(dir, files.files);
   const list = ir.resources.flatMap((resource) => resource.operations).find((op) => op.kind === "list" && !op.pathParams.length);

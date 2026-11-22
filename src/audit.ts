@@ -19,7 +19,8 @@ import type { ApiIR } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { legacyApi } from "./graph/legacy.js";
 import { overlayFromUnknown, splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
-import { clientClassName, generateSurfaces } from "./generate.js";
+import { clientClassName } from "./generate.js";
+import { viewKitFiles } from "./kit/generate.js";
 import { writeGenerated } from "./write.js";
 import { parsePythonFloor, pythonImportArgs, spawnPython } from "./python-floor.js";
 import { formatFailures } from "./format.js";
@@ -431,7 +432,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
       }
     }
   }
-  const generated = generateSurfaces(ir, { sanitizeIds: true });
+  const generated = { files: viewKitFiles(ir) };
   const includeGenerated = options?.out ? config.includeGenerated === true : false;
   const genDir = options?.out && includeGenerated
     ? mkdtempSync(join(tmpdir(), `lockstep-audit-generated-${process.pid}-`))
