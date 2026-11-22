@@ -149,3 +149,39 @@ export function comparePep440(a: string, b: string): number | undefined {
   for (let i = 0; i < l.length; i += 1) if (l[i] !== r[i]) return Math.sign(l[i]! - r[i]!);
   return 0;
 }
+
+/** A Go pseudo-version (v0.178.1-0.20261029144255-9f93a8f48a82): a commit the proxy can serve, not a release. */
+export function isGoPseudoVersion(version: string): boolean {
+  return /(^|[-.])(0\.)?\d{14}-[0-9a-f]{12}$/.test(version.trim());
+}
+
+/**
+ * -1, 0 or 1 by the numeric core, then the prerelease identifiers in order, numbers as numbers ("dev.13" after
+ * "dev.3", "beta.4" after "beta.0"); a release after its prereleases. undefined when either is not a dotted number.
+ */
+export function compareVersionsByParts(a: string, b: string): number | undefined {
+  const parse = (text: string): { core: number[]; pre: string[] } | undefined => {
+    const match = /^v?(\d+(?:\.\d+)*)(?:[-.]?([0-9A-Za-z.-]+))?(?:\+.*)?$/.exec(text.trim());
+    return match ? { core: match[1]!.split(".").map(Number), pre: match[2] ? match[2].split(/[.-]/).filter(Boolean) : [] } : undefined;
+  };
+  const left = parse(a);
+  const right = parse(b);
+  if (!left || !right) return undefined;
+  for (let i = 0; i < Math.max(left.core.length, right.core.length); i += 1) {
+    const diff = (left.core[i] ?? 0) - (right.core[i] ?? 0);
+    if (diff) return Math.sign(diff);
+  }
+  if (!left.pre.length || !right.pre.length) return left.pre.length === right.pre.length ? 0 : left.pre.length ? -1 : 1;
+  for (let i = 0; i < Math.max(left.pre.length, right.pre.length); i += 1) {
+    const l = left.pre[i];
+    const r = right.pre[i];
+    if (l === undefined || r === undefined) return l === undefined ? -1 : 1;
+    if (l === r) continue;
+    const ln = /^\d+$/.test(l);
+    const rn = /^\d+$/.test(r);
+    if (ln && rn) return Math.sign(Number(l) - Number(r));
+    if (ln !== rn) return ln ? -1 : 1;
+    return l < r ? -1 : 1;
+  }
+  return 0;
+}

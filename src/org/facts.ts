@@ -17,7 +17,7 @@ import { githubRepoOf, nativeRegistryUrl, registryPageUrl } from "./registry.js"
 import { repoLink } from "./repo-view.js";
 import { detailSentence, networkLine } from "./report/wording.js";
 import type { ApiFamily, OrgInventory, OrgSurface, PackageRef, ProbeResult } from "./types.js";
-import { apiVersionForm, compareApiVersions, comparePep440, compareReleaseVersions, daysBetween, isPlaceholderVersion, isPrereleaseVersion, majorOf, rangeFloor } from "./versions.js";
+import { apiVersionForm, compareApiVersions, comparePep440, compareReleaseVersions, compareVersionsByParts, daysBetween, isGoPseudoVersion, isPlaceholderVersion, isPrereleaseVersion, majorOf, rangeFloor } from "./versions.js";
 
 export type FactKind =
   | "api-version-lag"
@@ -608,11 +608,16 @@ function packageDoubt(surface: OrgSurface): string | undefined {
   return publishedElsewhere(surface) ? elsewhereLine(surface) : pairingDoubt(surface);
 }
 
-/** A version the registry published after its default version, by date: then the default is not the last release. */
+/**
+ * A version the registry published after its default version that also orders above it: then the default is not
+ * the last release. A Go pseudo-version is a commit the proxy serves, not a release, and a lower version published
+ * later (a backport, a 0.0.0 canary) does not make the default older.
+ */
 function newerThanDefault(surface: OrgSurface): { version: string; publishedAt: string } | undefined {
   const registry = surface.registry;
   const latest = registry?.latestAny;
   if (!registry?.defaultVersion || !registry.defaultPublishedAt || !latest?.publishedAt || latest.version === registry.defaultVersion) return undefined;
+  if (isGoPseudoVersion(latest.version) || (compareVersionsByParts(latest.version, registry.defaultVersion) ?? 0) <= 0) return undefined;
   return latest.publishedAt > registry.defaultPublishedAt ? { version: latest.version, publishedAt: latest.publishedAt } : undefined;
 }
 

@@ -515,6 +515,21 @@ describe("rules fixed after the 200-fact hand check", () => {
     });
   });
 
+  // The replays of 2026-11-22 after the rule above: a Go pseudo-version (planetscale-go, vault-client-go) and a 0.0.0
+  // canary are not later releases, so those release lags stay shown.
+  it("does not count a Go pseudo-version or a lower version published later as a later release", () => {
+    const go = (latest: string) =>
+      surface("planetscale/planetscale-go", {
+        language: "go",
+        package: { system: "go", name: "github.com/planetscale/planetscale-go", version: "v0.178.0", manifest: "go.mod" },
+        registry: registry("go", "github.com/planetscale/planetscale-go", "v0.178.0", "2025-07-09T00:00:00Z", { latestAny: { version: latest, publishedAt: "2026-10-29T14:42:55Z" } }),
+      });
+    expect(byKind(deriveFacts(inventoryOf([go("v0.178.1-0.20261029144255-9f93a8f48a82")])).facts, "release-lag")[0]!.shown).toBe(true);
+    expect(byKind(deriveFacts(inventoryOf([go("v0.179.0")])).facts, "release-lag")[0]!.shown).toBe(false);
+    const canary = surface("acme/acme-node", { package: { system: "npm", name: "acme", version: "1.19.0", manifest: "package.json" }, registry: registry("npm", "acme", "1.19.0", "2025-06-06T00:00:00Z", { latestAny: { version: "0.0.0-experimental-49946fa38-20261030", publishedAt: "2026-10-30T09:58:55Z" } }) });
+    expect(byKind(deriveFacts(inventoryOf([canary])).facts, "release-lag")[0]!.shown).toBe(true);
+  });
+
   it("states a commit count from a walk that stopped as a lower bound, with no oldest date (ory/hydra, 539 commits after the tag)", () => {
     const sdk = surface("ory/hydra", {
       language: "go",
