@@ -1,5 +1,3 @@
-import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAX_ALTS, MAX_DEPTH, evaluate, toStr, type EvalEnv, type Value } from "../src/read/eval/values.js";
@@ -8,7 +6,7 @@ import { readSdk } from "../src/read/index.js";
 import { hasNameGuess, judgedRequests, requestId, type RequestFact, type SdkModel } from "../src/read/model.js";
 import { TS_SINKS } from "../src/read/sinks/ts.js";
 import { arr, classWith, concat, cond, fmt, fn, imp, lambda, loopJoin, named, nul, obj, on, param, program, readFacts, ret } from "./fixtures/read/eval/build.js";
-import { readSnippetModel } from "./helpers/read.js";
+import { readSnippetModel, withFixtureCopy } from "./helpers/read.js";
 import {
   GO_TEST_SINKS,
   baseUrlField,
@@ -298,19 +296,12 @@ describe("TypeScript sink rows", () => {
 
 describe("TypeScript idioms of pinned public SDKs, read end to end with the old extractors off", () => {
   const REAL = resolve("test/fixtures/read/ts/real");
-  /** A fixture folder copied to a temp dir, `.ts.txt` files written as `.ts` (the repository typecheck skips them). */
-  const readDir = async (dir: string): Promise<SdkModel> => {
-    const copy = mkdtempSync(join(tmpdir(), "lockstep-eval-fixture-"));
-    try {
-      cpSync(dir, copy, { recursive: true });
-      for (const entry of readdirSync(copy, { recursive: true, encoding: "utf8" })) if (entry.endsWith(".ts.txt")) renameSync(join(copy, entry), join(copy, entry.slice(0, -4)));
+  const readDir = (dir: string): Promise<SdkModel> =>
+    withFixtureCopy(dir, async (copy) => {
       const { model } = await readSdk(copy, { legacy: "off" });
       seen.push(...model.requests);
       return model;
-    } finally {
-      rmSync(copy, { recursive: true, force: true });
-    }
-  };
+    });
   const rows = (model: SdkModel): string[] => judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl} ${fact.provenance.verb}`);
 
   it("reads getAPIList's verb from the options a callback returns through Promise.resolve().then(), and a helper's typed client (openai-node)", async () => {
