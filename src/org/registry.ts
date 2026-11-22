@@ -56,8 +56,9 @@ export interface RegistryClient {
   /** Never throws, except OfflineMiss offline; a failure is status "unknown". */
   lookupPackage(ref: PackageRef): Promise<RegistryFact>;
   lookupVersion(ref: PackageRef, version: string): Promise<VersionFact | undefined>;
-  /** Packages whose source repository is this repo (deps.dev projects/<id>:packageversions). */
-  packagesOfRepo(repo: Pick<RepoRef, "host" | "owner" | "name">): Promise<PackageRef[]>;
+  /** Packages whose source repository is this repo (deps.dev projects/<id>:packageversions): [] when deps.dev answered
+   *  with none, undefined when it gave no answer. */
+  packagesOfRepo(repo: Pick<RepoRef, "host" | "owner" | "name">): Promise<PackageRef[] | undefined>;
 }
 
 /** One answer, read lazily: the FetchLike adapter can only give JSON through json(). */
@@ -562,8 +563,9 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         const detail = errors[0] ?? (sources.length ? `no source listed a version (${sources.map((source) => `${source.name} ${source.status}`).join(", ")})` : "no source was asked");
         fact = { ref, status: "unknown", sources, versions: 0, deprecated: false, checkedAt, detail };
       }
-      // A network failure is not kept: the next run asks again.
+      // A network failure is kept only for a replay: the next live run asks again.
       if (fact.status !== "unknown" || !errors.length) store.put(key, fact);
+      else store.putFailure(key, fact);
       return fact;
     },
 
@@ -597,7 +599,11 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         }
       }
       if (!listed) {
-        if (sources.every((source) => source.status === 404 || source.status === 410)) store.put(key, { missing: true });
+        // Every source answered (a list without this version, or 404 or 410): that is the answer, kept like any
+        // other. A source that did not answer is kept only for a replay.
+        const answered = sources.length > 0 && sources.every((source) => source.status === 200 || source.status === 404 || source.status === 410);
+        if (answered) store.put(key, { missing: true });
+        else store.putFailure(key, { missing: true });
         return undefined;
       }
       if (sourceRepo) links.push({ label: "source", url: sourceRepo.url });
@@ -610,10 +616,13 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
       const id = `${repo.host}/${repo.owner}/${repo.name}`;
       const url = `${endpoints.depsDev.replace(/\/+$/, "")}/v3/projects/${encodeURIComponent(id)}:packageversions`;
       const key: StoreKey = { kind: "http", url: `${DEFAULT_ENDPOINTS.depsDev}/v3/projects/${encodeURIComponent(id)}:packageversions` };
-      const known = store.get<PackageRef[]>(key);
-      if (known && (known.fresh || store.offline)) return known.value;
+      const known = store.get<PackageRef[] | { noAnswer: true }>(key);
+      if (known && (known.fresh || store.offline)) return Array.isArray(known.value) ? known.value : undefined;
       const answer = await ask(url, "json");
-      if (answer.status !== 200 && answer.status !== 404) return [];
+      if (answer.status !== 200 && answer.status !== 404) {
+        store.putFailure(key, { noAnswer: true });
+        return undefined;
+      }
       const seen = new Map<string, PackageRef>();
       for (const raw of Array.isArray(recordOf(answer.body).versions) ? (recordOf(answer.body).versions as unknown[]) : []) {
         const versionKey = recordOf(recordOf(raw).versionKey);

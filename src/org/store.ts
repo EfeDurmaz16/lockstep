@@ -7,6 +7,10 @@
  * offline from the snapshot alone: no git and no network. Offline, a miss throws OfflineMiss, which the
  * command reports as "not in the snapshot".
  *
+ * A failure (a network error, a 5xx) that a reader went on from is kept with putFailure, so a recorded run
+ * replays it the same way. A live run never reads a failure back: get() treats it as a miss and the reader
+ * asks again.
+ *
  * Disk layout: <dir>/v1/<kind>/<first 2 hex of the key hash>/<sha256 of the key JSON>.json, each file
  * { key, storedAt, etag?, value }. The org command passes <workspace root>/facts as dir.
  */
@@ -20,6 +24,8 @@ export type StoreKey =
   | { kind: "file"; repo: string; sha: string; path: string }
   /** fingerprint, manifests, classification */
   | { kind: "repo-facts"; repo: string; sha: string }
+  /** where a recorded run stopped and what it did not read; read back only offline */
+  | { kind: "run"; run: string }
   | { kind: "pkg-version"; system: PackageSystem; name: string; version: string }
   /** time to live 6 hours */
   | { kind: "pkg"; system: PackageSystem; name: string }
@@ -38,6 +44,8 @@ export interface StoredFact<T> {
   etag?: string;
   /** False when the time to live has passed. Offline, a stale entry is still returned. */
   fresh: boolean;
+  /** Kept by putFailure. Only an offline store returns one. */
+  failed?: true;
 }
 
 export interface FactStore {
@@ -47,6 +55,8 @@ export interface FactStore {
   /** Offline, a miss throws OfflineMiss. Online, a miss is undefined. */
   get<T>(key: StoreKey): StoredFact<T> | undefined;
   put<T>(key: StoreKey, value: T, etag?: string): void;
+  /** Keeps a failure the reader went on from, for a replay. A live get() treats it as a miss. */
+  putFailure<T>(key: StoreKey, value: T): void;
   /** Everything read or written in this run, as one JSON document (for `--record`). */
   snapshot(): FactSnapshot;
 }
@@ -55,6 +65,7 @@ export interface FactSnapshotEntry {
   key: StoreKey;
   storedAt: string;
   etag?: string;
+  failed?: true;
   value: unknown;
 }
 
@@ -108,6 +119,8 @@ export function describeStoreKey(key: StoreKey): string {
       return `tags ${key.repo}`;
     case "commits":
       return `commits ${key.repo} ${key.base}..${key.head.slice(0, 12)}`;
+    case "run":
+      return `run ${key.run}`;
   }
 }
 
@@ -126,6 +139,7 @@ interface Entry {
   key: StoreKey;
   storedAt: string;
   etag?: string;
+  failed?: true;
   value: unknown;
 }
 
@@ -158,6 +172,21 @@ function storeOver(options: { dir: string; offline: boolean; now: () => Date; se
       return undefined;
     }
   };
+  /** One entry into memory, the touched set and, for a store on disk, its file. */
+  const write = (key: StoreKey, value: unknown, etag: string | undefined, failed: boolean): void => {
+    if (options.offline) return;
+    const text = keyText(key);
+    // JSON round trip: what is stored is exactly what a snapshot replays.
+    const entry: Entry = { key, storedAt: options.now().toISOString(), ...(etag !== undefined ? { etag } : {}), ...(failed ? { failed: true as const } : {}), value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
+    memory.set(text, entry);
+    touched.set(text, entry);
+    if (!options.dir) return;
+    const path = entryPath(text, key);
+    mkdirSync(join(path, ".."), { recursive: true });
+    const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
+    writeFileSync(tmp, `${JSON.stringify(entry)}\n`);
+    renameSync(tmp, path);
+  };
   return {
     dir: options.dir,
     offline: options.offline,
@@ -168,22 +197,16 @@ function storeOver(options: { dir: string; offline: boolean; now: () => Date; se
         if (options.offline) throw new OfflineMiss(key);
         return undefined;
       }
+      // A live run asks again after a failure; only a replay reads it back.
+      if (entry.failed && !options.offline) return undefined;
       touched.set(text, entry);
-      return { value: entry.value as T, storedAt: entry.storedAt, ...(entry.etag !== undefined ? { etag: entry.etag } : {}), fresh: isFresh(key, entry.storedAt, options.now()) };
+      return { value: entry.value as T, storedAt: entry.storedAt, ...(entry.etag !== undefined ? { etag: entry.etag } : {}), fresh: isFresh(key, entry.storedAt, options.now()), ...(entry.failed ? { failed: true as const } : {}) };
     },
     put<T>(key: StoreKey, value: T, etag?: string): void {
-      if (options.offline) return;
-      const text = keyText(key);
-      // JSON round trip: what is stored is exactly what a snapshot replays.
-      const entry: Entry = { key, storedAt: options.now().toISOString(), ...(etag !== undefined ? { etag } : {}), value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
-      memory.set(text, entry);
-      touched.set(text, entry);
-      if (!options.dir) return;
-      const path = entryPath(text, key);
-      mkdirSync(join(path, ".."), { recursive: true });
-      const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-      writeFileSync(tmp, `${JSON.stringify(entry)}\n`);
-      renameSync(tmp, path);
+      write(key, value, etag, false);
+    },
+    putFailure<T>(key: StoreKey, value: T): void {
+      write(key, value, undefined, true);
     },
     snapshot(): FactSnapshot {
       const entries = [...touched].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, entry]) => ({ ...entry }));

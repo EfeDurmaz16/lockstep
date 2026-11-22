@@ -73,13 +73,15 @@ describe("org registry: deps.dev first, the native registry second", () => {
       expect(fact.status).toBe("unknown");
       expect(fact.detail).toContain("deps.dev 500");
     });
-    // Nothing listens on the deps.dev endpoint: a network failure is unknown and is not kept in the store.
+    // Nothing listens on the deps.dev endpoint: a network failure is unknown, and it is kept only as a failure that
+    // a replay reads back; a live run does not read it and asks again.
     const store = memoryFactStore(() => NOW);
     const ctx = loopbackContext({ ...registryEndpoints("http://127.0.0.1:9"), depsDev: "http://127.0.0.1:9" }, { now: () => NOW });
     try {
       const fact = await createRegistryClient(ctx, store).lookupPackage({ system: "rubygems", name: "nope" });
       expect(fact.status).toBe("unknown");
-      expect(store.snapshot().entries).toHaveLength(0);
+      expect(store.snapshot().entries.map((entry) => entry.failed)).toEqual([true]);
+      expect(store.get({ kind: "pkg", system: "rubygems", name: "nope" })).toBeUndefined();
     } finally {
       rmSync(ctx.workspace.root, { recursive: true, force: true });
     }
@@ -158,6 +160,43 @@ describe("org registry: deps.dev first, the native registry second", () => {
       const client = createRegistryClient(ctx, offline);
       expect((await client.lookupVersion({ system: "maven", name: "com.brevo:brevo" }, "1.1.11"))?.version).toBe("1.1.11");
       await expect(client.lookupPackage({ system: "npm", name: "jotform" })).rejects.toBeInstanceOf(OfflineMiss);
+    } finally {
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  // npm:postmark@4 (a range floor): npm answered 200 without that version and deps.dev 404, and nothing was kept, so
+  // a replay missed it. A lookup whose sources all answered is kept; one whose source failed replays its failure.
+  it("keeps a version every source answered without, and replays a failed lookup offline without keeping it live", async () => {
+    const store = memoryFactStore(() => NOW);
+    const npm: Script = {
+      steps: [{ match: { method: "GET", path: "/postmark" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { name: "postmark", "dist-tags": { latest: "4.0.5" }, versions: { "4.0.5": {} }, time: { "4.0.5": "2024-05-01T00:00:00.000Z" } } } }] }],
+      fallback: { status: 404, body: { json: { error: "not found" } } },
+    };
+    await withRegistry(npm, async (client, server) => {
+      expect(await client.lookupVersion({ system: "npm", name: "postmark" }, "4")).toBeUndefined();
+      const sent = server.exchanges().length;
+      expect(await client.lookupVersion({ system: "npm", name: "postmark" }, "4")).toBeUndefined();
+      expect(server.exchanges().length).toBe(sent);
+    }, store);
+    await withRegistry({ steps: [], fallback: { status: 503, body: { text: "unavailable" } } }, async (client, server) => {
+      expect(await client.lookupVersion({ system: "npm", name: "acme" }, "1.0.0")).toBeUndefined();
+      expect((await client.lookupPackage({ system: "npm", name: "acme" })).status).toBe("unknown");
+      expect(await client.packagesOfRepo({ host: "github.com", owner: "acme", name: "acme-node" })).toBeUndefined();
+      // Live, a failure is asked again.
+      const sent = server.exchanges().length;
+      expect(await client.lookupVersion({ system: "npm", name: "acme" }, "1.0.0")).toBeUndefined();
+      expect((await client.lookupPackage({ system: "npm", name: "acme" })).status).toBe("unknown");
+      expect(server.exchanges().length).toBeGreaterThan(sent);
+    }, store);
+    const offline = factStoreFromSnapshot(JSON.parse(JSON.stringify(store.snapshot())), () => NOW);
+    const ctx = loopbackContext(registryEndpoints("http://127.0.0.1:9"), { now: () => NOW });
+    try {
+      const client = createRegistryClient(ctx, offline);
+      expect(await client.lookupVersion({ system: "npm", name: "postmark" }, "4")).toBeUndefined();
+      expect(await client.lookupVersion({ system: "npm", name: "acme" }, "1.0.0")).toBeUndefined();
+      expect((await client.lookupPackage({ system: "npm", name: "acme" })).status).toBe("unknown");
+      expect(await client.packagesOfRepo({ host: "github.com", owner: "acme", name: "acme-node" })).toBeUndefined();
     } finally {
       rmSync(ctx.workspace.root, { recursive: true, force: true });
     }

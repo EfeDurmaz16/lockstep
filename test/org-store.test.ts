@@ -24,6 +24,23 @@ describe("org fact store", () => {
     expect(readdirSync(join(dir, "v1", "file")).length).toBe(1);
   });
 
+  it("keeps a failure for a replay only: a live get treats it as a miss, on disk too, and a success replaces it", () => {
+    const now = new Date("2026-11-18T10:00:00Z");
+    const failDir = mkdtempSync(join(dir, "failures-"));
+    const store = openFactStore({ dir: failDir, now: () => now });
+    const key: StoreKey = { kind: "http", url: "HEAD https://github.com/acme/gone" };
+    store.putFailure(key, { status: 0 });
+    expect(store.get(key)).toBeUndefined();
+    expect(openFactStore({ dir: failDir, now: () => now }).get(key)).toBeUndefined();
+    const snapshot = store.snapshot();
+    expect(snapshot.entries).toEqual([{ key, storedAt: "2026-11-18T10:00:00.000Z", failed: true, value: { status: 0 } }]);
+    expect(factStoreFromSnapshot(JSON.parse(JSON.stringify(snapshot)), () => now).get(key)).toMatchObject({ value: { status: 0 }, failed: true });
+    expect(openFactStore({ dir: failDir, offline: true, now: () => now }).get(key)).toMatchObject({ value: { status: 0 }, failed: true });
+    store.put(key, { status: 404 });
+    expect(store.get(key)).toMatchObject({ value: { status: 404 }, fresh: true });
+    expect(store.get(key)?.failed).toBeUndefined();
+  });
+
   it("expires package answers after 6 hours and listings, tags and pages after 24, never sha or version keys", () => {
     expect(storeKeyTtl({ kind: "pkg", system: "npm", name: "jotform" })).toBe(6 * 3_600_000);
     for (const key of [{ kind: "listing", login: "jotform" }, { kind: "http", url: "https://api.github.com/users/jotform" }, { kind: "tags", repo: "a/b" }] as StoreKey[]) expect(storeKeyTtl(key)).toBe(24 * 3_600_000);
