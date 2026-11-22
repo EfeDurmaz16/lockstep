@@ -645,7 +645,8 @@ export function buildMcpServerPlan(
     // The SDK escapes reserved words (`delete_`); an agent-facing name does not need the escape.
     const verb = seed.verb.replace(/_+$/, "") || seed.verb;
     const id = unique(`${seed.ns}.${verb}`, takenIds, 200);
-    const tool = unique(`${identity.slug}_${snakeName(seed.ns)}_${snakeName(verb)}`, takenTools, TOOL_NAME_MAX);
+    // The client model's name when the seed carries it (a lock pins it); otherwise spelled from the namespace and verb.
+    const tool = unique(seed.tool ?? `${identity.slug}_${snakeName(seed.ns)}_${snakeName(verb)}`, takenTools, TOOL_NAME_MAX);
     const resourceWords = humanize(seed.ns);
     const singular = humanize(resource.singular || seed.ns);
     const fallbackTitle = `${humanize(verb).replace(/^./, (char) => char.toUpperCase())} ${resourceWords}`;
