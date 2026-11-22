@@ -11,6 +11,14 @@
  *             as bytes
  *   omitted   the target has no way to call it: an octet-stream body on a target without `bytes`
  *
+ * Beside what each operation needs, the ledger names what the graph carries
+ * and the legacy emitters drop (the constructs v1 reported as degraded and the
+ * graph now holds as facts): tuples, typed map values, open and numeric enums,
+ * readOnly and writeOnly fields, int64 on TypeScript, constraints on types and
+ * parameters, request media besides the one sent, success answers besides the
+ * one typed, response headers, and servers besides the default. Each is read
+ * from what the legacy view and the emitters do with it today.
+ *
  * `generate --strict` exits 1 when strictFailures is not empty. The README
  * table that prints the ledger is PR 9's.
  *
@@ -25,7 +33,9 @@ import { TARGETS, type Capabilities, type PROFILES, type TargetId } from "./targ
 
 export type LedgerConstruct =
   | "operation" | "auth.scheme" | "body.encoding" | "response.kind" | "pagination" | "param.style" | "status.range" | "stream"
-  | "webhooks" | "resource.nesting" | "type.constraint" | "type.readWrite" | "type.openEnum" | "type.int64";
+  | "webhooks" | "resource.nesting" | "type.constraint" | "type.readWrite" | "type.openEnum" | "type.int64"
+  /** Constructs the graph carries that the legacy emitters drop (test/support/parse-v1/deltas.ts CARRIED_BY_GRAPH). */
+  | "type.tuple" | "type.mapValues" | "body.alternate" | "response.alternate" | "response.headers" | "servers";
 
 export type LedgerStatus = "kept" | "degraded" | "omitted";
 
@@ -41,6 +51,10 @@ export interface LedgerRow {
 
 /** Targets that emit types. The CLI, MCP and docs print values, not declarations. */
 const TYPED_TARGETS: readonly TargetId[] = ["ts", "python", "go"];
+/** Targets that call the API: everything but the docs. */
+const CALLING_TARGETS: readonly TargetId[] = ["ts", "python", "go", "cli", "mcp"];
+/** Targets whose input checks and declarations could carry a constraint: the SDK types, the CLI flags, the MCP tool schemas. */
+const CONSTRAINT_TARGETS: readonly TargetId[] = CALLING_TARGETS;
 /** Targets that receive webhooks. A CLI and an MCP server never verify a delivery. */
 const WEBHOOK_TARGETS: readonly TargetId[] = ["ts", "python", "go", "docs"];
 /** Targets whose numbers lose precision past 2^53: the TypeScript runtime reads JSON numbers. */
@@ -83,18 +97,40 @@ function bodyNeed(kind: MediaKind): "json" | "form" | "multipart" | "bytes" | "t
   }
 }
 
-function isBinary(use: Use): boolean {
-  return !isTypeRef(use) && use.scalar.kind === "binary";
+/**
+ * A binary value anywhere in a use: through object fields, array items, tuple
+ * members, union variants and aliases (v1 schemaContainsBinary). The CLI cannot
+ * send a multipart body that holds one, so it offers no field flags for it.
+ */
+function holdsBinary(graph: ApiGraph, use: Use, seen: Set<string> = new Set()): boolean {
+  if (!isTypeRef(use)) return use.scalar.kind === "binary";
+  if (seen.has(use.id)) return false;
+  const decl = graph.types.get(use.id);
+  if (!decl) return false;
+  const next = new Set(seen).add(use.id);
+  const shape = decl.shape;
+  switch (shape.kind) {
+    case "object": return shape.fields.some((field) => holdsBinary(graph, field.type, next));
+    case "array": return holdsBinary(graph, shape.items, next);
+    case "tuple": return [...shape.prefix, ...(shape.rest ? [shape.rest] : [])].some((member) => holdsBinary(graph, member, next));
+    case "union": return shape.variants.some((variant) => holdsBinary(graph, variant, next));
+    case "alias": return holdsBinary(graph, shape.target, next);
+    case "scalar": return shape.scalar.kind === "binary";
+    default: return false;
+  }
 }
 
-function hasBinaryPart(graph: ApiGraph, node: OperationNode): boolean {
+/** The sent body is multipart and carries a binary part somewhere: the CLI refuses it. */
+export function binaryMultipartBody(graph: ApiGraph, node: OperationNode): boolean {
   const media = sentMedia(node.body);
-  const use = media?.type;
-  if (!use) return false;
-  if (!isTypeRef(use)) return isBinary(use);
-  const decl = graph.types.get(use.id);
-  if (!decl || decl.shape.kind !== "object") return false;
-  return decl.shape.fields.some((field) => isBinary(field.type));
+  return node.body?.encoding === "multipart" && media?.type !== undefined && holdsBinary(graph, media.type);
+}
+
+/** An object that allows no key at all: sending it or not is the same request. */
+function emptyClosed(graph: ApiGraph, use: Use | undefined): boolean {
+  if (!use || !isTypeRef(use)) return false;
+  const shape = graph.types.get(use.id)?.shape;
+  return shape?.kind === "object" && shape.fields.length === 0 && shape.extra === "closed";
 }
 
 function paramRow(param: ParamDecl, key: string, target: TargetId, caps: Capabilities, out: LedgerRow[]): void {
@@ -124,12 +160,16 @@ function bodyRow(graph: ApiGraph, node: OperationNode, target: TargetId, caps: C
   const key = node.key;
   const chosen = node.body.chosen !== undefined ? node.body.media[node.body.chosen] : undefined;
   if (!chosen) {
-    out.push(entry("body.encoding", key, target, "omitted", node.pointer, "no declared request media type is one a client can send"));
+    // The lowerer sends no body on GET: an optional one is left out (an empty closed one loses nothing), a required one refuses the operation.
+    if (node.body.required) out.push(entry("body.encoding", key, target, "omitted", node.pointer, "no declared request media type is one a client can send"));
+    else if (!node.body.media.every((media) => emptyClosed(graph, media.type))) {
+      out.push(entry("body.encoding", key, target, "degraded", node.body.media[0]?.pointer ?? node.pointer, `the optional ${node.route.method.toUpperCase()} request body is not sent`));
+    }
     return;
   }
   const need = bodyNeed(chosen.kind);
   if (!need || !caps.bodies.has(need)) out.push(entry("body.encoding", key, target, "omitted", chosen.pointer, `the target cannot send a ${chosen.mediaType} body`));
-  else if (target === "cli" && need === "multipart" && hasBinaryPart(graph, node)) out.push(entry("body.encoding", key, target, "omitted", chosen.pointer, "the CLI refuses a binary multipart body; use the SDK"));
+  else if (target === "cli" && need === "multipart" && binaryMultipartBody(graph, node)) out.push(entry("body.encoding", key, target, "omitted", chosen.pointer, "the CLI refuses a binary multipart body; use the SDK"));
   else out.push(entry("body.encoding", key, target, "kept", chosen.pointer));
 }
 
@@ -189,20 +229,128 @@ function hasInt64(decl: TypeDecl): boolean {
   }
 }
 
+/** The constraints a scalar or array use states, as the words a row names them by. */
+function scalarConstraints(use: Use): string[] {
+  if (isTypeRef(use)) return [];
+  const scalar = use.scalar;
+  if (scalar.kind === "string" || scalar.kind === "integer" || scalar.kind === "number") return Object.keys(scalar.constraints ?? {});
+  // A const string stays a one-value enum in the legacy view; a const number or boolean becomes the plain type.
+  if (scalar.kind === "literal" && typeof scalar.value !== "string") return ["const"];
+  return [];
+}
+
+/** What a decl constrains beyond its type, by keyword: the field, item or key rules no legacy emitter checks or declares. */
+function declConstraints(decl: TypeDecl): string[] {
+  const shape = decl.shape;
+  const found = new Set<string>();
+  const add = (words: readonly string[]): void => words.forEach((word) => found.add(word));
+  switch (shape.kind) {
+    case "scalar": add(scalarConstraints({ scalar: shape.scalar, nullable: false, origin: decl.pointer })); break;
+    case "array": add(Object.keys(shape.constraints ?? {})); add(scalarConstraints(shape.items)); break;
+    case "object":
+      for (const field of shape.fields) add(scalarConstraints(field.type));
+      if (shape.requiredOneOf?.length) found.add("requiredOneOf");
+      break;
+    case "map":
+      if (shape.keys?.pattern !== undefined) found.add("patternProperties");
+      if (shape.keys?.enum !== undefined) found.add("propertyNames");
+      add(scalarConstraints(shape.values));
+      break;
+    // A number enum is a plain number in the legacy view: its values are not typed.
+    case "enum": if (shape.base !== "string") found.add("enum"); break;
+    default: break;
+  }
+  return [...found].sort();
+}
+
+/** The value type of extra keys, which the legacy view drops: `additionalProperties: {schema}` and maps. */
+function typedExtraValues(decl: TypeDecl): boolean {
+  const shape = decl.shape;
+  if (shape.kind === "map") return true;
+  return shape.kind === "object" && typeof shape.extra === "object";
+}
+
 function typeRows(graph: ApiGraph, out: LedgerRow[]): void {
   for (const decl of graph.types.values()) {
     const shape = decl.shape;
     const readWrite = shape.kind === "object" && shape.fields.some((field) => field.access !== "readWrite");
     const int64 = hasInt64(decl);
-    if (!readWrite && !int64) continue;
+    const openEnum = shape.kind === "enum" && shape.base === "string" && shape.open;
+    const tuple = shape.kind === "tuple";
+    const mapValues = typedExtraValues(decl);
     for (const target of TYPED_TARGETS) {
       if (readWrite) out.push(entry("type.readWrite", decl.id, target, "degraded", decl.pointer, "readOnly and writeOnly fields share one type with the rest; no separate request and response type is generated"));
       if (int64) {
         const lossy = FLOAT_NUMBERS.has(target);
         out.push(entry("type.int64", decl.id, target, lossy ? "degraded" : "kept", decl.pointer, lossy ? "an int64 is a JSON number here and loses precision past 2^53" : undefined));
       }
+      // The legacy view reads an open string enum as a plain string, so no target lists the known values.
+      if (openEnum) out.push(entry("type.openEnum", decl.id, target, "degraded", decl.pointer, "an open enum is typed as a plain string; its known values are not listed"));
+      // The legacy view reads a tuple as an array of the union of its member types.
+      if (tuple) out.push(entry("type.tuple", decl.id, target, "degraded", decl.pointer, "a tuple is typed as an array of its member types; the position of each is not typed"));
+      if (mapValues) out.push(entry("type.mapValues", decl.id, target, "degraded", decl.pointer, "extra keys are allowed, but their value type is not declared"));
+    }
+    const constraints = declConstraints(decl);
+    if (constraints.length) {
+      for (const target of CONSTRAINT_TARGETS) {
+        out.push(entry("type.constraint", decl.id, target, "degraded", decl.pointer, `${constraints.join(", ")} not checked or declared by the target; the API enforces them`));
+      }
     }
   }
+}
+
+/** Parameter constraints: a parameter's scalar is written at its use, so the row is the operation's. */
+function paramConstraintRows(node: OperationNode, out: LedgerRow[]): void {
+  for (const param of node.params) {
+    const constraints = scalarConstraints(param.type);
+    if (!constraints.length) continue;
+    for (const target of CONSTRAINT_TARGETS) {
+      out.push(entry("type.constraint", node.key, target, "degraded", param.pointer, `${param.in} parameter ${param.wire}: ${constraints.join(", ")} not checked or declared by the target; the API enforces them`));
+    }
+  }
+}
+
+/**
+ * What the graph carries about an operation's other media and answers, which the legacy emitters drop: the
+ * request media types besides the one sent, the success answers besides the one typed, and response headers.
+ */
+function alternateRows(graph: ApiGraph, node: OperationNode, out: LedgerRow[]): void {
+  const key = node.key;
+  const chosen = node.body?.chosen;
+  const others = node.body ? node.body.media.filter((_media, at) => at !== chosen) : [];
+  if (others.length && chosen !== undefined) {
+    const sent = node.body!.media[chosen]!.mediaType;
+    for (const target of CALLING_TARGETS) {
+      out.push(entry("body.alternate", key, target, "degraded", others[0]!.pointer, `only ${sent} is sent; ${others.map((media) => media.mediaType).join(", ")} ${others.length === 1 ? "is" : "are"} not offered`));
+    }
+  }
+  const successes = node.responses.filter((use) => (typeof use.status === "number" ? use.status >= 200 && use.status < 300 : use.status === "2XX"));
+  const extra = successes.filter((use) => use.response !== node.success?.response || use.status !== node.success?.status);
+  if (node.success && extra.length) {
+    for (const target of CALLING_TARGETS) {
+      out.push(entry("response.alternate", key, target, "degraded", extra[0]!.pointer, `only the ${node.success.status} answer is typed; ${extra.map((use) => String(use.status)).join(", ")} ${extra.length === 1 ? "is" : "are"} read as it`));
+    }
+  }
+  const headers = new Set<string>();
+  for (const use of node.responses) for (const header of graph.responses.byId.get(use.response)?.headers ?? []) headers.add(header.wire);
+  if (headers.size) {
+    const pointer = node.responses[0]!.pointer;
+    for (const target of TYPED_TARGETS) {
+      out.push(entry("response.headers", key, target, "degraded", pointer, `response headers ${[...headers].sort().join(", ")} are not typed; read them from the raw response`));
+    }
+  }
+}
+
+/** Servers beyond the default one, and server variables: every target defaults to one base URL and takes an override. */
+function serverRows(graph: ApiGraph, out: LedgerRow[]): void {
+  const servers = graph.api.servers;
+  const variables = servers.filter((server) => server.variables && Object.keys(server.variables).length);
+  if (servers.length < 2 && !variables.length) return;
+  const why = [
+    servers.length > 1 ? `${servers.length - 1} other server${servers.length > 2 ? "s are" : " is"} not listed` : "",
+    variables.length ? "server variables are not templated; their defaults are filled in" : "",
+  ].filter(Boolean).join(", ");
+  for (const target of TARGETS) out.push(entry("servers", "servers", target, "degraded", servers[servers.length > 1 ? 1 : 0]!.pointer, `${why}; set the base URL to reach them`));
 }
 
 function authRows(graph: ApiGraph, profiles: typeof PROFILES, out: LedgerRow[]): void {
@@ -224,7 +372,15 @@ function authRows(graph: ApiGraph, profiles: typeof PROFILES, out: LedgerRow[]):
 export function buildLedger(graph: ApiGraph, operations: Iterable<OperationContract>, profiles: typeof PROFILES): LedgerRow[] {
   const out: LedgerRow[] = [];
   authRows(graph, profiles, out);
-  for (const contract of operations) operationLedgerRows(graph, contract, profiles, out);
+  serverRows(graph, out);
+  for (const contract of operations) {
+    operationLedgerRows(graph, contract, profiles, out);
+    const node = graph.operations.get(contract.key);
+    if (node && !node.graphql) {
+      paramConstraintRows(node, out);
+      alternateRows(graph, node, out);
+    }
+  }
   for (const delivery of graph.events.deliveries) {
     for (const target of WEBHOOK_TARGETS) {
       const kept = profiles[target].capabilities.webhooks;
