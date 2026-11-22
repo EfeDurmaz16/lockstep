@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { startWidgetServer } from "../../examples/widget/server.js";
-import { clientClassName } from "../generate.js";
+import { clientClassName } from "../legacy-emit/plan.js";
 import { viewKitFiles } from "../kit/generate.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "../harness.js";
 import { packageRoot } from "../project.js";

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { GeneratedLanguageWord, TargetId } from "../client/targets/registry.js";
-import type { SurfaceOperationPlan } from "../generate.js";
+import type { SurfaceOperationPlan } from "../legacy-emit/plan.js";
 import { planClient } from "../client/plan.js";
 import { generateKit, kitFiles } from "../kit/generate.js";
 import { inputsOf, type GenerationInputs } from "../kit/inputs.js";

@@ -5,7 +5,7 @@ import { parseOmissionThreshold } from "../check-coverage.js";
 import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "../check.js";
 import type { EmulatorFixtureEvidence } from "../emulator-driver.js";
 import { judgeCheckScope, judgeOracleCheck } from "../exit-policy.js";
-import { clientClassName } from "../generate.js";
+import { clientClassName } from "../legacy-emit/plan.js";
 import { viewKitFiles } from "../kit/generate.js";
 import { readGraph } from "../graph/serialize.js";
 import { toLegacyIr } from "../graph/legacy.js";

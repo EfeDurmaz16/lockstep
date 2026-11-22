@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import ts from "typescript";
 import type { ApiIR } from "./ir.js";
-import { clientClassName } from "./generate.js";
+import { clientClassName } from "./legacy-emit/plan.js";
 import { viewKitFiles } from "./kit/generate.js";
 import { legacyApi } from "./graph/legacy.js";
 import { startReferenceServer } from "./serve.js";

@@ -19,7 +19,7 @@ import type { ApiIR } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { legacyApi } from "./graph/legacy.js";
 import { overlayFromUnknown, splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
-import { clientClassName } from "./generate.js";
+import { clientClassName } from "./legacy-emit/plan.js";
 import { viewKitFiles } from "./kit/generate.js";
 import { writeGenerated } from "./write.js";
 import { parsePythonFloor, pythonImportArgs, spawnPython } from "./python-floor.js";

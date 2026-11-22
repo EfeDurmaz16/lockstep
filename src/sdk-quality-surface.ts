@@ -4,12 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import ts from "typescript";
-import {
-  clientClassName,
-  nsPagerName,
-  type SurfaceOperationPlan,
-  type SurfacePlan,
-} from "./generate.js";
+import { clientClassName, type SurfaceOperationPlan, type SurfacePlan } from "./legacy-emit/plan.js";
+import { nsPagerName } from "./legacy-emit/shared.js";
 import {
   operationRef,
   operationsOf,

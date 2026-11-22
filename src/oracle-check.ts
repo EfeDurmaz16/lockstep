@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "./generate.js";
+import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "./legacy-emit/plan.js";
 import { viewKitFiles } from "./kit/generate.js";
 import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";

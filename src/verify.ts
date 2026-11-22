@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import type { McpMode } from "./generate.js";
+import type { McpMode } from "./kit/options.js";
 import { generateKit, kitFiles } from "./kit/generate.js";
 import { inputsOf, readKitSources, type GenerationInputs } from "./kit/inputs.js";
 import { isGraphqlSource } from "./graphql.js";

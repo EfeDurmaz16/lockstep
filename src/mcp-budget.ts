@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiIR, Operation } from "./ir.js";
-import { mcpToolsListJson } from "./generate.js";
+import { mcpToolsListJson } from "./legacy-emit/mcp-code.js";
 
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);

@@ -21,7 +21,7 @@ import { docsAuthScheme } from "./legacy-emit/shared.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
 import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
 import { renderLlmsTxt, renderSkillFrontmatter, skillName, type LlmsLink } from "./llms-txt.js";
-import type { SurfaceOperationPlan, SurfacePlan } from "./generate.js";
+import type { SurfaceOperationPlan, SurfacePlan } from "./legacy-emit/plan.js";
 
 export type KitMcpMode = "code" | "classic";
 
