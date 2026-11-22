@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "103736ffa67c415e4c0ceea36d99055b2ae37526853a96c7123f9e1e74a7dc36",
+  "corpusHash": "0de328797184a0e004454875ded58cf3c32efd48f7b0de25abee9d5961b7aba2",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -163,6 +163,10 @@
     "wire/fleet/recorded/vonage.fleet.json": "675a57a82eaccaf317ac4b5f92634978b65ca1f9439266429ddef0cda22af188",
     "wire/fleet/recorded/workos-spec.fleet.json": "bb463442815fd1416a6af6bddcf4c7e85f58b01a7f2b35b81b58e54099681236",
     "wire/fleet/release-state.json": "02c68bdce6658373816dcea7a143ed89521f9c9e6f1621bb3bc0ca7d0eca1e09",
+    "wire/org/README.md": "50673c054006b599f59675ec4ad4f19099da93e47856725ece37851c98d1f472",
+    "wire/org/inventory.json": "f98e2e2d32b2332c132e35b9c8274e8dc22f554ee1a9001f18afd730b6c14a69",
+    "wire/org/jotform-probe.json": "3439e1ffceee22a4c47a7dd9ecac2894b933096298bbc242167a7d2246f7a42a",
+    "wire/org/registry.json": "f56a1a77f5f7677afa140a210ba5ebd718839507b6af727734343d53b8b21462",
     "wire/published-audit/adapt-ops.json": "e135e1827be2eb4024732b3106f5ce577103ba7b1ac3d51727f966513964ce67",
     "wire/published-audit/findings.json": "2c177654c7007cbb8205818d0e8fd8d80d143df0aadc2fa7a3e38366f57d9626",
     "wire/published-audit/recorded/openai-ts.adapt.json": "2bbaf9f8390d7e7aa7b2c758a2177345bcd3dff4e43e6c9ede4e7762d725079b",
