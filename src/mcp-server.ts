@@ -420,8 +420,8 @@ export function unsharedComponentNames(api: ApiIR): ReadonlySet<string> | undefi
  * `{ "$ref": "#/$defs/<name>" }` (with `null` beside it for a nullable use) when `schema` is a use of a
  * component: a legacy ref, or a named object that says what the component's table entry says. Writes the
  * entry into `defs` first, with `build` (the caller's schema writer, in its $defs mode). Undefined when the
- * schema is not a component use, so the caller writes it inline. Shared by mcpJsonSchema and the classic
- * MCP tool schemas (legacy-emit/mcp-code.ts).
+ * schema is not a component use, so the caller writes it inline. Exported so the classic MCP tool schemas
+ * (legacy-emit/mcp-code.ts jsonSchemaOf) can share it; today only mcpJsonSchema's $defs mode calls it.
  */
 export function definedRef(schema: Schema, schemas: Record<string, Schema>, defs: McpSchemaDefs, build: (part: Schema) => Json): Json | undefined {
   const name = schema.kind === "ref" || (schema.kind === "object" && schema.name) ? (schema as { name: string }).name : undefined;

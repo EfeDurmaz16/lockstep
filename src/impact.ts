@@ -212,7 +212,8 @@ function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): Surface
 /**
  * The operations a component schema reaches, through the graph's reverse edges (design-pr3 G4.10): every
  * operation whose request or response closure holds the decl, its parameters and error bodies included.
- * An IR with no graph behind it (GraphQL from parseGraphql, a hand-built IR) keeps the old text search.
+ * An IR with no graph behind it (a hand-built IR, or parseGraphql's IR read directly) keeps the old text
+ * search; the views the commands, verify and pr-check read have one for both dialects.
  */
 function schemaUsers(api: ApiIR): (name: string) => Operation[] {
   const origin = legacyOrigin(api);
