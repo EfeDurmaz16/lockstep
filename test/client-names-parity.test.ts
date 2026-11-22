@@ -58,6 +58,10 @@ const PATH_ORDER = "path fields in URL order; Python declares them in spec order
  * them. The legacy Python SDK lists them in declared order. Names are equal; the adapter keeps Python's
  * declared order (src/legacy-emit/adapter.ts), so no kit changes.
  */
+const BODY_PAGER = "a list paged through its request body: the Python SDK always emitted its namespace pager, and the surface plan "
+  + "the snapshot was read from left the pager out; the model plans it since 4814e29b (test/pager-required-args.test.ts), so the kit "
+  + "is unchanged and only the snapshot's record differs. Seen when this block ran on the re-fetched smoke corpus in the fix review";
+
 const ACCEPTED: Readonly<Record<string, string>> = {
   "cli-path-order GET /orgs/{org_id}/requests/{id} python.pathOrder": PATH_ORDER,
   "cli-path-order DELETE /orgs/{org_id}/requests/{id} python.pathOrder": PATH_ORDER,
@@ -67,6 +71,7 @@ const ACCEPTED: Readonly<Record<string, string>> = {
   "pagerduty PUT /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": PATH_ORDER,
   "pagerduty DELETE /incidents/types/{type_id_or_name}/custom_fields/{field_id}/field_options/{field_option_id} python.pathOrder": PATH_ORDER,
   "pagerduty GET /standards/scores/{resource_type}/{id} python.pathOrder": PATH_ORDER,
+  "pagerduty POST /analytics/metrics/users/all python.pager": BODY_PAGER,
 };
 
 const ALLOF_BODY = "intended graph delta array-ref-followed and allof-merged-object (test/fixtures/graph-deltas/pagerduty.json): "
