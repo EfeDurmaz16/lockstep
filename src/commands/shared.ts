@@ -391,9 +391,18 @@ export interface CommandGeneration {
  * resolved, the spec it named, the flags that change bytes, and the kit at `out` (its lock, release state, action
  * pin and project file), all through resolveInputs. The spec is read once, by the caller.
  */
-export function commandGeneration(argv: string[], project: ProjectConfig | undefined, out: string | undefined, file: string, specText: string, extra: Partial<Invocation> = {}): CommandGeneration {
+export function commandGeneration(
+  argv: string[],
+  project: ProjectConfig | undefined,
+  out: string | undefined,
+  file: string,
+  specText: string,
+  extra: Partial<Invocation> = {},
+  mode?: LegacyMode,
+): CommandGeneration {
   // The project's load options (`hints:` included), so the graph generation reads is the one its planner names.
-  const parseOptions = { ...projectLoadOptions(project), graphqlName: graphqlProjectName(argv, project) };
+  // `mode`: a command that reads only the graph behind the view (names) takes the by-reference view.
+  const parseOptions = { ...projectLoadOptions(project), graphqlName: graphqlProjectName(argv, project), ...(mode ? { mode } : {}) };
   const view = parseApiSource(file, specText, parseOptions);
   const invocation: Invocation = {
     cwd: process.cwd(),

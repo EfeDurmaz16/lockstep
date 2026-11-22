@@ -8,6 +8,7 @@ import type { ApiIR } from "../../ir.js";
 import { graphOfView } from "../../graph/legacy.js";
 import { lockedClientConfig, migrateLockV1, type LockV2 } from "../../lock/v2.js";
 import type { LockfileV1 } from "../../lock/v1-types.js";
+import type { ClientModel } from "../model.js";
 import { generationClientConfig, planClientNames, type ClientConfig, type GenerationSettings } from "../plan.js";
 import type { NameAlternative, NameRule } from "./solve.js";
 import { TARGETS, type TargetId } from "../targets/registry.js";
@@ -64,6 +65,11 @@ export function isFallbackName(member: string, lang: "ts" | "python"): boolean {
  * plan its names were spelled from. Every column is a name the model gives that target.
  */
 export function buildNamesReport(api: ApiIR, options: GenerationSettings & { lockfile?: LockV2 | LockfileV1; config?: ClientConfig } = {}): NamesReport {
+  return plannedNamesReport(api, options).report;
+}
+
+/** buildNamesReport and the client model it read, so a caller that also prints the model plans once. */
+export function plannedNamesReport(api: ApiIR, options: GenerationSettings & { lockfile?: LockV2 | LockfileV1; config?: ClientConfig } = {}): { report: NamesReport; model: ClientModel } {
   const graph = graphOfView(api);
   // `config`: the generation's own planner config (resolveInputs), else the compat defaults of the settings.
   const config = options.config ?? lockedClientConfig(generationClientConfig(options), options.lockfile);
@@ -108,7 +114,7 @@ export function buildNamesReport(api: ApiIR, options: GenerationSettings & { loc
       })),
     };
   });
-  return {
+  const report: NamesReport = {
     api: api.name,
     version: api.version,
     style: { ids: canonical.style.ids, authority: canonical.style.authority, nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth },
@@ -121,6 +127,7 @@ export function buildNamesReport(api: ApiIR, options: GenerationSettings & { loc
     },
     rows,
   };
+  return { report, model };
 }
 
 function ruleLabel(row: NamesReportRow): string {

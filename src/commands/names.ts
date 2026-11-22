@@ -1,7 +1,5 @@
 import { surfaceContractOf } from "../client/manifest.js";
-import { planClient } from "../client/plan.js";
-import { buildNamesReport, formatNamesReport } from "../client/names/report.js";
-import { graphOfView } from "../graph/legacy.js";
+import { formatNamesReport, plannedNamesReport } from "../client/names/report.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { commandGeneration, projectOf, sources, specFrom, userOut } from "./shared.js";
@@ -21,12 +19,12 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const specText = sources.read(file);
   const outFlag = arg("--out", argv);
   const out = outFlag ? userOut(outFlag) : argv.includes("--fresh") ? undefined : project?.generateOut;
-  const { inputs, view } = commandGeneration(argv, project, out, file, specText);
+  // The report reads the graph behind the view, never the view's schemas, so the by-reference view serves.
+  const { inputs, view } = commandGeneration(argv, project, out, file, specText, {}, "by-reference");
   const lock = argv.includes("--fresh") ? undefined : inputs.lock;
-  const report = buildNamesReport(view, { config: inputs.client, ...(lock ? { lockfile: lock } : {}) });
+  const { report, model } = plannedNamesReport(view, { config: inputs.client, ...(lock ? { lockfile: lock } : {}) });
   const why = argv.includes("--why");
   if (argv.includes("--json")) {
-    const model = planClient(graphOfView(view), inputs.client, lock);
     const rows = new Map(report.rows.map((row) => [`${row.httpMethod} ${row.path}`, row]));
     const operations = surfaceContractOf(model).operations.map(({ key, operationId, canonical, names }) => {
       const row = why ? rows.get(key) : undefined;
