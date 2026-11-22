@@ -298,7 +298,7 @@ export interface DiagnosticOccurrence {
  * Rows from occurrences. A code the table marks `aggregate` becomes one row with
  * a count, the first pointer and up to 16 sorted details (with `aggregate`
  * true); every other occurrence is one row, the first of each code and pointer
- * kept. Rows come out in occurrence order, aggregated rows last.
+ * (and message, when the occurrence brings its own) kept. Rows come out in occurrence order, aggregated rows last.
  */
 export function aggregateOccurrences(items: Iterable<DiagnosticOccurrence>, aggregate = true): Diagnostic[] {
   const rows: Diagnostic[] = [];
@@ -313,7 +313,8 @@ export function aggregateOccurrences(items: Iterable<DiagnosticOccurrence>, aggr
       groups.set(item.code, entry);
       continue;
     }
-    const key = `${item.code} ${item.pointer}`;
+    // Once per code and pointer; a row that brings its own message is one row per message (two literal-query problems at one path).
+    const key = `${item.code} ${item.pointer}${item.message !== undefined ? ` ${item.message}` : ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     rows.push({
