@@ -6,7 +6,7 @@ import { readSdk } from "../src/read/index.js";
 import { hasNameGuess, judgedRequests, requestId, type RequestFact, type SdkModel } from "../src/read/model.js";
 import { TS_SINKS } from "../src/read/sinks/ts.js";
 import { arr, classWith, concat, cond, fmt, fn, imp, lambda, loopJoin, named, nul, obj, on, param, program, readFacts, ret } from "./fixtures/read/eval/build.js";
-import { readSnippetModel, withFixtureCopy } from "./helpers/read.js";
+import { readSnippet, readSnippetModel, withFixtureCopy } from "./helpers/read.js";
 import {
   GO_TEST_SINKS,
   baseUrlField,
@@ -482,5 +482,22 @@ describe("provenance", () => {
     expect(seen.length).toBeGreaterThan(15);
     expect(seen.filter(hasNameGuess)).toEqual([]);
     for (const fact of seen) expect(Object.values(fact.provenance)).not.toContain("name-guess");
+  });
+});
+
+describe("stripe-node's published build: compiled JavaScript with no types", () => {
+  // stripe 23.1.0 on npm calls this._stripe._requestSender._request(...) from StripeResource, where _stripe is
+  // a constructor argument and nothing is typed: the row keyed on the RequestSender class never bound, and
+  // 602 sites were unresolved. The row also takes the receiver's own name, stripe-node's field _requestSender.
+  it("reads a resource method through the untyped _requestSender field", async () => {
+    const facts = await readSnippet("js", {
+      "package.json": JSON.stringify({ name: "stripe", main: "stripe.js" }),
+      "stripe.js": 'const resources = require("./resources");\nconst { RequestSender } = require("./RequestSender");\nclass Stripe {\n  constructor(key) {\n    this._requestSender = new RequestSender(this);\n    for (const name in resources) this[name.toLowerCase()] = new resources[name](this);\n  }\n}\nmodule.exports = { Stripe };\n',
+      "resources.js": 'const { Customers } = require("./resources/Customers");\nmodule.exports = { Customers };\n',
+      "RequestSender.js": "class RequestSender {\n  constructor(stripe) { this._stripe = stripe; }\n  _request(method, host, path, data) { return this._stripe.getApiField('httpClient').makeRequest(host, path, method, data); }\n}\nmodule.exports = { RequestSender };\n",
+      "StripeResource.js": "class StripeResource {\n  constructor(stripe) { this._stripe = stripe; }\n  _call(method, path, data) { return this._stripe._requestSender._request(method, null, path, data); }\n}\nmodule.exports = { StripeResource };\n",
+      "resources/Customers.js": 'const { StripeResource } = require("../StripeResource");\nclass Customers extends StripeResource {\n  retrieve(id) { return this._call("GET", `/v1/customers/${id}`); }\n  create(params) { return this._call("POST", "/v1/customers", params); }\n}\nmodule.exports = { Customers };\n',
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`).sort()).toEqual(["GET /v1/customers/{id} Customers.retrieve", "POST /v1/customers Customers.create"]);
   });
 });

@@ -225,10 +225,13 @@ export const TS_SINKS: readonly SinkRow[] = [
   // path, data, ...) (src/RequestSender.ts, "the main HTTP method that all resources eventually call").
   // Keyed by the receiver's class, which the call graph resolves through Stripe._requestSender's declared
   // type; below it the HTTP client is chosen at run time (getApiField('httpClient')), so no row reads further.
+  // The published build is compiled JavaScript with no types, where this._stripe._requestSender is a field of a
+  // constructor argument: there the receiver's own name, stripe-node's field _requestSender, keys the row (602
+  // sites of stripe 23.1.0 on npm read as unresolved without it).
   {
     id: "ts/stripe-node.RequestSender._request",
     language: "ts",
-    receiver: "^RequestSender$",
+    receiver: "^(RequestSender|_requestSender)$",
     method: "^_request$",
     verb: { arg: 0 },
     url: { arg: 2 },
