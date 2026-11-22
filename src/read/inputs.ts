@@ -1,7 +1,7 @@
 // What a source says about itself before any code is read: which generator wrote it, and the
 // answer keys it ships (an embedded spec, an endpoint table, a method reference, a stats file).
 // The one adapter over PR 2's generator detector (./dialects/fingerprint.ts) and manifest readers
-// (./manifests/): no other file in src/read imports them. Neither function throws: a detector or
+// (./manifests/): no other file in src/read imports them. No function here throws: a detector or
 // reader failure reads the source as hand-written, with no key.
 import { asVerb, type HttpVerb } from "../match/route.js";
 import { localRepoView, type RepoView } from "../org/repo-view.js";
