@@ -310,15 +310,32 @@ function passedAt(cls: ClassIR, position: number, index: ProgramIndex, depth: nu
   return result;
 }
 
+/**
+ * A base class written in `file` that a library defines, named with its module as the library spells it
+ * ("httpx2.Client" for `httpx2.Client` or for `Client` imported from httpx2), or nothing when the base is the
+ * package's own or not imported. Never the bare name, so a package's own Client base matches no library row.
+ */
+function libraryBase(base: string, file: string, index: ProgramIndex): string[] {
+  const [head, ...rest] = base.split(".");
+  const imp = head ? index.importOf(file, head) : undefined;
+  if (!imp || index.isPackageImport(imp)) return [];
+  if (rest.length) return [[imp.from, ...rest].join(".")];
+  return imp.imported === "*" || imp.imported === "default" ? [] : [`${imp.from}.${imp.imported}`];
+}
+
 /** Names a sink row's receiver pattern is tested against: the receiver's last name, its class or type, its module. */
 function receiverCandidates(expr: Expr, fn: FnIR, index: ProgramIndex): string[] {
   const out = new Set<string>();
   const last = lastName(expr);
   if (last !== undefined) out.add(last);
-  // this._request(...) inside the class a row names (RequestSender): the instance's own class.
+  // this._request(...) inside the class a row names (RequestSender): the instance's own class. A class built on
+  // a library class (class ApiClient(httpx2.Client), PagerDuty) sends through it: self.post() is the library's.
   if (isSelfExpr(expr, fn)) {
     const own = index.classOf(fn);
-    if (own) out.add(own.name);
+    if (own) {
+      out.add(own.name);
+      for (const cls of [own, ...index.basesOf(own)]) for (const base of cls.bases) for (const name of libraryBase(base, cls.file, index)) out.add(name);
+    }
   }
   if (expr.k === "var") {
     const imp = index.importOf(fn.file, expr.name);

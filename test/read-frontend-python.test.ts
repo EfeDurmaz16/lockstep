@@ -292,6 +292,22 @@ describe("Python frontend: shapes (synthetic)", () => {
     expect(facts.unread).toEqual([]);
   });
 
+  it("reads self.post() on a class built on a library client (class ApiClient(httpx2.Client), PagerDuty) as the library's", async () => {
+    // Synthetic, after python-pagerduty's ApiClient. Both spellings of the base name the library with its module.
+    for (const head of ["import httpx2\n\nclass ApiClient(httpx2.Client):", "from httpx2 import Client\n\nclass ApiClient(Client):"]) {
+      const facts = await readSnippetModel("python", {
+        "pd/client.py": [head, "    def send_event(self, body):", '        return self.post("/v2/enqueue", json=body)', "", "    def get_incident(self, incident_id):", '        return self.get("/incidents/" + incident_id)', ""].join("\n"),
+      });
+      expect(facts.requests.map((fact) => `${fact.impl} ${fact.shape} ${fact.via.at(-1)?.rule}`), head).toEqual(["ApiClient.send_event POST /v2/enqueue py/httpx2.Client.post", "ApiClient.get_incident GET /incidents/{} py/httpx2.Client.get"]);
+      expect(facts.unread).toEqual([]);
+    }
+    // A base the package defines is its own class: its name never reaches a library row.
+    const own = await readSnippetModel("python", {
+      "pd/client.py": ["import httpx2", "", "class Client:", "    pass", "", "class ApiClient(Client):", "    def get_incident(self, incident_id):", '        return self.get("/incidents/" + incident_id)', ""].join("\n"),
+    });
+    expect(own.requests.filter((fact) => fact.via.some((step) => step.rule.startsWith("py/httpx2")))).toEqual([]);
+  });
+
   it("reads async functions, a walrus, a nested function and a lambda", () => {
     const fetch = fn(facts, "pkg/client.py#Client.fetch");
     expect(fetch.isAsync).toBe(true);
