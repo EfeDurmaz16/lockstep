@@ -124,11 +124,17 @@ export const pa13 = defineCriterion({
     const { lock, scores } = generated;
     const measured = scores.filter((score) => score.recall !== undefined);
     const below = measured.filter((score) => !score.atBar);
-    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${lock.sdks.length} pinned generated SDKs; ${measured.length} measured; ${measured.length - below.length} judged at ${GENERATED_BAR * 100}% recall or more; ${scores.filter((score) => score.missingKey).length} with no answer key file; ${scores.filter((score) => !score.outcome.result).length} not read` }];
+    // The held-out pins are the headline: the dialect rules were written on the others, which are a tuning number.
+    const held = measured.filter((score) => score.row.heldOut);
+    const tuning = measured.filter((score) => !score.row.heldOut);
+    const evidence: EvidenceRef[] = [
+      { kind: "result", summary: `held-out: ${held.filter((score) => score.atBar).length} of ${held.length} at the bar; tuning set (rules written on it): ${tuning.filter((score) => score.atBar).length} of ${tuning.length}` },
+      { kind: "result", summary: `${lock.sdks.length} pinned generated SDKs; ${measured.length} measured; ${measured.length - below.length} judged at ${GENERATED_BAR * 100}% recall or more; ${scores.filter((score) => score.missingKey).length} with no answer key file; ${scores.filter((score) => !score.outcome.result).length} not read` },
+    ];
     for (const [language, cell] of countBy(measured, (score) => `${score.row.language}${score.row.heldOut ? " held-out" : ""}`, (score) => score.atBar)) evidence.push({ kind: "result", summary: `${language}: ${cell.ok} of ${cell.n} SDKs at the bar` });
     const named = below.filter((score) => !score.row.heldOut).slice(0, 6).map((score) => `${score.row.id} ${ratio(Math.round((score.recall ?? 0) * score.keyRows), score.keyRows)}${score.judged ? "" : ` not judged (${score.outcome.model?.abstain?.code ?? "no model"})`}`);
     if (named.length) evidence.push({ kind: "result", summary: `below the bar: ${named.join(", ")}` });
-    if (below.length) return ctx.fail(`${below.length} of ${measured.length} measured generated SDKs are not judged at ${GENERATED_BAR * 100}% answer-key recall (${below.filter((score) => score.row.heldOut).length} held-out)`, evidence);
+    if (below.length) return ctx.fail(`held-out: ${held.filter((score) => score.atBar).length} of ${held.length} generated SDKs at ${GENERATED_BAR * 100}% answer-key recall (tuning set ${tuning.filter((score) => score.atBar).length} of ${tuning.length}); ${below.length} of ${measured.length} below the bar`, evidence);
     const open: string[] = [];
     if (lock.sdks.length < MIN_GENERATED) open.push(`${lock.sdks.length} generated SDKs are pinned (at least ${MIN_GENERATED} needed)`);
     if (scores.some((score) => score.missingKey)) open.push(`${scores.filter((score) => score.missingKey).length} pinned SDKs have no answer key file under wire/reader/answer-keys`);
@@ -488,6 +494,11 @@ export const pa16 = defineCriterion({
       return Boolean(cell && cell.generated + cell.hand >= SDKS_PER_LANGUAGE);
     });
     const evidence: EvidenceRef[] = [
+      // The held-out SDKs (every hand-written label, and the held-out generated pins) first; the rest is a tuning number.
+      {
+        kind: "result",
+        summary: `held-out SDKs at the bar: ${(generated?.scores ?? []).filter((score) => score.row.heldOut && score.atBar).length} of ${(generated?.scores ?? []).filter((score) => score.row.heldOut).length} generated, ${(hand?.scores ?? []).filter((score) => score.sends > 0 && score.matched / score.sends >= HAND_BAR).length} of ${(hand?.scores ?? []).length} hand-written`,
+      },
       { kind: "result", summary: `languages at the bar (${SDKS_PER_LANGUAGE} SDKs each): ${atBar.length} of ${REQUIRED_LANGUAGES.length}${atBar.length ? ` (${atBar.join(", ")})` : ""}` },
       { kind: "result", summary: REQUIRED_LANGUAGES.map((language) => { const cell = tally.get(language); return `${language} ${cell ? `${cell.generated} generated + ${cell.hand} hand-written of ${cell.pinned}` : "none pinned"}`; }).join("; ") },
     ];
