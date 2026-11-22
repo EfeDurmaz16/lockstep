@@ -1,5 +1,6 @@
 import type { Omission } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
+import { PATH_ITEM_METHODS } from "../source/keywords.js";
 import type { JsonPointer } from "../source/pointers.js";
 
 /**
@@ -483,7 +484,5 @@ export const KNOWN_KEYS = {
   swagger2Response: ["$ref", "schema", "headers"],
   operation: ["operationId", "tags", "parameters", "requestBody", "responses", "callbacks", "security", "servers"],
   swagger2Operation: ["operationId", "tags", "parameters", "responses", "security", "consumes", "produces", "schemes"],
-  pathItem: [
-    "$ref", "servers", "parameters", "additionalOperations", "get", "put", "post", "delete", "options", "head", "patch", "trace", "query",
-  ],
+  pathItem: ["$ref", "servers", "parameters", "additionalOperations", ...PATH_ITEM_METHODS],
 } as const;

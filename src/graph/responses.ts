@@ -2,7 +2,7 @@ import type { NodeCursor } from "../source/cursor.js";
 import { cursorAt } from "../source/cursor.js";
 import type { Dialect, SourceDocument } from "../source/document.js";
 import { isRecord, type JsonObject, type JsonValue } from "../source/json.js";
-import { pointerChild, pointerGet, type JsonPointer } from "../source/pointers.js";
+import { decodePointerPart, pointerChild, pointerGet, type JsonPointer } from "../source/pointers.js";
 import { unknownUse } from "./resolve.js";
 import { breadcrumbName, type LoweringTypeTable } from "./schema.js";
 import type {
@@ -189,7 +189,7 @@ function componentResponseName(ref: string, dialect: Dialect): string | undefine
   if (!ref.startsWith(prefix)) return undefined;
   const rest = ref.slice(prefix.length);
   if (!rest || rest.includes("/")) return undefined;
-  return rest.replace(/~1/g, "/").replace(/~0/g, "~");
+  return decodePointerPart(rest);
 }
 
 interface ResponseSite {

@@ -1,13 +1,13 @@
 import { bodyEncodingForContentType, HTTP_METHODS, type BodyEncoding, type HttpMethod, type OperationKind, type WebhookSignature } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
-import { TRANSPORT_HEADER_NAMES } from "../source/keywords.js";
+import { PATH_ITEM_METHODS, TRANSPORT_HEADER_NAMES } from "../source/keywords.js";
 import { groupingTags, groupResources, kindFromPath, pathForNaming } from "../shape.js";
 import type { NodeCursor } from "../source/cursor.js";
 import { cursorAt } from "../source/cursor.js";
 import type { Dialect, SourceDocument } from "../source/document.js";
 import { loadApi, type LoadOptions } from "../source/load.js";
 import { asString, isRecord, type JsonObject, type JsonValue } from "../source/json.js";
-import { pointerChild, pointerGet, pointerOf, type JsonPointer } from "../source/pointers.js";
+import { decodePointerPart, pointerChild, pointerGet, pointerOf, type JsonPointer } from "../source/pointers.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
 import type { Diagnostic, DiagnosticSeverity } from "./diagnostics.js";
 import { graphqlGraphOf } from "./from-legacy.js";
@@ -76,8 +76,6 @@ export interface LowerOptions {
   strictKeywords?: boolean;
 }
 
-/** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused. */
-const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 /** One operation that reached grouping, before ids, keys and the unaddressable check. */
 interface Pending {
@@ -676,7 +674,7 @@ function componentParamName(lowering: Lowering, at: JsonPointer): string | undef
   const prefix = lowering.doc.dialect === "swagger2" ? "#/parameters/" : "#/components/parameters/";
   if (!at.startsWith(prefix)) return undefined;
   const rest = at.slice(prefix.length);
-  return rest && !rest.includes("/") ? rest.replace(/~1/g, "/").replace(/~0/g, "~") : undefined;
+  return rest && !rest.includes("/") ? decodePointerPart(rest) : undefined;
 }
 
 function lowerParamNode(lowering: Lowering, raw: JsonObject, at: JsonPointer, owner: string, path: string, method: string): LoweredParam | undefined {

@@ -150,8 +150,8 @@ function describeRequirements(requirements: readonly AuthRequirementUse[]): stri
 }
 
 const KEY_HEADER = /^(x[-_]|xi[-_])?[a-z0-9_-]*(api[-_]?key|apikey|access[-_]?token|auth[-_]?token)$/i;
-/** The methods v1 counted when it looked for a key header (it counted head and options, not trace). */
-const KEY_HEADER_METHODS = ["get", "post", "put", "patch", "delete", "head", "options", "query"];
+/** The methods v1 counted when it looked for a key header: HTTP_METHODS and two refused ones, head and options, not trace. */
+const KEY_HEADER_METHODS: readonly string[] = [...HTTP_METHODS, "head", "options"];
 
 /**
  * Some specs (ElevenLabs) declare no security scheme at all and carry the key

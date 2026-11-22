@@ -12,6 +12,7 @@
  * (src/graph/legacy.ts), at the graph's pointers into the loaded document.
  */
 import { isRecord } from "../source/json.js";
+import { decodePointerPart } from "../source/pointers.js";
 
 type Json = Record<string, unknown>;
 
@@ -37,7 +38,7 @@ export function deref(doc: Json, value: unknown, depth = 0): Json | undefined {
   let node: unknown = doc;
   for (const part of ref.slice(2).split("/")) {
     if (!isRecord(node)) return undefined;
-    node = node[part.replace(/~1/g, "/").replace(/~0/g, "~")];
+    node = node[decodePointerPart(part)];
   }
   return deref(doc, node, depth + 1);
 }

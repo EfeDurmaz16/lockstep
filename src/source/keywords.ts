@@ -1,5 +1,15 @@
+import { HTTP_METHODS } from "../ir.js";
 import type { Dialect } from "./document.js";
 import { isRecord } from "./json.js";
+
+/** Path item fields OpenAPI lets name an operation that Lockstep refuses: recorded on ir.omitted, never dropped in silence. */
+export const REFUSED_PATH_ITEM_METHODS: readonly string[] = ["options", "head", "trace"];
+
+/**
+ * Every path item field that names an operation: HTTP_METHODS (src/ir.ts, the one method list, the methods
+ * Lockstep generates) and the refused ones. The graph's readers take this list instead of keeping a copy.
+ */
+export const PATH_ITEM_METHODS: readonly string[] = [...HTTP_METHODS, ...REFUSED_PATH_ITEM_METHODS];
 
 /**
  * The keyword registry: every OpenAPI and JSON Schema keyword the compiler

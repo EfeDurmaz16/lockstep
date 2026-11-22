@@ -1,5 +1,5 @@
 import type { Omission, OmissionSeverity } from "../ir.js";
-import { isConstraintOnlySchema, TRANSPORT_HEADER_NAMES } from "../source/keywords.js";
+import { isConstraintOnlySchema, PATH_ITEM_METHODS, TRANSPORT_HEADER_NAMES } from "../source/keywords.js";
 import { isRecord, type JsonObject } from "../source/json.js";
 import { pointerChild, pointerGet, pointerOf, type JsonPointer } from "../source/pointers.js";
 import {
@@ -51,7 +51,6 @@ const REF_SHAPE_SIBLINGS = [
   "type", "properties", "required", "items", "allOf", "oneOf", "anyOf", "enum", "const", "additionalProperties",
 ];
 
-const OPERATION_KEYS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 /** OpenAPI 3 defaults: the style a transport that writes one key per item already produces. */
 function styleIsDefault(location: string, style: unknown, explode: unknown, isArrayOrObject: boolean): boolean {
@@ -365,7 +364,7 @@ export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {
     scanUnknownKeys(item, "pathItem", pointer, where);
     if (Array.isArray(item.servers) && item.servers.length) scanHit("operation.servers", pointerChild(pointer, "servers"), where);
     walkParams(item.parameters, pointerChild(pointer, "parameters"), where);
-    for (const method of OPERATION_KEYS) {
+    for (const method of PATH_ITEM_METHODS) {
       const op = item[method];
       if (isRecord(op)) walkOperation(op, pointerChild(pointer, method), { ...where, method }, item.parameters);
     }
