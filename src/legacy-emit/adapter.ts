@@ -609,6 +609,16 @@ export function legacyAliases(names: LegacyNames, target: MemberTarget): Map<str
   return out;
 }
 
+/** The Go `Service.Method` of every operation Go emits a method for, by the legacy operation id. */
+export function legacyGoSymbols(names: LegacyNames): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [key, { op }] of names.ops) {
+    const go = adapterGoSymbol(names.model, key);
+    if (go) out.set(op.id, go);
+  }
+  return out;
+}
+
 /** The namespace pager (nsPagerName under the namespace's collision step). */
 export function legacyPager(names: LegacyNames, op: Operation, target: TargetId): string | undefined {
   return adapterNamespacePager(names.model, legacyKeyOf(names, op), target);
