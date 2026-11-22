@@ -1,0 +1,15 @@
+{
+  "schema": "bench.blind-bundle/v1",
+  "id": "cold-start-cs-10-192e930e",
+  "row": "cold-start/CS-10",
+  "rule": "the README's first example uses a real resource name and a plausible value.",
+  "procedure": "Each side is the first example a new user meets in one SDK's README. For each side answer: does it call a real resource of its API by its real name, with values a user could plausibly send (an id of the right shape, an email that looks like an email, not foo, bar or string)? pass: real resource name and plausible values; partial: one of the two; fail: neither, or no example. Judge each side alone, never against the other. Do not guess who made a side.",
+  "sides": {
+    "a": [
+      "first-example.ts"
+    ],
+    "b": [
+      "first-example.ts"
+    ]
+  }
+}
