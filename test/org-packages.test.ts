@@ -169,6 +169,22 @@ describe("org packages: where a version is read from", () => {
     }
   });
 
+  // Modern-Treasury/modern-treasury-java: rootProject.name is modern-treasury-java-root, which is not on Maven
+  // Central, and the repository was called not published; its subprojects publish, with coordinates set in code.
+  it("never calls the root of a multi-project Gradle build not published", async () => {
+    const tree = scratchRepo({
+      "build.gradle.kts": 'allprojects {\n    group = "com.acme"\n}\n\nsubprojects {\n    // populated by buildSrc\n}\n',
+      "settings.gradle.kts": 'rootProject.name = "acme-java-root"\nval names = listOf("acme-java", "acme-java-core")\nnames.forEach { include(it) }\n',
+      "acme-java/build.gradle.kts": "plugins { id(\"acme.publish\") }\n",
+    });
+    try {
+      const [root] = await manifestsIn(tree.view);
+      expect(root).toMatchObject({ path: "build.gradle.kts", name: "com.acme:acme-java-root", unresolved: "build.gradle.kts is the root of a multi-project Gradle build; its subprojects are what it publishes" });
+    } finally {
+      rmSync(tree.dir, { recursive: true, force: true });
+    }
+  });
+
   it("reads no manifest in a folder named as an example or a demo", async () => {
     const tree = scratchRepo({
       "Acme.Client/Acme.Client.csproj": "<Project><PropertyGroup><PackageId>Acme.Client</PackageId></PropertyGroup></Project>\n",

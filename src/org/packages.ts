@@ -289,9 +289,16 @@ async function fromGradle(view: RepoView, path: string, text: string): Promise<M
   const fromProperty = literal || assignsVersion ? undefined : property("VERSION_NAME") !== undefined ? "VERSION_NAME" : property("version") !== undefined ? "version" : undefined;
   const version = literal ?? (fromProperty ? property(fromProperty) : undefined);
   const versionFile = fromProperty ? propertyFile(fromProperty) : undefined;
-  if (!artifact && !dir) {
+  // The root of a multi-project build (settings include subprojects) is an aggregator: its own coordinates
+  // (modern-treasury-java-root) are not what the build publishes, so the hit is never "not published".
+  let aggregator: string | undefined;
+  if (!dir) {
     const settings = (await view.read("settings.gradle.kts")) ?? (await view.read("settings.gradle")) ?? "";
-    artifact = /rootProject\.name\s*=\s*['"]([^'"$]+)['"]/.exec(settings)?.[1];
+    if (!artifact) artifact = /rootProject\.name\s*=\s*['"]([^'"$]+)['"]/.exec(settings)?.[1];
+    // An aggregator configures subprojects and declares no dependencies of its own; a root that is a library with
+    // a subproject (a dependencies block) is read as before.
+    const includes = /\binclude\s*\(|^\s*include\s+['"]/m.test(settings);
+    if (includes && /^\s*(subprojects|allprojects)\s*\{/m.test(text) && !/^\s*dependencies\s*\{/m.test(text)) aggregator = `${path} is the root of a multi-project Gradle build; its subprojects are what it publishes`;
   }
   if (group?.includes("${")) group = undefined;
   const dependencies: ManifestHit["dependencies"] = [];
@@ -303,7 +310,7 @@ async function fromGradle(view: RepoView, path: string, text: string): Promise<M
     ...(name ? { name } : {}),
     ...(version && !version.includes("$") ? { version, ...(versionFile ? { versionFile } : {}) } : {}),
     dependencies,
-    ...(!name ? { unresolved: `the Maven ${group ? "artifactId" : "group"} of ${path} is not a literal in the build files` } : {}),
+    ...(!name ? { unresolved: `the Maven ${group ? "artifactId" : "group"} of ${path} is not a literal in the build files` } : aggregator ? { unresolved: aggregator } : {}),
   };
 }
 
