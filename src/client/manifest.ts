@@ -42,7 +42,6 @@ const TS_ENTRY = "dist/sdk/index.mjs";
 const PY_IMPORT_ROOT = "src";
 const GO_DIR = "go";
 const GO_CONSTRUCTOR = "NewClient";
-const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "QUERY"]);
 
 /** The Go scalar of a path argument: a scalar or enum keeps its kind, anything else is taken as a string segment. */
 function goScalarOf(use: Use, index: GraphIndex): GoBinding["pathArgs"][number]["scalar"] {
@@ -92,7 +91,6 @@ function surfaceRow(
   const declared = declaredPathWires(node);
   const fieldsIn = (location: WireField["in"]): WireField[] => contract.fields.filter((field) => field.in === location);
   const sendsBody = sentMedia(node.body) !== undefined;
-  const method = contract.route.method.toUpperCase();
 
   const ts = boundPathOf("ts");
   const python = boundPathOf("python");
@@ -124,7 +122,7 @@ function surfaceRow(
     kind: contract.kind,
     pageable: contract.page !== undefined,
     streaming: node.stream !== undefined,
-    safe: SAFE_METHODS.has(method),
+    safe: node.retry.safe,
     ...(ts
       ? {
         ts: {
