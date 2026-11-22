@@ -1,7 +1,7 @@
 import type { ApiIR, Omission, Operation, Resource } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { nameSurfaceOperation } from "./client/names/overlay.js";
-import { formatDegraded } from "./omissions.js";
+import { formatOmissionRows } from "./graph/diagnostics.js";
 
 export type CallStyle = "lockstep" | "kwargs";
 
@@ -230,6 +230,6 @@ export function formatInspect(api: ApiIR): string {
       lines.push(`- ${op.id} is the ${op.variant!.name} variant of ${op.variant!.of} (${op.method.toUpperCase()} ${op.path}${query ? `?${query}` : ""})`);
     }
   }
-  lines.push(...formatDegraded(api.degraded));
+  lines.push(...formatOmissionRows(api.degraded));
   return `${lines.join("\n")}\n`;
 }

@@ -1,6 +1,6 @@
 import { bodyEncodingForContentType, HTTP_METHODS, type BodyEncoding, type HttpMethod, type OperationKind, type WebhookSignature } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
-import { TRANSPORT_HEADER_NAMES } from "../omissions.js";
+import { TRANSPORT_HEADER_NAMES } from "../source/keywords.js";
 import { groupingTags, groupResources, kindFromPath, pathForNaming } from "../shape.js";
 import type { NodeCursor } from "../source/cursor.js";
 import { cursorAt } from "../source/cursor.js";

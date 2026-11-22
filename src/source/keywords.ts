@@ -1,4 +1,5 @@
 import type { Dialect } from "./document.js";
+import { isRecord } from "./json.js";
 
 /**
  * The keyword registry: every OpenAPI and JSON Schema keyword the compiler
@@ -208,3 +209,17 @@ for (const rule of KEYWORDS) {
 export function keywordRule(context: KeywordContext, keyword: string, dialect: Dialect): KeywordRule | undefined {
   return BY_KEY.get(`${context} ${keyword}`)?.find((rule) => rule.dialects.includes(dialect));
 }
+
+/** Keys that give a schema a shape. An arm with none of them only adds constraints (`{ required: [a] }`) and reads as `any`. */
+const SHAPE_KEYS = [
+  "$ref", "type", "properties", "items", "prefixItems", "allOf", "oneOf", "anyOf", "enum", "const",
+  "additionalProperties", "patternProperties",
+];
+
+/** `{ required: [a] }`, `{ minProperties: 1 }`: a oneOf/anyOf arm that narrows the object beside it and declares no shape. */
+export function isConstraintOnlySchema(node: unknown): boolean {
+  return isRecord(node) && !SHAPE_KEYS.some((key) => key in node);
+}
+
+/** Request header names the transport writes itself. OpenAPI 3 says a parameter with one of these names SHALL be ignored. */
+export const TRANSPORT_HEADER_NAMES = new Set(["content-type", "accept", "authorization"]);

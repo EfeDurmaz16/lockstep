@@ -1,3 +1,4 @@
+import type { Omission } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
 import type { JsonPointer } from "../source/pointers.js";
 
@@ -7,9 +8,10 @@ import type { JsonPointer } from "../source/pointers.js";
  * the capability ledger is built from. Not a kernel `Finding`: no blame, no
  * evidence class, no fingerprint (design-pr3 2.4).
  *
- * The code table is shared with the v1 omission scan (`src/omissions.ts`
- * imports it as `UNMODELED`), and so are sorting, aggregation and the
- * `inspect` block: `omissions.ts` maps its rows onto these functions.
+ * The code table is shared with the legacy view's loss pass (the v1 omission
+ * scan, moved to `src/graph/legacy-loss.ts`), and so are sorting, aggregation
+ * and the `inspect` block: legacy `Omission` rows map onto these functions
+ * (`omissionSeverity`, `sortOmissions`, `formatOmissionRows`).
  */
 
 export type DiagnosticSeverity = "operation" | "degraded" | "info";    // today's OmissionSeverity, same meaning
@@ -393,3 +395,89 @@ export function formatDegraded(rows: readonly Diagnostic[]): string[] {
   }
   return lines;
 }
+
+/* ------------------------------------------------------------------------
+ * Legacy omission rows (ApiIR.omitted and ApiIR.degraded), moved from
+ * src/omissions.ts with the v1 scan's allow list
+ * --------------------------------------------------------------------- */
+
+/** A legacy row's severity; a row written before severities existed reads as `operation`. */
+export function omissionSeverity(row: Omission): DiagnosticSeverity {
+  return row.severity ?? "operation";
+}
+
+/** Sorted so two parses of the same document write the same list. */
+export function sortOmissions(rows: Omission[]): Omission[] {
+  return sortBySeverity(rows, omissionSeverity, (row) => row.construct ?? "");
+}
+
+/** A legacy row read as a diagnostic, for the functions both share. */
+function diagnosticOfOmission(row: Omission): Diagnostic {
+  return {
+    code: row.construct ?? "other",
+    severity: omissionSeverity(row),
+    message: row.reason,
+    pointer: (row.pointer ?? row.path) as JsonPointer,
+    path: row.path,
+    ...(row.method ? { method: row.method } : {}),
+    ...(row.count !== undefined ? { count: row.count } : {}),
+  };
+}
+
+/**
+ * The `inspect` section for an IR's kept-but-reduced constructs: one block per
+ * construct, a count, the reason, and the first few pointers. The full list is
+ * `degraded` in the IR (`lockstep analyze --out ir.json`).
+ */
+export function formatOmissionRows(rows: readonly Omission[] | undefined): string[] {
+  return rows?.length ? formatDegraded(rows.map(diagnosticOfOmission)) : [];
+}
+
+/** The value constraints the v1 scan names `schema.constraints` (src/graph/legacy-loss.ts). */
+export const CONSTRAINT_KEYWORDS: readonly string[] = [
+  "pattern", "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+  "multipleOf", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties", "minContains", "maxContains",
+];
+
+/**
+ * Annotations: keys that describe the API to a reader and change no type and
+ * no request. The v1 scan never reports them. `test/keyword-ablation.test.ts`
+ * keeps its own reviewed copy of this list, so widening this one does not
+ * widen the oracle.
+ */
+export const ANNOTATION_KEYS = [
+  "description", "summary", "title", "example", "examples", "default", "deprecated", "externalDocs",
+  "$comment", "$schema", "$id", "$anchor", "$dynamicAnchor", "$vocabulary",
+];
+
+/**
+ * The v1 scan's allow list. For each kind of object the scan walks, the keys
+ * v1 read or the scan names with a construct of its own. Any other key that is
+ * not an `x-` extension or an annotation is a `keyword.unknown` row, so a
+ * keyword nobody taught the compiler is named instead of ignored.
+ * `test/keyword-ablation.test.ts` deletes each occurrence in the real fixtures
+ * and fails when the IR does not change and no row names it.
+ */
+export const KNOWN_KEYS = {
+  schema: [
+    "$ref", "type", "properties", "required", "items", "allOf", "oneOf", "anyOf", "enum", "const", "nullable",
+    "additionalProperties", "discriminator", "format", "contentMediaType", "contentEncoding", "prefixItems",
+    "patternProperties", "$defs",
+    // Named by a construct of their own.
+    "not", "if", "then", "else", "dependentSchemas", "dependentRequired", "propertyNames", "contains",
+    "unevaluatedProperties", "unevaluatedItems", "$dynamicRef", "readOnly", "writeOnly", "xml", "contentSchema",
+    ...CONSTRAINT_KEYWORDS,
+  ],
+  parameter: ["$ref", "name", "in", "required", "schema", "content", "style", "explode", "allowReserved", "allowEmptyValue"],
+  /** A Swagger 2 non-body parameter is its own schema; these are the keys beyond the schema's. */
+  swagger2Parameter: ["$ref", "name", "in", "required", "schema", "collectionFormat", "allowEmptyValue"],
+  media: ["schema", "itemSchema", "encoding", "itemEncoding", "prefixEncoding"],
+  requestBody: ["$ref", "content", "required"],
+  response: ["$ref", "content", "headers", "links"],
+  swagger2Response: ["$ref", "schema", "headers"],
+  operation: ["operationId", "tags", "parameters", "requestBody", "responses", "callbacks", "security", "servers"],
+  swagger2Operation: ["operationId", "tags", "parameters", "responses", "security", "consumes", "produces", "schemes"],
+  pathItem: [
+    "$ref", "servers", "parameters", "additionalOperations", "get", "put", "post", "delete", "options", "head", "patch", "trace", "query",
+  ],
+} as const;
