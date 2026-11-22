@@ -55,10 +55,13 @@ export function headings(markdown: string): string[] {
 
 const OTHER_LANGS = new Set(["ts", "typescript", "js", "javascript", "mjs", "tsx", "go", "golang", "rust", "java", "ruby", "php", "csharp", "cs"]);
 
+// v4: a pyproject.toml that declares its readme dynamic (dynamic = ["readme"], a build plugin writes
+// it) is read through the built wheel's METADATA description, which is what PyPI shows; v3 failed it
+// as "names no readme" (the openai-python composite, whose repo builds its README with a plugin).
 export const d1 = defineCriterion({
   id: "py-sdk/D1",
   area: "py-sdk",
-  version: 3,
+  version: 4,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -76,8 +79,11 @@ export const d1 = defineCriterion({
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    const project = pyprojectDir(pkg);
-    const wheel = project ? undefined : wheelOf(pkg);
+    const projectDir = pyprojectDir(pkg);
+    const dynamicReadme = projectDir ? /^\s*dynamic\s*=\s*\[[^\]]*"readme"/m.test(readText(join(projectDir, "pyproject.toml")) ?? "") : false;
+    const built = wheelOf(pkg);
+    const project = projectDir && !(dynamicReadme && built) ? projectDir : undefined;
+    const wheel = project ? undefined : built;
     let file: string;
     let text: string | undefined;
     let dist: string | undefined;
