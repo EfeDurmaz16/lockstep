@@ -8,12 +8,14 @@ import { join } from "node:path";
 import type { OpBinding, Respond, Script, WorkerClient, WorkerTarget } from "../../../src/wirekit/index.js";
 import { defineCriterion, type ApplyContext, type RunContext } from "../../core/criterion.js";
 import { editJson, replaceInFile, replaceInFiles } from "../../core/mutation.js";
-import { idempotentCreate, readIr } from "../../core/roles.js";
+import { idempotentCreate } from "../../core/roles.js";
+import { deref, specOperationFor, type SpecModel, type SpecOperation } from "../../core/spec.js";
 import type { RoleBinding } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { ref } from "./refs.js";
-import { declarationFiles, SURFACE_LABEL, tsPackage } from "./support.js";
+import { untypedSlots, type UntypedSlot } from "./hover.js";
+import { SURFACE_LABEL, tsPackage } from "./support.js";
 
 const SDK_TARGETS: WorkerTarget[] = ["ts", "python", "go"];
 
@@ -367,10 +369,75 @@ export const p1 = defineCriterion({
   ],
 });
 
+type PagerStyle = "cursor" | "token" | "offset" | "page" | "link";
+
+const CURSOR_PARAM = /^(after|before|starting_?after|ending_?before|cursor|page_?after|page_?before|since_?id|max_?id|marker|from)$/i;
+const TOKEN_PARAM = /^(page_?token|continuation_?token|next_?token|next_?page_?token)$/i;
+const OFFSET_PARAM = /^(offset|skip|start(_?index)?)$/i;
+const PAGE_PARAM = /^(page|page_?number|page_?num|p)$/i;
+const NEXT_FIELD = /^(has_?more|has_?next(_?page)?|next(_?cursor|_?page(_?token)?|_?url|_?link|_?token)?|end_?cursor|cursor|continuation(_?token)?|after)$/i;
+
+/** Property names of a response schema, two levels down (a pager's next cursor often sits in a meta or pagination object). */
+function propertyNames(root: unknown, schema: unknown, depth = 0): string[] {
+  const node = deref(root, schema) as Record<string, unknown> | undefined;
+  if (!node || typeof node !== "object" || depth > 2) return [];
+  const out: string[] = [];
+  for (const part of [...((node.allOf as unknown[]) ?? []), ...((node.oneOf as unknown[]) ?? []), ...((node.anyOf as unknown[]) ?? [])]) out.push(...propertyNames(root, part, depth));
+  const props = node.properties as Record<string, unknown> | undefined;
+  for (const [name, value] of Object.entries(props ?? {})) {
+    out.push(name);
+    out.push(...propertyNames(root, value, depth + 1));
+  }
+  return out;
+}
+
+/** Whether a response schema carries rows: an array, or an object with an array property. */
+function carriesRows(root: unknown, schema: unknown): boolean {
+  const node = deref(root, schema) as Record<string, unknown> | undefined;
+  if (!node || typeof node !== "object") return false;
+  if (node.type === "array" || node.items) return true;
+  for (const part of [...((node.allOf as unknown[]) ?? []), ...((node.oneOf as unknown[]) ?? []), ...((node.anyOf as unknown[]) ?? [])]) if (carriesRows(root, part)) return true;
+  return Object.values((node.properties as Record<string, unknown>) ?? {}).some((value) => {
+    const prop = deref(root, value) as Record<string, unknown> | undefined;
+    return Boolean(prop && (prop.type === "array" || prop.items));
+  });
+}
+
+/** Whether the success response declares a Link header. */
+function declaresLink(model: SpecModel, op: SpecOperation): boolean {
+  const item = deref(model.root, (model.root as { paths?: Record<string, unknown> }).paths?.[op.path]) as Record<string, unknown> | undefined;
+  const raw = item?.[op.method.toLowerCase()] as { responses?: Record<string, unknown> } | undefined;
+  const response = deref(model.root, raw?.responses?.[String(op.success?.status ?? 200)]) as { headers?: Record<string, unknown> } | undefined;
+  return Object.keys(response?.headers ?? {}).some((name) => name.toLowerCase() === "link");
+}
+
+/**
+ * Bench's own reading of how the spec pages a list operation, from the spec alone: a style only when a
+ * request parameter and the response agree (or a Link header is declared); "none" when the operation
+ * has no paging parameter and no Link header at all; "unclear" otherwise.
+ */
+function pagerStyleOf(model: SpecModel, op: SpecOperation): PagerStyle | "none" | "unclear" {
+  const query = op.params.filter((param) => param.in === "query").map((param) => param.name);
+  const fields = op.success?.schema ? propertyNames(model.root, op.success.schema) : [];
+  const next = fields.some((field) => NEXT_FIELD.test(field));
+  if (declaresLink(model, op)) return "link";
+  if (query.some((name) => TOKEN_PARAM.test(name)) && fields.some((field) => /next_?page_?token|continuation|next_?token/i.test(field))) return "token";
+  if (query.some((name) => CURSOR_PARAM.test(name)) && next) return "cursor";
+  if (query.some((name) => OFFSET_PARAM.test(name))) return "offset";
+  if (query.some((name) => PAGE_PARAM.test(name))) return "page";
+  if (!query.some((name) => CURSOR_PARAM.test(name) || TOKEN_PARAM.test(name))) return "none";
+  return "unclear";
+}
+
+// v2: the spec is read by bench (bench/core/spec.ts), not from the subject's ir.json (AUTHORING rule 10:
+// a generator that misreads pagination was graded against its own misreading). An operation counts
+// as a list when the spec's GET answers rows; a pager the spec gives no paging parameter or Link header
+// for is invented (fail); a list the spec pages in a clear style that the subject does not page is a
+// missed pager (partial). Only the styles this spec uses are measured: the note names them.
 export const p2 = defineCriterion({
   id: "docs/P2",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -381,34 +448,35 @@ export const p2 = defineCriterion({
     return shippedTargets(ctx).length ? true : { na: "the subject ships no SDK" };
   },
   async run(ctx) {
-    const ir = readIr(ctx.subject.root);
-    if (!ir) return ctx.unknown("no ir.json to read declared pagination from");
-    const ops = ir.resources.flatMap((resource) => resource.operations);
-    const KNOWN = new Set(["cursor", "page", "offset"]);
-    const lists = (ctx.subject.manifest?.operations ?? []).filter((row) => row.kind === "list");
-    if (!lists.length) return ctx.unknown("the API has no list operations");
-    let paged = 0;
-    let declined = 0;
+    const model = ctx.spec();
+    if (!model) return ctx.unknown("no spec is pinned for this subject, so bench cannot read which list operations the API pages and in which style");
+    const rows = ctx.subject.manifest?.operations ?? [];
+    const keys = new Set(rows.map((row) => row.key.split("#")[0]!));
     const invented: string[] = [];
-    const badStyle: string[] = [];
-    for (const row of lists) {
-      const [method, path] = row.key.split("#")[0]!.split(" ");
-      const op = ops.find((candidate) => candidate.method.toUpperCase() === method && candidate.path === path);
-      const irStyle = op?.pagination?.style;
-      if (row.pageable) {
-        paged += 1;
-        // The dangerous direction: the manifest pages an operation the spec never declared paginated.
-        if (!op?.pagination) invented.push(row.key);
-        else if (!KNOWN.has(irStyle ?? "")) badStyle.push(`${row.key} (${irStyle ?? "no style"})`);
-      } else if (op?.pagination) {
-        // The safe direction: the spec hints pagination but the generator declined to page it.
-        declined += 1;
+    const missed: string[] = [];
+    const styles = new Map<string, number>();
+    let lists = 0;
+    let declined = 0;
+    for (const row of rows) {
+      const op = specOperationFor(model, row.key, keys);
+      if (!op || op.method !== "GET" || !op.success?.schema || !carriesRows(model.root, op.success.schema)) {
+        if (row.pageable && op) invented.push(`${row.key} (the spec's answer carries no rows)`);
+        continue;
       }
+      lists += 1;
+      const style = pagerStyleOf(model, op);
+      if (row.pageable) {
+        if (style === "none") invented.push(row.key);
+        else styles.set(style, (styles.get(style) ?? 0) + 1);
+      } else if (style !== "none" && style !== "unclear") missed.push(`${row.key} (${style})`);
+      else if (style === "unclear") declined += 1;
     }
-    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${lists.length} list operations: ${paged} pageable, ${declined} declared no pager (the spec hinted one), ${invented.length} invented a pager, ${badStyle.length} with an unknown style` }];
-    if (invented.length) return ctx.fail(`pager detection pages ${invented.length} operations the spec never declares paginated (${invented.slice(0, 3).join(", ")})`, evidence);
-    if (badStyle.length) return ctx.partial(`every pager is spec-declared, but ${badStyle.length} use a style outside cursor/page/offset (${badStyle.slice(0, 3).join(", ")})`, evidence);
-    return ctx.pass(`pager detection never invents a pager; ${paged} pageable lists carry a known style and ${declined} declare "no pager" where it cannot tell`, evidence);
+    const seen = [...styles].map(([style, count]) => `${style} ${count}`).join(", ");
+    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${lists} list operations in the spec: paged by the subject ${[...styles.values()].reduce((a, b) => a + b, 0)} (${seen || "none"}), ${declined} with unclear paging left unpaged, ${missed.length} clear pagers missed, ${invented.length} pagers the spec gives no paging parameter for` }];
+    if (!lists) return ctx.unknown("the spec has no list operation (a GET answering rows) to read a pager from", evidence);
+    if (invented.length) return ctx.fail(`pager detection pages ${invented.length} operations the spec gives no paging parameter or Link header (${invented.slice(0, 3).join(", ")})`, evidence);
+    if (missed.length) return ctx.partial(`${missed.length} lists the spec pages in a clear style get no pager (${missed.slice(0, 3).join(", ")})`, evidence);
+    return ctx.pass(`every list the spec clearly pages has a pager and no pager is invented; styles in this spec: ${seen || "none"}; ${declined} lists with unclear paging say no pager`, evidence);
   },
   redFixtures: [
     {
@@ -430,12 +498,15 @@ export const p2 = defineCriterion({
   ],
 });
 
-const UNTYPED_TS = /:\s*any\b/g;
-
+// v2: TypeScript counts the `any` a caller meets in the params and resolved responses of the bound
+// operations (walked through public properties by the compiler), not every `: any` in every declaration
+// file of the package. v1 counted internal helper modules, protected members and the .d.ts and .d.mts
+// copies of one declaration, which only a package whose declarations are all public (Lockstep's
+// dist/sdk) never has; the rule is about params and responses.
 export const t1 = defineCriterion({
   id: "docs/T1",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -448,20 +519,21 @@ export const t1 = defineCriterion({
   async run(ctx) {
     const evidence: EvidenceRef[] = [];
     const weak: string[] = [];
-    // TypeScript: no `any` in the shipped declarations.
+    const unmeasured: string[] = [];
+    let scope = 0;
+    // TypeScript: no `any` in an operation's params or its resolved response.
     const pkg = tsPackage(ctx.subject);
     if (ctx.has("ts") && pkg) {
-      const decls = declarationFiles(pkg.dir).filter((file) => !file.includes("node_modules"));
-      let any = 0;
-      const files: string[] = [];
-      for (const file of decls) {
-        const text = readFileSync(file, "utf8");
-        const count = (text.match(UNTYPED_TS) ?? []).length;
-        any += count;
-        if (count) files.push(`${file.slice(pkg.dir.length + 1)} (${count})`);
+      const methods = (ctx.subject.manifest?.operations ?? []).flatMap((row) => (row.ts?.kind === "ts" && row.ts.path.length ? [{ path: row.ts.path, count: row.ts.args.length }] : []));
+      scope = methods.length;
+      const walked: { slots?: UntypedSlot[]; diagnostics?: string[]; visited?: number; unresolved?: string[]; error?: string } = methods.length ? await untypedSlots(ctx.scratch, pkg.entry, pkg.clientExport, methods) : { slots: [] };
+      if (walked.error || !walked.slots) unmeasured.push(`TypeScript: ${walked.error ?? "no result"}`);
+      else if (methods.length && (walked.unresolved?.length ?? 0) === methods.length) unmeasured.push(`TypeScript: no bound method's type resolves from ${pkg.entry.split("/").slice(-2).join("/")} as ${pkg.clientExport} (${walked.diagnostics?.[0] ?? "the client type is any"})`);
+      else {
+        const byMethod = new Set(walked.slots.map((slot) => slot.method));
+        evidence.push({ kind: "typecheck", summary: `TypeScript: ${walked.slots.length} any in the params and responses of ${byMethod.size} of ${methods.length} bound methods (${walked.visited ?? 0} public fields walked)${walked.slots.length ? ` (${walked.slots.slice(0, 4).map((slot) => `${slot.method} ${slot.path}`).join(", ")})` : ""}${walked.diagnostics?.length ? `; the consumer had ${walked.diagnostics.length} type errors (${walked.diagnostics[0]})` : ""}` });
+        if (walked.slots.length) weak.push(`TypeScript: ${walked.slots.length} params or response fields of ${byMethod.size} operations are typed any (${walked.slots.slice(0, 3).map((slot) => `${slot.method} ${slot.path}`).join(", ")})`);
       }
-      evidence.push({ kind: "result", summary: `TypeScript declarations: ${any} ": any" in ${decls.length} .d.ts files${files.length ? ` (${files.slice(0, 3).join(", ")})` : ""}` });
-      if (any > 0) weak.push(`TypeScript has ${any} untyped : any in its public declarations`);
     }
     // Go: methods that return (any, error) or take body any / interface{}.
     if (ctx.has("go")) {
@@ -471,7 +543,8 @@ export const t1 = defineCriterion({
       const samples: string[] = [];
       for (const file of files) {
         const text = readFileSync(file, "utf8");
-        for (const match of text.matchAll(/func\s+\([^)]*\)\s+\w+\([^)]*\)\s*\(([^)]*)\)/g)) {
+        // Exported methods only: an unexported helper is not public surface.
+        for (const match of text.matchAll(/func\s+\([^)]*\)\s+[A-Z]\w*\([^)]*\)\s*\(([^)]*)\)/g)) {
           // map[...]any, []any and ...any are free-form containers the rubric allows; only a bare any / interface{} return is untyped.
           const ret = match[1]!.replace(/map\[[^\]]*\]any/g, "").replace(/\[\]any/g, "").replace(/\.\.\.any/g, "");
           if (/\bany\b|interface\{\}/.test(ret)) {
@@ -480,20 +553,21 @@ export const t1 = defineCriterion({
           }
         }
       }
-      evidence.push({ kind: "result", summary: `Go: ${untyped} methods return an untyped value${samples.length ? ` (${samples.join(", ")})` : ""}` });
+      evidence.push({ kind: "result", summary: `Go: ${untyped} exported methods return an untyped value${samples.length ? ` (${samples.join(", ")})` : ""}` });
       if (untyped > 0) weak.push(`Go has ${untyped} methods returning any / interface{}`);
     }
-    if (!evidence.length) return ctx.unknown("no shipped SDK had a type surface to read");
-    if (weak.length) return ctx.fail(weak.join("; "), evidence);
-    return ctx.pass("no untyped public surface: no : any in the TS declarations, no any / interface{} returns in Go", evidence);
+    if (!evidence.length) return ctx.unknown(unmeasured.join("; ") || "no shipped SDK had a type surface to read");
+    if (weak.length) return ctx.fail([...weak, ...unmeasured].join("; "), evidence);
+    if (unmeasured.length) return ctx.unknown(`the measured SDKs have no untyped params or responses; not measured: ${unmeasured.join("; ")}`, evidence);
+    return ctx.pass(`no untyped public surface: no any in the params or responses of the ${scope} bound TypeScript operations, no any / interface{} returns from exported Go methods`, evidence);
   },
   redFixtures: [
     {
-      id: "any-return",
-      describe: "a TS declaration gains an : any return",
+      id: "any-response-field",
+      describe: "a field of a response model is declared any",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/types.d.mts", "export", "export type BenchAny = { value: any };\nexport", "add an : any to the public types"));
+        return fx.mutate(base, replaceInFile("dist/sdk/types.d.mts", "export interface Customer {\n    id: string;\n    email: string;", "export interface Customer {\n    id: string;\n    email: any;", "the customer's email is any"));
       },
     },
   ],

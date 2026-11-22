@@ -2,17 +2,22 @@
 // (quickstart that installs by registry name, authenticates via env, one real call), DOC4 (a
 // per-method reference with examples), AG4 (a runnable MCP server plus a copy-paste client config),
 // V2 (a changelog built from the change).
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { defineCriterion } from "../../core/criterion.js";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Script } from "../../../src/wirekit/index.js";
+import { NO_EGRESS } from "../../calibrate/exemplars.js";
+import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
 import { listFiles } from "../../core/paths.js";
+import { runProcess } from "../../core/proc.js";
+import type { RoleName } from "../../core/roles.js";
 import { requestHeader } from "../../core/wire.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { noServer } from "../mcp/shape.js";
 import { helpText, httpToolsList, startHttp, withMcp } from "../mcp/support.js";
+import { carriesRepo, docRoot, DOCS_SCOPE, envNames, markdownFiles, readmeOf } from "./probe.js";
 import { ref } from "./refs.js";
-import { fences, importLine, tscCheck, tsPackage } from "./support.js";
+import { declarationFiles, fences, importLine, tscCheck, tsPackage, type Fence } from "./support.js";
 
 const GENERATORS = ["lockstep", "stainless", "speakeasy", "fern", "openapi-generator", "openapi generator", "swagger-codegen", "autorest", "kiota"];
 const GENERATOR = new RegExp(`\\b(${GENERATORS.map((name) => name.replace(/[-\s]/g, "[-\\s]")).join("|")})\\b`, "i");
@@ -28,10 +33,27 @@ function userDocs(root: string): string[] {
   });
 }
 
+/** Dirs whose code a user of the SDK never runs: tests, CI, maintainer scripts, vendored and build caches. */
+const NOT_USER_CODE = /(^|\/)(node_modules|\.git|\.github|ci|tests?|__tests__|ecosystem-tests|scripts|_vendor|vendor|\.venv|venv|__pycache__)(\/|$)/;
+
+/**
+ * Code the subject ships to its users, found by extension under the docs root (SDK sources, built
+ * output, bins, examples), never by a generator's file names. Test files are left out.
+ */
+function shippedCode(root: string): string[] {
+  const dir = docRoot(root);
+  return listFiles(dir, (rel) => NOT_USER_CODE.test(rel))
+    .filter((file) => /\.(m?[jt]s|cjs|py|go)$/.test(file) && !/\.map$/.test(file) && !/\.(test|spec)\.m?[jt]s$|(^|\/)test_[^/]+\.py$|_test\.go$/.test(file))
+    .map((file) => join(dir, file));
+}
+
+// v2: the generator env names in code are looked for in every code file the subject ships (found by
+// extension under its docs root), not in two Lockstep file names (mcp.ts, cli.ts), which an exemplar
+// never has and a kit could move.
 export const n1 = defineCriterion({
   id: "docs/N1",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -64,12 +86,21 @@ export const n1 = defineCriterion({
       if (ua && GENERATOR.test(ua)) hits.push(`User-Agent ${ua}`);
       evidence.push({ kind: "wire", summary: `User-Agent on the wire: ${ua ?? "none"}` });
     }
-    // A softer leak: the generator's env names only in config code a user edits (the MCP module).
-    const configText = ["mcp.ts", "cli.ts"].map((file) => (existsSync(join(ctx.subject.root, file)) ? readFileSync(join(ctx.subject.root, file), "utf8") : "")).join("\n");
-    const configEnv = [...new Set([...configText.matchAll(GENERATOR_ENV)].map((match) => match[0]))];
-    evidence.push({ kind: "result", summary: `generator leaks in docs and the user agent: ${hits.length}${hits.length ? ` (${hits.slice(0, 4).join(", ")})` : ""}; in config modules: ${configEnv.join(", ") || "none"}` });
+    // A softer leak: the generator's env names in code the subject ships (a fallback env var a user can
+    // set, read by the SDK, CLI or MCP server).
+    const configEnv = new Set<string>();
+    const configFiles = new Set<string>();
+    const code = shippedCode(ctx.subject.root);
+    for (const file of code) {
+      const text = readFileSync(file, "utf8");
+      for (const match of text.matchAll(GENERATOR_ENV)) {
+        configEnv.add(match[0]);
+        configFiles.add(file.slice(docRoot(ctx.subject.root).length + 1));
+      }
+    }
+    evidence.push({ kind: "result", summary: `generator leaks in docs and the user agent: ${hits.length}${hits.length ? ` (${hits.slice(0, 4).join(", ")})` : ""}; generator env names in ${code.length} shipped code files: ${[...configEnv].join(", ") || "none"}${configFiles.size ? ` (${[...configFiles].slice(0, 4).join(", ")})` : ""}` });
     if (hits.length) return ctx.fail(`the generator's name or env var reaches ${hits.length} user-visible places (${hits.slice(0, 4).join(", ")})`, evidence);
-    if (configEnv.length) return ctx.partial(`user docs and the user agent are branded, but config code names the generator env vars ${configEnv.join(", ")}`, evidence);
+    if (configEnv.size) return ctx.partial(`user docs and the user agent are branded, but shipped code names the generator env vars ${[...configEnv].join(", ")} (${[...configFiles].slice(0, 3).join(", ")})`, evidence);
     return ctx.pass("every user-visible name is the API's brand, in docs, the user agent and config", evidence);
   },
   redFixtures: [
@@ -84,16 +115,81 @@ export const n1 = defineCriterion({
   ],
 });
 
-/** The README and its install section. */
-function readme(root: string): { file: string; text: string } | undefined {
-  const file = listFiles(root).find((name) => /^readme\.md$/i.test(name));
-  return file ? { file, text: readFileSync(join(root, file), "utf8") } : undefined;
+const TS_FENCE = /^(ts|typescript|tsx|js|javascript|mjs)$/;
+const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The names a block imports from the SDK package (default and named imports), plus the package's client export. */
+function clientNames(code: string, pkgName: string | undefined, clientExport: string): string[] {
+  const names = new Set([clientExport]);
+  if (!pkgName) return [...names];
+  for (const match of code.matchAll(new RegExp(`import\\s+([^;]+?)\\s+from\\s+["']${escapeRe(pkgName)}["']`, "g"))) {
+    const clause = match[1]!;
+    const fallback = /^([A-Za-z_$][\w$]*)/.exec(clause)?.[1];
+    if (fallback) names.add(fallback);
+    for (const part of (/\{([^}]*)\}/.exec(clause)?.[1] ?? "").split(",")) {
+      const name = part.trim().split(/\s+as\s+/).pop()?.trim();
+      if (name) names.add(name);
+    }
+  }
+  return [...names];
 }
 
+/** The first TypeScript or JavaScript block that builds the SDK's client (a block tagged setup counts). */
+function quickstartFence(all: Fence[], pkgName: string | undefined, clientExport: string): Fence | undefined {
+  return all.find((fence) => TS_FENCE.test(fence.lang) && (fence.tag === "setup" || clientNames(fence.code, pkgName, clientExport).some((name) => new RegExp(`\\bnew\\s+${escapeRe(name)}\\s*\\(`).test(fence.code))));
+}
+
+/** Lines a reader copies: not blank, not only a comment. */
+function codeLines(code: string): number {
+  return code.split("\n").filter((line) => line.trim() && !/^\s*(\/\/|\/\*|\*)/.test(line)).length;
+}
+
+/** The block as a module file: the SDK imported by its absolute entry, so tsc and node read the shipped package. */
+function runnableSnippet(code: string, ctx: RunContext, entry: string, clientExport: string): string {
+  const name = ctx.subject.manifest?.packages.ts?.name;
+  let snippet = /^\s*import\s/m.test(code) ? code : `${importLine(ctx.subject)}\n${code}`;
+  if (name) snippet = snippet.replace(new RegExp(`from (["'])${escapeRe(name)}\\1`, "g"), `from ${JSON.stringify(entry)}`);
+  return snippet.replace(new RegExp(`from (["'])${escapeRe(clientExport.replace(/Client$/, "").toLowerCase())}\\1`, "g"), `from ${JSON.stringify(entry)}`);
+}
+
+const QUICKSTART_KEY = "bench-docs-doc1-canary";
+
+/** Answers for whatever the quickstart calls: each role's own 2xx where it matches, else an empty JSON object. */
+function quickstartScript(ctx: RunContext): Script {
+  const steps: Script["steps"] = [];
+  for (const name of ["get", "list", "create", "update", "delete"] as RoleName[]) {
+    const role = ctx.role(name);
+    if (role) steps.push({ match: role.match, respond: [role.ok()] });
+  }
+  return { steps, fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } };
+}
+
+/**
+ * Run a quickstart file the way a reader does in a clean shell: only the credential env var set (and
+ * the base-URL env var, pointed at the recording server), no network beyond it.
+ */
+async function runQuickstart(ctx: RunContext, file: string, credential: string | undefined, baseUrl: string): Promise<{ requests: number; credentialSent: boolean; exit: number | null; tail: string }> {
+  const server = await ctx.server();
+  server.load(quickstartScript(ctx));
+  const before = server.exchanges().length;
+  const egress = Object.fromEntries(NO_EGRESS.map((pair) => [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)]));
+  const home = join(ctx.scratch, "home");
+  mkdirSync(home, { recursive: true });
+  const env: Record<string, string> = { ...egress, HOME: home, ...(credential ? { [credential]: QUICKSTART_KEY } : {}), [baseUrl]: server.url };
+  const run = await runProcess(process.execPath, [file], { cwd: dirname(file), env, timeoutMs: 30_000 });
+  const wire = server.exchanges().slice(before);
+  const credentialSent = wire.some((exchange) => exchange.request.headers.some(([, value]) => value.includes(QUICKSTART_KEY)) || decodeURIComponent(exchange.request.query).includes(QUICKSTART_KEY));
+  return { requests: wire.length, credentialSent, exit: run.exit, tail: `${run.stderr}`.trim().split("\n").slice(-1)[0]?.slice(0, 160) ?? "" };
+}
+
+// v2: the quickstart is the first block that builds the client export or a name imported from the
+// package (v1 asked for a `new <Name>Client` match, Lockstep's own class naming, so `new OpenAI({`
+// was missed); the block is run with only the credential env var set and must make a call that
+// carries it; the 10-line limit of the rule is counted; the snippet compiles as an ES module.
 export const doc1 = defineCriterion({
   id: "docs/DOC1",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -105,32 +201,62 @@ export const doc1 = defineCriterion({
     return ctx.role("get") ?? ctx.role("list") ? true : { na: "the API has no simple call for a quickstart" };
   },
   async run(ctx) {
-    const doc = readme(ctx.subject.root);
-    if (!doc) return ctx.fail("the kit ships no README");
-    const all = fences(doc.text);
-    const install = all.find((fence) => (fence.lang === "bash" || fence.lang === "sh" || fence.lang === "shell") && /\b(npm|pnpm|yarn|pip|pip3)\s+(install|add)\b/.test(fence.code));
-    const tsFence = all.find((fence) => (fence.lang === "ts" || fence.lang === "typescript") && (fence.tag === "setup" || /new\s+\w*Client/.test(fence.code)));
-    const name = ctx.subject.manifest?.packages.ts?.name;
-    const byRegistry = install ? !/\/|\.\.?\//.test((/(install|add)\s+(\S+)/.exec(install.code)?.[2] ?? "")) : false;
-    const envAuth = tsFence ? /process\.env/.test(tsFence.code) : false;
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `install fence: ${install ? install.code.trim().split("\n")[0] : "none"}; first client block ${tsFence ? `${tsFence.code.trim().split("\n").length} lines` : "none"}, env auth ${envAuth}` }];
-    if (!install || !tsFence) return ctx.fail(`${!install ? "no install command" : "no TypeScript quickstart block"} in the README`, evidence);
-    // The quickstart block strict-compiles against the shipped SDK (imported by its absolute entry,
-    // so tsc resolves the kit's own declarations without the package being installed).
+    const doc = readmeOf(ctx.subject.root);
+    if (!doc) return ctx.fail("the subject ships no README");
     const pkg = tsPackage(ctx.subject);
-    let compiles: { ok: boolean; output: string } | undefined;
-    if (pkg) {
-      const line = importLine(ctx.subject)!;
-      let snippet = tsFence.code.includes("import") ? tsFence.code : `${line}\n${tsFence.code}`;
-      if (name) snippet = snippet.replace(new RegExp(`from (["'])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\1`, "g"), `from ${JSON.stringify(pkg.entry)}`);
-      snippet = snippet.replace(new RegExp(`from (["'])${pkg.clientExport.replace(/Client$/, "").toLowerCase()}\\1`, "g"), `from ${JSON.stringify(pkg.entry)}`);
-      compiles = await tscCheck(ctx.scratch, pkg.dir, { "quickstart.ts": snippet });
-      evidence.push({ kind: "typecheck", summary: `the quickstart block strict-compiles: ${compiles.ok ? "yes" : `no (${compiles.output.split("\n").find((out) => /error TS/.test(out)) ?? ""})`}` });
+    if (!pkg) return ctx.unknown("the manifest names no TypeScript entry to run the quickstart against");
+    const name = ctx.subject.manifest?.packages.ts?.name;
+    const all = fences(doc.text);
+    const install = all.find((fence) => /^(bash|sh|shell|console|zsh)$/.test(fence.lang) && /\b(npm|pnpm|yarn|bun)\s+(install|add|i)\b/.test(fence.code));
+    const first = quickstartFence(all, name, pkg.clientExport);
+    const installArg = install ? /\b(?:install|add|i)\s+(?:-\S+\s+)*(\S+)/.exec(install.code)?.[1] ?? "" : "";
+    const byRegistry = Boolean(installArg) && !/^(\.|\/|~|file:|link:|git\+|https?:)/.test(installArg) && !installArg.includes("/path/");
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `install fence: ${install ? install.code.trim().split("\n")[0] : "none"}; first client block: ${first ? `README line ${first.line}, ${codeLines(first.code)} code lines` : "none"}` }];
+    if (!install || !first) return ctx.fail(`${!install ? "no install command" : "no TypeScript block that builds the client"} in the README`, evidence);
+    // A block that only builds the client makes no call; the reader then needs the next block too.
+    const next = all.slice(all.indexOf(first) + 1).find((fence) => TS_FENCE.test(fence.lang) && fence.tag !== "setup");
+    const { credential, baseUrl } = envNames(ctx.subject, "ts");
+    const dir = join(ctx.scratch, "quickstart");
+    mkdirSync(dir, { recursive: true });
+    const write = (label: string, code: string): string => {
+      const file = join(dir, `${label}.mts`);
+      writeFileSync(file, runnableSnippet(code, ctx, pkg.entry, pkg.clientExport));
+      return file;
+    };
+    let used = first.code;
+    let needsNext = false;
+    let run: Awaited<ReturnType<typeof runQuickstart>> | undefined;
+    if (baseUrl) {
+      run = await runQuickstart(ctx, write("first", first.code), credential, baseUrl);
+      if (!run.requests && next) {
+        const both = await runQuickstart(ctx, write("first-and-next", `${first.code}\n${next.code}`), credential, baseUrl);
+        if (both.requests) {
+          needsNext = true;
+          used = `${first.code}\n${next.code}`;
+          run = both;
+        }
+      }
+      evidence.push({ kind: "wire", summary: `ran ${needsNext ? "the first block and the next one" : "the first block"} with only ${credential ?? "no credential env var"} and ${baseUrl} set: ${run.requests} request(s), credential from the environment ${run.credentialSent ? "sent" : "not sent"}, exit ${run.exit}${run.exit ? ` (${run.tail})` : ""}` });
     }
-    const gaps = [...(byRegistry ? [] : ["install is from a local path, not a registry name"]), ...(envAuth ? [] : ["the first block does not read the credential from the environment"]), ...(compiles && !compiles.ok ? ["the quickstart block does not strict-compile"] : [])];
-    if (compiles && !compiles.ok) return ctx.fail(gaps.join("; "), evidence);
-    if (gaps.length) return ctx.partial(gaps.join("; "), evidence);
-    return ctx.pass("the quickstart installs by registry name, authenticates from the environment and its first block compiles", evidence);
+    // The block strict-compiles against the shipped declarations.
+    const compiles = await tscCheck(ctx.scratch, pkg.dir, { "quickstart.mts": runnableSnippet(used, ctx, pkg.entry, pkg.clientExport) });
+    evidence.push({ kind: "typecheck", summary: `the quickstart strict-compiles: ${compiles.ok ? "yes" : `no (${compiles.output.split("\n").find((out) => /error TS/.test(out)) ?? ""})`}` });
+    const lines = codeLines(used);
+    // When the block cannot be run against a local server, whether it takes the credential from the
+    // environment is read from the block: it reads process.env, or builds the client with no credential.
+    const staticEnv = /process\.env|Deno\.env|import\.meta\.env/.test(used);
+    if (!compiles.ok) return ctx.fail(`the quickstart does not strict-compile against the shipped SDK${byRegistry ? "" : "; install is from a local path, not a registry name"}`, evidence);
+    if (run && !run.requests) return ctx.fail(`the quickstart makes no API call when run with only ${credential ?? "the env"} set (exit ${run.exit}${run.tail ? `: ${run.tail}` : ""})`, evidence);
+    const gaps = [
+      ...(byRegistry ? [] : [`install is from a local path, not a registry name (${installArg || "no package"})`]),
+      ...(run && !run.credentialSent ? ["the call does not take its credential from the environment"] : []),
+      ...(!run && !staticEnv ? ["the first block does not read the credential from the environment (read, not run)"] : []),
+      ...(needsNext ? ["the first block only builds the client; the call is in the next block"] : []),
+      ...(lines > 10 ? [`the quickstart is ${lines} code lines, over 10`] : []),
+    ];
+    if (gaps.length) return ctx.partial(`${gaps.join("; ")}${run ? "" : `; the run was not measured (the manifest names no base-URL env var for TypeScript)`}`, evidence);
+    if (!run) return ctx.unknown("the quickstart installs by registry name and compiles, but the manifest names no base-URL env var for TypeScript, so bench cannot run it against a local server", evidence);
+    return ctx.pass(`the quickstart installs by registry name, compiles, and run with only ${credential ?? "the env"} set makes ${run.requests} call(s) that carry the credential, in ${lines} code lines`, evidence);
   },
   redFixtures: [
     {
@@ -141,15 +267,64 @@ export const doc1 = defineCriterion({
         return fx.mutate(base, replaceInFile("README.md", "const client = new HarborClient({", "const client = new HarborClient({ benchNotAnOption: client.noSuchMethodAtAll(),", "break the quickstart so it does not compile"));
       },
     },
+    {
+      id: "quickstart-makes-no-call",
+      describe: "the quickstart's call goes nowhere: the first call block after the client is commented out",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("README.md", "const order = await client.orders.create(", "// const order = await client.orders.create(", "the next block makes no call"), replaceInFile("README.md", "console.log(JSON.stringify(order, null, 2));", "// console.log(JSON.stringify(order, null, 2));", "and prints nothing"));
+      },
+    },
   ],
 });
 
 const PLACEHOLDER = /\{\s*\.\.\.\s*\}|["']string["']|["']\w+_1["']|<[a-z_]+>/i;
 
+/** Reference markdown the subject ships: any api.md, and pages under a reference or API docs dir (paths relative to the docs root). */
+function referenceDocs(root: string): Array<{ file: string; text: string }> {
+  const dir = docRoot(root);
+  return markdownFiles(root)
+    .filter((file) => /(^|\/)api\.md$/i.test(file) || /(^|\/)(reference|references|api|api[-_]reference|api[-_]docs)\//i.test(file))
+    .map((file) => ({ file, text: readFileSync(join(dir, file), "utf8") }));
+}
+
+type DocLang = "ts" | "python" | "go";
+const LANG_OF: Record<string, DocLang> = { ts: "ts", typescript: "ts", tsx: "ts", js: "ts", javascript: "ts", mjs: "ts", python: "python", py: "python", go: "go", golang: "go" };
+
+/** `@example` blocks in the shipped TypeScript declarations: per-method examples a reader sees on hover. */
+function declarationExamples(dir: string): string[] {
+  const out: string[] = [];
+  for (const file of declarationFiles(dir).filter((path) => !path.includes("node_modules"))) {
+    const text = readFileSync(file, "utf8");
+    if (!text.includes("@example")) continue;
+    for (const comment of text.matchAll(/\/\*\*([\s\S]*?)\*\//g)) {
+      const body = comment[1]!.split("\n").map((line) => line.replace(/^\s*\*\s?/, "")).join("\n");
+      for (const block of body.matchAll(/@example\b([\s\S]*?)(?=\n@\w|$)/g)) out.push(block[1]!.replace(/```\w*\n?/g, "").trim());
+    }
+  }
+  return out;
+}
+
+/**
+ * What an example of an operation calls in each language, right after the client variable:
+ * `client.orders.create(`, `sc.Orders.Create(`. A longer path that ends the same way (beta.files.list)
+ * is another operation.
+ */
+function callNeedle(row: { ts?: unknown; python?: unknown; go?: unknown }, lang: DocLang): RegExp | undefined {
+  const binding = (lang === "ts" ? row.ts : lang === "python" ? row.python : row.go) as { kind?: string; path?: string[]; service?: string; method?: string } | undefined;
+  const path = lang === "go" ? (binding?.kind === "go" && binding.service && binding.method ? [binding.service, binding.method] : undefined) : binding?.kind === lang && binding.path?.length ? binding.path : undefined;
+  return path ? new RegExp(`(?<![\\w$.])[A-Za-z_$][\\w$]*\\.${path.map(escapeRe).join("\\.")}\\s*\\(`) : undefined;
+}
+
+// v2: reference pages are found anywhere under the docs root (api.md, reference or API docs dirs), not
+// only at <root>/api.md and <root>/reference/ (Lockstep's layout); examples count per operation and per
+// shipped language, from reference fences and from the @example blocks of the shipped declarations
+// (where Stainless-made SDKs put them); v1 counted fences on the pages without asking which operation
+// they show.
 export const doc4 = defineCriterion({
   id: "docs/DOC4",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -160,13 +335,10 @@ export const doc4 = defineCriterion({
     return ctx.subject.manifest?.operations.length ? true : { na: "the API has no operations to document" };
   },
   async run(ctx) {
-    const root = ctx.subject.root;
-    const apiMd = existsSync(join(root, "api.md")) ? readFileSync(join(root, "api.md"), "utf8") : "";
-    const refDir = join(root, "reference");
-    const refText = existsSync(refDir) ? listFiles(refDir).filter((file) => file.endsWith(".md")).map((file) => readFileSync(join(refDir, file), "utf8")).join("\n") : "";
-    if (!apiMd && !refText) return ctx.fail("the kit ships no api.md or reference pages");
+    const pages = referenceDocs(ctx.subject.root);
+    if (!pages.length) return ctx.subject.kind === "exemplar" ? ctx.unknown(`no api.md or reference pages in the package or repository; ${DOCS_SCOPE}`) : ctx.fail("the subject ships no api.md or reference pages");
     const operations = ctx.subject.manifest!.operations;
-    const docText = `${apiMd}\n${refText}`;
+    const docText = pages.map((page) => page.text).join("\n");
     let documented = 0;
     const missing: string[] = [];
     for (const row of operations) {
@@ -175,18 +347,43 @@ export const doc4 = defineCriterion({
       if (names.some((name) => docText.includes(name) || docText.includes(path!))) documented += 1;
       else missing.push(row.key);
     }
-    // Example coverage and placeholder lint over the reference fences.
-    const refFences = fences(refText);
-    const exampleLangs = new Set(refFences.map((fence) => fence.lang));
-    const placeholders = refFences.filter((fence) => /^(ts|typescript|python|py|go|bash|sh|json)$/.test(fence.lang) && PLACEHOLDER.test(fence.code)).length;
+    // Examples by language: the reference pages' fences, plus the declarations' @example blocks for TypeScript.
+    const examples: Record<DocLang, string[]> = { ts: [], python: [], go: [] };
+    for (const fence of fences(docText)) {
+      const lang = LANG_OF[fence.lang];
+      if (lang) examples[lang].push(fence.code);
+    }
+    const pkg = tsPackage(ctx.subject);
+    const hover = pkg ? declarationExamples(pkg.dir) : [];
+    examples.ts.push(...hover);
+    const langs = (["ts", "python", "go"] as const).filter((lang) => ctx.has(lang));
+    const coverage: string[] = [];
+    const short: string[] = [];
+    const used = new Set<string>();
+    let withExample = 0;
+    for (const lang of langs) {
+      const rows = operations.filter((row) => callNeedle(row, lang));
+      const shown = rows.filter((row) => {
+        const needle = callNeedle(row, lang)!;
+        const hit = examples[lang].filter((code) => needle.test(code));
+        for (const code of hit) used.add(code);
+        return hit.length > 0;
+      });
+      withExample += shown.length;
+      coverage.push(`${lang} ${shown.length}/${rows.length}`);
+      if (shown.length < rows.length) short.push(`${rows.length - shown.length} of ${rows.length} operations have no ${lang === "ts" ? "TypeScript" : lang === "python" ? "Python" : "Go"} example`);
+    }
+    const placeholders = [...used].filter((code) => PLACEHOLDER.test(code)).length;
     const evidence: EvidenceRef[] = [
-      { kind: "file", summary: `${documented}/${operations.length} operations have a reference entry; example languages ${[...exampleLangs].join(", ") || "none"}; ${refFences.length} reference fences, ${placeholders} with placeholder values` },
+      { kind: "file", summary: `${documented}/${operations.length} operations have a reference entry in ${pages.map((page) => page.file).slice(0, 4).join(", ")}${pages.length > 4 ? ` and ${pages.length - 4} more` : ""}; examples per operation: ${coverage.join(", ") || "no shipped SDK language"} (${hover.length} @example blocks in the declarations); ${used.size} examples shown, ${placeholders} with placeholder values` },
       ...(missing.length ? [{ kind: "text" as const, summary: `undocumented: ${missing.slice(0, 5).join(", ")}` }] : []),
     ];
+    if (documented < operations.length && !carriesRepo(ctx.subject)) return ctx.unknown(`${operations.length - documented} of ${operations.length} operations have no entry in the reference pages the package ships; ${DOCS_SCOPE}`, evidence);
     if (documented < operations.length) return ctx.fail(`${operations.length - documented} of ${operations.length} operations have no reference entry`, evidence);
-    if (!refFences.length) return ctx.partial("every operation is listed, but the reference pages carry no example code", evidence);
-    if (placeholders) return ctx.partial(`every operation is documented with examples, but ${placeholders} fences use placeholder values ({ ... }, "string", name_1)`, evidence);
-    return ctx.pass(`all ${operations.length} operations have a reference entry with example code and realistic values`, evidence);
+    if (!withExample) return ctx.partial("every operation is listed, but no reference entry or doc comment carries an example that calls it", evidence);
+    const gaps = [...short, ...(placeholders ? [`${placeholders} examples use placeholder values ({ ... }, "string", name_1)`] : [])];
+    if (gaps.length) return ctx.partial(`every operation has a reference entry; ${gaps.join("; ")}`, evidence);
+    return ctx.pass(`all ${operations.length} operations have a reference entry and an example per shipped language with realistic values`, evidence);
   },
   redFixtures: [
     {
