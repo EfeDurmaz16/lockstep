@@ -22,9 +22,7 @@ import { migrateLockV1, readLockFile, type LockV2 } from "../lock/v2.js";
 import type { McpServerConfig } from "../mcp-server.js";
 import { resolveProject, type ProjectConfig } from "../project.js";
 import { DEFAULT_PYTHON_FLOOR } from "../python-floor.js";
-import { contentDigest, parseSpecText, sniffDialect, type Digest } from "../source/document.js";
-import { asString, isRecord } from "../source/json.js";
-import { parseYaml } from "../source/yaml.js";
+import { contentDigest, specInfoVersion, type Digest } from "../source/document.js";
 import { resolveStyle, type GenerateStyle, type McpMode } from "./options.js";
 import { readRelease, type ReleaseState } from "./release.js";
 
@@ -73,28 +71,6 @@ export interface GenerationInputs {
 const PROJECT_FILE = "lockstep.yaml";
 /** The names a kit stores its spec copy under (the generate rule). */
 const STORED_SPECS = ["openapi.yaml", "schema.graphql"] as const;
-
-/**
- * `info.version` as the graph reads it (a string, else 0.0.0), without parsing
- * a large YAML document twice: the top-level `info:` block is parsed alone when
- * it is written in block style. GraphQL SDL has no version (0.0.0, as
- * parseGraphql gives it).
- */
-function specVersionOf(input: string, text: string): string {
-  if (sniffDialect(input, text) === "graphql") return "0.0.0";
-  const trimmed = text.trimStart();
-  if (!trimmed.startsWith("{")) {
-    const head = /^info:[ \t]*(?:#.*)?$/m.exec(text);
-    if (head) {
-      const rest = text.slice(head.index + head[0].length).split("\n").slice(1);
-      const end = rest.findIndex((line) => line.trim() !== "" && !/^[ \t]/.test(line) && !line.trimStart().startsWith("#"));
-      const block = parseYaml(`info:\n${(end < 0 ? rest : rest.slice(0, end)).join("\n")}`) as unknown;
-      if (isRecord(block) && isRecord(block.info)) return asString(block.info.version, "0.0.0");
-    }
-  }
-  const root = parseSpecText(text);
-  return isRecord(root) && isRecord(root.info) ? asString(root.info.version, "0.0.0") : "0.0.0";
-}
 
 /**
  * The graph of a spec text, through openApi for both dialects (SDL enters through graphqlGraphOf, cut C3).
@@ -148,7 +124,7 @@ export function resolveInputs(kitDir: string, invocation: Invocation): Generatio
     previousSpec = { input: path, text: readFileSync(path, "utf8") };
   }
 
-  const read = readRelease(kit, project, specVersionOf(input, text));
+  const read = readRelease(kit, project, specInfoVersion(input, text));
   // An explicit version flag outranks every source; with release.json the kit's version is the file's.
   const version = invocation.version ?? (read.from === "release.json" ? read.state.version : undefined);
   const release: ReleaseState = invocation.version ? { ...read.state, version: invocation.version } : read.state;

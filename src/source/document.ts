@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isGraphqlSource } from "../graphql.js";
 import { sniffSpecFormat } from "../spec-format.js";
-import type { JsonObject } from "./json.js";
+import { asString, isRecord, type JsonObject } from "./json.js";
 import type { JsonPointer } from "./pointers.js";
 import { parseYaml } from "./yaml.js";
 
@@ -101,4 +101,26 @@ export function sniffDialect(input: string, text: string): Dialect {
   const found = (json ? JSON_VERSION : YAML_VERSION).exec(json ? trimmed.slice(0, 65_536) : text);
   if (!found) return "openapi3.0";
   return found[1] === "swagger" ? "swagger2" : dialectOf({ openapi: found[2] });
+}
+
+/**
+ * `info.version` as the graph reads it (a string, else 0.0.0), without parsing
+ * a large YAML document twice: resolveInputs reads it before anything loads the
+ * spec, so the top-level `info:` block is parsed alone when it is written in
+ * block style. GraphQL SDL has no version (0.0.0, as parseGraphql gives it).
+ */
+export function specInfoVersion(input: string, text: string): string {
+  if (sniffDialect(input, text) === "graphql") return "0.0.0";
+  const trimmed = text.trimStart();
+  if (!trimmed.startsWith("{")) {
+    const head = /^info:[ \t]*(?:#.*)?$/m.exec(text);
+    if (head) {
+      const rest = text.slice(head.index + head[0].length).split("\n").slice(1);
+      const end = rest.findIndex((line) => line.trim() !== "" && !/^[ \t]/.test(line) && !line.trimStart().startsWith("#"));
+      const block = parseYaml(`info:\n${(end < 0 ? rest : rest.slice(0, end)).join("\n")}`) as unknown;
+      if (isRecord(block) && isRecord(block.info)) return asString(block.info.version, "0.0.0");
+    }
+  }
+  const root = parseSpecText(text);
+  return isRecord(root) && isRecord(root.info) ? asString(root.info.version, "0.0.0") : "0.0.0";
 }

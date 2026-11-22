@@ -5,13 +5,12 @@
 // command, so module state is the run's state.
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { parseYaml } from "../source/yaml.js";
 import { generateSurfaces, type McpMode } from "../generate.js";
 import { legacyApi } from "../graph/legacy.js";
 import { legacyViewMode } from "../legacy-emit/modes.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
-import type { Digest } from "../source/document.js";
+import { parseSpecText, type Digest } from "../source/document.js";
 import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR, WebhookSignature } from "../ir.js";
 import type { McpServerConfig } from "../mcp-server.js";
@@ -97,7 +96,7 @@ export async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
     const text = readFileSync(file, "utf8");
     let doc: unknown;
     try {
-      doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+      doc = parseSpecText(text);
     } catch {
       continue;
     }
