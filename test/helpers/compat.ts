@@ -9,12 +9,27 @@ import type { ApiIR, WebhookSignature } from "../../src/ir.js";
 import type { SpecOverlay } from "../../src/overlay.js";
 import { sniffDialect } from "../../src/source/document.js";
 import { legacyNames } from "../../src/legacy-emit/adapter.js";
-import type { SurfacePlan } from "../../src/legacy-emit/plan.js";
+import { generationInputsOf, type GenerateOptions, type GenerateResult, type SurfacePlan } from "../../src/legacy-emit/plan.js";
 import type { NamingOverlay } from "../../src/client/names/overlay.js";
+import { generateKit, kitFiles } from "../../src/kit/generate.js";
 
-// The generate half is interim: today's generateSurfaces, re-exported. Stage m2-close rebuilds it over generateKit.
-export { generateSurfaces } from "../../src/legacy-emit/plan.js";
 export type { GenerateOptions, GenerateResult } from "../../src/legacy-emit/plan.js";
+
+/**
+ * v1's generateSurfaces over generateKit (design-pr3 3.16, M2.5): the graph behind the view (a hand-built IR is
+ * up-converted), the options as generation inputs with the compat defaults (flat names unless `naming.names`
+ * sets a nesting, owner hints off), and the kit back in memory. Nothing is read or written.
+ */
+export function generateSurfaces(api: ApiIR, options: GenerateOptions = {}): GenerateResult {
+  const graph = graphOfView(api);
+  const kit = generateKit(graph, generationInputsOf(api, options, graph), {
+    view: api,
+    ...(options.previous ? { previous: options.previous.api } : {}),
+  });
+  const files = kitFiles(kit);
+  const notices = kit.notices;
+  return { files, ...(notices.length ? { notices: [...notices] } : {}), ledger: kit.ledger };
+}
 
 /** What the caller of `parseOpenApi` already holds that the parser cannot get itself (v1's ParseOptions). */
 export interface ParseOptions {
