@@ -113,7 +113,11 @@ export function detectPackage(root: string): PackageIdentity | undefined {
       /* not JSON */
     }
   }
-  const goMod = [join(dir, "go.mod"), ...safeDirs(dir).map((child) => join(dir, child, "go.mod"))].map((path) => ({ path, text: readIfExists(path) })).filter((entry) => entry.text);
+  const rootMod = readIfExists(join(dir, "go.mod"));
+  // With a root go.mod, a child module counts only as a major-version folder (v2/go.mod): otel/go.mod or
+  // examples/go.mod is another module next to the package (google/go-github ships github.com/google/go-github/otel/v92).
+  const children = safeDirs(dir).filter((child) => !rootMod || /^v\d+$/.test(child));
+  const goMod = [join(dir, "go.mod"), ...children.map((child) => join(dir, child, "go.mod"))].map((path) => ({ path, text: readIfExists(path) })).filter((entry) => entry.text);
   if (goMod.length) {
     // The deepest module path wins: a v2 folder is the current major version.
     const best = goMod.map((entry) => ({ path: entry.path, module: /^module\s+(\S+)/m.exec(entry.text!)?.[1] })).filter((entry) => entry.module).sort((a, b) => b.module!.length - a.module!.length)[0];

@@ -1,8 +1,11 @@
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveDelegation, packageKey } from "../src/read/delegate.js";
 import { dependenciesOf, listSourceFiles } from "../src/read/files.js";
 import { requestId, type MethodNode, type Provenance, type RequestFact, type SdkModel } from "../src/read/model.js";
+import { detectPackage } from "../src/routes/extract.js";
 import type { PackageIdentity } from "../src/routes/types.js";
 
 const DIR = resolve("test/fixtures/read/delegate");
@@ -69,6 +72,26 @@ describe("dependenciesOf", () => {
     expect(dependenciesOf(resolve(DIR, "acme-cli"))).toEqual(["@acme/sdk", "commander", "typescript"]);
     expect(dependenciesOf(resolve(DIR, "acme-go-cli"))).toEqual(["github.com/acme/acme-go/v3", "github.com/spf13/cobra", "golang.org/x/text"]);
     expect(dependenciesOf(resolve(DIR, "acme-py-cli"))).toEqual(["acme-sdk", "click"]);
+  });
+
+  it("names a Go sibling by its root go.mod: a vN folder is the current major version, a nested module is not the package", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-gomod-"));
+    try {
+      const write = (rel: string, text: string): void => {
+        mkdirSync(dirname(join(root, rel)), { recursive: true });
+        writeFileSync(join(root, rel), text);
+      };
+      // google/go-github's layout: the package at the root, an otel module beside it.
+      write("go.mod", "module github.com/google/go-github/v92\n");
+      write("otel/go.mod", "module github.com/google/go-github/otel/v92\n");
+      expect(detectPackage(root)).toEqual({ registry: "go", name: "github.com/google/go-github/v92", manifest: "go.mod" });
+      // A major-version folder over a root module.
+      write("go.mod", "module github.com/acme/acme-go\n");
+      write("v2/go.mod", "module github.com/acme/acme-go/v2\n");
+      expect(detectPackage(root)).toEqual({ registry: "go", name: "github.com/acme/acme-go/v2", manifest: "v2/go.mod" });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("spells one package one way across registries", () => {
