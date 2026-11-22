@@ -71,9 +71,9 @@ pnpm lockstep audit
 pnpm lockstep trust
 ```
 
-`lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
+`lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, Lockstep's own commands read the token from `LOCKSTEP_TOKEN`. A generated kit reads one credential name on every surface, `<PREFIX>_API_KEY`, and one base URL name, `<PREFIX>_BASE_URL` (see `docs/config.md`). Do not put secrets in the yaml file.
 
-`lockstep generate` writes the kit: TypeScript, Python, CLI, an `mcp.ts` dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `dist/`, `src/<import>/py.typed`, `lockstep.lock`, an `ir.json` or omission note, and `lockstep.yaml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and points `lockstep.yaml` at that copy; it does not emit that file from the IR. A stranger can run `lockstep generate` again from the folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
+`lockstep generate` writes the kit: TypeScript, Python, CLI, an `mcp.ts` dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `dist/`, `src/<import>/py.typed`, `lockstep.lock` (format 2: each operation's name pinned on all six targets), `graph.ndjson`, `surface-manifest.v2.json`, `surface-contract.json`, and `lockstep.yaml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and points `lockstep.yaml` at that copy; it does not emit that file from the IR. A stranger can run `lockstep generate` again from the folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
 
 `lockstep check` regenerates fresh temporary surfaces from the resolved spec and runs four sampled checks against a reference server built from that spec. It does not read the files under `generate.out` or the existing `lockstep.lock`:
 
