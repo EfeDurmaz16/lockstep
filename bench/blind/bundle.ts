@@ -72,11 +72,19 @@ export function readmeOf(root: string): string | undefined {
 const INSTALL = /^\s*(\$\s*)?(npm|pnpm|yarn|bun|pip|pip3|uv|poetry|go|cargo|brew|gem|composer|dotnet)\s+(i|install|add|get)\b/;
 
 /** The README's first example: the first fenced block that is more than install lines. */
+/** A line that sets up rather than uses the API: an env export, an import, a require. */
+const SETUP = /^\s*(\$\s*)?(export|set)\s+\w+=|^\s*\$env:\w+|^\s*import\s|^\s*from\s+\S+\s+import\s|^\s*(const|let|var)\s+[\w{}\s,]+=\s*require\(|^\s*package\s+\w+\s*$/;
+
+/**
+ * The first example a user meets: the first fence that does something with the API. A fence of install
+ * lines, env exports or imports only (openai-node's `import OpenAI from 'npm:openai'`, a kit's
+ * `export X_API_KEY=...`) is setup, not the example.
+ */
 export function firstExample(readme: string): { lang: string; code: string } | undefined {
   for (const match of readme.matchAll(/^```([\w+-]*)[^\n]*\n([\s\S]*?)^```/gm)) {
     const code = match[2]!;
-    const lines = code.split("\n").filter((line) => line.trim() && !line.trim().startsWith("#"));
-    if (!lines.length || lines.every((line) => INSTALL.test(line))) continue;
+    const lines = code.split("\n").filter((line) => line.trim() && !line.trim().startsWith("#") && !line.trim().startsWith("//"));
+    if (!lines.length || lines.every((line) => INSTALL.test(line) || SETUP.test(line))) continue;
     return { lang: match[1] || "text", code };
   }
   return undefined;
