@@ -33,6 +33,8 @@ const CASES: Array<[GeneratorId, string, string, string[]]> = [
   ["speakeasy", "speakeasy/php/Accounts.php", "src/Accounts.php", ["GET /accounts/{id} getAccount"]],
   // The error helper at the end repeats "GET", "/emailCampaigns/{campaignId}"; it is not a second request.
   ["fern", "fern/ts/Client.ts", "src/api/resources/emailCampaigns/client/Client.ts", ["GET /emailCampaigns/{campaignId}"]],
+  // core.fetcher<core.BinaryResponse>({ ... }): a type argument between the name and the call.
+  ["fern", "fern/ts/InboundParsingClient.ts", "src/api/resources/inboundParsing/client/Client.ts", ["GET /inbound/attachments/{downloadToken}"]],
   ["fern", "fern/go/raw_client.go", "connections/client/raw_client.go", ["GET /api/connection_types/{arg1}"]],
   // The generator before 1.0 wrote core.EncodeURL on one line.
   ["fern", "fern/go/deployments_client.go", "deployments/client.go", ["GET /v1/deployments/{arg1}"]],

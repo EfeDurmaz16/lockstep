@@ -14,8 +14,9 @@ export const fernTs: DialectRule = {
   languages: ["ts"],
   files: ["**/*.ts"],
   unit: "function",
-  require: ["\\bcore\\.fetcher\\s*\\(\\s*\\{"],
-  verb: { re: "\\bcore\\.fetcher\\s*\\(\\s*\\{[\\s\\S]*?\\bmethod:\\s*\"([A-Z]+)\"" },
+  // A binary endpoint passes a type argument: core.fetcher<core.BinaryResponse>({ ... }).
+  require: ["\\bcore\\.fetcher(?:<[^()]*>)?\\s*\\(\\s*\\{"],
+  verb: { re: "\\bcore\\.fetcher(?:<[^()]*>)?\\s*\\(\\s*\\{[\\s\\S]*?\\bmethod:\\s*\"([A-Z]+)\"" },
   path: { re: "\\burl:\\s*core\\.url\\.join\\([^\"'`]*?(\"[^\"]*\"|`[^`]*`|'[^']*')", transform: "dollar-holes" },
 };
 
@@ -68,7 +69,7 @@ export const fern: DialectPack = {
   testedVersions: ["3.107", "3.21", "2.21", "1.57", "5.41"],
   rules: [fernTs, fernGo, fernPython, fernJava, fernPhp],
   fixtures: [
-    { repo: "getbrevo/brevo-node", sha: "4318c60e99e7426f293940a03918b7e61c6924da", language: "ts", expectRequests: 291, minAnswerKeyRecall: 0.99 },
+    { repo: "getbrevo/brevo-node", sha: "4318c60e99e7426f293940a03918b7e61c6924da", language: "ts", expectRequests: 292, minAnswerKeyRecall: 0.99 },
     { repo: "polytomic/polytomic-go", sha: "b819d56f43016f8ba341b4b221435b15a5d578ad", language: "go", expectRequests: 206, minAnswerKeyRecall: 1 },
     { repo: "getbrevo/brevo-python", sha: "ec016d229bddbb05e02ceb16b138a6ff79bb59f6", language: "python", expectRequests: 584, minAnswerKeyRecall: 1 },
     { repo: "intercom/intercom-java", sha: "92e33b8109c52dbd1b2c8ed60cacb801e8cad91f", language: "java", expectRequests: 620, minAnswerKeyRecall: 1 },
