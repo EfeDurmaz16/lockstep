@@ -290,6 +290,11 @@ export function lowerMedia(doc: SourceDocument, table: LoweringTypeTable, pointe
     for (const value of Object.values(named)) if (isRecord(value) && value.value !== undefined) examples.push(value.value as JsonValue);
   }
   table.sink.rest(cursor);
+  // A JSON body the kit can only type as unknown says so (design-pr3 4.3): no schema, or one that says nothing.
+  const untyped = type === undefined || (!("id" in type) && type.scalar.kind === "unknown" && type.scalar.reason === undefined);
+  if (kind === "json" && untyped) {
+    table.sink.semantic("media.untyped", `${mediaType} declares ${type === undefined ? "no schema" : "an empty schema"}; the kit types the value as unknown`, at);
+  }
   return { mediaType, kind, ...(type ? { type } : {}), ...(examples.length ? { examples } : {}), pointer: at };
 }
 

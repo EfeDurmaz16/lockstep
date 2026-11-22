@@ -235,6 +235,11 @@ export const SEMANTIC_CODE_TABLE = {
   },
   "hint.stainless": { severity: "info", text: "an x-stainless key is not read; Stainless keeps SDK names and settings in its own config" },
   "hint.unusable": { severity: "info", text: "an owner hint the compiler cannot read is ignored" },
+  // design-pr3 4.3: an operation the kit cannot type says why (the undiagnosed-loss rule).
+  "media.untyped": {
+    severity: "info",
+    text: "a JSON media type declares no schema, or an empty one; the kit types the value as unknown",
+  },
 } as const satisfies Record<string, DiagnosticCodeSpec>;
 
 export type SemanticCode = keyof typeof SEMANTIC_CODE_TABLE;

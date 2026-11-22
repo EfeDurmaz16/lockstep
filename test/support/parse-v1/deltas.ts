@@ -244,6 +244,7 @@ export const ADDED_BY_GRAPH: Readonly<Record<string, string>> = {
   "schema.constraints": "a constraint the graph does not hold (maxProperties and the like) is named where it is written",
   "parameter.unnamed": "an unnamed parameter is named at each operation that uses it",
   "schema.dynamicRef": "the graph names the keyword at its own pointer",
+  "media.untyped": "a JSON media with no schema, or an empty one, is typed unknown; the graph says so, so no operation is left untyped without a row (design-pr3 4.3)",
 };
 
 /**

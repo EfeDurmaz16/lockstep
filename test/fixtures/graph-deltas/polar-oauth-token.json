@@ -1,6 +1,7 @@
 {
   "spec": "test/fixtures/polar-oauth-token.json",
   "counts": {
+    "diagnostic-added": 1,
     "diagnostic-now-carried": 1
   },
   "normalized": {
